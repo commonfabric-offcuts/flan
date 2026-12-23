@@ -1,19 +1,21 @@
-//! Iterative post-parse AST checks for Flan, based on the JS reference's
-//! `IgnoredResults`, `OwnDeclarationUses`, `UnusedBindings`, and
-//! `Translator`'s unbound-variable and immutable-guard (`MutableGuard`) checks.
+//! Iterative post-parse static checks over canonical [`flan_ast::core_ast`]
+//! trees, based on the JS reference's `LoopBreaks`, `IgnoredResults`,
+//! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`, and `Translator`'s
+//! unbound-variable and immutable-guard (`MutableGuard`) checks.
 
 use std::collections::{HashMap, HashSet};
 
-use flan_ast::{
-    ArrayIndexedValue, ArrayItem, CallArg, ClassDef, Expr, FnDef, GuardRef, KeywordArgValue,
-    MessageName, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
+use flan_ast::core_ast::{
+    CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram,
+    CoreVarDef, CoreVarRef,
 };
-use flan_data_model::{Problem, RuntimeError};
+use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{Span, Wtf8Buf, Wtf8String, is_identifier, position_of};
 
-use crate::class_checks::check_classes;
-use crate::parser::{ParseError, ParseMode, reference_text_of};
+use crate::class_checks::check_core_classes;
+use crate::lexer::{FlanTokenKind, StatementLexer};
+use crate::parser::{ParseError, reference_text_of};
 
 /// Kind of binding in a lexical scope.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -59,6 +61,32 @@ pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
 /// Grants that `flan` provides in JS but are not implemented yet.
 const UNSUPPORTED_GRANTS: &[&str] = &["vats"];
 
+/// Options controlling `UnusedBindings` over a [`CoreProgram`], matching JS
+/// `UnusedBindings.firstOf(root, { allowUnusedTopBlocks, allowUnusedImports })`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CoreCheckOptions {
+    /// How many nested top-level [`CoreBlock`] layers at the root of a REPL
+    /// entry have persistent unmarked definitions that count as read by
+    /// definition (`0` for non-REPL programs).
+    pub allow_unused_top_block_depth: usize,
+    /// Whether top-level imports count as read by definition (`true` for REPL
+    /// entries whose imports persist to later entries).
+    pub allow_unused_imports: bool,
+}
+
+/// A single static syntax problem found while checking a [`CoreProgram`].
+#[derive(Clone, Debug)]
+pub struct CoreCheckProblem {
+    /// Human-readable diagnostic message (without location prefix).
+    pub message: String,
+    /// Span of the offending node (or nearest enclosing node with a span).
+    pub span: Option<Span>,
+    /// When `true`, `span` starts at a declaration keyword and the error
+    /// should be located at the declared name token inside it, mirroring JS
+    /// `LanguageParser.locationOfDeclaredName()`.
+    pub is_of_name: bool,
+}
+
 /// Runs Flan's post-parse static checks on `program` in the JS reference's
 /// order:
 /// 1. `LoopBreaks`: every unnamed `break` / `continue` refers to a loop inside
@@ -71,55 +99,61 @@ const UNSUPPORTED_GRANTS: &[&str] = &["vats"];
 ///    own `const`/`let` guard or initializer (including through nested blocks
 ///    and functions).
 /// 5. `UnusedBindings`: every local `const`, `let`, `fn` statement, `class`
-///    statement, class member, declared argument, and `catch` binding is read
-///    unless marked `unused`, and `unused`-marked bindings are not read
-///    (top-level REPL bindings without `unused` and top-level `fn main` are
-///    exempt).
+///    statement, class member, declared argument, `catch` binding, and import
+///    is read unless marked `unused`, and `unused`-marked bindings are not
+///    read (subject to `options`, module `exports`, and top-level `fn main`).
 /// 6. Unbound-variable and immutable-guard (`MutableGuard`) check against
 ///    `prelude`, `grants`, and `top_level`.
-pub fn check_program(
-    program: &Program,
+#[allow(clippy::too_many_arguments)]
+pub fn check_core_program(
+    program: &CoreProgram,
     source: &str,
     path: Option<&str>,
-    mode: ParseMode,
+    options: CoreCheckOptions,
     prelude: &ScopeBindings,
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), ParseError> {
-    check_syntax_only(program, source, path, mode)?;
-    check_unbound_variables(program, prelude, grants, top_level)?;
+    check_core_syntax(program, source, path, options, &[])?;
+    check_core_unbound(program, prelude, grants, top_level)?;
     Ok(())
 }
 
-/// Runs Flan's parse-time static checks (steps 1-5 of [`check_program`]:
+/// Runs Flan's parse-time static checks (steps 1-5 of [`check_core_program`]:
 /// `LoopBreaks`, `IgnoredResults`, `ClassChecks`, `OwnDeclarationUses`, and
-/// `UnusedBindings`) without checking for unbound variables or mutable guards.
+/// `UnusedBindings`) over a [`CoreProgram`] without checking for unbound
+/// variables or mutable guards.
 ///
 /// Mirrors JS `FlanParser.#rooted`, used by `--debug-ast` and `flanCode`.
-pub fn check_syntax_only(
-    program: &Program,
+pub fn check_core_syntax(
+    program: &CoreProgram,
     source: &str,
     path: Option<&str>,
-    mode: ParseMode,
+    options: CoreCheckOptions,
+    built_in_classes: &[&str],
 ) -> Result<(), ParseError> {
-    check_loop_breaks(program, source, path)?;
-    check_ignored_results(program, source, path, mode)?;
-    check_classes(program, source, path)?;
-    check_own_declaration_uses(program, source, path)?;
-    check_unused_bindings(program, source, path, mode)?;
+    if let Err(problem) = check_core_loop_breaks(program)
+        .and_then(|()| check_core_ignored_results(program))
+        .and_then(|()| check_core_classes(program, built_in_classes))
+        .and_then(|()| check_core_own_declaration_uses(program))
+        .and_then(|()| check_core_unused_bindings(program, options))
+    {
+        return Err(problem_to_parse_error(source, path, problem));
+    }
     Ok(())
 }
 
-/// Runs [`check_syntax_only`] and shifts any syntax error's line and column by
+/// Runs [`check_core_syntax`] and shifts any syntax error's line and column by
 /// `origin` (for text parsed from a stream after earlier reads).
-pub fn check_syntax_only_with_origin(
-    program: &Program,
+pub fn check_core_syntax_with_origin(
+    program: &CoreProgram,
     source: &str,
     path: Option<&str>,
-    mode: ParseMode,
+    options: CoreCheckOptions,
+    built_in_classes: &[&str],
     origin: flan_fval1::StreamOrigin,
 ) -> Result<(), ParseError> {
-    match check_syntax_only(program, source, path, mode) {
+    match check_core_syntax(program, source, path, options, built_in_classes) {
         Ok(()) => Ok(()),
         Err(ParseError::Syntax(mut syn)) => {
             if let (Some(line), Some(col)) = (syn.location.line, syn.location.column) {
@@ -147,83 +181,80 @@ pub fn check_syntax_only_with_origin(
 }
 
 #[cold]
-fn syn_err_at(source: &str, path: Option<&str>, span: &Span, msg: impl Into<String>) -> ParseError {
-    let offset = span.start.unwrap_or(0);
+fn problem_to_parse_error(
+    source: &str,
+    path: Option<&str>,
+    problem: CoreCheckProblem,
+) -> ParseError {
+    let mut offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
+    if problem.is_of_name && !source.is_empty() {
+        offset = declared_name_offset(source, offset);
+    }
     let pos = position_of(source, offset);
     let loc = SyntaxLocation {
         path: path.map(str::to_string),
         line: Some(pos.line),
         column: Some(pos.column),
     };
-    ParseError::Syntax(Box::new(SyntaxError::new(msg, loc)))
+    ParseError::Syntax(Box::new(SyntaxError::new(problem.message, loc)))
 }
 
-fn guard_ref_of(rg: &ResultGuard) -> Option<&GuardRef> {
-    match rg {
-        ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => Some(g),
-        ResultGuard::Void(_) => None,
+/// Finds the code-point offset of the declared name inside a declaration
+/// starting at code-point offset `start_cp` in `source`, mirroring JS
+/// `LanguageParser.#nextDeclaredNamePosition()`.
+#[cold]
+fn declared_name_offset(source: &str, start_cp: usize) -> usize {
+    let Some((byte_start, _)) = source.char_indices().nth(start_cp) else {
+        return start_cp;
+    };
+    let slice = &source[byte_start..];
+    let mut lexer = StatementLexer::new(slice, None);
+    loop {
+        let Ok(tok) = lexer.next_token() else {
+            return start_cp;
+        };
+        if tok.kind == FlanTokenKind::End {
+            return start_cp;
+        }
+        let text = tok.text(slice);
+        let is_decl_start = matches!(
+            text,
+            "export"
+                | "unused"
+                | "static"
+                | "public"
+                | "const"
+                | "let"
+                | "fn"
+                | "final"
+                | "class"
+                | "?"
+                | "..."
+                | ":"
+        );
+        if !is_decl_start && !lexer.peek_token().is_punct(":") {
+            return start_cp + slice[..tok.pos].chars().count();
+        }
     }
 }
 
-/// Splits a statement slice into slices where consecutive `Statement::Fn` items
-/// are grouped together so each run is declared mutually recursively before its
-/// bodies are checked.
-fn push_stmts_with_fn_runs<'a, T>(
-    stmts: &'a [Statement],
-    stack: &mut Vec<T>,
-    push_stmt: impl Fn(&'a Statement) -> T,
-    push_fn_run: impl Fn(&'a [Statement]) -> T,
-) {
-    let mut ranges: Vec<(usize, usize, bool)> = Vec::new();
-    let mut i = 0;
-    while i < stmts.len() {
-        if matches!(stmts[i], Statement::Fn(_) | Statement::Class(_)) {
-            let start = i;
-            while i < stmts.len() && matches!(stmts[i], Statement::Fn(_) | Statement::Class(_)) {
-                i += 1;
-            }
-            ranges.push((start, i, true));
-        } else {
-            ranges.push((i, i + 1, false));
-            i += 1;
-        }
-    }
-    for (start, end, is_fn_run) in ranges.into_iter().rev() {
-        if is_fn_run {
-            stack.push(push_fn_run(&stmts[start..end]));
-        } else {
-            stack.push(push_stmt(&stmts[start]));
-        }
+fn opt_span_or<'a>(primary: Option<&'a Span>, fallback: Option<&'a Span>) -> Option<&'a Span> {
+    primary
+        .filter(|s| s.start.is_some() || s.path.is_some() || s.length.is_some())
+        .or(fallback)
+}
+
+fn make_problem(message: impl Into<String>, span: Option<&Span>) -> CoreCheckProblem {
+    CoreCheckProblem {
+        message: message.into(),
+        span: span.cloned(),
+        is_of_name: false,
     }
 }
 
 // ---------------------------------------------------------------------------
-// 0. LoopBreaks (iterative)
+// Shared iterative child traversal & undo-log scope map
 // ---------------------------------------------------------------------------
-
-fn is_loop_breaker_name(name: &Wtf8String) -> bool {
-    matches!(name.as_str(), Some("break break" | "break continue"))
-}
-
-fn breaker_name_wtf8(plain: &Wtf8String) -> Wtf8String {
-    let mut buf = Wtf8Buf::new();
-    buf.push_str("break ");
-    buf.push_wtf8(plain);
-    buf.into_string()
-}
-
-enum LoopBreakWork<'a> {
-    Stmt(&'a Statement),
-    FnRun(&'a [Statement]),
-    FnDef(&'a FnDef),
-    ClassDef(&'a ClassDef),
-    Expr(&'a Expr),
-    Declare(Wtf8String),
-    PushScope,
-    PopScope,
-    EnterFn,
-    LeaveFn(usize, bool),
-}
 
 /// Undo-log lexical scope stack with O(1) push, O(1) lookup, and O(decls) pop.
 struct UndoScopeMap<V> {
@@ -311,26 +342,111 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 }
 
-fn check_loop_breaks(
-    program: &Program,
-    source: &str,
-    path: Option<&str>,
-) -> Result<(), ParseError> {
+/// Pushes child expressions of non-scoping compound [`CoreExpr`] onto `stack`
+/// in reverse order so popping visits them left-to-right.
+pub(crate) fn push_core_expr_children<'a, T>(
+    expr: &'a CoreExpr,
+    stack: &mut Vec<T>,
+    mut wrap: impl FnMut(&'a CoreExpr) -> T,
+) {
+    match expr {
+        CoreExpr::Literal(_)
+        | CoreExpr::Intrinsics
+        | CoreExpr::VarRef(_)
+        | CoreExpr::Super(_)
+        | CoreExpr::Block(_)
+        | CoreExpr::Try(_)
+        | CoreExpr::Function(_)
+        | CoreExpr::Class(_) => {}
+        CoreExpr::Call(c) => {
+            stack.push(wrap(&c.message));
+            stack.push(wrap(&c.target));
+        }
+        CoreExpr::Message(m) => {
+            for (_, v) in m.keywords.iter().rev() {
+                stack.push(wrap(v));
+            }
+            for a in m.args.iter().rev() {
+                stack.push(wrap(a));
+            }
+        }
+        CoreExpr::VoidWrangler(vw) => {
+            for op in vw.operands.iter().rev() {
+                stack.push(wrap(op));
+            }
+        }
+        CoreExpr::If(i) => {
+            if let Some(ref eb) = i.else_branch {
+                stack.push(wrap(eb));
+            }
+            stack.push(wrap(&i.then_branch));
+            stack.push(wrap(&i.test));
+        }
+        CoreExpr::Loop(l) => {
+            stack.push(wrap(&l.expr));
+        }
+        CoreExpr::IsVoid(iv) => {
+            stack.push(wrap(&iv.expr));
+        }
+        CoreExpr::Throw(t) => {
+            if let Some(ref kw) = t.keywords {
+                stack.push(wrap(kw));
+            }
+            stack.push(wrap(&t.problem));
+        }
+        CoreExpr::SuperConstruct(sc) => {
+            if let Some(ref kw) = sc.keywords {
+                stack.push(wrap(kw));
+            }
+            stack.push(wrap(&sc.args));
+        }
+        CoreExpr::StaticRef(sr) => {
+            stack.push(wrap(&sr.target));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 1. LoopBreaks (iterative, over CoreProgram)
+// ---------------------------------------------------------------------------
+
+fn is_loop_breaker_name(name: &Wtf8String) -> bool {
+    matches!(name.as_str(), Some("break break" | "break continue"))
+}
+
+fn breaker_name_wtf8(plain: &Wtf8String) -> Wtf8String {
+    let mut buf = Wtf8Buf::new();
+    buf.push_str("break ");
+    buf.push_wtf8(plain);
+    buf.into_string()
+}
+
+enum LoopBreakWork<'a> {
+    Expr(&'a CoreExpr, Option<&'a Span>),
+    VarDef(&'a CoreVarDef, Option<&'a Span>),
+    BlockDef(&'a CoreBlockDef, Option<&'a Span>),
+    BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
+    FnDef(&'a CoreFunction, bool, Option<&'a Span>),
+    ClassDef(&'a CoreClass, Option<&'a Span>),
+    Declare(Wtf8String),
+    PushScope,
+    PopScope,
+    EnterFn,
+    LeaveFn(usize, bool),
+}
+
+fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
     let mut scopes: UndoScopeMap<()> = UndoScopeMap::new();
     scopes.push_scope();
+    for imp in &program.imports {
+        for b in &imp.bindings {
+            scopes.insert(b.name.clone(), ());
+        }
+    }
     let mut fn_boundary: usize = 1;
     let mut loop_outside = false;
-    let mut stack: Vec<LoopBreakWork<'_>> = Vec::new();
-
-    if let Some(res) = &program.result {
-        stack.push(LoopBreakWork::Expr(&res.expr));
-    }
-    push_stmts_with_fn_runs(
-        &program.statements,
-        &mut stack,
-        LoopBreakWork::Stmt,
-        LoopBreakWork::FnRun,
-    );
+    let mut stack: Vec<LoopBreakWork<'_>> =
+        vec![LoopBreakWork::Expr(&program.body, program.span.as_ref())];
 
     let bb = Wtf8String::from("break break");
     let bc = Wtf8String::from("break continue");
@@ -345,28 +461,24 @@ fn check_loop_breaks(
     let in_any_scope = |name: &Wtf8String, scopes: &UndoScopeMap<()>| scopes.get(name).is_some();
 
     let make_err = |ref_name: &Wtf8String,
-                    span: &Span,
+                    span: Option<&Span>,
                     loop_outside: bool,
                     scopes: &UndoScopeMap<()>,
-                    args: &[CallArg]|
-     -> ParseError {
+                    single_var_arg: Option<&Wtf8String>|
+     -> CoreCheckProblem {
         let word = if ref_name.as_str() == Some("break break") {
             "break"
         } else {
             "continue"
         };
         if loop_outside {
-            return syn_err_at(
-                source,
-                path,
-                span,
+            return make_problem(
                 format!("Cannot use `{word}` here: no loop encloses it in this function."),
+                span,
             );
         }
         let block_hint = if word == "break"
-            && args.len() == 1
-            && let CallArg::Positional { expr: val, .. } = &args[0]
-            && let Expr::Var { name: vn, .. } = val.as_ref()
+            && let Some(vn) = single_var_arg
             && let Some(vs) = vn.as_str()
             && is_identifier(vs)
             && in_any_scope(&breaker_name_wtf8(vn), scopes)
@@ -375,11 +487,9 @@ fn check_loop_breaks(
         } else {
             String::new()
         };
-        syn_err_at(
-            source,
-            path,
-            span,
+        make_problem(
             format!("Cannot use `{word}` outside a loop{block_hint}."),
+            span,
         )
     };
 
@@ -399,41 +509,27 @@ fn check_loop_breaks(
                 fn_boundary = prev_boundary;
                 loop_outside = prev_outside;
             }
-            LoopBreakWork::FnRun(run) => {
-                for stmt in run {
-                    let name = match stmt {
-                        Statement::Fn(f) => f.name.as_ref(),
-                        Statement::Class(c) => c.name.as_ref(),
-                        _ => None,
-                    };
-                    if let Some(n) = name {
-                        scopes.insert(n.clone(), ());
-                    }
-                }
-                for stmt in run.iter().rev() {
-                    match stmt {
-                        Statement::Fn(f) => stack.push(LoopBreakWork::FnDef(f)),
-                        Statement::Class(c) => stack.push(LoopBreakWork::ClassDef(c)),
-                        _ => {}
-                    }
-                }
-            }
-            LoopBreakWork::ClassDef(cls) => {
+            LoopBreakWork::BlockDef(def, outer) => match def {
+                CoreBlockDef::Function(f) => stack.push(LoopBreakWork::FnDef(f, true, outer)),
+                CoreBlockDef::Class(c) => stack.push(LoopBreakWork::ClassDef(c, outer)),
+            },
+            LoopBreakWork::ClassDef(cls, outer) => {
+                let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(LoopBreakWork::PopScope);
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(f));
+                    stack.push(LoopBreakWork::FnDef(f, true, here));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(m));
+                    stack.push(LoopBreakWork::FnDef(m, false, here));
                 }
-                stack.push(LoopBreakWork::FnDef(&cls.static_constructor));
+                stack.push(LoopBreakWork::FnDef(&cls.static_constructor, false, here));
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(f));
+                    stack.push(LoopBreakWork::FnDef(f, true, here));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(m));
+                    stack.push(LoopBreakWork::FnDef(m, false, here));
                 }
-                stack.push(LoopBreakWork::FnDef(&cls.instance_constructor));
+                stack.push(LoopBreakWork::FnDef(&cls.instance_constructor, false, here));
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(LoopBreakWork::Declare(n.clone()));
@@ -455,117 +551,129 @@ fn check_loop_breaks(
                 stack.push(LoopBreakWork::Declare(Wtf8String::from("class")));
                 stack.push(LoopBreakWork::Declare(Wtf8String::from("super")));
                 stack.push(LoopBreakWork::PushScope);
-                stack.push(LoopBreakWork::Expr(&cls.superclass));
+                stack.push(LoopBreakWork::Expr(&cls.superclass, here));
             }
-            LoopBreakWork::FnDef(fn_def) => {
+            LoopBreakWork::FnDef(fn_def, binds_own_name, outer) => {
+                let here = opt_span_or(fn_def.span.as_ref(), outer);
                 let prev_boundary = fn_boundary;
                 let prev_outside = loop_outside;
                 stack.push(LoopBreakWork::LeaveFn(prev_boundary, prev_outside));
-                stack.push(LoopBreakWork::Expr(&fn_def.body));
-                for p in &fn_def.params {
-                    if let Some(ref n) = p.name {
+                stack.push(LoopBreakWork::Expr(&fn_def.expr, here));
+                for a in &fn_def.args {
+                    if let Some(ref n) = a.name {
                         stack.push(LoopBreakWork::Declare(n.clone()));
                     }
                 }
-                if fn_def.binds_own_name
-                    && let Some(ref n) = fn_def.name
-                {
+                if binds_own_name && let Some(ref n) = fn_def.name {
                     stack.push(LoopBreakWork::Declare(n.clone()));
                 }
                 stack.push(LoopBreakWork::EnterFn);
             }
-            LoopBreakWork::Stmt(stmt) => match stmt {
-                Statement::Const(c) => {
-                    stack.push(LoopBreakWork::Declare(c.name.clone()));
-                    stack.push(LoopBreakWork::Expr(&c.value));
+            LoopBreakWork::VarDef(v, outer) => {
+                let here = opt_span_or(v.span.as_ref(), outer);
+                stack.push(LoopBreakWork::Declare(v.name.clone()));
+                stack.push(LoopBreakWork::Expr(&v.expr, here));
+            }
+            LoopBreakWork::BlockStmt(stmt, outer) => match stmt {
+                CoreBlockStmt::VarSet(vs) => {
+                    let here = opt_span_or(vs.span.as_ref(), outer);
+                    stack.push(LoopBreakWork::Expr(&vs.expr, here));
                 }
-                Statement::Let(l) => {
-                    stack.push(LoopBreakWork::Declare(l.name.clone()));
-                    if let Some(ref init) = l.value {
-                        stack.push(LoopBreakWork::Expr(init));
-                    }
-                }
-                Statement::Assign(a) => {
-                    stack.push(LoopBreakWork::Expr(&a.value));
-                }
-                Statement::Fn(f) => stack.push(LoopBreakWork::FnDef(f)),
-                Statement::Class(c) => stack.push(LoopBreakWork::ClassDef(c)),
-                Statement::Expr(e) => stack.push(LoopBreakWork::Expr(e)),
+                CoreBlockStmt::Expr(e) => stack.push(LoopBreakWork::Expr(e, outer)),
             },
-            LoopBreakWork::Expr(expr) => match expr {
-                Expr::Literal { .. } | Expr::Void { .. } => {}
-                Expr::Var { name, span } => {
-                    if is_loop_breaker_name(name) && !loop_in_current_fn(name, &scopes, fn_boundary)
-                    {
-                        return Err(make_err(name, span, loop_outside, &scopes, &[]));
+            LoopBreakWork::Expr(expr, outer) => {
+                let here = opt_span_or(expr.span(), outer);
+                match expr {
+                    CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+                    CoreExpr::VarRef(v) => {
+                        if is_loop_breaker_name(&v.name)
+                            && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
+                        {
+                            return Err(make_err(&v.name, here, loop_outside, &scopes, None));
+                        }
                     }
-                }
-                Expr::MethodCall {
-                    target, args, span, ..
-                } => {
-                    if let Expr::Var {
-                        name,
-                        span: ref_span,
-                    } = target.as_ref()
-                        && is_loop_breaker_name(name)
-                        && !loop_in_current_fn(name, &scopes, fn_boundary)
-                    {
-                        let err_span = if ref_span.start.is_some() {
-                            ref_span
-                        } else {
-                            span
-                        };
-                        return Err(make_err(name, err_span, loop_outside, &scopes, args));
+                    CoreExpr::Call(c) => {
+                        if let CoreExpr::VarRef(v) = c.target.as_ref()
+                            && is_loop_breaker_name(&v.name)
+                            && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
+                        {
+                            let single_var_arg = match c.message.as_ref() {
+                                CoreExpr::Message(m)
+                                    if m.args.len() == 1 && m.keywords.is_empty() =>
+                                {
+                                    match &m.args[0] {
+                                        CoreExpr::VarRef(av) => Some(&av.name),
+                                        _ => None,
+                                    }
+                                }
+                                _ => None,
+                            };
+                            let err_span = opt_span_or(v.span.as_ref(), here);
+                            return Err(make_err(
+                                &v.name,
+                                err_span,
+                                loop_outside,
+                                &scopes,
+                                single_var_arg,
+                            ));
+                        }
+                        stack.push(LoopBreakWork::Expr(&c.message, here));
+                        stack.push(LoopBreakWork::Expr(&c.target, here));
                     }
-                    push_call_args_children(args, &mut stack, LoopBreakWork::Expr);
-                    stack.push(LoopBreakWork::Expr(target));
-                }
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    stack.push(LoopBreakWork::PopScope);
-                    if let Some(res) = result {
-                        stack.push(LoopBreakWork::Expr(&res.expr));
-                    }
-                    push_stmts_with_fn_runs(
-                        statements,
-                        &mut stack,
-                        LoopBreakWork::Stmt,
-                        LoopBreakWork::FnRun,
-                    );
-                    if let Some(b) = breaker {
-                        stack.push(LoopBreakWork::Declare(b.clone()));
-                    }
-                    stack.push(LoopBreakWork::PushScope);
-                }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(LoopBreakWork::Expr(fin));
-                    }
-                    if let Some(ref h) = t.handler {
+                    CoreExpr::Block(b) => {
                         stack.push(LoopBreakWork::PopScope);
-                        stack.push(LoopBreakWork::Expr(h));
-                        if let Some(ref cb) = t.catch_binding {
-                            stack.push(LoopBreakWork::Declare(cb.name.clone()));
+                        if let Some(ref res) = b.result {
+                            stack.push(LoopBreakWork::Expr(res, here));
+                        }
+                        for st in b.statements.iter().rev() {
+                            stack.push(LoopBreakWork::BlockStmt(st, here));
+                        }
+                        for f in b.funcs.iter().rev() {
+                            stack.push(LoopBreakWork::BlockDef(f, here));
+                        }
+                        for f in &b.funcs {
+                            if let Some(n) = f.name() {
+                                stack.push(LoopBreakWork::Declare(n.clone()));
+                            }
+                        }
+                        for v in b.vars.iter().rev() {
+                            stack.push(LoopBreakWork::VarDef(v, here));
+                        }
+                        if let Some(ref br) = b.breaker_name {
+                            stack.push(LoopBreakWork::Declare(br.clone()));
                         }
                         stack.push(LoopBreakWork::PushScope);
                     }
-                    stack.push(LoopBreakWork::Expr(&t.body));
+                    CoreExpr::Try(t) => {
+                        if let Some(ref fin) = t.finally_expr {
+                            stack.push(LoopBreakWork::Expr(fin, here));
+                        }
+                        if let Some(ref h) = t.handler {
+                            stack.push(LoopBreakWork::PopScope);
+                            stack.push(LoopBreakWork::Expr(h, here));
+                            if let Some(ref ca) = t.catch_arg
+                                && let Some(ref cn) = ca.name
+                            {
+                                stack.push(LoopBreakWork::Declare(cn.clone()));
+                            }
+                            stack.push(LoopBreakWork::PushScope);
+                        }
+                        stack.push(LoopBreakWork::Expr(&t.body, here));
+                    }
+                    CoreExpr::Function(f) => stack.push(LoopBreakWork::FnDef(f, true, outer)),
+                    CoreExpr::Class(c) => stack.push(LoopBreakWork::ClassDef(c, outer)),
+                    other => {
+                        push_core_expr_children(other, &mut stack, |e| LoopBreakWork::Expr(e, here))
+                    }
                 }
-                Expr::Fn(fn_def) => stack.push(LoopBreakWork::FnDef(fn_def)),
-                Expr::Class(cls) => stack.push(LoopBreakWork::ClassDef(cls)),
-                other => push_expr_children(other, &mut stack, LoopBreakWork::Expr),
-            },
+            }
         }
     }
     Ok(())
 }
 
 // ---------------------------------------------------------------------------
-// 1. IgnoredResults (iterative)
+// 2. IgnoredResults (iterative, over CoreProgram)
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -655,111 +763,97 @@ fn format_ignored_break(breaker_name: &Wtf8String) -> String {
     }
 }
 
+/// Checks whether a call's message is a `break` call that passes a value
+/// (matching JS `IgnoredResults.#breakIn`).
+fn is_break_call_with_value(message: &CoreExpr) -> bool {
+    match message {
+        CoreExpr::Message(m) => m.name.as_str() == Some("break") && !m.args.is_empty(),
+        CoreExpr::Literal(lit) => match &lit.value {
+            Value::Message(m) => m.name().as_str() == Some("break") && !m.args().is_empty(),
+            _ => false,
+        },
+        CoreExpr::Call(c)
+            if matches!(c.target.as_ref(), CoreExpr::Intrinsics)
+                && matches!(
+                    c.message.as_ref(),
+                    CoreExpr::Message(m)
+                        if m.name.as_str() == Some("message")
+                            && m.keywords.is_empty()
+                            && (2..=3).contains(&m.args.len())
+                ) =>
+        {
+            if let CoreExpr::Message(m) = c.message.as_ref()
+                && let CoreExpr::Literal(lit) = &m.args[0]
+                && let Value::Symbol(sym) = &lit.value
+                && sym.as_str() == Some("break")
+            {
+                !matches!(&m.args[1], CoreExpr::Literal(al) if matches!(&al.value, Value::Array(a) if a.is_empty()))
+            } else {
+                false
+            }
+        }
+        _ => false,
+    }
+}
+
 enum IgnoredWork<'a> {
-    Stmt(&'a Statement, bool, Option<IgnoredConstruct>), // (stmt, last_in_fn, forced_construct)
-    FnRun(&'a [Statement]),
-    FnDef(&'a FnDef),
-    ClassDef(&'a ClassDef),
-    Expr(&'a Expr, Option<Discard>, bool), // (expr, discard, is_fn_body)
+    Expr(&'a CoreExpr, Option<Discard>, bool, Option<&'a Span>),
+    VarDef(&'a CoreVarDef, Option<&'a Span>),
+    BlockDef(&'a CoreBlockDef, Option<&'a Span>),
+    FnDef(&'a CoreFunction, Option<&'a Span>),
+    ClassDef(&'a CoreClass, Option<&'a Span>),
     BindBreaker(Wtf8String, Option<bool>),
     PushScope,
     PopScope,
 }
 
-fn check_ignored_results(
-    program: &Program,
-    source: &str,
-    path: Option<&str>,
-    mode: ParseMode,
-) -> Result<(), ParseError> {
-    let mut breaker_scopes: Vec<HashMap<Wtf8String, Option<bool>>> = vec![HashMap::new()];
-    let mut stack: Vec<IgnoredWork<'_>> = Vec::new();
-    if program.is_single_expr {
-        if let Some(Statement::Expr(e)) = program.statements.first() {
-            stack.push(IgnoredWork::Expr(e, None, false));
+fn check_core_ignored_results(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+    let mut breaker_scopes: UndoScopeMap<Option<bool>> = UndoScopeMap::new();
+    breaker_scopes.push_scope();
+    for imp in &program.imports {
+        for b in &imp.bindings {
+            breaker_scopes.insert(b.name.clone(), None);
         }
-    } else if mode == ParseMode::TopLevel {
-        // In a top-level program, every expression statement is emitted as
-        // `emit result(?<expr>)`, so its result is used rather than discarded.
-        push_stmts_with_fn_runs(
-            &program.statements,
-            &mut stack,
-            |s| match s {
-                Statement::Expr(e) => IgnoredWork::Expr(e, None, false),
-                other => IgnoredWork::Stmt(other, false, None),
-            },
-            IgnoredWork::FnRun,
-        );
-    } else {
-        if let Some(res) = &program.result {
-            stack.push(IgnoredWork::Expr(&res.expr, None, false));
-        }
-        push_stmts_with_fn_runs(
-            &program.statements,
-            &mut stack,
-            |s| IgnoredWork::Stmt(s, false, None),
-            IgnoredWork::FnRun,
-        );
     }
-
-    let lookup_breaker_discarded =
-        |name: &Wtf8String, scopes: &[HashMap<Wtf8String, Option<bool>>]| -> bool {
-            for scope in scopes.iter().rev() {
-                if let Some(&entry) = scope.get(name) {
-                    return entry == Some(true);
-                }
-            }
-            false
-        };
+    let mut stack: Vec<IgnoredWork<'_>> = vec![IgnoredWork::Expr(
+        &program.body,
+        None,
+        false,
+        program.span.as_ref(),
+    )];
 
     while let Some(item) = stack.pop() {
         match item {
-            IgnoredWork::PushScope => breaker_scopes.push(HashMap::new()),
-            IgnoredWork::PopScope => {
-                breaker_scopes.pop();
-            }
+            IgnoredWork::PushScope => breaker_scopes.push_scope(),
+            IgnoredWork::PopScope => breaker_scopes.pop_scope(),
             IgnoredWork::BindBreaker(name, discarded) => {
-                if let Some(top) = breaker_scopes.last_mut() {
-                    top.insert(name, discarded);
-                }
+                breaker_scopes.insert(name, discarded);
             }
-            IgnoredWork::FnRun(run) => {
-                for stmt in run {
-                    let name = match stmt {
-                        Statement::Fn(f) => f.name.as_ref(),
-                        Statement::Class(c) => c.name.as_ref(),
-                        _ => None,
-                    };
-                    if let Some(n) = name
-                        && let Some(top) = breaker_scopes.last_mut()
-                    {
-                        top.insert(n.clone(), None);
-                    }
-                }
-                for stmt in run.iter().rev() {
-                    match stmt {
-                        Statement::Fn(f) => stack.push(IgnoredWork::FnDef(f)),
-                        Statement::Class(c) => stack.push(IgnoredWork::ClassDef(c)),
-                        _ => {}
-                    }
-                }
+            IgnoredWork::BlockDef(def, outer) => match def {
+                CoreBlockDef::Function(f) => stack.push(IgnoredWork::FnDef(f, outer)),
+                CoreBlockDef::Class(c) => stack.push(IgnoredWork::ClassDef(c, outer)),
+            },
+            IgnoredWork::VarDef(v, outer) => {
+                let here = opt_span_or(v.span.as_ref(), outer);
+                stack.push(IgnoredWork::Expr(&v.expr, None, false, here));
             }
-            IgnoredWork::ClassDef(cls) => {
+            IgnoredWork::ClassDef(cls, outer) => {
+                let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(f));
+                    stack.push(IgnoredWork::FnDef(f, here));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(m));
+                    stack.push(IgnoredWork::FnDef(m, here));
                 }
-                stack.push(IgnoredWork::FnDef(&cls.static_constructor));
+                stack.push(IgnoredWork::FnDef(&cls.static_constructor, here));
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(f));
+                    stack.push(IgnoredWork::FnDef(f, here));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(m));
+                    stack.push(IgnoredWork::FnDef(m, here));
                 }
-                stack.push(IgnoredWork::FnDef(&cls.instance_constructor));
+                stack.push(IgnoredWork::FnDef(&cls.instance_constructor, here));
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
@@ -781,14 +875,15 @@ fn check_ignored_results(
                 stack.push(IgnoredWork::BindBreaker(Wtf8String::from("super"), None));
                 stack.push(IgnoredWork::BindBreaker(cls.own_name(), None));
                 stack.push(IgnoredWork::PushScope);
-                stack.push(IgnoredWork::Expr(&cls.superclass, None, false));
+                stack.push(IgnoredWork::Expr(&cls.superclass, None, false, here));
             }
-            IgnoredWork::FnDef(fn_def) => {
+            IgnoredWork::FnDef(fn_def, outer) => {
+                let here = opt_span_or(fn_def.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
-                let is_block = matches!(fn_def.body.as_ref(), Expr::Block { .. });
-                stack.push(IgnoredWork::Expr(&fn_def.body, None, is_block));
-                for p in &fn_def.params {
-                    if let Some(ref n) = p.name {
+                let is_block = matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
+                stack.push(IgnoredWork::Expr(&fn_def.expr, None, is_block, here));
+                for a in &fn_def.args {
+                    if let Some(ref n) = a.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                     }
                 }
@@ -797,226 +892,189 @@ fn check_ignored_results(
                 }
                 stack.push(IgnoredWork::PushScope);
             }
-            IgnoredWork::Stmt(stmt, last_in_fn, forced_construct) => match stmt {
-                Statement::Const(c) => {
-                    stack.push(IgnoredWork::BindBreaker(c.name.clone(), None));
-                    stack.push(IgnoredWork::Expr(&c.value, None, false));
-                }
-                Statement::Let(l) => {
-                    stack.push(IgnoredWork::BindBreaker(l.name.clone(), None));
-                    if let Some(v) = &l.value {
-                        stack.push(IgnoredWork::Expr(v, None, false));
-                    }
-                }
-                Statement::Assign(a) => {
-                    stack.push(IgnoredWork::Expr(&a.value, None, false));
-                }
-                Statement::Fn(f) => stack.push(IgnoredWork::FnDef(f)),
-                Statement::Class(c) => stack.push(IgnoredWork::ClassDef(c)),
-                Statement::Expr(e) => {
-                    let pass_fn_body =
-                        last_in_fn && matches!(e.as_ref(), Expr::Block { breaker: None, .. });
-                    stack.push(IgnoredWork::Expr(
-                        e,
-                        Some(Discard {
-                            construct: forced_construct,
-                            last_in_function: last_in_fn,
-                        }),
-                        pass_fn_body,
-                    ));
-                }
-            },
-            IgnoredWork::Expr(expr, discard, is_fn_body) => match expr {
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    if let Some(d) = discard.as_ref()
-                        && let Some(res) = result
-                    {
-                        // Unwrap nested blocks with results to match JS
-                        // `IgnoredResults.#visitBlock`.
-                        let mut at: &Expr = &res.expr;
-                        while let Expr::Block {
-                            result: Some(inner_res),
-                            ..
-                        } = at
+            IgnoredWork::Expr(expr, discard, is_fn_body, outer) => {
+                let here = opt_span_or(expr.span(), outer);
+                match expr {
+                    CoreExpr::Block(b) => {
+                        if let Some(d) = discard.as_ref()
+                            && let Some(ref res) = b.result
                         {
-                            at = &inner_res.expr;
-                        }
-                        let construct = d
-                            .construct
-                            .clone()
-                            .unwrap_or_else(|| naming_of_breaker(breaker.as_ref()));
-                        let msg = format_ignored_result(&construct, d.last_in_function);
-                        return Err(syn_err_at(source, path, at.span(), msg));
-                    }
-                    stack.push(IgnoredWork::PopScope);
-                    if let Some(res) = result {
-                        stack.push(IgnoredWork::Expr(&res.expr, None, false));
-                    }
-                    let is_continue =
-                        breaker.as_ref().and_then(Wtf8String::as_str) == Some("break continue");
-                    let last_idx = statements.len().saturating_sub(1);
-                    let mut ranges: Vec<(usize, usize, bool)> = Vec::new();
-                    let mut i = 0;
-                    while i < statements.len() {
-                        if matches!(statements[i], Statement::Fn(_) | Statement::Class(_)) {
-                            let start = i;
-                            while i < statements.len()
-                                && matches!(statements[i], Statement::Fn(_) | Statement::Class(_))
+                            let mut at: &CoreExpr = res;
+                            while let CoreExpr::Block(inner_b) = at
+                                && let Some(ref inner_res) = inner_b.result
                             {
-                                i += 1;
+                                at = inner_res;
                             }
-                            ranges.push((start, i, true));
-                        } else {
-                            ranges.push((i, i + 1, false));
-                            i += 1;
+                            let construct = d
+                                .construct
+                                .clone()
+                                .unwrap_or_else(|| naming_of_breaker(b.breaker_name.as_ref()));
+                            let msg = format_ignored_result(&construct, d.last_in_function);
+                            let err_span = opt_span_or(at.span(), opt_span_or(res.span(), here));
+                            return Err(make_problem(msg, err_span));
                         }
-                    }
-                    for (start, end, is_fn_run) in ranges.into_iter().rev() {
-                        if is_fn_run {
-                            stack.push(IgnoredWork::FnRun(&statements[start..end]));
-                        } else {
-                            let is_last = is_fn_body && start == last_idx && result.is_none();
-                            let forced = if is_continue
-                                && matches!(
-                                    statements[start],
-                                    Statement::Expr(ref e) if matches!(e.as_ref(), Expr::If { .. })
-                                ) {
-                                Some(IgnoredConstruct::While)
-                            } else {
-                                None
-                            };
-                            stack.push(IgnoredWork::Stmt(&statements[start], is_last, forced));
-                        }
-                    }
-                    if let Some(b) = breaker {
-                        stack.push(IgnoredWork::BindBreaker(b.clone(), Some(discard.is_some())));
-                    }
-                    stack.push(IgnoredWork::PushScope);
-                }
-                Expr::If {
-                    test,
-                    then_branch,
-                    else_branch,
-                    ..
-                } => {
-                    let branch_discard = discard.map(|d| Discard {
-                        construct: d.construct.or(Some(IgnoredConstruct::If)),
-                        last_in_function: d.last_in_function,
-                    });
-                    if let Some(eb) = else_branch {
-                        stack.push(IgnoredWork::Expr(eb, branch_discard.clone(), false));
-                    }
-                    stack.push(IgnoredWork::Expr(then_branch, branch_discard, false));
-                    stack.push(IgnoredWork::Expr(test, None, false));
-                }
-                Expr::Loop { body, .. } => {
-                    stack.push(IgnoredWork::Expr(
-                        body,
-                        Some(Discard {
-                            construct: None,
-                            last_in_function: false,
-                        }),
-                        false,
-                    ));
-                }
-                Expr::Try(t) => {
-                    let branch_discard = discard.map(|d| Discard {
-                        construct: d.construct.or(Some(IgnoredConstruct::Try)),
-                        last_in_function: d.last_in_function,
-                    });
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(IgnoredWork::Expr(
-                            fin,
-                            Some(Discard {
-                                construct: Some(IgnoredConstruct::Finally),
-                                last_in_function: false,
-                            }),
-                            false,
-                        ));
-                    }
-                    if let Some(ref handler) = t.handler {
                         stack.push(IgnoredWork::PopScope);
-                        stack.push(IgnoredWork::Expr(handler, branch_discard.clone(), false));
-                        if let Some(ref cb) = t.catch_binding {
-                            stack.push(IgnoredWork::BindBreaker(cb.name.clone(), None));
+                        if let Some(ref res) = b.result {
+                            stack.push(IgnoredWork::Expr(res, None, false, here));
+                        }
+                        let is_continue = b.breaker_name.as_ref().and_then(Wtf8String::as_str)
+                            == Some("break continue");
+                        let last_idx = b.statements.len().saturating_sub(1);
+                        for (i, st) in b.statements.iter().enumerate().rev() {
+                            match st {
+                                CoreBlockStmt::VarSet(vs) => {
+                                    let vs_span = opt_span_or(vs.span.as_ref(), here);
+                                    stack.push(IgnoredWork::Expr(&vs.expr, None, false, vs_span));
+                                }
+                                CoreBlockStmt::Expr(e) => {
+                                    let is_last = is_fn_body && i == last_idx && b.result.is_none();
+                                    let forced =
+                                        if is_continue && matches!(e.as_ref(), CoreExpr::If(_)) {
+                                            Some(IgnoredConstruct::While)
+                                        } else {
+                                            None
+                                        };
+                                    let pass_fn_body = is_last
+                                        && matches!(e.as_ref(), CoreExpr::Block(ib) if ib.breaker_name.is_none());
+                                    stack.push(IgnoredWork::Expr(
+                                        e,
+                                        Some(Discard {
+                                            construct: forced,
+                                            last_in_function: is_last,
+                                        }),
+                                        pass_fn_body,
+                                        here,
+                                    ));
+                                }
+                            }
+                        }
+                        for f in b.funcs.iter().rev() {
+                            stack.push(IgnoredWork::BlockDef(f, here));
+                        }
+                        for v in b.vars.iter().rev() {
+                            stack.push(IgnoredWork::VarDef(v, here));
+                        }
+                        for f in &b.funcs {
+                            if let Some(n) = f.name() {
+                                stack.push(IgnoredWork::BindBreaker(n.clone(), None));
+                            }
+                        }
+                        for v in &b.vars {
+                            stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
+                        }
+                        if let Some(ref br) = b.breaker_name {
+                            stack.push(IgnoredWork::BindBreaker(
+                                br.clone(),
+                                Some(discard.is_some()),
+                            ));
                         }
                         stack.push(IgnoredWork::PushScope);
                     }
-                    stack.push(IgnoredWork::Expr(&t.body, branch_discard, false));
-                }
-                Expr::MethodCall {
-                    target,
-                    name,
-                    args,
-                    span,
-                    ..
-                } => {
-                    if !args.is_empty()
-                        && name.as_str() == Some("break")
-                        && let Expr::Var { name: tname, .. } = target.as_ref()
-                        && lookup_breaker_discarded(tname, &breaker_scopes)
-                    {
-                        return Err(syn_err_at(source, path, span, format_ignored_break(tname)));
+                    CoreExpr::If(i) => {
+                        let branch_discard = discard.map(|d| Discard {
+                            construct: d.construct.or(Some(IgnoredConstruct::If)),
+                            last_in_function: d.last_in_function,
+                        });
+                        if let Some(ref eb) = i.else_branch {
+                            stack.push(IgnoredWork::Expr(eb, branch_discard.clone(), false, here));
+                        }
+                        stack.push(IgnoredWork::Expr(
+                            &i.then_branch,
+                            branch_discard,
+                            false,
+                            here,
+                        ));
+                        stack.push(IgnoredWork::Expr(&i.test, None, false, here));
                     }
-                    push_call_args_children(args, &mut stack, |e| {
-                        IgnoredWork::Expr(e, None, false)
-                    });
-                    stack.push(IgnoredWork::Expr(target, None, false));
+                    CoreExpr::Loop(l) => {
+                        stack.push(IgnoredWork::Expr(
+                            &l.expr,
+                            Some(Discard {
+                                construct: None,
+                                last_in_function: false,
+                            }),
+                            false,
+                            here,
+                        ));
+                    }
+                    CoreExpr::Try(t) => {
+                        let branch_discard = discard.map(|d| Discard {
+                            construct: d.construct.or(Some(IgnoredConstruct::Try)),
+                            last_in_function: d.last_in_function,
+                        });
+                        if let Some(ref fin) = t.finally_expr {
+                            stack.push(IgnoredWork::Expr(
+                                fin,
+                                Some(Discard {
+                                    construct: Some(IgnoredConstruct::Finally),
+                                    last_in_function: false,
+                                }),
+                                false,
+                                here,
+                            ));
+                        }
+                        if let Some(ref handler) = t.handler {
+                            stack.push(IgnoredWork::PopScope);
+                            stack.push(IgnoredWork::Expr(
+                                handler,
+                                branch_discard.clone(),
+                                false,
+                                here,
+                            ));
+                            if let Some(ref ca) = t.catch_arg
+                                && let Some(ref cn) = ca.name
+                            {
+                                stack.push(IgnoredWork::BindBreaker(cn.clone(), None));
+                            }
+                            stack.push(IgnoredWork::PushScope);
+                        }
+                        stack.push(IgnoredWork::Expr(&t.body, branch_discard, false, here));
+                    }
+                    CoreExpr::Call(c) => {
+                        if let CoreExpr::VarRef(v) = c.target.as_ref()
+                            && breaker_scopes.get(&v.name) == Some(Some(true))
+                            && is_break_call_with_value(&c.message)
+                        {
+                            return Err(make_problem(format_ignored_break(&v.name), here));
+                        }
+                        stack.push(IgnoredWork::Expr(&c.message, None, false, here));
+                        stack.push(IgnoredWork::Expr(&c.target, None, false, here));
+                    }
+                    CoreExpr::Function(f) => stack.push(IgnoredWork::FnDef(f, outer)),
+                    CoreExpr::Class(c) => stack.push(IgnoredWork::ClassDef(c, outer)),
+                    other => push_core_expr_children(other, &mut stack, |e| {
+                        IgnoredWork::Expr(e, None, false, here)
+                    }),
                 }
-                Expr::Fn(fn_def) => stack.push(IgnoredWork::FnDef(fn_def)),
-                Expr::Class(cls) => stack.push(IgnoredWork::ClassDef(cls)),
-                other => {
-                    push_expr_children(other, &mut stack, |e| IgnoredWork::Expr(e, None, false))
-                }
-            },
+            }
         }
     }
     Ok(())
 }
 
 // ---------------------------------------------------------------------------
-// 2. OwnDeclarationUses (iterative)
+// 4. OwnDeclarationUses (iterative, over CoreProgram)
 // ---------------------------------------------------------------------------
 
 enum OwnUseWork<'a> {
-    Stmt(&'a Statement),
-    FnRun(&'a [Statement]),
-    FnDef(&'a FnDef),
-    ClassDef(&'a ClassDef),
-    GuardRef(&'a GuardRef),
-    Expr(&'a Expr),
+    Expr(&'a CoreExpr, Option<&'a Span>),
+    VarDef(&'a CoreVarDef, Option<&'a Span>),
+    BlockDef(&'a CoreBlockDef, Option<&'a Span>),
+    BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
+    FnDef(&'a CoreFunction, bool, Option<&'a Span>),
+    ClassDef(&'a CoreClass, Option<&'a Span>),
+    GuardRef(&'a CoreVarRef, Option<&'a Span>),
     PopPending(Wtf8String, Option<usize>),
     AddShadow(Wtf8String),
     PushScope,
     PopScope,
 }
 
-fn check_own_declaration_uses(
-    program: &Program,
-    source: &str,
-    path: Option<&str>,
-) -> Result<(), ParseError> {
-    // Map each pending name -> depth of `block_shadows` at the moment it became
-    // pending. A name is forbidden if it is in `pending` and no scope created
-    // *inside* its declaration has declared (shadowed) it.
+fn check_core_own_declaration_uses(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
     let mut pending: HashMap<Wtf8String, usize> = HashMap::new();
     let mut block_shadows: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
-    let mut stack: Vec<OwnUseWork<'_>> = Vec::new();
-
-    if let Some(res) = &program.result {
-        stack.push(OwnUseWork::Expr(&res.expr));
-    }
-    push_stmts_with_fn_runs(
-        &program.statements,
-        &mut stack,
-        OwnUseWork::Stmt,
-        OwnUseWork::FnRun,
-    );
+    let mut stack: Vec<OwnUseWork<'_>> =
+        vec![OwnUseWork::Expr(&program.body, program.span.as_ref())];
 
     let is_own_use = |name: &Wtf8String,
                       pending: &HashMap<Wtf8String, usize>,
@@ -1042,70 +1100,50 @@ fn check_own_declaration_uses(
                     top.insert(name);
                 }
             }
-            OwnUseWork::PushScope => {
-                block_shadows.push(HashSet::new());
-            }
+            OwnUseWork::PushScope => block_shadows.push(HashSet::new()),
             OwnUseWork::PopScope => {
                 block_shadows.pop();
             }
-            OwnUseWork::GuardRef(g) => {
+            OwnUseWork::GuardRef(g, outer) => {
                 if is_own_use(&g.name, &pending, &block_shadows) {
-                    return Err(syn_err_at(
-                        source,
-                        path,
-                        &g.span,
+                    return Err(make_problem(
                         format!(
                             "Cannot use `{}` in its own declaration.",
                             reference_text_of(&g.name)
                         ),
+                        opt_span_or(g.span.as_ref(), outer),
                     ));
                 }
             }
-            OwnUseWork::FnRun(run) => {
-                for stmt in run {
-                    let name = match stmt {
-                        Statement::Fn(f) => f.name.as_ref(),
-                        Statement::Class(c) => c.name.as_ref(),
-                        _ => None,
-                    };
-                    if let Some(n) = name
-                        && let Some(top) = block_shadows.last_mut()
-                    {
-                        top.insert(n.clone());
-                    }
-                }
-                for stmt in run.iter().rev() {
-                    match stmt {
-                        Statement::Fn(f) => stack.push(OwnUseWork::FnDef(f)),
-                        Statement::Class(c) => stack.push(OwnUseWork::ClassDef(c)),
-                        _ => {}
-                    }
-                }
-            }
-            OwnUseWork::ClassDef(cls) => {
+            OwnUseWork::BlockDef(def, outer) => match def {
+                CoreBlockDef::Function(f) => stack.push(OwnUseWork::FnDef(f, true, outer)),
+                CoreBlockDef::Class(c) => stack.push(OwnUseWork::ClassDef(c, outer)),
+            },
+            OwnUseWork::ClassDef(cls, outer) => {
+                let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(OwnUseWork::PopScope);
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(OwnUseWork::FnDef(f));
+                    stack.push(OwnUseWork::FnDef(f, true, here));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(OwnUseWork::FnDef(m));
+                    stack.push(OwnUseWork::FnDef(m, false, here));
                 }
-                stack.push(OwnUseWork::FnDef(&cls.static_constructor));
+                stack.push(OwnUseWork::FnDef(&cls.static_constructor, false, here));
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(OwnUseWork::FnDef(f));
+                    stack.push(OwnUseWork::FnDef(f, true, here));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(OwnUseWork::FnDef(m));
+                    stack.push(OwnUseWork::FnDef(m, false, here));
                 }
-                stack.push(OwnUseWork::FnDef(&cls.instance_constructor));
+                stack.push(OwnUseWork::FnDef(&cls.instance_constructor, false, here));
                 for v in cls.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(OwnUseWork::GuardRef(g));
+                        stack.push(OwnUseWork::GuardRef(g, opt_span_or(v.span.as_ref(), here)));
                     }
                 }
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(OwnUseWork::GuardRef(g));
+                        stack.push(OwnUseWork::GuardRef(g, opt_span_or(v.span.as_ref(), here)));
                     }
                 }
                 for f in &cls.static_funcs {
@@ -1127,162 +1165,154 @@ fn check_own_declaration_uses(
                 stack.push(OwnUseWork::AddShadow(cls.own_name()));
                 stack.push(OwnUseWork::AddShadow(Wtf8String::from("this")));
                 stack.push(OwnUseWork::PushScope);
-                stack.push(OwnUseWork::Expr(&cls.superclass));
+                stack.push(OwnUseWork::Expr(&cls.superclass, here));
             }
-            OwnUseWork::FnDef(fn_def) => {
+            OwnUseWork::FnDef(fn_def, binds_own_name, outer) => {
+                let here = opt_span_or(fn_def.span.as_ref(), outer);
                 stack.push(OwnUseWork::PopScope);
-                stack.push(OwnUseWork::Expr(&fn_def.body));
-                for p in &fn_def.params {
-                    if let Some(ref n) = p.name {
+                stack.push(OwnUseWork::Expr(&fn_def.expr, here));
+                for a in &fn_def.args {
+                    if let Some(ref n) = a.name {
                         stack.push(OwnUseWork::AddShadow(n.clone()));
                     }
                 }
-                if fn_def.binds_own_name
-                    && let Some(ref n) = fn_def.name
-                {
+                if binds_own_name && let Some(ref n) = fn_def.name {
                     stack.push(OwnUseWork::AddShadow(n.clone()));
                 }
                 stack.push(OwnUseWork::PushScope);
-                // Argument and result guards resolve in the enclosing scope.
-                if let Some(rg) = &fn_def.result_guard
-                    && let Some(g) = guard_ref_of(rg)
-                {
-                    stack.push(OwnUseWork::GuardRef(g));
+                if let Some(g) = fn_def.result_guard_ref() {
+                    stack.push(OwnUseWork::GuardRef(g, here));
                 }
-                for p in fn_def.params.iter().rev() {
-                    if let Some(ref g) = p.guard {
-                        stack.push(OwnUseWork::GuardRef(g));
+                for a in fn_def.args.iter().rev() {
+                    if let Some(ref g) = a.guard {
+                        stack.push(OwnUseWork::GuardRef(g, opt_span_or(a.span.as_ref(), here)));
                     }
                 }
             }
-            OwnUseWork::Stmt(stmt) => match stmt {
-                Statement::Const(c) => {
-                    let prev = pending.insert(c.name.clone(), block_shadows.len());
-                    stack.push(OwnUseWork::AddShadow(c.name.clone()));
-                    stack.push(OwnUseWork::PopPending(c.name.clone(), prev));
-                    stack.push(OwnUseWork::Expr(&c.value));
-                    if let Some(ref g) = c.guard {
-                        stack.push(OwnUseWork::GuardRef(g));
-                    }
+            OwnUseWork::VarDef(v, outer) => {
+                let here = opt_span_or(v.span.as_ref(), outer);
+                let prev = pending.insert(v.name.clone(), block_shadows.len());
+                stack.push(OwnUseWork::AddShadow(v.name.clone()));
+                stack.push(OwnUseWork::PopPending(v.name.clone(), prev));
+                stack.push(OwnUseWork::Expr(&v.expr, here));
+                if let Some(ref g) = v.guard {
+                    stack.push(OwnUseWork::GuardRef(g, here));
                 }
-                Statement::Let(l) => {
-                    let prev = pending.insert(l.name.clone(), block_shadows.len());
-                    stack.push(OwnUseWork::AddShadow(l.name.clone()));
-                    stack.push(OwnUseWork::PopPending(l.name.clone(), prev));
-                    if let Some(ref init) = l.value {
-                        stack.push(OwnUseWork::Expr(init));
-                    }
-                    if let Some(ref g) = l.guard {
-                        stack.push(OwnUseWork::GuardRef(g));
-                    }
-                }
-                Statement::Assign(a) => {
-                    if is_own_use(&a.name, &pending, &block_shadows) {
-                        return Err(syn_err_at(
-                            source,
-                            path,
-                            &a.name_span,
+            }
+            OwnUseWork::BlockStmt(stmt, outer) => match stmt {
+                CoreBlockStmt::VarSet(vs) => {
+                    let here = opt_span_or(vs.span.as_ref(), outer);
+                    if is_own_use(&vs.name, &pending, &block_shadows) {
+                        return Err(make_problem(
                             format!(
                                 "Cannot use `{}` in its own declaration.",
-                                reference_text_of(&a.name)
+                                reference_text_of(&vs.name)
                             ),
+                            here,
                         ));
                     }
-                    stack.push(OwnUseWork::Expr(&a.value));
+                    stack.push(OwnUseWork::Expr(&vs.expr, here));
                 }
-                Statement::Fn(f) => stack.push(OwnUseWork::FnDef(f)),
-                Statement::Class(c) => stack.push(OwnUseWork::ClassDef(c)),
-                Statement::Expr(e) => stack.push(OwnUseWork::Expr(e)),
+                CoreBlockStmt::Expr(e) => stack.push(OwnUseWork::Expr(e, outer)),
             },
-            OwnUseWork::Expr(expr) => match expr {
-                Expr::Literal { .. } | Expr::Void { .. } => {}
-                Expr::Var { name, span } => {
-                    if is_own_use(name, &pending, &block_shadows) {
-                        return Err(syn_err_at(
-                            source,
-                            path,
-                            span,
-                            format!(
-                                "Cannot use `{}` in its own declaration.",
-                                reference_text_of(name)
-                            ),
-                        ));
+            OwnUseWork::Expr(expr, outer) => {
+                let here = opt_span_or(expr.span(), outer);
+                match expr {
+                    CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+                    CoreExpr::VarRef(v) => {
+                        if is_own_use(&v.name, &pending, &block_shadows) {
+                            return Err(make_problem(
+                                format!(
+                                    "Cannot use `{}` in its own declaration.",
+                                    reference_text_of(&v.name)
+                                ),
+                                here,
+                            ));
+                        }
                     }
-                }
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    stack.push(OwnUseWork::PopScope);
-                    if let Some(res) = result {
-                        stack.push(OwnUseWork::Expr(&res.expr));
-                    }
-                    push_stmts_with_fn_runs(
-                        statements,
-                        &mut stack,
-                        OwnUseWork::Stmt,
-                        OwnUseWork::FnRun,
-                    );
-                    if let Some(b) = breaker {
-                        stack.push(OwnUseWork::AddShadow(b.clone()));
-                    }
-                    stack.push(OwnUseWork::PushScope);
-                }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(OwnUseWork::Expr(fin));
-                    }
-                    if let Some(ref h) = t.handler {
+                    CoreExpr::Block(b) => {
                         stack.push(OwnUseWork::PopScope);
-                        stack.push(OwnUseWork::Expr(h));
-                        if let Some(ref cb) = t.catch_binding {
-                            stack.push(OwnUseWork::AddShadow(cb.name.clone()));
+                        if let Some(ref res) = b.result {
+                            stack.push(OwnUseWork::Expr(res, here));
+                        }
+                        for st in b.statements.iter().rev() {
+                            stack.push(OwnUseWork::BlockStmt(st, here));
+                        }
+                        for f in b.funcs.iter().rev() {
+                            stack.push(OwnUseWork::BlockDef(f, here));
+                        }
+                        for f in &b.funcs {
+                            if let Some(n) = f.name() {
+                                stack.push(OwnUseWork::AddShadow(n.clone()));
+                            }
+                        }
+                        for v in b.vars.iter().rev() {
+                            stack.push(OwnUseWork::VarDef(v, here));
+                        }
+                        if let Some(ref br) = b.breaker_name {
+                            stack.push(OwnUseWork::AddShadow(br.clone()));
                         }
                         stack.push(OwnUseWork::PushScope);
                     }
-                    stack.push(OwnUseWork::Expr(&t.body));
+                    CoreExpr::Try(t) => {
+                        if let Some(ref fin) = t.finally_expr {
+                            stack.push(OwnUseWork::Expr(fin, here));
+                        }
+                        if let Some(ref h) = t.handler {
+                            stack.push(OwnUseWork::PopScope);
+                            stack.push(OwnUseWork::Expr(h, here));
+                            if let Some(ref ca) = t.catch_arg
+                                && let Some(ref cn) = ca.name
+                            {
+                                stack.push(OwnUseWork::AddShadow(cn.clone()));
+                            }
+                            stack.push(OwnUseWork::PushScope);
+                        }
+                        stack.push(OwnUseWork::Expr(&t.body, here));
+                    }
+                    CoreExpr::Function(f) => stack.push(OwnUseWork::FnDef(f, true, outer)),
+                    CoreExpr::Class(c) => stack.push(OwnUseWork::ClassDef(c, outer)),
+                    other => {
+                        push_core_expr_children(other, &mut stack, |e| OwnUseWork::Expr(e, here))
+                    }
                 }
-                Expr::Fn(fn_def) => stack.push(OwnUseWork::FnDef(fn_def)),
-                Expr::Class(cls) => stack.push(OwnUseWork::ClassDef(cls)),
-                other => push_expr_children(other, &mut stack, OwnUseWork::Expr),
-            },
+            }
         }
     }
     Ok(())
 }
 
 // ---------------------------------------------------------------------------
-// 3. UnusedBindings (iterative)
+// 5. UnusedBindings (iterative, over CoreProgram)
 // ---------------------------------------------------------------------------
 
 struct TrackedBinding {
     name: Wtf8String,
     what: &'static str,
-    span: Span,
+    span: Option<Span>,
     marked_unused: bool,
     used: bool,
 }
 
 enum UnusedWork<'a> {
-    Stmt(&'a Statement, bool),
-    FnRun(&'a [Statement], bool),
-    FnDef(&'a FnDef),
-    ClassDef(&'a ClassDef),
-    GuardRef(&'a GuardRef),
-    Expr(&'a Expr),
+    Expr(&'a CoreExpr, Option<&'a Span>),
+    VarDef(&'a CoreVarDef, Option<&'a Span>),
+    BlockDef(&'a CoreBlockDef, Option<&'a Span>),
+    BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
+    FnDef(&'a CoreFunction, bool, bool, Option<&'a Span>), // (fn_def, args_count, binds_own_name, outer)
+    ClassDef(&'a CoreClass, Option<&'a Span>),
+    GuardRef(&'a CoreVarRef),
     Declare {
         name: Wtf8String,
         what: Option<&'static str>,
-        span: Span,
+        span: Option<Span>,
         unused: bool,
         pre_used: bool,
     },
     DeclareStatic {
         name: Wtf8String,
         what: &'static str,
-        span: Span,
+        span: Option<Span>,
         unused: bool,
     },
     PushClass(Wtf8String),
@@ -1291,52 +1321,92 @@ enum UnusedWork<'a> {
     PopScope,
 }
 
-fn check_unused_bindings(
-    program: &Program,
-    source: &str,
-    path: Option<&str>,
-    mode: ParseMode,
-) -> Result<(), ParseError> {
-    let exported_names: HashSet<&Wtf8String> = program.exports.iter().collect();
+fn check_core_unused_bindings(
+    program: &CoreProgram,
+    options: CoreCheckOptions,
+) -> Result<(), CoreCheckProblem> {
+    // Collect definitions that count as read by definition (`#readAnyway` in
+    // JS `UnusedBindings.js`), keyed by node pointer identity.
+    let mut read_anyway_vars: HashSet<*const CoreVarDef> = HashSet::new();
+    let mut read_anyway_defs: HashSet<*const CoreBlockDef> = HashSet::new();
+
+    if let CoreExpr::Block(root_block) = program.body.as_ref() {
+        let exported_names: HashSet<&Wtf8String> = program.exports.iter().collect();
+        let mut cur: Option<&CoreBlock> = Some(root_block);
+        let mut depth = 0usize;
+        while let Some(b) = cur {
+            let allow_repl_unused = depth < options.allow_unused_top_block_depth;
+            for v in &b.vars {
+                if exported_names.contains(&v.name) || (allow_repl_unused && !v.unused) {
+                    read_anyway_vars.insert(std::ptr::from_ref(v));
+                }
+            }
+            for f in &b.funcs {
+                let is_main = matches!(
+                    f,
+                    CoreBlockDef::Function(fn_def)
+                        if fn_def.name.as_ref().and_then(Wtf8String::as_str) == Some("main")
+                );
+                let is_exported = f.name().is_some_and(|n| exported_names.contains(n));
+                if is_main || is_exported || (allow_repl_unused && !f.unused()) {
+                    read_anyway_defs.insert(std::ptr::from_ref(f));
+                }
+            }
+            cur = b.nested_top_level_block();
+            depth += 1;
+        }
+    }
+
     let mut tracked: Vec<TrackedBinding> = Vec::new();
     let mut scopes: UndoScopeMap<Option<usize>> = UndoScopeMap::new();
     scopes.push_scope();
+    scopes.insert(Wtf8String::from("intrinsics"), None);
     let mut class_stack: Vec<(Wtf8String, HashMap<Wtf8String, usize>)> = Vec::new();
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
     for imp in &program.imports {
+        let imp_span = opt_span_or(imp.span.as_ref(), program.span.as_ref()).cloned();
         if let Some(ref ns) = imp.namespace {
+            let idx = tracked.len();
             tracked.push(TrackedBinding {
                 name: ns.clone(),
                 what: "import",
-                span: imp.span.clone(),
+                span: imp_span.clone(),
                 marked_unused: false,
-                used: !imp.bindings.is_empty() || mode == ParseMode::Repl,
+                used: options.allow_unused_imports || !imp.bindings.is_empty(),
             });
+            scopes.insert(ns.clone(), Some(idx));
+            for b in &imp.bindings {
+                scopes.insert(b.name.clone(), None);
+            }
         } else {
             for b in &imp.bindings {
                 let idx = tracked.len();
                 tracked.push(TrackedBinding {
                     name: b.name.clone(),
                     what: "import",
-                    span: imp.span.clone(),
+                    span: imp_span.clone(),
                     marked_unused: false,
-                    used: mode == ParseMode::Repl,
+                    used: options.allow_unused_imports,
                 });
                 scopes.insert(b.name.clone(), Some(idx));
             }
         }
     }
 
-    if let Some(res) = &program.result {
-        stack.push(UnusedWork::Expr(&res.expr));
+    // A top-level program's synthetic function (`emit result`, optional itemName)
+    // does not count its arguments as unused bindings.
+    if let CoreExpr::Function(f) = program.body.as_ref()
+        && f.args
+            .first()
+            .and_then(|a| a.name.as_ref())
+            .and_then(Wtf8String::as_str)
+            == Some("emit result")
+    {
+        stack.push(UnusedWork::FnDef(f, false, false, program.span.as_ref()));
+    } else {
+        stack.push(UnusedWork::Expr(&program.body, program.span.as_ref()));
     }
-    push_stmts_with_fn_runs(
-        &program.statements,
-        &mut stack,
-        |s| UnusedWork::Stmt(s, true),
-        |r| UnusedWork::FnRun(r, true),
-    );
 
     let mark_used = |name: &Wtf8String,
                      scopes: &UndoScopeMap<Option<usize>>,
@@ -1400,72 +1470,38 @@ fn check_unused_bindings(
             UnusedWork::GuardRef(g) => {
                 mark_used(&g.name, &scopes, &mut tracked);
             }
-            UnusedWork::FnRun(run, is_top_level) => {
-                for stmt in run {
-                    match stmt {
-                        Statement::Fn(f) => {
-                            if let Some(ref name) = f.name {
-                                let is_main = is_top_level
-                                    && mode != ParseMode::TopLevel
-                                    && name.as_str() == Some("main");
-                                let is_exported = is_top_level && exported_names.contains(name);
-                                let pre_used = is_main
-                                    || is_exported
-                                    || (is_top_level && mode == ParseMode::Repl && !f.unused);
-                                let idx = tracked.len();
-                                tracked.push(TrackedBinding {
-                                    name: name.clone(),
-                                    what: "function",
-                                    span: f.span.clone(),
-                                    marked_unused: f.unused,
-                                    used: pre_used,
-                                });
-                                scopes.insert(name.clone(), Some(idx));
-                            }
-                        }
-                        Statement::Class(c) => {
-                            if let Some(ref name) = c.name {
-                                let pre_used = (is_top_level && exported_names.contains(name))
-                                    || (is_top_level && mode == ParseMode::Repl && !c.unused);
-                                let idx = tracked.len();
-                                tracked.push(TrackedBinding {
-                                    name: name.clone(),
-                                    what: "class",
-                                    span: c.span.clone(),
-                                    marked_unused: c.unused,
-                                    used: pre_used,
-                                });
-                                scopes.insert(name.clone(), Some(idx));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                for stmt in run.iter().rev() {
-                    match stmt {
-                        Statement::Fn(f) => stack.push(UnusedWork::FnDef(f)),
-                        Statement::Class(c) => stack.push(UnusedWork::ClassDef(c)),
-                        _ => {}
-                    }
-                }
-            }
-            UnusedWork::ClassDef(cls) => {
+            UnusedWork::BlockDef(def, outer) => match def {
+                CoreBlockDef::Function(f) => stack.push(UnusedWork::FnDef(f, true, true, outer)),
+                CoreBlockDef::Class(c) => stack.push(UnusedWork::ClassDef(c, outer)),
+            },
+            UnusedWork::ClassDef(cls, outer) => {
+                let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(UnusedWork::PopScope);
                 stack.push(UnusedWork::PopClass);
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(UnusedWork::FnDef(f));
+                    stack.push(UnusedWork::FnDef(f, true, true, here));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(UnusedWork::FnDef(m));
+                    stack.push(UnusedWork::FnDef(m, true, false, here));
                 }
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(UnusedWork::FnDef(f));
+                    stack.push(UnusedWork::FnDef(f, true, true, here));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(UnusedWork::FnDef(m));
+                    stack.push(UnusedWork::FnDef(m, true, false, here));
                 }
-                stack.push(UnusedWork::FnDef(&cls.static_constructor));
-                stack.push(UnusedWork::FnDef(&cls.instance_constructor));
+                stack.push(UnusedWork::FnDef(
+                    &cls.static_constructor,
+                    true,
+                    false,
+                    here,
+                ));
+                stack.push(UnusedWork::FnDef(
+                    &cls.instance_constructor,
+                    true,
+                    false,
+                    here,
+                ));
                 for v in cls.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
                         stack.push(UnusedWork::GuardRef(g));
@@ -1481,7 +1517,7 @@ fn check_unused_bindings(
                         stack.push(UnusedWork::DeclareStatic {
                             name: n.clone(),
                             what: "static helper function",
-                            span: f.span.clone(),
+                            span: opt_span_or(f.span.as_ref(), here).cloned(),
                             unused: f.unused,
                         });
                     }
@@ -1494,7 +1530,7 @@ fn check_unused_bindings(
                         } else {
                             "static variable"
                         },
-                        span: v.span.clone(),
+                        span: opt_span_or(v.span.as_ref(), here).cloned(),
                         unused: v.unused,
                     });
                 }
@@ -1503,7 +1539,7 @@ fn check_unused_bindings(
                         stack.push(UnusedWork::Declare {
                             name: n.clone(),
                             what: Some("helper function"),
-                            span: f.span.clone(),
+                            span: opt_span_or(f.span.as_ref(), here).cloned(),
                             unused: f.unused,
                             pre_used: false,
                         });
@@ -1517,7 +1553,7 @@ fn check_unused_bindings(
                         } else {
                             "instance variable"
                         }),
-                        span: v.span.clone(),
+                        span: opt_span_or(v.span.as_ref(), here).cloned(),
                         unused: v.unused,
                         pre_used: false,
                     });
@@ -1531,33 +1567,31 @@ fn check_unused_bindings(
                     stack.push(UnusedWork::Declare {
                         name,
                         what: None,
-                        span: cls.span.clone(),
+                        span: here.cloned(),
                         unused: false,
                         pre_used: false,
                     });
                 }
                 stack.push(UnusedWork::PushClass(cls.own_name()));
                 stack.push(UnusedWork::PushScope);
-                stack.push(UnusedWork::Expr(&cls.superclass));
+                stack.push(UnusedWork::Expr(&cls.superclass, here));
             }
-            UnusedWork::FnDef(fn_def) => {
+            UnusedWork::FnDef(fn_def, args_count, binds_own_name, outer) => {
+                let here = opt_span_or(fn_def.span.as_ref(), outer);
                 stack.push(UnusedWork::PopScope);
-                stack.push(UnusedWork::Expr(&fn_def.body));
-                for p in fn_def.params.iter().rev() {
-                    if let Some(ref n) = p.name {
+                stack.push(UnusedWork::Expr(&fn_def.expr, here));
+                for a in fn_def.args.iter().rev() {
+                    if let Some(ref n) = a.name {
                         stack.push(UnusedWork::Declare {
                             name: n.clone(),
-                            what: Some("argument"),
-                            span: p.span.clone(),
-                            unused: p.unused,
+                            what: if args_count { Some("argument") } else { None },
+                            span: opt_span_or(a.span.as_ref(), here).cloned(),
+                            unused: a.unused,
                             pre_used: false,
                         });
                     }
                 }
-                // Own name binds to `None` inside the function (when it binds
-                // its own name) so calling only itself does not mark an outer
-                // function statement used.
-                if fn_def.binds_own_name {
+                if binds_own_name {
                     let own_name = fn_def
                         .name
                         .clone()
@@ -1565,135 +1599,136 @@ fn check_unused_bindings(
                     stack.push(UnusedWork::Declare {
                         name: own_name,
                         what: None,
-                        span: fn_def.span.clone(),
+                        span: here.cloned(),
                         unused: false,
                         pre_used: false,
                     });
                 }
                 stack.push(UnusedWork::PushScope);
-                // Param guards and result guard resolve in the outer scope.
-                if let Some(rg) = &fn_def.result_guard
-                    && let Some(g) = guard_ref_of(rg)
-                {
+                if let Some(g) = fn_def.result_guard_ref() {
                     stack.push(UnusedWork::GuardRef(g));
                 }
-                for p in fn_def.params.iter().rev() {
-                    if let Some(ref g) = p.guard {
+                for a in fn_def.args.iter().rev() {
+                    if let Some(ref g) = a.guard {
                         stack.push(UnusedWork::GuardRef(g));
                     }
                 }
             }
-            UnusedWork::Stmt(stmt, is_top_level) => match stmt {
-                Statement::Const(c) => {
-                    stack.push(UnusedWork::Declare {
-                        name: c.name.clone(),
-                        what: Some("variable"),
-                        span: c.span.clone(),
-                        unused: c.unused,
-                        pre_used: (is_top_level && exported_names.contains(&c.name))
-                            || (is_top_level && mode == ParseMode::Repl && !c.unused),
-                    });
-                    stack.push(UnusedWork::Expr(&c.value));
-                    if let Some(ref g) = c.guard {
-                        stack.push(UnusedWork::GuardRef(g));
-                    }
+            UnusedWork::VarDef(v, outer) => {
+                let here = opt_span_or(v.span.as_ref(), outer);
+                let pre_used = read_anyway_vars.contains(&std::ptr::from_ref(v));
+                stack.push(UnusedWork::Declare {
+                    name: v.name.clone(),
+                    what: Some("variable"),
+                    span: here.cloned(),
+                    unused: v.unused,
+                    pre_used,
+                });
+                stack.push(UnusedWork::Expr(&v.expr, here));
+                if let Some(ref g) = v.guard {
+                    stack.push(UnusedWork::GuardRef(g));
                 }
-                Statement::Let(l) => {
-                    stack.push(UnusedWork::Declare {
-                        name: l.name.clone(),
-                        what: Some("variable"),
-                        span: l.span.clone(),
-                        unused: l.unused,
-                        pre_used: is_top_level && mode == ParseMode::Repl && !l.unused,
-                    });
-                    if let Some(ref init) = l.value {
-                        stack.push(UnusedWork::Expr(init));
-                    }
-                    if let Some(ref g) = l.guard {
-                        stack.push(UnusedWork::GuardRef(g));
-                    }
+            }
+            UnusedWork::BlockStmt(stmt, outer) => match stmt {
+                CoreBlockStmt::VarSet(vs) => {
+                    // Plain assignment does not mark the target variable used;
+                    // compound assignments (`x += 1`) already lowered to read
+                    // `VarRef(x)` inside `vs.expr`.
+                    let here = opt_span_or(vs.span.as_ref(), outer);
+                    stack.push(UnusedWork::Expr(&vs.expr, here));
                 }
-                Statement::Assign(a) => {
-                    // Compound assignment (`x += 1`) reads `x`; plain `x = 1`
-                    // does not.
-                    if a.op.is_some() {
-                        mark_used(&a.name, &scopes, &mut tracked);
-                    }
-                    stack.push(UnusedWork::Expr(&a.value));
-                }
-                Statement::Fn(f) => stack.push(UnusedWork::FnDef(f)),
-                Statement::Class(c) => stack.push(UnusedWork::ClassDef(c)),
-                Statement::Expr(e) => stack.push(UnusedWork::Expr(e)),
+                CoreBlockStmt::Expr(e) => stack.push(UnusedWork::Expr(e, outer)),
             },
-            UnusedWork::Expr(expr) => match expr {
-                Expr::Literal { .. } | Expr::Void { .. } => {}
-                Expr::Var { name, .. } => {
-                    mark_used(name, &scopes, &mut tracked);
-                }
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    stack.push(UnusedWork::PopScope);
-                    if let Some(res) = result {
-                        stack.push(UnusedWork::Expr(&res.expr));
+            UnusedWork::Expr(expr, outer) => {
+                let here = opt_span_or(expr.span(), outer);
+                match expr {
+                    CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+                    CoreExpr::VarRef(v) => {
+                        mark_used(&v.name, &scopes, &mut tracked);
                     }
-                    push_stmts_with_fn_runs(
-                        statements,
-                        &mut stack,
-                        |s| UnusedWork::Stmt(s, false),
-                        |r| UnusedWork::FnRun(r, false),
-                    );
-                    if let Some(b) = breaker {
-                        stack.push(UnusedWork::Declare {
-                            name: b.clone(),
-                            what: None,
-                            span: Span::default(),
-                            unused: false,
-                            pre_used: false,
-                        });
-                    }
-                    stack.push(UnusedWork::PushScope);
-                }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(UnusedWork::Expr(fin));
-                    }
-                    if let Some(ref h) = t.handler {
+                    CoreExpr::Block(b) => {
                         stack.push(UnusedWork::PopScope);
-                        stack.push(UnusedWork::Expr(h));
-                        if let Some(ref cb) = t.catch_binding {
+                        if let Some(ref res) = b.result {
+                            stack.push(UnusedWork::Expr(res, here));
+                        }
+                        for st in b.statements.iter().rev() {
+                            stack.push(UnusedWork::BlockStmt(st, here));
+                        }
+                        for f in b.funcs.iter().rev() {
+                            stack.push(UnusedWork::BlockDef(f, here));
+                        }
+                        for f in b.funcs.iter().rev() {
+                            if let Some(n) = f.name() {
+                                let what = match f {
+                                    CoreBlockDef::Function(_) => "function",
+                                    CoreBlockDef::Class(_) => "class",
+                                };
+                                let pre_used = read_anyway_defs.contains(&std::ptr::from_ref(f));
+                                stack.push(UnusedWork::Declare {
+                                    name: n.clone(),
+                                    what: Some(what),
+                                    span: opt_span_or(f.span(), here).cloned(),
+                                    unused: f.unused(),
+                                    pre_used,
+                                });
+                            }
+                        }
+                        for v in b.vars.iter().rev() {
+                            stack.push(UnusedWork::VarDef(v, here));
+                        }
+                        if let Some(ref br) = b.breaker_name {
                             stack.push(UnusedWork::Declare {
-                                name: cb.name.clone(),
-                                what: Some("variable"),
-                                span: cb.span.clone(),
-                                unused: cb.unused,
+                                name: br.clone(),
+                                what: None,
+                                span: here.cloned(),
+                                unused: false,
                                 pre_used: false,
                             });
                         }
                         stack.push(UnusedWork::PushScope);
                     }
-                    stack.push(UnusedWork::Expr(&t.body));
-                }
-                Expr::Fn(fn_def) => stack.push(UnusedWork::FnDef(fn_def)),
-                Expr::Class(cls) => stack.push(UnusedWork::ClassDef(cls)),
-                Expr::StaticRef { target, name, .. } => {
-                    if let Expr::Var { name: tname, .. } = target.as_ref() {
-                        for (cls_own, statics) in class_stack.iter().rev() {
-                            if tname.as_str() == Some("class") || tname == cls_own {
-                                if let Some(&idx) = statics.get(name) {
-                                    tracked[idx].used = true;
+                    CoreExpr::Try(t) => {
+                        if let Some(ref fin) = t.finally_expr {
+                            stack.push(UnusedWork::Expr(fin, here));
+                        }
+                        if let Some(ref h) = t.handler {
+                            stack.push(UnusedWork::PopScope);
+                            stack.push(UnusedWork::Expr(h, here));
+                            if let Some(ref ca) = t.catch_arg
+                                && let Some(ref cn) = ca.name
+                            {
+                                stack.push(UnusedWork::Declare {
+                                    name: cn.clone(),
+                                    what: Some("variable"),
+                                    span: opt_span_or(ca.span.as_ref(), here).cloned(),
+                                    unused: ca.unused,
+                                    pre_used: false,
+                                });
+                            }
+                            stack.push(UnusedWork::PushScope);
+                        }
+                        stack.push(UnusedWork::Expr(&t.body, here));
+                    }
+                    CoreExpr::Function(f) => stack.push(UnusedWork::FnDef(f, true, true, outer)),
+                    CoreExpr::Class(c) => stack.push(UnusedWork::ClassDef(c, outer)),
+                    CoreExpr::StaticRef(sr) => {
+                        if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
+                            for (cls_own, statics) in class_stack.iter().rev() {
+                                if tv.name.as_str() == Some("class") || &tv.name == cls_own {
+                                    if let Some(&idx) = statics.get(&sr.name) {
+                                        tracked[idx].used = true;
+                                    }
+                                    break;
                                 }
-                                break;
                             }
                         }
+                        stack.push(UnusedWork::Expr(&sr.target, here));
                     }
-                    stack.push(UnusedWork::Expr(target));
+                    other => {
+                        push_core_expr_children(other, &mut stack, |e| UnusedWork::Expr(e, here))
+                    }
                 }
-                other => push_expr_children(other, &mut stack, UnusedWork::Expr),
-            },
+            }
         }
     }
 
@@ -1705,17 +1740,15 @@ fn check_unused_bindings(
             } else {
                 format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what)
             };
-            return Err(syn_err_at(source, path, &b.span, msg));
+            return Err(make_problem(msg, b.span.as_ref()));
         }
         if b.marked_unused && b.used {
-            return Err(syn_err_at(
-                source,
-                path,
-                &b.span,
+            return Err(make_problem(
                 format!(
                     "Cannot mark `{}` unused: it is used.",
                     reference_text_of(&b.name)
                 ),
+                b.span.as_ref(),
             ));
         }
     }
@@ -1723,29 +1756,34 @@ fn check_unused_bindings(
 }
 
 // ---------------------------------------------------------------------------
-// 4. UnboundVariable & MutableGuard check (iterative)
+// 6. UnboundVariable & MutableGuard check (iterative, over CoreProgram)
 // ---------------------------------------------------------------------------
 
 enum UnboundWork<'a> {
-    Stmt(&'a Statement),
-    FnRun(&'a [Statement]),
-    FnDef(&'a FnDef, bool), // (fn_def, guards_in_parent_scope)
-    ClassDef(&'a ClassDef),
-    GuardRef(&'a GuardRef, bool), // (guard_ref, skip_innermost_scope)
-    Expr(&'a Expr),
+    Expr(&'a CoreExpr),
+    VarDef(&'a CoreVarDef),
+    BlockDef(&'a CoreBlockDef),
+    BlockStmt(&'a CoreBlockStmt),
+    FnDef(&'a CoreFunction, bool, bool), // (fn_def, guards_in_parent, binds_own_name)
+    ClassDef(&'a CoreClass),
+    GuardRef(&'a CoreVarRef, bool),
     Declare { name: Wtf8String, is_mutable: bool },
     PushScope,
     PopScope,
 }
 
-fn check_unbound_variables(
-    program: &Program,
+/// Checks a [`CoreProgram`] for unbound variable references and mutable
+/// (`let`) bindings used as guards, against `prelude`, `grants`, and
+/// `top_level`.
+pub fn check_core_unbound(
+    program: &CoreProgram,
     prelude: &ScopeBindings,
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), ParseError> {
     let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
     scopes.push_scope();
+    scopes.insert(Wtf8String::from("intrinsics"), false);
     for k in grants.keys() {
         scopes.insert(k.clone(), false);
     }
@@ -1762,35 +1800,25 @@ fn check_unbound_variables(
             scopes.insert(b.name.clone(), false);
         }
     }
-    for r in &program.namespace_refs {
-        scopes.insert(r.name.clone(), false);
-    }
-    let mut stack: Vec<UnboundWork<'_>> = Vec::new();
 
-    if let Some(res) = &program.result {
-        stack.push(UnboundWork::Expr(&res.expr));
-    }
-    push_stmts_with_fn_runs(
-        &program.statements,
-        &mut stack,
-        UnboundWork::Stmt,
-        UnboundWork::FnRun,
-    );
+    let mut stack: Vec<UnboundWork<'_>> = vec![UnboundWork::Expr(&program.body)];
 
-    let unbound_err = |name: &Wtf8String, span: &Span| -> ParseError {
+    let unbound_err = |name: &Wtf8String, span: Option<&Span>| -> ParseError {
         if let Some(s) = name.as_str()
             && UNSUPPORTED_GRANTS.contains(&s)
         {
             return ParseError::Unsupported(format!("Grant `{s}` is not supported yet."));
         }
-        ParseError::Runtime(
-            RuntimeError::try_new(Problem::UnboundVariable {
-                reference: Wtf8String::from(reference_text_of(name)),
-                span: Some(span.clone()),
-            })
-            .expect("unbound variable fields fit within data-model bounds")
-            .with_span(span.clone()),
-        )
+        let sp = span.cloned();
+        let mut err = RuntimeError::try_new(Problem::UnboundVariable {
+            reference: Wtf8String::from(reference_text_of(name)),
+            span: sp.clone(),
+        })
+        .expect("unbound variable fields fit within data-model bounds");
+        if let Some(s) = sp {
+            err = err.with_span(s);
+        }
+        ParseError::Runtime(err)
     };
 
     let mut first_mutable_guard: Option<ParseError> = None;
@@ -1802,64 +1830,45 @@ fn check_unbound_variables(
             UnboundWork::Declare { name, is_mutable } => scopes.insert(name, is_mutable),
             UnboundWork::GuardRef(g, skip_innermost) => {
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
-                    None => return Err(unbound_err(&g.name, &g.span)),
+                    None => return Err(unbound_err(&g.name, g.span.as_ref())),
                     Some(true) => {
                         if first_mutable_guard.is_none() {
-                            first_mutable_guard = Some(ParseError::Runtime(
-                                RuntimeError::try_new(Problem::MutableGuard {
-                                    reference: Wtf8String::from(reference_text_of(&g.name)),
-                                    span: Some(g.span.clone()),
-                                })
-                                .expect("mutable guard fields fit within data-model bounds")
-                                .with_span(g.span.clone()),
-                            ));
+                            let sp = g.span.clone();
+                            let mut err = RuntimeError::try_new(Problem::MutableGuard {
+                                reference: Wtf8String::from(reference_text_of(&g.name)),
+                                span: sp.clone(),
+                            })
+                            .expect("mutable guard fields fit within data-model bounds");
+                            if let Some(s) = sp {
+                                err = err.with_span(s);
+                            }
+                            first_mutable_guard = Some(ParseError::Runtime(err));
                         }
                     }
                     Some(false) => {}
                 }
             }
-            UnboundWork::FnRun(run) => {
-                for stmt in run {
-                    let name = match stmt {
-                        Statement::Fn(f) => f.name.as_ref(),
-                        Statement::Class(c) => c.name.as_ref(),
-                        _ => None,
-                    };
-                    if let Some(n) = name {
-                        scopes.insert(n.clone(), false);
-                    }
-                }
-                for stmt in run.iter().rev() {
-                    match stmt {
-                        Statement::Fn(f) => stack.push(UnboundWork::FnDef(f, false)),
-                        Statement::Class(c) => stack.push(UnboundWork::ClassDef(c)),
-                        _ => {}
-                    }
-                }
-            }
+            UnboundWork::BlockDef(def) => match def {
+                CoreBlockDef::Function(f) => stack.push(UnboundWork::FnDef(f, false, true)),
+                CoreBlockDef::Class(c) => stack.push(UnboundWork::ClassDef(c)),
+            },
             UnboundWork::ClassDef(cls) => {
-                // Pop member scope, then pop class scope.
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::PopScope);
-                // Push in reverse of JS `FreeVariables` order:
-                // instance_vars guards -> static_vars guards ->
-                // instance_constructor -> static_constructor ->
-                // instance_methods -> instance_funcs ->
-                // static_methods -> static_funcs.
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(UnboundWork::FnDef(f, false));
+                    stack.push(UnboundWork::FnDef(f, false, true));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(UnboundWork::FnDef(m, false));
+                    stack.push(UnboundWork::FnDef(m, false, false));
                 }
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(UnboundWork::FnDef(f, true));
+                    stack.push(UnboundWork::FnDef(f, true, true));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(UnboundWork::FnDef(m, true));
+                    stack.push(UnboundWork::FnDef(m, true, false));
                 }
-                stack.push(UnboundWork::FnDef(&cls.static_constructor, false));
-                stack.push(UnboundWork::FnDef(&cls.instance_constructor, true));
+                stack.push(UnboundWork::FnDef(&cls.static_constructor, false, false));
+                stack.push(UnboundWork::FnDef(&cls.instance_constructor, true, false));
                 for v in cls.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
                         stack.push(UnboundWork::GuardRef(g, false));
@@ -1870,7 +1879,6 @@ fn check_unbound_variables(
                         stack.push(UnboundWork::GuardRef(g, false));
                     }
                 }
-                // Bind class member scope (instance + static members).
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(UnboundWork::Declare {
@@ -1908,27 +1916,25 @@ fn check_unbound_variables(
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);
-                // Class scope binds the class's own name.
                 stack.push(UnboundWork::Declare {
                     name: cls.own_name(),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);
-                // Superclass evaluates in outer scope.
                 stack.push(UnboundWork::Expr(&cls.superclass));
             }
-            UnboundWork::FnDef(fn_def, guards_in_parent) => {
+            UnboundWork::FnDef(fn_def, guards_in_parent, binds_own_name) => {
                 stack.push(UnboundWork::PopScope);
-                stack.push(UnboundWork::Expr(&fn_def.body));
-                for p in &fn_def.params {
-                    if let Some(ref n) = p.name {
+                stack.push(UnboundWork::Expr(&fn_def.expr));
+                for a in &fn_def.args {
+                    if let Some(ref n) = a.name {
                         stack.push(UnboundWork::Declare {
                             name: n.clone(),
                             is_mutable: false,
                         });
                     }
                 }
-                if fn_def.binds_own_name {
+                if binds_own_name {
                     let own_name = fn_def
                         .name
                         .clone()
@@ -1939,91 +1945,78 @@ fn check_unbound_variables(
                     });
                 }
                 stack.push(UnboundWork::PushScope);
-                // Argument and result guards resolve in the enclosing scope
-                // (or `classScope` for class members), before the function's
-                // own name and parameters are bound.
-                if let Some(rg) = &fn_def.result_guard
-                    && let Some(g) = guard_ref_of(rg)
-                {
+                if let Some(g) = fn_def.result_guard_ref() {
                     stack.push(UnboundWork::GuardRef(g, guards_in_parent));
                 }
-                for p in fn_def.params.iter().rev() {
-                    if let Some(ref g) = p.guard {
+                for a in fn_def.args.iter().rev() {
+                    if let Some(ref g) = a.guard {
                         stack.push(UnboundWork::GuardRef(g, guards_in_parent));
                     }
                 }
             }
-            UnboundWork::Stmt(stmt) => match stmt {
-                Statement::Const(c) => {
-                    stack.push(UnboundWork::Declare {
-                        name: c.name.clone(),
-                        is_mutable: false,
-                    });
-                    stack.push(UnboundWork::Expr(&c.value));
-                    if let Some(ref g) = c.guard {
-                        stack.push(UnboundWork::GuardRef(g, false));
-                    }
+            UnboundWork::VarDef(v) => {
+                stack.push(UnboundWork::Declare {
+                    name: v.name.clone(),
+                    is_mutable: v.mutable,
+                });
+                stack.push(UnboundWork::Expr(&v.expr));
+                if let Some(ref g) = v.guard {
+                    stack.push(UnboundWork::GuardRef(g, false));
                 }
-                Statement::Let(l) => {
-                    stack.push(UnboundWork::Declare {
-                        name: l.name.clone(),
-                        is_mutable: true,
-                    });
-                    if let Some(ref init) = l.value {
-                        stack.push(UnboundWork::Expr(init));
-                    }
-                    if let Some(ref g) = l.guard {
-                        stack.push(UnboundWork::GuardRef(g, false));
-                    }
-                }
-                Statement::Assign(a) => {
-                    stack.push(UnboundWork::Expr(&a.value));
-                }
-                Statement::Fn(f) => stack.push(UnboundWork::FnDef(f, false)),
-                Statement::Class(c) => stack.push(UnboundWork::ClassDef(c)),
-                Statement::Expr(e) => stack.push(UnboundWork::Expr(e)),
+            }
+            UnboundWork::BlockStmt(stmt) => match stmt {
+                CoreBlockStmt::VarSet(vs) => stack.push(UnboundWork::Expr(&vs.expr)),
+                CoreBlockStmt::Expr(e) => stack.push(UnboundWork::Expr(e)),
             },
             UnboundWork::Expr(expr) => match expr {
-                Expr::Literal { .. } | Expr::Void { .. } => {}
-                Expr::Var { name, span } => {
-                    if scopes.get(name).is_none() {
-                        return Err(unbound_err(name, span));
+                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+                CoreExpr::VarRef(v) => {
+                    if scopes.get(&v.name).is_none() {
+                        return Err(unbound_err(&v.name, v.span.as_ref()));
                     }
                 }
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
+                CoreExpr::Block(b) => {
                     stack.push(UnboundWork::PopScope);
-                    if let Some(res) = result {
-                        stack.push(UnboundWork::Expr(&res.expr));
+                    if let Some(ref res) = b.result {
+                        stack.push(UnboundWork::Expr(res));
                     }
-                    push_stmts_with_fn_runs(
-                        statements,
-                        &mut stack,
-                        UnboundWork::Stmt,
-                        UnboundWork::FnRun,
-                    );
-                    if let Some(b) = breaker {
+                    for st in b.statements.iter().rev() {
+                        stack.push(UnboundWork::BlockStmt(st));
+                    }
+                    for f in b.funcs.iter().rev() {
+                        stack.push(UnboundWork::BlockDef(f));
+                    }
+                    for f in &b.funcs {
+                        if let Some(n) = f.name() {
+                            stack.push(UnboundWork::Declare {
+                                name: n.clone(),
+                                is_mutable: false,
+                            });
+                        }
+                    }
+                    for v in b.vars.iter().rev() {
+                        stack.push(UnboundWork::VarDef(v));
+                    }
+                    if let Some(ref br) = b.breaker_name {
                         stack.push(UnboundWork::Declare {
-                            name: b.clone(),
+                            name: br.clone(),
                             is_mutable: false,
                         });
                     }
                     stack.push(UnboundWork::PushScope);
                 }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
+                CoreExpr::Try(t) => {
+                    if let Some(ref fin) = t.finally_expr {
                         stack.push(UnboundWork::Expr(fin));
                     }
                     if let Some(ref h) = t.handler {
                         stack.push(UnboundWork::PopScope);
                         stack.push(UnboundWork::Expr(h));
-                        if let Some(ref cb) = t.catch_binding {
+                        if let Some(ref ca) = t.catch_arg
+                            && let Some(ref cn) = ca.name
+                        {
                             stack.push(UnboundWork::Declare {
-                                name: cb.name.clone(),
+                                name: cn.clone(),
                                 is_mutable: false,
                             });
                         }
@@ -2031,9 +2024,9 @@ fn check_unbound_variables(
                     }
                     stack.push(UnboundWork::Expr(&t.body));
                 }
-                Expr::Fn(fn_def) => stack.push(UnboundWork::FnDef(fn_def, false)),
-                Expr::Class(cls) => stack.push(UnboundWork::ClassDef(cls)),
-                other => push_expr_children(other, &mut stack, UnboundWork::Expr),
+                CoreExpr::Function(f) => stack.push(UnboundWork::FnDef(f, false, true)),
+                CoreExpr::Class(c) => stack.push(UnboundWork::ClassDef(c)),
+                other => push_core_expr_children(other, &mut stack, UnboundWork::Expr),
             },
         }
     }
@@ -2043,166 +2036,53 @@ fn check_unbound_variables(
     Ok(())
 }
 
-pub(crate) fn push_call_args_children<'a, T>(
-    args: &'a [CallArg],
-    stack: &mut Vec<T>,
-    mut wrap: impl FnMut(&'a Expr) -> T,
-) {
-    for arg in args.iter().rev() {
-        match arg {
-            CallArg::Positional { expr: e, .. }
-            | CallArg::OptionalPositional { expr: e, .. }
-            | CallArg::Spread { expr: e, .. }
-            | CallArg::KeywordSpread { expr: e, .. } => stack.push(wrap(e)),
-            CallArg::Keyword(kw) => {
-                match &kw.value {
-                    KeywordArgValue::Expr(e) | KeywordArgValue::Optional { expr: e, .. } => {
-                        stack.push(wrap(e));
-                    }
-                }
-                if let RecordKey::Computed(k) = &kw.key {
-                    stack.push(wrap(k));
-                }
-            }
-        }
-    }
-}
-
-/// Pushes child expressions of non-scoping compound `expr` onto `stack` in
-/// reverse order so popping visits them left-to-right.
-pub(crate) fn push_expr_children<'a, T>(
-    expr: &'a Expr,
-    stack: &mut Vec<T>,
-    mut wrap: impl FnMut(&'a Expr) -> T,
-) {
-    match expr {
-        Expr::Literal { .. }
-        | Expr::Void { .. }
-        | Expr::Super { .. }
-        | Expr::Var { .. }
-        | Expr::Block { .. }
-        | Expr::Try(_)
-        | Expr::Fn(_)
-        | Expr::Class(_) => {}
-        Expr::Array { items, .. } => {
-            for it in items.iter().rev() {
-                match it {
-                    ArrayItem::Element(e)
-                    | ArrayItem::OptionalElement { expr: e, .. }
-                    | ArrayItem::Spread { expr: e, .. } => {
-                        stack.push(wrap(e));
-                    }
-                    ArrayItem::HoleRun { count: c, .. } => stack.push(wrap(c)),
-                    ArrayItem::Indexed(entry) => {
-                        match &entry.value {
-                            ArrayIndexedValue::Expr(v)
-                            | ArrayIndexedValue::Optional { expr: v, .. } => stack.push(wrap(v)),
-                            ArrayIndexedValue::Hole(_) => {}
-                        }
-                        stack.push(wrap(&entry.index));
-                    }
-                    ArrayItem::LitHoles { .. } => {}
-                }
-            }
-        }
-        Expr::Record { entries, .. } => {
-            for e in entries.iter().rev() {
-                match e {
-                    RecordEntry::Pair(pair) => {
-                        match &pair.value {
-                            RecordValue::Expr(v) | RecordValue::Optional(v) => stack.push(wrap(v)),
-                            RecordValue::Delete(_) => {}
-                        }
-                        if let RecordKey::Computed(k) = &pair.key {
-                            stack.push(wrap(k));
-                        }
-                    }
-                    RecordEntry::Spread { expr, .. } => stack.push(wrap(expr)),
-                }
-            }
-        }
-        Expr::Pickle { tag, payload, .. } => {
-            stack.push(wrap(payload));
-            if let PickleTag::Computed(t) = tag {
-                stack.push(wrap(t));
-            }
-        }
-        Expr::MessageLiteral { name, args, .. } => {
-            push_call_args_children(args, stack, &mut wrap);
-            if let MessageName::Computed(e) = name {
-                stack.push(wrap(e));
-            }
-        }
-        Expr::Unary { operand, .. } | Expr::IsPresent { expr: operand, .. } => {
-            stack.push(wrap(operand));
-        }
-        Expr::Binary { left, right, .. } => {
-            stack.push(wrap(right));
-            stack.push(wrap(left));
-        }
-        Expr::VoidWrangler { operands, .. } => {
-            for op in operands.iter().rev() {
-                stack.push(wrap(op));
-            }
-        }
-        Expr::Get { target, .. } | Expr::StaticRef { target, .. } => stack.push(wrap(target)),
-        Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
-            push_call_args_children(args, stack, &mut wrap);
-            stack.push(wrap(target));
-        }
-        Expr::SuperConstruct { args, .. } => {
-            push_call_args_children(args, stack, wrap);
-        }
-        Expr::ApplyMessage {
-            target, message, ..
-        } => {
-            stack.push(wrap(message));
-            stack.push(wrap(target));
-        }
-        Expr::Index { target, key, .. } => {
-            stack.push(wrap(key));
-            stack.push(wrap(target));
-        }
-        Expr::If {
-            test,
-            then_branch,
-            else_branch,
-            ..
-        } => {
-            if let Some(eb) = else_branch {
-                stack.push(wrap(eb));
-            }
-            stack.push(wrap(then_branch));
-            stack.push(wrap(test));
-        }
-        Expr::Loop { body, .. } => {
-            stack.push(wrap(body));
-        }
-        Expr::Throw(t) => {
-            if let Some(ref kws) = t.keywords {
-                for kw in kws.iter().rev() {
-                    stack.push(wrap(&kw.value));
-                }
-            }
-            stack.push(wrap(&t.problem));
-        }
-        Expr::Template(tmpl) => {
-            for hole in tmpl.holes.iter().rev() {
-                push_call_args_children(&hole.keywords, stack, &mut wrap);
-                stack.push(wrap(&hole.value));
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
 
+    use flan_ast::Program;
     use flan_util::Wtf8String;
 
-    use super::{BindingInfo, BindingKind, check_program};
+    use super::{BindingInfo, BindingKind, CoreCheckOptions, ScopeBindings, check_core_program};
+    use crate::lower::{lower_program, lower_repl_program};
     use crate::parser::{ParseError, ParseMode, parse_program};
+
+    fn check_program(
+        program: &Program,
+        source: &str,
+        path: Option<&str>,
+        mode: ParseMode,
+        prelude: &ScopeBindings,
+        grants: &ScopeBindings,
+        top_level: &ScopeBindings,
+    ) -> Result<(), ParseError> {
+        if mode == ParseMode::Repl {
+            let lowered = lower_repl_program(program, &[]);
+            check_core_program(
+                &lowered.program,
+                source,
+                path,
+                CoreCheckOptions {
+                    allow_unused_top_block_depth: lowered.top_block_depth,
+                    allow_unused_imports: true,
+                },
+                prelude,
+                grants,
+                top_level,
+            )
+        } else {
+            let core = lower_program(program, &[], None);
+            check_core_program(
+                &core,
+                source,
+                path,
+                CoreCheckOptions::default(),
+                prelude,
+                grants,
+                top_level,
+            )
+        }
+    }
 
     fn std_prelude() -> HashMap<Wtf8String, BindingInfo> {
         let mut prelude = HashMap::new();
@@ -3202,5 +3082,48 @@ export class Box {
         handle
             .join()
             .expect("1 MiB thread finished without stack overflow");
+    }
+
+    #[test]
+    fn matches_js_error_order_for_top_level_unused_arrow_static_compound_and_hex_doc() {
+        let prelude = std_prelude();
+        let empty = HashMap::new();
+
+        // 1. `unused => 1` in `@topLevel` reports `=>` outside block at `=>`.
+        let err = parse_program(
+            "unused => 1",
+            Some("t"),
+            ParseMode::TopLevel,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:8: Cannot use a `=>` statement outside a block."
+        );
+
+        // 2. Two uses of an instance variable in static code (`count += 1` then
+        // `count`) reports the first in text order.
+        let src = "class C {\n  let count = 0\n  static public a() { count += 1 }\n  static public b() => count\n}\n=> C";
+        let err = check_eval(src).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:3:23: Cannot use instance variable `count` in the class's static code."
+        );
+
+        // 3. Doc comment inside `#0x[...]` reports unexpected doc comment.
+        let err = parse_program(
+            "#0x [\"abc\":---\nhi\n---]",
+            Some("t"),
+            ParseMode::Eval,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "t:1:12: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member."
+        );
     }
 }

@@ -349,9 +349,11 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 }
             }
             AstDebugTask::ArrayItem(item) => match item {
-                ArrayItem::Element(e) => {
-                    f.write_str("Element(")?;
-                    stack.push(AstDebugTask::Str(")"));
+                ArrayItem::Element { expr: e, span } => {
+                    f.write_str("Element { expr: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
                     stack.push(AstDebugTask::Expr(e));
                 }
                 ArrayItem::OptionalElement { expr, span } => {

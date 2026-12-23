@@ -1,24 +1,22 @@
-//! Static checks for `class` definitions, mirroring JS `ClassChecks.js`
-//! line-for-line for core classes (instance variables, constructor definite
-//! assignment, methods/getters/operators, helper functions, and member guards).
+//! Static checks for `class` definitions over canonical [`flan_ast::core_ast`]
+//! trees, mirroring JS `ClassChecks.js` and `ClassRefs.js`.
 //!
-//! Runs in a single iterative top-down pass over the program with an undo-log
-//! scope table so both preparation time and stack usage stay linear in class
-//! nesting depth and member count. Per-class errors are keyed by pre-order
-//! class index and check phase so diagnostics match JS `ClassChecks.firstOf`
-//! order exactly.
+//! Runs in a single iterative top-down pass with an undo-log scope table so
+//! both check time and stack usage stay linear in class nesting depth and
+//! member count. Per-class errors are keyed by pre-order class index and check
+//! phase so diagnostics match JS `ClassChecks.firstOf` order exactly.
 
 use std::collections::{HashMap, HashSet};
 
-use flan_ast::{
-    AssignStmt, BlockResult, ClassDef, ClassVarDecl, Expr, FnDef, GuardRef, MessageName, ParamKind,
-    Program, ResultGuard, Statement,
+use flan_ast::core_ast::{
+    CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
+    CoreFunction, CoreProgram, CoreVarRef, CoreVarSet,
 };
-use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8String, name_text_of_wtf8, position_of};
+use flan_data_model::Value;
+use flan_util::{Span, Wtf8String, content_of_wtf8, name_text_of_wtf8};
 
-use crate::check::{push_call_args_children, push_expr_children};
-use crate::parser::{ParseError, reference_text_of};
+use crate::check::{CoreCheckProblem, push_core_expr_children};
+use crate::parser::reference_text_of;
 
 /// Names of methods every `Object` has (cannot be defined by a user class),
 /// matching JS `ClassRefs.objectMethodNames()`.
@@ -59,7 +57,7 @@ pub(crate) const CLASS_METHOD_NAMES: &[&str] = &[
 /// Class-side operator methods which an object method may not define.
 const CLASS_SIDE_OPERATORS: &[&str] = &["op new", "op instanceof from", "op as from"];
 
-/// Phase ranks matching `check_one_class` / JS `ClassChecks` order within a class.
+/// Phase ranks matching JS `ClassChecks` order within a single class.
 const PHASE_DECLS: u8 = 0;
 const PHASE_SIDES: u8 = 1;
 const PHASE_NO_IVAR_ASSIGN: u8 = 2;
@@ -67,10 +65,6 @@ const PHASE_MEMBER_GUARDS: u8 = 3;
 const PHASE_INSTANCE_CTOR: u8 = 4;
 const PHASE_STATIC_CTOR: u8 = 5;
 
-/// Returns the allowed positional arity `(min, max)` for a user-definable
-/// object operator method, `Some(None)` for unrestricted arity (`op ()`,
-/// `op []`, `op [..]`, `op [..!]`), or `None` if not a definable object
-/// operator.
 fn object_operator_arity(name: &str) -> Option<Option<(usize, usize)>> {
     match name {
         "op ()" | "op []" | "op [..]" | "op [..!]" => Some(None),
@@ -82,7 +76,6 @@ fn object_operator_arity(name: &str) -> Option<Option<(usize, usize)>> {
     }
 }
 
-/// Additional operator methods a class may define for itself as static methods.
 fn class_operator_arity(name: &str) -> Option<Option<(usize, usize)>> {
     match name {
         "op as from" => Some(Some((1, 1))),
@@ -90,7 +83,7 @@ fn class_operator_arity(name: &str) -> Option<Option<(usize, usize)>> {
     }
 }
 
-fn var_word_of(v: &ClassVarDecl, with_article: bool) -> &'static str {
+fn var_word_of(v: &CoreClassVar, with_article: bool) -> &'static str {
     match (v.member_class, with_article) {
         (true, true) => "a member class",
         (true, false) => "member class",
@@ -99,31 +92,10 @@ fn var_word_of(v: &ClassVarDecl, with_article: bool) -> &'static str {
     }
 }
 
-#[cold]
-fn syn_err(source: &str, path: Option<&str>, span: &Span, msg: impl Into<String>) -> ParseError {
-    let offset = span.start.unwrap_or(0);
-    let pos = position_of(source, offset);
-    let loc = SyntaxLocation {
-        path: path.map(str::to_string),
-        line: Some(pos.line),
-        column: Some(pos.column),
-    };
-    ParseError::Syntax(Box::new(SyntaxError::new(msg, loc)))
-}
-
-fn guard_ref_of(rg: &ResultGuard) -> Option<&GuardRef> {
-    match rg {
-        ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => Some(g),
-        ResultGuard::Void(_) => None,
-    }
-}
-
-fn span_or<'a>(primary: &'a Span, fallback: &'a Span) -> &'a Span {
-    if primary.start.is_some() {
-        primary
-    } else {
-        fallback
-    }
+fn opt_span_or<'a>(primary: Option<&'a Span>, fallback: Option<&'a Span>) -> Option<&'a Span> {
+    primary
+        .filter(|s| s.start.is_some() || s.path.is_some() || s.length.is_some())
+        .or(fallback)
 }
 
 fn cross_use_msg(is_static: bool, word: &str, name: &Wtf8String) -> String {
@@ -135,155 +107,47 @@ fn cross_use_msg(is_static: bool, word: &str, name: &Wtf8String) -> String {
     format!("Cannot use {word} `{}` {side}", reference_text_of(name))
 }
 
-/// Returns `true` if `body` contains any `super(...)` call belonging to the
-/// enclosing class (i.e., outside nested class bodies), mirroring JS
-/// `ClassChecks.callsSuper`. Never descends into nested class bodies (only
-/// their `superclass` expression), keeping time O(1) per nested class.
-pub(crate) fn calls_super(body: &Expr) -> bool {
-    enum Work<'a> {
-        Expr(&'a Expr),
-        Stmt(&'a Statement),
-        FnDef(&'a FnDef),
-        ShadowThis,
-        UnshadowThis(usize),
-    }
+fn static_ref_text(target: &CoreExpr, name: &Wtf8String) -> String {
+    let shown = match target {
+        CoreExpr::VarRef(v) => reference_text_of(&v.name),
+        _ => "...".to_string(),
+    };
+    format!("{shown}.{}", name_text_of_wtf8(name))
+}
 
-    let this_name = Wtf8String::from("this");
-    let mut this_shadows: usize = 0;
-    let mut stack: Vec<Work<'_>> = vec![Work::Expr(body)];
-
-    while let Some(item) = stack.pop() {
-        match item {
-            Work::ShadowThis => this_shadows += 1,
-            Work::UnshadowThis(saved) => this_shadows = saved,
-            Work::FnDef(f) => {
-                let saved = this_shadows;
-                stack.push(Work::UnshadowThis(saved));
-                stack.push(Work::Expr(&f.body));
-                for p in &f.params {
-                    if p.name.as_ref() == Some(&this_name) {
-                        stack.push(Work::ShadowThis);
-                    }
-                }
-                if f.binds_own_name && f.name.as_ref() == Some(&this_name) {
-                    stack.push(Work::ShadowThis);
-                }
+fn call_method_name_of(message: &CoreExpr) -> Option<&Wtf8String> {
+    match message {
+        CoreExpr::Message(m) => Some(&m.name),
+        CoreExpr::Literal(lit) => match &lit.value {
+            Value::Message(m) => Some(m.name()),
+            _ => None,
+        },
+        CoreExpr::Call(c)
+            if matches!(c.target.as_ref(), CoreExpr::Intrinsics)
+                && matches!(
+                    c.message.as_ref(),
+                    CoreExpr::Message(m)
+                        if m.name.as_str() == Some("message")
+                            && m.keywords.is_empty()
+                            && (2..=3).contains(&m.args.len())
+                ) =>
+        {
+            if let CoreExpr::Message(m) = c.message.as_ref()
+                && let CoreExpr::Literal(lit) = &m.args[0]
+                && let Value::Symbol(sym) = &lit.value
+            {
+                Some(sym.as_wtf8())
+            } else {
+                None
             }
-            Work::Stmt(stmt) => match stmt {
-                Statement::Const(c) => stack.push(Work::Expr(&c.value)),
-                Statement::Let(l) => {
-                    if let Some(ref v) = l.value {
-                        stack.push(Work::Expr(v));
-                    }
-                }
-                Statement::Assign(a) => stack.push(Work::Expr(&a.value)),
-                Statement::Fn(f) => stack.push(Work::FnDef(f)),
-                // Nested class shadows `this` inside its body; only `superclass`
-                // runs in the enclosing class's scope.
-                Statement::Class(c) => stack.push(Work::Expr(&c.superclass)),
-                Statement::Expr(e) => stack.push(Work::Expr(e)),
-            },
-            Work::Expr(expr) => match expr {
-                Expr::SuperConstruct { .. } => {
-                    if this_shadows == 0 {
-                        return true;
-                    }
-                }
-                Expr::Literal { .. }
-                | Expr::Void { .. }
-                | Expr::Super { .. }
-                | Expr::Var { .. } => {}
-                Expr::Class(c) => stack.push(Work::Expr(&c.superclass)),
-                Expr::Fn(f) => stack.push(Work::FnDef(f)),
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    let saved = this_shadows;
-                    stack.push(Work::UnshadowThis(saved));
-                    if let Some(res) = result {
-                        stack.push(Work::Expr(&res.expr));
-                    }
-                    let mut i = statements.len();
-                    while i > 0 {
-                        i -= 1;
-                        if matches!(
-                            statements[i],
-                            Statement::Const(_)
-                                | Statement::Let(_)
-                                | Statement::Fn(_)
-                                | Statement::Class(_)
-                        ) {
-                            let end = i + 1;
-                            while i > 0
-                                && matches!(
-                                    statements[i - 1],
-                                    Statement::Fn(_) | Statement::Class(_)
-                                )
-                            {
-                                i -= 1;
-                            }
-                            while i > 0
-                                && matches!(
-                                    statements[i - 1],
-                                    Statement::Const(_) | Statement::Let(_)
-                                )
-                            {
-                                i -= 1;
-                            }
-                            for s in statements[i..end].iter().rev() {
-                                stack.push(Work::Stmt(s));
-                            }
-                            for s in &statements[i..end] {
-                                let dname = match s {
-                                    Statement::Const(c) => Some(&c.name),
-                                    Statement::Let(l) => Some(&l.name),
-                                    Statement::Fn(f) => f.name.as_ref(),
-                                    Statement::Class(c) => c.name.as_ref(),
-                                    _ => None,
-                                };
-                                if dname == Some(&this_name) {
-                                    stack.push(Work::ShadowThis);
-                                }
-                            }
-                        } else {
-                            stack.push(Work::Stmt(&statements[i]));
-                        }
-                    }
-                    if breaker.as_ref() == Some(&this_name) {
-                        stack.push(Work::ShadowThis);
-                    }
-                }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(Work::Expr(fin));
-                    }
-                    if let Some(ref h) = t.handler {
-                        let saved = this_shadows;
-                        stack.push(Work::UnshadowThis(saved));
-                        stack.push(Work::Expr(h));
-                        if t.catch_binding
-                            .as_ref()
-                            .is_some_and(|cb| cb.name == this_name)
-                        {
-                            stack.push(Work::ShadowThis);
-                        }
-                    }
-                    stack.push(Work::Expr(&t.body));
-                }
-                other => push_expr_children(other, &mut stack, Work::Expr),
-            },
         }
+        _ => None,
     }
-    false
 }
 
 /// Compact bitset for tracking instance/static variables (bits `0..var_count`)
 /// and `super(...)` (bit `var_count`) during constructor definite-assignment
-/// analysis. Inline `u64` avoids heap allocation for classes with up to 63
-/// variables.
+/// analysis.
 #[derive(Clone)]
 struct VarBits {
     low: u64,
@@ -535,24 +399,18 @@ impl ScopeMap {
 
 struct ActiveClass<'a> {
     class_id: usize,
-    node: &'a ClassDef,
+    node: &'a CoreClass,
     ivar_indices: HashMap<&'a Wtf8String, usize>,
     svar_indices: HashMap<&'a Wtf8String, usize>,
+    static_func_names: HashSet<&'a Wtf8String>,
+    static_getter_names: HashSet<Wtf8String>,
     part: ClassPart,
-    /// Snapshot of `ScopeMap::this_shadows` / `class_shadows` upon entering this class.
     entry_this_shadows: usize,
     entry_class_shadows: usize,
-    /// Active constructor definite-assignment state (for `InstanceCtor` or `StaticCtor`).
     assign_state: AssignState,
     guarded: VarBits,
-    /// If currently making a member class (`M = class M { ... }`), its index in
-    /// `instance_vars` (if `!part.is_static()`) or `static_vars` (if `part.is_static()`).
     making_var_idx: Option<usize>,
-    /// If this class is a member class being made by its immediate parent class
-    /// on `active_classes`, the parent's stack index.
     member_of: Option<usize>,
-    /// Whether we are currently inside this member class's `static_constructor`
-    /// while being made by `member_of`.
     in_making_static_ctor: bool,
 }
 
@@ -585,7 +443,7 @@ impl<'a> ActiveClass<'a> {
     }
 
     #[inline]
-    fn ctor_vars(&self) -> &'a [ClassVarDecl] {
+    fn ctor_vars(&self) -> &'a [CoreClassVar] {
         if self.part.is_static() {
             &self.node.static_vars
         } else {
@@ -605,36 +463,58 @@ impl<'a> ActiveClass<'a> {
 }
 
 struct Checker<'a> {
-    source: &'a str,
-    path: Option<&'a str>,
+    built_in_classes: &'a [&'a str],
     class_kw: Wtf8String,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
-    /// Enclosing classes with index `< ctor_active_from` have their constructor
-    /// use-before-assignment checks suspended (while walking non-making parts
-    /// of a member class).
     ctor_active_from: usize,
-    errors: Vec<Option<(u8, ParseError)>>,
+    errors: Vec<Option<(u8, CoreCheckProblem)>>,
+    unclaimed_static_ref_err: Option<CoreCheckProblem>,
 }
 
 impl<'a> Checker<'a> {
-    fn new(source: &'a str, path: Option<&'a str>) -> Self {
+    fn new(built_in_classes: &'a [&'a str]) -> Self {
         Self {
-            source,
-            path,
+            built_in_classes,
             class_kw: Wtf8String::from("class"),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
             ctor_active_from: 0,
             errors: Vec::new(),
+            unclaimed_static_ref_err: None,
         }
     }
 
     #[inline]
-    fn record_err(&mut self, class_id: usize, phase: u8, span: &Span, msg: impl Into<String>) {
+    fn record_err(
+        &mut self,
+        class_id: usize,
+        phase: u8,
+        span: Option<&Span>,
+        msg: impl Into<String>,
+    ) {
+        self.record_err_ex(class_id, phase, span, msg, false);
+    }
+
+    #[inline]
+    fn record_err_ex(
+        &mut self,
+        class_id: usize,
+        phase: u8,
+        span: Option<&Span>,
+        msg: impl Into<String>,
+        is_of_name: bool,
+    ) {
         let slot = &mut self.errors[class_id];
         if slot.as_ref().is_none_or(|(p, _)| phase < *p) {
-            *slot = Some((phase, syn_err(self.source, self.path, span, msg)));
+            *slot = Some((
+                phase,
+                CoreCheckProblem {
+                    message: msg.into(),
+                    span: span.cloned(),
+                    is_of_name,
+                },
+            ));
         }
     }
 
@@ -645,22 +525,26 @@ impl<'a> Checker<'a> {
             .is_some_and(|(p, _)| *p <= phase)
     }
 
-    /// Runs local (non-descending) declaration checks (Phase 0 and Phase 3) on `node`.
     fn check_class_local_decls(
         &mut self,
         class_id: usize,
-        node: &'a ClassDef,
+        node: &'a CoreClass,
         ivar_indices: &HashMap<&'a Wtf8String, usize>,
         svar_indices: &HashMap<&'a Wtf8String, usize>,
     ) {
-        let span = &node.span;
+        let span = node.span.as_ref();
+        let is_built_in = node
+            .name
+            .as_ref()
+            .and_then(Wtf8String::as_str)
+            .is_some_and(|n| self.built_in_classes.contains(&n));
 
         // Phase 0.1: Instance method names & getter/operator signatures.
         let mut method_names: HashSet<&Wtf8String> =
             HashSet::with_capacity(node.instance_methods.len());
         for m in &node.instance_methods {
             let name = m.name.as_ref().expect("method has name");
-            let mspan = span_or(&m.span, span);
+            let mspan = opt_span_or(m.span.as_ref(), span);
             if method_names.contains(name) {
                 self.record_err(
                     class_id,
@@ -684,7 +568,8 @@ impl<'a> Checker<'a> {
                 );
                 break;
             }
-            if let Some(s) = name.as_str()
+            if !is_built_in
+                && let Some(s) = name.as_str()
                 && OBJECT_METHOD_NAMES.contains(&s)
             {
                 self.record_err(
@@ -698,7 +583,7 @@ impl<'a> Checker<'a> {
                 );
                 break;
             }
-            if let Some(msg) = method_kind_problem(m, false) {
+            if !is_built_in && let Some(msg) = method_kind_problem(m, false) {
                 self.record_err(class_id, PHASE_DECLS, mspan, msg);
                 break;
             }
@@ -714,7 +599,7 @@ impl<'a> Checker<'a> {
                     self.record_err(
                         class_id,
                         PHASE_DECLS,
-                        span_or(&f.span, span),
+                        opt_span_or(f.span.as_ref(), span),
                         format!(
                             "Cannot name helper function `{}` like {}.",
                             reference_text_of(name),
@@ -737,7 +622,7 @@ impl<'a> Checker<'a> {
                 HashSet::with_capacity(node.static_methods.len());
             for m in &node.static_methods {
                 let name = m.name.as_ref().expect("static method has name");
-                let mspan = span_or(&m.span, span);
+                let mspan = opt_span_or(m.span.as_ref(), span);
                 if smethod_names.contains(name) {
                     self.record_err(
                         class_id,
@@ -814,10 +699,11 @@ impl<'a> Checker<'a> {
             (&node.instance_funcs, "a helper function's"),
         ] {
             for fn_def in list {
-                let fn_span = span_or(&fn_def.span, span);
-                for p in &fn_def.params {
+                let fn_span = opt_span_or(fn_def.span.as_ref(), span);
+                for p in &fn_def.args {
                     if let Some(ref g) = p.guard {
-                        let gspan = span_or(&g.span, span_or(&p.span, fn_span));
+                        let gspan =
+                            opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fn_span));
                         if let Some(msg) =
                             instance_member_in_guard_msg(g, node, ivar_indices, &ihelpers, owner)
                         {
@@ -826,10 +712,9 @@ impl<'a> Checker<'a> {
                         }
                     }
                 }
-                if let Some(ref rg) = fn_def.result_guard
-                    && let Some(g) = guard_ref_of(rg)
-                {
-                    let gspan = span_or(&g.span, fn_span);
+                if let Some(g) = fn_def.result_guard_ref() {
+                    let rg_span = fn_def.result_guard.as_ref().and_then(|rg| rg.span());
+                    let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fn_span));
                     if let Some(msg) =
                         instance_member_in_guard_msg(g, node, ivar_indices, &ihelpers, owner)
                     {
@@ -853,12 +738,13 @@ impl<'a> Checker<'a> {
                 (&node.static_funcs, "a static helper function's"),
             ] {
                 for fn_def in list {
-                    let fn_span = span_or(&fn_def.span, span);
-                    for p in &fn_def.params {
+                    let fn_span = opt_span_or(fn_def.span.as_ref(), span);
+                    for p in &fn_def.args {
                         if let Some(ref g) = p.guard
                             && sfuncs.contains(&g.name)
                         {
-                            let gspan = span_or(&g.span, span_or(&p.span, fn_span));
+                            let gspan =
+                                opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fn_span));
                             self.record_err(
                                 class_id,
                                 PHASE_MEMBER_GUARDS,
@@ -871,11 +757,11 @@ impl<'a> Checker<'a> {
                             break 'static_guards;
                         }
                     }
-                    if let Some(ref rg) = fn_def.result_guard
-                        && let Some(g) = guard_ref_of(rg)
+                    if let Some(g) = fn_def.result_guard_ref()
                         && sfuncs.contains(&g.name)
                     {
-                        let gspan = span_or(&g.span, fn_span);
+                        let rg_span = fn_def.result_guard.as_ref().and_then(|rg| rg.span());
+                        let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fn_span));
                         self.record_err(
                             class_id,
                             PHASE_MEMBER_GUARDS,
@@ -892,12 +778,11 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Checks `check_var_guards` (Phase 1) for a class's own instance or static vars.
     fn check_own_var_guards(&mut self, class_idx: usize, is_static: bool) {
         let cls = &self.active_classes[class_idx];
         let class_id = cls.class_id;
         let node = cls.node;
-        let span = &node.span;
+        let span = node.span.as_ref();
         let vars = if is_static {
             &node.static_vars
         } else {
@@ -905,10 +790,10 @@ impl<'a> Checker<'a> {
         };
         let side = if is_static { "static" } else { "instance" };
 
-        let mut found: Option<(Span, String)> = None;
+        let mut found: Option<(Option<Span>, String)> = None;
         for v in vars {
             if let Some(ref g) = v.guard {
-                let gspan = span_or(&g.span, span_or(&v.span, span));
+                let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), span));
                 if let Some(ScopeBinding::ClassMember {
                     class_idx: owner_idx,
                     kind,
@@ -935,13 +820,13 @@ impl<'a> Checker<'a> {
                         _ => None,
                     };
                     if let Some(word) = wrong_side_word {
-                        found = Some((gspan.clone(), cross_use_msg(is_static, word, &g.name)));
+                        found = Some((gspan.cloned(), cross_use_msg(is_static, word, &g.name)));
                         break;
                     }
                 }
                 if g.name == v.name {
                     found = Some((
-                        gspan.clone(),
+                        gspan.cloned(),
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
                             reference_text_of(&v.name)
@@ -951,7 +836,7 @@ impl<'a> Checker<'a> {
                 }
                 if g.name.as_str() == Some("class") {
                     found = Some((
-                        gspan.clone(),
+                        gspan.cloned(),
                         "Cannot use `class` except to begin a class or `class.<name>`.".to_string(),
                     ));
                     break;
@@ -959,14 +844,16 @@ impl<'a> Checker<'a> {
             }
         }
         if let Some((err_span, msg)) = found {
-            self.record_err(class_id, PHASE_SIDES, &err_span, msg);
+            self.record_err(class_id, PHASE_SIDES, err_span.as_ref(), msg);
         }
     }
 
-    /// Checks a guard reference against the active enclosing class(es).
-    /// When `check_own_ctor_only_for` is `Some(idx)`, only checks class `idx`'s
-    /// constructor phase (used for `check_guard_uses` on own vars / ctor params).
-    fn check_guard_ref(&mut self, g: &GuardRef, gspan: &Span, only_ctor_for: Option<usize>) {
+    fn check_guard_ref(
+        &mut self,
+        g: &CoreVarRef,
+        gspan: Option<&Span>,
+        only_ctor_for: Option<usize>,
+    ) {
         if let Some(class_idx) = only_ctor_for {
             self.check_var_ctor_use(&g.name, gspan, class_idx);
             return;
@@ -974,14 +861,11 @@ impl<'a> Checker<'a> {
         self.on_var(&g.name, gspan);
     }
 
-    /// Checks a `Var` (or `GuardRef`) reference in the current scope against
-    /// `sides` (Phase 1) and active constructor definite assignment (Phase 4/5).
-    fn on_var(&mut self, name: &Wtf8String, span: &Span) {
+    fn on_var(&mut self, name: &Wtf8String, span: Option<&Span>) {
         if self.active_classes.is_empty() {
             return;
         }
 
-        // Check bare `class` keyword (only applies to innermost enclosing class).
         if name == &self.class_kw {
             let cur = self
                 .active_classes
@@ -1008,10 +892,6 @@ impl<'a> Checker<'a> {
         match top {
             ScopeBinding::Local => {}
             ScopeBinding::ClassOwnName { class_idx } => {
-                // Inside a member class M's static constructor while M is being
-                // made by `parent`, `M` is NOT shadowed in `parent`'s ctor check
-                // (so `new M()` inside M's static ctor is caught as using M
-                // before every outer variable is assigned).
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
                     && let Some(parent_idx) = cls.member_of
@@ -1026,8 +906,6 @@ impl<'a> Checker<'a> {
                 let part = cls.part;
                 let node = cls.node;
 
-                // Phase 1 (`sides`): cross-side use check (only when inside a
-                // concrete part; own var guards are checked by `CheckOwnVarGuards`).
                 let wrong_side_word = if part == ClassPart::None {
                     None
                 } else {
@@ -1056,7 +934,6 @@ impl<'a> Checker<'a> {
                     self.record_err(class_id, PHASE_SIDES, span, msg);
                 }
 
-                // Phase 4 / 5 (`check_uses`): constructor use-before-assignment.
                 if class_idx >= self.ctor_active_from
                     && part.is_ctor()
                     && !self.active_classes[class_idx].assign_state.done
@@ -1064,11 +941,6 @@ impl<'a> Checker<'a> {
                     self.check_member_ctor_use(class_idx, kind, name, span);
                 }
 
-                // Special case: inside a member class `M`'s `static_constructor`
-                // while `M` is being made by `parent`:
-                // - `M`'s own static helpers are in `parent`'s `own_helpers`.
-                // - `M`'s own instance members did NOT shadow `parent`'s members
-                //   in `analyze_member_class_made`.
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
                     && let Some(parent_idx) = cls.member_of
@@ -1105,17 +977,18 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Looks past `skip_class_idx`'s non-static bindings on `scope` to check
-    /// `skip_class_idx`'s immediate `member_of` parent (for `M.static_constructor`
-    /// where `M.own_name` and `M`'s instance members do not shadow `parent`).
-    fn check_outer_ctor_below(&mut self, name: &Wtf8String, span: &Span, skip_class_idx: usize) {
+    fn check_outer_ctor_below(
+        &mut self,
+        name: &Wtf8String,
+        span: Option<&Span>,
+        skip_class_idx: usize,
+    ) {
         let Some(parent_idx) = self.active_classes[skip_class_idx].member_of else {
             return;
         };
         let Some(stack) = self.scope.stack_of(name) else {
             return;
         };
-        // Find the topmost binding on `stack` not belonging to `skip_class_idx`.
         let mut below = None;
         for &b in stack.iter().rev() {
             match b {
@@ -1142,9 +1015,7 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Checks a guard or variable reference directly against `class_idx`'s
-    /// constructor `AssignState` (assuming `name` is not shadowed in `class_idx`).
-    fn check_var_ctor_use(&mut self, name: &Wtf8String, span: &Span, class_idx: usize) {
+    fn check_var_ctor_use(&mut self, name: &Wtf8String, span: Option<&Span>, class_idx: usize) {
         let cls = &self.active_classes[class_idx];
         if !cls.part.is_ctor() || cls.assign_state.done {
             return;
@@ -1189,7 +1060,7 @@ impl<'a> Checker<'a> {
         class_idx: usize,
         kind: MemberKind,
         name: &Wtf8String,
-        span: &Span,
+        span: Option<&Span>,
     ) {
         let cls = &self.active_classes[class_idx];
         let is_static = cls.part.is_static();
@@ -1281,10 +1152,12 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Checks `Assign` in non-flow expression context (or for sides/no-ivar-assign).
-    /// When `flow_class_idx` is `Some(idx)`, skips the Phase 4/5 "cannot assign here"
-    /// error for class `idx` (because `idx` is handling it as a flow-level ctor assign).
-    fn on_assign(&mut self, a: &AssignStmt, where_span: &Span, flow_class_idx: Option<usize>) {
+    fn on_assign(
+        &mut self,
+        a: &CoreVarSet,
+        where_span: Option<&Span>,
+        flow_class_idx: Option<usize>,
+    ) {
         if self.active_classes.is_empty() {
             return;
         }
@@ -1295,7 +1168,7 @@ impl<'a> Checker<'a> {
         let class_id = cls.class_id;
         let part = cls.part;
         let node = cls.node;
-        let aspan = span_or(&a.span, where_span);
+        let aspan = opt_span_or(a.span.as_ref(), where_span);
 
         // Phase 1 (`sides`): static var assigned outside static block.
         if let MemberKind::StaticVar { idx } = kind
@@ -1319,8 +1192,6 @@ impl<'a> Checker<'a> {
         }
 
         // Phase 2 (`check_no_ivar_assign`):
-        // - const instance var (or member class) assigned in instance methods/helpers
-        // - any instance var (or member class) assigned in static code
         if let MemberKind::InstanceVar { idx } = kind {
             let v = &node.instance_vars[idx];
             if matches!(part, ClassPart::InstanceMethod | ClassPart::InstanceFunc) && !v.mutable {
@@ -1390,23 +1261,28 @@ impl<'a> Checker<'a> {
                             reference_text_of(&a.name)
                         ),
                     );
-                } else if a.op.is_some() && !is_assigned {
-                    self.record_err(
-                        class_id,
-                        phase,
-                        span_or(&a.name_span, where_span),
-                        format!(
-                            "Cannot use {side} variable `{}` before it is assigned.",
-                            reference_text_of(&a.name)
-                        ),
-                    );
                 }
             }
         }
     }
 
-    /// Checks `SuperConstruct` in non-flow position (or outside instance constructor).
-    fn on_super_construct(&mut self, span: &Span, in_ctor_flow: bool) {
+    fn on_bare_super(&mut self, span: Option<&Span>) {
+        let Some(cur) = self.active_classes.last() else {
+            return;
+        };
+        if self.scope.this_shadows > cur.entry_this_shadows {
+            return;
+        }
+        let class_id = cur.class_id;
+        self.record_err(
+            class_id,
+            PHASE_SIDES,
+            span,
+            "Cannot use `super` except as `super(...)` or `super.<name>`.",
+        );
+    }
+
+    fn on_super_construct(&mut self, span: Option<&Span>, in_ctor_flow: bool) {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
@@ -1432,83 +1308,119 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn on_static_ref(&mut self, target: &Expr, name: &Wtf8String, span: &Span) {
-        let Expr::Var { name: tname, .. } = target else {
+    fn on_static_ref(&mut self, target: &CoreExpr, name: &Wtf8String, span: Option<&Span>) {
+        let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
+            if v.name == self.class_kw {
+                self.active_classes.last().and_then(|cur| {
+                    if self.scope.this_shadows == cur.entry_this_shadows
+                        && self.scope.class_shadows == cur.entry_class_shadows
+                    {
+                        Some((self.active_classes.len() - 1, true))
+                    } else {
+                        None
+                    }
+                })
+            } else if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(&v.name) {
+                Some((class_idx, false))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let Some((owner_idx, via_keyword)) = resolved else {
+            if self.unclaimed_static_ref_err.is_none() {
+                self.unclaimed_static_ref_err = Some(CoreCheckProblem {
+                    message: format!(
+                        "Cannot use `{}` outside its class's body.",
+                        static_ref_text(target, name)
+                    ),
+                    span: span.cloned(),
+                    is_of_name: false,
+                });
+            }
             return;
         };
-        if tname == &self.class_kw {
-            let Some(cur) = self.active_classes.last() else {
-                return;
-            };
-            if self.scope.this_shadows == cur.entry_this_shadows
-                && self.scope.class_shadows == cur.entry_class_shadows
-            {
-                let class_id = cur.class_id;
-                let part = cur.part;
-                let unassigned_svar = part == ClassPart::StaticCtor
-                    && !cur.assign_state.done
-                    && cur
-                        .svar_indices
-                        .get(name)
-                        .is_some_and(|&idx| !cur.assign_state.assigned.contains(idx));
-                if part.is_static() {
-                    self.record_err(
-                        class_id,
-                        PHASE_SIDES,
-                        span,
-                        format!(
-                            "Cannot use `class.{}` in the class's static code.",
-                            name_text_of_wtf8(name)
-                        ),
-                    );
-                }
-                if unassigned_svar {
-                    self.record_err(
-                        class_id,
-                        PHASE_STATIC_CTOR,
-                        span,
-                        format!(
-                            "Cannot use static variable `{}` before it is assigned.",
-                            reference_text_of(name)
-                        ),
-                    );
-                }
-            }
-            return;
+
+        let owner = &self.active_classes[owner_idx];
+        let class_id = owner.class_id;
+        let part = owner.part;
+        let has_svar = owner.svar_indices.contains_key(name);
+        let has_sfunc = owner.static_func_names.contains(name);
+        let getter_name = {
+            let mut buf = flan_util::Wtf8Buf::new();
+            buf.push_str("get ");
+            buf.push_wtf8(name);
+            buf.into_string()
+        };
+        let has_getter = owner.static_getter_names.contains(&getter_name);
+        let own_name = owner.node.own_name();
+        let unassigned_svar = owner_idx >= self.ctor_active_from
+            && part == ClassPart::StaticCtor
+            && !owner.assign_state.done
+            && owner
+                .svar_indices
+                .get(name)
+                .is_some_and(|&idx| !owner.assign_state.assigned.contains(idx));
+
+        if via_keyword && part.is_static() {
+            self.record_err(
+                class_id,
+                PHASE_SIDES,
+                span,
+                format!(
+                    "Cannot use `{}` in the class's static code.",
+                    static_ref_text(target, name)
+                ),
+            );
+        } else if !has_svar && !has_sfunc {
+            self.record_err(
+                class_id,
+                PHASE_SIDES,
+                span,
+                format!(
+                    "Cannot use `{}`: class `{}` has no static variable, static member class, or static helper function `{}`.",
+                    static_ref_text(target, name),
+                    content_of_wtf8(&own_name),
+                    reference_text_of(name)
+                ),
+            );
+        } else if has_getter {
+            self.record_err(
+                class_id,
+                PHASE_SIDES,
+                span,
+                format!(
+                    "Cannot use `{}` as the class's static state: the class has a getter of that name.",
+                    static_ref_text(target, name)
+                ),
+            );
         }
-        if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(tname)
-            && class_idx >= self.ctor_active_from
-        {
-            let owner = &self.active_classes[class_idx];
-            if owner.part == ClassPart::StaticCtor
-                && !owner.assign_state.done
-                && let Some(&idx) = owner.svar_indices.get(name)
-                && !owner.assign_state.assigned.contains(idx)
-            {
-                let owner_id = owner.class_id;
-                self.record_err(
-                    owner_id,
-                    PHASE_STATIC_CTOR,
-                    span,
-                    format!(
-                        "Cannot use static variable `{}` before it is assigned.",
-                        reference_text_of(name)
-                    ),
-                );
-            }
+
+        if unassigned_svar {
+            self.record_err(
+                class_id,
+                PHASE_STATIC_CTOR,
+                span,
+                format!(
+                    "Cannot use static variable `{}` before it is assigned.",
+                    reference_text_of(name)
+                ),
+            );
         }
     }
 
     fn on_class_side_call(
         &mut self,
-        target: &Expr,
+        target: &CoreExpr,
         shown_member: Option<&Wtf8String>,
-        span: &Span,
+        span: Option<&Span>,
     ) {
-        let Expr::Var { name: tname, .. } = target else {
+        let CoreExpr::VarRef(v) = target else {
             return;
         };
-        if tname != &self.class_kw {
+        if v.name != self.class_kw {
             return;
         }
         let Some(cur) = self.active_classes.last() else {
@@ -1539,19 +1451,13 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Checks a member class's guards (instance fn guards, static fn guards,
-    /// static var guards) against its enclosing `parent_idx` (and any other
-    /// active enclosing constructor) as the member class is made, matching
-    /// `analyze_member_class_made` steps 2-3 before pushing the member class's
-    /// full scope.
     fn check_member_class_guards_for_outer(
         &mut self,
-        mcls: &'a ClassDef,
+        mcls: &'a CoreClass,
         parent_idx: usize,
-        here: &'a Span,
+        here: Option<&'a Span>,
     ) {
-        let check_guard_in_outer = |checker: &mut Self, g: &GuardRef, gspan: &Span| {
-            // Check parent and any outer active ctor via `scope.top(&g.name)`.
+        let check_guard_in_outer = |checker: &mut Self, g: &CoreVarRef, gspan: Option<&Span>| {
             let Some(ScopeBinding::ClassMember { class_idx, kind }) = checker.scope.top(&g.name)
             else {
                 return;
@@ -1564,18 +1470,17 @@ impl<'a> Checker<'a> {
             }
         };
 
-        let check_fn_guards = |checker: &mut Self, f: &FnDef| {
-            let fspan = span_or(&f.span, here);
-            for p in &f.params {
+        let check_fn_guards = |checker: &mut Self, f: &CoreFunction| {
+            let fspan = opt_span_or(f.span.as_ref(), here);
+            for p in &f.args {
                 if let Some(ref g) = p.guard {
-                    let gspan = span_or(&g.span, span_or(&p.span, fspan));
+                    let gspan = opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fspan));
                     check_guard_in_outer(checker, g, gspan);
                 }
             }
-            if let Some(ref rg) = f.result_guard
-                && let Some(g) = guard_ref_of(rg)
-            {
-                let gspan = span_or(&g.span, fspan);
+            if let Some(g) = f.result_guard_ref() {
+                let rg_span = f.result_guard.as_ref().and_then(|rg| rg.span());
+                let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fspan));
                 check_guard_in_outer(checker, g, gspan);
             }
         };
@@ -1592,11 +1497,7 @@ impl<'a> Checker<'a> {
         }
         self.scope.restore(inst_mark);
 
-        // 2b. Static methods/helpers guards (with `mcls.own_name`, `static_vars`,
-        // `static_funcs` shadowed; own static funcs also trigger `parent`'s
-        // `all_ctor_vars_assigned` if referenced — wait: `static_funcs` are
-        // shadowed in `static_guard_mark`, so shadowing them skips outer check,
-        // matching lines 1844-1864 of old `class_checks.rs`).
+        // 2b. Static methods/helpers guards.
         let sguard_mark = self.scope.mark();
         self.scope.push(mcls.own_name(), ScopeBinding::Local);
         for v in &mcls.static_vars {
@@ -1615,8 +1516,7 @@ impl<'a> Checker<'a> {
         }
         self.scope.restore(sguard_mark);
 
-        // 3a. Static variable guards (with `static_vars` shadowed, `own_name`
-        // NOT shadowed, and `mcls.static_funcs` acting as `parent`'s `own_helpers`).
+        // 3a. Static variable guards.
         let svar_mark = self.scope.mark();
         for v in &mcls.static_vars {
             self.scope.push(v.name.clone(), ScopeBinding::Local);
@@ -1628,7 +1528,7 @@ impl<'a> Checker<'a> {
             .collect();
         for v in &mcls.static_vars {
             if let Some(ref g) = v.guard {
-                let gspan = span_or(&g.span, span_or(&v.span, here));
+                let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), here));
                 if own_sfuncs.contains(&g.name) && parent_idx >= self.ctor_active_from {
                     let parent = &self.active_classes[parent_idx];
                     if parent.part.is_ctor()
@@ -1681,7 +1581,7 @@ impl<'a> Checker<'a> {
 
         for (idx, v) in vars.iter().enumerate() {
             if !cls.assign_state.maybe.contains(idx) {
-                let vspan = span_or(&v.span, &node.span);
+                let vspan = opt_span_or(v.span.as_ref(), node.span.as_ref());
                 let msg = match (is_static, v.member_class) {
                     (false, true) => format!(
                         "Member class `{}` is not made by the constructor.",
@@ -1722,7 +1622,12 @@ impl<'a> Checker<'a> {
                         reference_text_of(&v.name)
                     ),
                 };
-                self.record_err(class_id, phase, span_or(&ctor.span, &node.span), msg);
+                self.record_err(
+                    class_id,
+                    phase,
+                    opt_span_or(ctor.span.as_ref(), node.span.as_ref()),
+                    msg,
+                );
                 return;
             }
         }
@@ -1735,20 +1640,25 @@ impl<'a> Checker<'a> {
                 } else {
                     "The constructor does not call `super(...)`."
                 };
-                self.record_err(class_id, phase, span_or(&ctor.span, &node.span), msg);
+                self.record_err(
+                    class_id,
+                    phase,
+                    opt_span_or(ctor.span.as_ref(), node.span.as_ref()),
+                    msg,
+                );
             }
         }
     }
 
-    fn check_static_member_fn_guards(&mut self, class_idx: usize, here: &'a Span) {
+    fn check_static_member_fn_guards(&mut self, class_idx: usize, here: Option<&'a Span>) {
         let cls = &self.active_classes[class_idx];
         let class_id = cls.class_id;
         let node = cls.node;
-        let mut err: Option<(Span, String)> = None;
+        let mut err: Option<(Option<Span>, String)> = None;
         'outer: for list in [&node.static_methods, &node.static_funcs] {
             for f in list {
-                let fspan = span_or(&f.span, here);
-                for p in &f.params {
+                let fspan = opt_span_or(f.span.as_ref(), here);
+                for p in &f.args {
                     if let Some(ref g) = p.guard
                         && let Some(&idx) = cls.svar_indices.get(&g.name)
                         && !cls.assign_state.assigned.contains(idx)
@@ -1765,12 +1675,15 @@ impl<'a> Checker<'a> {
                                 reference_text_of(&g.name)
                             )
                         };
-                        err = Some((span_or(&g.span, span_or(&p.span, fspan)).clone(), msg));
+                        err = Some((
+                            opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fspan))
+                                .cloned(),
+                            msg,
+                        ));
                         break 'outer;
                     }
                 }
-                if let Some(ref rg) = f.result_guard
-                    && let Some(g) = guard_ref_of(rg)
+                if let Some(g) = f.result_guard_ref()
                     && let Some(&idx) = cls.svar_indices.get(&g.name)
                     && !cls.assign_state.assigned.contains(idx)
                 {
@@ -1786,20 +1699,24 @@ impl<'a> Checker<'a> {
                             reference_text_of(&g.name)
                         )
                     };
-                    err = Some((span_or(&g.span, fspan).clone(), msg));
+                    let rg_span = f.result_guard.as_ref().and_then(|rg| rg.span());
+                    err = Some((
+                        opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fspan)).cloned(),
+                        msg,
+                    ));
                     break 'outer;
                 }
             }
         }
         if let Some((span, msg)) = err {
-            self.record_err(class_id, PHASE_STATIC_CTOR, &span, msg);
+            self.record_err(class_id, PHASE_STATIC_CTOR, span.as_ref(), msg);
         }
     }
 }
 
 fn instance_member_in_guard_msg(
-    g: &GuardRef,
-    node: &ClassDef,
+    g: &CoreVarRef,
+    node: &CoreClass,
     ivar_indices: &HashMap<&Wtf8String, usize>,
     ihelpers: &HashSet<&Wtf8String>,
     owner: &str,
@@ -1824,12 +1741,12 @@ fn instance_member_in_guard_msg(
     None
 }
 
-fn method_kind_problem(method: &FnDef, is_static: bool) -> Option<String> {
+fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String> {
     let name = method.name.as_ref()?;
     let shown = name_text_of_wtf8(name);
     let what = if is_static { "static method" } else { "method" };
     if name.as_bytes().starts_with(b"get ") {
-        if !method.params.is_empty() {
+        if !method.args.is_empty() {
             return Some(format!(
                 "Cannot define getter `{shown}` with arguments: a getter call passes none."
             ));
@@ -1875,10 +1792,10 @@ fn method_kind_problem(method: &FnDef, is_static: bool) -> Option<String> {
     };
     let (min, max) = arity_opt?;
     let all_positional = method
-        .params
+        .args
         .iter()
-        .all(|p| matches!(p.kind, ParamKind::Required | ParamKind::Optional));
-    if all_positional && method.params.len() >= min && method.params.len() <= max {
+        .all(|a| matches!(a.kind, CoreArgKind::Required | CoreArgKind::Opt));
+    if all_positional && method.args.len() >= min && method.args.len() <= max {
         return None;
     }
     let count = |n: usize| -> String {
@@ -1900,20 +1817,19 @@ fn method_kind_problem(method: &FnDef, is_static: bool) -> Option<String> {
 }
 
 fn has_static_member_fn_guards(
-    node: &ClassDef,
+    node: &CoreClass,
     svar_indices: &HashMap<&Wtf8String, usize>,
 ) -> bool {
     for list in [&node.static_methods, &node.static_funcs] {
         for f in list {
-            for p in &f.params {
+            for p in &f.args {
                 if let Some(ref g) = p.guard
                     && svar_indices.contains_key(&g.name)
                 {
                     return true;
                 }
             }
-            if let Some(ref rg) = f.result_guard
-                && let Some(g) = guard_ref_of(rg)
+            if let Some(g) = f.result_guard_ref()
                 && svar_indices.contains_key(&g.name)
             {
                 return true;
@@ -1923,23 +1839,25 @@ fn has_static_member_fn_guards(
     false
 }
 
-fn has_init_phase(expr: &Expr, var_indices: &HashMap<&Wtf8String, usize>, is_static: bool) -> bool {
-    let Expr::Block {
-        breaker: None,
-        statements,
-        result,
-        ..
-    } = expr
-    else {
+/// Mirrors JS `ClassRefs.hasInitPhase`.
+pub(crate) fn has_init_phase(
+    expr: &CoreExpr,
+    var_indices: &HashMap<&Wtf8String, usize>,
+    is_static: bool,
+) -> bool {
+    let CoreExpr::Block(b) = expr else {
         return false;
     };
-    if !is_static && result.is_none() {
+    if b.breaker_name.is_some() || !b.vars.is_empty() || !b.funcs.is_empty() {
         return false;
     }
-    statements.iter().all(|st| {
+    if !is_static && b.result.is_none() {
+        return false;
+    }
+    b.statements.iter().all(|st| {
         matches!(
             st,
-            Statement::Assign(a) if a.op.is_none() && var_indices.contains_key(&a.name)
+            CoreBlockStmt::VarSet(vs) if var_indices.contains_key(&vs.name)
         )
     })
 }
@@ -1962,13 +1880,20 @@ fn merge_if_states(then_state: AssignState, else_state: &mut AssignState) {
 /// Checks every `class` statement and expression in `program` in a single
 /// iterative O(N) pass, reporting the exact same earliest error as JS
 /// `ClassChecks.firstOf`.
-pub(crate) fn check_classes(
-    program: &Program,
-    source: &str,
-    path: Option<&str>,
-) -> Result<(), ParseError> {
+pub(crate) fn check_core_classes(
+    program: &CoreProgram,
+    built_in_classes: &[&str],
+) -> Result<(), CoreCheckProblem> {
+    check_core_classes_in_expr(&program.body, program.span.as_ref(), built_in_classes)
+}
+
+/// Checks every `class` in a standalone [`CoreExpr`].
+pub(crate) fn check_core_classes_in_expr(
+    root: &CoreExpr,
+    root_span: Option<&Span>,
+    built_in_classes: &[&str],
+) -> Result<(), CoreCheckProblem> {
     enum Frame<'a> {
-        // Scope / state management
         RestoreScope(usize),
         ShadowLocal(Wtf8String),
         SetCtorActiveFrom(usize),
@@ -1982,20 +1907,21 @@ pub(crate) fn check_classes(
         },
 
         // Expression / statement walk (non-ctor-flow)
-        Expr(&'a Expr, &'a Span),
-        Stmt(&'a Statement, &'a Span),
-        FnDef(&'a FnDef, &'a Span),
-        Guard(&'a GuardRef, &'a Span),
+        Expr(&'a CoreExpr, Option<&'a Span>),
+        BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
+        BlockDef(&'a CoreBlockDef, Option<&'a Span>),
+        FnDef(&'a CoreFunction, bool, Option<&'a Span>),
+        Guard(&'a CoreVarRef, Option<&'a Span>),
 
         // Class lifecycle
         StartClass {
-            cls: &'a ClassDef,
-            where_span: &'a Span,
-            member_of: Option<(usize, usize)>, // (parent_class_idx, var_idx_in_parent)
+            cls: &'a CoreClass,
+            where_span: Option<&'a Span>,
+            member_of: Option<(usize, usize)>,
         },
         EnterClassBody {
-            cls: &'a ClassDef,
-            cspan: &'a Span,
+            cls: &'a CoreClass,
+            cspan: Option<&'a Span>,
             member_of: Option<(usize, usize)>,
         },
         CheckOwnVarGuards {
@@ -2005,8 +1931,8 @@ pub(crate) fn check_classes(
         EnterClassPartFn {
             class_idx: usize,
             part: ClassPart,
-            fn_def: &'a FnDef,
-            cspan: &'a Span,
+            fn_def: &'a CoreFunction,
+            cspan: Option<&'a Span>,
         },
         FinishCtor {
             class_idx: usize,
@@ -2014,61 +1940,60 @@ pub(crate) fn check_classes(
         },
         CheckStaticMemberFnGuards {
             class_idx: usize,
-            here: &'a Span,
+            here: Option<&'a Span>,
         },
         LeaveClass {
             scope_mark: usize,
             member_of: Option<(usize, usize)>,
         },
 
-        // Constructor flow analysis frames (for `active_classes[class_idx]`)
+        // Constructor flow analysis frames
         CtorExpr {
             class_idx: usize,
-            node: &'a Expr,
-            outer_span: &'a Span,
+            node: &'a CoreExpr,
+            outer_span: Option<&'a Span>,
         },
         CtorBlockStep {
             class_idx: usize,
-            statements: &'a [Statement],
-            idx: usize,
-            result: Option<&'a BlockResult>,
-            block_here: &'a Span,
+            block: &'a CoreBlock,
+            stmt_idx: usize,
+            block_here: Option<&'a Span>,
         },
         CtorInitPhaseStep {
             class_idx: usize,
-            statements: &'a [Statement],
+            statements: &'a [CoreBlockStmt],
             stmt_idx: usize,
             var_idx: usize,
             leading_done: bool,
             ctor_arg_names: HashSet<&'a Wtf8String>,
             has_static_fn_guards: bool,
-            result: Option<&'a BlockResult>,
-            here: &'a Span,
+            result: Option<&'a CoreExpr>,
+            here: Option<&'a Span>,
         },
         CtorAssignAfterRhs {
             class_idx: usize,
-            assign: &'a AssignStmt,
+            assign: &'a CoreVarSet,
             var_idx: usize,
-            here: &'a Span,
+            here: Option<&'a Span>,
         },
         CtorSuperAfterArgs {
             class_idx: usize,
-            here: &'a Span,
+            here: Option<&'a Span>,
         },
         CtorThrowDone {
             class_idx: usize,
         },
         CtorIfAfterTest {
             class_idx: usize,
-            then_branch: &'a Expr,
-            else_branch: Option<&'a Expr>,
-            here: &'a Span,
+            then_branch: &'a CoreExpr,
+            else_branch: Option<&'a CoreExpr>,
+            here: Option<&'a Span>,
         },
         CtorIfAfterThen {
             class_idx: usize,
             before_if: AssignState,
-            else_branch: Option<&'a Expr>,
-            here: &'a Span,
+            else_branch: Option<&'a CoreExpr>,
+            here: Option<&'a Span>,
         },
         CtorIfMerge {
             class_idx: usize,
@@ -2076,21 +2001,102 @@ pub(crate) fn check_classes(
         },
     }
 
-    let empty_span = Span::default();
-    let mut checker = Checker::new(source, path);
-    let mut stack: Vec<Frame<'_>> = Vec::new();
+    let mut checker = Checker::new(built_in_classes);
+    let mut stack: Vec<Frame<'_>> = vec![Frame::Expr(root, root_span)];
 
-    // Push root program body (in reverse).
-    if let Some(res) = &program.result {
-        stack.push(Frame::Expr(&res.expr, &empty_span));
+    fn push_ctor_assign<'a>(
+        a: &'a CoreVarSet,
+        class_idx: usize,
+        outer_span: Option<&'a Span>,
+        checker: &mut Checker<'a>,
+        stack: &mut Vec<Frame<'a>>,
+    ) {
+        let here = opt_span_or(a.span.as_ref(), outer_span);
+        checker.on_assign(a, outer_span, Some(class_idx));
+
+        let cls = &checker.active_classes[class_idx];
+        if cls.assign_state.done {
+            stack.push(Frame::Expr(&a.expr, here));
+            return;
+        }
+
+        let matched = match checker.scope.top(&a.name) {
+            Some(ScopeBinding::ClassMember {
+                class_idx: owner_idx,
+                kind,
+            }) if owner_idx == class_idx => match (cls.part.is_static(), kind) {
+                (false, MemberKind::InstanceVar { idx }) => {
+                    Some((idx, &cls.node.instance_vars[idx]))
+                }
+                (true, MemberKind::StaticVar { idx }) => Some((idx, &cls.node.static_vars[idx])),
+                _ => None,
+            },
+            _ => None,
+        };
+
+        let Some((var_idx, ivar)) = matched else {
+            stack.push(Frame::Expr(&a.expr, here));
+            return;
+        };
+
+        let class_id = cls.class_id;
+        let phase = cls.ctor_phase();
+        let is_static = cls.part.is_static();
+
+        if ivar.member_class {
+            let word = if is_static {
+                "static member class"
+            } else {
+                "member class"
+            };
+            let CoreExpr::Class(ref mcls) = *a.expr else {
+                checker.record_err(
+                    class_id,
+                    phase,
+                    here,
+                    format!(
+                        "Cannot assign {word} `{}` anything but a class.",
+                        reference_text_of(&a.name)
+                    ),
+                );
+                stack.push(Frame::Expr(&a.expr, here));
+                return;
+            };
+            if a.opt {
+                checker.record_err(
+                    class_id,
+                    phase,
+                    here,
+                    format!(
+                        "Cannot assign {word} `{}` anything but a class.",
+                        reference_text_of(&a.name)
+                    ),
+                );
+            } else if cls.assign_state.maybe.contains(var_idx) {
+                checker.record_err(
+                    class_id,
+                    phase,
+                    here,
+                    format!("Cannot make {word} `{}` twice.", reference_text_of(&a.name)),
+                );
+            }
+            checker.active_classes[class_idx].making_var_idx = Some(var_idx);
+            stack.push(Frame::StartClass {
+                cls: mcls,
+                where_span: here,
+                member_of: Some((class_idx, var_idx)),
+            });
+            return;
+        }
+
+        stack.push(Frame::CtorAssignAfterRhs {
+            class_idx,
+            assign: a,
+            var_idx,
+            here,
+        });
+        stack.push(Frame::Expr(&a.expr, here));
     }
-    push_block_chunks(
-        &program.statements,
-        &empty_span,
-        &mut stack,
-        Frame::Stmt,
-        Frame::ShadowLocal,
-    );
 
     while let Some(frame) = stack.pop() {
         match frame {
@@ -2126,25 +2132,20 @@ pub(crate) fn check_classes(
                 where_span,
                 member_of,
             } => {
-                let cspan = span_or(&cls.span, where_span);
+                let cspan = opt_span_or(cls.span.as_ref(), where_span);
                 stack.push(Frame::EnterClassBody {
                     cls,
                     cspan,
                     member_of,
                 });
 
-                // Evaluate superclass in outer scope.
                 if let Some((parent_idx, _)) = member_of {
-                    // For member classes, direct `extends EarlierMemberClass` has a
-                    // special check in `analyze_member_class_made`.
-                    let handled_direct_super = if let Expr::Var {
-                        name: sup_name,
-                        span: sup_span,
-                    } = cls.superclass.as_ref()
+                    let handled_direct_super = if let CoreExpr::VarRef(sup_ref) =
+                        cls.superclass.as_ref()
                         && let Some(ScopeBinding::ClassMember {
                             class_idx: owner_idx,
                             kind,
-                        }) = checker.scope.top(sup_name)
+                        }) = checker.scope.top(&sup_ref.name)
                         && owner_idx == parent_idx
                     {
                         let parent = &checker.active_classes[parent_idx];
@@ -2172,10 +2173,10 @@ pub(crate) fn check_classes(
                                 checker.record_err(
                                     parent_id,
                                     phase,
-                                    span_or(sup_span, cspan),
+                                    opt_span_or(sup_ref.span.as_ref(), cspan),
                                     format!(
                                         "Cannot use {word} `{}` before it is made.",
-                                        reference_text_of(sup_name)
+                                        reference_text_of(&sup_ref.name)
                                     ),
                                 );
                             }
@@ -2198,14 +2199,10 @@ pub(crate) fn check_classes(
                 cspan,
                 member_of,
             } => {
-                // If this is a member class being made, first check its own
-                // function and static-var guards against its enclosing parent
-                // before pushing `cls`'s full scope.
                 if let Some((parent_idx, _)) = member_of {
                     checker.check_member_class_guards_for_outer(cls, parent_idx, cspan);
                 }
 
-                // Allocate pre-order class ID.
                 let class_id = checker.errors.len();
                 checker.errors.push(None);
 
@@ -2221,15 +2218,30 @@ pub(crate) fn check_classes(
                     .enumerate()
                     .map(|(i, v)| (&v.name, i))
                     .collect();
+                let static_func_names: HashSet<&Wtf8String> = cls
+                    .static_funcs
+                    .iter()
+                    .filter_map(|f| f.name.as_ref())
+                    .collect();
+                let mut static_getter_names: HashSet<Wtf8String> = HashSet::new();
+                for m in &cls.static_methods {
+                    if let Some(ref mn) = m.name
+                        && mn.as_bytes().starts_with(b"get ")
+                    {
+                        static_getter_names.insert(mn.clone());
+                    }
+                }
+                for &cm in CLASS_METHOD_NAMES {
+                    if cm.starts_with("get ") {
+                        static_getter_names.insert(Wtf8String::from(cm));
+                    }
+                }
 
-                // Run Phase 0 (name/signature checks) and Phase 3 (member guard checks).
                 checker.check_class_local_decls(class_id, cls, &ivar_indices, &svar_indices);
 
                 let scope_mark = checker.scope.mark();
                 let class_idx = checker.active_classes.len();
 
-                // Push `own_name` first, then all members (so a member sharing
-                // `own_name` shadows `ClassOwnName`, matching `name_hidden`).
                 checker
                     .scope
                     .push(cls.own_name(), ScopeBinding::ClassOwnName { class_idx });
@@ -2280,6 +2292,8 @@ pub(crate) fn check_classes(
                     node: cls,
                     ivar_indices,
                     svar_indices,
+                    static_func_names,
+                    static_getter_names,
                     part: ClassPart::None,
                     entry_this_shadows: checker.scope.this_shadows,
                     entry_class_shadows: checker.scope.class_shadows,
@@ -2294,16 +2308,6 @@ pub(crate) fn check_classes(
                     in_making_static_ctor: false,
                 });
 
-                // Push class parts in REVERSE execution order:
-                // 1. instance_vars guards (own Phase 1 + outer Phase 1)
-                // 2. instance_constructor (if member_of: suspend outer ctor checks!)
-                // 3. instance_methods (if member_of: suspend outer ctor checks!)
-                // 4. instance_funcs (if member_of: suspend outer ctor checks!)
-                // 5. static_vars guards (own Phase 1 + outer Phase 1)
-                // 6. static_constructor (if member_of: outer ctor checks ACTIVE!)
-                // 7. static_methods (if member_of: suspend outer ctor checks!)
-                // 8. static_funcs (if member_of: suspend outer ctor checks!)
-                // 9. LeaveClass
                 let is_member = member_of.is_some();
                 let prev_ctor_active = checker.ctor_active_from;
 
@@ -2336,7 +2340,7 @@ pub(crate) fn check_classes(
                     stack.push(Frame::SetCtorActiveFrom(class_idx));
                 }
 
-                // 6. static_constructor (runs while member class is made!)
+                // 6. static_constructor
                 if is_member {
                     stack.push(Frame::SetMakingStaticCtor {
                         class_idx,
@@ -2356,15 +2360,15 @@ pub(crate) fn check_classes(
                     });
                 }
 
-                // 5. static_vars guards (`part = None` so own ctor is not checked yet;
-                // `CtorInitPhaseStep` interleaves own var guards with initializers).
+                // 5. static_vars guards
                 stack.push(Frame::CheckOwnVarGuards {
                     class_idx,
                     is_static: true,
                 });
                 for v in cls.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        let gspan = span_or(&g.span, span_or(&v.span, cspan));
+                        let gspan =
+                            opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), cspan));
                         if is_member {
                             stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
                         }
@@ -2409,10 +2413,11 @@ pub(crate) fn check_classes(
                     stack.push(Frame::SetCtorActiveFrom(class_idx));
                 }
 
-                // 1. instance_vars guards (`part = None` so own ctor is not checked yet).
+                // 1. instance_vars guards
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        let gspan = span_or(&g.span, span_or(&v.span, cspan));
+                        let gspan =
+                            opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), cspan));
                         if is_member {
                             stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
                         }
@@ -2433,21 +2438,19 @@ pub(crate) fn check_classes(
                 fn_def,
                 cspan,
             } => {
-                let part_span = span_or(&fn_def.span, cspan);
+                let part_span = opt_span_or(fn_def.span.as_ref(), cspan);
                 checker.active_classes[class_idx].part = part;
 
-                // Check `fn_def`'s own param and result guards for `sides` (and
-                // outer classes, skipping outer ctor checks if already raised).
-                for p in &fn_def.params {
+                for p in &fn_def.args {
                     if let Some(ref g) = p.guard {
-                        let gspan = span_or(&g.span, span_or(&p.span, part_span));
+                        let gspan =
+                            opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), part_span));
                         checker.on_var(&g.name, gspan);
                     }
                 }
-                if let Some(ref rg) = fn_def.result_guard
-                    && let Some(g) = guard_ref_of(rg)
-                {
-                    let gspan = span_or(&g.span, part_span);
+                if let Some(g) = fn_def.result_guard_ref() {
+                    let rg_span = fn_def.result_guard.as_ref().and_then(|rg| rg.span());
+                    let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, part_span));
                     checker.on_var(&g.name, gspan);
                 }
 
@@ -2466,12 +2469,13 @@ pub(crate) fn check_classes(
                         cls_mut.guarded = VarBits::new(ivar_count);
                         cls_mut.making_var_idx = None;
 
-                        // Check ctor param guards against own ivars/helpers and
-                        // reject params with same name as an instance variable.
-                        let mut param_shadow_err: Option<(Span, String)> = None;
-                        for p in &fn_def.params {
+                        let mut param_shadow_err: Option<(Option<Span>, String)> = None;
+                        for p in &fn_def.args {
                             if let Some(ref g) = p.guard {
-                                let gspan = span_or(&g.span, span_or(&p.span, part_span));
+                                let gspan = opt_span_or(
+                                    g.span.as_ref(),
+                                    opt_span_or(p.span.as_ref(), part_span),
+                                );
                                 checker.check_guard_ref(g, gspan, Some(class_idx));
                             }
                             if let Some(ref n) = p.name
@@ -2479,9 +2483,8 @@ pub(crate) fn check_classes(
                                     checker.active_classes[class_idx].ivar_indices.get(n)
                             {
                                 let v = &node.instance_vars[idx];
-                                let decl_span = p.name_span.as_ref().unwrap_or(&p.span);
                                 param_shadow_err = Some((
-                                    span_or(decl_span, part_span).clone(),
+                                    opt_span_or(p.span.as_ref(), part_span).cloned(),
                                     format!(
                                         "Cannot declare `{}` in the constructor: it is {}'s name.",
                                         reference_text_of(n),
@@ -2492,11 +2495,17 @@ pub(crate) fn check_classes(
                             }
                         }
                         if let Some((err_span, msg)) = param_shadow_err {
-                            checker.record_err(class_id, PHASE_INSTANCE_CTOR, &err_span, msg);
+                            checker.record_err_ex(
+                                class_id,
+                                PHASE_INSTANCE_CTOR,
+                                err_span.as_ref(),
+                                msg,
+                                true,
+                            );
                         }
 
                         let mark = checker.scope.mark();
-                        for p in &fn_def.params {
+                        for p in &fn_def.args {
                             if let Some(ref n) = p.name {
                                 checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
@@ -2511,47 +2520,44 @@ pub(crate) fn check_classes(
                         if !has_var_guards {
                             stack.push(Frame::CtorExpr {
                                 class_idx,
-                                node: &fn_def.body,
+                                node: &fn_def.expr,
                                 outer_span: part_span,
                             });
                         } else if !has_init_phase(
-                            &fn_def.body,
+                            &fn_def.expr,
                             &checker.active_classes[class_idx].ivar_indices,
                             false,
                         ) {
                             for (idx, v) in node.instance_vars.iter().enumerate() {
                                 if let Some(ref g) = v.guard {
-                                    let gspan = span_or(&g.span, span_or(&v.span, part_span));
+                                    let gspan = opt_span_or(
+                                        g.span.as_ref(),
+                                        opt_span_or(v.span.as_ref(), part_span),
+                                    );
                                     checker.check_guard_ref(g, gspan, Some(class_idx));
                                     checker.active_classes[class_idx].guarded.insert(idx);
                                 }
                             }
                             stack.push(Frame::CtorExpr {
                                 class_idx,
-                                node: &fn_def.body,
+                                node: &fn_def.expr,
                                 outer_span: part_span,
                             });
                         } else {
-                            let Expr::Block {
-                                statements, result, ..
-                            } = fn_def.body.as_ref()
-                            else {
+                            let CoreExpr::Block(b) = fn_def.expr.as_ref() else {
                                 unreachable!("checked by has_init_phase");
                             };
-                            let ctor_arg_names: HashSet<&Wtf8String> = fn_def
-                                .params
-                                .iter()
-                                .filter_map(|p| p.name.as_ref())
-                                .collect();
+                            let ctor_arg_names: HashSet<&Wtf8String> =
+                                fn_def.args.iter().filter_map(|p| p.name.as_ref()).collect();
                             stack.push(Frame::CtorInitPhaseStep {
                                 class_idx,
-                                statements,
+                                statements: &b.statements,
                                 stmt_idx: 0,
                                 var_idx: 0,
                                 leading_done: false,
                                 ctor_arg_names,
                                 has_static_fn_guards: false,
-                                result: result.as_ref(),
+                                result: b.result.as_deref(),
                                 here: part_span,
                             });
                         }
@@ -2559,8 +2565,6 @@ pub(crate) fn check_classes(
                     ClassPart::StaticCtor => {
                         let node = checker.active_classes[class_idx].node;
                         if !node.has_statics() {
-                            // Still walk empty static constructor body? It's an
-                            // empty block, nothing inside.
                             continue;
                         }
                         let svar_count = node.static_vars.len();
@@ -2586,17 +2590,20 @@ pub(crate) fn check_classes(
                         if !has_var_guards && !has_sfn_guards {
                             stack.push(Frame::CtorExpr {
                                 class_idx,
-                                node: &fn_def.body,
+                                node: &fn_def.expr,
                                 outer_span: part_span,
                             });
                         } else if !has_init_phase(
-                            &fn_def.body,
+                            &fn_def.expr,
                             &checker.active_classes[class_idx].svar_indices,
                             true,
                         ) {
                             for (idx, v) in node.static_vars.iter().enumerate() {
                                 if let Some(ref g) = v.guard {
-                                    let gspan = span_or(&g.span, span_or(&v.span, part_span));
+                                    let gspan = opt_span_or(
+                                        g.span.as_ref(),
+                                        opt_span_or(v.span.as_ref(), part_span),
+                                    );
                                     checker.check_guard_ref(g, gspan, Some(class_idx));
                                     checker.active_classes[class_idx].guarded.insert(idx);
                                 }
@@ -2606,25 +2613,22 @@ pub(crate) fn check_classes(
                             }
                             stack.push(Frame::CtorExpr {
                                 class_idx,
-                                node: &fn_def.body,
+                                node: &fn_def.expr,
                                 outer_span: part_span,
                             });
                         } else {
-                            let Expr::Block {
-                                statements, result, ..
-                            } = fn_def.body.as_ref()
-                            else {
+                            let CoreExpr::Block(b) = fn_def.expr.as_ref() else {
                                 unreachable!("checked by has_init_phase");
                             };
                             stack.push(Frame::CtorInitPhaseStep {
                                 class_idx,
-                                statements,
+                                statements: &b.statements,
                                 stmt_idx: 0,
                                 var_idx: 0,
                                 leading_done: true,
                                 ctor_arg_names: HashSet::new(),
                                 has_static_fn_guards: has_sfn_guards,
-                                result: result.as_ref(),
+                                result: b.result.as_deref(),
                                 here: part_span,
                             });
                         }
@@ -2634,13 +2638,13 @@ pub(crate) fn check_classes(
                     | ClassPart::StaticMethod
                     | ClassPart::StaticFunc => {
                         let mark = checker.scope.mark();
-                        for p in &fn_def.params {
+                        for p in &fn_def.args {
                             if let Some(ref n) = p.name {
                                 checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
                         }
                         stack.push(Frame::RestoreScope(mark));
-                        stack.push(Frame::Expr(&fn_def.body, part_span));
+                        stack.push(Frame::Expr(&fn_def.expr, part_span));
                     }
                     ClassPart::None => unreachable!(),
                 }
@@ -2677,9 +2681,9 @@ pub(crate) fn check_classes(
             } => {
                 if !leading_done {
                     if stmt_idx < statements.len()
-                        && let Statement::Assign(a) = &statements[stmt_idx]
-                        && let Expr::Var { ref name, .. } = a.value
-                        && ctor_arg_names.contains(name)
+                        && let CoreBlockStmt::VarSet(a) = &statements[stmt_idx]
+                        && let CoreExpr::VarRef(rhs) = a.expr.as_ref()
+                        && ctor_arg_names.contains(&rhs.name)
                     {
                         stack.push(Frame::CtorInitPhaseStep {
                             class_idx,
@@ -2699,20 +2703,21 @@ pub(crate) fn check_classes(
                 }
 
                 let vars = checker.active_classes[class_idx].ctor_vars();
-                let mut matched_assign: Option<&AssignStmt> = None;
+                let mut matched_assign: Option<&CoreVarSet> = None;
                 while var_idx < vars.len() {
                     let v = &vars[var_idx];
                     if let Some(ref g) = v.guard
                         && !checker.active_classes[class_idx].assign_state.done
                     {
-                        let gspan = span_or(&g.span, span_or(&v.span, here));
+                        let gspan =
+                            opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), here));
                         checker.check_guard_ref(g, gspan, Some(class_idx));
                         checker.active_classes[class_idx].guarded.insert(var_idx);
                     }
                     let cur_v_name = &v.name;
                     var_idx += 1;
                     if stmt_idx < statements.len()
-                        && let Statement::Assign(a) = &statements[stmt_idx]
+                        && let CoreBlockStmt::VarSet(a) = &statements[stmt_idx]
                         && &a.name == cur_v_name
                     {
                         matched_assign = Some(a);
@@ -2748,7 +2753,7 @@ pub(crate) fn check_classes(
                         result,
                         here,
                     });
-                    if let Statement::Assign(a) = stmt {
+                    if let CoreBlockStmt::VarSet(a) = stmt {
                         push_ctor_assign(a, class_idx, here, &mut checker, &mut stack);
                     }
                     continue;
@@ -2757,7 +2762,7 @@ pub(crate) fn check_classes(
                 if let Some(res) = result {
                     stack.push(Frame::CtorExpr {
                         class_idx,
-                        node: &res.expr,
+                        node: res,
                         outer_span: here,
                     });
                 }
@@ -2781,7 +2786,7 @@ pub(crate) fn check_classes(
                     let phase = cls.ctor_phase();
                     let side = cls.side_str();
                     let ivar = &cls.ctor_vars()[var_idx];
-                    let opt_err = assign.optional_span.is_some() && !ivar.optional;
+                    let opt_err = assign.opt && !ivar.opt;
                     let twice_err = cls.assign_state.maybe.contains(var_idx) && !ivar.mutable;
                     cls.assign_state.assigned.insert(var_idx);
                     cls.assign_state.maybe.insert(var_idx);
@@ -2886,122 +2891,26 @@ pub(crate) fn check_classes(
             }
             Frame::CtorBlockStep {
                 class_idx,
-                statements,
-                mut idx,
-                result,
+                block,
+                stmt_idx,
                 block_here,
             } => {
-                if idx < statements.len() {
+                if stmt_idx < block.statements.len() {
                     let is_done = checker.active_classes[class_idx].assign_state.done;
-                    match &statements[idx] {
-                        Statement::Const(_)
-                        | Statement::Let(_)
-                        | Statement::Fn(_)
-                        | Statement::Class(_) => {
-                            let start = idx;
-                            while idx < statements.len()
-                                && matches!(
-                                    statements[idx],
-                                    Statement::Const(_) | Statement::Let(_)
-                                )
-                            {
-                                idx += 1;
-                            }
-                            while idx < statements.len()
-                                && matches!(statements[idx], Statement::Fn(_) | Statement::Class(_))
-                            {
-                                idx += 1;
-                            }
-                            // Declare all header names in scope before checking
-                            // any guard, initializer, fn, or class body.
-                            for s in &statements[start..idx] {
-                                let (dname, dspan) = match s {
-                                    Statement::Const(c) => (Some(&c.name), &c.name_span),
-                                    Statement::Let(l) => (Some(&l.name), &l.name_span),
-                                    Statement::Fn(f) => {
-                                        (f.name.as_ref(), f.name_span.as_ref().unwrap_or(&f.span))
-                                    }
-                                    Statement::Class(c) => {
-                                        (c.name.as_ref(), c.name_span.as_ref().unwrap_or(&c.span))
-                                    }
-                                    _ => (None, block_here),
-                                };
-                                if let Some(n) = dname {
-                                    if !is_done {
-                                        let cls = &checker.active_classes[class_idx];
-                                        let is_static = cls.part.is_static();
-                                        let collide = if is_static {
-                                            cls.svar_indices
-                                                .get(n)
-                                                .map(|&vi| &cls.node.static_vars[vi])
-                                        } else {
-                                            cls.ivar_indices
-                                                .get(n)
-                                                .map(|&vi| &cls.node.instance_vars[vi])
-                                        };
-                                        if let Some(v) = collide {
-                                            let class_id = cls.class_id;
-                                            let phase = cls.ctor_phase();
-                                            let msg = if is_static {
-                                                format!(
-                                                    "Cannot declare `{}` in a static block: it is a static variable's name.",
-                                                    reference_text_of(n)
-                                                )
-                                            } else {
-                                                format!(
-                                                    "Cannot declare `{}` in the constructor: it is {}'s name.",
-                                                    reference_text_of(n),
-                                                    var_word_of(v, true)
-                                                )
-                                            };
-                                            checker.record_err(
-                                                class_id,
-                                                phase,
-                                                span_or(dspan, block_here),
-                                                msg,
-                                            );
-                                        }
-                                    }
-                                    checker.scope.push(n.clone(), ScopeBinding::Local);
-                                }
-                            }
-                            if idx < statements.len() || result.is_some() {
-                                stack.push(Frame::CtorBlockStep {
-                                    class_idx,
-                                    statements,
-                                    idx,
-                                    result,
-                                    block_here,
-                                });
-                            }
-                            for s in statements[start..idx].iter().rev() {
-                                stack.push(Frame::Stmt(s, block_here));
-                            }
+                    let next_idx = stmt_idx + 1;
+                    if next_idx < block.statements.len() || block.result.is_some() {
+                        stack.push(Frame::CtorBlockStep {
+                            class_idx,
+                            block,
+                            stmt_idx: next_idx,
+                            block_here,
+                        });
+                    }
+                    match &block.statements[stmt_idx] {
+                        CoreBlockStmt::VarSet(vs) => {
+                            push_ctor_assign(vs, class_idx, block_here, &mut checker, &mut stack);
                         }
-                        Statement::Assign(a) => {
-                            let next_idx = idx + 1;
-                            if next_idx < statements.len() || result.is_some() {
-                                stack.push(Frame::CtorBlockStep {
-                                    class_idx,
-                                    statements,
-                                    idx: next_idx,
-                                    result,
-                                    block_here,
-                                });
-                            }
-                            push_ctor_assign(a, class_idx, block_here, &mut checker, &mut stack);
-                        }
-                        Statement::Expr(e) => {
-                            let next_idx = idx + 1;
-                            if next_idx < statements.len() || result.is_some() {
-                                stack.push(Frame::CtorBlockStep {
-                                    class_idx,
-                                    statements,
-                                    idx: next_idx,
-                                    result,
-                                    block_here,
-                                });
-                            }
+                        CoreBlockStmt::Expr(e) => {
                             if is_done {
                                 stack.push(Frame::Expr(e, block_here));
                             } else {
@@ -3013,16 +2922,16 @@ pub(crate) fn check_classes(
                             }
                         }
                     }
-                } else if let Some(res) = result {
+                } else if let Some(res) = block.result.as_deref() {
                     let is_done = checker.active_classes[class_idx].assign_state.done;
-                    if !is_done && matches!(res.expr.as_ref(), Expr::Block { .. }) {
+                    if !is_done && matches!(res, CoreExpr::Block(_)) {
                         stack.push(Frame::CtorExpr {
                             class_idx,
-                            node: &res.expr,
+                            node: res,
                             outer_span: block_here,
                         });
                     } else {
-                        stack.push(Frame::Expr(&res.expr, block_here));
+                        stack.push(Frame::Expr(res, block_here));
                     }
                 }
             }
@@ -3032,53 +2941,138 @@ pub(crate) fn check_classes(
                 outer_span,
             } => {
                 let is_done = checker.active_classes[class_idx].assign_state.done;
-                let here = span_or(node.span(), outer_span);
+                let here = opt_span_or(node.span(), outer_span);
                 if is_done {
                     stack.push(Frame::Expr(node, outer_span));
                     continue;
                 }
                 match node {
-                    Expr::Block {
-                        breaker,
-                        statements,
-                        result,
-                        ..
-                    } => {
-                        if breaker.is_some() {
+                    CoreExpr::Block(b) => {
+                        if b.breaker_name.is_some() {
                             stack.push(Frame::Expr(node, outer_span));
                             continue;
                         }
                         let mark = checker.scope.mark();
                         stack.push(Frame::RestoreScope(mark));
-                        stack.push(Frame::CtorBlockStep {
-                            class_idx,
-                            statements,
-                            idx: 0,
-                            result: result.as_ref(),
-                            block_here: here,
-                        });
+
+                        // Declare all `vars` and `funcs` in scope before
+                        // checking any guard, initializer, fn, or class body
+                        // (matching JS `ClassChecks.#analyze`).
+                        for v in &b.vars {
+                            let cls = &checker.active_classes[class_idx];
+                            let is_static = cls.part.is_static();
+                            let collide = if is_static {
+                                cls.svar_indices
+                                    .get(&v.name)
+                                    .map(|&vi| &cls.node.static_vars[vi])
+                            } else {
+                                cls.ivar_indices
+                                    .get(&v.name)
+                                    .map(|&vi| &cls.node.instance_vars[vi])
+                            };
+                            if let Some(cv) = collide {
+                                let class_id = cls.class_id;
+                                let phase = cls.ctor_phase();
+                                let msg = if is_static {
+                                    format!(
+                                        "Cannot declare `{}` in a static block: it is a static variable's name.",
+                                        reference_text_of(&v.name)
+                                    )
+                                } else {
+                                    format!(
+                                        "Cannot declare `{}` in the constructor: it is {}'s name.",
+                                        reference_text_of(&v.name),
+                                        var_word_of(cv, true)
+                                    )
+                                };
+                                checker.record_err_ex(
+                                    class_id,
+                                    phase,
+                                    opt_span_or(v.span.as_ref(), here),
+                                    msg,
+                                    true,
+                                );
+                            }
+                            checker.scope.push(v.name.clone(), ScopeBinding::Local);
+                        }
+                        for f in &b.funcs {
+                            if let Some(n) = f.name() {
+                                let cls = &checker.active_classes[class_idx];
+                                let is_static = cls.part.is_static();
+                                let collide = if is_static {
+                                    cls.svar_indices.get(n).map(|&vi| &cls.node.static_vars[vi])
+                                } else {
+                                    cls.ivar_indices
+                                        .get(n)
+                                        .map(|&vi| &cls.node.instance_vars[vi])
+                                };
+                                if let Some(cv) = collide {
+                                    let class_id = cls.class_id;
+                                    let phase = cls.ctor_phase();
+                                    let msg = if is_static {
+                                        format!(
+                                            "Cannot declare `{}` in a static block: it is a static variable's name.",
+                                            reference_text_of(n)
+                                        )
+                                    } else {
+                                        format!(
+                                            "Cannot declare `{}` in the constructor: it is {}'s name.",
+                                            reference_text_of(n),
+                                            var_word_of(cv, true)
+                                        )
+                                    };
+                                    checker.record_err_ex(
+                                        class_id,
+                                        phase,
+                                        opt_span_or(f.span(), here),
+                                        msg,
+                                        true,
+                                    );
+                                }
+                                checker.scope.push(n.clone(), ScopeBinding::Local);
+                            }
+                        }
+
+                        if !b.statements.is_empty() || b.result.is_some() {
+                            stack.push(Frame::CtorBlockStep {
+                                class_idx,
+                                block: b,
+                                stmt_idx: 0,
+                                block_here: here,
+                            });
+                        }
+                        for f in b.funcs.iter().rev() {
+                            stack.push(Frame::BlockDef(f, here));
+                        }
+                        for v in b.vars.iter().rev() {
+                            let vspan = opt_span_or(v.span.as_ref(), here);
+                            stack.push(Frame::Expr(&v.expr, vspan));
+                            if let Some(ref g) = v.guard {
+                                stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
+                            }
+                        }
                     }
-                    Expr::SuperConstruct { args, .. }
-                        if checker.active_classes[class_idx].part == ClassPart::InstanceCtor =>
+                    CoreExpr::SuperConstruct(sc)
+                        if checker.active_classes[class_idx].part == ClassPart::InstanceCtor
+                            && checker.scope.this_shadows
+                                == checker.active_classes[class_idx].entry_this_shadows =>
                     {
                         stack.push(Frame::CtorSuperAfterArgs { class_idx, here });
-                        push_call_args_children(args, &mut stack, |e| Frame::Expr(e, here));
+                        if let Some(ref kw) = sc.keywords {
+                            stack.push(Frame::Expr(kw, here));
+                        }
+                        stack.push(Frame::Expr(&sc.args, here));
                     }
-                    Expr::If {
-                        test,
-                        then_branch,
-                        else_branch,
-                        ..
-                    } => {
+                    CoreExpr::If(i) => {
                         stack.push(Frame::CtorIfAfterTest {
                             class_idx,
-                            then_branch,
-                            else_branch: else_branch.as_deref(),
+                            then_branch: &i.then_branch,
+                            else_branch: i.else_branch.as_deref(),
                             here,
                         });
-                        stack.push(Frame::Expr(test, here));
+                        stack.push(Frame::Expr(&i.test, here));
                     }
-                    Expr::Throw(_) => {
+                    CoreExpr::Throw(_) => {
                         stack.push(Frame::CtorThrowDone { class_idx });
                         stack.push(Frame::Expr(node, outer_span));
                     }
@@ -3091,329 +3085,161 @@ pub(crate) fn check_classes(
             // ---------------------------------------------------------------
             // General expression / statement / fn walk (non-ctor-flow)
             // ---------------------------------------------------------------
-            Frame::FnDef(f, where_span) => {
-                let fspan = span_or(&f.span, where_span);
+            Frame::FnDef(f, binds_own_name, where_span) => {
+                let fspan = opt_span_or(f.span.as_ref(), where_span);
                 let mark = checker.scope.mark();
                 stack.push(Frame::RestoreScope(mark));
-                stack.push(Frame::Expr(&f.body, fspan));
-                for p in &f.params {
+                stack.push(Frame::Expr(&f.expr, fspan));
+                for p in &f.args {
                     if let Some(ref n) = p.name {
                         stack.push(Frame::ShadowLocal(n.clone()));
                     }
                 }
-                if f.binds_own_name {
-                    let own = f
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
-                    stack.push(Frame::ShadowLocal(own));
+                if binds_own_name && let Some(ref n) = f.name {
+                    stack.push(Frame::ShadowLocal(n.clone()));
                 }
                 // Guards resolve in the enclosing scope (before ShadowLocal pushes).
-                if let Some(ref rg) = f.result_guard
-                    && let Some(g) = guard_ref_of(rg)
-                {
-                    stack.push(Frame::Guard(g, fspan));
+                if let Some(g) = f.result_guard_ref() {
+                    let rg_span = f.result_guard.as_ref().and_then(|rg| rg.span());
+                    stack.push(Frame::Guard(
+                        g,
+                        opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fspan)),
+                    ));
                 }
-                for p in f.params.iter().rev() {
+                for p in f.args.iter().rev() {
                     if let Some(ref g) = p.guard {
-                        stack.push(Frame::Guard(g, span_or(&p.span, fspan)));
+                        stack.push(Frame::Guard(
+                            g,
+                            opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fspan)),
+                        ));
                     }
                 }
             }
-            Frame::Stmt(stmt, where_span) => match stmt {
-                Statement::Const(c) => {
-                    let cspan = span_or(&c.span, where_span);
-                    stack.push(Frame::Expr(&c.value, cspan));
-                    if let Some(ref g) = c.guard {
-                        stack.push(Frame::Guard(g, cspan));
-                    }
-                }
-                Statement::Let(l) => {
-                    let lspan = span_or(&l.span, where_span);
-                    if let Some(ref v) = l.value {
-                        stack.push(Frame::Expr(v, lspan));
-                    }
-                    if let Some(ref g) = l.guard {
-                        stack.push(Frame::Guard(g, lspan));
-                    }
-                }
-                Statement::Assign(a) => {
-                    let aspan = span_or(&a.span, where_span);
-                    checker.on_assign(a, where_span, None);
-                    stack.push(Frame::Expr(&a.value, aspan));
-                }
-                Statement::Fn(f) => stack.push(Frame::FnDef(f, where_span)),
-                Statement::Class(c) => stack.push(Frame::StartClass {
+            Frame::BlockDef(def, where_span) => match def {
+                CoreBlockDef::Function(f) => stack.push(Frame::FnDef(f, false, where_span)),
+                CoreBlockDef::Class(c) => stack.push(Frame::StartClass {
                     cls: c,
                     where_span,
                     member_of: None,
                 }),
-                Statement::Expr(e) => stack.push(Frame::Expr(e, where_span)),
+            },
+            Frame::BlockStmt(stmt, where_span) => match stmt {
+                CoreBlockStmt::VarSet(vs) => {
+                    let aspan = opt_span_or(vs.span.as_ref(), where_span);
+                    checker.on_assign(vs, where_span, None);
+                    stack.push(Frame::Expr(&vs.expr, aspan));
+                }
+                CoreBlockStmt::Expr(e) => stack.push(Frame::Expr(e, where_span)),
             },
             Frame::Expr(expr, where_span) => {
-                let here = span_or(expr.span(), where_span);
+                let here = opt_span_or(expr.span(), where_span);
                 match expr {
-                    Expr::Literal { .. } | Expr::Void { .. } | Expr::Super { .. } => {}
-                    Expr::Var { name, span } => {
-                        checker.on_var(name, span_or(span, here));
+                    CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
+                    CoreExpr::Super(_) => {
+                        checker.on_bare_super(here);
                     }
-                    Expr::SuperConstruct { args, span, .. } => {
-                        checker.on_super_construct(span_or(span, here), false);
-                        push_call_args_children(args, &mut stack, |e| Frame::Expr(e, here));
+                    CoreExpr::VarRef(v) => {
+                        checker.on_var(&v.name, opt_span_or(v.span.as_ref(), here));
                     }
-                    Expr::StaticRef { target, name, span } => {
-                        checker.on_static_ref(target, name, span_or(span, here));
-                        // Do not visit bare `Var("class")` target (claimed by StaticRef).
-                        if !matches!(target.as_ref(), Expr::Var { name: n, .. } if n.as_str() == Some("class"))
+                    CoreExpr::SuperConstruct(sc) => {
+                        checker.on_super_construct(opt_span_or(sc.span.as_ref(), here), false);
+                        if let Some(ref kw) = sc.keywords {
+                            stack.push(Frame::Expr(kw, here));
+                        }
+                        stack.push(Frame::Expr(&sc.args, here));
+                    }
+                    CoreExpr::StaticRef(sr) => {
+                        checker.on_static_ref(
+                            &sr.target,
+                            &sr.name,
+                            opt_span_or(sr.span.as_ref(), here),
+                        );
+                        if !matches!(sr.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_str() == Some("class"))
                         {
-                            stack.push(Frame::Expr(target, here));
+                            stack.push(Frame::Expr(&sr.target, here));
                         }
                     }
-                    Expr::Get {
-                        target, name, span, ..
-                    } if matches!(target.as_ref(), Expr::Var { name: n, .. } if n.as_str() == Some("class")) =>
-                    {
-                        checker.on_class_side_call(target, Some(name), span_or(span, here));
+                    CoreExpr::Call(c) => {
+                        if matches!(c.target.as_ref(), CoreExpr::Super(_)) {
+                            // `super` as call target is claimed by the call.
+                            stack.push(Frame::Expr(&c.message, here));
+                        } else if matches!(c.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_str() == Some("class"))
+                        {
+                            let shown = call_method_name_of(&c.message);
+                            checker.on_class_side_call(
+                                &c.target,
+                                shown,
+                                opt_span_or(c.span.as_ref(), here),
+                            );
+                            stack.push(Frame::Expr(&c.message, here));
+                        } else {
+                            stack.push(Frame::Expr(&c.message, here));
+                            stack.push(Frame::Expr(&c.target, here));
+                        }
                     }
-                    Expr::MethodCall {
-                        target,
-                        name,
-                        args,
-                        span,
-                        ..
-                    } if matches!(target.as_ref(), Expr::Var { name: n, .. } if n.as_str() == Some("class")) =>
-                    {
-                        checker.on_class_side_call(target, Some(name), span_or(span, here));
-                        push_call_args_children(args, &mut stack, |e| Frame::Expr(e, here));
-                    }
-                    Expr::ApplyMessage {
-                        target,
-                        message,
-                        span,
-                    } if matches!(target.as_ref(), Expr::Var { name: n, .. } if n.as_str() == Some("class")) =>
-                    {
-                        let shown_member = match message.as_ref() {
-                            Expr::MessageLiteral {
-                                name: MessageName::Static { name, .. },
-                                ..
-                            } => Some(name),
-                            _ => None,
-                        };
-                        checker.on_class_side_call(target, shown_member, span_or(span, here));
-                        stack.push(Frame::Expr(message, here));
-                    }
-                    Expr::Block {
-                        breaker,
-                        statements,
-                        result,
-                        ..
-                    } => {
+                    CoreExpr::Block(b) => {
                         let mark = checker.scope.mark();
                         stack.push(Frame::RestoreScope(mark));
-                        if let Some(res) = result {
-                            stack.push(Frame::Expr(&res.expr, here));
+                        if let Some(ref res) = b.result {
+                            stack.push(Frame::Expr(res, here));
                         }
-                        push_block_chunks(
-                            statements,
-                            here,
-                            &mut stack,
-                            Frame::Stmt,
-                            Frame::ShadowLocal,
-                        );
-                        if let Some(b) = breaker {
-                            stack.push(Frame::ShadowLocal(b.clone()));
+                        for st in b.statements.iter().rev() {
+                            stack.push(Frame::BlockStmt(st, here));
+                        }
+                        for f in b.funcs.iter().rev() {
+                            stack.push(Frame::BlockDef(f, here));
+                        }
+                        for v in b.vars.iter().rev() {
+                            let vspan = opt_span_or(v.span.as_ref(), here);
+                            stack.push(Frame::Expr(&v.expr, vspan));
+                            if let Some(ref g) = v.guard {
+                                stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
+                            }
+                        }
+                        for f in &b.funcs {
+                            if let Some(n) = f.name() {
+                                stack.push(Frame::ShadowLocal(n.clone()));
+                            }
+                        }
+                        for v in &b.vars {
+                            stack.push(Frame::ShadowLocal(v.name.clone()));
+                        }
+                        if let Some(ref brk) = b.breaker_name {
+                            stack.push(Frame::ShadowLocal(brk.clone()));
                         }
                     }
-                    Expr::Try(t) => {
-                        if let Some(ref fin) = t.finally_block {
+                    CoreExpr::Try(t) => {
+                        if let Some(ref fin) = t.finally_expr {
                             stack.push(Frame::Expr(fin, here));
                         }
                         if let Some(ref h) = t.handler {
                             let mark = checker.scope.mark();
                             stack.push(Frame::RestoreScope(mark));
                             stack.push(Frame::Expr(h, here));
-                            if let Some(ref cb) = t.catch_binding {
-                                stack.push(Frame::ShadowLocal(cb.name.clone()));
+                            if let Some(ref ca) = t.catch_arg
+                                && let Some(ref name) = ca.name
+                            {
+                                stack.push(Frame::ShadowLocal(name.clone()));
                             }
                         }
                         stack.push(Frame::Expr(&t.body, here));
                     }
-                    Expr::Fn(f) => stack.push(Frame::FnDef(f, here)),
-                    Expr::Class(c) => stack.push(Frame::StartClass {
+                    CoreExpr::Function(f) => stack.push(Frame::FnDef(f, true, here)),
+                    CoreExpr::Class(c) => stack.push(Frame::StartClass {
                         cls: c,
                         where_span: here,
                         member_of: None,
                     }),
-                    other => push_expr_children(other, &mut stack, |e| Frame::Expr(e, here)),
-                }
-            }
-        }
-    }
-
-    /// Pushes flow-level assignment statement `a` for constructor of `class_idx`.
-    fn push_ctor_assign<'a>(
-        a: &'a AssignStmt,
-        class_idx: usize,
-        outer_span: &'a Span,
-        checker: &mut Checker<'a>,
-        stack: &mut Vec<Frame<'a>>,
-    ) {
-        let here = span_or(&a.span, outer_span);
-        // Always run Phase 1/2 (sides / no_ivar_assign) and outer ctor checks.
-        checker.on_assign(a, outer_span, Some(class_idx));
-
-        let cls = &checker.active_classes[class_idx];
-        if cls.assign_state.done {
-            stack.push(Frame::Expr(&a.value, here));
-            return;
-        }
-
-        // Check whether `a.name` resolves to an unshadowed ctor variable of `class_idx`.
-        let matched = match checker.scope.top(&a.name) {
-            Some(ScopeBinding::ClassMember {
-                class_idx: owner_idx,
-                kind,
-            }) if owner_idx == class_idx => match (cls.part.is_static(), kind) {
-                (false, MemberKind::InstanceVar { idx }) => {
-                    Some((idx, &cls.node.instance_vars[idx]))
-                }
-                (true, MemberKind::StaticVar { idx }) => Some((idx, &cls.node.static_vars[idx])),
-                _ => None,
-            },
-            _ => None,
-        };
-
-        let Some((var_idx, ivar)) = matched else {
-            stack.push(Frame::Expr(&a.value, here));
-            return;
-        };
-
-        let class_id = cls.class_id;
-        let phase = cls.ctor_phase();
-        let is_static = cls.part.is_static();
-
-        if ivar.member_class {
-            let word = if is_static {
-                "static member class"
-            } else {
-                "member class"
-            };
-            let Expr::Class(ref mcls) = a.value else {
-                checker.record_err(
-                    class_id,
-                    phase,
-                    here,
-                    format!(
-                        "Cannot assign {word} `{}` anything but a class.",
-                        reference_text_of(&a.name)
-                    ),
-                );
-                stack.push(Frame::Expr(&a.value, here));
-                return;
-            };
-            if a.optional_span.is_some() {
-                checker.record_err(
-                    class_id,
-                    phase,
-                    here,
-                    format!(
-                        "Cannot assign {word} `{}` anything but a class.",
-                        reference_text_of(&a.name)
-                    ),
-                );
-            } else if cls.assign_state.maybe.contains(var_idx) {
-                checker.record_err(
-                    class_id,
-                    phase,
-                    here,
-                    format!("Cannot make {word} `{}` twice.", reference_text_of(&a.name)),
-                );
-            }
-            checker.active_classes[class_idx].making_var_idx = Some(var_idx);
-            stack.push(Frame::StartClass {
-                cls: mcls,
-                where_span: here,
-                member_of: Some((class_idx, var_idx)),
-            });
-            return;
-        }
-
-        // Compound assignment (`x += expr`) reads `x` first.
-        if a.op.is_some() && !cls.assign_state.assigned.contains(var_idx) {
-            let side = cls.side_str();
-            checker.record_err(
-                class_id,
-                phase,
-                span_or(&a.name_span, here),
-                format!(
-                    "Cannot use {side} variable `{}` before it is assigned.",
-                    reference_text_of(&a.name)
-                ),
-            );
-        }
-
-        stack.push(Frame::CtorAssignAfterRhs {
-            class_idx,
-            assign: a,
-            var_idx,
-            here,
-        });
-        stack.push(Frame::Expr(&a.value, here));
-    }
-
-    fn push_block_chunks<'a, F>(
-        statements: &'a [Statement],
-        here: &'a Span,
-        stack: &mut Vec<F>,
-        make_stmt: impl Fn(&'a Statement, &'a Span) -> F,
-        make_shadow: impl Fn(Wtf8String) -> F,
-    ) {
-        let mut chunks: Vec<(usize, usize, bool)> = Vec::new();
-        let mut i = 0usize;
-        while i < statements.len() {
-            if matches!(
-                statements[i],
-                Statement::Const(_) | Statement::Let(_) | Statement::Fn(_) | Statement::Class(_)
-            ) {
-                let start = i;
-                while i < statements.len()
-                    && matches!(statements[i], Statement::Const(_) | Statement::Let(_))
-                {
-                    i += 1;
-                }
-                while i < statements.len()
-                    && matches!(statements[i], Statement::Fn(_) | Statement::Class(_))
-                {
-                    i += 1;
-                }
-                chunks.push((start, i, true));
-            } else {
-                chunks.push((i, i + 1, false));
-                i += 1;
-            }
-        }
-        for (start, end, is_header) in chunks.into_iter().rev() {
-            for s in statements[start..end].iter().rev() {
-                stack.push(make_stmt(s, here));
-            }
-            if is_header {
-                for s in &statements[start..end] {
-                    let dname = match s {
-                        Statement::Const(c) => Some(&c.name),
-                        Statement::Let(l) => Some(&l.name),
-                        Statement::Fn(f) => f.name.as_ref(),
-                        Statement::Class(c) => c.name.as_ref(),
-                        _ => None,
-                    };
-                    if let Some(n) = dname {
-                        stack.push(make_shadow(n.clone()));
-                    }
+                    other => push_core_expr_children(other, &mut stack, |e| Frame::Expr(e, here)),
                 }
             }
         }
     }
 
     if let Some((_, err)) = checker.errors.into_iter().flatten().next() {
+        return Err(err);
+    }
+    if let Some(err) = checker.unclaimed_static_ref_err {
         return Err(err);
     }
     Ok(())

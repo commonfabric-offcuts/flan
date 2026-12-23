@@ -600,10 +600,15 @@ impl<'a> StatementLexer<'a> {
         );
         let kind = match tok.kind {
             FlanTokenKind::End => TokenKind::End,
+            FlanTokenKind::DocComment(_) => {
+                return Err(SyntaxError::new(
+                    "Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.",
+                    lexer.location_at(tok.pos),
+                ));
+            }
             FlanTokenKind::Punct(p) if p.len() == 1 => TokenKind::Punctuation(p.as_bytes()[0]),
             FlanTokenKind::Punct(_)
             | FlanTokenKind::TemplateOpen(_)
-            | FlanTokenKind::DocComment(_)
             | FlanTokenKind::Malformed(_) => TokenKind::Word {
                 is_identifier: false,
             },

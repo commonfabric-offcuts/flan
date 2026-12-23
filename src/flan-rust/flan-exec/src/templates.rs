@@ -148,28 +148,6 @@ pub(crate) fn cook_pieces(
     Ok(out)
 }
 
-/// Cooks already-known raw literal pieces from a parsed template literal
-/// (which were already escape-validated at parse time).
-pub(crate) fn cook_literal_pieces(
-    raw_pieces: &[Wtf8String],
-    span: &Span,
-) -> Result<Vec<Wtf8String>, EvalError> {
-    let mut out = Vec::with_capacity(raw_pieces.len());
-    for (i, raw) in raw_pieces.iter().enumerate() {
-        let cooked = cook_string_escapes(raw).map_err(|err| {
-            EvalError::Runtime(
-                problem_err(Problem::TemplateEscapeNotWellFormed {
-                    piece: BigInt::from(i),
-                    why: escape_why(&err),
-                })
-                .with_span(span.clone()),
-            )
-        })?;
-        out.push(cooked);
-    }
-    Ok(out)
-}
-
 fn escape_why(err: &EscapeError) -> Wtf8String {
     match &err.kind {
         EscapeErrorKind::Brace => Wtf8String::from("Expected `{` after `\\u`."),
