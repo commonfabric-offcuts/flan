@@ -379,6 +379,14 @@ impl Session {
         self.file_system.close_all();
     }
 
+    /// Returns this session's granted `stdout` stream handle, if present.
+    pub fn stdout_handle(&self) -> Option<&OutputStreamHandle> {
+        match self.grants.get(&Wtf8String::from("stdout")) {
+            Some(RuntimeValue::OutputStream(s)) => Some(s),
+            _ => None,
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn set_module_overrides(&mut self, overrides: HashMap<(String, String), String>) {
         self.system_modules = SystemModules::with_overrides(overrides);
