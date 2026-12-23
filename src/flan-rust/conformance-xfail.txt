@@ -46,6 +46,14 @@ flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-rea
 flan/userClasses/userClasses-debug/main.case.txt: flan --eval "$(cat printed.flan)" | fvi --no-read --write-fo... [5b5dfd09] fvi: Not yet implemented
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] fvi: Not yet implemented
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] fvi: Not yet implemented
+flan/vats/vats-callErrors/main.case.txt: flan caught.flan [9796c9af] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan argument [18911981] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan keyword [15769f85] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan method [dd8df04b] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan operator [9ad5d736] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan instanceof [884c5024] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan breaker [f45d77ee] Grant `vats` is not supported yet
+flan/vats/vats-callErrors/main.case.txt: flan uncaught.flan own [3d5cb34e] Grant `vats` is not supported yet
 flan/vats/vats-callbacks/main.case.txt: flan --eval "$(cat child.flan read.flan callbacks.flan)" [f21fa414] Grant `vats` is not supported yet
 flan/vats/vats-callbacks/main.case.txt: flan --eval "$(cat child.flan read.flan notCallable.flan)" [015f2aaf] Grant `vats` is not supported yet
 flan/vats/vats-callbacks/main.case.txt: flan --eval "$(cat read.flan whileInitializing.flan)" [ea8684b7] Grant `vats` is not supported yet
