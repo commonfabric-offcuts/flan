@@ -133,7 +133,8 @@ $ fvi --no-read --load-from=shared.flan
 # would be of over 2^60 characters.
 #
 
-$ flan longText.flan | head -c 40
+$ flan --eval 'let xs = [stdout]; let n = 0; while (n < 60) { xs = [xs, xs]; n += 1 }; dataFormats.debug.write(stdout, xs, layout: @compact, incrementalWrites: true)' \
+  | head -c 40
 [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
 -- no-newline
 exit 141
