@@ -62,6 +62,6 @@ $ flan --eval "$(sh compose.txt refused.flan)"
 
 $ flan --eval "$(sh compose.txt usage.flan)"
 fvi: Fabric Value Inspector
-66
+67
 79
 --
