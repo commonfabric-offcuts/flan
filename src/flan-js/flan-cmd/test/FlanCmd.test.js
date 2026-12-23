@@ -245,15 +245,28 @@ describe('run()', () => {
     expect(result.stderr).toBe('The engine failed: the stack overflowed.\n');
   });
 
-  test('reports a value too deep to print with `--eval` as a failure of the engine, with status 1', () => {
-    const result = run(['--eval',
-      'stdout.printStr("x\\n"); let a = []; let i = 0; '
-      + 'while (i < 200000) { a = [a]; i += 1 }; => a']);
+  describe('a value nested far too deep for the engine to write', () => {
+    const DEEP = 'stdout.printStr("x\\n"); let a = []; let i = 0; '
+      + 'while (i < 200000) { a = [a]; i += 1 }; ';
 
-    expect(result).toEqual({
-      status: 1,
-      stdout: 'x\n',
-      stderr: 'The engine failed: the stack overflowed.\n'
+    test('is cut short when `--eval` prints it', () => {
+      const result = run(['--eval', `${DEEP}=> a`]);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toMatch(/^x\n\[\n {2}\[\n/);
+      expect(result.stdout).toContain('[... 1 more]');
+      expect(result.stderr).toBe('');
+    });
+
+    test('is a failure of the engine, with status 1, where it is written with no limit', () => {
+      const result = run(
+        ['--eval', `${DEEP}debugger.inspectTo(a, stdout, maxDepth: @none)`]);
+
+      expect(result).toEqual({
+        status: 1,
+        stdout: 'x\n',
+        stderr: 'The engine failed: the stack overflowed.\n'
+      });
     });
   });
 

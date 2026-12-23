@@ -1,11 +1,13 @@
-import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
+import {
+  CutLimits, Fval1Parser, Fval1Stringifier, Fval1Writer
+} from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricHash, FabricInt, FabricIota, FabricNull,
   FabricPickle, FabricQuant, FabricRecord, FabricSymbol, FabricUserClass,
   FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
-import { TextSink } from '@this/output';
+import { SpanSink, TextSink } from '@this/output';
 
 describe('`Fval1Writer`', () => {
   const one      = new FabricInt(1n);
@@ -125,5 +127,118 @@ describe('`Fval1Writer`, writing objects', () => {
       .toBe('#Class("metaclass P")');
     expect(write(anon)).toBe('#"(anonymous)"(5)');
     expect(write(anon.userClass)).toBe('#Class("(anonymous)")');
+  });
+});
+
+describe('`Fval1Writer`, cutting a value short', () => {
+  /**
+   * Writes a value, given as FVAL1, cut short past some limits.
+   *
+   * @param {string} text The value.
+   * @param {Partial<{ maxDepth: number, maxItems: number, maxLength: number }>}
+   *   limits The limits, with none for each which is not given.
+   * @returns {[string, string]} Its compact and its indented text.
+   */
+  const write = (text, limits) => {
+    const value     = Fval1Parser.parseOne(text);
+    const compact   = new TextSink();
+    const indented  = new TextSink();
+    const cutLimits = new CutLimits(limits.maxDepth ?? Infinity,
+      limits.maxItems ?? Infinity, limits.maxLength ?? Infinity);
+    const writerTo  = (out) =>
+      new Fval1Writer(out, undefined, undefined, null, cutLimits);
+
+    writerTo(compact).writeCompact(value);
+    writerTo(indented).writeIndented(value);
+
+    return [compact.text, indented.text];
+  };
+
+  test('cuts the items of a container, and not one with just as many', () => {
+    expect(write('[1, 2]', { maxItems: 2 })).toStrictEqual(
+      ['[1,2]', '[\n  1,\n  2\n]']);
+    expect(write('[1, 2, 3, 4]', { maxItems: 2 })).toStrictEqual(
+      ['[1,2,...2 more]', '[\n  1,\n  2,\n  ... 2 more\n]']);
+    expect(write('{ a: 1, b: 2 }', { maxItems: 2 })).toStrictEqual(
+      ['{a:1,b:2}', '{\n  a: 1,\n  b: 2\n}']);
+    expect(write('{ a: 1, b: 2, c: 3 }', { maxItems: 2 })).toStrictEqual(
+      ['{a:1,b:2,...1 more}', '{\n  a: 1,\n  b: 2,\n  ... 1 more\n}']);
+    expect(write('#T@1 [1, 2]', { maxItems: 1 })).toStrictEqual(
+      ['#T@1[1,...1 more]', '#T@1 [\n  1,\n  ... 1 more\n]']);
+  });
+
+  test('counts a run of holes as one item, and as its length in what is left', () => {
+    expect(write('[hole * 5, 1, 2]', { maxItems: 2 })[0])
+      .toBe('[hole*5,1,...1 more]');
+    expect(write('[1, hole * 5, 2]', { maxItems: 1 })[0]).toBe('[1,...6 more]');
+  });
+
+  test('counts the positional and keyword arguments of a message together', () => {
+    const text = '#.m(1, 2, a: 3, b: 4)';
+
+    expect(write(text, { maxItems: 4 })[0]).toBe('#.m(1,2,a:3,b:4)');
+    expect(write(text, { maxItems: 3 })).toStrictEqual(
+      ['#.m(1,2,a:3,...1 more)', '#.m(\n  1,\n  2,\n  a: 3,\n  ... 1 more\n)']);
+    expect(write(text, { maxItems: 2 })[0]).toBe('#.m(1,2,...2 more)');
+    expect(write(text, { maxItems: 1 })[0]).toBe('#.m(1,...3 more)');
+  });
+
+  test('cuts what is nested too deep, on one line', () => {
+    const text = '[[1, 2], { a: 1 }, #T@1(1), #U@1 {}, [], {}, #.m(1), #.n()]';
+
+    expect(write(text, { maxDepth: 1 })).toStrictEqual([
+      '[[...2 more],{...1 more},#T@1(...),#U@1(...),[],{},#.m(...1 more),#.n()]',
+      '[\n  [... 2 more],\n  { ... 1 more },\n  #T@1(...),\n  #U@1(...),\n'
+        + '  [],\n  {},\n  #.m(... 1 more),\n  #.n()\n]'
+    ]);
+    // A message is two levels.
+    expect(write(text, { maxDepth: 2 })[0])
+      .toBe('[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(...1 more),#.n()]');
+    expect(write(text, { maxDepth: 3 })[0])
+      .toBe('[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(1),#.n()]');
+    expect(write('#T@1 [1]', { maxDepth: 1 })[0]).toBe('#T@1[...1 more]');
+  });
+
+  test('cuts a string by code points, saying so after its quotes', () => {
+    expect(write('"abc"', { maxLength: 3 })[0]).toBe('"abc"');
+    expect(write('{ a: "abcde" }', { maxLength: 3 })).toStrictEqual(
+      ['{a:"abc"(...2 more)}', '{\n  a: "abc"(... 2 more)\n}']);
+    expect(write('"\u{1f600}\u{1f601}\u{1f602}x"', { maxLength: 2 })[0])
+      .toBe('"\u{1f600}\u{1f601}"(...2 more)');
+    expect(write('"\u{1f600}\u{1f601}"', { maxLength: 2 })[0])
+      .toBe('"\u{1f600}\u{1f601}"');
+  });
+
+  test('writes a string which is cut on several lines if what is left has them', () => {
+    expect(write('["ab\\ncd\\n"]', { maxLength: 4 })[1])
+      .toBe('[\n  """\n    ab\n    c\n    -"""(... 2 more)\n]');
+    expect(write('"ab\\ncd"', { maxLength: 3 })[1])
+      .toBe('"""\nab\n"""(... 2 more)');
+    expect(write('"ab\\ncd"', { maxLength: 2 })[1]).toBe('"ab"(... 3 more)');
+  });
+
+  test('cuts a `blob` by bytes, within its brackets', () => {
+    const blob = (n) => `#0x[${'00'.repeat(n)}]`;
+    const line = '00000000 '.repeat(7) + '00000000';
+
+    expect(write(blob(6), { maxLength: 6 })[0]).toBe(blob(6));
+    expect(write(blob(9), { maxLength: 6 })).toStrictEqual(
+      ['#0x[000000000000...3 more]', '#0x[00000000 0000 ... 3 more]']);
+    expect(write(blob(80), { maxLength: 32 })[1])
+      .toBe(`#0x[${line} ... 48 more]`);
+    expect(write(blob(80), { maxLength: 36 })[1])
+      .toBe(`#0x[\n  ${line}\n  00000000\n  ... 44 more\n]`);
+  });
+
+  test('writes what stands for a part as one `keyword` span', () => {
+    const out = new SpanSink();
+
+    new Fval1Writer(out, undefined, undefined, null, new CutLimits(1, 1, 1))
+      .writeCompact(Fval1Parser.parseOne('["xy", 2]'));
+    expect(out.spans.map((span) => [span.kind.name, span.text])).toStrictEqual([
+      ['delimiter', '['], ['string', '"x"'], ['delimiter', '('],
+      ['keyword', '...1 more'], ['delimiter', ')'], ['punctuation', ','],
+      ['keyword', '...1 more'], ['delimiter', ']']
+    ]);
   });
 });

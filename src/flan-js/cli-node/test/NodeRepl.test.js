@@ -793,11 +793,12 @@ describe('NodeRepl (real PTY end-to-end)', () => {
   test('interrupts huge result printing without killing the session and survives a second Ctrl-C', () => {
     const printRes = runFlanPty(['--tty=none'], [
       {
-        send: 'let a = [0, 1, 2, 3]; let k = 0; '
-          + 'while (k < 16) { a = [...a, ...a]; k += 1 }\r',
+        // As many items as there may be with none cut, a few levels deep.
+        send: 'let a = 0; let k = 0; while (k < 3) { let r = []; '
+          + 'while (r.length < 100) { r = [...r, a] }; a = r; k += 1 }\r',
         wait: 2.0
       },
-      { send: 'const kept = a.length; a\r', until: '[\r\n  0,', wait: 5.0 },
+      { send: 'const kept = a.length; a\r', until: '[\r\n  [', wait: 5.0 },
       { send: '', sleep: 0.25 },
       { send: '\x03', wait: 0.6 },
       { send: '[kept, _.length]\r', wait: 0.3 },
@@ -808,7 +809,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(printRes.ttyRestored).toBe(true);
     expect(printRes.output).toContain('Interrupted while printing.');
     expect(printRes.output).not.toContain('Checkpoint restored');
-    expect(printRes.output).toContain('[\r\n  262144,\r\n  262144\r\n]');
+    expect(printRes.output).toContain('[\r\n  100,\r\n  100\r\n]');
 
     const followUpRes = runFlanPty(['--tty=none'], [
       { send: 'const alive = 42\r', wait: 0.25 },

@@ -52,6 +52,15 @@ const MIN_INDENT = 1
 const MAX_INDENT = 16
 
 ---
+What the variant `full` says to `debug`'s `write()`: to cut nothing short.
+---
+const NO_LIMITS = {
+  maxDepth:  @none,
+  maxItems:  @none,
+  maxLength: @none
+}
+
+---
 Throws the problem of a value.
 
 * args:
@@ -282,7 +291,7 @@ export fn writeFormatOf(text :: String) :: Record {
     formats:       WRITE_FORMATS,
     kind:          "write",
     valued:        ["indent"],
-    variants:      ["indented", "compact", "prefixed"],
+    variants:      ["indented", "compact", "prefixed", "full"],
     variantsAlone: true
   })
   const format     = parts[@format]
@@ -301,6 +310,8 @@ export fn writeFormatOf(text :: String) :: Record {
     bad("`json` does not take the `prefixed` variant (`jsonc` does).")
   } else if (isPrefixed && (format == "debug")) {
     bad("`debug` does not take the `prefixed` variant.")
+  } else if (variants[@full]? && (format != "debug")) {
+    bad(`${code(format)} does not take the $`full$` variant ($`debug$` does).`)
   }
 
   const layout = isCompact ? @compact : @indented
@@ -310,7 +321,8 @@ export fn writeFormatOf(text :: String) :: Record {
     print:      {
       indent:   ?(indent? ? indentOf(indent) : void),
       layout:   ?((format == "fvj1") ? void : layout),
-      prefixed: ?(isPrefixed ? true : void)
+      prefixed: ?(isPrefixed ? true : void),
+      ...(variants[@full]? ? NO_LIMITS : {})
     }
   }
 }

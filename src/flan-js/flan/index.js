@@ -1,7 +1,7 @@
 export { Flan } from '#x/Flan';
 
 export { DebugStringifier } from '@this/codec-debug';
-export { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+export { CutLimits, Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 export { Fvj1Guarantees, Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 export { JsonParser, JsonStringifier, JsoncParser } from '@this/codec-json';
 export {

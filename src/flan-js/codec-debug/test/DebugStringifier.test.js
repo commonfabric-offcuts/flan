@@ -1,8 +1,10 @@
 import { DebugStringifier } from '@this/codec-debug';
-import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import {
+  CutLimits, Fval1Parser, Fval1Stringifier
+} from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInt, FabricIota,
-  FabricPickle, FabricRecord, FabricSymbol
+  FabricPickle, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
@@ -226,14 +228,78 @@ describe('DebugStringifier nesting depth', () => {
 
   // Past the formats' limit, and well within the engine's stack wherever
   // the tests run.
-  test.each([513, 1000])('writes a value %i levels deep, in every form and as spans', (count) => {
+  test.each([513, 1000])('writes a value %i levels deep with no limit, in every form and as spans', (count) => {
     const value = arrays(count);
+    const text  = (format) =>
+      DebugStringifier.stringify(value, format, 2, false, CutLimits.NONE);
 
-    expect(compact(value)).toBe(`${'['.repeat(count)}1${']'.repeat(count)}`);
-    expect(DebugStringifier.stringify(value).split('\n').length)
-      .toBe((2 * count) + 1);
-    expect(DebugStringifier.spans(value, DebugStringifier.COMPACT)
-      .map((sp) => sp.text).join('')).toBe(compact(value));
+    expect(text('compact')).toBe(`${'['.repeat(count)}1${']'.repeat(count)}`);
+    expect(text('indented').split('\n').length).toBe((2 * count) + 1);
+    expect(Span.textOf(DebugStringifier.spans(
+      value, DebugStringifier.COMPACT, 2, false, CutLimits.NONE)))
+      .toBe(text('compact'));
+  });
+
+  test('cuts a value deeper than 50 levels, when given no limits', () => {
+    const cut = `${'['.repeat(51)}...1 more${']'.repeat(51)}`;
+
+    expect(compact(arrays(50))).toBe(`${'['.repeat(50)}1${']'.repeat(50)}`);
+    expect(compact(arrays(51))).toBe(cut);
+    expect(compact(arrays(100000))).toBe(cut);
+  });
+});
+
+describe('DebugStringifier limits', () => {
+  test('are 100 items and a length of 1000, when none are given', () => {
+    const ones = (n) => new FabricArray(new Array(n).fill(FabricInt.from(1)));
+    const text = (n) => new FabricString('x'.repeat(n));
+
+    expect(compact(ones(100))).toBe(`[${'1,'.repeat(99)}1]`);
+    expect(compact(ones(105))).toBe(`[${'1,'.repeat(100)}...5 more]`);
+    expect(compact(text(1000))).toBe(`"${'x'.repeat(1000)}"`);
+    expect(compact(text(1005))).toBe(`"${'x'.repeat(1000)}"(...5 more)`);
+  });
+
+  test('are the ones given, in every entry point', () => {
+    const value  = Fval1Parser.parseOne('[1, 2, 3]');
+    const limits = new CutLimits(1, 2, 3);
+    const sink   = new TextSink();
+
+    DebugStringifier.write(value, 'compact', sink, 2, false, limits);
+    expect(sink.text).toBe('[1,2,...1 more]');
+    expect(DebugStringifier.stringify(value, 'compact', 2, false, limits))
+      .toBe('[1,2,...1 more]');
+    expect(Span.textOf(
+      DebugStringifier.spans(value, 'compact', 2, false, limits)))
+      .toBe('[1,2,...1 more]');
+    expect(() => DebugStringifier.stringify(value, 'compact', 2, false,
+      // @ts-expect-error: a number for the limits, on purpose
+      5)).toThrow(FlanArgError);
+  });
+
+  test('leave a label only where what it is of is written', () => {
+    const value  = prepare('[[[stdout]], [stdout], stdout, [stdout]]')
+      .evaluate(envOf(newVat()));
+    const text   = (depth, items, length) => DebugStringifier.stringify(
+      value, 'compact', 2, false, new CutLimits(depth, items, length));
+
+    expect(text(3, 9, 9)).toBe('[[[#1=#OutputStream(stdout)]],[#1],#1,[#1]]');
+    expect(text(2, 9, 9)).toBe('[[[...1 more]],[#1=#OutputStream(stdout)],#1,[#1]]');
+    expect(text(1, 9, 9)).toBe('[[...1 more],[...1 more],#OutputStream(stdout),[...1 more]]');
+    expect(text(2, 2, 9)).toBe('[[[...1 more]],[#OutputStream(stdout)],...2 more]');
+  });
+
+  test('stop a value whose shared parts would make its text too long', () => {
+    let value = prepare('stdout').evaluate(envOf(newVat()));
+
+    for (let i = 0; i < 60; i++) {
+      value = new FabricArray([value, value]);
+    }
+
+    const text = DebugStringifier.stringify(
+      value, 'compact', 2, false, new CutLimits(10, 100, 1000));
+
+    expect(text.split('...2 more').length).toBe(1025);
   });
 });
 
@@ -300,7 +366,11 @@ describe('DebugStringifier.write()', () => {
     }
 
     StringUtil._testing_withMaxLength(10000, () => {
-      expect(() => compact(value)).toThrow(FlanRuntimeError);
+      for (const limits of [DebugStringifier.DEFAULT_LIMITS, CutLimits.NONE]) {
+        expect(() =>
+          DebugStringifier.stringify(value, 'compact', 2, false, limits))
+          .toThrow(FlanRuntimeError);
+      }
     });
   });
 

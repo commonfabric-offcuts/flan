@@ -1,3 +1,4 @@
+import { CutLimits } from '@this/codec-fval1';
 import {
   FabricArray, FabricInt, FabricIota, FabricMessage, FabricNull, FabricPickle,
   FabricRecord, FabricSymbol, FabricUserClass, FabricUserObject
@@ -32,9 +33,11 @@ const objectWith = (state) => {
  * Walks a value as for a text which shows the state of objects.
  *
  * @param {*} value The value.
+ * @param {CutLimits} [limits] The limits past which the text is cut short.
  * @returns {ObjectWalk} The walk.
  */
-const walkOf = (value) => new ObjectWalk(value, true);
+const walkOf = (value, limits = CutLimits.NONE) =>
+  new ObjectWalk(value, true, limits);
 
 describe('ObjectWalk', () => {
   test('finds an `iota` or object which comes up more than once, and no data', () => {
@@ -95,7 +98,7 @@ describe('ObjectWalk', () => {
     const iota    = new FabricIota(9n);
     const { obj } = objectWith({ a: iota });
     const walk    =
-      new ObjectWalk(new FabricArray([obj, iota, obj]), false);
+      new ObjectWalk(new FabricArray([obj, iota, obj]), false, CutLimits.NONE);
 
     expect(walk.states.size).toBe(0);
     expect([...walk.repeated]).toStrictEqual([obj]);
@@ -167,4 +170,81 @@ describe('ObjectWalk', () => {
       expect([...walk.repeated]).toStrictEqual([iota]);
     }
   }, 10000);
+
+  describe('within limits', () => {
+    const iota = new FabricIota(9n);
+
+    test('finds nothing which is past the most items', () => {
+      const limits = new CutLimits(Infinity, 2, Infinity);
+      const none   = new FabricRecord([]);
+      const pairs  = (n) => ['a', 'b', 'c', 'd'].slice(0, n).map(
+        (k) => [k, (k === 'a') ? ONE : iota]);
+
+      // With two items, `iota` is in the first two once, and it is cut the
+      // second time.
+      expect(walkOf(new FabricArray([ONE, iota, iota]), limits).repeated.size)
+        .toBe(0);
+      expect(walkOf(new FabricArray([iota, iota]), limits).repeated.size)
+        .toBe(1);
+      expect(walkOf(new FabricRecord(/** @type {*} */ (pairs(3))), limits)
+        .repeated.size).toBe(0);
+      expect(walkOf(new FabricMessage(new FabricSymbol('m'),
+        new FabricArray([ONE, iota]), new FabricRecord([['k', iota]])), limits)
+        .repeated.size).toBe(0);
+      expect(walkOf(new FabricMessage(new FabricSymbol('m'),
+        new FabricArray([iota]), new FabricRecord([['k', iota]])), limits)
+        .repeated.size).toBe(1);
+      expect(walkOf(new FabricMessage(new FabricSymbol('m'),
+        new FabricArray([iota, iota]), none), limits).repeated.size).toBe(1);
+    });
+
+    test('finds nothing which is past the most levels', () => {
+      const wrap   = (v) => new FabricArray([v]);
+      const limits = (n) => new CutLimits(n, Infinity, Infinity);
+      const T      = new FabricSymbol('T@1');
+      const inTwo  = new FabricArray([iota, wrap(iota)]);
+
+      expect(walkOf(inTwo, limits(1)).repeated.size).toBe(0);
+      expect(walkOf(inTwo, limits(2)).repeated.size).toBe(1);
+      expect(walkOf(new FabricArray([iota, new FabricPickle(T, iota)]),
+        limits(1)).repeated.size).toBe(0);
+
+      const message = new FabricArray([iota,
+        new FabricMessage(T, wrap(iota), new FabricRecord([]))]);
+
+      expect(walkOf(message, limits(2)).repeated.size).toBe(0);
+      expect(walkOf(message, limits(3)).repeated.size).toBe(1);
+    });
+
+    test('opens a state at the depth of the first writing of its object', () => {
+      const { obj } = objectWith({ i: iota });
+      const deep    = new FabricArray([new FabricArray([obj]), obj, iota]);
+      const flat    = new FabricArray([obj, new FabricArray([obj]), iota]);
+      const limits  = new CutLimits(2, Infinity, Infinity);
+
+      expect([...walkOf(deep, limits).repeated]).toStrictEqual([obj]);
+      expect([...walkOf(flat, limits).repeated]).toStrictEqual([obj, iota]);
+    });
+
+    // What is in `data` is cut where it comes first, and second, but it is
+    // written in full at the two places after that.
+    test('opens data again where it is less deep', () => {
+      const wrap = (v, n) => {
+        for (let i = 0; i < n; i++) {
+          v = new FabricArray([v]);
+        }
+        return v;
+      };
+      const data   = wrap(iota, 3);
+      const limits = new CutLimits(5, Infinity, Infinity);
+      const found  = (...depths) => walkOf(
+        new FabricArray(depths.map((n) => wrap(data, n))), limits)
+        .repeated.size;
+
+      expect(found(3, 2, 1)).toBe(0);
+      expect(found(3, 2, 1, 0)).toBe(1);
+      expect(found(3, 2, 1, 1)).toBe(1);
+      expect(found(0, 3, 2)).toBe(0);
+    });
+  });
 });

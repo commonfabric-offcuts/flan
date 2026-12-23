@@ -4,14 +4,13 @@ The `debug` output form
 The `debug` form is a way to write any value at all, for a person to read: a
 write-only stringification, in which no value is an error to write. `fvi` writes
 it with `--write-format=debug` (see [`fvi`](../tools/fvi.md#debug)), and the
-library with `DebugStringifier`. The one thing that stops it is a value nested
-too deep for the engine's call stack, with the state of any objects shown
-counted in, which ends the run (see [depth on this
-engine](../limits.md#depth-on-this-engine)).
+library with `DebugStringifier`.
 
 It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
 written exactly as FVAL1 writes it, in the same two layouts, indented
-(the default) and compact. It has no `fval1:` prefix, since it is not FVAL1.
+(the default) and compact, unless it is large enough to be [cut
+short](#cutting-large-values-short). It has no `fval1:` prefix, since it is not
+FVAL1.
 
 Where writing a value as FVAL1 is an error, `debug` writes it anyway, in the
 same layout:
@@ -186,6 +185,77 @@ $ flan
 Nothing else in the form is a `#` and then a digit from `1` through `9`, since a
 name or a tag which begins with a digit is quoted (`#"1"(2)`), and a `blob`
 begins with `#0x`. Flan does not read a label.
+
+## Cutting large values short
+
+The form writes a large value only in part, and in place of the rest, how much
+more there is. There are three limits, each of which a keyword argument of the
+same name sets, to a positive `int`, or to `@none` for no limit:
+
+* `maxDepth`: the levels of nesting, `50` by default. A level is what it is for
+  [the other formats](../limits.md#nesting-depth): each array, record, and
+  pickle is one, and a message is two. So is an object's state one, as a record.
+* `maxItems`: the elements of an array, the entries of a record (or of an
+  object's state), or the arguments of a message, `100` by default. A run of
+  holes, which is written as one thing, counts as one.
+* `maxLength`: the code points of a `string`, or the bytes of a `blob`, `1000` by
+  default.
+
+They are the same whatever the text is for and wherever it goes, a file
+included. The methods which take the keyword arguments are [`debug`'s
+`.write()`](../../src/flan-system/skeletons/core/base/DebugFormat.flan#write)
+and those of a
+[`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan) which
+render a value, and so does a [template](../flan/templates.md)'s `$debug{...}`.
+`fvi` has `--write-format=debug:full`, which sets all three to `@none`.
+
+What is left out is written as <code>... <i>n</i> more</code>, or in the compact
+layout, <code>...<i>n</i> more</code>:
+
+* In an array, a record, a state, or a message, it is the last member. _n_ is
+  the number of elements (each hole counted), entries, or arguments left out.
+* One which is nested too deep has nothing else between its brackets, unless it
+  is empty, when it is written in full. A pickle nested too deep has just `...`
+  in place of its payload, in parentheses.
+* After a `string`, it is in parentheses, outside the quotes, since within them
+  it would be text of the string's. In a `blob`, it is before the `]`. _n_ is
+  the number of code points or bytes left out.
+
+```console
+$ flan
+> import { debug } from core:dataFormats
+> debug.write(stdout, [1, 2, 3, 4], maxItems: 2)
+[
+  1,
+  2,
+  ... 2 more
+]
+> debug.write(stdout, { a: [1, 2], b: { c: [] }, d: #T@1(5) }, maxDepth: 1)
+{
+  a: [... 2 more],
+  b: { ... 1 more },
+  d: #T@1(...)
+}
+> `$debug{["abcdefgh", #0x[0102030405]], maxLength: 3}`
+"[\"abc\"(...5 more),#0x[010203...2 more]]"
+```
+
+Nothing else in the form has a `...` outside quotes, and none of these is the
+text of a value, in FVAL1 or in Flan. So what is cut can't be taken for
+something which is there.
+
+Nothing else is cut: not a number, a symbol, a key, a tag, a name, or a `hash`.
+Nor is the text as a whole, which can still be long where many things within
+the limits are inside one another.
+
+[Labels](#labels) are of what is written. An object which is left out at one
+place, and is written at only one other, has no label. One which is written
+twice has its label, and its state, where it is written first, even where its
+state is cut there and would not be at the second.
+
+With `maxDepth: @none`, a value may be nested too deep for the engine's call
+stack, with the state of any objects shown counted in, which ends the run (see
+[depth on this engine](../limits.md#depth-on-this-engine)).
 
 ## Stability
 

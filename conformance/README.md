@@ -36,8 +36,9 @@ The top level groups the areas by what their cases are mostly about:
 * `debug/` holds the areas for the `debug` output form: values that are an error
   to write as FVAL1, by their tags (`debug/tags/`, whose values come from
   programs, since FVAL1 cannot express them), the data formats (`debug/runtime/`),
-  identity-bearing objects (`debug/identity/`), and its agreement with FVAL1
-  for everything else (`debug/core/`).
+  identity-bearing objects (`debug/identity/`), how it cuts large values short
+  (`debug/cutting/`), and its agreement with FVAL1 for everything else
+  (`debug/core/`).
 * `flan/` holds the areas for Flan: the language itself, such as the
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), every value's class and the
