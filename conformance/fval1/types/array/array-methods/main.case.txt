@@ -225,7 +225,7 @@ $ fvi --no-read --write-format=compact --load-from=concat.flan
 $ fvi --no-read '[1].concat([2], 3)'
 --
 stderr:
-program:1:17: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.
+program:1:1-18: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.
 --
 exit 1
 
@@ -287,28 +287,28 @@ exit 1
 $ fvi --no-read '[1].with(-1, 2)'
 --
 stderr:
-program:1:10-11: Argument 1 of `.with()` must not be negative; got `-1`.
+program:1:1-15: Argument 1 of `.with()` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '[1].with(@a, 2)'
 --
 stderr:
-program:1:10-11: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
+program:1:1-15: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read '[1].with(-1)'
 --
 stderr:
-program:1:10-11: Argument 1 of `.with()` must not be negative; got `-1`.
+program:1:1-12: Argument 1 of `.with()` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '[1].with(@a)'
 --
 stderr:
-program:1:10-11: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
+program:1:1-12: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -336,7 +336,7 @@ $ fvi --no-read --write-format=compact --load-from=without.flan
 $ fvi --no-read '[1].without(0, 1.5)'
 --
 stderr:
-program:1:16-18: Argument 2 of `.without()` must be an `Int`; got a value of class `Float`.
+program:1:1-19: Argument 2 of `.without()` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -358,7 +358,7 @@ $ fvi --no-read --write-format=compact --load-from=overlay.flan
 $ fvi --no-read '[1].overlay([2], { a: 1 })'
 --
 stderr:
-program:1:18-25: Argument 2 of `.overlay()` must be an `Array`; got a value of class `Record`.
+program:1:1-26: Argument 2 of `.overlay()` must be an `Array`; got a value of class `Record`.
 --
 exit 1
 

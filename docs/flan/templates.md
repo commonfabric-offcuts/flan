@@ -120,8 +120,10 @@ A template's text is its literal pieces, with each hole's rendering between the
 pieces on either side of it, a lone lead surrogate and a lone trail side by side
 making one code point (see [lone
 surrogates](../../src/flan-system/skeletons/core/base/String.flan#lone-surrogates));
-an error about a hole is located at it. The call a template is, with each hole's
-value among its arguments, is on [desugaring](./desugaring.md#templates).
+an error about a hole is located at the whole template, and says which hole it
+is, counting from 1, where nothing else in the message does. The call a template
+is, with each hole's value among its arguments, is on
+[desugaring](./desugaring.md#templates).
 
 ```console
 $ flan
@@ -138,7 +140,7 @@ $ flan
 > `a ${void} b`
 entry6:1:6-9: Cannot use an expression which produces `void` as a method argument.
 > `a ${1, minWidth: 5, maxWidth: 2} b`
-entry7:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
+entry7:1:1-36: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
 
 $ flan
 > `$quote{"a\"b"}`
@@ -158,9 +160,9 @@ $ flan
 }
 -"""
 > `$quote{5}`
-entry6:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`.
+entry6:1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
 > `$nope{5}`
-entry7:1:2-9: Unknown template directive: `nope`.
+entry7:1:1-10: Template hole 1: unknown directive `nope`.
 ```
 
 ````scala
@@ -250,9 +252,9 @@ $ flan
 > `${names, array: { sep: ", " }, maxWidth: 7}`
 "ann, bo"
 > `${[1, hole, 3], array: { sep: "," }}`
-entry9:1:2-37: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
+entry9:1:1-38: Template hole 1: keyword `array` needs an `array` with no holes; index 1 is a hole.
 > `${[1], array: { lastSep: "," }}`
-entry10:1:2-32: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+entry10:1:1-33: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
 ```
 
 ## Errors

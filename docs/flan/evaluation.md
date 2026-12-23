@@ -244,9 +244,10 @@ to:
   place takes, or whose own evaluation fails. Such a literal is method calls
   (see
   [desugaring](./desugaring.md#literals-with-expressions-in-them)), whose
-  errors are those methods': an element, a spread's operand, a hole
-  count, or a computed record key is one of their arguments, and an error
-  about it is located at it. A hole count may be `0`, a run of no holes.
+  errors are those methods': a hole count, an index, or a computed record key is
+  one of their arguments, and an error about it is [located at the
+  call](./errors.md#runtime-errors). A hole count may be `0`, a run of no
+  holes.
 
 An error anywhere in an expression (in a variable, in any expression or
 spread entry of a computed value, in any getter call, method call, bracket

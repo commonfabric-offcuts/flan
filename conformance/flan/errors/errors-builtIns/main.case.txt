@@ -1,0 +1,54 @@
+#
+# Where an error is located which a built-in method finds: at the call of it, all
+# of its text, whichever argument the error is about. What is wrong before the
+# method begins, as an argument which produces `void` is, is located where it is.
+#
+
+$ flan lines.flan
+--
+stderr:
+lines.flan:3:1-6:1: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '{ a: 1 }.with(@b, void)'
+--
+stderr:
+program:1:19-22: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# The call is the innermost: of two of one name, one inside the other's argument,
+# or inside the function given to the other. A call in a chain is located from
+# the start of the chain.
+#
+
+$ flan --eval '[1].concat([2].concat(3))'
+--
+stderr:
+program:1:12-24: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '[1].map(fn (-, x) => [x].map(5))'
+--
+stderr:
+program:1:22-31: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '{ a: 1 }.with(@b, 2).with(3, 4).with(@c, 5)'
+--
+stderr:
+program:1:1-31: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+#
+# The first frame of the stack has the same span.
+#
+
+$ flan --eval 'try { => [1, 2].with("a", 3) } catch (e) { => errors.locationOf(e.stack[0][@span]) }'
+"program@9+19"
+--

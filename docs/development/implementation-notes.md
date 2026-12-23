@@ -885,11 +885,19 @@ each class holds its name as a literal so that bundling cannot change it).
 A runtime error's message describes the operation that failed in the
 desugared program, such as a method argument which produces `void`, rather than
 the source form it came from, such as an array element. The location, a span of
-the source, is what connects the message to what was written: it points at
-the element, the key, or the operand. So a message carries no knowledge of
-the sugar, and the AST stays the plain desugared form; where the location
-alone would not make a problem clear, the remedy is a better span, not a
-message about syntax.
+the source, is what connects the message to what was written. So a message
+carries no knowledge of the sugar, and the AST stays the plain desugared form.
+
+What an error's location is follows from what an implementation can be expected
+to know as the program runs, were the program translated to a bytecode: the
+position of each call, but not which piece of its text each argument's value
+came from. So an error which a built-in method finds, as one about a wrong
+argument is, is located at the call. The message is then what says which
+argument is wrong, in the method's own terms: by its number, by its keyword, or
+as `interpolate` does, by the number of the template's hole. A new message of a
+built-in is worded so that it is clear at the whole call. What is wrong before
+the method begins, such as an argument which produces `void`, is located where it
+is, since the caller finds it while it evaluates that very part.
 
 ## Errors as values
 

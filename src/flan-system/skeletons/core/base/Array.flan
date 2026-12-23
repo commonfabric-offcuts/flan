@@ -183,8 +183,8 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   them with `hole`), an optional value being a call of `.with()` of its own.
   So `[1, it, ...xs, hole * n]` is
   `[].concat(intrinsics.array(1, it), xs, intrinsics.emptyArray(n))`, and its
-  runtime errors are those methods', located at the element, spread operand,
-  or count at fault. [Flan AST
+  runtime errors are those methods', each located at the text which its call
+  stands for. [Flan AST
   types](../../../../../docs/flan/ast/from-text.md#arrays) gives the
   details.
 

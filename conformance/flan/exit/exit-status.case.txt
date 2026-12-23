@@ -75,34 +75,34 @@ exit 4
 
 #
 # A status outside 0 to 255, or not an `int`, is a runtime error located at
-# the argument, and ends nothing by itself.
+# the call, and ends nothing by itself.
 #
 
 $ flan --eval 'intrinsics.exit.break(256)'
 --
 stderr:
-program:1:23-25: Argument 1 of `.break()` must be from 0 to 255; got `256`.
+program:1:1-26: Argument 1 of `.break()` must be from 0 to 255; got `256`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.exit.break(-1)'
 --
 stderr:
-program:1:23-24: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
+program:1:1-25: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.exit.break("x")'
 --
 stderr:
-program:1:23-25: Argument 1 of `.break()` must be an `Int`; got a value of class `String`.
+program:1:1-26: Argument 1 of `.break()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.exit.break(1.0)'
 --
 stderr:
-program:1:23-25: Argument 1 of `.break()` must be an `Int`; got a value of class `Float`.
+program:1:1-26: Argument 1 of `.break()` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 

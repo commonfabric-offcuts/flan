@@ -71,21 +71,21 @@ exit 1
 $ fvi --no-read '5 as 7'
 --
 stderr:
-program:1:6: The target of an `as` must be a class; got a value of class `Int`.
+program:1:1-6: The target of an `as` must be a class; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as stdout'
 --
 stderr:
-program:1:6-11: The target of an `as` must be a class; got a value of class `OutputStream`.
+program:1:1-11: The target of an `as` must be a class; got a value of class `OutputStream`.
 --
 exit 1
 
 $ fvi --no-read '5 as @float'
 --
 stderr:
-program:1:6-11: The target of an `as` must be a class; got a value of class `Symbol`.
+program:1:1-11: The target of an `as` must be a class; got a value of class `Symbol`.
 --
 exit 1
 

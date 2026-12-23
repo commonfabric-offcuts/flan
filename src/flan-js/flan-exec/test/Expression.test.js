@@ -765,7 +765,7 @@ describe('method calls', () => {
     expect(() => evaluate('value.hash(1)', '"x"'))
       .toThrow('Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
     expect(() => evaluate('value.hash("fid1")', '"x"'))
-      .toThrow('`"fid1"`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.');
+      .toThrow('`value.hash("fid1")`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.');
   });
 
   test('a name after `.` may be a string, standing for any name', () => {
@@ -908,13 +908,13 @@ describe('method calls', () => {
       .toThrow(FlanRuntimeError);
   });
 
-  test('an error about the call has the whole call as written, and one about an argument the argument', () => {
+  test('an error about the call, or an argument of it, has the whole call as written', () => {
     expect(() => evaluate('value . hash ( @md5 )', 'null'))
       .toThrow('`value . hash ( @md5 )`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value . hash ( 1 )', 'null'))
-      .toThrow('`1`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
+      .toThrow('`value . hash ( 1 )`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
     expect(() => evaluate('value . hash ( [1][0] )', 'null'))
-      .toThrow('`[1][0]`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
+      .toThrow('`value . hash ( [1][0] )`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
   });
 });
 
@@ -1280,7 +1280,7 @@ describe('arguments and keys', () => {
       ${'arr.hash(...[])'}         | ${'`arr.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
       ${'arr.hash(...arr)'}        | ${'`arr.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
       ${'arr.hash(s, ...[s])'}     | ${'`arr.hash(s, ...[s])`: Method `.hash()` takes 1 argument; got 2.'}
-      ${'arr.hash(...[1])'}        | ${'`[1]`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.'}
+      ${'arr.hash(...[1])'}        | ${'`arr.hash(...[1])`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.'}
     `('reports $message for $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });

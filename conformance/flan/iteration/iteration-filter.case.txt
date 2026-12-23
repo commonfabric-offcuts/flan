@@ -81,7 +81,7 @@ exit 1
 $ fvi --no-read '[1].filter(3)'
 --
 stderr:
-program:1:12: Cannot call a value of class `Int`.
+program:1:1-13: Argument 1 of `.filter()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 

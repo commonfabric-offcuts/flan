@@ -64,14 +64,14 @@ w
 $ fvi --no-read '[1, (-1): 2]'
 --
 stderr:
-program:1:6-7: Argument 1 of `.with()` must not be negative; got `-1`.
+program:1:1-12: Argument 1 of `.with()` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '[1, ("a"): hole]'
 --
 stderr:
-program:1:6-8: Argument 1 of `.without()` must be an `Int`; got a value of class `String`.
+program:1:1-16: Argument 1 of `.without()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 

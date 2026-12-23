@@ -82,7 +82,7 @@ exit 1
 $ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(1)' < empty.txt
 --
 stderr:
-program:1:76: Argument 1 of `."op new"()` must be an `InputStream`; got a value of class `Int`.
+program:1:50-77: Argument 1 of `."op new"()` must be an `InputStream`; got a value of class `Int`.
 --
 exit 1
 
@@ -298,14 +298,14 @@ $ flan readSome.flan < alpha.txt
 $ flan --eval 'stdin.readSome("x")' < alpha.txt
 --
 stderr:
-program:1:16-18: Argument 1 of `.readSome()` must be an `Int`; got a value of class `String`.
+program:1:1-19: Argument 1 of `.readSome()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'stdin.readSome(-1)' < alpha.txt
 --
 stderr:
-program:1:16-17: Argument 1 of `.readSome()` must not be negative; got `-1`.
+program:1:1-18: Argument 1 of `.readSome()` must not be negative; got `-1`.
 --
 exit 1
 

@@ -120,8 +120,8 @@ export class CallExec {
    * Evaluates this call in the given frame. A runtime error carries the
    * span of the innermost node which has one (see
    * `FlanRuntimeError.withSpan()`): of the target or an argument if one of
-   * those failed; of the argument the method rejected, if the method's error
-   * says which (`FlanRuntimeError#arg`); and otherwise this call's.
+   * those failed, or an argument which produced `void`; and otherwise this
+   * call's, an argument which the method does not take included.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
@@ -173,7 +173,7 @@ export class CallExec {
       FRAMES.callSite = this.#span;
       return method.apply(receiver, args);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#spanFor(e));
+      throw FlanRuntimeError.withSpan(e, this.#span);
     }
   }
 
@@ -225,29 +225,6 @@ export class CallExec {
     }
 
     return map;
-  }
-
-  /**
-   * Gets the span an error which arose in this call is to carry, if it has
-   * none yet: the span of the argument the method rejected, if the error is
-   * about one of this call's arguments and that argument has a span, and
-   * otherwise this call's.
-   *
-   * @param {*} error The error.
-   * @returns {?FlanSpan} The span.
-   */
-  #spanFor(error) {
-    const errorArg = (error instanceof FlanRuntimeError)
-      ? error.arg
-      : null;
-
-    if ((errorArg === null) || (errorArg.method !== this.#caller.name)) {
-      return this.#span;
-    }
-
-    const arg = this.#args[errorArg.index - 1];
-
-    return arg?.span ?? this.#span;
   }
 
   //
