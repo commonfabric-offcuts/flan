@@ -4,6 +4,8 @@ import { FlanArgError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
 import { StringUtil, TagSyntax } from '@this/util';
 
+import { ObjectWalk } from '#p/ObjectWalk';
+
 /**
  * Converter from values to the `debug` output form, per the manual's
  * `debug.md`: a write-only stringification of any value. It is FVAL1
@@ -19,6 +21,12 @@ import { StringUtil, TagSyntax } from '@this/util';
  * (the form is never read back), so the two cannot drift apart, and the FVAL1
  * writer pays nothing for this one's existence. A value nested deep enough to
  * exhaust the engine's call stack ends the write with the engine's own error.
+ *
+ * Each `iota` and object which the text comes to more than once is labeled:
+ * written once, with a label, and by that label alone after that. So where the
+ * text shows the state of objects, that of objects which lead to one another
+ * ends, and one which many others hold is written out once. `ObjectWalk` finds
+ * them, before the first of them is written; a value with none has no walk.
  */
 export class DebugStringifier {
   //
@@ -133,9 +141,8 @@ export class DebugStringifier {
       throw FlanArgError.unknownFormat(format);
     }
 
-    const writer =
-      new Fval1Writer(out, Infinity, DebugStringifier.#tagText, true,
-        showsState);
+    const writer = new Fval1Writer(out, Infinity, DebugStringifier.#tagText,
+      () => new ObjectWalk(value, showsState));
 
     if (format === DebugStringifier.COMPACT) {
       writer.writeCompact(value);

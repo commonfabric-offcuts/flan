@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
-import { Utf8 } from '@this/util';
+import { StringUtil, Utf8 } from '@this/util';
 
 import { OutputStreamState } from '#p/OutputStreamState';
 
@@ -172,7 +172,7 @@ export class FabricOutputStream extends FabricObject {
 
     const text = /** @type {FabricString} */ (string).value;
 
-    if (!FabricOutputStream.#isWellFormed(text)) {
+    if (!StringUtil.isWellFormed(text)) {
       throw FlanRuntimeError.cannotPrintUnpairedSurrogate();
     }
 
@@ -250,17 +250,6 @@ export class FabricOutputStream extends FabricObject {
    */
   static makeState(sink) {
     return new OutputStreamState(sink);
-  }
-
-  /**
-   * Indicates whether a string has no unpaired surrogate, and so can be
-   * written as UTF-8.
-   *
-   * @param {string} text The string.
-   * @returns {boolean} `true` iff it has none.
-   */
-  static #isWellFormed(text) {
-    return !/[\ud800-\udfff]/u.test(text);
   }
 
   static {

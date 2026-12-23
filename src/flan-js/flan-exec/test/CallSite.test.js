@@ -49,6 +49,15 @@ describe('CallSite', () => {
     expect(check.calledBack()).toBe(check);
   });
 
+  test('`isOutermost` is as it was made, and so for the calls a built-in makes', () => {
+    const site = new CallSite(null, 'op ()', CallSite.NONE, null, true);
+
+    expect(new CallSite(SPAN, 'map').isOutermost).toBe(false);
+    expect(site.isOutermost).toBe(true);
+    expect(site.calledBack().isOutermost).toBe(true);
+    expect(site.calledBackInCheck().isOutermost).toBe(true);
+  });
+
   test('`builtInFrame()` takes another source', () => {
     expect(CallSite.builtInFrame('modeOf', 'core:tty')).toEqual(
       { span: { path: 'core:tty' }, name: 'modeOf', builtIn: true });

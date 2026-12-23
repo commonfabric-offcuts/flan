@@ -30,6 +30,18 @@ $ fvi --no-read --write-format=compact '`${1}`; `${1}${2}${"three"}`; `${"a"}b${
 --
 
 #
+# A sign which begins a hole is as one which begins any expression, whatever is
+# before the hole: a number's sign, right before a number, and otherwise a prefix
+# operator.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const n = 5; `${-1 as Float} ${-1 as Float}${+2 as Float}`; `${n}${-n}${- 1}`'
+"-1.0 -1.02.0"
+"5-5-1"
+--
+
+#
 # Text outside ASCII is as written, in a template's text and beside its holes
 # alike: a character of two, three, or four bytes in UTF-8 (`é`, `€`, `😀`),
 # and a combining mark (the `ä` here is `a` and U+0308), which stays where it

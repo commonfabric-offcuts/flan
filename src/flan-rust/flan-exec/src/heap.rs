@@ -15,8 +15,7 @@ use flan_util::{Span, Wtf8String};
 
 use crate::compile::{ClassCodeId, CodeUnit, FuncCodeId};
 use crate::runtime_value::{ClassObject, RuntimeValue};
-use crate::system_iotas;
-use crate::vats::{IdentityKey, VatId, VatTable};
+use crate::vats::{GcWeakState, IdentityKey, VatId, VatTable};
 
 /// Floor for allocations between automatic GC cycles.
 const GC_MIN_THRESHOLD: usize = 1024;
@@ -45,10 +44,9 @@ pub(crate) struct UserObjectId(pub(crate) u32);
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) struct GuardId(pub(crate) u32);
 
-/// Lightweight value-level handle to a built-in `Guard` stored in the session
-/// heap (`core:guards`).
-#[derive(Clone, Debug)]
-pub struct GuardHandle {
+/// Immutable metadata of a built-in `Guard` stored behind [`GuardHandle`].
+#[derive(Debug)]
+pub struct GuardHandleInfo {
     /// Arena slot in the session heap.
     pub(crate) id: GuardId,
     /// Unique monotonic `iota` sequence number (or `system_iotas::INTERNAL_ID`
@@ -64,6 +62,22 @@ pub struct GuardHandle {
     /// Span identifying this guard when named by `span:` (no `name:`), or
     /// `None` otherwise.
     pub span: Option<Span>,
+}
+
+/// Lightweight value-level handle to a built-in `Guard` stored in the session
+/// heap (`core:guards`).
+#[derive(Clone, Debug)]
+pub struct GuardHandle {
+    inner: Arc<GuardHandleInfo>,
+}
+
+impl std::ops::Deref for GuardHandle {
+    type Target = GuardHandleInfo;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
 }
 
 impl PartialEq for GuardHandle {
@@ -93,14 +107,10 @@ pub(crate) struct GuardEntry {
     pub(crate) kind: GuardKind,
 }
 
-/// Lightweight value-level handle to a user-defined `Class` (and its metaclass)
-/// stored in the session heap.
-///
-/// Carries identity, class/metaclass names, finality, and superclass chain
-/// inline so equality, ordering, `instanceof`, `.name`, `.superclass`, and
-/// non-stateful `debug` formatting work without needing a reference to the heap.
-#[derive(Clone, Debug)]
-pub struct UserClassHandle {
+/// Immutable metadata of a user-defined `Class` (and its metaclass) stored
+/// behind [`UserClassHandle`].
+#[derive(Debug)]
+pub struct UserClassHandleInfo {
     /// Arena slot in the session heap.
     pub(crate) id: UserClassId,
     /// Unique monotonic `iota` sequence number for this class.
@@ -121,6 +131,48 @@ pub struct UserClassHandle {
     pub is_final: bool,
     /// Direct superclass (`Object` or another user-defined class).
     pub superclass: Arc<ClassObject>,
+}
+
+/// Lightweight value-level handle to a user-defined `Class` (and its metaclass)
+/// stored in the session heap.
+///
+/// Wraps [`UserClassHandleInfo`] in an `Arc` so cloning handles and embedding
+/// them in [`UserObjectHandle`] stays O(1) and keeps [`RuntimeValue`] compact.
+#[derive(Clone, Debug)]
+pub struct UserClassHandle {
+    inner: Arc<UserClassHandleInfo>,
+}
+
+impl UserClassHandle {
+    pub(crate) fn new(info: UserClassHandleInfo) -> Self {
+        Self {
+            inner: Arc::new(info),
+        }
+    }
+
+    pub(crate) fn set_id(&mut self, id: UserClassId) {
+        Arc::get_mut(&mut self.inner)
+            .expect("UserClassHandle uniquely owned during allocation")
+            .id = id;
+    }
+
+    pub(crate) fn take_superclass_if_unique(&mut self) -> Option<ClassObject> {
+        let info = Arc::get_mut(&mut self.inner)?;
+        let sup = Arc::get_mut(&mut info.superclass)?;
+        Some(std::mem::replace(
+            sup,
+            ClassObject::Class(crate::runtime_value::BuiltinClass::Any),
+        ))
+    }
+}
+
+impl std::ops::Deref for UserClassHandle {
+    type Target = UserClassHandleInfo;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
 }
 
 impl PartialEq for UserClassHandle {
@@ -375,6 +427,8 @@ pub(crate) struct SessionHeap {
     #[cfg(test)]
     last_gc_trace_steps: usize,
     #[cfg(test)]
+    last_gc_ephemeron_ops: usize,
+    #[cfg(test)]
     gc_mode: TestGcMode,
 }
 
@@ -427,6 +481,8 @@ impl SessionHeap {
             #[cfg(test)]
             last_gc_trace_steps: 0,
             #[cfg(test)]
+            last_gc_ephemeron_ops: 0,
+            #[cfg(test)]
             gc_mode: TestGcMode::Normal,
         }
     }
@@ -461,16 +517,31 @@ impl SessionHeap {
         self.last_gc_trace_steps
     }
 
-    /// Returns `true` when enough allocations have occurred since the last GC
-    /// to trigger a collection at the next safe point.
-    pub(crate) fn should_gc(&self) -> bool {
+    /// Returns `true` when enough allocations (arena or cross-vat weak-table
+    /// insertions) have occurred since the last GC to trigger a collection at
+    /// the next safe point.
+    #[inline]
+    pub(crate) fn should_gc_with_vats(&self, vats: &VatTable) -> bool {
+        let total_allocs = self
+            .allocs_since_gc
+            .saturating_add(vats.weak_allocs_since_gc());
         #[cfg(test)]
         match self.gc_mode {
-            TestGcMode::ForceEveryAlloc => return self.allocs_since_gc > 0,
+            TestGcMode::ForceEveryAlloc => return total_allocs > 0,
             TestGcMode::Disabled => return false,
             TestGcMode::Normal => {}
         }
-        self.allocs_since_gc >= self.gc_threshold
+        total_allocs >= self.gc_threshold
+    }
+
+    #[cfg(test)]
+    pub(crate) fn last_gc_ephemeron_ops(&self) -> usize {
+        self.last_gc_ephemeron_ops
+    }
+
+    #[cfg(test)]
+    pub(crate) fn live_breaker_count(&self) -> usize {
+        self.live_breakers
     }
 
     /// Returns the total number of garbage collection cycles run so far.
@@ -688,7 +759,7 @@ impl SessionHeap {
         self.allocs_since_gc += 1;
         let id = if let Some(idx) = self.free_user_classes.pop() {
             let id = UserClassId(idx);
-            entry.handle.id = id;
+            entry.handle.set_id(id);
             let handle = entry.handle.clone();
             self.user_classes[idx as usize] = Some(entry);
             self.user_class_marks[idx as usize] = 0;
@@ -698,7 +769,7 @@ impl SessionHeap {
                 u32::try_from(self.user_classes.len()).expect("heap user_class arena fits in u32");
             UserClassId(idx)
         };
-        entry.handle.id = id;
+        entry.handle.set_id(id);
         let handle = entry.handle.clone();
         self.user_classes.push(Some(entry));
         self.user_class_marks.push(0);
@@ -788,12 +859,14 @@ impl SessionHeap {
         let id = if let Some(idx) = self.free_guards.pop() {
             let id = GuardId(idx);
             let handle = GuardHandle {
-                id,
-                iota,
-                vat_id,
-                name,
-                iota_name,
-                span,
+                inner: Arc::new(GuardHandleInfo {
+                    id,
+                    iota,
+                    vat_id,
+                    name,
+                    iota_name,
+                    span,
+                }),
             };
             self.guards[idx as usize] = Some(GuardEntry { iota, vat_id, kind });
             self.guard_marks[idx as usize] = 0;
@@ -803,12 +876,14 @@ impl SessionHeap {
             GuardId(idx)
         };
         let handle = GuardHandle {
-            id,
-            iota,
-            vat_id,
-            name,
-            iota_name,
-            span,
+            inner: Arc::new(GuardHandleInfo {
+                id,
+                iota,
+                vat_id,
+                name,
+                iota_name,
+                span,
+            }),
         };
         self.guards.push(Some(GuardEntry { iota, vat_id, kind }));
         self.guard_marks.push(0);
@@ -828,9 +903,9 @@ impl SessionHeap {
     /// roots and exit breakers, with linear-time O(V + E) ephemeron firing
     /// across `vats`' weak crossing tables.
     ///
-    /// Uses explicit heap worklists (`Vec`) with zero recursion so deep
-    /// runtime containers, cyclic closures, and long ephemeron chains never
-    /// overflow a 1 MiB stack.
+    /// Tracks only keys present in live weak tables (using existing arena mark
+    /// arrays and compact per-kind bitsets/Bloom filters) so programs with no
+    /// vats or small crossing tables avoid per-object hashing overhead.
     pub(crate) fn collect_garbage_with_vats(
         &mut self,
         vats: &mut VatTable,
@@ -848,11 +923,10 @@ impl SessionHeap {
         }
         let mark_gen = self.mark_gen;
 
-        let mut live_keys: HashSet<IdentityKey> = HashSet::new();
         let mut trace_steps: usize = 0;
-        {
+        let (had_weak_entries, pending_non_arena, mut ephemeron_ops) = {
             let vats_ref: &VatTable = &*vats;
-            let mut ephemerons = vats_ref.build_ephemeron_index();
+            let mut weak = vats_ref.build_gc_weak_state();
             let mut id_worklist: Vec<GcId> = Vec::new();
             let mut seen_codes: HashSet<*const CodeUnit> = HashSet::new();
             let mut seen_containers: HashSet<usize> = HashSet::new();
@@ -870,8 +944,7 @@ impl SessionHeap {
                     id_worklist: &mut id_worklist,
                     seen_codes: &mut seen_codes,
                     seen_containers: &mut seen_containers,
-                    live_keys: &mut live_keys,
-                    ephemerons: &mut ephemerons,
+                    weak: &mut weak,
                     ephemeron_stack: &mut ephemeron_stack,
                     trace_steps: &mut trace_steps,
                 };
@@ -903,8 +976,7 @@ impl SessionHeap {
                         &mut self.guard_marks,
                         &mut id_worklist,
                         &mut seen_containers,
-                        &mut live_keys,
-                        &mut ephemerons,
+                        &mut weak,
                         &mut val_stack,
                         &mut ephemeron_stack,
                     );
@@ -925,19 +997,9 @@ impl SessionHeap {
                     }
                     GcId::Func(fid) => {
                         if let Some(func) = &self.funcs[fid.0 as usize] {
-                            mark_identity_key(
-                                IdentityKey::Func(fid),
-                                &mut live_keys,
-                                &mut ephemerons,
-                                &mut ephemeron_stack,
-                            );
-                            if func.iota_id != system_iotas::INTERNAL_ID {
-                                mark_identity_key(
-                                    IdentityKey::Iota(func.vat_id, func.iota_id),
-                                    &mut live_keys,
-                                    &mut ephemerons,
-                                    &mut ephemeron_stack,
-                                );
+                            if weak.active {
+                                weak.maybe_fire_func(fid, &mut ephemeron_stack);
+                                weak.mark_iota(func.vat_id, func.iota_id, &mut ephemeron_stack);
                             }
                             let code_ptr = Rc::as_ptr(&func.code);
                             if seen_codes.insert(code_ptr) {
@@ -989,50 +1051,25 @@ impl SessionHeap {
                         }
                     }
                     GcId::Breaker(bid) => {
-                        if let Some(entry) = &self.breakers[bid.0 as usize] {
-                            mark_identity_key(
-                                IdentityKey::Breaker(bid),
-                                &mut live_keys,
-                                &mut ephemerons,
-                                &mut ephemeron_stack,
-                            );
-                            if entry.iota_id != system_iotas::INTERNAL_ID {
-                                mark_identity_key(
-                                    IdentityKey::Iota(entry.owner_vat, entry.iota_id),
-                                    &mut live_keys,
-                                    &mut ephemerons,
-                                    &mut ephemeron_stack,
-                                );
-                            }
+                        if weak.active
+                            && let Some(entry) = &self.breakers[bid.0 as usize]
+                        {
+                            weak.maybe_fire_breaker(bid, &mut ephemeron_stack);
+                            weak.mark_iota(entry.owner_vat, entry.iota_id, &mut ephemeron_stack);
                         }
                     }
                     GcId::UserClass(cid) => {
                         if let Some(cls) = &self.user_classes[cid.0 as usize] {
-                            mark_identity_key(
-                                IdentityKey::UserClass(cid),
-                                &mut live_keys,
-                                &mut ephemerons,
-                                &mut ephemeron_stack,
-                            );
-                            mark_identity_key(
-                                IdentityKey::UserMetaclass(cid),
-                                &mut live_keys,
-                                &mut ephemerons,
-                                &mut ephemeron_stack,
-                            );
-                            if cls.handle.iota != system_iotas::INTERNAL_ID {
-                                mark_identity_key(
-                                    IdentityKey::Iota(cls.handle.vat_id, cls.handle.iota),
-                                    &mut live_keys,
-                                    &mut ephemerons,
+                            if weak.active {
+                                weak.maybe_fire_user_class(cid, &mut ephemeron_stack);
+                                weak.mark_iota(
+                                    cls.handle.vat_id,
+                                    cls.handle.iota,
                                     &mut ephemeron_stack,
                                 );
-                            }
-                            if cls.handle.meta_iota != system_iotas::INTERNAL_ID {
-                                mark_identity_key(
-                                    IdentityKey::Iota(cls.handle.vat_id, cls.handle.meta_iota),
-                                    &mut live_keys,
-                                    &mut ephemerons,
+                                weak.mark_iota(
+                                    cls.handle.vat_id,
+                                    cls.handle.meta_iota,
                                     &mut ephemeron_stack,
                                 );
                             }
@@ -1137,19 +1174,9 @@ impl SessionHeap {
                     }
                     GcId::UserObject(oid) => {
                         if let Some(obj) = &self.user_objects[oid.0 as usize] {
-                            mark_identity_key(
-                                IdentityKey::UserObject(oid),
-                                &mut live_keys,
-                                &mut ephemerons,
-                                &mut ephemeron_stack,
-                            );
-                            if obj.iota != system_iotas::INTERNAL_ID {
-                                mark_identity_key(
-                                    IdentityKey::Iota(obj.vat_id, obj.iota),
-                                    &mut live_keys,
-                                    &mut ephemerons,
-                                    &mut ephemeron_stack,
-                                );
+                            if weak.active {
+                                weak.maybe_fire_user_object(oid, &mut ephemeron_stack);
+                                weak.mark_iota(obj.vat_id, obj.iota, &mut ephemeron_stack);
                             }
                             mark_user_class_id(
                                 obj.class_id,
@@ -1191,19 +1218,9 @@ impl SessionHeap {
                     }
                     GcId::Guard(gid) => {
                         if let Some(entry) = &self.guards[gid.0 as usize] {
-                            mark_identity_key(
-                                IdentityKey::Guard(gid),
-                                &mut live_keys,
-                                &mut ephemerons,
-                                &mut ephemeron_stack,
-                            );
-                            if entry.iota != system_iotas::INTERNAL_ID {
-                                mark_identity_key(
-                                    IdentityKey::Iota(entry.vat_id, entry.iota),
-                                    &mut live_keys,
-                                    &mut ephemerons,
-                                    &mut ephemeron_stack,
-                                );
+                            if weak.active {
+                                weak.maybe_fire_guard(gid, &mut ephemeron_stack);
+                                weak.mark_iota(entry.vat_id, entry.iota, &mut ephemeron_stack);
                             }
                             match &entry.kind {
                                 GuardKind::Exact(v)
@@ -1219,14 +1236,8 @@ impl SessionHeap {
                     }
                 }
             }
-        }
-
-        #[cfg(test)]
-        {
-            self.last_gc_trace_steps = trace_steps;
-        }
-        #[cfg(not(test))]
-        let _ = trace_steps;
+            (weak.had_entries, weak.pending_non_arena, weak.ephemeron_ops)
+        };
 
         // Sweep unmarked slots back onto free lists.
         for i in 0..self.cells.len() {
@@ -1273,8 +1284,39 @@ impl SessionHeap {
         }
 
         // Sweep unmarked weak crossing entries (releasing `key_holder` handles
-        // only after marking has completed).
-        vats.sweep(&live_keys);
+        // only after marking has completed) using the arena mark arrays directly.
+        let func_marks = &self.func_marks;
+        let breaker_marks = &self.breaker_marks;
+        let user_class_marks = &self.user_class_marks;
+        let user_object_marks = &self.user_object_marks;
+        let guard_marks = &self.guard_marks;
+        ephemeron_ops +=
+            vats.sweep_with_arena_marks(had_weak_entries, &pending_non_arena, |key| match key {
+                IdentityKey::Func(id) => func_marks
+                    .get(id.0 as usize)
+                    .is_some_and(|&m| m == mark_gen),
+                IdentityKey::Breaker(id) => breaker_marks
+                    .get(id.0 as usize)
+                    .is_some_and(|&m| m == mark_gen),
+                IdentityKey::UserClass(id) | IdentityKey::UserMetaclass(id) => user_class_marks
+                    .get(id.0 as usize)
+                    .is_some_and(|&m| m == mark_gen),
+                IdentityKey::UserObject(id) => user_object_marks
+                    .get(id.0 as usize)
+                    .is_some_and(|&m| m == mark_gen),
+                IdentityKey::Guard(id) => guard_marks
+                    .get(id.0 as usize)
+                    .is_some_and(|&m| m == mark_gen),
+                _ => false,
+            });
+
+        #[cfg(test)]
+        {
+            self.last_gc_trace_steps = trace_steps;
+            self.last_gc_ephemeron_ops = ephemeron_ops;
+        }
+        #[cfg(not(test))]
+        let _ = (trace_steps, ephemeron_ops);
 
         self.allocs_since_gc = 0;
         self.gc_count = self.gc_count.wrapping_add(1);
@@ -1283,7 +1325,8 @@ impl SessionHeap {
             + self.live_breakers
             + self.live_user_classes
             + self.live_user_objects
-            + self.live_guards;
+            + self.live_guards
+            + vats.total_weak_entries();
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
 }
@@ -1311,8 +1354,7 @@ pub(crate) struct GcMarker<'a, 'v> {
     id_worklist: &'a mut Vec<GcId>,
     seen_codes: &'a mut HashSet<*const CodeUnit>,
     seen_containers: &'a mut HashSet<usize>,
-    live_keys: &'a mut HashSet<IdentityKey>,
-    ephemerons: &'a mut HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
+    weak: &'a mut GcWeakState<'v>,
     ephemeron_stack: &'a mut Vec<&'v RuntimeValue>,
     trace_steps: &'a mut usize,
 }
@@ -1356,8 +1398,7 @@ impl GcMarker<'_, '_> {
                 self.guard_marks,
                 self.id_worklist,
                 self.seen_containers,
-                self.live_keys,
-                self.ephemerons,
+                self.weak,
                 &mut stack,
                 self.ephemeron_stack,
             );
@@ -1384,20 +1425,6 @@ impl GcMarker<'_, '_> {
             self.mark_cell(cid);
             self.mark_opt_value(saved_val);
         }
-    }
-}
-
-#[inline]
-fn mark_identity_key<'v>(
-    key: IdentityKey,
-    live_keys: &mut HashSet<IdentityKey>,
-    ephemerons: &mut HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
-    ephemeron_stack: &mut Vec<&'v RuntimeValue>,
-) {
-    if live_keys.insert(key)
-        && let Some(vals) = ephemerons.remove(&key)
-    {
-        ephemeron_stack.extend(vals);
     }
 }
 
@@ -1484,17 +1511,10 @@ fn trace_runtime_value<'a, 'v>(
     guard_marks: &mut [u32],
     worklist: &mut Vec<GcId>,
     seen_containers: &mut HashSet<usize>,
-    live_keys: &mut HashSet<IdentityKey>,
-    ephemerons: &mut HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
+    weak: &mut GcWeakState<'v>,
     val_stack: &mut Vec<&'a RuntimeValue>,
     ephemeron_stack: &mut Vec<&'v RuntimeValue>,
 ) {
-    if let Some(key) = IdentityKey::of_value(val) {
-        mark_identity_key(key, live_keys, ephemerons, ephemeron_stack);
-    }
-    if let Some(iota_key) = IdentityKey::iota_key_of(val) {
-        mark_identity_key(iota_key, live_keys, ephemerons, ephemeron_stack);
-    }
     match val {
         RuntimeValue::Function(fh) => {
             mark_func_id(fh.id, mark_gen, func_marks, worklist);
@@ -1520,19 +1540,9 @@ fn trace_runtime_value<'a, 'v>(
                 if !seen_containers.insert(addr) {
                     break;
                 }
-                mark_identity_key(
-                    IdentityKey::Error(addr),
-                    live_keys,
-                    ephemerons,
-                    ephemeron_stack,
-                );
-                if arc.iota != system_iotas::INTERNAL_ID {
-                    mark_identity_key(
-                        IdentityKey::Iota(arc.vat_id, arc.iota),
-                        live_keys,
-                        ephemerons,
-                        ephemeron_stack,
-                    );
+                if weak.active {
+                    weak.mark_error(addr, ephemeron_stack);
+                    weak.mark_iota(arc.vat_id, arc.iota, ephemeron_stack);
                 }
                 if arc.problem.needs_gc_trace() {
                     val_stack.push(&arc.problem);
@@ -1541,43 +1551,99 @@ fn trace_runtime_value<'a, 'v>(
             }
         }
         RuntimeValue::Iota(io) => {
-            // A stand-in `Iota` keeps its origin `(orig_vat, orig_id)` live in
-            // third-vat `iota_locals` tables even after `orig_vat` has ended
-            // (matching JS `VatSides.#STAND_INS` holding the original `FabricIota`).
-            if let Some((orig_vat, orig_id)) = io.origin
-                && orig_id != system_iotas::INTERNAL_ID
-            {
-                mark_identity_key(
-                    IdentityKey::Iota(orig_vat, orig_id),
-                    live_keys,
-                    ephemerons,
-                    ephemeron_stack,
-                );
+            if weak.has_iota_keys && !io.is_shared() {
+                weak.mark_iota(io.vat_id, io.id, ephemeron_stack);
+                if let Some((orig_vat, orig_id)) = io.origin() {
+                    weak.mark_iota(orig_vat, orig_id, ephemeron_stack);
+                }
             }
         }
         RuntimeValue::Debugger(d) => {
-            // `debugger.format` is always reachable from `debugger`.
-            let fmt = d.format();
-            let fid = fmt.id();
-            mark_identity_key(
-                IdentityKey::Capability(d.vat_id(), fid, fmt.uid()),
-                live_keys,
-                ephemerons,
-                ephemeron_stack,
-            );
-            if fid != system_iotas::INTERNAL_ID {
-                mark_identity_key(
-                    IdentityKey::Iota(d.vat_id(), fid),
-                    live_keys,
-                    ephemerons,
-                    ephemeron_stack,
-                );
+            if weak.active {
+                weak.mark_capability(d.vat_id(), d.id(), d.uid(), ephemeron_stack);
+                weak.mark_iota(d.vat_id(), d.id(), ephemeron_stack);
+                // `debugger.format` is always reachable from `debugger`.
+                let fmt = d.format();
+                weak.mark_capability(fmt.vat_id(), fmt.id(), fmt.uid(), ephemeron_stack);
+                weak.mark_iota(fmt.vat_id(), fmt.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::OutputStream(s) => {
+            if weak.active {
+                weak.mark_capability(s.vat_id(), s.id(), s.uid(), ephemeron_stack);
+                weak.mark_iota(s.vat_id(), s.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::InputStream(s) => {
+            if weak.active {
+                weak.mark_capability(s.vat_id(), s.id(), s.uid(), ephemeron_stack);
+                weak.mark_iota(s.vat_id(), s.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::RewindableInputStream(s) => {
+            if weak.active {
+                weak.mark_capability(s.vat_id(), s.id(), 0, ephemeron_stack);
+                weak.mark_iota(s.vat_id(), s.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::StreamMark(m) => {
+            if weak.active {
+                weak.mark_capability(m.vat_id(), m.id(), 0, ephemeron_stack);
+                weak.mark_iota(m.vat_id(), m.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::FileSystem(fs) => {
+            if weak.active {
+                weak.mark_capability(fs.vat_id(), fs.id(), fs.uid(), ephemeron_stack);
+                weak.mark_iota(fs.vat_id(), fs.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::DebuggerFormat(df) => {
+            if weak.active {
+                weak.mark_capability(df.vat_id(), df.id(), df.uid(), ephemeron_stack);
+                weak.mark_iota(df.vat_id(), df.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::Terminal(t) => {
+            if weak.active {
+                weak.mark_capability(t.vat_id(), t.id(), t.uid(), ephemeron_stack);
+                weak.mark_iota(t.vat_id(), t.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::FormatReader(r) => {
+            if weak.active {
+                weak.mark_capability(r.vat_id(), r.id(), 0, ephemeron_stack);
+                weak.mark_iota(r.vat_id(), r.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::Vats(v) => {
+            if weak.active {
+                weak.mark_capability(v.vat_id(), v.id(), v.uid(), ephemeron_stack);
+                weak.mark_iota(v.vat_id(), v.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::Vat(v) => {
+            if weak.active {
+                weak.mark_capability(v.vat_id(), v.id(), v.uid(), ephemeron_stack);
+                weak.mark_iota(v.vat_id(), v.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::Forwarder(f) => {
+            if weak.active {
+                weak.mark_forwarder(f.uid(), ephemeron_stack);
+                weak.mark_iota(f.vat_id(), f.id(), ephemeron_stack);
             }
         }
         RuntimeValue::Intrinsics {
-            exit: Some(exit), ..
+            id,
+            vat_id,
+            exit: Some(exit),
         } => {
             mark_breaker_id(exit.id, mark_gen, breaker_marks, worklist);
+            if weak.active {
+                weak.mark_capability(*vat_id, *id, 0, ephemeron_stack);
+                weak.mark_iota(*vat_id, *id, ephemeron_stack);
+            }
         }
         RuntimeValue::Intrinsics { exit: None, .. } => {}
         RuntimeValue::RuntimeArray(arr) => {
@@ -1605,19 +1671,6 @@ fn trace_runtime_value<'a, 'v>(
                 val_stack.push(&m.keywords);
             }
         }
-        RuntimeValue::Data(_)
-        | RuntimeValue::OutputStream(_)
-        | RuntimeValue::InputStream(_)
-        | RuntimeValue::RewindableInputStream(_)
-        | RuntimeValue::StreamMark(_)
-        | RuntimeValue::FileSystem(_)
-        | RuntimeValue::DebuggerFormat(_)
-        | RuntimeValue::Terminal(_)
-        | RuntimeValue::Vats(_)
-        | RuntimeValue::Vat(_)
-        | RuntimeValue::Forwarder(_)
-        | RuntimeValue::FormatReader(_)
-        | RuntimeValue::DataFormat(_)
-        | RuntimeValue::BuiltinFn(_) => {}
+        RuntimeValue::Data(_) | RuntimeValue::DataFormat(_) | RuntimeValue::BuiltinFn(_) => {}
     }
 }

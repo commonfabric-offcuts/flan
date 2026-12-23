@@ -100,11 +100,13 @@ order, each depending only on those before it:
   included); `Fval1Stringifier` writes the output forms (compact and simple
   indented, optionally prefixed) as text or as spans, and throws a runtime error
   for a value with a tag outside the tag syntax; `Fval1Writer` is its layout,
-  exported for the debug writer, which gives it its own tag writing and depth.
+  exported for the debug writer, which gives it its own tag writing and depth,
+  and an `IntfObjectWalk` of the objects it writes.
 * `codec-debug/` (`@this/codec-debug`): the `debug` output form,
   `DebugStringifier`, which writes with `Fval1Writer`, sharing FVAL1's layout
   and differing only in writing every tag (quoting what the unquoted syntax
-  cannot write), and in having no limit on depth.
+  cannot write), in writing objects, with labels, and in having no limit on
+  depth.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;

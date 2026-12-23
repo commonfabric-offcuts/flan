@@ -264,6 +264,22 @@ describe('update()', () => {
     ]);
   });
 
+  test('leaves a command which was not run as it is, and does not report it', () => {
+    /** @type {Array<?ReturnType<typeof ok>>} */
+    const observed = MATCHING.map(() => null);
+
+    expect(CaseUpdater.update(parse(), observed, quoted))
+      .toStrictEqual({ text: SOURCE, changed: 0, kept: [] });
+
+    observed[1] = ok('[1, 2, 3]\n');
+
+    expect(CaseUpdater.update(parse(), observed, quoted)).toStrictEqual({
+      text:    SOURCE.replace('[1,2]\n--', '[1, 2, 3]\n--'),
+      changed: 1,
+      kept:    []
+    });
+  });
+
   test('requires one observation per command', () => {
     expect(() => CaseUpdater.update(parse(), MATCHING.slice(1), quoted))
       .toThrow('One observation per command');

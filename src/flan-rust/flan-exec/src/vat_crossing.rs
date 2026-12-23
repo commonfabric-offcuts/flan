@@ -102,10 +102,10 @@ fn cross_iota(
     vats: &mut VatTable,
     mut internal: Option<&mut InternalCrossing>,
 ) -> IotaObject {
-    if io.is_shared {
+    if io.is_shared() {
         return io.clone();
     }
-    let (orig_vat, orig_id) = io.origin.unwrap_or((io.vat_id, io.id));
+    let (orig_vat, orig_id) = io.origin().unwrap_or((io.vat_id, io.id));
     if orig_vat == to {
         return IotaObject::in_vat(orig_id, to, io.name.clone());
     }
@@ -866,8 +866,14 @@ pub(crate) fn make_vat_from_value(
         }
     };
 
+    // Collect free variables and span metadata before moving `given` into
+    // `vat_program_of` (preserving error order: `vat_program_of` checks run
+    // before unbound-variable checks, with zero cloning of `CoreProgram`).
+    let free_occs = free_variable_occurrences(&given);
+    let given_span = given.span.clone();
+
     // 3. Desugar via `vat_program_of`.
-    let vat_prog = vat_program_of(&given).map_err(|e| {
+    let vat_prog = vat_program_of(given).map_err(|e| {
         EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
             callee: Wtf8String::from("method"),
             name: Wtf8String::from("make"),
@@ -876,12 +882,13 @@ pub(crate) fn make_vat_from_value(
             why: Wtf8String::from(e.message),
         }))
     })?;
+    let prog_declares_main = vat_prog.declares_main;
+    let prog_is_top_level = vat_prog.is_top_level;
 
     // 4. Check free variables of `given` against `grant_entries`.
-    let free_occs = free_variable_occurrences(&given);
     for (occ_name, occ_span) in &free_occs {
         if !grant_entries.contains_key(occ_name) {
-            let span = inherit_program_span(occ_span.as_ref(), given.span.as_ref());
+            let span = inherit_program_span(occ_span.as_ref(), given_span.as_ref());
             return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
                 reference: Wtf8String::from(reference_text_of(occ_name)),
                 span,
@@ -914,10 +921,10 @@ pub(crate) fn make_vat_from_value(
 
     // 6. Resolve imports of `vat_prog.program` inside `child_id`.
     let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
-    let prog_path = given.span.as_ref().and_then(|s| s.path.as_deref());
+    let prog_path = given_span.as_ref().and_then(|s| s.path.as_deref());
     let resolve_res = (|| -> Result<(), EvalError> {
         for imp in &vat_prog.program.imports {
-            let imp_span = inherit_program_span(imp.span.as_ref(), given.span.as_ref());
+            let imp_span = inherit_program_span(imp.span.as_ref(), given_span.as_ref());
             let known = is_known_vat_import_source(&imp.source, is_system, vats);
             if !known {
                 let err_span = if imp_span.is_some() {
@@ -925,7 +932,7 @@ pub(crate) fn make_vat_from_value(
                 } else if let Some(first_b) = imp.bindings.first() {
                     inherit_program_span(
                         first_var_ref_span_in_expr(&vat_prog.program.body, &first_b.name).as_ref(),
-                        given.span.as_ref(),
+                        given_span.as_ref(),
                     )
                 } else {
                     None
@@ -955,7 +962,7 @@ pub(crate) fn make_vat_from_value(
                         let use_span = first_var_ref_span_in_expr(&vat_prog.program.body, &b.name);
                         let ref_span = inherit_program_span(
                             use_span.as_ref().or(imp.span.as_ref()),
-                            given.span.as_ref(),
+                            given_span.as_ref(),
                         );
                         let reference =
                             format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
@@ -1065,7 +1072,8 @@ pub(crate) fn make_vat_from_value(
 
     if let Some(child_vat) = vats.get_mut(child_id) {
         child_vat.init_state = VatInitState::Pending {
-            program: Box::new(given),
+            declares_main: prog_declares_main,
+            is_top_level: prog_is_top_level,
             init_fn,
         };
     }

@@ -726,7 +726,7 @@ pub(crate) struct CodeUnit {
     pub(crate) is_internal: bool,
     pub(crate) const_pool: Vec<RuntimeValue>,
     /// Indices into [`Self::const_pool`] whose values require GC tracing
-    /// (functions or runtime containers holding functions).
+    /// (functions, runtime containers, or vat-owned identity-bearing values).
     pub(crate) gc_const_indices: Vec<u32>,
     pub(crate) exprs: Vec<CompiledExpr>,
     pub(crate) stmts: Vec<CompiledStmt>,
@@ -735,9 +735,8 @@ pub(crate) struct CodeUnit {
     pub(crate) root_expr: ExprId,
     pub(crate) root_frame_size: u32,
     pub(crate) root_top_bindings: Vec<TopLevelBindingSpec>,
-    /// Optional compiled expression ID of a desugared vat program's outermost
-    /// call (`main(...)` or `vatBody(...)`), whose callee frame stops stack
-    /// traces (`CallSite.isOutermost`).
+    /// Optional desugaring outermost call expression (`main(...)` or
+    /// `vatBody(...)`) whose callee frame ends stack traces.
     pub(crate) outermost_call: Option<ExprId>,
 }
 

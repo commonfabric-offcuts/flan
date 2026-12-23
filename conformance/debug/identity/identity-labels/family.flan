@@ -1,0 +1,20 @@
+class Node {
+  unused const name
+  unused let ?parent
+  unused const children
+  constructor(name :: String, children :: Array) {}
+  public adoptBy(node :: Node) :: void {
+    parent = node
+  }
+}
+const leaf = new Node("leaf", [])
+const root = new Node("root", [leaf])
+leaf.adoptBy(root)
+const r = root.iota.sequence
+const l = leaf.iota.sequence
+[
+  debugger.inspect(root, layout: @compact) == `#1=#Node(${r}) {children:[#Node(${l}) {children:[],name:"leaf",parent:#1}],name:"root"}`,
+  debugger.inspect(leaf, layout: @compact) == `#1=#Node(${l}) {children:[],name:"leaf",parent:#Node(${r}) {children:[#1],name:"root"}}`,
+  debugger.inspect(root) == `#1=#Node(${r}) {\n  children: [\n    #Node(${l}) {\n      children: [],\n      name: "leaf",\n      parent: #1\n    }\n  ],\n  name: "root"\n}`,
+  `$debug{[root, leaf, root], layout: @compact}` == `[#1=#Node(${r}),#Node(${l}),#1]`
+]

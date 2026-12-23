@@ -556,8 +556,8 @@ export class LanguageValueParser extends BaseValueParser {
    * line mode back on as a part's does (see {@link #_impl_parsePart}).
    *
    * @override
-   * @param {boolean} isComputed Whether the pickle is a computed value whatever
-   *   its payload is.
+   * @param {() => boolean} isComputed Tells whether the pickle is a computed
+   *   value whatever its payload is.
    * @returns {BaseFabricValue|NodeBox} The payload: a value, or an
    *   expression in a box.
    */
@@ -569,7 +569,7 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(start);
 
-    if (!isComputed && (expression.kind === 'literal')) {
+    if (!isComputed() && (expression.kind === 'literal')) {
       // The base class takes the literal's value, and builds a pickle
       // that is a value.
       return expression.value;
@@ -699,10 +699,10 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Turns the tokenizer's line mode off, as an opening delimiter does, and
-   * gets the state it had, for {@link #_prot_unsuspendLineMode}: for a
-   * template's hole, whose `{` is read at the character level, and inside
-   * which a line break is whitespace.
+   * Turns the tokenizer's line mode off, at a delimiter which opened just now
+   * (see `StatementTokenizer`'s `markDelimiterStart()`), and gets the state it
+   * had, for {@link #_prot_unsuspendLineMode}: for a template's hole, whose
+   * `{` is read at the character level, and for a braced `throw`.
    *
    * @returns {?{ lineMode: boolean, opener: number }} The state it had, or
    *   `null` if the tokenizer has no line mode.
@@ -716,7 +716,7 @@ export class LanguageValueParser extends BaseValueParser {
 
     const state = tokenizer.saveLineMode();
 
-    tokenizer.lineModeOff();
+    tokenizer.markDelimiterStart();
 
     return state;
   }

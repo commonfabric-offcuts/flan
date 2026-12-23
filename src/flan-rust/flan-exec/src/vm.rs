@@ -24,8 +24,8 @@ use crate::compile::{
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
     FuncEntry, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel, ResolvedFnGuards,
-    SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassId, UserObjectHandle,
-    UserObjectId,
+    SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassHandleInfo, UserClassId,
+    UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
@@ -1411,7 +1411,7 @@ impl<'a> Vm<'a> {
     }
 
     fn maybe_collect_gc(&mut self, current_val: Option<&RuntimeValue>) {
-        if !self.heap.should_gc() {
+        if !self.heap.should_gc_with_vats(self.vats) {
             return;
         }
         let top_level = self.top_level;
@@ -1960,15 +1960,15 @@ impl<'a> Vm<'a> {
                 if accepted {
                     Ok(VmAction::Value(None))
                 } else {
-                    let problem = if let Some(sp) = guard.span {
+                    let problem = if let Some(ref sp) = guard.span {
                         Problem::NotAccepted {
                             guard_name: None,
                             class_name: item_class,
-                            span: Some(sp),
+                            span: Some(sp.clone()),
                         }
                     } else {
                         Problem::NotAccepted {
-                            guard_name: Some(guard.name),
+                            guard_name: Some(guard.name.clone()),
                             class_name: item_class,
                             span: None,
                         }
@@ -3449,7 +3449,7 @@ impl<'a> Vm<'a> {
                         CompiledStmt::Placeholder => unreachable!("placeholder stmt"),
                         CompiledStmt::FuncsRun { entries } => {
                             self.eval_funcs_run(entries)?;
-                            if self.heap.should_gc() {
+                            if self.heap.should_gc_with_vats(self.vats) {
                                 self.cont_stack.push(Cont::Block {
                                     stmts_expr,
                                     next_stmt,
@@ -6584,7 +6584,12 @@ impl<'a> Vm<'a> {
             .vats
             .get_mut(callee_vat)
             .map(|v| std::mem::replace(&mut v.init_state, VatInitState::Started));
-        let Some(VatInitState::Pending { program, init_fn }) = init_state else {
+        let Some(VatInitState::Pending {
+            declares_main,
+            is_top_level,
+            init_fn,
+        }) = init_state
+        else {
             return Err(self.finish_builtin_call_err(
                 EvalError::Runtime(problem_err(Problem::VatAlreadyInitialized {})),
                 &call_span,
@@ -6597,7 +6602,9 @@ impl<'a> Vm<'a> {
 
         // Validate arguments against `VatMains::init_error`.
         let kw_keys: Vec<Wtf8String> = keywords.keys().cloned().collect();
-        if let Some(arg_err) = flan_parse::init_error(&program, pos_args.len(), &kw_keys) {
+        if let Some(arg_err) =
+            flan_parse::init_error_for_flags(declares_main, is_top_level, pos_args.len(), &kw_keys)
+        {
             end_vat_tree(
                 self.vats,
                 self.heap,
@@ -6614,7 +6621,6 @@ impl<'a> Vm<'a> {
             ));
         }
 
-        let is_top_level = flan_parse::is_top_level(&program);
         let (in_args, in_kw) = if is_top_level {
             let mut ic = InternalCrossing::default();
             cross_args(
@@ -7221,7 +7227,7 @@ impl<'a> Vm<'a> {
             mb.into_string()
         });
 
-        let handle = UserClassHandle {
+        let handle = UserClassHandle::new(UserClassHandleInfo {
             id: UserClassId(0),
             iota: class_iota,
             meta_iota,
@@ -7232,7 +7238,7 @@ impl<'a> Vm<'a> {
             meta_iota_name,
             is_final: cc.is_final,
             superclass: Arc::new(super_cls),
-        };
+        });
         let allocated = self.heap.alloc_user_class(UserClassEntry {
             code: Rc::clone(&code),
             class_idx: class_code_id,
@@ -8671,7 +8677,7 @@ fn is_missing_method_problem(re: &RuntimeError, is_intrinsics: bool) -> bool {
             if let Value::Record(rec) = re.problem().payload()
                 && let Some(Value::Symbol(op)) = rec.get(&Wtf8String::from("operator"))
             {
-                op.as_str() == Some("new")
+                op.as_str() == Some("new") || (!is_intrinsics && op.as_str() == Some("instanceof"))
             } else {
                 false
             }

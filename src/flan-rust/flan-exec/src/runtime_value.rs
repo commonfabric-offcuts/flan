@@ -46,13 +46,12 @@ pub struct IotaObject {
     pub id: i64,
     /// Optional human-readable name (e.g., `"stdout"`).
     pub name: Option<Wtf8String>,
-    /// Vat that owns this `Iota` (meaningless when `is_shared` is `true`).
+    /// Vat that owns this `Iota`, or [`VatId::SHARED`] for a built-in shared
+    /// by every vat.
     pub vat_id: VatId,
-    /// Whether this `Iota` belongs to a built-in shared by every vat.
-    pub is_shared: bool,
     /// Original `(origin_vat, origin_id)` when this `Iota` is a cross-vat
     /// stand-in, or `None` for a native or shared `Iota`.
-    pub origin: Option<(VatId, i64)>,
+    pub origin: Option<Box<(VatId, i64)>>,
 }
 
 impl IotaObject {
@@ -62,7 +61,6 @@ impl IotaObject {
             id,
             name,
             vat_id,
-            is_shared: false,
             origin: None,
         }
     }
@@ -72,15 +70,14 @@ impl IotaObject {
         Self {
             id,
             name,
-            vat_id: VatId::ROOT,
-            is_shared: true,
+            vat_id: VatId::SHARED,
             origin: None,
         }
     }
 
     /// Constructs a stand-in `Iota` in `vat_id` standing for
     /// `(origin_vat, origin_id)`.
-    pub const fn stand_in(
+    pub fn stand_in(
         id: i64,
         vat_id: VatId,
         name: Option<Wtf8String>,
@@ -91,9 +88,21 @@ impl IotaObject {
             id,
             name,
             vat_id,
-            is_shared: false,
-            origin: Some((origin_vat, origin_id)),
+            origin: Some(Box::new((origin_vat, origin_id))),
         }
+    }
+
+    /// Returns `true` if this `Iota` belongs to a built-in shared by every vat.
+    #[inline]
+    pub const fn is_shared(&self) -> bool {
+        self.vat_id.0 == VatId::SHARED.0
+    }
+
+    /// Returns the original `(origin_vat, origin_id)` if this `Iota` is a
+    /// cross-vat stand-in.
+    #[inline]
+    pub fn origin(&self) -> Option<(VatId, i64)> {
+        self.origin.as_deref().copied()
     }
 }
 
@@ -393,14 +402,12 @@ pub enum ClassObject {
 impl Drop for ClassObject {
     fn drop(&mut self) {
         let mut cur = match self {
-            Self::UserClass(h) | Self::UserMetaclass(h) => Arc::get_mut(&mut h.superclass)
-                .map(|s| mem::replace(s, Self::Class(BuiltinClass::Any))),
+            Self::UserClass(h) | Self::UserMetaclass(h) => h.take_superclass_if_unique(),
             Self::Class(_) | Self::Metaclass(_) => None,
         };
         while let Some(mut next) = cur {
             cur = match &mut next {
-                Self::UserClass(h) | Self::UserMetaclass(h) => Arc::get_mut(&mut h.superclass)
-                    .map(|s| mem::replace(s, Self::Class(BuiltinClass::Any))),
+                Self::UserClass(h) | Self::UserMetaclass(h) => h.take_superclass_if_unique(),
                 Self::Class(_) | Self::Metaclass(_) => None,
             };
         }
@@ -2598,39 +2605,20 @@ impl RuntimeValue {
     }
 
     /// Returns `true` if this value may transitively reference heap-allocated
-    /// handles (`Function`, `Breaker`, `Intrinsics`, or runtime containers).
+    /// handles (`Function`, `Breaker`, `Intrinsics`, runtime containers) or
+    /// carries a per-vat [`IdentityKey`](crate::vats::IdentityKey) whose
+    /// cross-vat weak-table entries must stay live while the value is reachable
+    /// (including `Iota` and vat-owned capabilities referenced only from a
+    /// compiled constant pool).
     pub(crate) fn needs_gc_trace(&self) -> bool {
-        match self {
+        !matches!(
+            self,
             Self::Data(_)
-            | Self::DataFormat(_)
-            | Self::BuiltinFn(_)
-            | Self::Class(ClassObject::Class(_) | ClassObject::Metaclass(_))
-            | Self::Intrinsics { exit: None, .. } => false,
-            Self::Iota(io) => !io.is_shared,
-            Self::Function(_)
-            | Self::Breaker(_)
-            | Self::Error(_)
-            | Self::UserObject(_)
-            | Self::Guard(_)
-            | Self::Class(ClassObject::UserClass(_) | ClassObject::UserMetaclass(_))
-            | Self::Intrinsics { exit: Some(_), .. }
-            | Self::OutputStream(_)
-            | Self::InputStream(_)
-            | Self::RewindableInputStream(_)
-            | Self::StreamMark(_)
-            | Self::FileSystem(_)
-            | Self::Debugger(_)
-            | Self::DebuggerFormat(_)
-            | Self::Terminal(_)
-            | Self::Vats(_)
-            | Self::Vat(_)
-            | Self::Forwarder(_)
-            | Self::FormatReader(_)
-            | Self::RuntimeArray(_)
-            | Self::RuntimeRecord(_)
-            | Self::RuntimePickle(_)
-            | Self::RuntimeMessage(_) => true,
-        }
+                | Self::Class(ClassObject::Class(_) | ClassObject::Metaclass(_))
+                | Self::Intrinsics { exit: None, .. }
+                | Self::DataFormat(_)
+                | Self::BuiltinFn(_)
+        ) && !matches!(self, Self::Iota(io) if io.is_shared())
     }
 
     /// Returns this value's class object (`get class`).

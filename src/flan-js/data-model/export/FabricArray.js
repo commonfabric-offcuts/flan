@@ -108,10 +108,13 @@ export class FabricArray extends BaseFabricValue {
    * Makes a cursor over this array's items, in order: each element, and each
    * maximal run of holes, as one item. See {@link FabricArray.ItemCursor}.
    *
+   * @param {number} [from] The index to start at, in `0 <= from <= length`:
+   *   by default, `0`. Of a run of holes which it is inside, the first item
+   *   is just the rest.
    * @returns {InstanceType<typeof FabricArray.ItemCursor>} The cursor.
    */
-  items() {
-    return new FabricArray.ItemCursor(this);
+  items(from = 0) {
+    return new FabricArray.ItemCursor(this, from);
   }
 
   /** @override */
@@ -421,13 +424,12 @@ export class FabricArray extends BaseFabricValue {
    */
   _model_locate(item, keywords = null) {
     const from  = this._prot_searchFrom(keywords, this.length, 0);
-    const items = this.items();
+    const items = this.items(from);
 
     while (items.next()) {
       const element = items.element;
 
-      if ((element !== null) && (items.index >= from)
-          && element.equals(item)) {
+      if ((element !== null) && element.equals(item)) {
         return FabricInt.from(items.index);
       }
     }
@@ -521,11 +523,10 @@ export class FabricArray extends BaseFabricValue {
       return FabricInt.from(from);
     }
 
-    const items = this.items();
+    const items = this.items(from);
 
     while (items.next() && (items.index <= last)) {
-      if ((items.element !== null) && (items.index >= from)
-          && this.#matchesAt(search, items.index)) {
+      if ((items.element !== null) && this.#matchesAt(search, items.index)) {
         return FabricInt.from(items.index);
       }
     }
@@ -941,7 +942,8 @@ export class FabricArray extends BaseFabricValue {
   /**
    * Makes a slice of this array, for `op [..]` and `op [..!]`: its elements
    * and holes from one index to another, in time in proportion to the
-   * elements and runs of holes before the slice's end.
+   * elements and runs of holes in the slice, but for what a cursor which starts
+   * partway takes (see {@link FabricArray.ItemCursor}).
    *
    * @param {string} name The method's name.
    * @param {BaseFabricValue} start The start.
@@ -957,27 +959,19 @@ export class FabricArray extends BaseFabricValue {
     }
 
     const builder = new FabricArray.Builder();
-    const items   = this.items();
-    let   at      = 0;
+    const items   = this.items(from);
+    let   at      = from;
 
     while ((at < to) && items.next()) {
       const element = items.element;
 
       if (element === null) {
-        const count = items.holeCount;
-        const low   = (at > from) ? at : from;
-        const high  = ((at + count) < to) ? (at + count) : to;
+        const count = Math.min(items.holeCount, to - at);
 
-        if (high > low) {
-          builder.addHoles(high - low);
-        }
-
+        builder.addHoles(count);
         at += count;
       } else {
-        if (at >= from) {
-          builder.addElement(element);
-        }
-
+        builder.addElement(element);
         at++;
       }
     }
@@ -1268,6 +1262,32 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Finds the first of an array's present indices which is at or after a given
+   * one, by binary search.
+   *
+   * @param {Array<string>} keys The present indices, in order.
+   * @param {number} from The given one.
+   * @returns {number} Its position in `keys`, or the length of that if there
+   *   is none.
+   */
+  static #firstKeyAt(keys, from) {
+    let low  = 0;
+    let high = (from === 0) ? 0 : keys.length;
+
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+
+      if (Number(keys[middle]) < from) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+
+    return low;
+  }
+
+  /**
    * Gets storage that holds exactly its slots, for keeping: a copy of storage
    * that was grown an element at a time, if it has no holes, and otherwise
    * the storage itself. Grown storage has room for more elements, which
@@ -1547,7 +1567,9 @@ export class FabricArray extends BaseFabricValue {
    * {@link #next} moves to the next item, after which {@link #index},
    * {@link #element}, and {@link #holeCount} describe it. Visiting every item
    * takes time in proportion to the elements and runs, however long the
-   * array. Not frozen: an instance is a stateful handle, not a piece of data.
+   * array. Starting partway takes no longer than starting at the first item,
+   * and does not visit the items before it. Not frozen: an instance is a
+   * stateful handle, not a piece of data.
    */
   static ItemCursor = class ItemCursor {
     /** @type {ReadonlyArray<BaseFabricValue>} The array's storage. */
@@ -1582,17 +1604,22 @@ export class FabricArray extends BaseFabricValue {
      * Constructs an instance, before the first item.
      *
      * @param {FabricArray} array The array.
+     * @param {number} from The index to start at, in `0 <= from <= length`.
      */
-    constructor(array) {
+    constructor(array, from) {
       const storage = array.#elements;
       const size    = array.#size;
 
       this.#storage = storage;
       this.#dense   = (size === storage.length);
+      this.#end     = from;
 
       if (storage.length > ((FabricArray.#SLOTS_PER_ELEMENT * size)
           + FabricArray.#SLOTS_SLACK)) {
-        this.#keys = Object.keys(storage);
+        const keys = Object.keys(storage);
+
+        this.#keys  = keys;
+        this.#keyAt = FabricArray.#firstKeyAt(keys, from);
       }
     }
 

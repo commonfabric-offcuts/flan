@@ -823,7 +823,8 @@ export class ClassExec {
 
   /**
    * Evaluates the class's superclass expression in `frame` and checks that it
-   * is an extendable class.
+   * is an extendable class. An error of it is located at the expression, or at
+   * the class if that has no span.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {FabricClass} The superclass.
@@ -851,7 +852,7 @@ export class ClassExec {
 
       return value;
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, exec.span);
+      throw FlanRuntimeError.withSpan(e, exec.span ?? this.#span);
     }
   }
 

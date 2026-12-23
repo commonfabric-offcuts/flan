@@ -241,11 +241,26 @@ pub fn init_error(
     pos_count: usize,
     keyword_names: &[Wtf8String],
 ) -> Option<RuntimeError> {
-    if declares_main(program) {
+    init_error_for_flags(
+        declares_main(program),
+        is_top_level_expr(&program.body),
+        pos_count,
+        keyword_names,
+    )
+}
+
+/// Validates `.init(...)` arguments from precomputed `(declares_main, is_top_level)`
+/// flags without retaining the original [`CoreProgram`].
+pub fn init_error_for_flags(
+    has_main: bool,
+    top_level: bool,
+    pos_count: usize,
+    keyword_names: &[Wtf8String],
+) -> Option<RuntimeError> {
+    if has_main {
         return None;
     }
 
-    let top_level = is_top_level_expr(&program.body);
     let is_taken = |key: &Wtf8String| -> bool {
         top_level && key.as_str().is_some_and(|s| WRITING_KEYS.contains(&s))
     };
@@ -302,17 +317,32 @@ pub fn init_error(
 /// Desugars `program` into a [`VatProgram`] whose body evaluates to the vat's
 /// init function (`VatMains.vatProgramOf`).
 ///
-/// Returns an [`AstError`] if the program declares `main` at top level and also
-/// has a `=>` result of its own.
-pub fn vat_program_of(program: &CoreProgram) -> Result<VatProgram, AstError> {
-    let mut used = collect_used_names(program);
-    let mut imports = program.imports.clone();
+/// Takes `program` by value and moves its body without recursively cloning
+/// `CoreExpr` trees, so arbitrarily deep programs never overflow the native
+/// stack. Returns an [`AstError`] if the program declares `main` at top level
+/// and also has a `=>` result of its own.
+pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
+    let mut used = collect_used_names(&program);
+    let is_top = is_top_level_expr(&program.body);
+    let has_main = !is_top && declares_main(&program);
 
-    if is_top_level_expr(&program.body) {
-        let CoreExpr::Function(top_fn) = program.body.as_ref() else {
+    let CoreProgram {
+        mut imports,
+        mut body,
+        doc,
+        span,
+        ..
+    } = program;
+
+    if is_top {
+        let CoreExpr::Function(ref mut top_fn_box) = *body else {
             unreachable!();
         };
-        let init = top_level_init_of(top_fn.as_ref().clone(), &mut used);
+        let top_fn = std::mem::replace(
+            top_fn_box.as_mut(),
+            anon_fn(Vec::new(), CoreExpr::Intrinsics),
+        );
+        let init = top_level_init_of(top_fn, &mut used);
 
         let has_object = imports.iter().any(|imp| {
             imp.bindings
@@ -339,22 +369,33 @@ pub fn vat_program_of(program: &CoreProgram) -> Result<VatProgram, AstError> {
                 imports,
                 body: Box::new(CoreExpr::Function(Box::new(init))),
                 exports: Vec::new(),
-                doc: program.doc.clone(),
-                span: program.span.clone(),
+                doc,
+                span,
             },
             is_top_level: true,
             declares_main: false,
         });
     }
 
-    let has_main = declares_main(program);
     let init = if has_main {
-        let CoreExpr::Block(body) = program.body.as_ref() else {
+        let CoreExpr::Block(ref mut block_box) = *body else {
             unreachable!();
         };
-        main_init_of(body.as_ref().clone(), &mut used)?
+        let block = std::mem::replace(
+            block_box.as_mut(),
+            CoreBlock {
+                breaker_name: None,
+                vars: Vec::new(),
+                funcs: Vec::new(),
+                statements: Vec::new(),
+                result: None,
+                result_opt: false,
+                span: None,
+            },
+        );
+        main_init_of(block, &mut used)?
     } else {
-        anon_fn(Vec::new(), program.body.as_ref().clone())
+        anon_fn(Vec::new(), *body)
     };
 
     Ok(VatProgram {
@@ -362,8 +403,8 @@ pub fn vat_program_of(program: &CoreProgram) -> Result<VatProgram, AstError> {
             imports,
             body: Box::new(CoreExpr::Function(Box::new(init))),
             exports: Vec::new(),
-            doc: program.doc.clone(),
-            span: program.span.clone(),
+            doc,
+            span,
         },
         is_top_level: false,
         declares_main: has_main,
@@ -1244,7 +1285,7 @@ mod tests {
         let plain = parse_core("=> 21 * 2", ParseMode::Program, None);
         assert!(!declares_main(&plain));
         assert!(!is_top_level(&plain));
-        let plain_vp = vat_program_of(&plain).expect("plain desugars");
+        let plain_vp = vat_program_of(plain).expect("plain desugars");
         assert!(!plain_vp.is_top_level);
         assert!(plain_vp.init_fn().args.is_empty());
         assert!(plain_vp.top_level_parts().is_none());
@@ -1253,7 +1294,7 @@ mod tests {
         let with_main = parse_core("const k = 1\nfn main(x) => x + k", ParseMode::Program, None);
         assert!(declares_main(&with_main));
         assert!(!is_top_level(&with_main));
-        let main_vp = vat_program_of(&with_main).expect("main desugars");
+        let main_vp = vat_program_of(with_main).expect("main desugars");
         assert!(!main_vp.is_top_level);
         assert_eq!(main_vp.init_fn().args.len(), 2);
         assert_eq!(main_vp.init_fn().args[0].kind, CoreArgKind::Rest);
@@ -1262,7 +1303,7 @@ mod tests {
         // Program declaring `main` AND a `=>` result is rejected.
         let bad_main = parse_core("fn main() => 1\n=> 2", ParseMode::Program, None);
         assert!(declares_main(&bad_main));
-        let err = vat_program_of(&bad_main).unwrap_err();
+        let err = vat_program_of(bad_main).unwrap_err();
         assert_eq!(
             err.message,
             "A program which declares `main` has no result of its own."
@@ -1272,7 +1313,7 @@ mod tests {
         let top = parse_core("it + 1; it * 10", ParseMode::TopLevel, Some("it"));
         assert!(!declares_main(&top));
         assert!(is_top_level(&top));
-        let top_vp = vat_program_of(&top).expect("top-level desugars");
+        let top_vp = vat_program_of(top).expect("top-level desugars");
         assert!(top_vp.is_top_level);
         assert_eq!(top_vp.init_fn().args.len(), 3);
         let (body_fn, emit_fn, face_cls) = top_vp.top_level_parts().expect("top-level parts");
@@ -1293,7 +1334,7 @@ mod tests {
             ParseMode::Program,
             None,
         );
-        let vp = vat_program_of(&colliding_main).expect("colliding main desugars");
+        let vp = vat_program_of(colliding_main).expect("colliding main desugars");
         assert_eq!(
             vp.init_fn().args[0]
                 .name
@@ -1310,7 +1351,7 @@ mod tests {
         );
 
         let colliding_top = parse_core("vatBody + VatFace + vatEmit", ParseMode::TopLevel, None);
-        let top_vp = vat_program_of(&colliding_top).expect("colliding top-level desugars");
+        let top_vp = vat_program_of(colliding_top).expect("colliding top-level desugars");
         let (_, _, face_cls) = top_vp.top_level_parts().expect("parts");
         assert_eq!(
             face_cls.name.as_ref().and_then(Wtf8String::as_str),
@@ -1406,11 +1447,11 @@ mod tests {
     #[test]
     fn identifies_outermost_call_for_main_and_top_level_only() {
         let plain = parse_core("=> 1 + 2", ParseMode::Program, None);
-        let plain_vp = vat_program_of(&plain).expect("plain desugars");
+        let plain_vp = vat_program_of(plain).expect("plain desugars");
         assert!(plain_vp.outermost_call().is_none());
 
         let with_main = parse_core("fn main(x) => x", ParseMode::Program, None);
-        let main_vp = vat_program_of(&with_main).expect("main desugars");
+        let main_vp = vat_program_of(with_main).expect("main desugars");
         let main_call = main_vp.outermost_call().expect("main outermost call");
         assert!(matches!(
             main_call.target.as_ref(),
@@ -1418,11 +1459,47 @@ mod tests {
         ));
 
         let top = parse_core("1 + 2", ParseMode::TopLevel, None);
-        let top_vp = vat_program_of(&top).expect("top-level desugars");
+        let top_vp = vat_program_of(top).expect("top-level desugars");
         let top_call = top_vp.outermost_call().expect("top-level outermost call");
         assert!(matches!(
             top_call.target.as_ref(),
             CoreExpr::VarRef(vr) if vr.name.as_str() == Some("vatBody")
         ));
+    }
+    #[test]
+    fn desugars_and_drops_50k_term_program_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut src = String::from("=> 1");
+                for _ in 0..50_000 {
+                    src.push_str("+1");
+                }
+                let prog = parse_core(&src, ParseMode::Program, None);
+                let vp = vat_program_of(prog).expect("50k plain program desugars");
+                drop(vp);
+
+                let mut main_src = String::from("fn main() => 1");
+                for _ in 0..50_000 {
+                    main_src.push_str("+1");
+                }
+                let main_prog = parse_core(&main_src, ParseMode::Program, None);
+                let main_vp = vat_program_of(main_prog).expect("50k main program desugars");
+                assert!(main_vp.outermost_call().is_some());
+                drop(main_vp);
+
+                let mut top_src = String::from("1");
+                for _ in 0..50_000 {
+                    top_src.push_str("+1");
+                }
+                let top_prog = parse_core(&top_src, ParseMode::TopLevel, None);
+                let top_vp = vat_program_of(top_prog).expect("50k top-level program desugars");
+                assert!(top_vp.outermost_call().is_some());
+                drop(top_vp);
+            })
+            .expect("spawn 1 MiB stack thread");
+        handle
+            .join()
+            .expect("50k-term vat_program_of + drop succeeded on 1 MiB stack");
     }
 }
