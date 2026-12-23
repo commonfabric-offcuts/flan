@@ -673,6 +673,13 @@ pub(crate) enum CompiledExpr {
         base: ConstIdx,
         steps: Vec<RecordChainStep>,
     },
+    /// Evaluates `expr` with `span` on the continuation stack so errors inside
+    /// a fused AST wrapper (`Message`, `Call(@message)`, `Call(@array)`) fall
+    /// back to that wrapper's span.
+    SpanWrap {
+        expr: ExprId,
+        span: Span,
+    },
 }
 
 /// Shared immutable compiled unit for one Flan program, module, or REPL entry.
@@ -724,6 +731,21 @@ fn locating_span_against(sp: Option<&Span>, around: &Span) -> Span {
         own
     } else {
         around.clone()
+    }
+}
+
+fn resolve_exec_span_against(expr: &CoreExpr, around: &Span) -> Span {
+    match expr {
+        CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => {
+            let b_loc = locating_span_against(b.span.as_ref(), around);
+            let res = resolve_span_against(stated_result_of(b).and_then(CoreExpr::span), &b_loc);
+            if span_non_empty(&res) {
+                res
+            } else {
+                resolve_span_against(b.span.as_ref(), around)
+            }
+        }
+        _ => resolve_span_against(expr.span(), around),
     }
 }
 
@@ -856,7 +878,15 @@ fn match_logical_if(if_node: &CoreIf) -> Option<(bool, &CoreExpr, &CoreExpr)> {
 
 /// Matches `intrinsics.message(#<name>, <args>[, <keywords>])`, mirroring JS
 /// `Translator.#messagePartsOf`.
-fn match_message_parts(expr: &CoreExpr) -> Option<(&Wtf8String, &CoreExpr, Option<&CoreExpr>)> {
+type MatchedMessageParts<'a> = (
+    &'a Wtf8String,
+    &'a CoreExpr,
+    Option<&'a CoreExpr>,
+    Option<&'a Span>,
+    Option<&'a Span>,
+);
+
+fn match_message_parts(expr: &CoreExpr) -> Option<MatchedMessageParts<'_>> {
     let CoreExpr::Call(call) = expr else {
         return None;
     };
@@ -878,12 +908,18 @@ fn match_message_parts(expr: &CoreExpr) -> Option<(&Wtf8String, &CoreExpr, Optio
     let Value::Symbol(ref sym) = name_lit.value else {
         return None;
     };
-    Some((sym.as_wtf8(), &msg.args[1], msg.args.get(2)))
+    Some((
+        sym.as_wtf8(),
+        &msg.args[1],
+        msg.args.get(2),
+        call.span.as_ref(),
+        msg.span.as_ref(),
+    ))
 }
 
 /// Matches the lowered optional-element block (`lower.rs`'s `opt_array_of`):
 /// `Block { vars: [const opt = ?<e>], result: If(IsVoid(opt), [], intrinsics.array(opt)) }`.
-fn match_opt_array_operand(expr: &CoreExpr) -> Option<&CoreExpr> {
+fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>, Option<&Span>)> {
     let CoreExpr::Block(b) = expr else {
         return None;
     };
@@ -934,20 +970,25 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<&CoreExpr> {
     if arg_ref.name != var.name {
         return None;
     }
-    Some(&var.expr)
+    Some((&var.expr, b.span.as_ref(), var.span.as_ref()))
 }
 
 /// If `args_expr` is `Literal([])` or `intrinsics.array(e0, e1, ...)`, returns
-/// the static positional argument expressions slice (empty for `[]`).
-fn match_static_array_args(args_expr: &CoreExpr) -> Option<&[CoreExpr]> {
+/// the static positional argument expressions slice (empty for `[]`) along with
+/// any spans carried by the fused `Call(@array)` and its `Message`.
+fn match_static_array_args(
+    args_expr: &CoreExpr,
+) -> Option<(&[CoreExpr], Option<&Span>, Option<&Span>)> {
     match args_expr {
-        CoreExpr::Literal(l) if matches!(&l.value, Value::Array(a) if a.is_empty()) => Some(&[]),
+        CoreExpr::Literal(l) if matches!(&l.value, Value::Array(a) if a.is_empty()) => {
+            Some((&[], None, None))
+        }
         CoreExpr::Call(c) if matches!(&*c.target, CoreExpr::Intrinsics) => {
             let CoreExpr::Message(m) = &*c.message else {
                 return None;
             };
             if m.name.as_str() == Some("array") && m.keywords.is_empty() {
-                Some(&m.args)
+                Some((&m.args, c.span.as_ref(), m.span.as_ref()))
             } else {
                 None
             }
@@ -1144,6 +1185,7 @@ enum ResolvedOuter {
 
 struct StaticMemberGuardSpec<'a> {
     guard: &'a CoreVarRef,
+    wrapper_span: Option<&'a Span>,
     is_helper: bool,
     fn_idx: u32,
     arg_idx: Option<u32>,
@@ -1223,6 +1265,7 @@ enum CompileWork<'a> {
     },
     PushBlockScope(Option<(ExprId, Wtf8String)>),
     PopBlockScope,
+    PushSpan(Span),
     PopSpan,
     BindCatch {
         name: Wtf8String,
@@ -1307,10 +1350,6 @@ impl<'a> Compiler<'a> {
         resolve_span_against(sp, self.cur_span())
     }
 
-    fn locating_span(&self, sp: Option<&Span>) -> Span {
-        locating_span_against(sp, self.cur_span())
-    }
-
     fn push_resolved_span(&mut self, sp: Span, stack: &mut Vec<CompileWork<'a>>) {
         if span_non_empty(&sp) {
             self.span_stack.push(sp);
@@ -1319,18 +1358,70 @@ impl<'a> Compiler<'a> {
     }
 
     fn resolve_exec_span(&self, expr: &CoreExpr) -> Span {
-        match expr {
-            CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => {
-                let b_loc = self.locating_span(b.span.as_ref());
-                let res =
-                    resolve_span_against(stated_result_of(b).and_then(CoreExpr::span), &b_loc);
-                if span_non_empty(&res) {
-                    res
-                } else {
-                    self.resolve_span(b.span.as_ref())
-                }
+        resolve_exec_span_against(expr, self.cur_span())
+    }
+
+    fn resolve_exec_span_with_fallback(&self, expr: &CoreExpr, wrap_span: &Span) -> Span {
+        let sp = if span_non_empty(wrap_span) {
+            resolve_exec_span_against(expr, wrap_span)
+        } else {
+            self.resolve_exec_span(expr)
+        };
+        if span_non_empty(&sp) {
+            sp
+        } else {
+            wrap_span.clone()
+        }
+    }
+
+    /// Resolves a nested chain of optional fused wrapper spans (outermost to
+    /// innermost), returning the innermost non-empty span with inherited `path`.
+    fn resolve_fused_spans(&self, spans: &[Option<&Span>]) -> Span {
+        let mut around = self.cur_span().clone();
+        let mut fused = Span::default();
+        for sp_opt in spans {
+            let resolved = resolve_span_against(*sp_opt, &around);
+            if span_non_empty(&resolved) {
+                around = resolved.clone();
+                fused = resolved;
             }
-            _ => self.resolve_span(expr.span()),
+        }
+        fused
+    }
+
+    fn wrap_expr_span(&mut self, inner_id: ExprId, wrap_span: &Span) -> ExprId {
+        if span_non_empty(wrap_span) {
+            let outer_id = self.reserve_expr();
+            self.exprs[outer_id.0 as usize] = CompiledExpr::SpanWrap {
+                expr: inner_id,
+                span: wrap_span.clone(),
+            };
+            outer_id
+        } else {
+            inner_id
+        }
+    }
+
+    fn push_expr_with_span(
+        ast: &'a CoreExpr,
+        target_id: ExprId,
+        wrap_span: &Span,
+        stack: &mut Vec<CompileWork<'a>>,
+    ) {
+        if span_non_empty(wrap_span) {
+            stack.push(CompileWork::PopSpan);
+            stack.push(CompileWork::Expr {
+                ast,
+                target_id,
+                top_depth: 0,
+            });
+            stack.push(CompileWork::PushSpan(wrap_span.clone()));
+        } else {
+            stack.push(CompileWork::Expr {
+                ast,
+                target_id,
+                top_depth: 0,
+            });
         }
     }
 
@@ -1849,8 +1940,18 @@ impl<'a> Compiler<'a> {
         wrapper_span: Option<&Span>,
     ) -> CompiledGuardRef {
         let top = self.boundaries.len() - 1;
-        let around = self.locating_span(wrapper_span);
-        let span = resolve_span_against(g.span.as_ref(), &around);
+        let resolved_wrapper = self.resolve_span(wrapper_span);
+        let around = if span_non_empty(&resolved_wrapper) {
+            resolved_wrapper.clone()
+        } else {
+            self.cur_span().clone()
+        };
+        let own = resolve_span_against(g.span.as_ref(), &around);
+        let span = if span_non_empty(&own) {
+            own
+        } else {
+            resolved_wrapper
+        };
         self.resolve_guard_in_with_span(top, g, span)
     }
 
@@ -1876,8 +1977,18 @@ impl<'a> Compiler<'a> {
         g: &CoreVarRef,
         wrapper_span: Option<&Span>,
     ) -> CompiledGuardRef {
-        let around = self.locating_span(wrapper_span);
-        let span = resolve_span_against(g.span.as_ref(), &around);
+        let resolved_wrapper = self.resolve_span(wrapper_span);
+        let around = if span_non_empty(&resolved_wrapper) {
+            resolved_wrapper.clone()
+        } else {
+            self.cur_span().clone()
+        };
+        let own = resolve_span_against(g.span.as_ref(), &around);
+        let span = if span_non_empty(&own) {
+            own
+        } else {
+            resolved_wrapper
+        };
         if static_member_names.is_some_and(|names| names.contains(&g.name)) {
             return CompiledGuardRef {
                 loc: VarLoc::Unbound,
@@ -2007,6 +2118,7 @@ impl<'a> Compiler<'a> {
     fn compile_static_message_args(
         &mut self,
         msg: &'a CoreMessage,
+        msg_span: &Span,
         stack: &mut Vec<CompileWork<'a>>,
     ) -> (Vec<PosArg>, Vec<KwArg>) {
         let mut pos_args = Vec::with_capacity(msg.args.len());
@@ -2015,21 +2127,23 @@ impl<'a> Compiler<'a> {
             Vec::with_capacity(msg.args.len() + msg.keywords.len());
 
         for arg in &msg.args {
-            let eid = self.reserve_expr();
-            pos_args.push((eid, self.resolve_exec_span(arg)));
-            child_exprs.push((arg, eid));
+            let inner_id = self.reserve_expr();
+            let eid = self.wrap_expr_span(inner_id, msg_span);
+            pos_args.push((eid, self.resolve_exec_span_with_fallback(arg, msg_span)));
+            child_exprs.push((arg, inner_id));
         }
         for (k, val_expr) in &msg.keywords {
-            let vid = self.reserve_expr();
-            kw_args.push((k.clone(), vid, self.resolve_exec_span(val_expr)));
-            child_exprs.push((val_expr, vid));
+            let inner_id = self.reserve_expr();
+            let vid = self.wrap_expr_span(inner_id, msg_span);
+            kw_args.push((
+                k.clone(),
+                vid,
+                self.resolve_exec_span_with_fallback(val_expr, msg_span),
+            ));
+            child_exprs.push((val_expr, inner_id));
         }
         for (ast, target_id) in child_exprs.into_iter().rev() {
-            stack.push(CompileWork::Expr {
-                ast,
-                target_id,
-                top_depth: 0,
-            });
+            Self::push_expr_with_span(ast, target_id, msg_span, stack);
         }
         (pos_args, kw_args)
     }
@@ -2057,6 +2171,9 @@ impl<'a> Compiler<'a> {
                 }
                 CompileWork::PopBlockScope => {
                     self.pop_block();
+                }
+                CompileWork::PushSpan(sp) => {
+                    self.span_stack.push(sp);
                 }
                 CompileWork::PopSpan => {
                     self.span_stack.pop();
@@ -2564,14 +2681,7 @@ impl<'a> Compiler<'a> {
                         b.return_breaker_pre_slot = Some(b.alloc_slot());
                     }
                     let body_id = self.reserve_expr();
-                    let body_span = {
-                        let s = self.resolve_exec_span(body_ast);
-                        if span_non_empty(&s) {
-                            s
-                        } else {
-                            unwrapped_block_span
-                        }
-                    };
+                    let body_span = self.resolve_exec_span(fn_def.expr.as_ref());
 
                     self.funcs[func_code_id.0 as usize] = FuncCode {
                         name: fn_def.name.clone(),
@@ -3002,6 +3112,7 @@ impl<'a> Compiler<'a> {
                                 if static_member_names.contains(&g.name) {
                                     static_member_guards.push(StaticMemberGuardSpec {
                                         guard: g,
+                                        wrapper_span: p.span.as_ref(),
                                         is_helper: false,
                                         fn_idx: m_idx as u32,
                                         arg_idx: Some(g_idx),
@@ -3017,6 +3128,7 @@ impl<'a> Compiler<'a> {
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: g,
+                                    wrapper_span: None,
                                     is_helper: false,
                                     fn_idx: m_idx as u32,
                                     arg_idx: None,
@@ -3028,6 +3140,7 @@ impl<'a> Compiler<'a> {
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: &og.guard,
+                                    wrapper_span: og.span.as_ref(),
                                     is_helper: false,
                                     fn_idx: m_idx as u32,
                                     arg_idx: None,
@@ -3044,6 +3157,7 @@ impl<'a> Compiler<'a> {
                                 if static_member_names.contains(&g.name) {
                                     static_member_guards.push(StaticMemberGuardSpec {
                                         guard: g,
+                                        wrapper_span: p.span.as_ref(),
                                         is_helper: true,
                                         fn_idx: h_idx as u32,
                                         arg_idx: Some(g_idx),
@@ -3059,6 +3173,7 @@ impl<'a> Compiler<'a> {
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: g,
+                                    wrapper_span: None,
                                     is_helper: true,
                                     fn_idx: h_idx as u32,
                                     arg_idx: None,
@@ -3070,6 +3185,7 @@ impl<'a> Compiler<'a> {
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: &og.guard,
+                                    wrapper_span: og.span.as_ref(),
                                     is_helper: true,
                                     fn_idx: h_idx as u32,
                                     arg_idx: None,
@@ -3541,7 +3657,8 @@ impl<'a> Compiler<'a> {
             CoreExpr::Message(msg) => {
                 let sp = self.resolve_span(msg.span.as_ref());
                 self.push_resolved_span(sp.clone(), stack);
-                let (pos_args, kw_args) = self.compile_static_message_args(msg, stack);
+                let (pos_args, kw_args) =
+                    self.compile_static_message_args(msg, &Span::default(), stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::MessageLiteral {
                     name: msg.name.clone(),
                     pos_args,
@@ -3578,14 +3695,20 @@ impl<'a> Compiler<'a> {
                     self.current_ctor_span.clone().unwrap_or_default()
                 };
                 if sc.keywords.is_none()
-                    && let Some(static_args) = match_static_array_args(&sc.args)
+                    && let Some((static_args, arr_call_sp, arr_msg_sp)) =
+                        match_static_array_args(&sc.args)
                 {
+                    let fused_arr_span = self.resolve_fused_spans(&[arr_call_sp, arr_msg_sp]);
                     let mut pos_args = Vec::with_capacity(static_args.len());
                     let mut children = Vec::with_capacity(static_args.len());
                     for arg in static_args {
-                        let eid = self.reserve_expr();
-                        pos_args.push((eid, self.resolve_exec_span(arg)));
-                        children.push((arg, eid));
+                        let inner_id = self.reserve_expr();
+                        let eid = self.wrap_expr_span(inner_id, &fused_arr_span);
+                        pos_args.push((
+                            eid,
+                            self.resolve_exec_span_with_fallback(arg, &fused_arr_span),
+                        ));
+                        children.push((arg, inner_id));
                     }
                     self.exprs[target_id.0 as usize] = CompiledExpr::SuperConstruct {
                         pos_args,
@@ -3593,11 +3716,7 @@ impl<'a> Compiler<'a> {
                         span: call_span,
                     };
                     for (ast, eid) in children.into_iter().rev() {
-                        stack.push(CompileWork::Expr {
-                            ast,
-                            target_id: eid,
-                            top_depth: 0,
-                        });
+                        Self::push_expr_with_span(ast, eid, &fused_arr_span, stack);
                     }
                     return;
                 }
@@ -3683,6 +3802,7 @@ impl<'a> Compiler<'a> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn emit_local_escape(
         &mut self,
         target_id: ExprId,
@@ -3690,16 +3810,17 @@ impl<'a> Compiler<'a> {
         arg: Option<&'a CoreExpr>,
         optional: bool,
         call_span: Span,
+        arg_wrap_span: &Span,
         stack: &mut Vec<CompileWork<'a>>,
     ) {
         let (expr_opt, expr_span) = if let Some(e) = arg {
-            let eid = self.reserve_expr();
-            stack.push(CompileWork::Expr {
-                ast: e,
-                target_id: eid,
-                top_depth: 0,
-            });
-            (Some(eid), Some(self.resolve_exec_span(e)))
+            let inner_id = self.reserve_expr();
+            let eid = self.wrap_expr_span(inner_id, arg_wrap_span);
+            Self::push_expr_with_span(e, inner_id, arg_wrap_span, stack);
+            (
+                Some(eid),
+                Some(self.resolve_exec_span_with_fallback(e, arg_wrap_span)),
+            )
         } else {
             (None, None)
         };
@@ -3741,31 +3862,27 @@ impl<'a> Compiler<'a> {
 
         // Case A: static `CoreExpr::Message`.
         if let CoreExpr::Message(msg) = &*call.message {
+            let msg_span = self.resolve_span(msg.span.as_ref());
+
             // A1: Intrinsics binary operator or built-in class getter fast path.
             if matches!(&*call.target, CoreExpr::Intrinsics) && msg.keywords.is_empty() {
                 if msg.args.len() == 2
                     && let Some(op) = infix_op_from_name(&msg.name)
                 {
-                    let lid = self.reserve_expr();
-                    let rid = self.reserve_expr();
+                    let l_inner = self.reserve_expr();
+                    let r_inner = self.reserve_expr();
+                    let lid = self.wrap_expr_span(l_inner, &msg_span);
+                    let rid = self.wrap_expr_span(r_inner, &msg_span);
                     self.exprs[target_id.0 as usize] = CompiledExpr::Binary {
                         op,
                         left: lid,
-                        left_span: self.resolve_exec_span(&msg.args[0]),
+                        left_span: self.resolve_exec_span_with_fallback(&msg.args[0], &msg_span),
                         right: rid,
-                        right_span: self.resolve_exec_span(&msg.args[1]),
+                        right_span: self.resolve_exec_span_with_fallback(&msg.args[1], &msg_span),
                         span: call_span,
                     };
-                    stack.push(CompileWork::Expr {
-                        ast: &msg.args[1],
-                        target_id: rid,
-                        top_depth: 0,
-                    });
-                    stack.push(CompileWork::Expr {
-                        ast: &msg.args[0],
-                        target_id: lid,
-                        top_depth: 0,
-                    });
+                    Self::push_expr_with_span(&msg.args[1], r_inner, &msg_span, stack);
+                    Self::push_expr_with_span(&msg.args[0], l_inner, &msg_span, stack);
                     return;
                 }
                 if msg.args.is_empty() {
@@ -3825,7 +3942,7 @@ impl<'a> Compiler<'a> {
                     };
                     return;
                 }
-                let (pos_args, kw_args) = self.compile_static_message_args(msg, stack);
+                let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::SuperMethodCall {
                     this_loc,
                     class_loc,
@@ -3854,6 +3971,7 @@ impl<'a> Compiler<'a> {
                     msg.args.first(),
                     msg.args.is_empty(),
                     call_span,
+                    &msg_span,
                     stack,
                 );
                 return;
@@ -3900,7 +4018,7 @@ impl<'a> Compiler<'a> {
             // A8: Chain of 2+ `.overlay(...)` / `.without(...)` calls rooted at
             // a `Record` literal (e.g. record literals with `delete` entries).
             if msg.keywords.is_empty() && matches!(msg.name.as_str(), Some("overlay" | "without")) {
-                let mut raw_steps: Vec<(bool, &'a [CoreExpr], Span, Span)> = Vec::new();
+                let mut raw_steps: Vec<(bool, &'a [CoreExpr], Span, Span, Span)> = Vec::new();
                 let mut chain_around = self.cur_span().clone();
                 let mut chain_outer = call_span.clone();
                 raw_steps.push((
@@ -3908,6 +4026,7 @@ impl<'a> Compiler<'a> {
                     &msg.args,
                     call_span.clone(),
                     chain_around.clone(),
+                    msg_span.clone(),
                 ));
                 let mut cur: &'a CoreExpr = &call.target;
                 while let CoreExpr::Call(inner) = cur
@@ -3925,11 +4044,13 @@ impl<'a> Compiler<'a> {
                     } else {
                         chain_outer.clone()
                     };
+                    let imsg_span = resolve_span_against(imsg.span.as_ref(), &chain_around);
                     raw_steps.push((
                         imsg.name.as_str() == Some("overlay"),
                         &imsg.args,
                         step_span,
                         chain_around.clone(),
+                        imsg_span,
                     ));
                     cur = &inner.target;
                 }
@@ -3941,27 +4062,24 @@ impl<'a> Compiler<'a> {
                     let base = self.intern_const(RuntimeValue::Data(lit.value.clone()));
                     let mut steps = Vec::with_capacity(raw_steps.len());
                     let mut child_exprs: Vec<(&'a CoreExpr, ExprId, Span)> = Vec::new();
-                    for (is_overlay, arg_asts, step_span, arg_around) in raw_steps {
+                    for (is_overlay, arg_asts, step_span, arg_around, step_msg_span) in raw_steps {
+                        let effective_around = if span_non_empty(&step_msg_span) {
+                            step_msg_span.clone()
+                        } else {
+                            arg_around
+                        };
                         let mut pos_args = Vec::with_capacity(arg_asts.len());
                         for arg in arg_asts {
-                            let eid = self.reserve_expr();
-                            let arg_span = match arg {
-                                CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => {
-                                    let b_loc = locating_span_against(b.span.as_ref(), &arg_around);
-                                    let res = resolve_span_against(
-                                        stated_result_of(b).and_then(CoreExpr::span),
-                                        &b_loc,
-                                    );
-                                    if span_non_empty(&res) {
-                                        res
-                                    } else {
-                                        resolve_span_against(b.span.as_ref(), &arg_around)
-                                    }
-                                }
-                                _ => resolve_span_against(arg.span(), &arg_around),
+                            let inner_id = self.reserve_expr();
+                            let eid = self.wrap_expr_span(inner_id, &step_msg_span);
+                            let resolved_arg = resolve_exec_span_against(arg, &effective_around);
+                            let arg_span = if span_non_empty(&resolved_arg) {
+                                resolved_arg
+                            } else {
+                                step_msg_span.clone()
                             };
                             pos_args.push((eid, arg_span));
-                            child_exprs.push((arg, eid, arg_around.clone()));
+                            child_exprs.push((arg, inner_id, step_msg_span.clone()));
                         }
                         if is_overlay {
                             steps.push(RecordChainStep::Overlay {
@@ -3976,12 +4094,8 @@ impl<'a> Compiler<'a> {
                         }
                     }
                     self.exprs[target_id.0 as usize] = CompiledExpr::RecordChain { base, steps };
-                    for (ast, eid, _around) in child_exprs.into_iter().rev() {
-                        stack.push(CompileWork::Expr {
-                            ast,
-                            target_id: eid,
-                            top_depth: 0,
-                        });
+                    for (ast, eid, wrap_sp) in child_exprs.into_iter().rev() {
+                        Self::push_expr_with_span(ast, eid, &wrap_sp, stack);
                     }
                     return;
                 }
@@ -3991,18 +4105,15 @@ impl<'a> Compiler<'a> {
             if msg.name.as_str() == Some("op []") && msg.args.len() == 1 && msg.keywords.is_empty()
             {
                 let tid = self.reserve_expr();
-                let kid = self.reserve_expr();
+                let k_inner = self.reserve_expr();
+                let kid = self.wrap_expr_span(k_inner, &msg_span);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Index {
                     target: tid,
                     key: kid,
-                    key_span: self.resolve_exec_span(&msg.args[0]),
+                    key_span: self.resolve_exec_span_with_fallback(&msg.args[0], &msg_span),
                     span: call_span,
                 };
-                stack.push(CompileWork::Expr {
-                    ast: &msg.args[0],
-                    target_id: kid,
-                    top_depth: 0,
-                });
+                Self::push_expr_with_span(&msg.args[0], k_inner, &msg_span, stack);
                 stack.push(CompileWork::Expr {
                     ast: &call.target,
                     target_id: tid,
@@ -4014,7 +4125,7 @@ impl<'a> Compiler<'a> {
             // A8: Direct call fast path (`op ()`).
             if msg.name.as_str() == Some("op ()") {
                 let tid = self.reserve_expr();
-                let (pos_args, kw_args) = self.compile_static_message_args(msg, stack);
+                let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Call {
                     target: tid,
                     pos_args,
@@ -4034,7 +4145,7 @@ impl<'a> Compiler<'a> {
             if msg.name.as_str() == Some("break") {
                 self.break_targets.insert(tid);
             }
-            let (pos_args, kw_args) = self.compile_static_message_args(msg, stack);
+            let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
             self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
                 target: tid,
                 name: msg.name.clone(),
@@ -4052,18 +4163,25 @@ impl<'a> Compiler<'a> {
         }
 
         // Case B: `intrinsics.message(#<name>, <args>[, <keywords>])`.
-        if let Some((method_name, args_expr, kw_expr)) = match_message_parts(&call.message) {
+        if let Some((method_name, args_expr, kw_expr, msg_call_sp, inner_msg_sp)) =
+            match_message_parts(&call.message)
+        {
+            let fused_msg_span = self.resolve_fused_spans(&[msg_call_sp, inner_msg_sp]);
+
             // B1: Optional same-frame escape (`return ?x`, `break ?x`).
             if kw_expr.is_none()
-                && let Some(opt_expr) = match_opt_array_operand(args_expr)
+                && let Some((opt_expr, opt_blk_sp, opt_var_sp)) = match_opt_array_operand(args_expr)
                 && let Some(escape_kind) = self.try_local_escape(&call.target, method_name)
             {
+                let opt_wrap_span =
+                    self.resolve_fused_spans(&[msg_call_sp, inner_msg_sp, opt_blk_sp, opt_var_sp]);
                 self.emit_local_escape(
                     target_id,
                     escape_kind,
                     Some(opt_expr),
                     true,
                     call_span,
+                    &opt_wrap_span,
                     stack,
                 );
                 return;
@@ -4085,31 +4203,32 @@ impl<'a> Compiler<'a> {
                 CallTargetSpec::Expr(tid)
             };
 
-            let args_id = self.reserve_expr();
-            let kw_spec = kw_expr.map(|kw| {
-                let kid = self.reserve_expr();
-                (kid, self.resolve_exec_span(kw))
+            let args_inner = self.reserve_expr();
+            let args_id = self.wrap_expr_span(args_inner, &fused_msg_span);
+            let kw_inner_and_spec = kw_expr.map(|kw| {
+                let k_inner = self.reserve_expr();
+                let kid = self.wrap_expr_span(k_inner, &fused_msg_span);
+                (
+                    k_inner,
+                    (
+                        kid,
+                        self.resolve_exec_span_with_fallback(kw, &fused_msg_span),
+                    ),
+                )
             });
+            let kw_spec = kw_inner_and_spec.as_ref().map(|(_, spec)| spec.clone());
             self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts {
                 target: target_spec,
                 name: method_name.clone(),
                 args: args_id,
-                args_span: self.resolve_exec_span(args_expr),
-                keywords: kw_spec.clone(),
+                args_span: self.resolve_exec_span_with_fallback(args_expr, &fused_msg_span),
+                keywords: kw_spec,
                 span: call_span,
             };
-            if let (Some(kw_ast), Some((kid, _))) = (kw_expr, kw_spec) {
-                stack.push(CompileWork::Expr {
-                    ast: kw_ast,
-                    target_id: kid,
-                    top_depth: 0,
-                });
+            if let (Some(kw_ast), Some((k_inner, _))) = (kw_expr, kw_inner_and_spec) {
+                Self::push_expr_with_span(kw_ast, k_inner, &fused_msg_span, stack);
             }
-            stack.push(CompileWork::Expr {
-                ast: args_expr,
-                target_id: args_id,
-                top_depth: 0,
-            });
+            Self::push_expr_with_span(args_expr, args_inner, &fused_msg_span, stack);
             if let CallTargetSpec::Expr(tid) = target_spec {
                 stack.push(CompileWork::Expr {
                     ast: &call.target,
@@ -4295,7 +4414,7 @@ impl<'a> Compiler<'a> {
                 }
             }
             for smg in static_member_guards {
-                let cg = self.resolve_guard(smg.guard);
+                let cg = self.resolve_guard_with_wrapper(smg.guard, smg.wrapper_span);
                 let sid = self.reserve_stmt();
                 self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
                     guard: cg,
@@ -4550,7 +4669,7 @@ impl<'a> Compiler<'a> {
         // 4. Static-member-scoped method/helper guards (at the end of the
         //    static declaration phase, just before any `static { ... }` block).
         for smg in static_member_guards {
-            let cg = self.resolve_guard(smg.guard);
+            let cg = self.resolve_guard_with_wrapper(smg.guard, smg.wrapper_span);
             let sid = self.reserve_stmt();
             self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
                 guard: cg,

@@ -6357,3 +6357,77 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
         "program@52+7: Index must be an `Int`; got a value of class `Symbol`."
     );
 }
+
+#[test]
+fn fused_wrapper_spans_preserved_on_spanless_asts() {
+    let run_err = |src: &str| {
+        let (mut sess, _) = new_session();
+        sess.eval(src, Some("program"), ParseMode::Eval)
+            .unwrap_err()
+            .to_string()
+    };
+
+    let idx_err = "p@7+20: Index must be an `Int`; got a value of class `Symbol`.";
+    let cases = [
+        // 1. Message of a call.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: 1 }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @foo, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } }"#,
+            idx_err,
+        ),
+        // 2. Keyword of a message of a call.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: 1 }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @foo, args: [], keywords: [@k, #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } }"#,
+            idx_err,
+        ),
+        // 3. Made message with listed array args.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: 1 }, message: #core.flan.ast.Call@1 { span: { start: 7, length: 20 }, target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @message, args: [#core.flan.ast.Literal@1 { value: @foo }, #core.flan.ast.Call@1 { target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @array, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }] } } } }"#,
+            idx_err,
+        ),
+        // 4. Made message with dynamic args expression.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: 1 }, message: #core.flan.ast.Call@1 { span: { start: 7, length: 20 }, target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @message, args: [#core.flan.ast.Literal@1 { value: @foo }, #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } } }"#,
+            idx_err,
+        ),
+        // 5. Made message with wrong-class args.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: 1 }, message: #core.flan.ast.Call@1 { span: { start: 7, length: 20 }, target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @message, args: [#core.flan.ast.Literal@1 { value: @foo }, #core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Literal@1 { value: 1 }, else: #core.flan.ast.Literal@1 { value: 1 } }] } } } }"#,
+            "p@7+20: Arguments must be an `Array`; got a value of class `Int`.",
+        ),
+        // 6. Super args list.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Call@1 { span: { start: 7, length: 20 }, target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @array, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } } } }"#,
+            idx_err,
+        ),
+        // 7. Break of a block.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }] } }], result: #core.flan.ast.Literal@1 { value: 1 } } }"#,
+            idx_err,
+        ),
+        // 8. Break in tail position.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [], resultOpt: true, result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } } }"#,
+            idx_err,
+        ),
+        // 9. Optional result guard.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.OptionalGuard@1 { span: { start: 7, length: 20 }, guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Literal@1 { value: "x" } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
+            "p@7+20: The value must be accepted by `Int`; got a value of class `String`.",
+        ),
+        // 10. Argument guard, pending.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [#core.flan.ast.Arg@1 { span: { start: 7, length: 20 }, kind: @required, name: @a, guard: #core.flan.ast.VarRef@1 { name: @D } }], expr: #core.flan.ast.VarRef@1 { name: @a } }, #core.flan.ast.Class@1 { name: @C, unused: true, superclass: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 1 }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }, #core.flan.ast.Class@1 { name: @D, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#,
+            "p@7+20: Cannot use `D` before its definition is evaluated.",
+        ),
+        // 11. Unwrapped `"break return"` Block with no span must not leak inner
+        //     Block's span onto a spanless result guard failure.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, name: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { name: @String }, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
+            "p@7+20: The value must be accepted by `String`; got a value of class `Int`.",
+        ),
+    ];
+
+    for (idx, (src, expected)) in cases.iter().enumerate() {
+        assert_eq!(run_err(src), *expected, "case {}", idx + 1);
+    }
+}

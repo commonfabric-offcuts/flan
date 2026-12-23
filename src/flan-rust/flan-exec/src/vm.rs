@@ -613,6 +613,8 @@ enum Cont {
     },
     /// Preserves a `try`'s enclosing span while its catch handler evaluates.
     TrySpan { try_expr_id: ExprId },
+    /// Preserves a fused AST wrapper's span while its inner expression evaluates.
+    SpanWrap(Span),
     /// Resumes a `try`'s pending normal value or unwind after `finally` ends.
     FinallyResume {
         try_expr_id: ExprId,
@@ -1043,6 +1045,7 @@ impl Cont {
             | Self::TryCatch { .. }
             | Self::TryFinally { .. }
             | Self::TrySpan { .. }
+            | Self::SpanWrap(_)
             | Self::ThrowProblem { .. }
             | Self::LocalBreak { .. }
             | Self::BlockResult { .. }
@@ -2687,6 +2690,11 @@ impl<'a> Vm<'a> {
                 });
                 self.advance_record_chain(st)
             }
+            CompiledExpr::SpanWrap { expr, span } => {
+                let stamped = self.stamp(span);
+                self.cont_stack.push(Cont::SpanWrap(stamped));
+                Ok(VmAction::Eval(*expr))
+            }
         }
     }
 
@@ -3424,7 +3432,9 @@ impl<'a> Vm<'a> {
                 self.cont_stack.push(Cont::Loop { expr_id, body });
                 Ok(VmAction::Eval(body))
             }
-            Cont::TryCatch { .. } | Cont::TrySpan { .. } => Ok(VmAction::Value(val)),
+            Cont::TryCatch { .. } | Cont::TrySpan { .. } | Cont::SpanWrap(_) => {
+                Ok(VmAction::Value(val))
+            }
             Cont::TryFinally {
                 try_expr_id,
                 finally_block,
@@ -6670,7 +6680,8 @@ impl<'a> Vm<'a> {
                     None
                 }
             }
-            Cont::ThrowProblem { span, .. }
+            Cont::SpanWrap(span)
+            | Cont::ThrowProblem { span, .. }
             | Cont::ThrowKeywords { span, .. }
             | Cont::LocalBreak { span, .. }
             | Cont::Return { span, .. }
