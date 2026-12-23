@@ -7,7 +7,9 @@ import {
   FlanSyntaxError
 } from '@this/error';
 import {
-  Arg, Block, FlanAst, FreeVariables, IgnoredResults, Literal, Throw, Try
+  Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode,
+  IgnoredResults, Intrinsics, IsVoid, Literal, Message, OptionalGuard, Program,
+  Throw, Try, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -516,6 +518,86 @@ describe('evaluation', () => {
       .toEqual(['op []', 'f', 'g', null]);
     expect(frames.map((f) => f.getElseNull('span').size))
       .toEqual([1, 0, 0, 0]);
+  });
+
+  describe('an error in a part with no span', () => {
+    const SPAN = { path: 'p', start: 3, length: 10 };
+
+    /**
+     * Gets the span of the error of an expression, with no spans in it but one
+     * which `wrap` puts around it.
+     *
+     * @param {string} text The expression's text.
+     * @param {(node: *) => *} wrap What makes the node with the span, given the
+     *   expression.
+     * @returns {*} The span.
+     */
+    const spanOf = (text, wrap) => {
+      const expr = FlanAst.withoutSpans(FlanParser.parseExpression(text));
+      const vat  = new Vat(StandardImports.of({}));
+      const node = wrap(expr);
+      const made = (node.kind === 'program')
+        ? vat.prepareProgram(node)
+        : vat.prepareExpression(node);
+
+      return thrown(() => made.evaluateElseNull(envOf(vat))).span;
+    };
+
+    test('is located at the program', () => {
+      expect(spanOf('[1][@x]', (e) => Program.of([], e, SPAN))).toEqual(SPAN);
+      expect(spanOf('(fn () => [1][@x])()', (e) => Program.of([], e, SPAN)))
+        .toEqual(SPAN);
+    });
+
+    test('is located at the function it arises in', () => {
+      expect(spanOf('[1][@x]', (e) => Call.of(
+        FunctionNode.of(null, [], e, SPAN), 'op ()', []))).toEqual(SPAN);
+    });
+
+    // Each of these is a part which the translation fuses with the one around
+    // it, so that nothing is made for it to locate an error.
+    test.each([
+      ['the message of a call', (e) => Call.ofMessage(ONE,
+        Message.of('m', [e], SPAN), null)],
+      ['a keyword argument\'s message', (e) => Call.ofMessage(ONE,
+        Message.of('m', [], SPAN, ['k', e]), null)],
+      ['the call which makes a message', (e) => Call.ofMessage(ONE,
+        Call.of(Intrinsics.of(), 'message',
+          [Literal.of(new FabricSymbol('m')), e], SPAN), null)],
+      ['the message of a breaker\'s call', (e) => Block.of([], Call.ofMessage(
+        VarRef.of('b'), Message.of('break', [e], SPAN), null), null, 'b')],
+      ['an `OptionalGuard`', () => Call.of(FunctionNode.of(null, [], ONE, null,
+        null, true, false, OptionalGuard.of(VarRef.of('guard'), SPAN)),
+      'op ()', [])]
+    ])('is located at %s', (label_unused, wrap) => {
+      const vat = new Vat(StandardImports.of({}));
+      const env = envOf(vat).with('guard', FabricError.CLASS);
+      const e   = FlanAst.withoutSpans(FlanParser.parseExpression('[1][@x]'));
+
+      expect(thrown(() => vat.prepareExpression(wrap(e))
+        .evaluateElseNull(env)).span).toEqual(SPAN);
+    });
+
+    test('is located at the `try` which catches it, in the stack', () => {
+      const expr  = FlanAst.withoutSpans(FlanParser.parseExpression('[1][@x]'));
+      const node  = Try.of(expr, Arg.of('e', 'required'),
+        Call.of(VarRef.of('e'), 'get stack', []), null, SPAN);
+      const vat   = new Vat(StandardImports.of({}));
+      const stack = /** @type {*} */ (
+        vat.prepareExpression(node).evaluateElseNull(envOf(vat)));
+
+      expect(FabricError.spanOfValue(
+        stack.getElseNull(1).getElseNull('span'))).toEqual(SPAN);
+    });
+
+    test.each([
+      ['a `Message`', (e) => Message.of('m', [e], SPAN)],
+      ['an `IsVoid`', (e) => IsVoid.of(e, SPAN)],
+      ['a `VoidWrangler`', (e) => VoidWrangler.of([e, e], SPAN)],
+      ['a `Try` with no handler', (e) => Try.of(e, null, null, ONE, SPAN)]
+    ])('is located at %s around it', (label_unused, wrap) => {
+      expect(spanOf('[1][@x]', wrap)).toEqual(SPAN);
+    });
   });
 
   test('an uncaught `Error` reaches the host as its carrier', () => {

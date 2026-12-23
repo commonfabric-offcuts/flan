@@ -113,7 +113,7 @@ export class Fvj1Writer {
       }
 
       case 'string': {
-        out.emit(SpanKind.STRING, JsonText.stringText(value.value));
+        out.emit(SpanKind.STRING, JsonText.stringText(value.text));
         return;
       }
 

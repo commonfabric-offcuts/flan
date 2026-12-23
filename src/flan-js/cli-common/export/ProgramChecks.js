@@ -1,5 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
-import { FreeVariables, VarRef } from '@this/flan-ast';
+import { FlanAst, FreeVariables, VarRef } from '@this/flan-ast';
 
 /**
  * What the command-line tools check of a program before running it: that
@@ -25,8 +25,9 @@ export class ProgramChecks {
    *   none). By default, {@link ProgramChecks.hintOf}.
    * @returns {?{ message: string, span: ?{ path?: string, start?: number,
    *   length?: number } }} The error for the first variable which is not
-   *   bound (its message, and the span of where it is first written, or
-   *   `null` if the parser gave it none), or `null` if every one is bound.
+   *   bound (its message, and the span of where it is first written, or of the
+   *   nearest part around that which has one, or `null` for none), or `null` if
+   *   every one is bound.
    */
   static unboundOf(program, bound, hintOf = ProgramChecks.hintOf) {
     const names = new Set(bound);
@@ -38,7 +39,7 @@ export class ProgramChecks {
         const message = 'Unbound variable: '
           + `\`${VarRef.referenceTextOf(name)}\`${hintOf(name)}.`;
 
-        return { message, span: variable.span };
+        return { message, span: FlanAst.nearestSpanOf(program, variable) };
       }
     }
 

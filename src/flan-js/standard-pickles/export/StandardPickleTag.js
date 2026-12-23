@@ -229,8 +229,8 @@ export class StandardPickleTag {
    *   there is none.
    */
   static #unavailableProblemOf(tag, values) {
-    const reason  = /** @type {*} */ (values[0]).value;
-    const kind    = /** @type {*} */ (values[1])?.value;
+    const reason  = /** @type {*} */ (values[0]).text;
+    const kind    = /** @type {*} */ (values[1])?.text;
     const message = values[2];
 
     if (!StandardPickleTag.#REASONS.has(reason)) {

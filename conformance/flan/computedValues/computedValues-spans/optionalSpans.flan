@@ -1,0 +1,26 @@
+import { flanCode } from core:dataFormats
+
+fn withArgs(call) {
+  const messageCall = call.payload[@message]
+  const messageArgs = messageCall.payload[@message].payload[@args]
+
+  => messageArgs
+}
+
+fn optionalBlockSpan(withCall) {
+  const concatCall = withArgs(withCall)[1]
+  const optionalBlock = concatCall.payload[@message].payload[@args][1]
+
+  => optionalBlock.payload[@span]
+}
+
+const recordAst = flanCode.parse("{ : /* c */ ?a }", form: @expression)
+const recordCall = recordAst.payload[@body]
+const recordSpan = optionalBlockSpan(recordCall)
+
+const callAst = flanCode.parse("f(: /* c */ ?a)", form: @expression)
+const callExpr = callAst.payload[@body]
+const keywordsCall = withArgs(callExpr)[2]
+const keywordSpan = optionalBlockSpan(keywordsCall)
+
+stdout.printStr(`${recordSpan}\n${keywordSpan}\n`)

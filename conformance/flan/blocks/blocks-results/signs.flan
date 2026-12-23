@@ -1,9 +1,11 @@
 const a = 1
 
-{
+const first = {
   a
   -2 as Float
   => a - 2
 }
-{ a
+const second = { a
   +2 as Float; => a +2 }
+
+stdout.printStr(`${first}\n${second}\n`)

@@ -252,7 +252,7 @@ export class Fid1Encoder {
       }
 
       case 'string': {
-        this.#feedString(value.value);
+        this.#feedString(value.text);
         break;
       }
 

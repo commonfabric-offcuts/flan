@@ -817,6 +817,36 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
     }
   });
 
+  test.each([
+    ['an initializer', 'class C { unused const x = [][@x] }'],
+    ['an assignment', 'class C { unused const x; constructor() { x = [][@x] } }']
+  ])('%s with no span is located at the innermost block with one', (label_unused, text) => {
+    const outer = { path: 'p', start: 1, length: 80 };
+    const inner = { path: 'p', start: 7, length: 20 };
+    const isSet = (/** @type {*} */ n) =>
+      (n.kind === 'block') && n.statements.some((s) => (s.kind === 'varSet'));
+    const block = FlanAst.withoutSpans(
+      FlanParser.parseBlock(`${text}\n=> new C()`));
+    const node  = FlanAst.withSpan(
+      FlanAst.rewritten(block, (n, walk) => (isSet(n)
+        ? FlanAst.withSpan(Block.of(
+          /** @type {*} */ (n).statements.map((s) => walk(s)),
+          /** @type {*} */ (n).result, null, null, [], [],
+          /** @type {*} */ (n).resultOpt), inner)
+        : null)), outer);
+    const env   = new Vat(ImportSources.CORE).globalEnvironment
+      .with('Object', FabricClass.OBJECT);
+
+    try {
+      coreVat.prepareExpression(node).evaluateElseNull(env);
+      throw new Error('Did not throw.');
+    } catch (e) {
+      expect(/** @type {*} */ (e).catalogMessage)
+        .toMatch(/^Index must be an `Int`/);
+      expect(/** @type {*} */ (e).span).toEqual(inner);
+    }
+  });
+
   test('a class with no `extends` has `Object` as its superclass', () => {
     expect(runJs(`class A { public m() => [super.iota.name == "A",
   super.class == A] }

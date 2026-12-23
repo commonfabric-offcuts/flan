@@ -59,7 +59,7 @@ export class FabricErrors {
       ? (span.reportSpan ?? {})
       : FabricErrors.#spanOf(name, span);
     const result  = SpanText.locationOf(
-      (text === undefined) ? null : text.value, null, theSpan);
+      (text === undefined) ? null : text.text, null, theSpan);
 
     return (result === null) ? null : FabricString.from(result);
   }
@@ -100,7 +100,7 @@ export class FabricErrors {
           '`path` must be a `string`.');
       }
 
-      theSpan.path = path.value;
+      theSpan.path = path.text;
     }
 
     return theSpan;

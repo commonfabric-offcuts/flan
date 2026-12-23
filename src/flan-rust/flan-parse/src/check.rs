@@ -2034,10 +2034,32 @@ enum UnboundWork<'a> {
     BlockStmt(&'a CoreBlockStmt),
     FnDef(&'a CoreFunction, bool, bool), // (fn_def, guards_in_parent, binds_own_name)
     ClassDef(&'a CoreClass),
-    GuardRef(&'a CoreVarRef, bool),
+    GuardRef(&'a CoreVarRef, bool, Option<&'a Span>),
     Declare { name: Wtf8String, is_mutable: bool },
     PushScope,
     PopScope,
+    PopSpan,
+}
+
+fn non_empty_span_ref(sp: Option<&Span>) -> Option<&Span> {
+    sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())
+}
+
+fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
+    let Some(sp) = non_empty_span_ref(own) else {
+        return around.cloned();
+    };
+    if sp.path.is_none()
+        && let Some(path) = around.and_then(|a| a.path.as_ref())
+    {
+        Some(Span {
+            path: Some(path.clone()),
+            start: sp.start,
+            length: sp.length,
+        })
+    } else {
+        Some(sp.clone())
+    }
 }
 
 /// Checks a [`CoreProgram`] for unbound variable references and mutable
@@ -2069,24 +2091,34 @@ pub fn check_core_unbound(
         }
     }
 
+    let mut span_stack: Vec<Option<Span>> = vec![locating_span(program.span.as_ref(), None)];
     let mut stack: Vec<UnboundWork<'_>> = match program.body.as_ref() {
         CoreExpr::Function(f) => vec![UnboundWork::FnDef(f, false, false)],
         other => vec![UnboundWork::Expr(other)],
     };
 
-    let unbound_err = |name: &Wtf8String, span: Option<&Span>| -> ParseError {
+    let push_span = |own: Option<&Span>,
+                     span_stack: &mut Vec<Option<Span>>,
+                     stack: &mut Vec<UnboundWork<'_>>| {
+        if non_empty_span_ref(own).is_some() {
+            let next = locating_span(own, span_stack.last().and_then(Option::as_ref));
+            span_stack.push(next);
+            stack.push(UnboundWork::PopSpan);
+        }
+    };
+
+    let unbound_err = |name: &Wtf8String, span: Option<Span>| -> ParseError {
         if let Some(s) = name.as_str()
             && UNSUPPORTED_GRANTS.contains(&s)
         {
             return ParseError::Unsupported(format!("Grant `{s}` is not supported yet."));
         }
-        let sp = span.cloned();
         let mut err = RuntimeError::try_new(Problem::UnboundVariable {
             reference: Wtf8String::from(reference_text_of(name)),
-            span: sp.clone(),
+            span: span.clone(),
         })
         .expect("unbound variable fields fit within data-model bounds");
-        if let Some(s) = sp {
+        if let Some(s) = span {
             err = err.with_span(s);
         }
         ParseError::Runtime(err)
@@ -2098,13 +2130,22 @@ pub fn check_core_unbound(
         match item {
             UnboundWork::PushScope => scopes.push_scope(),
             UnboundWork::PopScope => scopes.pop_scope(),
+            UnboundWork::PopSpan => {
+                span_stack.pop();
+            }
             UnboundWork::Declare { name, is_mutable } => scopes.insert(name, is_mutable),
-            UnboundWork::GuardRef(g, skip_innermost) => {
+            UnboundWork::GuardRef(g, skip_innermost, wrapper_span) => {
+                let cur = span_stack.last().and_then(Option::as_ref);
+                let around = if non_empty_span_ref(wrapper_span).is_some() {
+                    locating_span(wrapper_span, cur)
+                } else {
+                    cur.cloned()
+                };
+                let sp = locating_span(g.span.as_ref(), around.as_ref());
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
-                    None => return Err(unbound_err(&g.name, g.span.as_ref())),
+                    None => return Err(unbound_err(&g.name, sp)),
                     Some(true) => {
                         if first_mutable_guard.is_none() {
-                            let sp = g.span.clone();
                             let mut err = RuntimeError::try_new(Problem::MutableGuard {
                                 reference: Wtf8String::from(reference_text_of(&g.name)),
                                 span: sp.clone(),
@@ -2124,6 +2165,7 @@ pub fn check_core_unbound(
                 CoreBlockDef::Class(c) => stack.push(UnboundWork::ClassDef(c)),
             },
             UnboundWork::ClassDef(cls) => {
+                push_span(cls.span.as_ref(), &mut span_stack, &mut stack);
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::PopScope);
                 for f in cls.static_funcs.iter().rev() {
@@ -2142,12 +2184,12 @@ pub fn check_core_unbound(
                 stack.push(UnboundWork::FnDef(&cls.instance_constructor, true, false));
                 for v in cls.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(UnboundWork::GuardRef(g, false));
+                        stack.push(UnboundWork::GuardRef(g, false, v.span.as_ref()));
                     }
                 }
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(UnboundWork::GuardRef(g, false));
+                        stack.push(UnboundWork::GuardRef(g, false, v.span.as_ref()));
                     }
                 }
                 for f in &cls.static_funcs {
@@ -2195,6 +2237,7 @@ pub fn check_core_unbound(
                 stack.push(UnboundWork::Expr(&cls.superclass));
             }
             UnboundWork::FnDef(fn_def, guards_in_parent, binds_own_name) => {
+                push_span(fn_def.span.as_ref(), &mut span_stack, &mut stack);
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::Expr(&fn_def.expr));
                 for a in &fn_def.args {
@@ -2217,31 +2260,39 @@ pub fn check_core_unbound(
                 }
                 stack.push(UnboundWork::PushScope);
                 if let Some(g) = fn_def.result_guard_ref() {
-                    stack.push(UnboundWork::GuardRef(g, guards_in_parent));
+                    let wrapper_span = fn_def.result_guard.as_ref().and_then(|rg| match rg {
+                        flan_ast::core_ast::CoreResultGuard::OptionalGuard(og) => og.span.as_ref(),
+                        _ => None,
+                    });
+                    stack.push(UnboundWork::GuardRef(g, guards_in_parent, wrapper_span));
                 }
                 for a in fn_def.args.iter().rev() {
                     if let Some(ref g) = a.guard {
-                        stack.push(UnboundWork::GuardRef(g, guards_in_parent));
+                        stack.push(UnboundWork::GuardRef(g, guards_in_parent, a.span.as_ref()));
                     }
                 }
             }
             UnboundWork::VarDef(v) => {
+                push_span(v.span.as_ref(), &mut span_stack, &mut stack);
                 stack.push(UnboundWork::Declare {
                     name: v.name.clone(),
                     is_mutable: v.mutable,
                 });
                 stack.push(UnboundWork::Expr(&v.expr));
                 if let Some(ref g) = v.guard {
-                    stack.push(UnboundWork::GuardRef(g, false));
+                    stack.push(UnboundWork::GuardRef(g, false, None));
                 }
             }
             UnboundWork::VarSetName(vs) => {
                 if scopes.get(&vs.name).is_none() {
-                    return Err(unbound_err(&vs.name, vs.span.as_ref()));
+                    let sp =
+                        locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
+                    return Err(unbound_err(&vs.name, sp));
                 }
             }
             UnboundWork::BlockStmt(stmt) => match stmt {
                 CoreBlockStmt::VarSet(vs) => {
+                    push_span(vs.span.as_ref(), &mut span_stack, &mut stack);
                     stack.push(UnboundWork::VarSetName(vs));
                     stack.push(UnboundWork::Expr(&vs.expr));
                 }
@@ -2251,10 +2302,15 @@ pub fn check_core_unbound(
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => {
                     if scopes.get(&v.name).is_none() {
-                        return Err(unbound_err(&v.name, v.span.as_ref()));
+                        let sp = locating_span(
+                            v.span.as_ref(),
+                            span_stack.last().and_then(Option::as_ref),
+                        );
+                        return Err(unbound_err(&v.name, sp));
                     }
                 }
                 CoreExpr::Block(b) => {
+                    push_span(b.span.as_ref(), &mut span_stack, &mut stack);
                     stack.push(UnboundWork::PopScope);
                     if let Some(ref res) = b.result {
                         stack.push(UnboundWork::Expr(res));
@@ -2285,6 +2341,7 @@ pub fn check_core_unbound(
                     stack.push(UnboundWork::PushScope);
                 }
                 CoreExpr::Try(t) => {
+                    push_span(t.span.as_ref(), &mut span_stack, &mut stack);
                     if let Some(ref fin) = t.finally_expr {
                         stack.push(UnboundWork::Expr(fin));
                     }
@@ -2305,7 +2362,10 @@ pub fn check_core_unbound(
                 }
                 CoreExpr::Function(f) => stack.push(UnboundWork::FnDef(f, false, true)),
                 CoreExpr::Class(c) => stack.push(UnboundWork::ClassDef(c)),
-                other => push_core_expr_children(other, &mut stack, UnboundWork::Expr),
+                other => {
+                    push_span(other.span(), &mut span_stack, &mut stack);
+                    push_core_expr_children(other, &mut stack, UnboundWork::Expr);
+                }
             },
         }
     }
@@ -3414,6 +3474,41 @@ export class Box {
         assert_eq!(
             err.to_string(),
             "t:1:12: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member."
+        );
+    }
+
+    #[test]
+    fn check_core_unbound_inherits_enclosing_spans_and_paths() {
+        use crate::ast_from_value::program_from_value;
+        use flan_fval1::parse_value;
+
+        let empty = HashMap::new();
+
+        // Spanless VarRef inside spanned IsVoid inherits IsVoid's span and
+        // Program's path.
+        let val = parse_value(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.IsVoid@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.VarRef@1 { name: @x } } }"#,
+            None,
+        )
+        .unwrap();
+        let prog = program_from_value(&val).unwrap();
+        let err = super::check_core_unbound(&prog, &empty, &empty, &empty).unwrap_err();
+        assert_eq!(
+            err.format_with_source(None, Some("program")),
+            "nowhere@7+20: Unbound variable: `x`."
+        );
+
+        // Spanless MutableGuard inherits enclosing Arg / Function / Program span.
+        let val = parse_value(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @g, mutable: true, expr: #core.flan.ast.Literal@1 { value: 1 } }], funcs: [#core.flan.ast.Function@1 { span: { start: 12, length: 18 }, name: @f, args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VarRef@1 { name: @g } }], expr: #core.flan.ast.VarRef@1 { name: @x } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @f } } }"#,
+            None,
+        )
+        .unwrap();
+        let prog = program_from_value(&val).unwrap();
+        let err = super::check_core_unbound(&prog, &empty, &empty, &empty).unwrap_err();
+        assert_eq!(
+            err.format_with_source(None, Some("program")),
+            "nowhere@12+18: Cannot use `g` as a guard: it is a `let` variable."
         );
     }
 }

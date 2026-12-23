@@ -393,9 +393,9 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
                 span: None,
             },
         );
-        main_init_of(block, &mut used)?
+        main_init_of(block, span.clone(), &mut used)?
     } else {
-        anon_fn(Vec::new(), *body)
+        anon_fn_with_span(Vec::new(), *body, span.clone())
     };
 
     Ok(VatProgram {
@@ -412,6 +412,10 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
 }
 
 fn anon_fn(args: Vec<CoreArg>, expr: CoreExpr) -> CoreFunction {
+    anon_fn_with_span(args, expr, None)
+}
+
+fn anon_fn_with_span(args: Vec<CoreArg>, expr: CoreExpr, span: Option<Span>) -> CoreFunction {
     CoreFunction {
         name: None,
         args,
@@ -421,7 +425,7 @@ fn anon_fn(args: Vec<CoreArg>, expr: CoreExpr) -> CoreFunction {
         result_doc: None,
         result_opt: true,
         unused: false,
-        span: None,
+        span,
     }
 }
 
@@ -437,7 +441,11 @@ fn simple_arg(name: Wtf8String, kind: CoreArgKind, key: Option<&str>) -> CoreArg
     }
 }
 
-fn main_init_of(body: CoreBlock, used: &mut HashSet<Wtf8String>) -> Result<CoreFunction, AstError> {
+fn main_init_of(
+    body: CoreBlock,
+    span: Option<Span>,
+    used: &mut HashSet<Wtf8String>,
+) -> Result<CoreFunction, AstError> {
     let chain = top_level_block_chain(&body);
     let innermost = *chain.last().expect("chain is non-empty");
     if innermost.result.is_some() {
@@ -473,7 +481,11 @@ fn main_init_of(body: CoreBlock, used: &mut HashSet<Wtf8String>) -> Result<CoreF
         simple_arg(args_name, CoreArgKind::Rest, None),
         simple_arg(keywords_name, CoreArgKind::KeywordRest, None),
     ];
-    Ok(anon_fn(arg_decls, CoreExpr::Block(Box::new(wrapped))))
+    Ok(anon_fn_with_span(
+        arg_decls,
+        CoreExpr::Block(Box::new(wrapped)),
+        span,
+    ))
 }
 
 fn top_level_init_of(top_level: CoreFunction, used: &mut HashSet<Wtf8String>) -> CoreFunction {
@@ -1501,5 +1513,19 @@ mod tests {
         handle
             .join()
             .expect("50k-term vat_program_of + drop succeeded on 1 MiB stack");
+    }
+
+    #[test]
+    fn gives_program_span_to_init_function_which_runs_its_code() {
+        for text in ["=> 1", "fn main() => 1"] {
+            let program = parse_core(text, ParseMode::Program, None);
+            let prog_span = program.span.clone();
+            assert!(prog_span.is_some());
+            let vp = vat_program_of(program).expect("desugars");
+            assert_eq!(vp.init_fn().span, prog_span);
+        }
+        let top = parse_core("1", ParseMode::TopLevel, None);
+        let top_vp = vat_program_of(top).expect("top-level desugars");
+        assert!(top_vp.init_fn().span.is_none());
     }
 }

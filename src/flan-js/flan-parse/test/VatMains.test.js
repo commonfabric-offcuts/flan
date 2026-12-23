@@ -147,6 +147,15 @@ describe('VatMains.vatProgramOf()', () => {
     expect(topLevel?.face.instanceMethods[0].expr).toBe(call);
   });
 
+  test('gives the program\'s span to an init function which runs its code', () => {
+    for (const text of ['=> 1', 'fn main() => 1']) {
+      const program = FlanParser.parseProgram(text, 'p');
+
+      expect(program.span).not.toBeNull();
+      expect(VatMains.vatProgramOf(program).init.span).toEqual(program.span);
+    }
+  });
+
   test('gives no call for any other program', () => {
     expect(VatMains.vatProgramOf(FlanParser.parseProgram('=> 1')).call)
       .toBeNull();

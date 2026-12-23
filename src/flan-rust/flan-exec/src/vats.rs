@@ -2386,7 +2386,7 @@ const n4 = f(stdout.iota)
     }
 
     #[test]
-    fn non_intrinsics_op_instanceof_from_omits_builtin_frame() {
+    fn forwarder_boundary_errors_use_caller_stack_and_callee_throws_keep_callee_stack() {
         let mut session = crate::Session::with_streams(
             Box::new(Vec::new()),
             false,
@@ -2398,15 +2398,52 @@ const n4 = f(stdout.iota)
         let src = r#"
 import { flanCode } from core:dataFormats
 fn f(x) => x
-const child = vats.make(flanCode.parse("fn f(x) => x; fn main() => f"))
-const fwd = child.init()
-const localStack = try { f."op instanceof from"(1) } catch (e) { => e.stack }
-const fwdStack = try { 1 instanceof fwd } catch (e) { => e.stack }
-const infixStack = try { 1 instanceof f } catch (e) { => e.stack }
+const child = vats.make(flanCode.parse("""
+  fn f(a, b) => a + b
+  fn one(x) => x
+  fn twoInt(unused i, x :: Int) => x
+  class K {
+    public m(x :: Int) => x
+    public boom() { throw #my.e@1 {} }
+  }
+  fn main() {
+    let brk = null
+    block b { brk = breaker b }
+    return [f, new K(), brk, one, twoInt]
+  }
+""", path: "kid"))
+const face = child.init()
+fn caller(thunk) => try { thunk() } catch (e) { => e.stack }
+fn hasStart(frame) => frame[@span][@start]?
+
+const localOp = caller(fn () => f."op instanceof from"(1))
+const localInfix = caller(fn () => 1 instanceof f)
+const fwdMissing = caller(fn () => face[0][0])
+const fwdInfix = caller(fn () => 1 instanceof face[0])
+const fwdDirectOp = caller(fn () => face[0]."op instanceof from"(1))
+const fwdArity = caller(fn () => face[0](1))
+const fwdGuard = caller(fn () => face[1].m("bad"))
+const fwdMapArity = caller(fn () => [1].map(face[3]))
+const fwdMapGuard = caller(fn () => ["bad"].map(face[4]))
+const fwdBreaker = caller(fn () => face[2].break(1))
+const fwdBoom = caller(fn () => face[1].boom())
+
 => [
-  localStack.length > 0 && !((localStack[0][@builtIn]?) ?? false),
-  fwdStack.length == 0,
-  infixStack[0][@builtIn]? == true && infixStack[0][@name] == @"infix instanceof"
+  // Local direct `op instanceof from` has no built-in frame; `instanceof` has `infix instanceof`.
+  localOp.length == 3 && !((localOp[0][@builtIn]?) ?? false),
+  localInfix[0][@builtIn]? == true && localInfix[0][@name] == @"infix instanceof",
+  // Forwarder boundary errors carry the caller's stack with non-empty call span.
+  fwdMissing.length == 3 && !((fwdMissing[0][@builtIn]?) ?? false) && hasStart(fwdMissing[0]) && fwdMissing[1][@name] == @caller,
+  fwdInfix.length == 4 && fwdInfix[0][@builtIn]? == true && fwdInfix[0][@name] == @"infix instanceof" && hasStart(fwdInfix[1]) && fwdInfix[2][@name] == @caller,
+  fwdDirectOp.length == 3 && !((fwdDirectOp[0][@builtIn]?) ?? false) && hasStart(fwdDirectOp[0]) && fwdDirectOp[1][@name] == @caller,
+  fwdArity.length == 3 && !((fwdArity[0][@builtIn]?) ?? false) && hasStart(fwdArity[0]) && fwdArity[1][@name] == @caller,
+  fwdGuard.length == 3 && !((fwdGuard[0][@builtIn]?) ?? false) && hasStart(fwdGuard[0]) && fwdGuard[1][@name] == @caller,
+  fwdMapArity.length == 4 && fwdMapArity[0][@builtIn]? == true && fwdMapArity[0][@name] == @map && hasStart(fwdMapArity[1]) && fwdMapArity[2][@name] == @caller,
+  fwdMapGuard.length == 4 && fwdMapGuard[0][@builtIn]? == true && fwdMapGuard[0][@name] == @map && hasStart(fwdMapGuard[1]) && fwdMapGuard[2][@name] == @caller,
+  // Built-in method on target object behind forwarder: built-in frame then caller's stack with call span.
+  fwdBreaker.length == 4 && fwdBreaker[0][@builtIn]? == true && fwdBreaker[0][@name] == @break && hasStart(fwdBreaker[1]) && fwdBreaker[2][@name] == @caller,
+  // Error raised inside callee Flan code keeps callee's stack with none of the caller's frames.
+  fwdBoom.length == 1 && fwdBoom[0][@name] == @boom && fwdBoom[0][@span][@path] == "kid"
 ]
 "#;
         let val = session
@@ -2416,6 +2453,9 @@ const infixStack = try { 1 instanceof f } catch (e) { => e.stack }
         let rendered = session
             .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
             .expect("stringify");
-        assert_eq!(rendered, "[true,true,true]");
+        assert_eq!(
+            rendered,
+            "[true,true,true,true,true,true,true,true,true,true,true]"
+        );
     }
 }

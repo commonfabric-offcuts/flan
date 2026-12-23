@@ -207,7 +207,7 @@ $ flan --eval 'class P { static fn h() => 1; public m() { class.h(); return 2 } 
 $ flan --eval 'unused class A { unused static const S = new A().f(); static const T = 1; public f() => class.T }'
 --
 stderr:
-program:1:42-52: Cannot use class `A` before its initialization is complete.
+program:1:89-95: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
