@@ -16,6 +16,7 @@ use num_bigint::BigInt;
 use crate::problem_err;
 use crate::runtime_value::{OutputStreamHandle, StreamWriteError, StreamWriter};
 use crate::session::EvalError;
+use crate::vats::VatId;
 
 /// Block size for `RewindableState` history ring (64 KiB).
 const REWIND_BLOCK_SIZE: usize = 65_536;
@@ -397,6 +398,8 @@ impl InputStreamState {
 #[derive(Clone)]
 pub struct InputStreamHandle {
     id: i64,
+    vat_id: VatId,
+    uid: u64,
     name: Wtf8String,
     state: Arc<Mutex<InputStreamState>>,
 }
@@ -418,8 +421,21 @@ impl InputStreamHandle {
         source: Box<dyn ByteSource>,
         is_terminal: bool,
     ) -> Self {
+        Self::new_in_vat(id, VatId::ROOT, name, source, is_terminal)
+    }
+
+    /// Creates an open input stream owned by `vat_id`.
+    pub(crate) fn new_in_vat(
+        id: i64,
+        vat_id: VatId,
+        name: impl Into<Wtf8String>,
+        source: Box<dyn ByteSource>,
+        is_terminal: bool,
+    ) -> Self {
         Self {
             id,
+            vat_id,
+            uid: 0,
             name: name.into(),
             state: Arc::new(Mutex::new(InputStreamState::new(
                 source,
@@ -429,11 +445,19 @@ impl InputStreamHandle {
         }
     }
 
+    /// Returns this stream's unique remade-capability UID (`0` for native
+    /// streams with non-internal iotas).
+    pub const fn uid(&self) -> u64 {
+        self.uid
+    }
+
     /// Creates an initially-closed input stream (used for `stdin` when `flan -`
     /// has already read the program from standard input).
     pub fn new_closed(id: i64, name: impl Into<Wtf8String>, is_terminal: bool) -> Self {
         Self {
             id,
+            vat_id: VatId::ROOT,
+            uid: 0,
             name: name.into(),
             state: Arc::new(Mutex::new(InputStreamState::new(
                 Box::new(EmptyByteSource),
@@ -446,6 +470,11 @@ impl InputStreamHandle {
     /// Returns this stream's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this stream handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Returns this stream's name (`stdin`, a file path, etc.).
@@ -1146,6 +1175,7 @@ impl RewindableState {
 #[derive(Clone)]
 pub struct RewindableInputStreamHandle {
     id: i64,
+    vat_id: VatId,
     name: Wtf8String,
     state: Arc<Mutex<RewindableState>>,
 }
@@ -1165,6 +1195,7 @@ impl RewindableInputStreamHandle {
     pub fn wrap_input(id: i64, stream: &InputStreamHandle) -> Self {
         Self {
             id,
+            vat_id: stream.vat_id(),
             name: stream.name().clone(),
             state: Arc::new(Mutex::new(RewindableState::new(stream.shared_state()))),
         }
@@ -1175,6 +1206,7 @@ impl RewindableInputStreamHandle {
     pub fn wrap_rewindable(id: i64, stream: &Self) -> Self {
         Self {
             id,
+            vat_id: stream.vat_id,
             name: stream.name.clone(),
             state: Arc::clone(&stream.state),
         }
@@ -1183,6 +1215,11 @@ impl RewindableInputStreamHandle {
     /// Returns this stream's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this stream handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Returns this stream's name (inherited from the wrapped stream).
@@ -1284,6 +1321,7 @@ impl RewindableInputStreamHandle {
             .mark(max_bytes, &self.name)?;
         Ok(StreamMarkHandle {
             id: mark_iota_id,
+            vat_id: self.vat_id,
             mark_id,
             stream_name: self.name.clone(),
             state: Arc::clone(&self.state),
@@ -1439,6 +1477,7 @@ impl ByteChunkSource for WholeChunkSource<'_> {
 #[derive(Clone)]
 pub struct StreamMarkHandle {
     id: i64,
+    vat_id: VatId,
     mark_id: u64,
     stream_name: Wtf8String,
     state: Arc<Mutex<RewindableState>>,
@@ -1457,6 +1496,11 @@ impl StreamMarkHandle {
     /// Returns this mark's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this mark handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Returns whether this mark is still live (`isLive` getter).
@@ -1509,6 +1553,8 @@ impl OpenedFile {
 #[derive(Clone)]
 pub struct FileSystemHandle {
     id: i64,
+    vat_id: VatId,
+    uid: u64,
     opener: Arc<dyn FileOpener>,
     opened: Arc<Mutex<Vec<OpenedFile>>>,
 }
@@ -1525,16 +1571,34 @@ impl FileSystemHandle {
     /// Creates a `FileSystem` handle with the given vat `iota` `id` and host
     /// [`FileOpener`].
     pub fn new(id: i64, opener: Arc<dyn FileOpener>) -> Self {
+        Self::new_in_vat(id, VatId::ROOT, opener)
+    }
+
+    /// Creates a `FileSystem` handle owned by `vat_id`.
+    pub(crate) fn new_in_vat(id: i64, vat_id: VatId, opener: Arc<dyn FileOpener>) -> Self {
         Self {
             id,
+            vat_id,
+            uid: 0,
             opener,
             opened: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
+    /// Returns this handle's unique remade-capability UID (`0` for native
+    /// handles with non-internal iotas).
+    pub const fn uid(&self) -> u64 {
+        self.uid
+    }
+
     /// Returns this grant's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this `FileSystem` handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Checks that `path` contains no unpaired surrogates (valid UTF-8),
@@ -1562,7 +1626,8 @@ impl FileSystemHandle {
                 why: e.code.map(Wtf8String::from),
             })
         })?;
-        let handle = InputStreamHandle::new(stream_id, path.clone(), source, false);
+        let handle =
+            InputStreamHandle::new_in_vat(stream_id, self.vat_id, path.clone(), source, false);
         self.opened
             .lock()
             .expect("opened files mutex not poisoned")
@@ -1584,8 +1649,14 @@ impl FileSystemHandle {
                 why: e.code.map(Wtf8String::from),
             })
         })?;
-        let handle =
-            OutputStreamHandle::with_stream_writer(stream_id, path.clone(), writer, false, None);
+        let handle = OutputStreamHandle::with_stream_writer_in_vat(
+            stream_id,
+            self.vat_id,
+            path.clone(),
+            writer,
+            false,
+            None,
+        );
         self.opened
             .lock()
             .expect("opened files mutex not poisoned")

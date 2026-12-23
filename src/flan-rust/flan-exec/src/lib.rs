@@ -22,6 +22,7 @@ mod system_modules;
 mod templates;
 #[cfg(test)]
 mod tests;
+mod vats;
 mod vm;
 
 pub use formats::reader::FormatReaderHandle;
@@ -39,6 +40,7 @@ pub use streams::{
     IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,
     StreamReadError, io_error_code,
 };
+pub use vats::VatId;
 
 /// Constructs a [`RuntimeError`] from a catalog [`Problem`] without panicking.
 pub(crate) fn problem_err(problem: Problem) -> RuntimeError {
