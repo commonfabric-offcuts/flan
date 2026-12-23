@@ -3,7 +3,7 @@ const program = dataFormats.flanCode.parse("""
   const p = new P()
   stdout.printStr(`${p.iota.sequence}\\n`)
   p
-  -""", form: @topLevel)
+  """, form: @topLevel)
 const f = vats.make(program, grant: { :stdout }).init(
   format:     debugger.format,
   print:      { layout: @compact },
