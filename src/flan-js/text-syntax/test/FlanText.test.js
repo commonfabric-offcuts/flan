@@ -44,21 +44,4 @@ describe('FlanText', () => {
       }
     });
   });
-
-  describe('.joinAll()', () => {
-    test('is the empty text for no texts', () => {
-      expect(FlanText.joinAll([])).toBe('');
-    });
-
-    test('makes what `join()` makes of the texts, one after another', () => {
-      for (const a of TEXTS) {
-        for (const b of TEXTS) {
-          for (const c of TEXTS) {
-            expect(FlanText.joinAll([a, b, c]))
-              .toBe(FlanText.join(FlanText.join(a, b), c));
-          }
-        }
-      }
-    });
-  });
 });

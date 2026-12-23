@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FlanText, MessageText } from '@this/text-syntax';
+import { MessageText, TextBuilder } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -76,7 +76,7 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * @returns {string} The text: what code which makes text of this string's
-   * takes, and joins with {@link FlanText}.
+   * takes, and joins with `FlanText` or `TextBuilder`.
    */
   get text() {
     return this.#value;
@@ -165,13 +165,6 @@ export class FabricString extends BaseFabricValue {
    * would make a string longer than a string may be are an error, as soon as
    * the results so far would.
    *
-   * We join the results a stretch at a time, so that what is held as the
-   * string is made is its text and the results of one stretch, not an entry
-   * per code point: an array of one entry per code point would be held to the
-   * engine's bound on an array's length, short of the bound on strings (on
-   * Node 26.15.0, an array cannot be made longer than 2^27 elements, where a
-   * string can hold about 2^29 code units).
-   *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
@@ -182,10 +175,7 @@ export class FabricString extends BaseFabricValue {
     const call    = FabricObject.callerForArg('map', 1, fn);
     const max     = StringUtil.MAX_LENGTH;
     const value   = this.#value;
-    const stretch = FabricString.#MAP_STRETCH_LENGTH;
-    const pieces  = [];
-    let   texts   = [];
-    let   length  = 0;
+    const builder = new TextBuilder();
     let   changed = false;
     let   index   = 0;
 
@@ -196,30 +186,18 @@ export class FabricString extends BaseFabricValue {
         call([FabricInt.from(index), new FabricString(point)]);
       const text   = FabricString.#codePointResult(result);
 
-      length += text.length;
+      builder.add(text);
 
-      if (length > max) {
+      if (builder.length > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      texts.push(text);
       changed ||= (text !== point);
       at += size;
-
-      if (texts.length === stretch) {
-        pieces.push(FlanText.joinAll(texts));
-        texts = [];
-      }
     }
 
-    if (!changed) {
-      return this;
-    }
-
-    pieces.push(FlanText.joinAll(texts));
-
-    return new FabricString(FlanText.joinAll(pieces));
+    return changed ? new FabricString(builder.text) : this;
   }
 
   /**
@@ -625,12 +603,6 @@ export class FabricString extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'string';
-
-  /**
-   * @type {number} How many results `map` joins into one piece of its
-   * string (see {@link #_model_map}).
-   */
-  static #MAP_STRETCH_LENGTH = 2 ** 16;
 
   /**
    * @type {RegExp} Matcher for a surrogate, either half. A string without one

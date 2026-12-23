@@ -8,6 +8,9 @@ categories of characters:
 * `FlanText`: how the text of Flan strings and names is joined, by everything
   which makes text of a program's texts, so that what two texts make side by
   side is decided in one place.
+* `TextBuilder`: the same for many texts, one after another (the runs and
+  escapes of a long string literal, say), in time and memory in proportion to
+  the length of the result.
 * `IdentifierUtil`: the identifier syntax (an ASCII letter or `_`, then
   ASCII letters, digits, and `_`, at most 100 characters), which tags are
   built from (`@this/util`'s `TagSyntax`), and `nameTextOf()`, which writes

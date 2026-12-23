@@ -4,7 +4,9 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
-import { FlanText, MessageText, StringEscapes } from '@this/text-syntax';
+import {
+  FlanText, MessageText, StringEscapes, TextBuilder
+} from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -106,22 +108,25 @@ export class TemplateRenderer {
       throw FlanRuntimeError.templateHoleCount(texts.length, holes.length);
     }
 
-    const max    = StringUtil.MAX_LENGTH;
-    let   result = texts[0];
+    const max     = StringUtil.MAX_LENGTH;
+    const builder = new TextBuilder();
+
+    builder.add(texts[0]);
 
     for (let i = 0; i < holes.length; i++) {
       const rendered = TemplateRenderer.#render(holes[i], i + 1);
       const next     = texts[i + 1];
 
-      if ((result.length + rendered.length + next.length) > max) {
+      if ((builder.length + rendered.length + next.length) > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      result = FlanText.join(FlanText.join(result, rendered), next);
+      builder.add(rendered);
+      builder.add(next);
     }
 
-    return new FabricString(result);
+    return new FabricString(builder.text);
   }
 
   /**
@@ -379,8 +384,10 @@ export class TemplateRenderer {
       return spec.empty;
     }
 
-    const max    = StringUtil.MAX_LENGTH;
-    let   result = spec.open;
+    const max     = StringUtil.MAX_LENGTH;
+    const builder = new TextBuilder();
+
+    builder.add(spec.open);
 
     if (spec.map !== null) {
       FabricObject.noteCallback();
@@ -403,19 +410,22 @@ export class TemplateRenderer {
       const sep  = TemplateRenderer.#sepBefore(i, count, spec);
       const text = TemplateRenderer.#textOf(item, name, options, number);
 
-      if ((result.length + sep.length + text.length) > max) {
+      if ((builder.length + sep.length + text.length) > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      result = FlanText.join(FlanText.join(result, sep), text);
+      builder.add(sep);
+      builder.add(text);
     }
 
-    if ((result.length + spec.close.length) > max) {
+    if ((builder.length + spec.close.length) > max) {
       throw FlanRuntimeError.textTooLong(max);
     }
 
-    return FlanText.join(result, spec.close);
+    builder.add(spec.close);
+
+    return builder.text;
   }
 
   /**
@@ -631,19 +641,19 @@ export class TemplateRenderer {
       return text;
     }
 
-    let result = '';
-    let width  = 0;
+    const builder = new TextBuilder();
+    let   width   = 0;
 
     for (const cell of TextWidth.cells(text)) {
       if ((width + cell.width) > max) {
         break;
       }
 
-      result = FlanText.join(result, cell.text);
+      builder.add(cell.text);
       width += cell.width;
     }
 
-    return result;
+    return builder.text;
   }
 
   /**

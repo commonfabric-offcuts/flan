@@ -1,6 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
-import { BaseTokenizer, TextBuilder } from '@this/lexer';
-import { FlanText } from '@this/text-syntax';
+import { BaseTokenizer } from '@this/lexer';
+import { TextBuilder } from '@this/text-syntax';
 
 /**
  * Tokenizer for string literals. {@link #next} tokenizes the contents of a
@@ -50,40 +50,25 @@ export class StringTokenizer extends BaseTokenizer {
       return this.#readMultiLine();
     }
 
-    // Most strings are a few pieces (runs, escapes, and line breaks), and we
-    // build them by appending to a string; we build a string of many pieces the
-    // rest of the way with a `TextBuilder`, which keeps its memory in
-    // proportion to its length.
-    let result = '';
+    // Most strings are one run.
+    const first = this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
+    let   piece = this.#scanStop();
 
-    for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {
-      result = FlanText.join(result,
-        this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
-
-      const piece = this.#scanStop();
-
-      if (piece === null) {
-        return result;
-      }
-
-      result = FlanText.join(result, piece);
+    if (piece === null) {
+      return first;
     }
 
     const builder = new TextBuilder();
 
-    builder.add(result);
+    builder.add(first);
 
-    for (;;) {
-      builder.add(this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
-
-      const piece = this.#scanStop();
-
-      if (piece === null) {
-        return builder.text;
-      }
-
+    while (piece !== null) {
       builder.add(piece);
+      builder.add(this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
+      piece = this.#scanStop();
     }
+
+    return builder.text;
   }
 
   /** @override */
@@ -283,11 +268,9 @@ export class StringTokenizer extends BaseTokenizer {
    */
   #scanLineRest(builder) {
     const stream = this._prot_stream;
-    let   result = '';
 
     for (;;) {
-      result = FlanText.join(result,
-        this._prot_scanRun(StringTokenizer.#LINE_CHARS_RUN_REGEX));
+      builder.add(this._prot_scanRun(StringTokenizer.#LINE_CHARS_RUN_REGEX));
 
       const c = stream.peek();
 
@@ -298,13 +281,11 @@ export class StringTokenizer extends BaseTokenizer {
           // The backslash that suppresses the line's newline.
           stream.advance();
           this.#scanLineBreak();
-          builder.add(result);
           return false;
         }
 
-        result = FlanText.join(result, this.#scanEscape());
+        builder.add(this.#scanEscape());
       } else if (this.#scanLineBreak()) {
-        builder.add(result);
         return true;
       } else if (c === '') {
         throw FlanSyntaxError.unterminatedString(stream.location);
@@ -475,13 +456,13 @@ export class StringTokenizer extends BaseTokenizer {
       }
     }
 
-    let result = '';
+    const builder = new TextBuilder();
 
     for (const hex of hexes) {
-      result = FlanText.join(result, this.#codePointText(hex, position));
+      builder.add(this.#codePointText(hex, position));
     }
 
-    return result;
+    return builder.text;
   }
 
   /**

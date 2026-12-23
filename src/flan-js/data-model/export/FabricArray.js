@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FlanText } from '@this/text-syntax';
+import { TextBuilder } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
@@ -913,9 +913,9 @@ export class FabricArray extends BaseFabricValue {
    *   string may be.
    */
   #asString() {
-    const max   = StringUtil.MAX_LENGTH;
-    const items = this.items();
-    let   text  = '';
+    const max     = StringUtil.MAX_LENGTH;
+    const items   = this.items();
+    const builder = new TextBuilder();
 
     while (items.next()) {
       const index   = items.index;
@@ -925,18 +925,18 @@ export class FabricArray extends BaseFabricValue {
       if ((element.typeName !== 'string') || (string.length !== 1)) {
         throw FabricArray.#notConvertible('String',
           `element ${index} is not a one-code-point \`string\``);
-      } else if ((text.length + string.text.length) > max) {
+      } else if ((builder.length + string.text.length) > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      text = FlanText.join(text, string.text);
+      builder.add(string.text);
     }
 
     const FabricString = /** @type {*} */ (
       BaseFabricValue.classForTypeName('string'));
 
-    return new FabricString(text);
+    return new FabricString(builder.text);
   }
 
   /**

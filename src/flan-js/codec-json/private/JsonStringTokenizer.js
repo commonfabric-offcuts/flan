@@ -1,6 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
-import { BaseTokenizer, TextBuilder } from '@this/lexer';
-import { FlanText } from '@this/text-syntax';
+import { BaseTokenizer } from '@this/lexer';
+import { TextBuilder } from '@this/text-syntax';
 
 /**
  * Tokenizer for the contents of a JSON string literal: `chars` runs and
@@ -40,39 +40,25 @@ export class JsonStringTokenizer extends BaseTokenizer {
 
     stream.advance();
 
-    // Most strings are a few pieces (runs and escapes), and we build them by
-    // appending to a string; we build a string of many pieces the rest of
-    // the way with a `TextBuilder`, which keeps its memory in proportion to
-    // its length.
-    let result = '';
+    // Most strings are one run.
+    const first = this.#scanChars();
+    let   piece = this.#scanStop();
 
-    for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {
-      result = FlanText.join(result, this.#scanChars());
-
-      const piece = this.#scanStop();
-
-      if (piece === null) {
-        return result;
-      }
-
-      result = FlanText.join(result, piece);
+    if (piece === null) {
+      return first;
     }
 
     const builder = new TextBuilder();
 
-    builder.add(result);
+    builder.add(first);
 
-    for (;;) {
-      builder.add(this.#scanChars());
-
-      const piece = this.#scanStop();
-
-      if (piece === null) {
-        return builder.text;
-      }
-
+    while (piece !== null) {
       builder.add(piece);
+      builder.add(this.#scanChars());
+      piece = this.#scanStop();
     }
+
+    return builder.text;
   }
 
   /** @override */
