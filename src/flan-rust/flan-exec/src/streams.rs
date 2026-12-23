@@ -1601,6 +1601,18 @@ impl FileSystemHandle {
         self.vat_id
     }
 
+    /// Checks that `path` contains no unpaired surrogates (valid UTF-8),
+    /// returning `FileOpenFailed { why: Some("EILSEQ") }` otherwise before any
+    /// host call.
+    pub fn check_path(path: &Wtf8String) -> Result<(), RuntimeError> {
+        if path.as_str().is_none() {
+            return Err(problem_err(Problem::FileOpenFailed {
+                why: Some(Wtf8String::from("EILSEQ")),
+            }));
+        }
+        Ok(())
+    }
+
     /// Opens `path` for reading, allocating a new [`InputStreamHandle`] with
     /// iota `stream_id` named `path`.
     pub fn open_read(
@@ -1608,6 +1620,7 @@ impl FileSystemHandle {
         path: &Wtf8String,
         stream_id: i64,
     ) -> Result<InputStreamHandle, RuntimeError> {
+        Self::check_path(path)?;
         let source = self.opener.open_read(path).map_err(|e| {
             problem_err(Problem::FileOpenFailed {
                 why: e.code.map(Wtf8String::from),
@@ -1630,6 +1643,7 @@ impl FileSystemHandle {
         append: bool,
         stream_id: i64,
     ) -> Result<OutputStreamHandle, RuntimeError> {
+        Self::check_path(path)?;
         let writer = self.opener.open_write(path, append).map_err(|e| {
             problem_err(Problem::FileOpenFailed {
                 why: e.code.map(Wtf8String::from),

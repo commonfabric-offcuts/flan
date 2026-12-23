@@ -1004,6 +1004,8 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
                (-0.0) as Int,\n\
                \"a😀b\" as Array,\n\
                [\"a\", \"😀\", \"b\"] as String,\n\
+               \"a b\" as Symbol,\n\
+               @a as String,\n\
                #0x[01ff] as Array,\n\
                [1, 255] as Blob,\n\
                { b: 2, a: 1 } as Array,\n\
@@ -1019,7 +1021,7 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
         .0
         .as_deref(),
         Some(
-            "[5.0,4,0,[\"a\",\"😀\",\"b\"],\"a😀b\",[1,255],#0x[01ff],[{key:@a,value:1},{key:@b,value:2}],{x:1},true,true,false,true,false]"
+            "[5.0,4,0,[\"a\",\"😀\",\"b\"],\"a😀b\",@\"a b\",\"a\",[1,255],#0x[01ff],[{key:@a,value:1},{key:@b,value:2}],{x:1},true,true,false,true,false]"
         )
     );
     assert_eq!(
@@ -5395,6 +5397,60 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
             .closed_reads
             .contains(&"keep.txt".to_string())
     );
+}
+
+#[test]
+fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
+    struct PanickingOpener;
+
+    impl crate::FileOpener for PanickingOpener {
+        fn open_read(
+            &self,
+            path: &flan_util::Wtf8String,
+        ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
+            panic!("opener should not be asked to read: {:?}", path);
+        }
+
+        fn open_write(
+            &self,
+            path: &flan_util::Wtf8String,
+            _append: bool,
+        ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
+            panic!("opener should not be asked to write: {:?}", path);
+        }
+    }
+
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(PanickingOpener),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        terminal: None,
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+
+    for prog in [
+        r#"fileSystem.openRead("\u{d83d}")"#,
+        r#"fileSystem.openRead("a\u{de00}b")"#,
+        r#"fileSystem.openWrite("\u{de00}\u{d83d}")"#,
+        r#"fileSystem.openWrite("x/\u{d83d}/y", append: true)"#,
+        r#"fileSystem.openWrite("\u{d83d}x", append: 1)"#,
+    ] {
+        let err = sess.eval(prog, Some("test"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            format!("test@0+{}: Cannot open file: EILSEQ.", prog.len()),
+            "program: {prog}"
+        );
+    }
 }
 
 #[test]
