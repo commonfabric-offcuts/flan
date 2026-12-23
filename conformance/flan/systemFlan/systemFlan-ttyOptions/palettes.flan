@@ -1,17 +1,22 @@
 import { fval1 } from core:dataFormats
 import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
+
 const options = ttyOptions()
 const xterm   = { TERM: "xterm-256color" }
+
 fn paletteOf(value, facts) => ?options[@paletteOf](
   options[@optionsOf](value),
   facts
 )
+
 fn show(value) :: void {
   fval1.write(stdout, value, layout: @compact)
 }
+
 // Not colored: none.
 show(paletteOf({}, { isTerminal: false }) ?? @none)
 show(paletteOf({ color: @none }, { isTerminal: true }) ?? @none)
+
 // The default palette of the mode, at the depth.
 const dark  = resolvePalette(defaultPalettes[@dark], @xterm256)
 const light = resolvePalette(defaultPalettes[@light], @ansi16)
@@ -19,6 +24,7 @@ const night = { background: "#000000", env: xterm, isTerminal: true }
 show(paletteOf({}, night) == dark)
 show(paletteOf({ color: @ansi16 }, { isTerminal: false }) == light)
 show(paletteOf({ color: @ansi16, colorMode: @light }, night) == light)
+
 // The overrides of the mode over it, resolved for the depth.
 const string = { color: { ansi16: "red", rgb: "#ee4444" } }
 const both   = { color: @xterm256, paletteOverrides: { :string } }

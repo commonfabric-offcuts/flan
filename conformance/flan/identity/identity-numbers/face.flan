@@ -1,13 +1,19 @@
 import { flanCode, fval1 } from core:dataFormats
 
-const program = flanCode.parse(
-  "it.iota.sequence; it.class.iota.sequence; it.class.class.iota.sequence; #ident(\"emit result\").iota.sequence; intrinsics.iota().sequence",
-  form: @topLevel, itemName: @it)
+const program = flanCode.parse("""
+  it.iota.sequence
+  it.class.iota.sequence
+  it.class.class.iota.sequence
+  #ident("emit result").iota.sequence
+  intrinsics.iota().sequence
+  -""", form: @topLevel, itemName: @it)
 const face = vats.make(program).init(
   format:     fval1,
   resultFile: stdout
 )
+
 const mine = intrinsics.iota().sequence
 face.run(face)
+
 // The controller has a forwarder for it, with the number after the vat's.
 fval1.write(stdout, mine - face.iota.sequence)

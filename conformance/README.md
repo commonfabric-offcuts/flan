@@ -168,8 +168,13 @@ header, or a remark introducing a section) is bracketed by a line holding just
 
 The Flan of a case, in its command lines and its `.flan` files, follows the
 manual's [style guide](../docs/flan/style.md), as the
-[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say.
-A case which departs from it on purpose, because the departure is what it
+[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say. A
+longer program in a `.flan` file need not follow it in everything, but it is
+spaced and wrapped as real code is: a blank line between its parts, lines of at
+most 80 columns, and a long text which it compares with written as a multi-line
+string or template. A few short lines which read well need no spacing out.
+
+A case which departs from the guide on purpose, because the departure is what it
 tests, says so in a comment beginning `Style departure:`, in the file's header
 when it applies to the whole file, and otherwise just above the command:
 
