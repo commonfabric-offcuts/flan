@@ -1,16 +1,12 @@
 import { FlanParser } from '@this/flan-parse';
 
 /**
- * Gets the text of the span of each call in a program's AST which is a piece of
- * an array or record literal: one which makes an array or a record, or one
- * which joins those so far.
+ * Gets every node of a program's AST, each before those inside it.
  *
  * @param {string} source The program, an expression.
- * @returns {Array<string>} The texts, each after the method's name.
+ * @returns {Array<*>} The nodes, as pickles.
  */
-const pieceTexts = (source) => {
-  const names  = new Set(['array', 'record', 'emptyArray', 'concat', 'overlay']);
-  const chars  = [...source];
+const nodesOf = (source) => {
   const result = [];
 
   const visit = (/** @type {*} */ value) => {
@@ -28,18 +24,7 @@ const pieceTexts = (source) => {
       }
 
       case 'pickle': {
-        const name = value.payload.getElseNull?.('message')
-          ?.payload.getElseNull('name')?.string;
-
-        if (names.has(name)) {
-          const span  = value.payload.getElseNull('span');
-          const start = Number(span.getElseNull('start').value);
-          const end   = start + Number(span.getElseNull('length').value);
-
-          // A span counts code points.
-          result.push(`${name}: ${chars.slice(start, end).join('')}`);
-        }
-
+        result.push(value);
         visit(value.payload);
         break;
       }
@@ -57,6 +42,46 @@ const pieceTexts = (source) => {
   };
 
   visit(FlanParser.parseExpression(source));
+
+  return result;
+};
+
+/**
+ * Gets the text of a node's span.
+ *
+ * @param {string} source The program.
+ * @param {*} node The node, as a pickle.
+ * @returns {string} The text.
+ */
+const textOf = (source, node) => {
+  const span  = node.payload.getElseNull('span');
+  const start = Number(span.getElseNull('start').value);
+  const end   = start + Number(span.getElseNull('length').value);
+
+  // A span counts code points.
+  return [...source].slice(start, end).join('');
+};
+
+/**
+ * Gets the text of the span of each call in a program's AST which is a piece of
+ * an array or record literal: one which makes an array or a record, or one
+ * which joins those so far.
+ *
+ * @param {string} source The program, an expression.
+ * @returns {Array<string>} The texts, each after the method's name.
+ */
+const pieceTexts = (source) => {
+  const names  = new Set(['array', 'record', 'emptyArray', 'concat', 'overlay']);
+  const result = [];
+
+  for (const node of nodesOf(source)) {
+    const name = node.payload.getElseNull?.('message')
+      ?.payload.getElseNull('name')?.string;
+
+    if (names.has(name)) {
+      result.push(`${name}: ${textOf(source, node)}`);
+    }
+  }
 
   return result;
 };
@@ -104,6 +129,49 @@ describe('the spans of a literal\'s pieces', () => {
       .toStrictEqual([
         'overlay: ...{ n: 1 }, a: 1 + 2', 'record: a: 1 + 2'
       ]);
+  });
+
+  test.each`
+    args                            | piece
+    ${'1 /* c */, ...n'}            | ${'1'}
+    ${'1 /* c */ , 2 // c\n, ...n'} | ${'1 /* c */ , 2'}
+    ${'...n, "a" /* c */'}          | ${'"a"'}
+    ${'(1) /* c */, ...n'}          | ${'(1)'}
+  `('ends a call\'s arguments where its last one does: $args', ({ args, piece }) => {
+    const source   = `f(${args})`;
+    const literals = nodesOf(source).filter((node) =>
+      (node.payload.getElseNull?.('value')?.length > 0)
+        && (node.payload.getElseNull('span') !== null));
+
+    expect(literals.map((node) => textOf(source, node)))
+      .toStrictEqual([piece]);
+  });
+
+  test.each`
+    source
+    ${'{ : /* c */ ?abc }'}
+    ${'{ :\n?abc }'}
+    ${'f(: /* c */ ?abc)'}
+    ${'f(:?abc /* c */ )'}
+  `('begins an optional shorthand at its `?`: $source', ({ source }) => {
+    const blocks = nodesOf(source).filter((node) =>
+      (node.tag.string === 'core.flan.ast.Block@1'));
+
+    expect(blocks.map((node) => textOf(source, node)))
+      .toStrictEqual(['?abc']);
+  });
+
+  test.each`
+    payload        | text
+    ${'([(1)])'}   | ${'[(1)]'}
+    ${'({a:(1)})'} | ${'{a:(1)}'}
+  `('gives a literal payload with a part in it its own text: $payload', ({ payload, text }) => {
+    const source = `#T@1${payload}`;
+    const texts  = nodesOf(source)
+      .filter((node) => node.tag.string === 'core.flan.ast.Literal@1')
+      .map((node) => textOf(source, node));
+
+    expect(texts).toStrictEqual(['T@1', text]);
   });
 
   test.each`

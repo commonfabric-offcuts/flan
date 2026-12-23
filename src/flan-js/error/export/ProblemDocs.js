@@ -504,7 +504,8 @@ export class ProblemDocs {
           + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan) '
           + 'cannot open. '
           + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
-          + 'host gave none.',
+          + 'host gave none; it is `EILSEQ` for a path with an unpaired '
+          + 'surrogate.',
         forms: [{}, { why: null }]
       }],
 

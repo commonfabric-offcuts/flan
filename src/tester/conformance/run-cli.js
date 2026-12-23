@@ -244,7 +244,8 @@ function report(path, command, problem, result, quoted) {
 /**
  * Rewrites the case files from the observed outcomes, and reports. Only case
  * files are written: a case's other files are inputs and references, which an
- * update leaves as they are.
+ * update leaves as they are. A command with no outcome, which the run's options
+ * left out, keeps its expectation.
  *
  * @param {string} dir The conformance directory.
  * @param {ReadonlyArray<SourceFile>} sources The files as loaded, for telling
@@ -258,19 +259,20 @@ async function updateFiles(dir, sources, results, quoted) {
   const originals = new Map(sources.map((s) => [s.path, s.text]));
   const byFile    = new Map();
 
-  for (const { file, result } of results) {
+  for (const { file, cmd, result } of results) {
     if (!byFile.has(file)) {
-      byFile.set(file, []);
+      byFile.set(file, new Map());
     }
-    byFile.get(file).push(result);
+    byFile.get(file).set(cmd, result);
   }
 
   let filesTouched = 0;
   let changed      = 0;
   let kept         = 0;
 
-  for (const [file, observations] of byFile) {
-    const update = CaseUpdater.update(file, observations, quoted);
+  for (const [file, byCommand] of byFile) {
+    const observations = file.commands.map((c) => byCommand.get(c) ?? null);
+    const update       = CaseUpdater.update(file, observations, quoted);
 
     for (const { command, note } of update.kept) {
       kept++;

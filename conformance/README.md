@@ -582,7 +582,9 @@ runs every command through that implementation and then rewrites each case
 file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
-and nothing else in the file is touched. An update writes no file but case
+and nothing else in the file is touched. With an option which leaves out some of
+a file's commands (`--flan-only`, `--shell-only`, or a line in `--only-file`),
+the expectations of those stay as they are. An update writes no file but case
 files: the other files of a case stay as they are. Two expectations are not
 rewritten: one taken from one of the case's files
 (<code>-- &lt; <i>name</i></code>) stays as the reference when the output

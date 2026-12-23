@@ -133,6 +133,21 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
+   * Forgets how the signs read ahead were read too, since a line break before
+   * one may end a statement now, where it was whitespace to the reading ahead.
+   * No operand is right before the position rewound to.
+   *
+   * @override
+   */
+  forgetAhead() {
+    super.forgetAhead();
+
+    this.#lastEndsOperand = false;
+    this.#lastEnd         = this._prot_stream.position;
+    this.#lastSignAt      = -1;
+  }
+
+  /**
    * Notes that an operand ended just now, at the stream's position, as a
    * token which ends one would (see {@link #next}): for a template, which
    * the parser reads past its `templateOpen` token, and for a digits form
@@ -145,14 +160,20 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
-   * Turns line mode off, as an opening delimiter does: for a template's hole,
-   * whose `{` the parser reads at the character level, and inside which a
-   * line break is whitespace. The caller restores the mode after the hole
-   * (see {@link #saveLineMode} and {@link #restoreLineMode}).
+   * Notes that a delimiter opened just now, at the stream's position: for a
+   * template's hole, whose `{` the parser reads at the character level, and for
+   * a braced `throw`. A line break inside it is whitespace, so this turns line
+   * mode off, which the caller restores after the closing delimiter (see
+   * {@link #saveLineMode} and {@link #restoreLineMode}). And no operand comes
+   * before what is first inside it, whatever the token last read was (for a
+   * hole, it may be the `}` of the one before), so a sign there may begin a
+   * number.
    */
-  lineModeOff() {
-    this.#lineMode       = false;
-    this.#lineModeOpener = -1;
+  markDelimiterStart() {
+    this.#lineMode        = false;
+    this.#lineModeOpener  = -1;
+    this.#lastEndsOperand = false;
+    this.#lastEnd         = this._prot_stream.position;
   }
 
   /**
@@ -160,7 +181,7 @@ export class StatementTokenizer extends ValueTokenizer {
    * between delimiters whose inside turns line mode on and off as a list's
    * statements do (a block), so that what follows the closing delimiter is
    * read as it was before the opening one; or for a template's hole (see
-   * {@link #lineModeOff}).
+   * {@link #markDelimiterStart}).
    *
    * @returns {{ lineMode: boolean, opener: number }} The state.
    */
@@ -271,12 +292,16 @@ export class StatementTokenizer extends ValueTokenizer {
       return this.#lastSignIsOperator;
     }
 
-    const result = (position < this.#lastEnd)
+    const isAgain = (position < this.#lastEnd);
+    const result  = isAgain
       ? this.#operatorSigns.has(position)
       : this.#lastEndsOperand;
 
     if (result) {
       this.#operatorSigns.add(position);
+    } else if (!isAgain) {
+      // It may have been read ahead as an operator, which is forgotten.
+      this.#operatorSigns.delete(position);
     }
 
     this.#lastSignAt         = position;

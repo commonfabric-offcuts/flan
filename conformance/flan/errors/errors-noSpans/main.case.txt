@@ -1,0 +1,97 @@
+#
+# Errors of a program given as its AST, some of whose parts have no span,
+# as a program which builds an AST may leave them out. An error is located by
+# the nearest part around it which has a span, and a stack has a frame for each
+# call, with or without one.
+#
+
+#
+# A call which has no span still has a frame in the stack, with an empty `span`,
+# and the calls outside it have theirs. Here the call of `g` has a span, and
+# those of `f` and `h` have none.
+#
+
+$ flan stack.fval1
+[
+  {
+    builtIn: true,
+    name: @"op []",
+    span: {
+      path: "core:base"
+    }
+  },
+  {
+    name: @f,
+    span: {
+      length: 7,
+      path: "nowhere",
+      start: 12
+    }
+  },
+  {
+    name: @g,
+    span: {}
+  },
+  {
+    name: @h,
+    span: {
+      length: 3,
+      path: "nowhere",
+      start: 46
+    }
+  },
+  {
+    span: {}
+  }
+]
+--
+
+#
+# A block's result which produces `void`, with no span, is located at the block.
+#
+
+$ flan blockResult.fval1
+--
+stderr:
+nowhere@7+20: Cannot use an expression which produces `void` as the result of this block.
+--
+exit 1
+
+#
+# A superclass which is not a class, with no span, is located at its class; and
+# with one, at itself.
+#
+
+$ flan superclass.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `extends` with a value of class `Int`: it is not a class.
+--
+exit 1
+
+$ flan superclassSpan.fval1
+--
+stderr:
+nowhere@20+1: Cannot use `extends` with a value of class `Int`: it is not a class.
+--
+exit 1
+
+#
+# A `throw`'s keyword arguments which are not a record are the error which a
+# call's are, located at their expression, or at the `throw` if that has no
+# span.
+#
+
+$ flan throwKeywords.fval1
+--
+stderr:
+nowhere@7+20: Keyword arguments must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+$ flan throwKeywordsSpan.fval1
+--
+stderr:
+nowhere@20+6: Keyword arguments must be a `Record`; got a value of class `Int`.
+--
+exit 1

@@ -96,6 +96,8 @@ within a symbol's limit of 1024 code points (below).
 * An unpaired surrogate appears in text only in a `\u{...}` escape. Defined
   in:
   [`string`](../src/flan-system/skeletons/core/base/String.flan#fval1-syntax).
+* A file's path has no unpaired surrogate. Defined in:
+  [`FileSystem`](../src/flan-system/skeletons/core/base/FileSystem.flan#what-the-methods-share).
 * A JSON `\u` escape has exactly four hex digits, and no character below U+0020
   appears raw in a JSON string. Defined in: [JSON
   grammars](./formats/json.md#the-grammars).

@@ -1,6 +1,7 @@
 import { SystemIotas } from '@this/data-model';
 
 /** @typedef {import('@this/data-model').IotaMaker} IotaMaker */
+/** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /**
@@ -28,6 +29,10 @@ import { SystemIotas } from '@this/data-model';
  * The functions which are an object's methods, and a class's static methods and
  * constructors, are ones which no program can reach, in any code, so a plan
  * does not cover them.
+ *
+ * The plan of a desugared program also says which call in it is the outermost
+ * one, by which the desugaring runs the program's own code
+ * ({@link #isOutermostCall}).
  */
 export class IotaPlan {
   /**
@@ -40,15 +45,24 @@ export class IotaPlan {
   #classes;
 
   /**
+   * @type {?Call} The call by which a program's desugaring runs the program's
+   * own code, or `null` for none.
+   */
+  #outermostCall;
+
+  /**
    * Constructs an instance.
    *
    * @param {ReadonlyMap<object, IotaMaker>} functions The makers of the
    *   `iota`s of functions, by node.
    * @param {ReadonlyMap<object, ClassIotaMakers>} classes The same, of classes.
+   * @param {?Call} [outermostCall] The call by which a program's desugaring
+   *   runs the program's own code, or `null` (the default) for none.
    */
-  constructor(functions, classes) {
-    this.#functions = functions;
-    this.#classes   = classes;
+  constructor(functions, classes, outermostCall = null) {
+    this.#functions     = functions;
+    this.#classes       = classes;
+    this.#outermostCall = outermostCall;
     Object.freeze(this);
   }
 
@@ -77,6 +91,17 @@ export class IotaPlan {
     return this.#functions.get(node) ?? null;
   }
 
+  /**
+   * Indicates whether a call is the one by which a program's desugaring runs
+   * the program's own code (see `CallSite.isOutermost`).
+   *
+   * @param {Call} node The call.
+   * @returns {boolean} Whether it is.
+   */
+  isOutermostCall(node) {
+    return this.#outermostCall === node;
+  }
+
   //
   // Static members
   //
@@ -92,7 +117,7 @@ export class IotaPlan {
    *   with the nodes which the desugaring added.
    * @returns {IotaPlan} The plan.
    */
-  static forDesugaring({ init, topLevel }) {
+  static forDesugaring({ call, init, topLevel }) {
     const functions = new Map([[init, SystemIotas.INTERNAL]]);
     const classes   = new Map();
 
@@ -109,7 +134,7 @@ export class IotaPlan {
       });
     }
 
-    return new IotaPlan(functions, classes);
+    return new IotaPlan(functions, classes, call);
   }
 
   /**

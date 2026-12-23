@@ -153,6 +153,19 @@ export class StringUtil {
   }
 
   /**
+   * Indicates whether a string has no unpaired surrogate, so that it can be
+   * encoded as UTF-8.
+   *
+   * @param {string} string The string.
+   * @returns {boolean} `true` iff it has none.
+   */
+  static isWellFormed(string) {
+    // Under the `u` flag, a surrogate pair is one code point, which the class
+    // does not match.
+    return !/[\ud800-\udfff]/u.test(string);
+  }
+
+  /**
    * Puts double quotes around a string's escaped content, for a writer.
    *
    * @param {string} content The escaped content.

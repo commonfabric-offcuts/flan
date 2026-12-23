@@ -33,17 +33,26 @@ export class SendExec {
   #span;
 
   /**
+   * @type {boolean} Whether this is a program's outermost call (see
+   * `CallSite.isOutermost`).
+   */
+  #isOutermost;
+
+  /**
    * Constructs an instance.
    *
    * @param {ExpressionExec} target The target, translated.
    * @param {ExpressionExec} message The message, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
+   * @param {boolean} [isOutermost] Whether this is a program's outermost call
+   *   (see `CallSite.isOutermost`; `false` by default).
    */
-  constructor(target, message, span) {
-    this.#target  = target;
-    this.#message = message;
-    this.#span    = span;
+  constructor(target, message, span, isOutermost = false) {
+    this.#target      = target;
+    this.#message     = message;
+    this.#span        = span;
+    this.#isOutermost = isOutermost;
     Object.freeze(this);
   }
 
@@ -95,7 +104,8 @@ export class SendExec {
         args.push(/** @type {BaseFabricValue} */ (items.element));
       }
 
-      site = new CallSite(this.#span, name);
+      site = new CallSite(this.#span, name, CallSite.NONE, null,
+        this.#isOutermost);
 
       return caller.invoke(
         receiver, args, new Map(message.keywords.entries()), site);

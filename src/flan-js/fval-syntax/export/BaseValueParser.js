@@ -344,8 +344,11 @@ export class BaseValueParser extends BaseParser {
    * leaves this unimplemented: this default returns `null`, and the
    * parentheses then hold a value, as in FVAL1.
    *
-   * @param {boolean} isComputed_unused Whether the pickle is a computed value
-   *   whatever its payload is, its tag being a part.
+   * @param {() => boolean} isComputed_unused Tells whether the pickle is a
+   *   computed value whatever its payload is, for what has been read of it so
+   *   far: its tag, and once the payload has been read, what is inside that,
+   *   where a part makes it one even if the payload denotes a value
+   *   (`#<tag>([(1)])`).
    * @returns {?BaseFabricValue|object} The payload: a value, if what was
    *   read denotes one as it stands, and the pickle may be a value; else a
    *   part (see {@link #_impl_parsePart}), which makes the pickle a computed
@@ -1872,7 +1875,7 @@ export class BaseValueParser extends BaseParser {
     }
 
     const admitted = this._impl_parseParenthesizedPayload(
-      this.#nonValueCount !== frame.nonValues);
+      () => this.#nonValueCount !== frame.nonValues);
 
     if (admitted !== null) {
       if (!(admitted instanceof BaseFabricValue)) {
