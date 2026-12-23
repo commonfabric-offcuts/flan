@@ -1101,7 +1101,8 @@ $ flan --debug-ast --eval 'a[k]'
 #
 # A function whose body uses `return`: its `expr` is a `Block` with the
 # breaker `break return` and the body as its `result`; `return x` is a `Call`
-# of `break` on the `VarRef` of `break return`.
+# of `break` on the `VarRef` of `break return`. The `Call` spans all of it, and
+# the `VarRef` just the word `return`.
 #
 
 $ flan --debug-ast --eval 'fn (x) { return x }'
@@ -1145,7 +1146,7 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
             target: #core.flan.ast.VarRef@1 {
               name: @"break return",
               span: {
-                length: 8,
+                length: 6,
                 start: 9
               }
             }
@@ -1167,6 +1168,401 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
   },
   span: {
     length: 19,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+#
+# So it is with a value marked with `?`, and with `break` and `continue`: each
+# `VarRef` spans just the words which say which breaker it is.
+#
+
+$ flan --debug-ast --eval 'fn (x) { return ?x }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [
+      #core.flan.ast.Arg@1 {
+        kind: @required,
+        name: @x,
+        span: {
+          length: 1,
+          start: 4
+        }
+      }
+    ],
+    expr: #core.flan.ast.Block@1 {
+      breakerName: @"break return",
+      result: #core.flan.ast.Block@1 {
+        span: {
+          length: 13,
+          start: 7
+        },
+        statements: [
+          #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [
+                  #core.flan.ast.Literal@1 {
+                    value: @break
+                  },
+                  #core.flan.ast.Block@1 {
+                    result: #core.flan.ast.If@1 {
+                      else: #core.flan.ast.Call@1 {
+                        message: #core.flan.ast.Message@1 {
+                          args: [
+                            #core.flan.ast.VarRef@1 {
+                              name: @"opt value",
+                              span: {
+                                length: 2,
+                                start: 16
+                              }
+                            }
+                          ],
+                          name: @array
+                        },
+                        span: {
+                          length: 2,
+                          start: 16
+                        },
+                        target: #core.flan.ast.Intrinsics@1(null)
+                      },
+                      span: {
+                        length: 2,
+                        start: 16
+                      },
+                      test: #core.flan.ast.IsVoid@1 {
+                        expr: #core.flan.ast.VarRef@1 {
+                          name: @"opt value",
+                          span: {
+                            length: 2,
+                            start: 16
+                          }
+                        },
+                        span: {
+                          length: 2,
+                          start: 16
+                        }
+                      },
+                      then: #core.flan.ast.Literal@1 {
+                        span: {
+                          length: 2,
+                          start: 16
+                        },
+                        value: []
+                      }
+                    },
+                    span: {
+                      length: 2,
+                      start: 16
+                    },
+                    statements: [],
+                    vars: [
+                      #core.flan.ast.VarDef@1 {
+                        expr: #core.flan.ast.VarRef@1 {
+                          name: @x,
+                          span: {
+                            length: 1,
+                            start: 17
+                          }
+                        },
+                        name: @"opt value",
+                        opt: true,
+                        span: {
+                          length: 2,
+                          start: 16
+                        }
+                      }
+                    ]
+                  }
+                ],
+                name: @message
+              },
+              target: #core.flan.ast.Intrinsics@1(null)
+            },
+            span: {
+              length: 9,
+              start: 9
+            },
+            target: #core.flan.ast.VarRef@1 {
+              name: @"break return",
+              span: {
+                length: 6,
+                start: 9
+              }
+            }
+          }
+        ]
+      },
+      resultOpt: true,
+      span: {
+        length: 13,
+        start: 7
+      },
+      statements: []
+    },
+    resultOpt: true,
+    span: {
+      length: 20,
+      start: 0
+    }
+  },
+  span: {
+    length: 20,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y) { continue }; break x }, block k { break k x }] }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [
+      #core.flan.ast.Arg@1 {
+        kind: @required,
+        name: @x,
+        span: {
+          length: 1,
+          start: 4
+        }
+      },
+      #core.flan.ast.Arg@1 {
+        kind: @required,
+        name: @y,
+        span: {
+          length: 1,
+          start: 7
+        }
+      }
+    ],
+    expr: #core.flan.ast.Block@1 {
+      breakerName: @"break return",
+      result: #core.flan.ast.Block@1 {
+        result: #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Block@1 {
+                breakerName: @"break break",
+                span: {
+                  length: 42,
+                  start: 35
+                },
+                statements: [
+                  #core.flan.ast.Loop@1 {
+                    expr: #core.flan.ast.Block@1 {
+                      breakerName: @"break continue",
+                      span: {
+                        length: 42,
+                        start: 35
+                      },
+                      statements: [
+                        #core.flan.ast.If@1 {
+                          else: #core.flan.ast.Call@1 {
+                            message: #core.flan.ast.Message@1 {
+                              args: [],
+                              name: @break
+                            },
+                            target: #core.flan.ast.VarRef@1 {
+                              name: @"break break"
+                            }
+                          },
+                          span: {
+                            length: 42,
+                            start: 35
+                          },
+                          test: #core.flan.ast.VarRef@1 {
+                            name: @x,
+                            span: {
+                              length: 1,
+                              start: 42
+                            }
+                          },
+                          then: #core.flan.ast.Block@1 {
+                            span: {
+                              length: 32,
+                              start: 45
+                            },
+                            statements: [
+                              #core.flan.ast.If@1 {
+                                span: {
+                                  length: 19,
+                                  start: 47
+                                },
+                                test: #core.flan.ast.VarRef@1 {
+                                  name: @y,
+                                  span: {
+                                    length: 1,
+                                    start: 51
+                                  }
+                                },
+                                then: #core.flan.ast.Block@1 {
+                                  span: {
+                                    length: 12,
+                                    start: 54
+                                  },
+                                  statements: [
+                                    #core.flan.ast.Call@1 {
+                                      message: #core.flan.ast.Message@1 {
+                                        args: [],
+                                        name: @break
+                                      },
+                                      span: {
+                                        length: 8,
+                                        start: 56
+                                      },
+                                      target: #core.flan.ast.VarRef@1 {
+                                        name: @"break continue",
+                                        span: {
+                                          length: 8,
+                                          start: 56
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              #core.flan.ast.Call@1 {
+                                message: #core.flan.ast.Message@1 {
+                                  args: [
+                                    #core.flan.ast.VarRef@1 {
+                                      name: @x,
+                                      span: {
+                                        length: 1,
+                                        start: 74
+                                      }
+                                    }
+                                  ],
+                                  name: @break
+                                },
+                                span: {
+                                  length: 7,
+                                  start: 68
+                                },
+                                target: #core.flan.ast.VarRef@1 {
+                                  name: @"break break",
+                                  span: {
+                                    length: 5,
+                                    start: 68
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    span: {
+                      length: 42,
+                      start: 35
+                    }
+                  }
+                ]
+              },
+              #core.flan.ast.Block@1 {
+                breakerName: @"break k",
+                span: {
+                  length: 21,
+                  start: 79
+                },
+                statements: [
+                  #core.flan.ast.Call@1 {
+                    message: #core.flan.ast.Message@1 {
+                      args: [
+                        #core.flan.ast.VarRef@1 {
+                          name: @x,
+                          span: {
+                            length: 1,
+                            start: 97
+                          }
+                        }
+                      ],
+                      name: @break
+                    },
+                    span: {
+                      length: 9,
+                      start: 89
+                    },
+                    target: #core.flan.ast.VarRef@1 {
+                      name: @"break k",
+                      span: {
+                        length: 7,
+                        start: 89
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            name: @array
+          },
+          span: {
+            length: 67,
+            start: 34
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        },
+        span: {
+          length: 93,
+          start: 10
+        },
+        statements: [
+          #core.flan.ast.If@1 {
+            span: {
+              length: 17,
+              start: 12
+            },
+            test: #core.flan.ast.VarRef@1 {
+              name: @y,
+              span: {
+                length: 1,
+                start: 16
+              }
+            },
+            then: #core.flan.ast.Block@1 {
+              span: {
+                length: 10,
+                start: 19
+              },
+              statements: [
+                #core.flan.ast.Call@1 {
+                  message: #core.flan.ast.Message@1 {
+                    args: [],
+                    name: @break
+                  },
+                  span: {
+                    length: 6,
+                    start: 21
+                  },
+                  target: #core.flan.ast.VarRef@1 {
+                    name: @"break return",
+                    span: {
+                      length: 6,
+                      start: 21
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      resultOpt: true,
+      span: {
+        length: 93,
+        start: 10
+      },
+      statements: []
+    },
+    resultOpt: true,
+    span: {
+      length: 103,
+      start: 0
+    }
+  },
+  span: {
+    length: 103,
     path: "program",
     start: 0
   }

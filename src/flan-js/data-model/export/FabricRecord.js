@@ -565,7 +565,7 @@ export class FabricRecord extends BaseFabricValue {
       }
 
       case 'string': {
-        return /** @type {FabricString} */ (value).value;
+        return /** @type {FabricString} */ (value).text;
       }
 
       default: {

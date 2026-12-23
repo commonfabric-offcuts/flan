@@ -226,7 +226,7 @@ export class Color {
         + ` \`${MessageText.contentOf(value.className)}\``);
     }
 
-    const text  = /** @type {*} */ (value).value;
+    const text  = /** @type {*} */ (value).text;
     const rgb   = Color.#rgbOfCss(text);
     const index = Color.#indexOfXterm(text);
 
