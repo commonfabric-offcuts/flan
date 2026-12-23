@@ -4,6 +4,7 @@ import {
   IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
+import { FlanAst } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
 import {
@@ -741,6 +742,20 @@ describe('VatMaker', () => {
 
     // And so does every later call's.
     expect(framesOf(causeOf())).toStrictEqual(framesOf(first));
+  });
+
+  test('gives a stack no frame for the call of `main`, with spans or without', () => {
+    const program = FlanParser.parseProgram('fn f() { throw #a@1(1) }\n'
+      + 'fn main() { => try { => f() } catch (e) { => e.stack } }');
+
+    for (const p of [program, FlanAst.withoutSpans(program)]) {
+      const handle = VatMaker.STANDARD.make(p, new IotaFactory(), false, null);
+      const stack  = /** @type {*} */ (handle.init([], null));
+
+      expect([0, 1].map((i) => stack.getElseNull(i).getElseNull('name').string))
+        .toEqual(['f', 'main']);
+      expect(stack.length).toBe(2);
+    }
   });
 
   test('gives the cause no stack for an ending by `exit`', () => {

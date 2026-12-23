@@ -5,13 +5,19 @@
 //! Based on `src/flan-js/cli-node/export/TerminalQuery.js`, `NodeIo.js`, and
 //! `NodeRepl.js`.
 
+use std::fs::File;
+use std::io::IsTerminal;
 #[cfg(unix)]
 use std::sync::atomic::AtomicI32;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use flan::tty::Rgb;
+use flan::tty::{Rgb, StreamFacts};
 
-use crate::editor::{DISABLE_TERMINAL_MODES, ENABLE_TERMINAL_MODES};
+/// Enables bracketed paste and xterm `modifyOtherKeys=1` on `stdout`.
+pub const ENABLE_TERMINAL_MODES: &str = "\x1b[?2004h\x1b[>4;1m";
+
+/// Disables bracketed paste and xterm `modifyOtherKeys` on `stdout`.
+pub const DISABLE_TERMINAL_MODES: &str = "\x1b[?2004l\x1b[>4;0m";
 
 static SIGINT_RECEIVED: AtomicBool = AtomicBool::new(false);
 
@@ -336,6 +342,25 @@ pub fn stderr_columns() -> Option<usize> {
     }
 }
 
+/// Returns terminal facts (`is_terminal`, `columns`) for an opened [`File`]
+/// (such as `/dev/tty` opened as a result file).
+pub fn file_terminal_facts(file: &File) -> StreamFacts {
+    let is_terminal = file.is_terminal();
+    #[cfg(unix)]
+    let columns = if is_terminal {
+        use std::os::unix::io::AsRawFd;
+        terminal_columns(file.as_raw_fd())
+    } else {
+        None
+    };
+    #[cfg(not(unix))]
+    let columns = None;
+    StreamFacts {
+        is_terminal,
+        columns,
+    }
+}
+
 /// Returns whether the process has a controlling terminal (`/dev/tty` can be
 /// opened for read/write without acquiring it as controlling terminal),
 /// matching `TerminalQuery.isPresent()`.
@@ -390,10 +415,15 @@ pub fn take_terminal_input() -> Vec<u8> {
 /// the interactive prompt.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WaitPromptEvent {
+    /// Input bytes are ready to read from `stdin`.
     Readable,
+    /// A `SIGWINCH` terminal resize occurred.
     Resize,
+    /// A `SIGINT` signal arrived.
     Sigint,
+    /// The wait deadline elapsed without an event.
     Timeout,
+    /// Waiting failed with an OS error.
     Error,
 }
 
@@ -529,6 +559,8 @@ impl std::io::Read for RawStdin {
 /// * `SIGTERM` and `SIGHUP`: async-signal-safe restoration of cooked mode
 ///   before re-raising the default signal action.
 pub fn install_session_signal_handlers(catch_interrupts: bool) {
+    #[cfg(not(unix))]
+    let _ = catch_interrupts;
     #[cfg(unix)]
     {
         extern "C" fn handle_sigint(_sig: libc::c_int) {
@@ -590,6 +622,7 @@ pub struct InterruptScope {
 }
 
 impl InterruptScope {
+    /// Enters an interruptible I/O scope when `enabled` is `true`.
     pub fn enter(enabled: bool) -> Self {
         if enabled {
             SIGINT_RECEIVED.store(false, Ordering::SeqCst);

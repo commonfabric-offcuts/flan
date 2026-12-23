@@ -243,6 +243,21 @@ describe('Block', () => {
         .toThrow(/^@19\+16: /);
     });
 
+    test('is located at the block where the result has no span', () => {
+      const span = { path: 'p', start: 3, length: 10 };
+      const node = Block.of([], Block.of([]), span);
+
+      try {
+        coreVat.prepareExpression(node).evaluateElseNull(envOf(coreVat));
+        throw new Error('Did not throw.');
+      } catch (e) {
+        const error = /** @type {*} */ (e);
+
+        expect(error.problem?.name).toBe('VoidUsed');
+        expect(error.span).toEqual(span);
+      }
+    });
+
     test('is no error where marked `=> ?`', () => {
       expect(run('{ => ?void }')).toBeNull();
       expect(run('block k { break k; => ?1 }')).toBeNull();

@@ -128,6 +128,31 @@ describe('VatMains.programOf()', () => {
   });
 });
 
+describe('VatMains.vatProgramOf()', () => {
+  test('gives the call of `main`, for a program which declares it', () => {
+    const { call, init } = VatMains.vatProgramOf(
+      FlanParser.parseProgram('fn main() => 1'));
+
+    expect(call).not.toBeNull();
+    expect(/** @type {Block} */ (init.expr).result).toBe(call);
+  });
+
+  test('gives the call of a top-level program\'s body', () => {
+    const { call, topLevel } = VatMains.vatProgramOf(
+      FlanParser.parseTopLevelProgram('1'));
+    const target = /** @type {VarRef} */ (/** @type {Call} */ (call).target);
+
+    expect(call).toBeInstanceOf(Call);
+    expect(target.name).toBe('vatBody');
+    expect(topLevel?.face.instanceMethods[0].expr).toBe(call);
+  });
+
+  test('gives no call for any other program', () => {
+    expect(VatMains.vatProgramOf(FlanParser.parseProgram('=> 1')).call)
+      .toBeNull();
+  });
+});
+
 describe('FlanParser.parseImports()', () => {
   test('parses import statements alone', () => {
     const imports = FlanParser.parseImports(

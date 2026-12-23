@@ -79,15 +79,19 @@ export class ApplyExec {
    * @param {?(ExpressionExec|KeywordListExec)} [keywords] The keyword
    *   arguments' expression, translated, or the keyword arguments as a list
    *   to evaluate directly, or `null` (the default) for none.
+   * @param {boolean} [isOutermost] Whether this is a program's outermost call
+   *   (see `CallSite.isOutermost`; `false` by default).
    */
-  constructor(target, name, args, span, keywords = null) {
+  constructor(target, name, args, span, keywords = null,
+      isOutermost = false) {
     const caller = new MethodCaller(name);
 
     this.#target   = target;
     this.#caller   = caller;
     this.#args     = args;
     this.#keywords = keywords;
-    this.#site     = new CallSite(span, name);
+    this.#site     =
+      new CallSite(span, name, CallSite.NONE, null, isOutermost);
     Object.freeze(this);
   }
 

@@ -107,6 +107,8 @@ To build it and try it yourself, see the
   [reference](https://commonfabric-offcuts.github.io/flan/core/) to the
   namespaces which a Flan program imports from, and the page of each type of the
   data model, its class's.
+* [`src/examples`](./src/examples): programs written in Flan, which show what it
+  can do.
 * [`src/vendor`](./src/vendor): data from elsewhere which the implementations
   are built from, as published, under its own license: Unicode's data files.
 * [`docs/development`](./docs/development): a quick start, building, testing,

@@ -1,0 +1,450 @@
+---
+A comparison of the parser of `flanParser.flan`, which is beside this program,
+with the built-in one. It parses each file it is given with both, and says
+whether they give the same AST, and if not, where the two first differ:
+
+    flan compareParsers.flan [--form=<form>] [--item-name=<name>] [--pieces]
+      <path> ...
+
+* `--form` is the form which each file is parsed by, as `flanCode.parse()` has
+  it: `program` (the default), `topLevel`, or `expression`; or `module`, for a
+  file with `export`s. `flanCode.parse()` takes no module, so one is parsed as
+  the program which it is without the word `export` and with a result, an array
+  of what it exports.
+* `--item-name` is the name of the value which a `topLevel` program runs
+  against.
+* `--pieces` compares each expression in a file, and not the file. The built-in
+  parser finds them. Each is parsed by itself, in parentheses. If the parser
+  here does not take one yet, the expressions inside it are compared in its
+  place.
+
+It writes a line for each text which the parsers do not agree on, and then how
+many came to each of these ends:
+
+* `same`: Both gave the same AST.
+* `different`: The ASTs differ, or the parser here refused what the built-in one
+  takes, or failed.
+* `accepted`: The parser here took what the built-in one refuses. It does not
+  make all of the checks yet which the built-in one does.
+* `refused by both`: The text is not well-formed. The messages are not compared.
+* `not yet`: The parser here stopped at something which it does not parse yet.
+* `not whole alone`: With `--pieces`, the built-in parser takes the expression
+  where it is, but not by itself, as one with a `break` of a loop around it. The
+  expressions inside it are compared in its place.
+
+It exits with the status `1` if there are any `different` or `accepted`.
+---
+
+import { flanCode, string } from core:dataFormats
+import { messageOf } from core:errors
+import { oneOf } from core:guards
+import { parse } from core:options
+
+---
+The description of the command line's options.
+---
+const options = {
+  options: {
+    form:     { long: "form", takes: "a form" },
+    itemName: { long: "item-name", takes: "a name" },
+    pieces:   { long: "pieces" }
+  }
+}
+
+---
+The forms which `--form` takes, each with that of `flanCode.parse()`.
+---
+const forms = {
+  expression: @expression,
+  module:     @program,
+  program:    @program,
+  topLevel:   @topLevel
+}
+
+---
+The ends which a comparison comes to, in the order in which they are reported.
+---
+const ends = {
+  same:      "same",
+  different: "different",
+  accepted:  "accepted",
+  refused:   "refused by both",
+  notYet:    "not yet",
+  partial:   "not whole alone"
+}
+
+---
+The types of the nodes which `--pieces` compares by themselves, as the keys of a
+record. A node of another type is not an expression's.
+---
+const pieceTypes = {
+  core.flan.ast.Block@1:        true,
+  core.flan.ast.Call@1:         true,
+  core.flan.ast.Function@1:     true,
+  core.flan.ast.If@1:           true,
+  core.flan.ast.Literal@1:      true,
+  core.flan.ast.Message@1:      true,
+  core.flan.ast.Throw@1:        true,
+  core.flan.ast.Try@1:          true,
+  core.flan.ast.VarRef@1:       true,
+  core.flan.ast.VoidWrangler@1: true
+}
+
+---
+One of the ends which a comparison comes to.
+---
+const End = oneOf(...ends.keys(), name: @End)
+
+---
+How many texts came to each end.
+---
+let counts = ends.map(fn (-, -) => 0)
+
+---
+How many texts were stopped at each thing which is not parsed yet, by what it
+is.
+---
+let notYetCounts = {}
+
+---
+Opens a file and reads it as text.
+
+* args:
+  * path: Its path.
+* returns: The text.
+---
+fn readFile(path :: String) :: String {
+  const stream = fileSystem.openRead(path)
+  const text   = string.readToEnd(stream)
+
+  stream.close()
+  return text
+}
+
+---
+Makes a module into a program which both parsers take.
+
+* args:
+  * text: The module's text.
+* returns: The program's. What the two have in common is at the same place in
+  both.
+---
+fn programOf(text :: String) :: String {
+  const word  = "export "
+  let exports = []
+
+  const lines = text.split("\n").map(fn (-, line) {
+    if (!line.startsWithSeq(word)) {
+      return line
+    }
+
+    const words = line[word.length..].split(" ").filter(fn (-, w) => (
+      !["class", "const", "final", "fn"].locate(w)?))
+
+    exports = [...exports, words[0].split("(")[0]]
+    return `       ${line[word.length..]}`
+  })
+
+  return `${lines, array: { sep: "\n" }}\n=> [${
+    exports, array: { sep: ", " }}]\n`
+}
+
+---
+Finds the first place where two values differ. This goes through them with a
+stack of its own, as an AST may be nested deeper than functions can call each
+other.
+
+* args:
+  * a: The one value.
+  * b: The other.
+* returns: A record of the `path` to the place, and of what is there in each,
+  `a` and `b`, either of which is absent where there is nothing; or `void` if
+  the values are equal.
+---
+fn firstDifference(a, b) :: ?Record {
+  let ?waiting = { :a, :b, path: "" }
+
+  while (waiting?) {
+    const path   = waiting[@path]
+    const ?left  = waiting[@a]
+    const ?right = waiting[@b]
+
+    waiting = ?waiting[@after]
+
+    // Makes a value with the same keys, and nothing which is deep to compare,
+    // as laying one record or array over another may compare them.
+    fn ofKeys(value) => value.map(fn (-, -) => true)
+
+    // Adds the parts of the two under some keys, so that the first is next.
+    fn addParts(
+      ofLeft  :: Function,
+      ofRight :: Function,
+      keys    :: Array,
+      nameOf  :: Function
+    ) :: void {
+      let i = keys.length - 1
+
+      while (i >= 0) {
+        const key = keys[i]
+
+        waiting = {
+          a:     ?ofLeft(key),
+          after: ?waiting,
+          b:     ?ofRight(key),
+          path:  `${path}${nameOf(key)}`
+        }
+        i -= 1
+      }
+    }
+
+    if (!left? || !right? || (left.class != right.class)) {
+      return { a: ?left, b: ?right, :path }
+    } else if (left instanceof Pickle) {
+      if (left.tag != right.tag) {
+        return { a: left, b: right, :path }
+      }
+
+      waiting = {
+        a: left.payload, after: ?waiting, b: right.payload, :path
+      }
+    } else if (left instanceof Record) {
+      addParts(
+        fn (key) => ?left[key],
+        fn (key) => ?right[key],
+        ofKeys(left).overlay(ofKeys(right)).keys(),
+        fn (key) => `.${key.string}`)
+    } else if (left instanceof Array) {
+      // A hole has no key, so these are the indices at which either of the two
+      // has an element.
+      addParts(
+        fn (key) => ?left[key],
+        fn (key) => ?right[key],
+        ofKeys(left).overlay(ofKeys(right)).keys(),
+        fn (key) => `[${key}]`)
+
+      if (left.length != right.length) {
+        waiting = {
+          a: left.length, after: ?waiting, b: right.length,
+          path: `${path}.length`
+        }
+      }
+    } else if (left :!=: right) {
+      return { a: left, b: right, :path }
+    }
+  }
+}
+
+---
+Parses a text with one of the parsers.
+
+* args:
+  * parser: The parser, which has the method `parse()`.
+  * text: The text.
+  * keywords: The keyword arguments of `parse()`.
+* returns: The `ast`, in a record; or, if there is none, the `error`.
+---
+fn parsed(parser, text :: String, keywords :: Record) :: Record {
+  try {
+    return { ast: parser.parse(text, ...: keywords) }
+  } catch (error) {
+    return { :error }
+  }
+}
+
+---
+Shows a value on one line, cut short.
+
+* args:
+  * value: The value, or nothing.
+* returns: The text.
+---
+fn shown(?value) :: String => (
+  value? ? `$debug{value, maxWidth: 300}` : "nothing")
+
+---
+Notes the end which a comparison came to, and writes a line for one on which the
+parsers do not agree.
+
+* args:
+  * end: The end.
+  * name: What was compared.
+  * why: What to say of it, if anything. For `@notYet`, it is what the parser
+    here stopped at.
+---
+fn note(end :: End, name :: String, why :: ?String) :: void {
+  counts = { ...counts, (end): counts[end] + 1 }
+
+  if (end == @notYet) {
+    notYetCounts = { ...notYetCounts, (why): (notYetCounts[why] ?? 0) + 1 }
+  } else if ((end == @different) || (end == @accepted)) {
+    stdout.printStr(`${name}: ${ends[end]}: ${why}\n`)
+  }
+}
+
+---
+Compares what the parsers make of a text.
+
+* args:
+  * parser: The parser here.
+  * text: The text.
+  * keywords: The keyword arguments of `parse()`.
+* returns: The end it came to, with `why` if there is more to say.
+---
+fn compare(
+  parser,
+  text     :: String,
+  keywords :: Record
+) :: Record {
+  const ours   = parsed(parser, text, keywords)
+  const ?error = ours[@error]
+  const ?tag   = error? ? error.problem.tag : void
+
+  if (error? && (tag == @examples.flanParser.NotYet@1)) {
+    return { end: @notYet, why: error.problem.payload[@what] }
+  }
+
+  const theirs = parsed(flanCode, text, keywords)
+
+  if (theirs[@error]?) {
+    if (ours[@ast]?) {
+      return { end: @accepted, why: messageOf(theirs[@error]) }
+    } else if (tag == @examples.flanParser.SyntaxError@1) {
+      return { end: @refused, why: messageOf(theirs[@error]) }
+    }
+  }
+
+  if (error?) {
+    return { end: @different, why: shown(error.problem) }
+  }
+
+  const ?found = firstDifference(ours[@ast], theirs[@ast])
+
+  if (!found?) {
+    return { end: @same, why: "" }
+  }
+
+  return {
+    end: @different,
+    why: `at ${found[@path]}: ${shown(?found[@a])}, and the built-in has ${
+      shown(?found[@b])}`
+  }
+}
+
+---
+Compares each expression of a program.
+
+* args:
+  * parser: The parser here.
+  * name: What to call the program.
+  * text: Its text.
+  * keywords: The keyword arguments of `parse()`.
+---
+fn comparePieces(
+  parser,
+  name     :: String,
+  text     :: String,
+  keywords :: Record
+) :: void {
+  const whole = parsed(flanCode, text, keywords)
+
+  if (whole[@error]?) {
+    note(@refused, name)
+    stdout.printStr(`${name}: not compared: ${messageOf(whole[@error])}\n`)
+    return
+  }
+
+  const chars  = [...text]
+  let ?waiting = { node: whole[@ast], span: {} }
+
+  while (waiting?) {
+    const node    = waiting[@node]
+    const outer   = waiting[@span]
+    let goesInside = true
+    let span       = outer
+
+    waiting = ?waiting[@after]
+
+    if ((node instanceof Pickle) && pieceTypes[node.tag]?) {
+      span = node.payload[@span] ?? outer
+
+      // A node with the same span as the one it is in is a part of what that
+      // one's text is made into.
+      if (span != outer) {
+        const start  = span[@start]
+        const piece  = chars[start..!start + span[@length]] as String
+        const result = compare(
+          parser, `(${piece})`, { form: @expression, path: name })
+        const end    = result[@end]
+
+        // A span which the built-in parser refuses may also be no expression,
+        // but several arguments or elements, say.
+        if ((end == @refused) || (end == @accepted)) {
+          note(@partial, name)
+        } else {
+          note(end, `${name}@${start}+${span[@length]}`, result[@why])
+          goesInside = end == @notYet
+        }
+      }
+    }
+
+    if (goesInside) {
+      const parts = ((node instanceof Array) ? node
+        : (node instanceof Pickle) && (node.payload instanceof Record)
+          && (node.tag != @core.flan.ast.Literal@1)
+          ? [...node.payload].map(fn (-, entry) => entry[@value])
+          : [])
+
+      parts.forEach(fn (-, part) {
+        if ((part instanceof Pickle) || (part instanceof Array)) {
+          waiting = { after: ?waiting, node: part, :span }
+        }
+      })
+    }
+  }
+}
+
+const given    = parse(options, args)
+const form     = given[@options][@form] ?? "program"
+const keywords = {
+  form:     forms[form],
+  itemName: ?(given[@options][@itemName]? ? {
+    (given[@options][@itemName]): true
+  }.keys()[0] : void)
+}
+
+// The parser is a program beside this one. A program cannot import another
+// file, so that one runs in a vat of its own, and this one has its face.
+const ownPath    = argv[argv.length - args.length - 1]
+const directory  = ownPath[..!(ownPath.locateLast("/") ?? -1) + 1]
+const parserPath = `${directory}flanParser.flan`
+const parser     = vats.make(
+  flanCode.parse(readFile(parserPath), path: parserPath), grant: {}).init()
+
+given[@args].forEach(fn (-, path) {
+  const written = readFile(path)
+  const text    = (form == "module") ? programOf(written) : written
+  const all     = { ...keywords, :path }
+
+  if (given[@options][@pieces]?) {
+    comparePieces(parser, path, text, all)
+    return
+  }
+
+  const result = compare(parser, text, all)
+
+  note(result[@end], path, result[@why])
+})
+
+stdout.printStr(`${given[@args].length} files\n`)
+[
+  @same, @different, @accepted, @refused, @notYet, @partial
+].forEach(fn (-, end) {
+  stdout.printStr(`${counts[end]} ${ends[end]}\n`)
+})
+notYetCounts.forEach(fn (what, count) {
+  stdout.printStr(`  ${count} stopped at ${what.string}\n`)
+})
+
+if ((counts[@different] + counts[@accepted]) != 0) {
+  intrinsics.exit.break(1)
+}

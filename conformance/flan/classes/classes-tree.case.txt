@@ -14,7 +14,7 @@ $ fvi --no-read --write-format=debug:compact '[[1, 2], #0x[01], true, 1.0, 1, nu
 --
 
 $ fvi --no-read --write-format=debug:compact '[#0x[01].hash(@sha256).class, intrinsics.iota().class, stdin.iota.class]'
-[#Class(Hash),#Class(Iota),#Class(Iota)]
+[#Class(Hash),#1=#Class(Iota),#1]
 --
 
 # A data type's class's name is its type's name capitalized.
