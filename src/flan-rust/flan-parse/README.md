@@ -26,9 +26,13 @@ for the Flan programming language, based on the JS reference's
   literals, `target(*message)`, array/record spreads, indexed array entries,
   record shorthand (`:name`, `:?name`), slice forms (`[a..b]`, `[a..!b]`, and
   open ends), template literals, and `=>` placement rules.
-* `check`: validates loop/named-block breaks (`LoopBreaks`), ignored results,
+* `lower`: lowers the surface `flan_ast::Program` into the canonical
+  `flan_ast::core_ast::CoreProgram` matching the JS parser's desugaring.
+* `check` and `class_checks`: validate canonical `CoreProgram` / `CoreExpr`
+  trees for loop/named-block breaks (`LoopBreaks`), ignored results,
   self-referencing initializers, unused bindings and imports, immutable guard
-  names (`MutableGuard`), and unbound variables before evaluation.
+  names (`MutableGuard`), class member/super/constructor rules, and unbound
+  variables before evaluation.
 
 ## References
 

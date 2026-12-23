@@ -985,42 +985,6 @@ impl RuntimeArrayBuilder {
         builder.finish()
     }
 
-    pub(crate) fn set_at(
-        &mut self,
-        index: usize,
-        value: Option<RuntimeValue>,
-    ) -> Result<(), RuntimeError> {
-        self.materialize_passthrough();
-        if index >= MAX_ARRAY_LENGTH {
-            return Err(RuntimeError::array_too_long());
-        }
-        if index + 1 > self.len {
-            self.len = index + 1;
-        }
-        match self.entries.binary_search_by_key(&index, |(i, _)| *i) {
-            Ok(pos) => match value {
-                Some(v) => {
-                    if !matches!(v, RuntimeValue::Data(_)) {
-                        self.all_data = false;
-                    }
-                    self.entries[pos].1 = v;
-                }
-                None => {
-                    self.entries.remove(pos);
-                }
-            },
-            Err(pos) => {
-                if let Some(v) = value {
-                    if !matches!(v, RuntimeValue::Data(_)) {
-                        self.all_data = false;
-                    }
-                    self.entries.insert(pos, (index, v));
-                }
-            }
-        }
-        Ok(())
-    }
-
     pub(crate) fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
         if let Some(arr) = self.passthrough.take() {
             return Ok(arr);

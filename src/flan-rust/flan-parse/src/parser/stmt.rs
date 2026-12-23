@@ -500,13 +500,13 @@ impl<'a> Parser<'a> {
             };
 
             if first.is_punct("=>") {
-                if let Some(mark_pos) = marked_unused {
-                    return Err(self.unused_not_definition(mark_pos));
-                }
                 if at_top && self.mode == ParseMode::TopLevel {
                     return Err(
                         self.syn_msg(first.pos, "Cannot use a `=>` statement outside a block.")
                     );
+                }
+                if let Some(mark_pos) = marked_unused {
+                    return Err(self.unused_not_definition(mark_pos));
                 }
                 if at_top && self.mode == ParseMode::Module {
                     return Err(self.syn_msg(

@@ -737,7 +737,9 @@ enum ArrayState {
     Item {
         item_start: usize,
     },
-    Continued,
+    Continued {
+        item_start: usize,
+    },
     HoleCount {
         entry_start: usize,
     },

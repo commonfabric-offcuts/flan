@@ -13,7 +13,6 @@ use flan_ast::{
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{Span, Wtf8Buf, Wtf8String};
 
-use crate::check::push_expr_children;
 use crate::class_checks::CLASS_METHOD_NAMES;
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
@@ -1559,7 +1558,7 @@ impl<'a> Parser<'a> {
 
         // Only wrap with a synthesized `super()` when the constructor does not
         // already call `super(...)` (`LanguageParser.#instanceConstructorOf`).
-        let explicit_super = crate::class_checks::calls_super(&ctor_body);
+        let explicit_super = calls_super(&ctor_body);
         let body = if explicit_super {
             *ctor_body
         } else {
@@ -2395,7 +2394,7 @@ pub(super) fn rewrite_all_state_refs(
                     Expr::Array { items, .. } => {
                         for item in items.iter_mut().rev() {
                             match item {
-                                ArrayItem::Element(e)
+                                ArrayItem::Element { expr: e, .. }
                                 | ArrayItem::OptionalElement { expr: e, .. }
                                 | ArrayItem::Spread { expr: e, .. } => {
                                     stack.push(MutWork::Expr(e.as_mut()));
@@ -2551,6 +2550,298 @@ pub(super) fn rewrite_all_state_refs(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Returns `true` if `body` contains any `super(...)` call belonging to the
+/// enclosing class (i.e., outside nested class bodies), mirroring JS
+/// `ClassChecks.callsSuper`.
+fn calls_super(body: &Expr) -> bool {
+    enum Work<'a> {
+        Expr(&'a Expr),
+        Stmt(&'a Statement),
+        FnDef(&'a FnDef),
+        ShadowThis,
+        UnshadowThis(usize),
+    }
+
+    let this_name = Wtf8String::from("this");
+    let mut this_shadows: usize = 0;
+    let mut stack: Vec<Work<'_>> = vec![Work::Expr(body)];
+
+    while let Some(item) = stack.pop() {
+        match item {
+            Work::ShadowThis => this_shadows += 1,
+            Work::UnshadowThis(saved) => this_shadows = saved,
+            Work::FnDef(f) => {
+                let saved = this_shadows;
+                stack.push(Work::UnshadowThis(saved));
+                stack.push(Work::Expr(&f.body));
+                for p in &f.params {
+                    if p.name.as_ref() == Some(&this_name) {
+                        stack.push(Work::ShadowThis);
+                    }
+                }
+                if f.binds_own_name && f.name.as_ref() == Some(&this_name) {
+                    stack.push(Work::ShadowThis);
+                }
+            }
+            Work::Stmt(stmt) => match stmt {
+                Statement::Const(c) => stack.push(Work::Expr(&c.value)),
+                Statement::Let(l) => {
+                    if let Some(ref v) = l.value {
+                        stack.push(Work::Expr(v));
+                    }
+                }
+                Statement::Assign(a) => stack.push(Work::Expr(&a.value)),
+                Statement::Fn(f) => stack.push(Work::FnDef(f)),
+                Statement::Class(c) => stack.push(Work::Expr(&c.superclass)),
+                Statement::Expr(e) => stack.push(Work::Expr(e)),
+            },
+            Work::Expr(expr) => match expr {
+                Expr::SuperConstruct { .. } => {
+                    if this_shadows == 0 {
+                        return true;
+                    }
+                }
+                Expr::Literal { .. }
+                | Expr::Void { .. }
+                | Expr::Super { .. }
+                | Expr::Var { .. } => {}
+                Expr::Class(c) => stack.push(Work::Expr(&c.superclass)),
+                Expr::Fn(f) => stack.push(Work::FnDef(f)),
+                Expr::Block {
+                    breaker,
+                    statements,
+                    result,
+                    ..
+                } => {
+                    let saved = this_shadows;
+                    stack.push(Work::UnshadowThis(saved));
+                    if let Some(res) = result {
+                        stack.push(Work::Expr(&res.expr));
+                    }
+                    let mut i = statements.len();
+                    while i > 0 {
+                        i -= 1;
+                        if matches!(
+                            statements[i],
+                            Statement::Const(_)
+                                | Statement::Let(_)
+                                | Statement::Fn(_)
+                                | Statement::Class(_)
+                        ) {
+                            let end = i + 1;
+                            while i > 0
+                                && matches!(
+                                    statements[i - 1],
+                                    Statement::Fn(_) | Statement::Class(_)
+                                )
+                            {
+                                i -= 1;
+                            }
+                            while i > 0
+                                && matches!(
+                                    statements[i - 1],
+                                    Statement::Const(_) | Statement::Let(_)
+                                )
+                            {
+                                i -= 1;
+                            }
+                            for s in statements[i..end].iter().rev() {
+                                stack.push(Work::Stmt(s));
+                            }
+                            for s in &statements[i..end] {
+                                let dname = match s {
+                                    Statement::Const(c) => Some(&c.name),
+                                    Statement::Let(l) => Some(&l.name),
+                                    Statement::Fn(f) => f.name.as_ref(),
+                                    Statement::Class(c) => c.name.as_ref(),
+                                    _ => None,
+                                };
+                                if dname == Some(&this_name) {
+                                    stack.push(Work::ShadowThis);
+                                }
+                            }
+                        } else {
+                            stack.push(Work::Stmt(&statements[i]));
+                        }
+                    }
+                    if breaker.as_ref() == Some(&this_name) {
+                        stack.push(Work::ShadowThis);
+                    }
+                }
+                Expr::Try(t) => {
+                    if let Some(ref fin) = t.finally_block {
+                        stack.push(Work::Expr(fin));
+                    }
+                    if let Some(ref h) = t.handler {
+                        let saved = this_shadows;
+                        stack.push(Work::UnshadowThis(saved));
+                        stack.push(Work::Expr(h));
+                        if t.catch_binding
+                            .as_ref()
+                            .is_some_and(|cb| cb.name == this_name)
+                        {
+                            stack.push(Work::ShadowThis);
+                        }
+                    }
+                    stack.push(Work::Expr(&t.body));
+                }
+                other => push_expr_children(other, &mut stack, Work::Expr),
+            },
+        }
+    }
+    false
+}
+
+fn push_call_args_children<'a, T>(
+    args: &'a [CallArg],
+    stack: &mut Vec<T>,
+    mut wrap: impl FnMut(&'a Expr) -> T,
+) {
+    for arg in args.iter().rev() {
+        match arg {
+            CallArg::Positional { expr: e, .. }
+            | CallArg::OptionalPositional { expr: e, .. }
+            | CallArg::Spread { expr: e, .. }
+            | CallArg::KeywordSpread { expr: e, .. } => stack.push(wrap(e)),
+            CallArg::Keyword(kw) => {
+                match &kw.value {
+                    KeywordArgValue::Expr(e) | KeywordArgValue::Optional { expr: e, .. } => {
+                        stack.push(wrap(e));
+                    }
+                }
+                if let RecordKey::Computed(k) = &kw.key {
+                    stack.push(wrap(k));
+                }
+            }
+        }
+    }
+}
+
+fn push_expr_children<'a, T>(
+    expr: &'a Expr,
+    stack: &mut Vec<T>,
+    mut wrap: impl FnMut(&'a Expr) -> T,
+) {
+    match expr {
+        Expr::Literal { .. }
+        | Expr::Void { .. }
+        | Expr::Super { .. }
+        | Expr::Var { .. }
+        | Expr::Block { .. }
+        | Expr::Try(_)
+        | Expr::Fn(_)
+        | Expr::Class(_) => {}
+        Expr::Array { items, .. } => {
+            for it in items.iter().rev() {
+                match it {
+                    ArrayItem::Element { expr: e, .. }
+                    | ArrayItem::OptionalElement { expr: e, .. }
+                    | ArrayItem::Spread { expr: e, .. } => {
+                        stack.push(wrap(e));
+                    }
+                    ArrayItem::HoleRun { count: c, .. } => stack.push(wrap(c)),
+                    ArrayItem::Indexed(entry) => {
+                        match &entry.value {
+                            ArrayIndexedValue::Expr(v)
+                            | ArrayIndexedValue::Optional { expr: v, .. } => stack.push(wrap(v)),
+                            ArrayIndexedValue::Hole(_) => {}
+                        }
+                        stack.push(wrap(&entry.index));
+                    }
+                    ArrayItem::LitHoles { .. } => {}
+                }
+            }
+        }
+        Expr::Record { entries, .. } => {
+            for e in entries.iter().rev() {
+                match e {
+                    RecordEntry::Pair(pair) => {
+                        match &pair.value {
+                            RecordValue::Expr(v) | RecordValue::Optional(v) => stack.push(wrap(v)),
+                            RecordValue::Delete(_) => {}
+                        }
+                        if let RecordKey::Computed(k) = &pair.key {
+                            stack.push(wrap(k));
+                        }
+                    }
+                    RecordEntry::Spread { expr, .. } => stack.push(wrap(expr)),
+                }
+            }
+        }
+        Expr::Pickle { tag, payload, .. } => {
+            stack.push(wrap(payload));
+            if let PickleTag::Computed(t) = tag {
+                stack.push(wrap(t));
+            }
+        }
+        Expr::MessageLiteral { name, args, .. } => {
+            push_call_args_children(args, stack, &mut wrap);
+            if let MessageName::Computed(e) = name {
+                stack.push(wrap(e));
+            }
+        }
+        Expr::Unary { operand, .. } | Expr::IsPresent { expr: operand, .. } => {
+            stack.push(wrap(operand));
+        }
+        Expr::Binary { left, right, .. } => {
+            stack.push(wrap(right));
+            stack.push(wrap(left));
+        }
+        Expr::VoidWrangler { operands, .. } => {
+            for op in operands.iter().rev() {
+                stack.push(wrap(op));
+            }
+        }
+        Expr::Get { target, .. } | Expr::StaticRef { target, .. } => stack.push(wrap(target)),
+        Expr::MethodCall { target, args, .. } | Expr::Call { target, args, .. } => {
+            push_call_args_children(args, stack, &mut wrap);
+            stack.push(wrap(target));
+        }
+        Expr::SuperConstruct { args, .. } => {
+            push_call_args_children(args, stack, wrap);
+        }
+        Expr::ApplyMessage {
+            target, message, ..
+        } => {
+            stack.push(wrap(message));
+            stack.push(wrap(target));
+        }
+        Expr::Index { target, key, .. } => {
+            stack.push(wrap(key));
+            stack.push(wrap(target));
+        }
+        Expr::If {
+            test,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            if let Some(eb) = else_branch {
+                stack.push(wrap(eb));
+            }
+            stack.push(wrap(then_branch));
+            stack.push(wrap(test));
+        }
+        Expr::Loop { body, .. } => {
+            stack.push(wrap(body));
+        }
+        Expr::Throw(t) => {
+            if let Some(ref kws) = t.keywords {
+                for kw in kws.iter().rev() {
+                    stack.push(wrap(&kw.value));
+                }
+            }
+            stack.push(wrap(&t.problem));
+        }
+        Expr::Template(tmpl) => {
+            for hole in tmpl.holes.iter().rev() {
+                push_call_args_children(&hole.keywords, stack, &mut wrap);
+                stack.push(wrap(&hole.value));
             }
         }
     }

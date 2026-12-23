@@ -11,12 +11,13 @@ mod lower;
 mod parser;
 
 pub use check::{
-    BindingInfo, BindingKind, ScopeBindings, check_program, check_syntax_only,
-    check_syntax_only_with_origin,
+    BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,
+    check_core_program, check_core_syntax, check_core_syntax_with_origin, check_core_unbound,
 };
 pub use lower::{
-    COMMAND_LINE_PRELUDE_NAMESPACES, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE,
-    command_line_prelude_imports, free_vars_of_expr, lower_program, prelude_scope_bindings,
+    COMMAND_LINE_PRELUDE_NAMESPACES, LoweredRepl, UNIVERSAL_PRELUDE_CLASS_NAMES,
+    UNIVERSAL_PRELUDE_SOURCE, command_line_prelude_imports, free_vars_of_expr, lower_program,
+    lower_repl_program, prelude_scope_bindings,
 };
 pub use parser::{
     ParseError, ParseMode, ParseOptions, parse_imports, parse_imports_wtf8, parse_program,

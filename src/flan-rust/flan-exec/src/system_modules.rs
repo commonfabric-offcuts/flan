@@ -12,15 +12,16 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use flan_ast::{BlockResult, Expr, RecordEntry, RecordKey, RecordPair, RecordValue};
-use flan_data_model::{FabricRecord, Problem, Value};
+use flan_ast::core_ast::{CoreBlock, CoreCall, CoreExpr, CoreMessage, CoreProgram};
+use flan_data_model::{FabricRecord, FabricSymbol, Problem, Value};
 use flan_parse::{
-    BindingInfo, BindingKind, ParseMode, ScopeBindings, check_program, parse_program,
+    BindingInfo, BindingKind, CoreCheckOptions, ParseMode, ScopeBindings, check_core_program,
+    lower_repl_program, parse_program,
 };
-use flan_util::{Span, Wtf8String, content_of_wtf8, name_text_of_wtf8};
+use flan_util::{Wtf8String, content_of_wtf8, name_text_of_wtf8};
 
 use crate::builtins::{builtin_core_record, lookup_source_binding};
-use crate::compile::{CompileEnv, TopLevelEntry, compile_program};
+use crate::compile::{CompileEnv, TopLevelEntry, compile_core_program};
 use crate::heap::{BreakerId, SessionHeap};
 use crate::problem_err;
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
@@ -172,7 +173,7 @@ impl SystemModules {
         let (prelude_scope, prelude_vals) = module_universal_prelude();
         let empty_scope = ScopeBindings::new();
 
-        let mut program = parse_program(
+        let surface = parse_program(
             &text,
             Some(&source_path),
             ParseMode::Module,
@@ -186,11 +187,13 @@ impl SystemModules {
             )
         })?;
 
-        check_program(
-            &program,
+        let mut lowered = lower_repl_program(&surface, &[]);
+
+        check_core_program(
+            &lowered.program,
             &text,
             Some(&source_path),
-            ParseMode::Module,
+            CoreCheckOptions::default(),
             &prelude_scope,
             &empty_scope,
             &empty_scope,
@@ -201,17 +204,6 @@ impl SystemModules {
                 e.format_with_source(Some(&text), Some(&source_path)),
             )
         })?;
-
-        // Check that the module names nothing outside what it imports or the
-        // universal prelude (matching `FreeVariables.of(program)` in JS).
-        if let Some(free) = first_free_variable(&program, &prelude_scope) {
-            return Err(system_flan_error(
-                &source_path,
-                format!(
-                    "It names `{free}`; a module may name nothing from outside itself but what it imports."
-                ),
-            ));
-        }
 
         chain.push(source_path.clone());
         let res = self.resolve_and_eval_module(
@@ -219,7 +211,8 @@ impl SystemModules {
             name,
             &source_path,
             &text,
-            &mut program,
+            &mut lowered.program,
+            lowered.top_block_depth,
             &prelude_vals,
             chain,
             heap,
@@ -248,7 +241,8 @@ impl SystemModules {
         name: &str,
         source_path: &str,
         text: &str,
-        program: &mut flan_ast::Program,
+        program: &mut CoreProgram,
+        top_block_depth: usize,
         prelude_vals: &HashMap<Wtf8String, RuntimeValue>,
         chain: &mut Vec<String>,
         heap: &mut SessionHeap,
@@ -367,37 +361,40 @@ impl SystemModules {
 
         // Synthesize the module's exports record as its block result.
         let result_expr = if program.exports.is_empty() {
-            Expr::Literal {
-                value: Value::Record(FabricRecord::empty()),
-                span: Span::default(),
-            }
+            CoreExpr::literal(Value::Record(FabricRecord::empty()), None)
         } else {
-            let entries = program
-                .exports
-                .iter()
-                .map(|exp| {
-                    RecordEntry::Pair(Box::new(RecordPair {
-                        key: RecordKey::Static(exp.clone()),
-                        key_span: Span::default(),
-                        value: RecordValue::Expr(Box::new(Expr::Var {
-                            name: exp.clone(),
-                            span: Span::default(),
-                        })),
-                        value_span: Span::default(),
-                        span: Span::default(),
-                    }))
-                })
-                .collect();
-            Expr::Record {
-                entries,
-                span: Span::default(),
+            let mut args = Vec::with_capacity(program.exports.len() * 2);
+            for exp in &program.exports {
+                let sym = FabricSymbol::new(exp.clone()).expect("export name fits symbol");
+                args.push(CoreExpr::literal(Value::Symbol(sym), None));
+                args.push(CoreExpr::var_ref(exp.clone(), None));
             }
+            CoreExpr::Call(Box::new(CoreCall {
+                target: Box::new(CoreExpr::Intrinsics),
+                message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
+                    name: Wtf8String::from("record"),
+                    args,
+                    keywords: Vec::new(),
+                    span: None,
+                }))),
+                span: None,
+            }))
         };
-        program.result = Some(BlockResult {
-            optional: false,
-            expr: Box::new(result_expr),
-            span: Span::default(),
-        });
+        if let CoreExpr::Block(ref mut b) = *program.body {
+            let taken = std::mem::replace(
+                b.as_mut(),
+                CoreBlock {
+                    breaker_name: None,
+                    vars: Vec::new(),
+                    funcs: Vec::new(),
+                    statements: Vec::new(),
+                    result: None,
+                    result_opt: false,
+                    span: None,
+                },
+            );
+            *b.as_mut() = taken.with_top_level_result(result_expr, false);
+        }
 
         let exports_set: HashSet<Wtf8String> = program.exports.iter().cloned().collect();
         let empty_grants = HashMap::new();
@@ -410,6 +407,7 @@ impl SystemModules {
             auto_last_value: false,
             last_value: None,
             is_repl: false,
+            top_block_depth,
             module_iota_source: Some(source_path),
             module_exports: Some(&exports_set),
         };
@@ -417,7 +415,7 @@ impl SystemModules {
             path: Some(source_path.to_string()),
             text: text.to_string(),
         });
-        let code = compile_program(program, source_entry, &compile_env);
+        let code = compile_core_program(program, source_entry, &compile_env);
 
         // Keep already-cached module records and this module's imported values
         // rooted during evaluation in case GC triggers mid-load.
@@ -525,20 +523,4 @@ fn system_flan_error(source_path: &str, detail: String) -> EvalError {
         })
         .ending_run(),
     )
-}
-
-/// Checks for any variable reference that is neither bound inside `program`,
-/// imported by `program`, nor in `prelude_scope`. Because `check_program`
-/// already runs with empty grants/top-level scopes, any remaining unbound
-/// reference is caught as `UnboundVariable` by `check_program` — except if
-/// `check_program` allowed anything special; we double-check via the same pass
-/// here for safety.
-fn first_free_variable(
-    _program: &flan_ast::Program,
-    _prelude_scope: &ScopeBindings,
-) -> Option<String> {
-    // `check_program(&program, &prelude_scope, &empty, &empty)` already rejects
-    // every unbound variable in a module (including host grants like `stdout`,
-    // `args`, `env`, etc.) because `grants_scope` and `prior_bindings` are empty.
-    None
 }

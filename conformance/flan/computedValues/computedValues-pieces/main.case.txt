@@ -319,3 +319,102 @@ stderr:
 same.flan:8:1-33: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
+
+#
+# The parentheses around an element are part of its stretch, though not of its own
+# node.
+#
+
+$ flan --debug-ast --eval '[hole, (x), 1, (y + 1), hole]'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 4,
+            start: 1
+          },
+          value: [
+            hole
+          ]
+        },
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.VarRef@1 {
+                name: @x,
+                span: {
+                  length: 1,
+                  start: 8
+                }
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 1,
+                  start: 12
+                },
+                value: 1
+              },
+              #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [
+                    #core.flan.ast.VarRef@1 {
+                      name: @y,
+                      span: {
+                        length: 1,
+                        start: 16
+                      }
+                    },
+                    #core.flan.ast.Literal@1 {
+                      span: {
+                        length: 1,
+                        start: 20
+                      },
+                      value: 1
+                    }
+                  ],
+                  name: @"infix +"
+                },
+                span: {
+                  length: 5,
+                  start: 16
+                },
+                target: #core.flan.ast.Intrinsics@1(null)
+              }
+            ],
+            name: @array
+          },
+          span: {
+            length: 15,
+            start: 7
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 4,
+            start: 24
+          },
+          value: [
+            hole
+          ]
+        }
+      ],
+      name: @concat
+    },
+    span: {
+      length: 29,
+      start: 0
+    },
+    target: #core.flan.ast.Literal@1 {
+      value: []
+    }
+  },
+  span: {
+    length: 29,
+    path: "program",
+    start: 0
+  }
+}
+--

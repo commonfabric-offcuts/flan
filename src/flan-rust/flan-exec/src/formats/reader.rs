@@ -14,8 +14,8 @@ use flan_fval1::{
     parse_next_from_stream, parse_one_from_stream,
 };
 use flan_parse::{
-    ParseError, ParseMode, ParseOptions, check_syntax_only_with_origin, lower_program,
-    parse_program_with_options, prelude_scope_bindings,
+    CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax_with_origin,
+    lower_program, parse_program_with_options, prelude_scope_bindings,
 };
 use flan_util::{LineTally, Wtf8String, exceeds_utf16_len};
 use num_bigint::BigInt;
@@ -329,16 +329,16 @@ pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, 
         opts,
     )
     .map_err(wrap_parse_err)?;
-    check_syntax_only_with_origin(
-        &program,
+    let core_prog = lower_program(&program, &[], None);
+    check_core_syntax_with_origin(
+        &core_prog,
         &text,
         Some(&path_lossy),
-        ParseMode::Program,
+        CoreCheckOptions::default(),
+        &[],
         origin,
     )
     .map_err(wrap_parse_err)?;
-
-    let core_prog = lower_program(&program, &[], None);
     let val = core_program_to_value_with_path(&core_prog, Some(path))?;
     Ok(val)
 }
