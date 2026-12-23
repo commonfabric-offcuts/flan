@@ -4777,23 +4777,23 @@ const i2 = o2.makeInst(20)
         Some("[[1,10,100],[2,20,100],true,false,true,false,[101,100]]")
     );
 
-    // Unready class `StaticRef` inherits the exact enclosing span across forms.
+    // Unready class `StaticRef` is located at the read (`class.T`), not the call.
     for (prog, expected_loc) in [
         (
             "unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T }",
-            "p:1:62-72",
+            "p:1:89-95",
         ),
         (
             "unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T + 1 }",
-            "p:1:89-99",
+            "p:1:89-95",
         ),
         (
             "unused class A { static const T = 1; unused static const S = new A().f(); public f() { return class.T } }",
-            "p:1:88-101",
+            "p:1:95-101",
         ),
         (
             "unused class A { static const T = 1; unused static const S = new A().f(); public f() { const x = class.T; return x } }",
-            "p:1:88-104",
+            "p:1:98-104",
         ),
     ] {
         let (mut sess, _) = new_session();
@@ -6165,5 +6165,195 @@ fn result_guard_and_frame_exit_errors_unwind_cleanly_across_catch_and_finally() 
     assert_eq!(
         re.problem().tag().as_str(),
         Some("core.problem.EngineFailure@1")
+    );
+}
+
+#[test]
+fn spanless_ast_error_locations_and_pathless_stacks() {
+    let run_err = |ast: &str| -> String {
+        let (mut sess, _) = new_session();
+        let err = sess
+            .eval(ast, Some("program"), ParseMode::Eval)
+            .expect_err("expected runtime/check error");
+        sess.format_error(&err, None, Some("program"))
+    };
+    let run_ok = |ast: &str| -> String {
+        let (mut sess, _) = new_session();
+        let val = sess
+            .eval(ast, Some("program"), ParseMode::Eval)
+            .expect("expected success")
+            .expect("expected value");
+        stringify_runtime_debug(&val, Layout::Compact).unwrap()
+    };
+
+    // B1: Error in spanless call locates at enclosing Function.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { span: { start: 7, length: 20 }, name: @f, args: [], expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } } } ], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
+        ),
+        "nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+
+    // B2: Error in spanless call locates at Program when nothing nearer has a span.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } } }"#
+        ),
+        "nowhere@0+90: Index must be an `Int`; got a value of class `Symbol`."
+    );
+
+    // B3: Caught error locates first non-built-in frame at enclosing Try; handler
+    // and finally also inherit Try's span.
+    assert_eq!(
+        run_ok(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @e }, message: #core.flan.ast.Message@1 { name: @"get stack", args: [] } } } }"#
+        ),
+        r#"[{builtIn:true,name:@"op []",span:{path:"core:base"}},{span:{length:20,path:"nowhere",start:7}}]"#
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, unused: true }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @y } ] } } } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Literal@1 { value: 1 }, finally: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @y } ] } } } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+
+    // B4: Spanless Function locates at its defining enclosing Block, not the Call.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Call@1 { span: { start: 30, length: 40 }, target: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } } } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+
+    // B5: Message, VoidWrangler (including last operand), IsVoid, and IsPresent
+    // each locate spanless errors inside them.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @m, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.VoidWrangler@1 { span: { start: 7, length: 20 }, operands: [#core.flan.ast.Block@1 { statements: [] }, #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.IsVoid@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } } } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Call@1 { span: { start: 3, length: 30 }, target: #core.flan.ast.IsVoid@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } } }, message: #core.flan.ast.Message@1 { name: @"op !", args: [] } } }"#
+        ),
+        "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
+    );
+
+    // A (spanless StaticRef): falls back to enclosing Function, not caller Call.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @A, unused: true, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticVars: [#core.flan.ast.ClassVar@1 { name: @T }, #core.flan.ast.ClassVar@1 { name: @S, unused: true }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @T, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.VarSet@1 { name: @S, expr: #core.flan.ast.Call@1 { span: { start: 40, length: 10 }, target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @A }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @f, args: [] } } }] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, instanceMethods: [#core.flan.ast.Function@1 { span: { start: 60, length: 15 }, name: @f, args: [], expr: #core.flan.ast.StaticRef@1 { target: #core.flan.ast.VarRef@1 { name: @A }, name: @T } }] }], statements: [] } }"#
+        ),
+        "p@60+15: Cannot use class `A` before its initialization is complete."
+    );
+
+    // C1 & C2: Result guard with no span uses `expr` (not caller's Block).
+    assert_eq!(
+        run_ok(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, name: @String }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @String }, expr: #core.flan.ast.Literal@1 { span: { start: 20, length: 1 }, value: 5 } }], statements: [], result: #core.flan.ast.Try@1 { body: #core.flan.ast.Block@1 { span: { start: 30, length: 12 }, statements: [], result: #core.flan.ast.Call@1 { span: { start: 35, length: 3 }, target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @e }, message: #core.flan.ast.Message@1 { name: @"get stack", args: [] } } } } }"#
+        ),
+        r#"[{name:@f,span:{length:1,path:"p",start:20}},{span:{length:3,path:"p",start:35}}]"#
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { span: { start: 20, length: 3 }, value: "x" } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
+        ),
+        "p@20+3: The value must be accepted by `Int`; got a value of class `String`."
+    );
+
+    // C3: Wrong argument count to `new` through pass-through default
+    // constructors locates at the Block around `new`, not the Class definition.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Class@1 { span: { start: 50, length: 30 }, instanceConstructor: #core.flan.ast.Function@1 { args: [ #core.flan.ast.Arg@1 { kind: @rest, name: @"new args" }, #core.flan.ast.Arg@1 { kind: @keywordRest, name: @"new keywords" } ], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.VarRef@1 { name: @"new args" }, keywords: #core.flan.ast.VarRef@1 { name: @"new keywords" } } ] }}, name: @A, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }}, superclass: #core.flan.ast.VarRef@1 { name: @Object } } ], result: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [ #core.flan.ast.Literal@1 { value: 1 } ], name: @"op new" }, target: #core.flan.ast.VarRef@1 { name: @A } } }, statements: [] }}"#
+        ),
+        "p@7+20: Method `.\"op new\"()` takes 0 arguments; got 1."
+    );
+
+    // C4: NotExtendable with spanless superclass locates at Class.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @StreamMark, name: @StreamMark }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { span: { start: 7, length: 20 }, name: @C, unused: true, superclass: #core.flan.ast.VarRef@1 { name: @StreamMark }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#
+        ),
+        "p@7+20: Cannot extend class `StreamMark`: it is final."
+    );
+
+    // C5: Guarded static variable initializer locates at staticConstructor.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }, { key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { span: { start: 7, length: 60 }, name: @C, unused: true, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticVars: [#core.flan.ast.ClassVar@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, unused: true }], staticConstructor: #core.flan.ast.Function@1 { span: { start: 20, length: 9 }, args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#
+        ),
+        "p@20+9: The value must be accepted by `Int`; got a value of class `String`."
+    );
+
+    // C6: Span on unwrapped `"break return"` Block locates spanless If test inside it.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerName: @"break return", span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, name: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
+        ),
+        "p@7+20: If test must be a `Boolean`; got a value of class `Message`."
+    );
+
+    // C7: Spanless Import of missing source or name locates at Program (not use
+    // site); namespace import missing name locates at enclosing span of use.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:nope", bindings: [{ key: @x, name: @x }] }], body: #core.flan.ast.VarRef@1 { span: { start: 40, length: 1 }, name: @x } }"#
+        ),
+        "p@0+90: Cannot import from `core:nope`: no such source."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @NoSuch, name: @NoSuch }] }], body: #core.flan.ast.VarRef@1 { span: { start: 40, length: 1 }, name: @NoSuch } }"#
+        ),
+        "p@0+90: Cannot import `NoSuch` from `core:base`: it has no `NoSuch`."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", namespace: @b, bindings: [{ key: @NoSuch, name: @"b NoSuch" }] }], body: #core.flan.ast.IsVoid@1 { span: { start: 15, length: 8 }, expr: #core.flan.ast.VarRef@1 { name: @"b NoSuch" } } }"#
+        ),
+        "p@15+8: Cannot import `b.NoSuch`: `core:base` has no `NoSuch`."
+    );
+
+    // Uncaught `throw` with empty stack stays unlocated even with Program span.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Throw@1 { problem: #core.flan.ast.Literal@1 { value: #core.problem.VoidResult@1 {} }, keywords: #core.flan.ast.Literal@1 { value: { stack: [] } } } }"#
+        ),
+        "Cannot return `void` from this function."
+    );
+
+    // D: Pathless Program leaves `path` out of stack frames (`@52+7`), while
+    // host error reporting falls back to the program's name (`program@52+7`).
+    assert_eq!(
+        run_ok(
+            r#"fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:errors", bindings: [{ key: @locationOf, name: @locationOf }] }], body: #core.flan.ast.Try@1 { body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @locationOf }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.VarRef@1 { name: @e }] } } } }"#
+        ),
+        r#""@52+7""#
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } } }"#
+        ),
+        "program@52+7: Index must be an `Int`; got a value of class `Symbol`."
     );
 }

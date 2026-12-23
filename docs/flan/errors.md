@@ -925,7 +925,8 @@ an argument which produces `void`, that argument; an
 [`if`](./blocks.md#if)'s test which produces `void` or a value other than a
 `boolean`, all of it; a variable with no binding; or the expression of a
 `const` declaration which produces `void`. A part of a program with no span of
-its own is located by the nearest part around it which has one. So `[it[@x]]`,
+its own is located by the nearest part around it which has one: the function it
+is in, say, or the whole program where nothing nearer has one. So `[it[@x]]`,
 `it.hash(it[@x])`, `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]`
 against `[1]` each report ``Index must be an `Int`; got a value of class
 `Symbol`.`` located at `it[@x]`: `program:1:2-7`, `program:1:9-14`,

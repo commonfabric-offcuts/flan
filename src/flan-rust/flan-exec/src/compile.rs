@@ -64,6 +64,9 @@ pub(crate) struct IotaPlan {
     /// Optional desugaring outermost call (`main(...)` or `vatBody(...)`) whose
     /// activation frame ends stack traces (`CallSite.isOutermost`).
     pub(crate) outermost_call: Option<*const CoreCall>,
+    /// Synthetic desugaring functions that are none of the program's text and
+    /// therefore never inherit enclosing program spans (`IotaPlan.isUnlocated`).
+    pub(crate) unlocated_fns: HashSet<*const CoreFunction>,
 }
 
 impl IotaPlan {
@@ -78,6 +81,14 @@ impl IotaPlan {
         plan.outermost_call = vat_prog.outermost_call().map(|c| c as *const CoreCall);
 
         if let Some((body_fn, emit_fn, face_cls)) = vat_prog.top_level_parts() {
+            plan.unlocated_fns.insert(init_ptr);
+            plan.unlocated_fns.insert(emit_fn as *const CoreFunction);
+            plan.unlocated_fns
+                .insert(face_cls.instance_constructor.as_ref() as *const CoreFunction);
+            for method in &face_cls.instance_methods {
+                plan.unlocated_fns.insert(method as *const CoreFunction);
+            }
+
             let body_ptr = body_fn as *const CoreFunction;
             plan.func_iotas.insert(body_ptr, system_iotas::INTERNAL_ID);
             plan.ownless_fns.insert(body_ptr);
@@ -266,6 +277,12 @@ pub(crate) struct FuncCode {
     pub(crate) result_opt: bool,
     pub(crate) body: ExprId,
     pub(crate) body_span: Span,
+    /// Locating span of the function itself (its own span, or that of the
+    /// nearest enclosing AST node up to the program, with inherited path).
+    pub(crate) enclosing_span: Span,
+    /// Locating span for errors arising inside `body` (the unwrapped
+    /// `"break return"` block's span if non-empty, else `enclosing_span`).
+    pub(crate) body_enclosing_span: Span,
     /// Optional fixed `iota` ID from a system Flan module's `IotaPlan`.
     pub(crate) iota_override: Option<i64>,
 }
@@ -292,6 +309,8 @@ impl FuncCode {
             result_opt: true,
             body: ExprId(0),
             body_span: Span::default(),
+            enclosing_span: Span::default(),
+            body_enclosing_span: Span::default(),
             iota_override: None,
         }
     }
@@ -577,12 +596,15 @@ pub(crate) enum CompiledExpr {
     },
     VoidWrangler {
         operands: Vec<ExprId>,
+        span: Span,
     },
     IsPresent {
         expr: ExprId,
+        span: Span,
     },
     IsVoid {
         expr: ExprId,
+        span: Span,
     },
     If {
         test: ExprId,
@@ -614,6 +636,7 @@ pub(crate) enum CompiledExpr {
         catch_slot: Option<u32>,
         handler: Option<ExprId>,
         finally_block: Option<ExprId>,
+        span: Span,
     },
     Throw {
         problem: ExprId,
@@ -734,6 +757,7 @@ pub(crate) struct CodeUnit {
     pub(crate) funcs: Vec<FuncCode>,
     pub(crate) classes: Vec<ClassCode>,
     pub(crate) root_expr: ExprId,
+    pub(crate) program_span: Span,
     pub(crate) root_frame_size: u32,
     pub(crate) root_top_bindings: Vec<TopLevelBindingSpec>,
     /// Optional desugaring outermost call expression (`main(...)` or
@@ -741,8 +765,36 @@ pub(crate) struct CodeUnit {
     pub(crate) outermost_call: Option<ExprId>,
 }
 
+fn span_non_empty(sp: &Span) -> bool {
+    sp.path.is_some() || sp.start.is_some() || sp.length.is_some()
+}
+
 fn span_or_default(sp: Option<&Span>) -> Span {
     sp.cloned().unwrap_or_default()
+}
+
+fn resolve_span_against(sp: Option<&Span>, around: &Span) -> Span {
+    let Some(s) = sp.filter(|s| span_non_empty(s)) else {
+        return Span::default();
+    };
+    if s.path.is_none() && around.path.is_some() {
+        Span {
+            path: around.path.clone(),
+            start: s.start,
+            length: s.length,
+        }
+    } else {
+        s.clone()
+    }
+}
+
+fn locating_span_against(sp: Option<&Span>, around: &Span) -> Span {
+    let own = resolve_span_against(sp, around);
+    if span_non_empty(&own) {
+        own
+    } else {
+        around.clone()
+    }
 }
 
 /// Mirrors JS `Translator.#statedResultOf`: unwraps synthesized inner
@@ -767,22 +819,6 @@ fn stated_result_of(block: &CoreBlock) -> Option<&CoreExpr> {
         }
     }
     Some(cur)
-}
-
-fn stated_result_span(block: &CoreBlock) -> Span {
-    stated_result_of(block)
-        .and_then(CoreExpr::span)
-        .cloned()
-        .unwrap_or_default()
-}
-
-/// Effective span of a canonical expression as evaluated (`BlockResultExec.span`
-/// is the stated result expression's span for non-optional `=> expr` blocks).
-pub(crate) fn exec_span(expr: &CoreExpr) -> Span {
-    match expr {
-        CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => stated_result_span(b),
-        _ => span_or_default(expr.span()),
-    }
 }
 
 /// Compiles canonical `program` once into a shared immutable `Rc<CodeUnit>`.
@@ -865,6 +901,7 @@ fn match_logical_if(if_node: &CoreIf) -> Option<(bool, &CoreExpr, &CoreExpr)> {
     let else_expr = if_node.else_branch.as_deref()?;
     if is_bool_literal(else_expr, false)
         && let CoreExpr::If(inner) = &*if_node.then_branch
+        && (inner.span.is_none() || inner.span == if_node.span)
         && is_bool_literal(&inner.then_branch, true)
         && inner
             .else_branch
@@ -875,6 +912,7 @@ fn match_logical_if(if_node: &CoreIf) -> Option<(bool, &CoreExpr, &CoreExpr)> {
     }
     if is_bool_literal(&if_node.then_branch, true)
         && let CoreExpr::If(inner) = else_expr
+        && (inner.span.is_none() || inner.span == if_node.span)
         && is_bool_literal(&inner.then_branch, true)
         && inner
             .else_branch
@@ -1255,6 +1293,7 @@ enum CompileWork<'a> {
     },
     PushBlockScope(Option<(ExprId, Wtf8String)>),
     PopBlockScope,
+    PopSpan,
     BindCatch {
         name: Wtf8String,
         slot: u32,
@@ -1295,6 +1334,10 @@ struct Compiler<'a> {
     /// Span of the enclosing instance constructor (inherited by unspanned
     /// synthesized `super(...)` calls).
     current_ctor_span: Option<Span>,
+    /// Stack of locating spans (each with inherited path) enclosing the node
+    /// currently being compiled.
+    span_stack: Vec<Span>,
+    program_span: Span,
     root_expr: ExprId,
     root_top_bindings: Vec<TopLevelBindingSpec>,
     root_body_fn: Option<*const CoreFunction>,
@@ -1320,6 +1363,8 @@ impl<'a> Compiler<'a> {
             break_targets: HashSet::new(),
             intrinsics_const: None,
             current_ctor_span: None,
+            span_stack: vec![Span::default()],
+            program_span: Span::default(),
             root_expr: ExprId(0),
             root_top_bindings: Vec::new(),
             root_body_fn: None,
@@ -1327,6 +1372,41 @@ impl<'a> Compiler<'a> {
             class_iota_overrides: Vec::new(),
             class_object_iota_overrides: Vec::new(),
             outermost_call: None,
+        }
+    }
+
+    fn cur_span(&self) -> &Span {
+        self.span_stack.last().expect("span_stack non-empty")
+    }
+
+    fn resolve_span(&self, sp: Option<&Span>) -> Span {
+        resolve_span_against(sp, self.cur_span())
+    }
+
+    fn locating_span(&self, sp: Option<&Span>) -> Span {
+        locating_span_against(sp, self.cur_span())
+    }
+
+    fn push_resolved_span(&mut self, sp: Span, stack: &mut Vec<CompileWork<'a>>) {
+        if span_non_empty(&sp) {
+            self.span_stack.push(sp);
+            stack.push(CompileWork::PopSpan);
+        }
+    }
+
+    fn resolve_exec_span(&self, expr: &CoreExpr) -> Span {
+        match expr {
+            CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => {
+                let b_loc = self.locating_span(b.span.as_ref());
+                let res =
+                    resolve_span_against(stated_result_of(b).and_then(CoreExpr::span), &b_loc);
+                if span_non_empty(&res) {
+                    res
+                } else {
+                    self.resolve_span(b.span.as_ref())
+                }
+            }
+            _ => self.resolve_span(expr.span()),
         }
     }
 
@@ -1351,6 +1431,7 @@ impl<'a> Compiler<'a> {
             funcs: self.funcs,
             classes: self.classes,
             root_expr: self.root_expr,
+            program_span: self.program_span,
             root_frame_size: root_boundary.max_slot,
             root_top_bindings: self.root_top_bindings,
             outermost_call: self.outermost_call,
@@ -1838,15 +1919,32 @@ impl<'a> Compiler<'a> {
 
     fn resolve_guard(&mut self, g: &CoreVarRef) -> CompiledGuardRef {
         let top = self.boundaries.len() - 1;
-        self.resolve_guard_in(top, g)
+        let span = self.resolve_span(g.span.as_ref());
+        self.resolve_guard_in_with_span(top, g, span)
     }
 
-    fn resolve_guard_in(&mut self, boundary_idx: usize, g: &CoreVarRef) -> CompiledGuardRef {
+    fn resolve_guard_with_wrapper(
+        &mut self,
+        g: &CoreVarRef,
+        wrapper_span: Option<&Span>,
+    ) -> CompiledGuardRef {
+        let top = self.boundaries.len() - 1;
+        let around = self.locating_span(wrapper_span);
+        let span = resolve_span_against(g.span.as_ref(), &around);
+        self.resolve_guard_in_with_span(top, g, span)
+    }
+
+    fn resolve_guard_in_with_span(
+        &mut self,
+        boundary_idx: usize,
+        g: &CoreVarRef,
+        span: Span,
+    ) -> CompiledGuardRef {
         let loc = self.resolve_in_boundary(boundary_idx, &g.name, None);
         CompiledGuardRef {
             loc,
             name: g.name.clone(),
-            span: span_or_default(g.span.as_ref()),
+            span,
             is_static_member: false,
         }
     }
@@ -1856,16 +1954,19 @@ impl<'a> Compiler<'a> {
         boundary_idx: usize,
         static_member_names: Option<&HashSet<Wtf8String>>,
         g: &CoreVarRef,
+        wrapper_span: Option<&Span>,
     ) -> CompiledGuardRef {
+        let around = self.locating_span(wrapper_span);
+        let span = resolve_span_against(g.span.as_ref(), &around);
         if static_member_names.is_some_and(|names| names.contains(&g.name)) {
             return CompiledGuardRef {
                 loc: VarLoc::Unbound,
                 name: g.name.clone(),
-                span: span_or_default(g.span.as_ref()),
+                span,
                 is_static_member: true,
             };
         }
-        self.resolve_guard_in(boundary_idx, g)
+        self.resolve_guard_in_with_span(boundary_idx, g, span)
     }
 
     fn static_ref_context(&self, target: &CoreExpr) -> StaticRefContext {
@@ -1995,12 +2096,12 @@ impl<'a> Compiler<'a> {
 
         for arg in &msg.args {
             let eid = self.reserve_expr();
-            pos_args.push((eid, exec_span(arg)));
+            pos_args.push((eid, self.resolve_exec_span(arg)));
             child_exprs.push((arg, eid));
         }
         for (k, val_expr) in &msg.keywords {
             let vid = self.reserve_expr();
-            kw_args.push((k.clone(), vid, exec_span(val_expr)));
+            kw_args.push((k.clone(), vid, self.resolve_exec_span(val_expr)));
             child_exprs.push((val_expr, vid));
         }
         for (ast, target_id) in child_exprs.into_iter().rev() {
@@ -2017,6 +2118,9 @@ impl<'a> Compiler<'a> {
         if let CoreExpr::Function(f) = program.body.as_ref() {
             self.root_body_fn = Some(f.as_ref() as *const CoreFunction);
         }
+        self.program_span = span_or_default(program.span.as_ref());
+        self.span_stack.clear();
+        self.span_stack.push(self.program_span.clone());
         let mut stack: Vec<CompileWork<'a>> = Vec::new();
         let root_id = self.reserve_expr();
         self.root_expr = root_id;
@@ -2036,6 +2140,9 @@ impl<'a> Compiler<'a> {
                 }
                 CompileWork::PopBlockScope => {
                     self.pop_block();
+                }
+                CompileWork::PopSpan => {
+                    self.span_stack.pop();
                 }
                 CompileWork::BindCatch { name, slot } => {
                     self.insert_binding(
@@ -2110,6 +2217,8 @@ impl<'a> Compiler<'a> {
                     target_id,
                     is_top_level,
                 } => {
+                    let stmt_span = self.resolve_span(v.span.as_ref());
+                    self.push_resolved_span(stmt_span.clone(), stack);
                     let guard = v.guard.as_ref().map(|g| self.resolve_guard(g));
                     let is_top_repl = is_top_level && self.env.is_repl;
                     let slot = self
@@ -2124,7 +2233,10 @@ impl<'a> Compiler<'a> {
                         let (val_id, val_span) = if is_uninit {
                             (None, None)
                         } else {
-                            (Some(self.reserve_expr()), Some(exec_span(&v.expr)))
+                            (
+                                Some(self.reserve_expr()),
+                                Some(self.resolve_exec_span(&v.expr)),
+                            )
                         };
                         self.stmts[target_id.0 as usize] = CompiledStmt::Let {
                             slot,
@@ -2133,7 +2245,7 @@ impl<'a> Compiler<'a> {
                             guard,
                             value: val_id,
                             value_span: val_span,
-                            stmt_span: span_or_default(v.span.as_ref()),
+                            stmt_span,
                         };
                         stack.push(CompileWork::BindLet {
                             name: v.name.clone(),
@@ -2157,8 +2269,8 @@ impl<'a> Compiler<'a> {
                             optional: v.opt,
                             guard,
                             value: val_id,
-                            value_span: exec_span(&v.expr),
-                            stmt_span: span_or_default(v.span.as_ref()),
+                            value_span: self.resolve_exec_span(&v.expr),
+                            stmt_span,
                         };
                         stack.push(CompileWork::BindConst {
                             name: v.name.clone(),
@@ -2230,8 +2342,8 @@ impl<'a> Compiler<'a> {
                     } else {
                         let mut entries = Vec::with_capacity(run.len());
                         let mut pending_work: Vec<CompileWork<'a>> = Vec::with_capacity(run.len());
-                        let first_span = span_or_default(run[0].span());
-                        let last_span = span_or_default(run[run.len() - 1].span());
+                        let first_span = self.resolve_span(run[0].span());
+                        let last_span = self.resolve_span(run[run.len() - 1].span());
                         let run_span = span_over(&first_span, &last_span);
                         for def in run {
                             let slot = self
@@ -2346,6 +2458,19 @@ impl<'a> Compiler<'a> {
                             .env
                             .iota_plan
                             .is_some_and(|p| p.ownless_fns.contains(&fn_ptr));
+                    let is_unlocated = self
+                        .env
+                        .iota_plan
+                        .is_some_and(|p| p.unlocated_fns.contains(&fn_ptr));
+                    let fn_own_span = self.resolve_span(fn_def.span.as_ref());
+                    let fn_enclosing_span = if is_unlocated {
+                        Span::default()
+                    } else if span_non_empty(&fn_own_span) {
+                        fn_own_span.clone()
+                    } else {
+                        self.cur_span().clone()
+                    };
+                    self.push_resolved_span(fn_own_span, stack);
 
                     // Resolve argument and result guards in the enclosing boundary
                     // (or `ClassOuter` for class constructors/methods/helpers)
@@ -2377,6 +2502,7 @@ impl<'a> Compiler<'a> {
                                 guard_boundary_idx,
                                 static_member_names,
                                 g,
+                                p.span.as_ref(),
                             ));
                             param_guard_indices.push(Some(gidx));
                         } else {
@@ -2389,6 +2515,7 @@ impl<'a> Compiler<'a> {
                                 guard_boundary_idx,
                                 static_member_names,
                                 g,
+                                None,
                             ),
                             optional: false,
                         }),
@@ -2397,6 +2524,7 @@ impl<'a> Compiler<'a> {
                                 guard_boundary_idx,
                                 static_member_names,
                                 &og.guard,
+                                og.span.as_ref(),
                             ),
                             optional: true,
                         }),
@@ -2500,29 +2628,50 @@ impl<'a> Compiler<'a> {
                     // Unwrap synthetic `"break return"` block wrapper so
                     // `return` executes directly against `Cont::FnReturn` with
                     // no wasted breaker iota unless `#ident("break return")`
-                    // is observed as a value.
-                    let (body_ast, has_return_breaker): (&'a CoreExpr, bool) =
-                        match fn_def.expr.as_ref() {
-                            CoreExpr::Block(b)
-                                if b.breaker_name.as_ref().and_then(Wtf8String::as_str)
-                                    == Some("break return")
-                                    && b.vars.is_empty()
-                                    && b.funcs.is_empty()
-                                    && b.statements.is_empty()
-                                    && b.result_opt
-                                    && b.result.is_some() =>
-                            {
-                                (b.result.as_deref().expect("checked Some"), true)
-                            }
-                            other => (other, false),
-                        };
+                    // is observed as a value. Preserve any span on that wrapper
+                    // block so spanless errors inside it locate there.
+                    let (body_ast, has_return_breaker, unwrapped_block_span): (
+                        &'a CoreExpr,
+                        bool,
+                        Span,
+                    ) = match fn_def.expr.as_ref() {
+                        CoreExpr::Block(b)
+                            if b.breaker_name.as_ref().and_then(Wtf8String::as_str)
+                                == Some("break return")
+                                && b.vars.is_empty()
+                                && b.funcs.is_empty()
+                                && b.statements.is_empty()
+                                && b.result_opt
+                                && b.result.is_some() =>
+                        {
+                            (
+                                b.result.as_deref().expect("checked Some"),
+                                true,
+                                self.resolve_span(b.span.as_ref()),
+                            )
+                        }
+                        other => (other, false, Span::default()),
+                    };
+                    let body_enclosing_span = if span_non_empty(&unwrapped_block_span) {
+                        unwrapped_block_span.clone()
+                    } else {
+                        fn_enclosing_span.clone()
+                    };
+                    self.push_resolved_span(unwrapped_block_span.clone(), stack);
                     if has_return_breaker {
                         let b = self.boundaries.last_mut().expect("fn boundary");
                         b.has_return_breaker = true;
                         b.return_breaker_pre_slot = Some(b.alloc_slot());
                     }
                     let body_id = self.reserve_expr();
-                    let body_span = exec_span(body_ast);
+                    let body_span = {
+                        let s = self.resolve_exec_span(body_ast);
+                        if span_non_empty(&s) {
+                            s
+                        } else {
+                            unwrapped_block_span
+                        }
+                    };
 
                     self.funcs[func_code_id.0 as usize] = FuncCode {
                         name: fn_def.name.clone(),
@@ -2548,14 +2697,15 @@ impl<'a> Compiler<'a> {
                             ),
                         body: body_id,
                         body_span,
+                        enclosing_span: fn_enclosing_span,
+                        body_enclosing_span,
                         iota_override: None,
                     };
 
                     let prev_ctor_span = if matches!(kind, CompileFnKind::ClassCtor { .. }) {
-                        Some(std::mem::replace(
-                            &mut self.current_ctor_span,
-                            fn_def.span.clone(),
-                        ))
+                        let resolved = self.resolve_span(fn_def.span.as_ref());
+                        let opt = span_non_empty(&resolved).then_some(resolved);
+                        Some(std::mem::replace(&mut self.current_ctor_span, opt))
                     } else {
                         None
                     };
@@ -2646,6 +2796,8 @@ impl<'a> Compiler<'a> {
                             self.class_object_iota_overrides.push((class_code_id, oid));
                         }
                     }
+                    let class_span = self.resolve_span(class_def.span.as_ref());
+                    self.push_resolved_span(class_span, stack);
                     let super_id = self.reserve_expr();
                     stack.push(CompileWork::CompileClassBody {
                         class_def,
@@ -2785,8 +2937,8 @@ impl<'a> Compiler<'a> {
                         name: class_def.name.clone(),
                         is_final: class_def.is_final,
                         superclass: super_id,
-                        superclass_span: exec_span(&class_def.superclass),
-                        span: span_or_default(class_def.span.as_ref()),
+                        superclass_span: self.resolve_exec_span(&class_def.superclass),
+                        span: self.resolve_span(class_def.span.as_ref()),
                         capture_specs: Vec::new(),
                         self_capture_slot: None,
                         level_slot_count: 0,
@@ -2794,7 +2946,7 @@ impl<'a> Compiler<'a> {
                         class_slot,
                         vars,
                         ctor: ctor_id,
-                        ctor_span: span_or_default(class_def.instance_constructor.span.as_ref()),
+                        ctor_span: self.resolve_span(class_def.instance_constructor.span.as_ref()),
                         ctor_is_default_pass,
                         ctor_is_simple_zero_arg,
                         methods: methods.clone(),
@@ -3111,6 +3263,8 @@ impl<'a> Compiler<'a> {
                 }
                 CompileWork::BlockStmt { ast, target_id } => match ast {
                     CoreBlockStmt::VarSet(a) => {
+                        let a_span = self.resolve_span(a.span.as_ref());
+                        self.push_resolved_span(a_span.clone(), stack);
                         let (target, target_opt) = self.resolve_assign(&a.name, target_id);
                         let (member_kind, guard_mode) =
                             if matches!(target, AssignTarget::LevelCell(_)) {
@@ -3127,9 +3281,8 @@ impl<'a> Compiler<'a> {
                                 let gm = if let Some(&(guard_slot, ref guard_span)) =
                                     b.ctor_body_guard_slots.get(&a.name)
                                 {
-                                    let a_span = span_or_default(a.span.as_ref());
                                     let check_span = if a_span.start.is_some() {
-                                        a_span
+                                        a_span.clone()
                                     } else {
                                         guard_span.clone()
                                     };
@@ -3151,8 +3304,8 @@ impl<'a> Compiler<'a> {
                             optional: a.opt,
                             target_opt,
                             value: val_id,
-                            value_span: exec_span(&a.expr),
-                            span: span_or_default(a.span.as_ref()),
+                            value_span: self.resolve_exec_span(&a.expr),
+                            span: a_span,
                             member_kind,
                             guard_mode,
                         };
@@ -3209,16 +3362,19 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Var {
                     loc,
                     name: vr.name.clone(),
-                    span: span_or_default(vr.span.as_ref()),
+                    span: self.resolve_span(vr.span.as_ref()),
                 };
             }
             CoreExpr::VoidWrangler(vw) => {
+                let sp = self.resolve_span(vw.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let mut ids = Vec::with_capacity(vw.operands.len());
                 for _ in &vw.operands {
                     ids.push(self.reserve_expr());
                 }
                 self.exprs[target_id.0 as usize] = CompiledExpr::VoidWrangler {
                     operands: ids.clone(),
+                    span: sp,
                 };
                 for (op_ast, oid) in vw.operands.iter().zip(ids).rev() {
                     stack.push(CompileWork::Expr {
@@ -3229,8 +3385,13 @@ impl<'a> Compiler<'a> {
                 }
             }
             CoreExpr::IsVoid(iv) => {
+                let sp = self.resolve_span(iv.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let eid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::IsVoid { expr: eid };
+                self.exprs[target_id.0 as usize] = CompiledExpr::IsVoid {
+                    expr: eid,
+                    span: sp,
+                };
                 stack.push(CompileWork::Expr {
                     ast: &iv.expr,
                     target_id: eid,
@@ -3238,16 +3399,18 @@ impl<'a> Compiler<'a> {
                 });
             }
             CoreExpr::If(if_node) => {
+                let sp = self.resolve_span(if_node.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 if let Some((is_and, left, right)) = match_logical_if(if_node) {
                     let lid = self.reserve_expr();
                     let rid = self.reserve_expr();
                     self.exprs[target_id.0 as usize] = CompiledExpr::Logical {
                         is_and,
                         left: lid,
-                        left_span: span_or_default(left.span()),
+                        left_span: self.resolve_span(left.span()),
                         right: rid,
-                        right_span: span_or_default(right.span()),
-                        span: span_or_default(if_node.span.as_ref()),
+                        right_span: self.resolve_span(right.span()),
+                        span: sp,
                     };
                     stack.push(CompileWork::Expr {
                         ast: right,
@@ -3266,10 +3429,10 @@ impl<'a> Compiler<'a> {
                 let else_id = if_node.else_branch.as_ref().map(|_| self.reserve_expr());
                 self.exprs[target_id.0 as usize] = CompiledExpr::If {
                     test: test_id,
-                    test_span: span_or_default(if_node.test.span()),
+                    test_span: self.resolve_span(if_node.test.span()),
                     then_branch: then_id,
                     else_branch: else_id,
-                    span: span_or_default(if_node.span.as_ref()),
+                    span: sp,
                 };
                 if let (Some(eb), Some(eid)) = (if_node.else_branch.as_deref(), else_id) {
                     stack.push(CompileWork::Expr {
@@ -3295,6 +3458,9 @@ impl<'a> Compiler<'a> {
                     self.exprs[target_id.0 as usize] = CompiledExpr::Void;
                     return;
                 }
+
+                let blk_span = self.resolve_span(b.span.as_ref());
+                self.push_resolved_span(blk_span.clone(), stack);
 
                 let total_stmts =
                     b.vars.len() + usize::from(!b.funcs.is_empty()) + b.statements.len();
@@ -3324,7 +3490,7 @@ impl<'a> Compiler<'a> {
                     CompiledBlockResult {
                         optional: b.result_opt,
                         expr: rid,
-                        expr_span: stated_result_span(b),
+                        expr_span: self.resolve_span(stated_result_of(b).and_then(CoreExpr::span)),
                     }
                 });
 
@@ -3334,7 +3500,7 @@ impl<'a> Compiler<'a> {
                     breaker: None,
                     is_breaker_reachable: false,
                     is_break_target: false,
-                    span: span_or_default(b.span.as_ref()),
+                    span: blk_span,
                 };
 
                 // Push work in reverse execution order (LIFO).
@@ -3379,10 +3545,12 @@ impl<'a> Compiler<'a> {
                 }
             }
             CoreExpr::Loop(l) => {
+                let sp = self.resolve_span(l.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let bid = self.reserve_expr();
                 self.exprs[target_id.0 as usize] = CompiledExpr::Loop {
                     body: bid,
-                    span: span_or_default(l.span.as_ref()),
+                    span: sp,
                 };
                 stack.push(CompileWork::Expr {
                     ast: &l.expr,
@@ -3391,6 +3559,8 @@ impl<'a> Compiler<'a> {
                 });
             }
             CoreExpr::Try(t) => {
+                let sp = self.resolve_span(t.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let body_id = self.reserve_expr();
                 let handler_id = t.handler.as_ref().map(|_| self.reserve_expr());
                 let finally_id = t.finally_expr.as_ref().map(|_| self.reserve_expr());
@@ -3409,6 +3579,7 @@ impl<'a> Compiler<'a> {
                     catch_slot,
                     handler: handler_id,
                     finally_block: finally_id,
+                    span: sp,
                 };
                 // Push in reverse order: finally, handler (with catch binding scope), body.
                 if let (Some(fin), Some(fid)) = (t.finally_expr.as_deref(), finally_id) {
@@ -3449,16 +3620,18 @@ impl<'a> Compiler<'a> {
                 });
             }
             CoreExpr::Throw(t) => {
+                let sp = self.resolve_span(t.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let prob_id = self.reserve_expr();
                 let compiled_kws = t.keywords.as_deref().map(|kw| {
                     let kid = self.reserve_expr();
-                    (kid, exec_span(kw))
+                    (kid, self.resolve_exec_span(kw))
                 });
                 self.exprs[target_id.0 as usize] = CompiledExpr::Throw {
                     problem: prob_id,
-                    problem_span: exec_span(&t.problem),
+                    problem_span: self.resolve_exec_span(&t.problem),
                     keywords: compiled_kws.clone(),
-                    span: span_or_default(t.span.as_ref()),
+                    span: sp,
                 };
                 if let (Some(kw_ast), Some((kid, _))) = (t.keywords.as_deref(), compiled_kws) {
                     stack.push(CompileWork::Expr {
@@ -3477,12 +3650,14 @@ impl<'a> Compiler<'a> {
                 self.compile_call(call, target_id, stack);
             }
             CoreExpr::Message(msg) => {
+                let sp = self.resolve_span(msg.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let (pos_args, kw_args) = self.compile_static_message_args(msg, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::MessageLiteral {
                     name: msg.name.clone(),
                     pos_args,
                     kw_args,
-                    span: span_or_default(msg.span.as_ref()),
+                    span: sp,
                 };
             }
             CoreExpr::Function(fn_def) => {
@@ -3506,11 +3681,13 @@ impl<'a> Compiler<'a> {
                 });
             }
             CoreExpr::SuperConstruct(sc) => {
-                let call_span = sc
-                    .span
-                    .clone()
-                    .or_else(|| self.current_ctor_span.clone())
-                    .unwrap_or_default();
+                let own_sp = self.resolve_span(sc.span.as_ref());
+                self.push_resolved_span(own_sp.clone(), stack);
+                let call_span = if span_non_empty(&own_sp) {
+                    own_sp
+                } else {
+                    self.current_ctor_span.clone().unwrap_or_default()
+                };
                 if sc.keywords.is_none()
                     && let Some(static_args) = match_static_array_args(&sc.args)
                 {
@@ -3518,7 +3695,7 @@ impl<'a> Compiler<'a> {
                     let mut children = Vec::with_capacity(static_args.len());
                     for arg in static_args {
                         let eid = self.reserve_expr();
-                        pos_args.push((eid, exec_span(arg)));
+                        pos_args.push((eid, self.resolve_exec_span(arg)));
                         children.push((arg, eid));
                     }
                     self.exprs[target_id.0 as usize] = CompiledExpr::SuperConstruct {
@@ -3538,13 +3715,13 @@ impl<'a> Compiler<'a> {
                 let args_id = self.reserve_expr();
                 let kw_spec = sc.keywords.as_deref().map(|kw| {
                     let kid = self.reserve_expr();
-                    (kid, exec_span(kw))
+                    (kid, self.resolve_exec_span(kw))
                 });
                 self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts {
                     target: CallTargetSpec::SuperConstruct,
                     name: Wtf8String::from("op new"),
                     args: args_id,
-                    args_span: exec_span(&sc.args),
+                    args_span: self.resolve_exec_span(&sc.args),
                     keywords: kw_spec.clone(),
                     span: call_span,
                 };
@@ -3565,6 +3742,8 @@ impl<'a> Compiler<'a> {
                 unreachable!("bare CoreExpr::Super is rejected by parser and ClassChecks");
             }
             CoreExpr::StaticRef(sr) => {
+                let sp = self.resolve_span(sr.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
                 let stands_in = self.static_ref_context(&sr.target);
                 let this_loc = if stands_in == StaticRefContext::Nested {
                     None
@@ -3578,7 +3757,7 @@ impl<'a> Compiler<'a> {
                     name: sr.name.clone(),
                     stands_in,
                     this_loc,
-                    span: span_or_default(sr.span.as_ref()),
+                    span: sp,
                 };
                 stack.push(CompileWork::Expr {
                     ast: &sr.target,
@@ -3631,7 +3810,7 @@ impl<'a> Compiler<'a> {
                 target_id: eid,
                 top_depth: 0,
             });
-            (Some(eid), Some(exec_span(e)))
+            (Some(eid), Some(self.resolve_exec_span(e)))
         } else {
             (None, None)
         };
@@ -3671,7 +3850,8 @@ impl<'a> Compiler<'a> {
         if self.env.iota_plan.and_then(|p| p.outermost_call) == Some(call as *const CoreCall) {
             self.outermost_call = Some(target_id);
         }
-        let call_span = span_or_default(call.span.as_ref());
+        let call_span = self.resolve_span(call.span.as_ref());
+        self.push_resolved_span(call_span.clone(), stack);
 
         // Case A: static `CoreExpr::Message`.
         if let CoreExpr::Message(msg) = &*call.message {
@@ -3685,9 +3865,9 @@ impl<'a> Compiler<'a> {
                     self.exprs[target_id.0 as usize] = CompiledExpr::Binary {
                         op,
                         left: lid,
-                        left_span: exec_span(&msg.args[0]),
+                        left_span: self.resolve_exec_span(&msg.args[0]),
                         right: rid,
-                        right_span: exec_span(&msg.args[1]),
+                        right_span: self.resolve_exec_span(&msg.args[1]),
                         span: call_span,
                     };
                     stack.push(CompileWork::Expr {
@@ -3722,8 +3902,18 @@ impl<'a> Compiler<'a> {
                 && msg.args.is_empty()
                 && msg.keywords.is_empty()
             {
+                let iv_span = self.resolve_span(iv.span.as_ref());
+                self.push_resolved_span(iv_span.clone(), stack);
+                let sp = if span_non_empty(&iv_span) {
+                    iv_span
+                } else {
+                    call_span
+                };
                 let eid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::IsPresent { expr: eid };
+                self.exprs[target_id.0 as usize] = CompiledExpr::IsPresent {
+                    expr: eid,
+                    span: sp,
+                };
                 stack.push(CompileWork::Expr {
                     ast: &iv.expr,
                     target_id: eid,
@@ -3824,11 +4014,14 @@ impl<'a> Compiler<'a> {
             // A8: Chain of 2+ `.overlay(...)` / `.without(...)` calls rooted at
             // a `Record` literal (e.g. record literals with `delete` entries).
             if msg.keywords.is_empty() && matches!(msg.name.as_str(), Some("overlay" | "without")) {
-                let mut raw_steps: Vec<(bool, &'a [CoreExpr], Span)> = Vec::new();
+                let mut raw_steps: Vec<(bool, &'a [CoreExpr], Span, Span)> = Vec::new();
+                let mut chain_around = self.cur_span().clone();
+                let mut chain_outer = call_span.clone();
                 raw_steps.push((
                     msg.name.as_str() == Some("overlay"),
                     &msg.args,
                     call_span.clone(),
+                    chain_around.clone(),
                 ));
                 let mut cur: &'a CoreExpr = &call.target;
                 while let CoreExpr::Call(inner) = cur
@@ -3836,10 +4029,21 @@ impl<'a> Compiler<'a> {
                     && imsg.keywords.is_empty()
                     && matches!(imsg.name.as_str(), Some("overlay" | "without"))
                 {
+                    let inner_own = resolve_span_against(inner.span.as_ref(), &chain_around);
+                    if span_non_empty(&inner_own) {
+                        chain_around = inner_own.clone();
+                        chain_outer = inner_own.clone();
+                    }
+                    let step_span = if span_non_empty(&inner_own) {
+                        inner_own
+                    } else {
+                        chain_outer.clone()
+                    };
                     raw_steps.push((
                         imsg.name.as_str() == Some("overlay"),
                         &imsg.args,
-                        span_or_default(inner.span.as_ref()),
+                        step_span,
+                        chain_around.clone(),
                     ));
                     cur = &inner.target;
                 }
@@ -3850,13 +4054,28 @@ impl<'a> Compiler<'a> {
                     raw_steps.reverse();
                     let base = self.intern_const(RuntimeValue::Data(lit.value.clone()));
                     let mut steps = Vec::with_capacity(raw_steps.len());
-                    let mut child_exprs: Vec<(&'a CoreExpr, ExprId)> = Vec::new();
-                    for (is_overlay, arg_asts, step_span) in raw_steps {
+                    let mut child_exprs: Vec<(&'a CoreExpr, ExprId, Span)> = Vec::new();
+                    for (is_overlay, arg_asts, step_span, arg_around) in raw_steps {
                         let mut pos_args = Vec::with_capacity(arg_asts.len());
                         for arg in arg_asts {
                             let eid = self.reserve_expr();
-                            pos_args.push((eid, exec_span(arg)));
-                            child_exprs.push((arg, eid));
+                            let arg_span = match arg {
+                                CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => {
+                                    let b_loc = locating_span_against(b.span.as_ref(), &arg_around);
+                                    let res = resolve_span_against(
+                                        stated_result_of(b).and_then(CoreExpr::span),
+                                        &b_loc,
+                                    );
+                                    if span_non_empty(&res) {
+                                        res
+                                    } else {
+                                        resolve_span_against(b.span.as_ref(), &arg_around)
+                                    }
+                                }
+                                _ => resolve_span_against(arg.span(), &arg_around),
+                            };
+                            pos_args.push((eid, arg_span));
+                            child_exprs.push((arg, eid, arg_around.clone()));
                         }
                         if is_overlay {
                             steps.push(RecordChainStep::Overlay {
@@ -3871,7 +4090,7 @@ impl<'a> Compiler<'a> {
                         }
                     }
                     self.exprs[target_id.0 as usize] = CompiledExpr::RecordChain { base, steps };
-                    for (ast, eid) in child_exprs.into_iter().rev() {
+                    for (ast, eid, _around) in child_exprs.into_iter().rev() {
                         stack.push(CompileWork::Expr {
                             ast,
                             target_id: eid,
@@ -3890,7 +4109,7 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Index {
                     target: tid,
                     key: kid,
-                    key_span: exec_span(&msg.args[0]),
+                    key_span: self.resolve_exec_span(&msg.args[0]),
                     span: call_span,
                 };
                 stack.push(CompileWork::Expr {
@@ -3983,13 +4202,13 @@ impl<'a> Compiler<'a> {
             let args_id = self.reserve_expr();
             let kw_spec = kw_expr.map(|kw| {
                 let kid = self.reserve_expr();
-                (kid, exec_span(kw))
+                (kid, self.resolve_exec_span(kw))
             });
             self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts {
                 target: target_spec,
                 name: method_name.clone(),
                 args: args_id,
-                args_span: exec_span(args_expr),
+                args_span: self.resolve_exec_span(args_expr),
                 keywords: kw_spec.clone(),
                 span: call_span,
             };
@@ -4019,7 +4238,7 @@ impl<'a> Compiler<'a> {
         if let CoreExpr::Literal(lit) = &*call.message
             && let Value::Message(ref m) = lit.value
         {
-            let msg_span = span_or_default(lit.span.as_ref());
+            let msg_span = self.resolve_span(lit.span.as_ref());
             let mut pos_args = Vec::new();
             for item in m.args().items() {
                 if let flan_data_model::ArrayItem::Value { value, .. } = item {
@@ -4086,7 +4305,7 @@ impl<'a> Compiler<'a> {
         self.exprs[target_id.0 as usize] = CompiledExpr::ApplyMessage {
             target: target_spec,
             message: mid,
-            message_span: exec_span(&call.message),
+            message_span: self.resolve_exec_span(&call.message),
             span: call_span,
         };
         stack.push(CompileWork::Expr {
@@ -4159,7 +4378,7 @@ impl<'a> Compiler<'a> {
             let mut preamble = Vec::new();
             for v in vars {
                 if let Some(ref g) = v.guard {
-                    let cg = self.resolve_guard(g);
+                    let cg = self.resolve_guard_with_wrapper(g, v.span.as_ref());
                     let sid = self.reserve_stmt();
                     if v.mutable {
                         let level_slot = level_slot_of(&mut self.boundaries, &v.name);
@@ -4209,7 +4428,7 @@ impl<'a> Compiler<'a> {
                 result: Some(CompiledBlockResult {
                     optional: true,
                     expr: inner_id,
-                    expr_span: span_or_default(body_ast.span()),
+                    expr_span: self.resolve_span(body_ast.span()),
                 }),
                 breaker: None,
                 is_breaker_reachable: false,
@@ -4227,6 +4446,8 @@ impl<'a> Compiler<'a> {
         let CoreExpr::Block(block) = body_ast else {
             unreachable!("checked by has_init_phase");
         };
+        let block_span = self.resolve_span(block.span.as_ref());
+        self.push_resolved_span(block_span.clone(), stack);
         let statements = &block.statements;
 
         let ctor_arg_spans: HashMap<&Wtf8String, Span> = instance_ctor
@@ -4236,7 +4457,7 @@ impl<'a> Compiler<'a> {
                     .filter_map(|p| {
                         p.name
                             .as_ref()
-                            .map(|n| (n, span_or_default(p.span.as_ref())))
+                            .map(|n| (n, self.resolve_span(p.span.as_ref())))
                     })
                     .collect()
             })
@@ -4269,8 +4490,8 @@ impl<'a> Compiler<'a> {
                     optional: a.opt,
                     target_opt,
                     value: val_id,
-                    value_span: exec_span(&a.expr),
-                    span: span_or_default(a.span.as_ref()),
+                    value_span: self.resolve_exec_span(&a.expr),
+                    span: self.resolve_span(a.span.as_ref()),
                     member_kind,
                     guard_mode: AssignGuardMode::PendingGuardedArg,
                 };
@@ -4287,9 +4508,9 @@ impl<'a> Compiler<'a> {
                 && a.name == v.name
             {
                 idx += 1;
-                let a_span = span_or_default(a.span.as_ref());
+                let a_span = self.resolve_span(a.span.as_ref());
                 if let Some(ref g) = v.guard {
-                    let cg = self.resolve_guard(g);
+                    let cg = self.resolve_guard_with_wrapper(g, v.span.as_ref());
                     if v.mutable
                         && let Some(arg_sp) = ctor_arg_bound.get(&v.name)
                     {
@@ -4318,7 +4539,7 @@ impl<'a> Compiler<'a> {
                             optional: a.opt,
                             target_opt,
                             value: val_id,
-                            value_span: exec_span(&a.expr),
+                            value_span: self.resolve_exec_span(&a.expr),
                             span: if a_span.start.is_some() {
                                 a_span
                             } else {
@@ -4350,7 +4571,7 @@ impl<'a> Compiler<'a> {
                             optional: a.opt,
                             target_opt,
                             value: val_id,
-                            value_span: exec_span(&a.expr),
+                            value_span: self.resolve_exec_span(&a.expr),
                             span: a_span,
                             member_kind,
                             guard_mode,
@@ -4368,7 +4589,7 @@ impl<'a> Compiler<'a> {
                         optional: a.opt,
                         target_opt,
                         value: val_id,
-                        value_span: exec_span(&a.expr),
+                        value_span: self.resolve_exec_span(&a.expr),
                         span: a_span,
                         member_kind,
                         guard_mode: AssignGuardMode::Normal,
@@ -4377,7 +4598,7 @@ impl<'a> Compiler<'a> {
                     expr_work.push((&a.expr, val_id));
                 }
             } else if let Some(ref g) = v.guard {
-                let cg = self.resolve_guard(g);
+                let cg = self.resolve_guard_with_wrapper(g, v.span.as_ref());
                 let sid = self.reserve_stmt();
                 if v.mutable {
                     let level_slot = level_slot_of(&mut self.boundaries, &v.name);
@@ -4467,7 +4688,7 @@ impl<'a> Compiler<'a> {
             CompiledBlockResult {
                 optional: block.result_opt,
                 expr: res_id,
-                expr_span: stated_result_span(block),
+                expr_span: self.resolve_span(stated_result_of(block).and_then(CoreExpr::span)),
             }
         });
         self.exprs[body_id.0 as usize] = CompiledExpr::Block {
@@ -4476,7 +4697,7 @@ impl<'a> Compiler<'a> {
             breaker: None,
             is_breaker_reachable: false,
             is_break_target: false,
-            span: Span::default(),
+            span: block_span,
         };
         for (ast, eid) in expr_work.into_iter().rev() {
             stack.push(CompileWork::Expr {

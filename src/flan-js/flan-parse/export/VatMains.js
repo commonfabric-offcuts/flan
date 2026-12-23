@@ -11,6 +11,7 @@ import { FlanParser } from '#x/FlanParser';
 
 /** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('#x/FlanParser').FlanExpression} FlanExpression */
+/** @typedef {import('@this/flan-ast').Program['span']} FlanSpan */
 
 /**
  * @typedef {{ body: string, emit: string, face: string, format: string,
@@ -246,9 +247,10 @@ export class VatMains {
       }
     } else if (VatMains.declaresMain(program)) {
       ({ call, init } =
-        VatMains.#mainInitOf(/** @type {Block} */ (body), fresh));
+        VatMains.#mainInitOf(
+          /** @type {Block} */ (body), program.span, fresh));
     } else {
-      init = VatMains.#fnOf([], body);
+      init = VatMains.#fnOf([], body, program.span);
     }
 
     return Object.freeze({
@@ -263,11 +265,12 @@ export class VatMains {
    * code, giving what `main` gives.
    *
    * @param {Block} body The program's body.
+   * @param {?FlanSpan} span The program's span, or `null` for none.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
    * @returns {{ call: Call, init: FunctionNode }} The init function, and the
    *   call of `main` in it.
    */
-  static #mainInitOf(body, fresh) {
+  static #mainInitOf(body, span, fresh) {
     const innermost =
       /** @type {Block} */ (TopLevelBlocks.chainOf(body).at(-1));
 
@@ -290,7 +293,7 @@ export class VatMains {
     return {
       call,
       init: FunctionNode.of(null, argDecls,
-        TopLevelBlocks.withResult(body, call, true), null, null, true)
+        TopLevelBlocks.withResult(body, call, true), span, null, true)
     };
   }
 
@@ -393,15 +396,17 @@ export class VatMains {
   }
 
   /**
-   * Makes an anonymous function of the desugaring, with no span (being none
-   * of the program's text).
+   * Makes an anonymous function of the desugaring.
    *
    * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
    * @param {FlanExpression} expr The expression a call evaluates.
+   * @param {?FlanSpan} [span] The program's span, for a function whose code is
+   *   the program's; or `null` (the default) for one which is none of the
+   *   program's text.
    * @returns {FunctionNode} The function.
    */
-  static #fnOf(argDecls, expr) {
-    return FunctionNode.of(null, argDecls, expr, null, null, true);
+  static #fnOf(argDecls, expr, span = null) {
+    return FunctionNode.of(null, argDecls, expr, span, null, true);
   }
 
   /**

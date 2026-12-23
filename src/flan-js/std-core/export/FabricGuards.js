@@ -108,7 +108,7 @@ export class FabricGuards {
       if (nameVal instanceof FabricSymbol) {
         name = nameVal.string;
       } else if (nameVal instanceof FabricString) {
-        name = nameVal.value;
+        name = nameVal.text;
       } else {
         throw FlanRuntimeError.optionClass(
           'name', ['Symbol', 'String'], nameVal.className, 'keyword');
@@ -160,7 +160,7 @@ export class FabricGuards {
             'span', 'a span record', '`path` must be a `string`.', 'keyword');
         }
 
-        result.path = fieldValue.value;
+        result.path = fieldValue.text;
       } else {
         // `start` or `length`, the only others.
         if (!(fieldValue instanceof FabricInt) || (fieldValue.value < 0n)) {

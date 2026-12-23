@@ -170,7 +170,7 @@ export class FabricOutputStream extends FabricObject {
         'printStr', 1, 'String', string.className);
     }
 
-    const text = /** @type {FabricString} */ (string).value;
+    const text = /** @type {FabricString} */ (string).text;
 
     if (!StringUtil.isWellFormed(text)) {
       throw FlanRuntimeError.cannotPrintUnpairedSurrogate();

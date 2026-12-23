@@ -679,26 +679,12 @@ impl Session {
                 path: path.map(str::to_string),
                 error,
             })?;
-            let effective_path = program
-                .span
-                .as_ref()
-                .and_then(|s| s.path.as_deref())
-                .or(path);
+            let ast_path = program.span.as_ref().and_then(|s| s.path.as_deref());
             let empty = HashMap::new();
-            if let Err(mut err) = check_core_unbound(&program, &empty, &self.grants_scope, &empty) {
-                if let ParseError::Runtime(ref mut re) = err
-                    && let Some(sp) = re.span().cloned()
-                    && sp.path.is_none()
-                    && (sp.start.is_some() || sp.length.is_some())
-                    && let Some(ep) = effective_path
-                {
-                    let mut stamped = sp;
-                    stamped.path = Some(ep.to_string());
-                    *re = re.clone().with_replaced_span(Some(stamped));
-                }
+            if let Err(err) = check_core_unbound(&program, &empty, &self.grants_scope, &empty) {
                 return Err(EvalError::Parse(err));
             }
-            return self.eval_core_program(&program, None, effective_path, false, 0, 0);
+            return self.eval_core_program(&program, None, ast_path, false, 0, 0);
         }
 
         let is_repl = mode == ParseMode::Repl;
@@ -810,7 +796,13 @@ impl Session {
         self.sources.clear_error_pins();
 
         let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
-        let effective_path = path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()));
+        // Text programs inherit their source path; AST programs only inherit a
+        // path named by the AST itself (never the host's fallback program name).
+        let effective_path = if source.is_some() {
+            path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()))
+        } else {
+            program.span.as_ref().and_then(|s| s.path.as_deref())
+        };
         let attach_path = |sp: Option<&Span>| -> Option<Span> {
             let s = sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
             Some(Span {
@@ -824,20 +816,14 @@ impl Session {
         };
 
         for (imp_idx, imp) in program.imports.iter().enumerate() {
-            let imp_span = attach_path(imp.span.as_ref());
+            let imp_span =
+                attach_path(imp.span.as_ref()).or_else(|| attach_path(program.span.as_ref()));
             if !is_known_core_source(&imp.source) {
-                let err_span = if imp_span.is_some() {
-                    imp_span
-                } else if let Some(first_b) = imp.bindings.first() {
-                    attach_path(first_var_ref_span(&program.body, &first_b.name).as_ref())
-                } else {
-                    None
-                };
                 let mut re = problem_err(Problem::ImportNoSource {
                     source: imp.source.clone(),
-                    span: err_span.clone(),
+                    span: imp_span.clone(),
                 });
-                if let Some(sp) = err_span {
+                if let Some(sp) = imp_span {
                     re = re.with_span(sp);
                 }
                 return Err(EvalError::Runtime(re));
@@ -855,8 +841,8 @@ impl Session {
                 let val = self.resolve_core_binding_in_session(&imp.source, &b.key)?;
                 let Some(val) = val else {
                     if let Some(ref ns) = imp.namespace {
-                        let use_span = first_var_ref_span(&program.body, &b.name);
-                        let ref_span = attach_path(use_span.as_ref().or(imp.span.as_ref()));
+                        let use_span = first_var_ref_span(program, &b.name);
+                        let ref_span = attach_path(use_span.as_ref()).or_else(|| imp_span.clone());
                         let reference =
                             format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
                         let mut re = problem_err(Problem::ImportNoNamespaceName {
@@ -1073,9 +1059,32 @@ impl Drop for Session {
     }
 }
 
-/// Iteratively finds the first [`Span`] of a `VarRef` naming `target` inside
-/// `root` (including guard references), matching JS `Translator.#useSpanOf`.
-fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
+fn non_empty_span_ref(sp: Option<&Span>) -> Option<&Span> {
+    sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())
+}
+
+fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
+    let Some(sp) = non_empty_span_ref(own) else {
+        return around.cloned();
+    };
+    if sp.path.is_none()
+        && let Some(path) = around.and_then(|a| a.path.as_ref())
+    {
+        Some(Span {
+            path: Some(path.clone()),
+            start: sp.start,
+            length: sp.length,
+        })
+    } else {
+        Some(sp.clone())
+    }
+}
+
+/// Iteratively finds the locating [`Span`] (its own, or the nearest enclosing
+/// node's, with inherited path) of the first `VarRef` naming `target` inside
+/// `program.body` (including guard references), matching JS
+/// `Translator.#useSpanOf`.
+fn first_var_ref_span(program: &CoreProgram, target: &Wtf8String) -> Option<Span> {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction),
@@ -1083,23 +1092,42 @@ fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
         VarDef(&'a CoreVarDef),
         BlockDef(&'a CoreBlockDef),
         Stmt(&'a CoreBlockStmt),
+        PopSpan,
     }
 
-    let mut stack = vec![Work::Expr(root)];
+    let mut span_stack: Vec<Option<Span>> = vec![locating_span(program.span.as_ref(), None)];
+    let mut stack = vec![Work::Expr(&program.body)];
+    let push_span =
+        |own: Option<&Span>, span_stack: &mut Vec<Option<Span>>, stack: &mut Vec<Work<'_>>| {
+            if non_empty_span_ref(own).is_some() {
+                let next = locating_span(own, span_stack.last().and_then(Option::as_ref));
+                span_stack.push(next);
+                stack.push(Work::PopSpan);
+            }
+        };
+
     while let Some(item) = stack.pop() {
         match item {
+            Work::PopSpan => {
+                span_stack.pop();
+            }
             Work::Expr(expr) => match expr {
                 CoreExpr::VarRef(vr) => {
-                    if &vr.name == target && vr.span.is_some() {
-                        return vr.span.clone();
+                    if &vr.name == target {
+                        return locating_span(
+                            vr.span.as_ref(),
+                            span_stack.last().and_then(Option::as_ref),
+                        );
                     }
                 }
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::Call(c) => {
+                    push_span(c.span.as_ref(), &mut span_stack, &mut stack);
                     stack.push(Work::Expr(&c.message));
                     stack.push(Work::Expr(&c.target));
                 }
                 CoreExpr::Message(m) => {
+                    push_span(m.span.as_ref(), &mut span_stack, &mut stack);
                     for (_, v) in m.keywords.iter().rev() {
                         stack.push(Work::Expr(v));
                     }
@@ -1108,11 +1136,13 @@ fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
                     }
                 }
                 CoreExpr::VoidWrangler(vw) => {
+                    push_span(vw.span.as_ref(), &mut span_stack, &mut stack);
                     for op in vw.operands.iter().rev() {
                         stack.push(Work::Expr(op));
                     }
                 }
                 CoreExpr::Block(b) => {
+                    push_span(b.span.as_ref(), &mut span_stack, &mut stack);
                     if let Some(ref res) = b.result {
                         stack.push(Work::Expr(res));
                     }
@@ -1127,14 +1157,19 @@ fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
                     }
                 }
                 CoreExpr::If(i) => {
+                    push_span(i.span.as_ref(), &mut span_stack, &mut stack);
                     if let Some(ref eb) = i.else_branch {
                         stack.push(Work::Expr(eb));
                     }
                     stack.push(Work::Expr(&i.then_branch));
                     stack.push(Work::Expr(&i.test));
                 }
-                CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
+                CoreExpr::Loop(l) => {
+                    push_span(l.span.as_ref(), &mut span_stack, &mut stack);
+                    stack.push(Work::Expr(&l.expr));
+                }
                 CoreExpr::Try(t) => {
+                    push_span(t.span.as_ref(), &mut span_stack, &mut stack);
                     if let Some(ref f) = t.finally_expr {
                         stack.push(Work::Expr(f));
                     }
@@ -1144,14 +1179,22 @@ fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
                     stack.push(Work::Expr(&t.body));
                 }
                 CoreExpr::Throw(t) => {
+                    push_span(t.span.as_ref(), &mut span_stack, &mut stack);
                     if let Some(ref kw) = t.keywords {
                         stack.push(Work::Expr(kw));
                     }
                     stack.push(Work::Expr(&t.problem));
                 }
-                CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
-                CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
+                CoreExpr::IsVoid(iv) => {
+                    push_span(iv.span.as_ref(), &mut span_stack, &mut stack);
+                    stack.push(Work::Expr(&iv.expr));
+                }
+                CoreExpr::StaticRef(sr) => {
+                    push_span(sr.span.as_ref(), &mut span_stack, &mut stack);
+                    stack.push(Work::Expr(&sr.target));
+                }
                 CoreExpr::SuperConstruct(sc) => {
+                    push_span(sc.span.as_ref(), &mut span_stack, &mut stack);
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
                     }
@@ -1161,11 +1204,14 @@ fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
                 CoreExpr::Class(c) => stack.push(Work::Class(c)),
             },
             Work::VarDef(v) => {
+                push_span(v.span.as_ref(), &mut span_stack, &mut stack);
                 if let Some(ref g) = v.guard
                     && &g.name == target
-                    && g.span.is_some()
                 {
-                    return g.span.clone();
+                    return locating_span(
+                        g.span.as_ref(),
+                        span_stack.last().and_then(Option::as_ref),
+                    );
                 }
                 stack.push(Work::Expr(&v.expr));
             }
@@ -1175,40 +1221,51 @@ fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
             },
             Work::Stmt(st) => match st {
                 CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
-                CoreBlockStmt::VarSet(vs) => stack.push(Work::Expr(&vs.expr)),
+                CoreBlockStmt::VarSet(vs) => {
+                    push_span(vs.span.as_ref(), &mut span_stack, &mut stack);
+                    stack.push(Work::Expr(&vs.expr));
+                }
             },
             Work::Func(f) => {
+                push_span(f.span.as_ref(), &mut span_stack, &mut stack);
+                let cur = span_stack.last().and_then(Option::as_ref);
                 for a in &f.args {
                     if let Some(ref g) = a.guard
                         && &g.name == target
-                        && g.span.is_some()
                     {
-                        return g.span.clone();
+                        let around = locating_span(a.span.as_ref(), cur);
+                        return locating_span(g.span.as_ref(), around.as_ref());
                     }
                 }
                 if let Some(g) = f.result_guard_ref()
                     && &g.name == target
-                    && g.span.is_some()
                 {
-                    return g.span.clone();
+                    let wrapper = f.result_guard.as_ref().and_then(|rg| match rg {
+                        flan_ast::core_ast::CoreResultGuard::OptionalGuard(og) => og.span.as_ref(),
+                        _ => None,
+                    });
+                    let around = locating_span(wrapper, cur);
+                    return locating_span(g.span.as_ref(), around.as_ref());
                 }
                 stack.push(Work::Expr(&f.expr));
             }
             Work::Class(c) => {
+                push_span(c.span.as_ref(), &mut span_stack, &mut stack);
+                let cur = span_stack.last().and_then(Option::as_ref);
                 for v in &c.instance_vars {
                     if let Some(ref g) = v.guard
                         && &g.name == target
-                        && g.span.is_some()
                     {
-                        return g.span.clone();
+                        let around = locating_span(v.span.as_ref(), cur);
+                        return locating_span(g.span.as_ref(), around.as_ref());
                     }
                 }
                 for v in &c.static_vars {
                     if let Some(ref g) = v.guard
                         && &g.name == target
-                        && g.span.is_some()
                     {
-                        return g.span.clone();
+                        let around = locating_span(v.span.as_ref(), cur);
+                        return locating_span(g.span.as_ref(), around.as_ref());
                     }
                 }
                 for f in c.static_methods.iter().rev() {

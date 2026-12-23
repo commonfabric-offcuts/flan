@@ -396,6 +396,7 @@ impl<'a> Parser<'a> {
         })();
         self.lexer.reset(mark);
         self.lexer.unsuspend_line_mode(saved_line);
+        self.lexer.forget_ahead();
         Ok(res?)
     }
 
