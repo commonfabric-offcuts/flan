@@ -128,8 +128,8 @@ export class Fval1Writer {
    *   written.
    * @param {?CutLimits} [cutLimits] The limits past which the text is cut
    *   short, whose depth is then the one which counts, in place of `maxDepth`;
-   *   or `null`, the default and FVAL1's, to cut nothing. What is left out is
-   *   written as how much of it there is (see {@link #cut}).
+   *   or `null`, the default and FVAL1's, to cut nothing. In place of what is
+   *   left out, the size of the whole is written (see {@link #cut}).
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
       tagText = Fval1Writer.#fval1TagText, walkObjects = null,
@@ -204,7 +204,8 @@ export class Fval1Writer {
     switch (value.typeName) {
       case 'array': {
         if (levels === 0) {
-          this.#cutContainer('[', value.length, ']', false);
+          this.#cutContainer(
+            '[', value.length === 0, value.size, ']', false);
           break;
         }
 
@@ -216,7 +217,7 @@ export class Fval1Writer {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           if (count++ === this.#maxItems) {
-            this.#cut(value.length - items.index, false);
+            this.#cut(value.size, false);
             break;
           }
           if (items.holeCount === 0) {
@@ -239,7 +240,7 @@ export class Fval1Writer {
           out.emit(SpanKind.BLOB, Fval1Writer.#hexOf(buffer, 0, length));
         }
         if (length !== buffer.length) {
-          this.#cut(buffer.length - length, false);
+          this.#cut(buffer.length, false);
         }
         out.emit(SpanKind.DELIMITER, ']');
         break;
@@ -287,7 +288,8 @@ export class Fval1Writer {
 
       case 'record': {
         if (levels === 0) {
-          this.#cutContainer('{', value.size, '}', false);
+          this.#cutContainer(
+            '{', value.size === 0, value.size, '}', false);
           break;
         }
 
@@ -298,7 +300,7 @@ export class Fval1Writer {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           if (count === this.#maxItems) {
-            this.#cut(value.size - count, false);
+            this.#cut(value.size, false);
             break;
           }
           count++;
@@ -339,7 +341,8 @@ export class Fval1Writer {
     switch (value.typeName) {
       case 'array': {
         if (levels === 0) {
-          this.#cutContainer('[', value.length, ']', true);
+          this.#cutContainer(
+            '[', value.length === 0, value.size, ']', true);
           break;
         }
 
@@ -353,7 +356,7 @@ export class Fval1Writer {
           }
           out.newline(inner);
           if (count++ === this.#maxItems) {
-            this.#cut(value.length - items.index, true);
+            this.#cut(value.size, true);
             break;
           }
           if (items.holeCount === 0) {
@@ -408,7 +411,8 @@ export class Fval1Writer {
 
       case 'record': {
         if (levels === 0) {
-          this.#cutContainer('{', value.size, '}', true);
+          this.#cutContainer(
+            '{', value.size === 0, value.size, '}', true);
           break;
         }
 
@@ -421,7 +425,7 @@ export class Fval1Writer {
           }
           out.newline(inner);
           if (count === this.#maxItems) {
-            this.#cut(value.size - count, true);
+            this.#cut(value.size, true);
             break;
           }
           count++;
@@ -474,7 +478,7 @@ export class Fval1Writer {
 
     if (text !== whole) {
       out.emit(SpanKind.DELIMITER, '(');
-      this.#cut(string.length - this.#maxLength, spaced);
+      this.#cut(string.size, spaced);
       out.emit(SpanKind.DELIMITER, ')');
     }
   }
@@ -532,16 +536,16 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes what stands for the part of a value which is cut: how much of it
-   * there is. No value is written so, in this form or in FVAL1.
+   * Writes what stands for the part of a value which is cut: the size of the
+   * whole value. No value is written so, in this form or in FVAL1.
    *
-   * @param {number} count How many elements, entries, arguments, code points,
-   *   or bytes are left out.
+   * @param {number} size The size of the value: what its model method `get
+   *   size` gives, or for a message, which has none, how many arguments it has.
    * @param {boolean} spaced Whether the output is indented.
    */
-  #cut(count, spaced) {
+  #cut(size, spaced) {
     this.#out.emit(
-      SpanKind.KEYWORD, `${Fval1Writer.#CUT}${spaced ? ' ' : ''}${count} more`);
+      SpanKind.KEYWORD, `${Fval1Writer.#CUT}${spaced ? ' ' : ''}size ${size}`);
   }
 
   /**
@@ -550,12 +554,14 @@ export class Fval1Writer {
    * is written as it is anywhere.
    *
    * @param {string} open Its opening bracket.
-   * @param {number} count How many elements, entries, or arguments it has.
+   * @param {boolean} isEmpty Whether it has nothing in it to write. (An array
+   *   of holes alone has, though its size is `0`.)
+   * @param {number} size Its size (see {@link #cut}).
    * @param {string} close Its closing bracket.
    * @param {boolean} spaced Whether the output is indented.
    * @throws {FlanRuntimeError} Thrown if this writer does not cut.
    */
-  #cutContainer(open, count, close, spaced) {
+  #cutContainer(open, isEmpty, size, close, spaced) {
     this.#mustCutDepth();
 
     const out   = this.#out;
@@ -563,11 +569,11 @@ export class Fval1Writer {
 
     out.emit(SpanKind.DELIMITER, open);
 
-    if (count !== 0) {
+    if (!isEmpty) {
       if (space) {
         out.emit(SpanKind.WHITESPACE, ' ');
       }
-      this.#cut(count, spaced);
+      this.#cut(size, spaced);
       if (space) {
         out.emit(SpanKind.WHITESPACE, ' ');
       }
@@ -578,7 +584,7 @@ export class Fval1Writer {
 
   /**
    * Writes a pickle which is nested too deep to write its payload, or throws if
-   * this writer cuts nothing. The payload is one value, so there is no count.
+   * this writer cuts nothing. A payload has no size of its own to give.
    *
    * @param {BaseFabricValue} pickle The pickle.
    * @param {boolean} spaced Whether the output is indented.
@@ -888,7 +894,7 @@ export class Fval1Writer {
     if (levels < 2) {
       this.#mustCutDepth();
       out.emit(SpanKind.TYPE, nameText);
-      this.#cutContainer('(', size, ')', spaced);
+      this.#cutContainer('(', size === 0, size, ')', spaced);
       return;
     }
 
@@ -907,7 +913,7 @@ export class Fval1Writer {
         out.newline(inner);
       }
       if (count === this.#maxItems) {
-        this.#cut(size - count, spaced);
+        this.#cut(size, spaced);
         return false;
       }
       count++;
@@ -1012,7 +1018,7 @@ export class Fval1Writer {
 
       if (isCut) {
         out.emit(SpanKind.WHITESPACE, ' ');
-        this.#cut(bytes.length - length, true);
+        this.#cut(bytes.length, true);
       }
     } else {
       // Whole lines, no more of them than a string can hold the digits of
@@ -1030,7 +1036,7 @@ export class Fval1Writer {
 
       if (isCut) {
         out.newline(inner);
-        this.#cut(bytes.length - length, true);
+        this.#cut(bytes.length, true);
       }
 
       out.newline(indent);
