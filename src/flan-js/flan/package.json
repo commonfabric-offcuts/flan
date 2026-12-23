@@ -29,6 +29,7 @@
     "@this/std-builtins": "*",
     "@this/std-core": "*",
     "@this/std-print": "*",
+    "@this/text-syntax": "*",
     "@this/util": "*"
   }
 }

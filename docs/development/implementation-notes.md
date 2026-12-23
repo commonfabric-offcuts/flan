@@ -61,6 +61,28 @@ rather than a copy: an array's `.concat()` with nothing to add returns the
 array, and one where every array but one is empty returns that one. Code
 prefers this wherever it costs little.
 
+### The text of strings
+
+A Flan string is a sequence of code points, and may have a [split surrogate
+pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
+which no JS string can: the two halves side by side are the pair there. The JS
+implementation holds all text as JS strings nonetheless, a string's and a name's
+alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
+mark, `U+FFFF`, between the halves, and is one to one, so that names go on
+serving as `Map` keys and as the names of JS properties, and equal texts are
+`===`. Nearly all text is its own form, and code which works by code point, or
+encodes, asks whether a text has a mark, and takes a slower way with one that
+has.
+
+What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
+or a template literal, which makes the pair, where `FlanText.join()` and
+`TextBuilder` put the mark. The unit test `splitSurrogatePairs.test.js`
+(`@this/flan`) is there to find one, and anything which takes the form for the
+text. It runs programs which make text of text, from the generator `texts` of
+`scripts/dev-diff`, and compares each with the same program in which another
+lead surrogate takes the place of the trail one, which nothing could take for a
+pair. A new way for a program to make text belongs in that generator.
+
 ## Flan's parsed form and its evaluation
 
 Parsing a Flan program or expression produces an AST whose nodes are data, which
@@ -1306,15 +1328,20 @@ no walk, and costs nothing more to write.
   run code of the program's which changes an object. Were the state read twice,
   an object could then lead back to itself in what is written and not in what
   was walked, and the text would not end.
+* The walk goes in the order of the text, and within the limits past which the
+  text is cut short, so that an object which is cut is not found. It decides
+  that itself, by the same rules as the writer, so a change to either is a
+  change to both.
 * The walk keeps what it has still to visit in memory, so it reaches any depth,
   though the writer, which is recursive, does not.
-* The walk opens each array, record, pickle, and message at most twice, which is
-  enough to find that what is in it comes up more than once. The writer writes
-  one out at every place it is in, so the text of a small value whose parts are
-  shared many times over can be longer than any string. The writer stops there,
-  at the limit on a text's length. The walk writes nothing, so it has no such
-  limit to stop it, and takes time in proportion to the size of the value
-  instead.
+* The walk opens an array, record, pickle, or message again only while it has
+  not opened it twice at that depth or less, which is enough to find that what
+  is in it comes up more than once. (With no limit on depth, that is twice in
+  all.) The writer writes one out at every place it is in, so the text of a
+  small value whose parts are shared many times over can be longer than any
+  string. The writer stops there, at the limit on a text's length. The walk
+  writes nothing, so it has no such limit to stop it, and takes time in
+  proportion to the size of the value instead.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 

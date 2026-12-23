@@ -21,8 +21,8 @@ plain output builds no spans. FVAL1 is strict: a value with a pickle or hash
 tag outside the tag syntax (`@this/util`'s `TagSyntax`) is a runtime error,
 never quoted. The layout is `Fval1Writer`'s, one pickle per write, which the
 package exports so that another form can use it, given its own way of writing
-a tag, its own limit on depth, and a walk (`IntfObjectWalk`) which finds what it
-has to know to write objects: that is how `@this/codec-debug` writes its form
+a tag, limits past which it cuts a value short (`CutLimits`), and a walk
+(`IntfObjectWalk`) which finds what it has to know to write objects: that is how `@this/codec-debug` writes its form
 with FVAL1's layout.
 
 ## References

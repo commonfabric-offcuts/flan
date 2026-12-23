@@ -3,11 +3,12 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
-import { IdentifierUtil } from '@this/text-syntax';
+import { FlanText, IdentifierUtil } from '@this/text-syntax';
 import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
 
+import { CutLimits } from '#x/CutLimits';
 import { IntfObjectWalk } from '#x/IntfObjectWalk';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
@@ -37,9 +38,10 @@ import { IntfObjectWalk } from '#x/IntfObjectWalk';
  * A value nested deeper than the writer's limit (counted as FVAL1's reader
  * counts them) is a runtime error: the layout counts the depth
  * down as it descends, and throws at the container that would pass the limit,
- * before writing any of its text. The layout is recursive, so it writes a value
- * within the limit with the engine's call stack, about 200 bytes of it per
- * level.
+ * before writing any of its text. A form which is never read back may give
+ * limits past which its text is cut short instead (see `CutLimits`). The layout
+ * is recursive, so it writes a value within the limit with the engine's call
+ * stack, about 200 bytes of it per level.
  */
 export class Fval1Writer {
   /** @type {IntfOutputSink} Where to write. */
@@ -47,6 +49,24 @@ export class Fval1Writer {
 
   /** @type {number} The most levels of nesting written. */
   #maxDepth;
+
+  /**
+   * @type {boolean} Whether a container nested past {@link #maxDepth} is cut
+   * short, and not a runtime error.
+   */
+  #cutsDepth;
+
+  /**
+   * @type {number} The most items of a container written, or `Infinity`: see
+   * `CutLimits`.
+   */
+  #maxItems;
+
+  /**
+   * @type {number} The most of a string or `blob` written, or `Infinity`: see
+   * `CutLimits`.
+   */
+  #maxLength;
 
   /** @type {TypeTagText} Function that makes a tag's output text. */
   #tagText;
@@ -106,11 +126,19 @@ export class Fval1Writer {
    *   repeated has a label, `#<n>=`, before it the first time, and is `#<n>`
    *   alone each time after that, with `<n>` counting from `1` in the order
    *   written.
+   * @param {?CutLimits} [cutLimits] The limits past which the text is cut
+   *   short, whose depth is then the one which counts, in place of `maxDepth`;
+   *   or `null`, the default and FVAL1's, to cut nothing. In place of what is
+   *   left out, the size of the whole is written (see {@link #cut}).
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
-      tagText = Fval1Writer.#fval1TagText, walkObjects = null) {
+      tagText = Fval1Writer.#fval1TagText, walkObjects = null,
+      cutLimits = null) {
     this.#out         = out;
-    this.#maxDepth    = maxDepth;
+    this.#maxDepth    = cutLimits?.maxDepth ?? maxDepth;
+    this.#cutsDepth   = (cutLimits !== null);
+    this.#maxItems    = cutLimits?.maxItems ?? Infinity;
+    this.#maxLength   = cutLimits?.maxLength ?? Infinity;
     this.#tagText     = tagText;
     this.#walkObjects = walkObjects;
   }
@@ -153,14 +181,12 @@ export class Fval1Writer {
 
     this.#indentUnit = ' '.repeat(indent);
 
-    const multiLine = Fval1Writer.#multiLineTextOf(value);
-
-    if (multiLine === null) {
-      this.#indented(value, '', this.#maxDepth);
-    } else {
+    if (value.typeName === 'string') {
       // The lines of a string that is the whole of what is written are not
       // indented.
-      this.#multiLineString(multiLine, '');
+      this.#string(/** @type {FabricString} */ (value), '');
+    } else {
+      this.#indented(value, '', this.#maxDepth);
     }
   }
 
@@ -177,13 +203,22 @@ export class Fval1Writer {
 
     switch (value.typeName) {
       case 'array': {
-        Fval1Writer.#checkLevels(levels);
+        if (levels === 0) {
+          this.#cutContainer(
+            '[', value.length === 0, value.size, ']', false);
+          break;
+        }
 
         const items = value.items();
+        let   count = 0;
         out.emit(SpanKind.DELIMITER, '[');
         while (items.next()) {
           if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          if (count++ === this.#maxItems) {
+            this.#cut(value.size, false);
+            break;
           }
           if (items.holeCount === 0) {
             this.#compact(items.element, levels - 1);
@@ -198,11 +233,14 @@ export class Fval1Writer {
       case 'blob': {
         // The encoder only reads the buffer, and does not keep it.
         const buffer = value._unsafe_borrowBuffer();
+        const length = Math.min(buffer.length, this.#maxLength);
         out.emit(SpanKind.KEYWORD, Fval1Writer.#HEX_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
-        if (buffer.length !== 0) {
-          out.emit(SpanKind.BLOB,
-            Fval1Writer.#hexOf(buffer, 0, buffer.length));
+        if (length !== 0) {
+          out.emit(SpanKind.BLOB, Fval1Writer.#hexOf(buffer, 0, length));
+        }
+        if (length !== buffer.length) {
+          this.#cut(buffer.length, false);
         }
         out.emit(SpanKind.DELIMITER, ']');
         break;
@@ -235,8 +273,11 @@ export class Fval1Writer {
       }
 
       case 'pickle': {
-        Fval1Writer.#checkLevels(levels);
-        this.#compactPickle(value, levels - 1);
+        if (levels === 0) {
+          this.#cutPickle(value, false);
+        } else {
+          this.#compactPickle(value, levels - 1);
+        }
         break;
       }
 
@@ -246,20 +287,33 @@ export class Fval1Writer {
       }
 
       case 'record': {
-        Fval1Writer.#checkLevels(levels);
+        if (levels === 0) {
+          this.#cutContainer(
+            '{', value.size === 0, value.size, '}', false);
+          break;
+        }
 
-        let first = true;
+        let count = 0;
         out.emit(SpanKind.DELIMITER, '{');
         for (const key of value.keys()) {
-          if (!first) {
+          if (count !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          first = false;
+          if (count === this.#maxItems) {
+            this.#cut(value.size, false);
+            break;
+          }
+          count++;
           out.emit(SpanKind.KEY, Fval1Writer.#keyText(key, false));
           out.emit(SpanKind.PUNCTUATION, ':');
           this.#compact(value.getElseNull(key), levels - 1);
         }
         out.emit(SpanKind.DELIMITER, '}');
+        break;
+      }
+
+      case 'string': {
+        this.#string(/** @type {FabricString} */ (value), null);
         break;
       }
 
@@ -286,16 +340,25 @@ export class Fval1Writer {
 
     switch (value.typeName) {
       case 'array': {
-        Fval1Writer.#checkLevels(levels);
+        if (levels === 0) {
+          this.#cutContainer(
+            '[', value.length === 0, value.size, ']', true);
+          break;
+        }
 
         const items = value.items();
         const inner = indent + this.#indentUnit;
+        let   count = 0;
         out.emit(SpanKind.DELIMITER, '[');
         while (items.next()) {
           if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           out.newline(inner);
+          if (count++ === this.#maxItems) {
+            this.#cut(value.size, true);
+            break;
+          }
           if (items.holeCount === 0) {
             this.#indented(items.element, inner, levels - 1);
           } else {
@@ -333,8 +396,11 @@ export class Fval1Writer {
       }
 
       case 'pickle': {
-        Fval1Writer.#checkLevels(levels);
-        this.#indentedPickle(value, indent, levels - 1);
+        if (levels === 0) {
+          this.#cutPickle(value, true);
+        } else {
+          this.#indentedPickle(value, indent, levels - 1);
+        }
         break;
       }
 
@@ -344,23 +410,31 @@ export class Fval1Writer {
       }
 
       case 'record': {
-        Fval1Writer.#checkLevels(levels);
+        if (levels === 0) {
+          this.#cutContainer(
+            '{', value.size === 0, value.size, '}', true);
+          break;
+        }
 
         const inner = indent + this.#indentUnit;
-        let   first = true;
+        let   count = 0;
         out.emit(SpanKind.DELIMITER, '{');
         for (const key of value.keys()) {
-          if (!first) {
+          if (count !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          first = false;
           out.newline(inner);
+          if (count === this.#maxItems) {
+            this.#cut(value.size, true);
+            break;
+          }
+          count++;
           out.emit(SpanKind.KEY, Fval1Writer.#keyText(key, true));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
           this.#indented(value.getElseNull(key), inner, levels - 1);
         }
-        if (!first) {
+        if (count !== 0) {
           out.newline(indent);
         }
         out.emit(SpanKind.DELIMITER, '}');
@@ -368,13 +442,8 @@ export class Fval1Writer {
       }
 
       case 'string': {
-        const multiLine = Fval1Writer.#multiLineTextOf(value);
-
-        if (multiLine === null) {
-          this.#atom(value, true);
-        } else {
-          this.#multiLineString(multiLine, indent + this.#indentUnit);
-        }
+        this.#string(
+          /** @type {FabricString} */ (value), indent + this.#indentUnit);
         break;
       }
 
@@ -382,6 +451,35 @@ export class Fval1Writer {
         this.#atom(value, true);
         break;
       }
+    }
+  }
+
+  /**
+   * Writes a string, or as much of it as {@link #maxLength} allows: in the
+   * indented form, as a multi-line string if what is written of it has a
+   * newline in it. What stands for the rest is after the closing quotes, in
+   * parentheses, since between them it would be text of the string's.
+   *
+   * @param {FabricString} string The string.
+   * @param {?string} indentation The indentation of the lines after the first,
+   *   if it is written as a multi-line string, or `null` for compact form.
+   */
+  #string(string, indentation) {
+    const out    = this.#out;
+    const spaced = (indentation !== null);
+    const whole  = string.text;
+    const text   = FlanText.firstOf(whole, this.#maxLength);
+
+    if (spaced && text.includes('\n')) {
+      this.#multiLineString(text, indentation);
+    } else {
+      out.emit(SpanKind.STRING, Fval1Writer.#stringText(text, spaced));
+    }
+
+    if (text !== whole) {
+      out.emit(SpanKind.DELIMITER, '(');
+      this.#cut(string.size, spaced);
+      out.emit(SpanKind.DELIMITER, ')');
     }
   }
 
@@ -435,6 +533,84 @@ export class Fval1Writer {
     // newline has a last line, of some text, for the `-` to follow.
     out.newline(indentation);
     out.emit(SpanKind.STRING, endsLine ? quotes : `-${quotes}`);
+  }
+
+  /**
+   * Writes what stands for the part of a value which is cut: the size of the
+   * whole value. No value is written so, in this form or in FVAL1.
+   *
+   * @param {number} size The size of the value: what its model method `get
+   *   size` gives, or for a message, which has none, how many arguments it has.
+   * @param {boolean} spaced Whether the output is indented.
+   */
+  #cut(size, spaced) {
+    this.#out.emit(
+      SpanKind.KEYWORD, `${Fval1Writer.#CUT}${spaced ? ' ' : ''}size ${size}`);
+  }
+
+  /**
+   * Writes a container which is nested too deep to write any of what is in it,
+   * on one line, or throws if this writer cuts nothing. One with nothing in it
+   * is written as it is anywhere.
+   *
+   * @param {string} open Its opening bracket.
+   * @param {boolean} isEmpty Whether it has nothing in it to write. (An array
+   *   of holes alone has, though its size is `0`.)
+   * @param {number} size Its size (see {@link #cut}).
+   * @param {string} close Its closing bracket.
+   * @param {boolean} spaced Whether the output is indented.
+   * @throws {FlanRuntimeError} Thrown if this writer does not cut.
+   */
+  #cutContainer(open, isEmpty, size, close, spaced) {
+    this.#mustCutDepth();
+
+    const out   = this.#out;
+    const space = spaced && (open === '{');
+
+    out.emit(SpanKind.DELIMITER, open);
+
+    if (!isEmpty) {
+      if (space) {
+        out.emit(SpanKind.WHITESPACE, ' ');
+      }
+      this.#cut(size, spaced);
+      if (space) {
+        out.emit(SpanKind.WHITESPACE, ' ');
+      }
+    }
+
+    out.emit(SpanKind.DELIMITER, close);
+  }
+
+  /**
+   * Writes a pickle which is nested too deep to write its payload, or throws if
+   * this writer cuts nothing. A payload has no size of its own to give.
+   *
+   * @param {BaseFabricValue} pickle The pickle.
+   * @param {boolean} spaced Whether the output is indented.
+   * @throws {FlanRuntimeError} Thrown if this writer does not cut.
+   */
+  #cutPickle(pickle, spaced) {
+    this.#mustCutDepth();
+
+    const out = this.#out;
+
+    out.emit(SpanKind.TYPE, this.#pickleTagText(pickle, spaced));
+    out.emit(SpanKind.DELIMITER, '(');
+    out.emit(SpanKind.KEYWORD, Fval1Writer.#CUT);
+    out.emit(SpanKind.DELIMITER, ')');
+  }
+
+  /**
+   * Checks that this writer cuts a value which is nested too deep, throwing if
+   * it does not.
+   *
+   * @throws {FlanRuntimeError} Thrown if it does not.
+   */
+  #mustCutDepth() {
+    if (!this.#cutsDepth) {
+      throw FlanRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
+    }
   }
 
   /**
@@ -591,12 +767,6 @@ export class Fval1Writer {
         return;
       }
 
-      case 'string': {
-        out.emit(
-          SpanKind.STRING, Fval1Writer.#stringText(value.text, spaced));
-        return;
-      }
-
       case 'symbol': {
         out.emit(
           SpanKind.SYMBOL, Fval1Writer.#symbolText(value.string, spaced));
@@ -716,24 +886,38 @@ export class Fval1Writer {
    * @param {number} levels How many more levels of nesting may open here.
    */
   #message(message, indent, levels) {
-    Fval1Writer.#checkLevels(levels);
-    Fval1Writer.#checkLevels(levels - 1);
-
     const out      = this.#out;
     const spaced   = (indent !== null);
+    const nameText = `#.${Fval1Writer.#nameText(message.name.string, spaced)}`;
+    const size     = message.args.length + message.keywords.size;
+
+    if (levels < 2) {
+      this.#mustCutDepth();
+      out.emit(SpanKind.TYPE, nameText);
+      this.#cutContainer('(', size === 0, size, ')', spaced);
+      return;
+    }
+
     const inner    = spaced ? (indent + this.#indentUnit) : '';
     const args     = message.args.items();
     const keywords = message.keywords;
-    let   first    = true;
+    let   count    = 0;
 
+    // Starts an argument, or cuts the message short there. Returns whether it
+    // started one.
     const startArg = () => {
-      if (!first) {
+      if (count !== 0) {
         out.emit(SpanKind.PUNCTUATION, ',');
       }
-      first = false;
       if (spaced) {
         out.newline(inner);
       }
+      if (count === this.#maxItems) {
+        this.#cut(size, spaced);
+        return false;
+      }
+      count++;
+      return true;
     };
 
     const writeValue = (value) => {
@@ -744,18 +928,23 @@ export class Fval1Writer {
       }
     };
 
-    out.emit(SpanKind.TYPE,
-      `#.${Fval1Writer.#nameText(message.name.string, spaced)}`);
+    out.emit(SpanKind.TYPE, nameText);
     out.emit(SpanKind.DELIMITER, '(');
 
+    let isCut = false;
+
     // The positional arguments have no holes.
-    while (args.next()) {
-      startArg();
-      writeValue(args.element);
+    while (!isCut && args.next()) {
+      isCut = !startArg();
+      if (!isCut) {
+        writeValue(args.element);
+      }
     }
 
-    for (const key of keywords.keys()) {
-      startArg();
+    for (const key of isCut ? [] : keywords.keys()) {
+      if (!startArg()) {
+        break;
+      }
       out.emit(SpanKind.KEY, Fval1Writer.#nameText(key, spaced));
       out.emit(SpanKind.PUNCTUATION, ':');
       if (spaced) {
@@ -764,7 +953,7 @@ export class Fval1Writer {
       writeValue(keywords.getElseNull(key));
     }
 
-    if (spaced && !first) {
+    if (spaced && (count !== 0)) {
       out.newline(indent);
     }
 
@@ -809,13 +998,16 @@ export class Fval1Writer {
     const out = this.#out;
 
     const perLine = Fval1Writer.#BYTES_PER_LINE;
+    const inner   = indent + this.#indentUnit;
+    const length  = Math.min(bytes.length, this.#maxLength);
+    const isCut   = (length !== bytes.length);
 
     out.emit(SpanKind.KEYWORD, Fval1Writer.#HEX_MARKER);
     out.emit(SpanKind.DELIMITER, '[');
 
-    if (bytes.length <= perLine) {
+    if (length <= perLine) {
       // The digits at once, then each group's from them.
-      const hex = Fval1Writer.#hexOf(bytes, 0, bytes.length);
+      const hex = Fval1Writer.#hexOf(bytes, 0, length);
 
       for (let i = 0; i < hex.length; i += 8) {
         if (i !== 0) {
@@ -823,19 +1015,28 @@ export class Fval1Writer {
         }
         out.emit(SpanKind.BLOB, hex.slice(i, i + 8));
       }
+
+      if (isCut) {
+        out.emit(SpanKind.WHITESPACE, ' ');
+        this.#cut(bytes.length, true);
+      }
     } else {
       // Whole lines, no more of them than a string can hold the digits of
       // (as it can a line's, unless the limit is lowered below that).
-      const inner = indent + this.#indentUnit;
       const slice = perLine * Math.max(1, Math.min(
         Fval1Writer.#LINES_PER_SLICE,
         Math.floor(StringUtil.MAX_LENGTH / (perLine * 2))));
 
-      for (let i = 0; i < bytes.length; i += slice) {
-        const hex = Fval1Writer.#hexOf(
-          bytes, i, Math.min(i + slice, bytes.length));
+      for (let i = 0; i < length; i += slice) {
+        const hex =
+          Fval1Writer.#hexOf(bytes, i, Math.min(i + slice, length));
 
         out.emitLines(SpanKind.BLOB, hex, perLine * 2, 8, inner);
+      }
+
+      if (isCut) {
+        out.newline(inner);
+        this.#cut(bytes.length, true);
       }
 
       out.newline(indent);
@@ -878,6 +1079,9 @@ export class Fval1Writer {
    * always in base64.
    */
   static #BASE64_MARKER = '#base64';
+
+  /** @type {string} What a part which is cut begins with. */
+  static #CUT = '...';
 
   /** @type {string} The `#` and word with which a `quant` value is written. */
   static #QUANT_MARKER = '#quant';
@@ -935,19 +1139,6 @@ export class Fval1Writer {
         }
         throw FlanRuntimeError.fval1QuantUnitNotWritable(tag);
       }
-    }
-  }
-
-  /**
-   * Checks that a container may open where the given number of levels may still
-   * open, throwing if none may.
-   *
-   * @param {number} levels How many more levels of nesting may open.
-   * @throws {FlanRuntimeError} Thrown if none may.
-   */
-  static #checkLevels(levels) {
-    if (levels === 0) {
-      throw FlanRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
     }
   }
 
@@ -1045,24 +1236,6 @@ export class Fval1Writer {
 
       start = end + 1;
     }
-  }
-
-  /**
-   * Gets the content of a value which the indented form writes as a
-   * multi-line string: a `string` with a newline in it.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {?string} The string's content, or `null` if the value is not
-   *   one.
-   */
-  static #multiLineTextOf(value) {
-    if (value.typeName !== 'string') {
-      return null;
-    }
-
-    const string = /** @type {FabricString} */ (value).text;
-
-    return string.includes('\n') ? string : null;
   }
 
   /**

@@ -103,7 +103,7 @@ pub(crate) fn call_guard_constructor(
 /// (`FabricGuard.isGuard`).
 pub(crate) fn is_guard(value: &RuntimeValue, heap: &SessionHeap) -> bool {
     match value {
-        RuntimeValue::Class(_) | RuntimeValue::Guard(_) => true,
+        RuntimeValue::Class(_) | RuntimeValue::Guard(_) | RuntimeValue::Forwarder(_) => true,
         RuntimeValue::UserObject(oh) => {
             let mt = &heap.user_class(oh.class.id).method_table;
             mt.contains_key(&Wtf8String::from("accepts"))
@@ -128,7 +128,9 @@ fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalEr
         }))
     };
     match value {
-        RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => Ok(()),
+        RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) | RuntimeValue::Forwarder(_) => {
+            Ok(())
+        }
         RuntimeValue::UserObject(oh) => {
             let obj = heap.user_object(oh.id);
             if !obj.ready {

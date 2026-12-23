@@ -29,10 +29,9 @@ different values.
 Two symbols are [ordered](../../../../../docs/flan/comparing.md#order)
 as their strings are.
 
-A symbol's string is at most 1024 code points, counted as a string's length
-is: a surrogate pair is one code point, and so is a lone surrogate. The limit
-is meant to keep symbols to their purpose as names and keys; arbitrary text
-belongs in strings. It holds everywhere: no longer symbol exists, a literal
+A symbol's string is at most 1024 code points, counted as a string's length is.
+The limit is meant to keep symbols to their purpose as names and keys; arbitrary
+text belongs in strings. It holds everywhere: no longer symbol exists, a literal
 or text that writes one is a syntax error, and making one at run time (with
 `as Symbol`, or as a record key given by a string, say) is a catchable error,
 ``\`symbol\` too long: more than 1024 code points.``, problem

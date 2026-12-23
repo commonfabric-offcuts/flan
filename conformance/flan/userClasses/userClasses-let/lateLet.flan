@@ -1,0 +1,39 @@
+// The class's own code assigns its variables wherever in the class's body they
+// are declared: after the code, here. A variable around the class of the same
+// name is another one, which the assignments leave alone.
+
+let count = 100
+
+class Counter {
+  constructor(start) {
+    first = start
+    count = start
+  }
+
+  static public made() :: Int => total
+
+  public bump(n) :: Array {
+    count += n
+    last  = n
+    new Noter().note(n)
+    class.add()
+    return [first, count, ?last, notes]
+  }
+
+  static fn add() { total += 1 }
+
+  class Noter {
+    public note(n) { notes = notes.append(n) }
+  }
+
+  let   notes = []
+  let   ?last
+  let   count
+  const first
+
+  static let total = 0
+}
+
+const c = new Counter(5)
+
+[c.bump(2), c.bump(3), Counter.made(), count]

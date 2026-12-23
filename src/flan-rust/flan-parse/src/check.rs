@@ -59,7 +59,7 @@ pub struct BindingInfo {
 pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
 
 /// Grants that `flan` provides in JS but are not implemented yet.
-const UNSUPPORTED_GRANTS: &[&str] = &["vats"];
+const UNSUPPORTED_GRANTS: &[&str] = &[];
 
 /// Options controlling `UnusedBindings` over a [`CoreProgram`], matching JS
 /// `UnusedBindings.firstOf(root, { allowUnusedTopBlocks, allowUnusedImports })`.
@@ -2922,20 +2922,21 @@ mod tests {
                 .contains("Unused class `A`: use it, or mark it `unused`.")
         );
 
-        // `class (` at statement level begins a class (missing name/`extends`/`{`),
-        // while expression-level `class(` parses a class-side message application.
-        for bad_stmt in [
-            "class (1)",
-            "class ( { }",
-            "class (*m)",
-            "class C { public m() { class(1) } }; => C",
-        ] {
+        // `class(` begins a class-side message application both at statement
+        // level and in expression position.
+        for bad_stmt in ["class (1)", "class ( { }", "class (*m)"] {
             let err = check_eval(bad_stmt).unwrap_err().to_string();
             assert!(
-                err.contains("Unexpected token `(`; expected a class's name, `extends`, or `{`."),
+                err.contains("Cannot use `class.<name>` outside a class's body."),
                 "{bad_stmt}: {err}"
             );
         }
+        assert!(
+            check_eval("class C { public m() { class(1) } }; => C")
+                .unwrap_err()
+                .to_string()
+                .contains("Unexpected token `1`; expected `*`.")
+        );
         assert!(
             check_eval("const x = class (1); => x")
                 .unwrap_err()
@@ -2949,25 +2950,30 @@ mod tests {
                 .contains("Unexpected token `1`; expected `*`.")
         );
 
-        // In a constructor's nested function or block, a declaration hiding an
-        // instance variable hides it in its own initializer/guard/header too
-        // (`ClassChecks.#analyze` / `AstWalk.firstOf`).
-        for shadowed_case in [
+        // In a constructor's nested function or block, a variable declaration
+        // hides an instance variable only after its own guard and initializer;
+        // a function hides it across its own header and body.
+        for visible_case in [
             "class C { const x; constructor() { fn g() { let x = [1, x]; return x } } }; => C",
             "class C { const x; constructor() { fn g() { const x = [1, x]; return x } } }; => C",
-            "class C { const x; constructor() { fn g() { fn x(p :: x) => p; return x } } }; => C",
             "class C { const x; constructor() { fn g() { const x :: x = 1; return x } } }; => C",
             "class C { const x; constructor() { fn g() { const a = x; const x = 1; return [a, x] } } }; => C",
             "class C { const x; constructor() { fn g() { const a = x; fn x() => 1; return [a, x] } } }; => C",
         ] {
-            let err = check_eval(shadowed_case).unwrap_err().to_string();
+            let err = check_eval(visible_case).unwrap_err().to_string();
             assert!(
-                err.contains(
-                    "Instance variable `x` has no initializer, and no constructor assigns it."
-                ),
-                "{shadowed_case}: {err}"
+                err.contains("Cannot use instance variable `x` before it is assigned."),
+                "{visible_case}: {err}"
             );
         }
+        assert!(
+            check_eval("class C { const x; constructor() { fn g() { fn x(p :: x) => p; return x } } }; => C")
+                .unwrap_err()
+                .to_string()
+                .contains(
+                    "Instance variable `x` has no initializer, and no constructor assigns it."
+                )
+        );
         // A reference before a later block header still sees the unassigned ivar.
         assert!(
             check_eval("class C { const x; constructor() { fn g() { const a = 1; x; const x = 2; return [a, x] } } }; => C")

@@ -235,11 +235,26 @@ pub fn init_error(
     pos_count: usize,
     keyword_names: &[Wtf8String],
 ) -> Option<RuntimeError> {
-    if declares_main(program) {
+    init_error_for_flags(
+        declares_main(program),
+        is_top_level_expr(&program.body),
+        pos_count,
+        keyword_names,
+    )
+}
+
+/// Validates `.init(...)` arguments from precomputed `(declares_main, is_top_level)`
+/// flags without retaining the original [`CoreProgram`].
+pub fn init_error_for_flags(
+    has_main: bool,
+    top_level: bool,
+    pos_count: usize,
+    keyword_names: &[Wtf8String],
+) -> Option<RuntimeError> {
+    if has_main {
         return None;
     }
 
-    let top_level = is_top_level_expr(&program.body);
     let is_taken = |key: &Wtf8String| -> bool {
         top_level && key.as_str().is_some_and(|s| WRITING_KEYS.contains(&s))
     };
@@ -1517,7 +1532,6 @@ mod tests {
             }
         }
     }
-
     #[test]
     fn desugars_and_drops_50k_term_program_on_1mib_stack() {
         let handle = std::thread::Builder::new()

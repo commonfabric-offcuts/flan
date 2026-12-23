@@ -81,9 +81,10 @@ const greeting = ```
     value as that format's `write` writes it, compact unless the hole gives a
     `layout`, or an `indent`, which asks for the indented layout. Such a hole
     takes that `write`'s keyword arguments, `layout`, `indent`, `prefixed`,
-    `palette`, and `width` (but `incrementalWrites`, which means nothing for
-    text made whole), with the same meanings and errors: `$fval1{x, layout:
-    @indented}`, or `$fval1{x, indent: 4}`. A value the format cannot write is
+    `palette`, and `width`, and for `debug`, `maxDepth`, `maxItems`, and
+    `maxLength` (but `incrementalWrites`, which means nothing for text made
+    whole), with the same meanings and errors: `$fval1{x, layout: @indented}`,
+    or `$fval1{x, indent: 4}`. A value the format cannot write is
     that format's error.
 
   A hole without a name renders a `string` as its content, where
@@ -118,10 +119,10 @@ const greeting = ```
   ``{ (`k${n}`): 1 }``.
 
 A template's text is its literal pieces, with each hole's rendering between the
-pieces on either side of it, a lone lead surrogate and a lone trail side by side
-making one code point (see [lone
-surrogates](../../src/flan-system/skeletons/core/base/String.flan#lone-surrogates));
-an error about a hole is located at the whole template, and says which hole it
+pieces on either side of it; joining them changes no code point of any (see
+[split surrogate
+pairs](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)).
+An error about a hole is located at the whole template, and says which hole it
 is, counting from 1, where nothing else in the message does. The call a template
 is, with each hole's value among its arguments, is on
 [desugaring](./desugaring.md#templates).

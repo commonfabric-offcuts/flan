@@ -127,6 +127,17 @@ export class FlanInternalError extends FlanError {
   }
 
   /**
+   * A string with a split surrogate pair, asked for as a JS string where the
+   * code was to have checked that it has one.
+   *
+   * @returns {FlanInternalError} The error.
+   */
+  static splitSurrogatePair() {
+    return new FlanInternalError(
+      'No JS string for a string with a split surrogate pair.');
+  }
+
+  /**
    * A value whose type name is not one the code was written to handle.
    *
    * @param {string} typeName The type name.

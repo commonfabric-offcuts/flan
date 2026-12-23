@@ -72,7 +72,7 @@ Output:
 * <code>--write-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>: How
   results are written. The formats are `fval1` (the default), `fvj1`, `json`,
   `jsonc`, and `debug`; the variants, comma-separated, are `indented` (the
-  default for every format but `fvj1`), `compact`, `prefixed`, and
+  default for every format but `fvj1`), `compact`, `prefixed`, `full`, and
   <code>indent=<i>n</i></code>, the spaces per level of the indented form.
   Variants alone mean `fval1:` and those variants, so `compact` is
   `fval1:compact`. See [Output](#output).
@@ -674,26 +674,27 @@ The form is selected with
 
 * _format_ is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
   [`debug`](../formats/debug.md).
-* _variants_ is a comma-separated list drawn from `indented`,
-  `compact`, `prefixed`, and <code>indent=<i>n</i></code>. The first two are
+* _variants_ is a comma-separated list drawn from `indented`, `compact`,
+  `prefixed`, `full`, and <code>indent=<i>n</i></code>. The first two are
   mutually exclusive, and `indented` is what a format without variants gets.
-  `prefixed` precedes each FVAL value with `fval1:`, and each `jsonc` value
-  with the JSONC prefix, on a line of its own; neither `json` nor `debug`
-  takes it, and `fvj1` (which always carries its own prefix) takes no
-  variants at all. <code>indent=<i>n</i></code> is the number of spaces per
-  level of the indented form, an integer from 1 through 16, written in decimal
-  digits (2 when not given); it goes with `indented`, and is an error with
-  `compact`. It is the one variant with a value, written after an `=`.
+  `prefixed` precedes each FVAL value with `fval1:`, and each `jsonc` value with
+  the JSONC prefix, on a line of its own; neither `json` nor `debug` takes it,
+  and `fvj1` (which always carries its own prefix) takes no variants at all.
+  `full` is for `debug` alone, and has it write each value in full, however
+  large (see [below](#debug)). <code>indent=<i>n</i></code> is the number of
+  spaces per level of the indented form, an integer from 1 through 16, written
+  in decimal digits (2 when not given); it goes with `indented`, and is an error
+  with `compact`. It is the one variant with a value, written after an `=`.
 * A list of variants with no format means `fval1:` and that list: `compact`
   is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`.
 
 An unknown format or variant, an empty or repeated variant, both indentation
 variants, `indent` with `compact`, an `indent` out of range or not a
 decimal integer, a variant with a value it does not take (or without the one
-it takes), variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
-error. A comma in place of the colon after a format name is one too, and the
-message gives the form with the colon: `--write-format=fvj1,indented` is
-refused with a suggestion of `fvj1:indented`.
+it takes), variants on `fvj1`, `prefixed` on `json` or `debug`, or `full` on
+anything but `debug` is a usage error. A comma in place of the colon after a
+format name is one too, and the message gives the form with the colon:
+`--write-format=fvj1,indented` is refused with a suggestion of `fvj1:indented`.
 
 A result FVAL1 cannot write, a value with a pickle tag outside the [type tag
 syntax](../flan/values.md#tags) (such as `com.example.Draft`, which
@@ -790,7 +791,10 @@ another program line by line, or compared textually.
 form](../formats/debug.md), which can write any value: FVAL1 for every value
 FVAL1 can write, and otherwise the same layout with the tags FVAL1 cannot carry
 written anyway. It takes `indented` (the default) and `compact`, but not
-`prefixed`. It writes with
+`prefixed`. A large value is [cut
+short](../formats/debug.md#cutting-large-values-short), unless the variant
+`full` is given, which is `maxDepth: @none, maxItems: @none, maxLength: @none`.
+It writes with
 [`debugger.format`](../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
 in the program's own vat, so that an object of a [class a program
 defines](../flan/classes.md#output-forms) is written with its instance
@@ -1109,7 +1113,8 @@ A usage error (status `2`) is any of:
   variant, a variant alone on `--read-format`, an empty or repeated variant,
   `indented` with `compact`, `multi` with `whole-file`, two splitting
   variants, a splitting variant on anything but `string` with `multi`,
-  variants on `fvj1`, or `prefixed` on `json` or `debug`), or
+  variants on `fvj1`, `prefixed` on `json` or `debug`, or `full` on anything
+  but `debug`), or
   `--incremental-writes` has a malformed value, or `--tty` is repeated or is
   not [as that option takes it](./terminal-output.md#the---tty-option), or
   `--arg-format` names an unknown format or has variants.
