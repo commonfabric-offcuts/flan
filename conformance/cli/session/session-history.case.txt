@@ -1,0 +1,44 @@
+#
+# The entries which an interactive session keeps, for `Up` and `Down`.
+#
+
+$ session flan --tty=none -- '1 + 1' Enter '2 + 2' Enter Up Up Enter Up Down 5 \
+  Enter Ctrl-D
+> 1 + 1
+2
+> 2 + 2
+4
+> 1 + 1
+2
+> 5
+5
+>
+--
+
+# The one being typed is the last of them, and one gone back to may be edited.
+
+$ session flan --tty=none -- 10 Enter 20 Up Up 5 Down 1 Enter Up Up Enter \
+  Ctrl-D
+> 10
+10
+> 201
+201
+> 10
+10
+>
+--
+
+# One the same as the one before it is kept once, and an empty one is not.
+
+$ session flan --tty=none -- 1 Enter 2 Enter 2 Enter Enter Up Up Enter Ctrl-D
+> 1
+1
+> 2
+2
+> 2
+2
+>
+> 1
+1
+>
+--

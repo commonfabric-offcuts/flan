@@ -42,8 +42,9 @@
 # "Updating expectations" there. Review the result with `git diff`.
 #
 # Reaches no network. Checks first that what the run needs is in place:
-# Node, for the runner; with `--js`, the `npm` packages of `out/flan-js`;
-# with `--wasm`, `wasmtime`; and the build of the runner. If anything is
+# Node, for the runner; Python, for the cases of interactive sessions; with
+# `--js`, the `npm` packages of `out/flan-js`; with `--wasm`, `wasmtime`; and
+# the build of the runner. If anything is
 # missing, lists it, at both layers, with the commands that install and build
 # it, and exits nonzero.
 #
@@ -179,8 +180,9 @@ if ! js-is-built; then
     note-not-built "scripts/dev-build ${buildArgs[*]}" 'or pass `--build`'
 fi
 
-# The runner runs under Node.
+# The runner runs under Node, and its `session` command under Python.
 require-tool node
+require-tool python3
 
 if (( doJs || doJsFvi )); then
     require-npm-tree flan-js

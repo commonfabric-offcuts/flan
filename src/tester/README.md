@@ -69,9 +69,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     writes.
   * `RunProgress.js`: the progress lines a run writes as it goes, one every
     ten case files done.
-  * `ShellHarness.js`: the shell side of that harness contract (the `fvi`
-    and `quote` wrappers, the environment, `bash -c`), shared by `run-cli.js`
-    and `lint/check-examples.js`.
+  * `ShellHarness.js`: the shell side of that harness contract (the `fvi`,
+    `quote`, and `session` wrappers, the environment, `bash -c`), shared by
+    `run-cli.js` and `lint/check-examples.js`.
+  * `session.py`: the `session` command of that contract, which runs a command
+    in a pseudo-terminal, types at it, and writes what the terminal shows.
   * `import-fvj1-fixture.js`: converts the Common Fabric
     [`labs`](https://github.com/commonfabric/labs) project's FVJ1 conformance
     fixture into case files for the `labs/fvj1Fixture` area; its header and
@@ -337,6 +339,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     and `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values
     which programs have in them). A new generator is a subclass added to
     `Generators.VALUES` or `Generators.PROGRAMS`.
+  * `compare-sessions.js` (Node): a program of its own, which compares the
+    interactive sessions of two builds of `flan`, over generated keys, by the
+    conformance harness's `session`. `scripts/dev-check-rust --sessions` wraps
+    it.
   * The comparison: `BaseMode.js` (one of the ways each item is run), with
     `Mode.js` (those of `fvi`) and `FlanMode.js` (those of `flan`), `Differ.js`
     (runs the items through both builds, in series for an executable, after

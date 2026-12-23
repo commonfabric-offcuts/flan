@@ -86,10 +86,10 @@ import { loadFiles } from './loadFiles.js';
  * @type {RegExp} Matcher for a command line that runs `flan`: one of its
  * commands (the first, or one after a `|`, `;`, `&`, `(`, `{`, `!`, a
  * backquote, or a line break, as in `echo 1 | flan -` or `cd d && flan p`),
- * after any environment assignments, is `flan`.
+ * after any environment assignments, is `flan`, or `session flan`.
  */
 const FLAN_COMMAND_REGEX =
-  /(?:^|[|;&({!`\n])(?:\s*[A-Za-z_]\w*=\S*)*\s*flan(?:\s|$)/;
+  /(?:^|[|;&({!`\n])(?:\s*[A-Za-z_]\w*=\S*)*\s*(?:session\s+)?flan(?:\s|$)/;
 
 /**
  * @type {string} The area whose cases run the system Flan modules, and
