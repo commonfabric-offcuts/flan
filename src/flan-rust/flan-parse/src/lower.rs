@@ -1243,7 +1243,7 @@ impl Lowerer {
                     };
                     self.expr_results.push(call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from("pickle"),
+                        Wtf8String::from("pickleFrom"),
                         vec![tag_expr, payload],
                         span,
                     ));

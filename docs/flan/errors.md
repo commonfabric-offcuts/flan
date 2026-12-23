@@ -217,7 +217,8 @@ ordinary syntax are:
   token inside the brackets of a `quant` (its unit) or of a `#hash[...]` (its
   tag). No other token is in one: not the token after a pickle's tag, where its
   payload begins, nor the token after `#0x`, `#base64`, `#quant`, `#hash`, or a
-  message's `#.`. So `#base64 a.b` has the token `a` where the `[` is required (``Unexpected token `a`; expected
+  message's `#.`. So `#base64 a.b` has the token `a` where the `[` is required
+  (``Unexpected token `a`; expected
   `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
   the name `a` and then a `.` where the `(` is required; while `{ a.b: 1 }`
   has the one key `a.b`, which is not a valid one (``Invalid record key:

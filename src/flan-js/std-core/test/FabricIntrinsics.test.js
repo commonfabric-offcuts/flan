@@ -817,8 +817,8 @@ describe('FabricIntrinsics', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('the method `pickle` is a method of two arguments', () => {
-    const method = methodOf('pickle');
+  test('the method `pickleFrom` is a method of two arguments', () => {
+    const method = methodOf('pickleFrom');
     const result = /** @type {*} */ (method(new FabricSymbol('A@1'), ONE));
 
     expect(method).toBeInstanceOf(Function);
@@ -828,20 +828,20 @@ describe('FabricIntrinsics', () => {
     expect(result.payload).toBe(ONE);
   });
 
-  test('the method `pickle` makes a pickle of its tag and payload', () => {
+  test('the method `pickleFrom` makes a pickle of its tag and payload', () => {
     const vat = newVat();
 
-    expect(evaluate(vat, 'intrinsics.pickle(@Abc@1, [1, 2])')
+    expect(evaluate(vat, 'intrinsics.pickleFrom(@Abc@1, [1, 2])')
       .equals(evaluate(vat, '#Abc@1 [1, 2]'))).toBe(true);
-    expect(evaluate(vat, 'intrinsics.pickle(@a.b, null)').tag.string).toBe('a.b');
+    expect(evaluate(vat, 'intrinsics.pickleFrom(@a.b, null)').tag.string).toBe('a.b');
   });
 
-  test('the method `pickle` checks its arguments', () => {
+  test('the method `pickleFrom` checks its arguments', () => {
     const vat = newVat();
 
-    expect(() => evaluate(vat, 'intrinsics.pickle(@Abc@1)')).toThrow(
-      'Method `.pickle()` takes 2 arguments; got 1.');
-    expect(() => evaluate(vat, 'intrinsics.pickle("Abc@1", 1)')).toThrow(
+    expect(() => evaluate(vat, 'intrinsics.pickleFrom(@Abc@1)')).toThrow(
+      'Method `.pickleFrom()` takes 2 arguments; got 1.');
+    expect(() => evaluate(vat, 'intrinsics.pickleFrom("Abc@1", 1)')).toThrow(
       'Pickle tag must be a `Symbol`; got a value of class `String`.');
   });
 
@@ -878,11 +878,11 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(newVat(), call)).toThrow(message);
   });
 
-  test('a pickle with an expression in it is a call of the method `pickle`', () => {
+  test('a pickle with an expression in it is a call of the method `pickleFrom`', () => {
     const vat = newVat();
 
     expect(evaluate(vat, '#Abc@1([1][0])')
-      .equals(evaluate(vat, 'intrinsics.pickle(@Abc@1, [1][0])')))
+      .equals(evaluate(vat, 'intrinsics.pickleFrom(@Abc@1, [1][0])')))
       .toBe(true);
   });
   test('the method `message` is a method of two arguments and an optional third', () => {

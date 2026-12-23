@@ -19,6 +19,37 @@ false
 [true,true,true,true,true,true,true,true,true,true]
 --
 
+$ flan --eval 'const pairs = [[intrinsics.quantFrom(@epochDay, 7), #quant[epochDay: 7]], [intrinsics.quantFrom(@epochDay, 7.0), #quant[epochDay: 7.0]], [intrinsics.quantFrom(@si.meter@1, -(5 * 2)), #quant[si.meter@1: -10]], [intrinsics.quantFrom(@m, 2 ** 100), #quant[m: 0x10000000000000000000000000]], [intrinsics.quantFrom(@m, nan), #quant[m: nan]], [intrinsics.quantFrom(@m, -infinity), #quant[m: -infinity]], [intrinsics.quantFrom(@m, -0.0), #quant[m: -0.0]], [intrinsics.quantFrom(@com.example.furlong, 1), #quant[com.example.furlong: 1]], [intrinsics.quantFrom(@"a b", 3), #quant["a b": 3]], [intrinsics.quantFrom(@"", 3), #quant["": 3]]]; => [pairs.map(fn (-, p) => p[0] :==: p[1]), intrinsics.quantFrom(@m, 7) :==: #quant[m: 7.0], intrinsics.quantFrom(@m, 0.0) :==: #quant[m: -0.0], pairs.map(fn (-, p) => intrinsics.quantFrom(p[1].unit, p[1].value) :==: p[1])]'
+[
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  false,
+  false,
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ]
+]
+--
+
 #
 # A `hash` of a tag and a `blob`, likewise.
 #
@@ -29,102 +60,125 @@ $ fvi --no-read --write-format=compact --load-from=hashes.flan
 @flan
 --
 
+$ flan --eval 'const pairs = [[intrinsics.hashFrom(@fid1, #0x[01 02 03]), #0x[fid1: 01 02 03]], [intrinsics.hashFrom(@fid1, #0x[01020304][..!3]), #base64[fid1: AQID]], [intrinsics.hashFrom(@com.example.digest@2, #0x[]), #0x[com.example.digest@2:]], [intrinsics.hashFrom(@com.example.digest, #0x[00]), #0x[com.example.digest: 00]], [intrinsics.hashFrom(@"a b", #0x[ff]), #0x["a b": ff]], [intrinsics.hashFrom(@"", #0x[]), #0x["":]]]; => [pairs.map(fn (-, p) => p[0] == p[1]), [...pairs.map(fn (-, p) => p[1]), "abc".hash(@fid1)].map(fn (-, h) => intrinsics.hashFrom(h.tag, h.blob) == h), intrinsics.hash(@flan).tag]'
+[
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  @flan
+]
+--
+
 #
 # Each part has to be of its class, and there have to be two.
 #
 
-$ fvi --no-read 'intrinsics.quantFrom("epochDay", 1)'
+$ flan --eval 'intrinsics.quantFrom("epochDay", 1)'
 --
 stderr:
 program:1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quantFrom(@epochDay, "1")'
+$ flan --eval 'intrinsics.quantFrom(@epochDay, "1")'
 --
 stderr:
 program:1:1-36: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quantFrom(@epochDay, null)'
+$ flan --eval 'intrinsics.quantFrom(@epochDay, null)'
 --
 stderr:
 program:1:1-37: Quant value must be an `Int` or a `Float`; got a value of class `Null`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quantFrom(1, "1")'
+$ flan --eval 'intrinsics.quantFrom(1, "1")'
 --
 stderr:
 program:1:1-28: Quant unit must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quantFrom(@epochDay)'
+$ flan --eval 'intrinsics.quantFrom(@epochDay)'
 --
 stderr:
 program:1:1-31: Method `.quantFrom()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quantFrom(@epochDay, 1, 2)'
+$ flan --eval 'intrinsics.quantFrom(@epochDay, 1, 2)'
 --
 stderr:
 program:1:1-37: Method `.quantFrom()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quantFrom(@epochDay, value: 1)'
+$ flan --eval 'intrinsics.quantFrom(@epochDay, value: 1)'
 --
 stderr:
 program:1:1-41: Method `.quantFrom()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom("fid1", #0x[00])'
+$ flan --eval 'intrinsics.hashFrom("fid1", #0x[00])'
 --
 stderr:
 program:1:1-36: Hash tag must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom(@fid1, "00")'
+$ flan --eval 'intrinsics.hashFrom(@fid1, "00")'
 --
 stderr:
 program:1:1-32: Hash payload must be a `Blob`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom(@fid1, [0])'
+$ flan --eval 'intrinsics.hashFrom(@fid1, [0])'
 --
 stderr:
 program:1:1-31: Hash payload must be a `Blob`; got a value of class `Array`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom(1, 1)'
+$ flan --eval 'intrinsics.hashFrom(1, 1)'
 --
 stderr:
 program:1:1-25: Hash tag must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom(@fid1)'
+$ flan --eval 'intrinsics.hashFrom(@fid1)'
 --
 stderr:
 program:1:1-26: Method `.hashFrom()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom(@fid1, #0x[00], 1)'
+$ flan --eval 'intrinsics.hashFrom(@fid1, #0x[00], 1)'
 --
 stderr:
 program:1:1-38: Method `.hashFrom()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hash(@fid1, #0x[00])'
+$ flan --eval 'intrinsics.hash(@fid1, #0x[00])'
 --
 stderr:
 program:1:1-31: Method `.hash()` takes 1 argument; got 2.
@@ -136,16 +190,16 @@ exit 1
 # was made.
 #
 
-$ fvi --no-read 'intrinsics.quantFrom(@"a b", 1)'
+$ flan --eval 'dataFormats.fval1.write(stdout, intrinsics.quantFrom(@"a b", 1))'
 --
 stderr:
-Cannot write the quant unit `a b` as FVAL1.
+program:1:1-64: Cannot write the quant unit `a b` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.hashFrom(@"a b", #0x[00])'
+$ flan --eval 'dataFormats.fval1.write(stdout, intrinsics.hashFrom(@"a b", #0x[00]))'
 --
 stderr:
-Cannot write the hash tag `a b` as FVAL1.
+program:1:1-69: Cannot write the hash tag `a b` as FVAL1.
 --
 exit 1

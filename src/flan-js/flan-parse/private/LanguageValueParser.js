@@ -302,8 +302,8 @@ export class LanguageValueParser extends BaseValueParser {
    * Makes the node for a compound literal from the parts the base class hands
    * over, with a span for it and for each node in it which the base class's
    * positions give one to. A pickle is a call of the intrinsics object's
-   * method `pickle` with its tag and payload, and a `quant` and a `hash` are
-   * such calls of `quantFrom` and `hashFrom`. An array and a record are
+   * method `pickleFrom` with its tag and payload, and a `quant` and a `hash`
+   * are such calls of `quantFrom` and `hashFrom`. An array and a record are
    * the calls they desugar to (see {@link #_prot_arrayNodeOf} and
    * {@link #recordNodeOf}).
    *
@@ -1211,7 +1211,7 @@ export class LanguageValueParser extends BaseValueParser {
    */
   static #PAIR_METHODS = new Map([
     ['hash',   'hashFrom'],
-    ['pickle', 'pickle'],
+    ['pickle', 'pickleFrom'],
     ['quant',  'quantFrom']
   ]);
 

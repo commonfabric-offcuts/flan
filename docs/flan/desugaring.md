@@ -207,9 +207,9 @@ a spread, or a `delete` entry in it, is calls of methods, and means the value
 they build:
 
 * A pickle with anything but a literal payload is
-  <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
+  <code>intrinsics.pickleFrom(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
-  [`.pickle()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
+  [`.pickleFrom()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
 * A [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)
   with anything but a literal unit and a literal number is, likewise,
   <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>, and a
