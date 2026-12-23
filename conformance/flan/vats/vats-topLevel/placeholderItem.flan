@@ -1,4 +1,5 @@
-const emit    = #core.flan.ast.VarRef@1 { name: @"emit result" }
+const emit = #core.flan.ast.VarRef@1 { name: @"emit result" }
+
 const program = #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
     args: [
@@ -19,10 +20,12 @@ const program = #core.flan.ast.Program@1 {
     }
   }
 }
+
 const f = vats.make(program).init(
   format:     dataFormats.fval1,
   print:      { layout: @compact },
   resultFile: stdout
 )
+
 f.run(1)
 => try { f.run(); => @ran } catch (e) { => errors.messageOf(e) }

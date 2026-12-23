@@ -1,0 +1,10 @@
+class A {
+  unused static const K = 1
+  unused static let n = @x
+}
+
+class B extends A {
+  unused static const K = 2
+}
+
+[A, A.class, B, B.class]
