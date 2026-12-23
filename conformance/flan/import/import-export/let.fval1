@@ -1,0 +1,13 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        name: @a,
+        mutable: true,
+        expr: #core.flan.ast.Literal@1 { value: 1 }
+      }
+    ]
+  },
+  exports: [@a]
+}
