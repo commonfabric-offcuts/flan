@@ -1145,13 +1145,13 @@ mod unix_tests {
         let m6 = log.len();
         master_file.write_all(b"/help\r").unwrap();
         assert!(
-            read_until(
-                master,
-                &mut log,
-                m6,
-                "Ctrl-C          Clear entry, interrupt, or press twice to exit",
-                Duration::from_secs(5)
-            ),
+            read_until(master, &mut log, m6, PROMPT_READY, Duration::from_secs(5)),
+            "missing prompt after /help: {:?}",
+            String::from_utf8_lossy(&log[m6..])
+        );
+        assert!(
+            String::from_utf8_lossy(&log[m6..])
+                .contains("Ctrl-C          Clear entry, interrupt, or press twice to exit"),
             "/help missing interrupt text: {:?}",
             String::from_utf8_lossy(&log[m6..])
         );
@@ -1219,7 +1219,12 @@ mod unix_tests {
             let m2 = log.len();
             master_file.write_all(b"[kept, _.length]\r").unwrap();
             assert!(
-                read_until(master, &mut log, m2, "262144", Duration::from_secs(5)),
+                read_until(master, &mut log, m2, PROMPT_READY, Duration::from_secs(5)),
+                "missing prompt after `[kept, _.length]` for {extra_args:?}: {:?}",
+                String::from_utf8_lossy(&log[m2..])
+            );
+            assert!(
+                String::from_utf8_lossy(&log[m2..]).contains("262144"),
                 "bindings or `_` lost after interrupted print for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log[m2..])
             );
