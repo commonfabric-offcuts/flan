@@ -389,21 +389,21 @@ body (see [recursion depth](#recursion-depth)).
   [crosses](./flan/vats.md#what-crosses) into another vat whatever its
   depth, bounded only by memory, in the same way.
 * **Everything else.** Parsing Flan, evaluation, and writing the `debug` form
-  are recursive, so the depth they handle is bounded by the engine's call stack
+  with [no limit on depth](./formats/debug.md#cutting-large-values-short) are
+  recursive, so the depth they handle is bounded by the engine's call stack
   (for calls of Flan functions, see [recursion on this
   engine](#recursion-on-this-engine)); so is a writer called with less of the
   stack free than it needs. Past the bound, the run ends with an error, the
   problem [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the
   program, or an argument or input of `fvi` which is Flan (`flan-code`); in
-  evaluating the program; or in writing its value (a result of `fvi`, or what
-  `flan --eval` prints) or its AST (`flan --debug-ast`). With
-  `--incremental-writes=on`, a value whose writing ends that way has had its
-  text before that point written.
+  evaluating the program; or in writing its value (a result of `fvi`) or its AST
+  (`flan --debug-ast`). With `--incremental-writes=on`, a value whose writing
+  ends that way has had its text before that point written.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
-| A value of nested arrays, written in the `debug` form | about 3,600 levels |
-| Objects each in the state of the one before, written in the `debug` form with their state | about 1,600 objects |
+| A value of nested arrays, written in the `debug` form with `maxDepth: @none` | about 3,300 levels |
+| Objects each in the state of the one before, written with their state, with `maxDepth: @none` | about 1,550 objects |
 | A Flan program: nested parentheses | about 1,010 levels |
 | A Flan program: nested computed values, as in `[([(...)])]` | about 470 levels |
 | A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 500 levels |
