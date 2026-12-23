@@ -1534,6 +1534,20 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
             }
         };
 
+        let unknown: Vec<&Wtf8String> = entries
+            .iter()
+            .map(|(k, _)| *k)
+            .filter(|k| !matches!(k.as_str(), Some("builtIn" | "name" | "span")))
+            .collect();
+        if !unknown.is_empty() {
+            let list = flan_util::list_of(&unknown, "and");
+            return Err(if unknown.len() == 1 {
+                format!("Its element at index {index} has an unknown key, {list}.")
+            } else {
+                format!("Its element at index {index} has unknown keys, {list}.")
+            });
+        }
+
         let mut has_span = false;
         for (key, value) in &entries {
             match key.as_str() {
@@ -1577,29 +1591,28 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             ));
                         }
                     };
+                    let unknown_span: Vec<&Wtf8String> = span_entries
+                        .iter()
+                        .map(|(k, _)| *k)
+                        .filter(|k| !matches!(k.as_str(), Some("length" | "path" | "start")))
+                        .collect();
+                    if !unknown_span.is_empty() {
+                        let list = flan_util::list_of(&unknown_span, "and");
+                        return Err(if unknown_span.len() == 1 {
+                            format!(
+                                "The `span` of its element at index {index} has an unknown key, {list}."
+                            )
+                        } else {
+                            format!(
+                                "The `span` of its element at index {index} has unknown keys, {list}."
+                            )
+                        });
+                    }
                     for (field, field_val) in &span_entries {
                         let expected_cls = match field.as_str() {
                             Some("length" | "start") => "Int",
                             Some("path") => "String",
-                            _ => {
-                                let unknown: Vec<&Wtf8String> = span_entries
-                                    .iter()
-                                    .map(|(k, _)| *k)
-                                    .filter(|k| {
-                                        !matches!(k.as_str(), Some("length" | "path" | "start"))
-                                    })
-                                    .collect();
-                                let list = flan_util::list_of(&unknown, "and");
-                                return Err(if unknown.len() == 1 {
-                                    format!(
-                                        "The `span` of its element at index {index} has an unknown key, {list}."
-                                    )
-                                } else {
-                                    format!(
-                                        "The `span` of its element at index {index} has unknown keys, {list}."
-                                    )
-                                });
-                            }
+                            _ => unreachable!("unknown span keys already checked"),
                         };
                         let actual_cls = field_val.class_name();
                         if actual_cls.as_ref() != expected_cls {
@@ -1613,19 +1626,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     }
                     has_span = true;
                 }
-                _ => {
-                    let unknown: Vec<&Wtf8String> = entries
-                        .iter()
-                        .map(|(k, _)| *k)
-                        .filter(|k| !matches!(k.as_str(), Some("builtIn" | "name" | "span")))
-                        .collect();
-                    let list = flan_util::list_of(&unknown, "and");
-                    return Err(if unknown.len() == 1 {
-                        format!("Its element at index {index} has an unknown key, {list}.")
-                    } else {
-                        format!("Its element at index {index} has unknown keys, {list}.")
-                    });
-                }
+                _ => unreachable!("unknown frame keys already checked"),
             }
         }
 
