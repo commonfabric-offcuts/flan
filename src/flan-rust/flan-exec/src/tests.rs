@@ -2500,7 +2500,7 @@ fn collection_foreach_map_filter_and_nonlocal_escapes() {
         )
         .0
         .as_deref(),
-        Some("\"😀\"")
+        Some("\"\\u{d83d,de00}\"")
     );
     assert_eq!(
         eval_debug("#0x[010203].map(fn (i, b) => b + i)", ParseMode::Eval)
@@ -6486,4 +6486,79 @@ fn fused_wrapper_spans_preserved_on_spanless_asts() {
     for (idx, (src, expected)) in cases.iter().enumerate() {
         assert_eq!(run_err(src), *expected, "case {}", idx + 1);
     }
+}
+
+#[test]
+fn split_surrogate_pairs_in_json_and_fvj1_read_write_and_error_order() {
+    let mut sess = Session::with_streams(
+        Box::new(Vec::<u8>::new()),
+        false,
+        None,
+        Box::new(Vec::<u8>::new()),
+        false,
+        None,
+    );
+
+    let res = sess
+        .eval(
+            r#"
+            import { json, fvj1 } from core:dataFormats
+            import { messageOf } from core:errors
+            const catchMsg = fn (f) {
+              try {
+                return f()
+              } catch (e) {
+                return messageOf(e)
+              }
+            }
+            => [
+              // JSON and FVJ1 read adjacent \u lead + \u trail as one code point,
+              // but keep raw trail surrogates split and locate malformed \u at its backslash.
+              json.parse("[\"\\ud83d\\ude00\", \"\\ud83d\\ud83d\\ude00\", \"\\ud83d\u{de00}\", \"\u{d83d, de00}\"]"),
+              fvj1.parse("fvj1:\"\\ud83d\\ude00\""),
+              catchMsg(fn () => json.parse("\"\\ud83d\\u12\"")),
+              // JSON write refuses split pairs in strings and keys, preserving output order.
+              catchMsg(fn () => json.write(stdout, "\u{d83d, de00}")),
+              catchMsg(fn () => json.write(stdout, { "\u{d83d, de00}": 1.0 })),
+              catchMsg(fn () => json.write(stdout, { a: stdout, "\u{d83d, de00}": 1.0 })),
+              catchMsg(fn () => json.write(stdout, { a: 1, "\u{d83d, de00}": 1.0 })),
+              catchMsg(fn () => json.write(stdout, { "\u{d83d, de00}": stdout })),
+              // FVJ1 write refuses split pairs in strings, symbols, keys, and messages, preserving output order.
+              catchMsg(fn () => fvj1.write(stdout, "\u{d83d, de00}")),
+              catchMsg(fn () => fvj1.write(stdout, @"\u{d83d, de00}")),
+              catchMsg(fn () => fvj1.write(stdout, { a: stdout, "\u{d83d, de00}": 1 })),
+              catchMsg(fn () => fvj1.write(stdout, { "\u{d83d, de00}": stdout })),
+              catchMsg(fn () => fvj1.write(stdout, #."\u{d83d, de00}"(stdout))),
+              catchMsg(fn () => fvj1.write(stdout, #."\u{d83d, de00}"(k: stdout))),
+              catchMsg(fn () => fvj1.write(stdout, #."\u{d83d, de00}"()))
+            ]
+            "#,
+            Some("split-formats.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(
+        stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+        concat!(
+            "[",
+            "[\"😀\",\"\\u{d83d}😀\",\"\\u{d83d,de00}\",\"\\u{d83d,de00}\"],",
+            "\"😀\",",
+            "\"text:1:8: Invalid `\\\\u` escape; four hex digits must follow.\",",
+            "\"Cannot write a string with a split surrogate pair as JSON.\",",
+            "\"Cannot write a string with a split surrogate pair as JSON.\",",
+            "\"Cannot write a value of class `OutputStream` as JSON.\",",
+            "\"Cannot write a value of class `Int` as JSON.\",",
+            "\"Cannot write a string with a split surrogate pair as JSON.\",",
+            "\"Cannot write a string with a split surrogate pair as FVJ1.\",",
+            "\"Cannot write a string with a split surrogate pair as FVJ1.\",",
+            "\"Cannot write a value of class `OutputStream` as FVJ1.\",",
+            "\"Cannot write a string with a split surrogate pair as FVJ1.\",",
+            "\"Cannot write a value of class `OutputStream` as FVJ1.\",",
+            "\"Cannot write a value of class `OutputStream` as FVJ1.\",",
+            "\"Cannot write a string with a split surrogate pair as FVJ1.\"",
+            "]"
+        )
+    );
 }

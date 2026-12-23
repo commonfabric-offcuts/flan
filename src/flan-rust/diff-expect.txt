@@ -11,21 +11,6 @@ expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
 
-# The Rust makes one code point of a lead surrogate and a trail one after it,
-# where they are to stay two. This is to be fixed, for programs which may have
-# such a pair: those with a trail surrogate among them.
-expect split-surrogate-pairs
-  input: /\\u\{[^}]*\bd[c-f][0-9a-f]{2}\b/i
-  status: any
-
-# The Rust hands a file's path which has an unpaired surrogate to the host,
-# whose error is then its own, where every such path is `EILSEQ`. This is to be
-# fixed.
-expect unpaired-surrogate-paths
-  input: /\bopen(Read|Write)\("[^"]*\\u\{/
-  status: any
-  baseline stderr: /Cannot open file: EILSEQ\./
-
 # The Rust writes no labels in the `debug` form (see "Labels" in
 # `docs/formats/debug.md`), which it is to do. So where the JS labels an object,
 # the Rust writes it out each time, and ends the run where objects lead back to
