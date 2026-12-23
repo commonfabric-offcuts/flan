@@ -1531,12 +1531,34 @@ impl ErrorObject {
         msg
     }
 
-    /// Returns a copy of this `Error` with a new `iota` and `cause` (used when
-    /// an internal-iota `Error` escapes a system Flan module into a vat).
-    pub(crate) fn with_iota(&self, iota: i64, cause: Option<Arc<ErrorObject>>) -> Arc<ErrorObject> {
+    /// Returns the leading prefix of raw stack frames that belong to the
+    /// system (`built_in == true`), innermost first, or an empty slice for a
+    /// user-supplied stack value.
+    pub(crate) fn built_in_frames(&self) -> &[RawStackFrame] {
+        match &self.stack {
+            ErrorStack::Raw(frames) => {
+                let end = frames
+                    .iter()
+                    .position(|f| !f.built_in)
+                    .unwrap_or(frames.len());
+                &frames[..end]
+            }
+            ErrorStack::Value(_) => &[],
+        }
+    }
+
+    /// Returns a copy of this `Error` with a new `iota`, `vat_id`, and `cause`
+    /// (used when an internal-iota `Error` escapes system Flan or a cross-vat
+    /// boundary into a vat).
+    pub(crate) fn with_iota_in_vat(
+        &self,
+        iota: i64,
+        vat_id: VatId,
+        cause: Option<Arc<ErrorObject>>,
+    ) -> Arc<ErrorObject> {
         Arc::new(ErrorObject::in_vat(
             iota,
-            self.vat_id,
+            vat_id,
             self.problem.clone(),
             cause,
             self.stack.clone(),
