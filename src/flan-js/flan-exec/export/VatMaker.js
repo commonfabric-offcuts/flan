@@ -101,7 +101,7 @@ export class VatMaker {
       // may not have, rather than by the error's own span.
       throw FlanRuntimeError.unboundVariable(
         VarRef.referenceTextOf(unbound.name),
-        VatMaker.#spanIn(unbound, given));
+        FlanAst.nearestSpanOf(given, unbound));
     }
 
     let prepared;
@@ -147,24 +147,6 @@ export class VatMaker {
 
   /** @type {FabricRecord} The grant of a vat which is granted nothing. */
   static #EMPTY_GRANT = new FabricRecord([]);
-
-  /**
-   * Gets the span of a node of a program, its path inherited from the
-   * program if it has none of its own (see the manual's AST spans).
-   *
-   * @param {VarRef} node The node.
-   * @param {Program} program The program.
-   * @returns {?ErrorSpan} The span, or `null` if the node has none.
-   */
-  static #spanIn(node, program) {
-    const span = node.span;
-    const path = program.span?.path;
-
-    return ((span === null) || (span.path !== undefined)
-        || (path === undefined))
-      ? span
-      : { ...span, path };
-  }
 
   /**
    * Gets the given program, as a `Program`.

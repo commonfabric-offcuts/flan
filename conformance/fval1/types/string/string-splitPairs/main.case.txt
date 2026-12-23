@@ -9,20 +9,10 @@
 # multi-line string, and what is written reads back as it.
 #
 
-escapes.fval:
-"\u{d83d, de00}"
-"\u{d83d}\u{de00}"
-"\u{D83D,DE00}"
---
-
 $ fvi --write-format=compact < escapes.fval
 "\u{d83d,de00}"
 "\u{d83d,de00}"
 "\u{d83d,de00}"
---
-
-within.fval:
-["\u{d83d}\u{de00}", @"\u{d83d, de00}", { "\u{d83d, de00}": 1 }]
 --
 
 $ fvi < within.fval | fvi
@@ -35,13 +25,6 @@ $ fvi < within.fval | fvi
 ]
 --
 
-joined.fval:
-"""
-\u{d83d}\
-\u{de00}😀
--"""
---
-
 $ fvi --write-format=compact 'it as Array' < joined.fval
 ["\u{d83d}","\u{de00}","😀"]
 --
@@ -50,16 +33,8 @@ $ fvi --write-format=compact 'it as Array' < joined.fval
 # A run of characters written in one escape has both halves in it.
 #
 
-runs.fval:
-"\u{0, d83d, de00, 7f}a\u{d83d, d83d, de00, de00}"
---
-
 $ fvi --write-format=compact < runs.fval
 "\u{0,d83d,de00,7f}a\u{d83d,d83d,de00,de00}"
---
-
-lines.fval:
-"\u{d83d, de00}\n\u{0, d83d, de00}"
 --
 
 $ fvi < lines.fval
@@ -152,10 +127,6 @@ stderr:
 program:1:1-20: Cannot get `."\u{d83d,de00}"` of a value of class `Int`.
 --
 exit 1
-
-duplicate.fval:
-{ "\u{d83d, de00}": 1, "\u{d83d}\u{de00}": 2 }
---
 
 $ fvi < duplicate.fval
 --

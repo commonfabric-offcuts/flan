@@ -925,7 +925,8 @@ an argument which produces `void`, that argument; an
 [`if`](./blocks.md#if)'s test which produces `void` or a value other than a
 `boolean`, all of it; a variable with no binding; or the expression of a
 `const` declaration which produces `void`. A part of a program with no span of
-its own is located by the nearest part around it which has one. So `[it[@x]]`,
+its own is located by the nearest part around it which has one: the function it
+is in, say, or the whole program where nothing nearer has one. So `[it[@x]]`,
 `it.hash(it[@x])`, `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]`
 against `[1]` each report ``Index must be an `Int`; got a value of class
 `Symbol`.`` located at `it[@x]`: `program:1:2-7`, `program:1:9-14`,
@@ -1357,12 +1358,13 @@ for. The message has a location only when it comes from a method call:
   object](./values.md#identity-bearing-objects), as for FVAL1
   above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
   className :: Symbol }`, with `formatName: @fvj1`.
-* `Cannot write a string with a split surrogate pair as FVJ1.` -- A string in the
-  value has a [split surrogate
+* `Cannot write a string with a split surrogate pair as FVJ1.` -- A string in
+  the value has a [split surrogate
   pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
-  or a name does (a symbol, a record key, a message's name, or a keyword): its two halves would read back as the
-  pair. Its problem is `core.problem.SplitSurrogatePairNotWritable@1 {
-  formatName :: Symbol }`, with `formatName: @fvj1`.
+  or a name does (a symbol, a record key, a message's name, or a keyword): its
+  two halves would read back as the pair. Its problem is
+  `core.problem.SplitSurrogatePairNotWritable@1 { formatName :: Symbol
+  }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -1440,12 +1442,12 @@ has a location only when it comes from a method call:
   `text` the float as Flan writes it.
 * `Cannot write an array with holes as JSON.`
   Its problem is `core.problem.JsonHolesNotWritable@1 {}`.
-* `Cannot write a string with a split surrogate pair as JSON.` -- A string in the
-  value has a [split surrogate
+* `Cannot write a string with a split surrogate pair as JSON.` -- A string in
+  the value has a [split surrogate
   pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
-  or a name does (a record key): its two halves would read back as the
-  pair. Its problem is `core.problem.SplitSurrogatePairNotWritable@1 {
-  formatName :: Symbol }`, with `formatName: @json`.
+  or a name does (a record key): its two halves would read back as the pair. Its
+  problem is `core.problem.SplitSurrogatePairNotWritable@1 { formatName ::
+  Symbol }`, with `formatName: @json`.
 
 ## In `fvi`
 

@@ -511,9 +511,9 @@ carry its state from one time round to the next.
   reported as `Unterminated string.` at the end of the input if the input
   ends before the literal passes the bound on strings, and otherwise is a
   syntax error for its length (below), as soon as it passes it.
-* **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code
-  units, about 537 million, and every string here is held to that bound (in
-  which a [split surrogate
+* **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code units,
+  about 537 million, and every string here is held to that bound (in which a
+  [split surrogate
   pair](../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)
   counts as three):
   * A token whose text would be longer is a syntax error, located at the token's

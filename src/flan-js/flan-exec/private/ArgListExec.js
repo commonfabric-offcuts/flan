@@ -144,7 +144,7 @@ export class ArgListExec {
         }
       }
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, pieces[i].span);
+      throw FlanRuntimeError.withSpan(e, pieces[i].span ?? this.#span);
     }
 
     if (length > FabricArray.MAX_LENGTH) {

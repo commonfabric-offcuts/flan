@@ -1174,9 +1174,9 @@ export class ProblemDocs {
       ['SymbolTooLong', {
         doc:
           'Making, at run time, a `symbol` whose string is longer than a '
-          + 'symbol may be (see [limits](../limits.md)): a record key given '
-          + 'by a string, say. A literal or text that long is a syntax error '
-          + 'with the same text.'
+          + 'symbol may be (see [limits](../limits.md)): converting a string '
+          + 'with `as Symbol`, or giving a record key by a string, say. A '
+          + 'literal or text that long is a syntax error with the same text.'
       }],
 
       ['TagNotWritable', {

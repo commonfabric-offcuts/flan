@@ -64,9 +64,9 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 * A **string** (format [section
   4.4](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#44-string))
   is fed as its UTF-8 bytes, generalized so that an [unpaired
-  surrogate](./fval1/README.md#text-encoding) is encoded as the three
-  bytes its code unit value would take (the WTF-8 generalization; a string with
-  no unpaired surrogate encodes exactly as UTF-8). When those bytes number 64 or
+  surrogate](./fval1/README.md#text-encoding) is encoded as the three bytes its
+  code unit value would take (the WTF-8 generalization; a string with no
+  unpaired surrogate encodes exactly as UTF-8). When those bytes number 64 or
   fewer, the string is fed in the **direct form**, the tag `24`, the byte count
   as a length, and the bytes; when they number more than 64, in the **hashed
   form**, the tag `f0` and the 32-byte SHA-256 of the bytes, with no length. The
@@ -74,8 +74,8 @@ for reference. Where the two disagree, the format wins and this page is wrong.
   carries, including record keys, tags, and names, uses this rule, each string
   on its own. A string with a [split surrogate
   pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)
-  has no encoding, since the format's strings are UTF-16, in which the two halves
-  are the pair, and so any value with one in it has no `fid1` hash.
+  has no encoding, since the format's strings are UTF-16, in which the two
+  halves are the pair, and so any value with one in it has no `fid1` hash.
 
 ### Encoding by type
 
@@ -142,9 +142,9 @@ string or a name with a [split surrogate
 pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
 anywhere in the value, is a runtime error (see [stream
 conventions](#stream-conventions)). And an [identity-bearing
-object](../flan/values.md#identity-bearing-objects) is not data and
-has no row above, so hashing one with `fid1`, or a value with one anywhere
-inside it, is a runtime error naming the object's class; [the `flan`
+object](../flan/values.md#identity-bearing-objects) is not data and has no row
+above, so hashing one with `fid1`, or a value with one anywhere inside it, is a
+runtime error naming the object's class; [the `flan`
 algorithm](#the-flan-algorithm) hashes those.
 
 ```console
@@ -286,8 +286,8 @@ A string's bytes are, for every string, the generalized UTF-8 encoding of its
 code points, one after another: for each surrogate which is a code point of its
 own, the three bytes which its value would take, whatever is beside it. So a
 split surrogate pair is six bytes (`"\u{d83d, de00}"` is
-`24 06 ed a0 bd ed b8 80`), where the code point which UTF-16 encodes as the pair
-is four (`"😀"` is `24 04 f0 9f 98 80`).
+`24 06 ed a0 bd ed b8 80`), where the code point which UTF-16 encodes as the
+pair is four (`"😀"` is `24 04 f0 9f 98 80`).
 
 Everything else in the stream is `fid1`'s, the hashed form of a string longer
 than 64 bytes included, whose inner digest is of the string's bytes alone.

@@ -120,6 +120,7 @@ export class TextGenerator extends BaseGenerator {
     '"a\\u{d83d, de00}b"[1..2]',
     '"\\u{d83d}aa\\u{de00}".split("a")[0]',
     '@"\\u{d83d, de00}".string',
+    '"\\u{d83d, de00}" as Symbol as String',
     '{ "\\u{d83d, de00}": 1 }.keys()[0].string',
     'dataFormats.fval1.parse("\\"\\u{d83d}\\u{de00}\\"")',
     'dataFormats.fval1.parse("\\"\\\\u{d83d}\\u{de00}\\"")',
@@ -152,7 +153,7 @@ export class TextGenerator extends BaseGenerator {
     '{ (t): 1 }[t]', '{ (t): 1 }["\u{1f600}"] ?? @none',
     '`${t, maxWidth: 1}|`', '`${t, maxWidth: 2}|`', '`${t, minWidth: 6}|`',
     '`$debug{[t]}`', '`$fval1{{ (t): { (t): 1 }.keys() }}`', '`${[t, t], array: { sep: "" }}`',
-    't.map(fn (-, x) => x) == t',
+    't.map(fn (-, x) => x) == t', 't as Symbol', '(t as Symbol as String) == t',
     'messageOf(`{ $quote{t}: 1, $quote{t}: 2 }`)', 'messageOf(`"${t}" ~`)'
   ]);
 
@@ -221,6 +222,7 @@ export class TextGenerator extends BaseGenerator {
       () => `(${text()})[..!${index()}]`,
       () => `(${text()}).split("${random.pick(['a', '\\u{ffff}'])}")[0]`,
       () => `{ (${text()}): 1 }.keys()[0].string`,
+      () => `(${text()}) as Symbol as String`,
       () => `dataFormats.fval1.parse(\`$quote{${text()}}\`)`
     ])();
   }

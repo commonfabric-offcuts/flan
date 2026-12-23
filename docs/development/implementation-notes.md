@@ -71,16 +71,17 @@ alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
 mark, `U+FFFF`, between the halves, and is one to one, so that names go on
 serving as `Map` keys and as the names of JS properties, and equal texts are
 `===`. Nearly all text is its own form, and code which works by code point, or
-encodes, asks whether a text has a mark, and takes a slower way with one that has.
+encodes, asks whether a text has a mark, and takes a slower way with one that
+has.
 
-What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`, or
-a template literal, which makes the pair, where `FlanText.join()` and
+What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
+or a template literal, which makes the pair, where `FlanText.join()` and
 `TextBuilder` put the mark. The unit test `splitSurrogatePairs.test.js`
 (`@this/flan`) is there to find one, and anything which takes the form for the
 text. It runs programs which make text of text, from the generator `texts` of
-`scripts/dev-diff`, and compares each with the same program in which another lead
-surrogate takes the place of the trail one, which nothing could take for a pair.
-A new way for a program to make text belongs in that generator.
+`scripts/dev-diff`, and compares each with the same program in which another
+lead surrogate takes the place of the trail one, which nothing could take for a
+pair. A new way for a program to make text belongs in that generator.
 
 ## Flan's parsed form and its evaluation
 
@@ -945,6 +946,20 @@ manual's `try` and `throw`).
   few stores, and the `try`/`finally`; measured, the recursion depth of the
   deepest shape fell by about 2% (365 to 359 calls), and the simplest's by
   about 6% (1203 to 1125).
+* **An error with no span** is given one as it leaves each part of the program
+  (`FlanRuntimeError.withSpan()`), innermost first. So one in a part with no
+  span has that of the nearest part around it, up to the program's own. A part
+  which `Translator` fuses with the one around it (the message of a call, a
+  list of arguments, or a block of a simple constructor, say) has nothing made
+  for it, so what was right in it is given its span instead (`LocatedExec`, as
+  a program's body is), where that has none. An `Error` is made of it on its
+  way out of a function, or at a `try`, after which nothing would locate it. So
+  those have the nearest span themselves, their own or that of what is around
+  them: `Translator` finds it as it makes them (`FlanAst.nearestSpansOf()`),
+  which takes a walk of the tree the first time that one has no span, as none
+  has in what a parse gives. The functions which the desugaring of a top-level
+  program adds have none even so (`IotaPlan.isUnlocated()`), since they are
+  none of its text.
 * **The frames of built-ins** cost a call nothing but its `CallSite`, which has
   the method's name beside the span, and a store which clears the recorded site
   before the call's parts are evaluated. A built-in pushes no frame. Instead:

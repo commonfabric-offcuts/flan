@@ -10,6 +10,7 @@ import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricInt } from '#x/FabricInt';
 import { FabricObject } from '#x/FabricObject';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, any
@@ -462,17 +463,21 @@ export class FabricString extends BaseFabricValue {
    * The method `op as`, a string's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the string as an `array` of its code
    * points, each a one-code-point `string`, as `[i]` and `forEach` give them
-   * (an unpaired surrogate is one). Any other target is no answer.
+   * (an unpaired surrogate is one), or as the `symbol` whose string it is. Any
+   * other target is no answer.
    *
    * @param {BaseFabricValue} cls The target.
-   * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
+   * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
+   *   no answer.
+   * @throws {FlanRuntimeError} Thrown if the target is the class of `symbol`
+   *   but this string is longer than a symbol's may be.
    */
   ['_model_op as'](cls) {
-    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'array') {
-      return null;
+    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+      case 'array':  return this.#asArray();
+      case 'symbol': return new FabricSymbol(this.#value);
+      default:       return null;
     }
-
-    return this.#asArray();
   }
 
   /**

@@ -59,6 +59,16 @@ describe('coerce()', () => {
     ${'[]'}                   | ${'blob'}   | ${'#0x[]'}
     ${'[{ key: @a, value: [1] }, { value: 2, key: @b }]'} | ${'record'} | ${'{a:[1],b:2}'}
     ${'[]'}                   | ${'record'} | ${'{}'}
+    ${'"foo"'}                | ${'symbol'} | ${'@foo'}
+    ${'"a.b@1"'}              | ${'symbol'} | ${'@a.b@1'}
+    ${'"a b"'}                | ${'symbol'} | ${'@"a b"'}
+    ${'""'}                   | ${'symbol'} | ${'@""'}
+    ${'"\\u{d83d}"'}          | ${'symbol'} | ${'@"\\u{d83d}"'}
+    ${'@foo'}                 | ${'string'} | ${'"foo"'}
+    ${'@a.b@1'}               | ${'string'} | ${'"a.b@1"'}
+    ${'@"a b"'}               | ${'string'} | ${'"a b"'}
+    ${'@""'}                  | ${'string'} | ${'""'}
+    ${'@"\\u{de00}"'}         | ${'string'} | ${'"\\u{de00}"'}
   `('$from as the class of $type is $expected', ({ from, type, expected }) => {
     expectValue(Coercion.coerce(value(from), cls(type)), expected);
   });
@@ -86,6 +96,40 @@ describe('coerce()', () => {
   });
 
   test.each`
+    fval
+    ${'"foo"'}
+    ${'""'}
+    ${'"a b"'}
+    ${'"x\\u{dc00, d83d}"'}
+    ${'@foo'}
+    ${'@""'}
+    ${'@"😀 \\u{d83d}"'}
+  `('round trips between `string` and `symbol`: $fval', ({ fval }) => {
+    const original = value(fval);
+    const other    = (original.typeName === 'string') ? 'symbol' : 'string';
+    const there    = Coercion.coerce(original, cls(other));
+    const back     = Coercion.coerce(there, cls(original.typeName));
+
+    expect(there.typeName).toBe(other);
+    expect(back.equals(original)).toBe(true);
+  });
+
+  test('a string as a `symbol` is held to the bound on symbols, counted in code points', () => {
+    const max     = FabricSymbol.MAX_LENGTH;
+    const longest = '😀'.repeat(max);
+    const symbol  = /** @type {FabricSymbol} */ (
+      Coercion.coerce(new FabricString(longest), cls('symbol')));
+    const error   = thrownBy(() => Coercion.coerce(
+      new FabricString(`${longest}a`), cls('symbol')));
+
+    expect(symbol.string).toBe(longest);
+    expect(error).toBeInstanceOf(FlanRuntimeError);
+    expect(error.problem?.name).toBe('SymbolTooLong');
+    expect(error.message).toBe(
+      '`symbol` too long: more than 1024 code points.');
+  });
+
+  test.each`
     from                                   | type        | message
     ${'["ab"]'}                            | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`.'}
     ${'["a", 1]'}                          | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is not a one-code-point `string`.'}
@@ -103,6 +147,9 @@ describe('coerce()', () => {
     ${'5'}                                 | ${'array'}  | ${'Cannot convert a value of class `Int` to class `Array`.'}
     ${'{ a: 1 }'}                          | ${'string'} | ${'Cannot convert a value of class `Record` to class `String`.'}
     ${'"ab"'}                              | ${'blob'}   | ${'Cannot convert a value of class `String` to class `Blob`.'}
+    ${'5'}                                 | ${'symbol'} | ${'Cannot convert a value of class `Int` to class `Symbol`.'}
+    ${'["a"]'}                             | ${'symbol'} | ${'Cannot convert a value of class `Array` to class `Symbol`.'}
+    ${'@ab'}                               | ${'array'}  | ${'Cannot convert a value of class `Symbol` to class `Array`.'}
   `('$from as the class of $type fails with: $message', ({ from, type, message }) => {
     const error = thrownBy(() => Coercion.coerce(value(from), cls(type)));
 
@@ -128,6 +175,9 @@ describe('coerce()', () => {
 
   test('each side answers only for its own targets', () => {
     expect(new FabricString('a')['_model_op as'](cls('blob'))).toBeNull();
+    expect(new FabricString('a')['_model_op as'](sym('symbol'))).toBeNull();
+    expect(sym('a')['_model_op as'](cls('array'))).toBeNull();
+    expect(sym('a')['_model_op as'](sym('string'))).toBeNull();
     expect(new FabricBlob(new Uint8Array([1]))['_model_op as'](cls('string')))
       .toBeNull();
     expect(new FabricRecord([])['_model_op as'](cls('string'))).toBeNull();

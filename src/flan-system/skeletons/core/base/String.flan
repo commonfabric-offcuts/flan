@@ -2,10 +2,11 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 import { Class } from core:base
-import { arrayOf, from } from core:guards
+import { arrayOf, from, union } from core:guards
 
-const Ints    = arrayOf(Int)
-const Strings = arrayOf(String)
+const Converted = union(Array, Symbol)
+const Ints      = arrayOf(Int)
+const Strings   = arrayOf(String)
 
 ---
 What can be called: a value with the method `op ()`. No class or union of them
@@ -17,8 +18,8 @@ const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 A `string`, a sequence of zero or more Unicode code points.
 
 A program writes one as a literal, `"like this"`, or makes one with a
-[template](../../../../../docs/flan/templates.md), or of an array of
-one-code-point strings with `as String`.
+[template](../../../../../docs/flan/templates.md), or with `as String`, of a
+symbol or of an array of one-code-point strings.
 
 ## Overview and semantics
 
@@ -26,9 +27,10 @@ A `string` is a sequence of zero or more Unicode code points. Any code point is
 allowed, _including unpaired surrogates_, and none is changed by what is beside
 it. It corresponds to the JavaScript `string` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, and every
-JavaScript string is representable: a surrogate pair in one is the one code point
-which the pair encodes, and an unpaired surrogate is itself. The reverse does not
-hold, for a string with a [split surrogate pair](#split-surrogate-pairs).
+JavaScript string is representable: a surrogate pair in one is the one code
+point which the pair encodes, and an unpaired surrogate is itself. The reverse
+does not hold, for a string with a [split surrogate
+pair](#split-surrogate-pairs).
 
 Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
 code unit.
@@ -49,9 +51,9 @@ compare any two strings, as they are equal and ordered.
 
 A lead surrogate (`d800` through `dbff`) directly before a trail surrogate
 (`dc00` through `dfff`) is a **split surrogate pair**: two code points, each an
-unpaired surrogate, as they are anywhere else. It is not the one code point which
-UTF-16 encodes as those two, so `"\u{d83d, de00}"` has a length of 2, and is not
-equal to `"😀"`.
+unpaired surrogate, as they are anywhere else. It is not the one code point
+which UTF-16 encodes as those two, so `"\u{d83d, de00}"` has a length of 2, and
+is not equal to `"😀"`.
 
 Two halves can come to be side by side wherever strings are joined, and joining
 them changes neither: escapes in a row, a line of a multi-line string and the
@@ -521,14 +523,14 @@ methods](./Any.flan), a
 string has the ones on this page.
 
 A string's elements are its code points, each given as a one-code-point string
-(an unpaired surrogate counting as one), and indexed from zero counting code points,
-so that a method never splits a surrogate pair. The [search
+(an unpaired surrogate counting as one), and indexed from zero counting code
+points, so that a method never splits a surrogate pair. The [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest) and the
-[slices](../../../../../docs/flan/shared-methods.md#slices) are those of
-the array-like types, whose overview gives `from:`, the clamping of a slice's
-ends, and the edge cases. The search methods compare code points, so a search
-never matches part of a surrogate pair: half of a pair is not found in a string
+[slices](../../../../../docs/flan/shared-methods.md#slices) are those of the
+array-like types, whose overview gives `from:`, the clamping of a slice's ends,
+and the edge cases. The search methods compare code points, so a search never
+matches part of a surrogate pair: half of a pair is not found in a string
 holding the whole pair, though an unpaired surrogate is found where it stands
 alone. An item to look for that is not a one-code-point string, and a sequence
 that is not a `string`, are errors.
@@ -864,12 +866,18 @@ export final class String extends Value {
   }
 
   ---
-  Converts the string to an array of its code points. The [coercion
+  Converts the string to an array of its code points, or to a `symbol`. The
+  [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  calls this, as `x as Array`, and so does a
-  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a
-  string. An array of one-code-point strings converts back with
-  [`as String`](./Array.flan#coercion-operator-x-as-c).
+  calls this, as `x as Array` and `x as Symbol`. A
+  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a string
+  uses `as Array`. Each of the two converts back with `as String`: see
+  [`Array`](./Array.flan#coercion-operator-x-as-c) and
+  [`Symbol`](./Symbol.flan#coercion-operator-x-as-c).
+
+  Any string of at most 1024 code points converts to a symbol, whether or not it
+  is an identifier. A longer one is an error, as [making such a
+  symbol](./Symbol.flan#overview-and-semantics) always is.
 
   ```console
   $ flan
@@ -885,14 +893,20 @@ export final class String extends Value {
     "b",
     "c"
   ]
+  > ["foo" as Symbol, "a b" as Symbol]
+  [
+    @foo,
+    @"a b"
+  ]
   ```
 
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the code points, in order, each a
-    string. Otherwise `void`, which is no answer.
+    string. Where it is `Symbol`, the symbol whose string is this one. Otherwise
+    `void`, which is no answer.
   ---
-  public "op as"(unused target :: Class) :: ?Array {
+  public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}
   }
 

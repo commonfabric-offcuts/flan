@@ -5,11 +5,11 @@ The basics of Flan's text and its syntax that the error classes need as much as
 everything above them, so with no dependency but `@this/unicode`, for the
 categories of characters:
 
-* `FlanText`: the text of Flan strings and names, held as JS strings: the form of
-  a text with a split surrogate pair, which no JS string has by itself, and how
-  texts are joined, compared, and taken apart. Everything which makes text of a
-  program's texts joins them with this, so that what two texts make side by side
-  is decided in one place.
+* `FlanText`: the text of Flan strings and names, held as JS strings: the form
+  of a text with a split surrogate pair, which no JS string has by itself, and
+  how texts are joined, compared, and taken apart. Everything which makes text
+  of a program's texts joins them with this, so that what two texts make side by
+  side is decided in one place.
 * `TextBuilder`: the same for many texts, one after another (the runs and
   escapes of a long string literal, say), in time and memory in proportion to
   the length of the result.
