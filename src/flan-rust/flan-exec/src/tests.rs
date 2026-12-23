@@ -1960,13 +1960,25 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
         );
     }
 
-    // `.hash()` on a data format reports unsupported rather than `ObjectLacksMethod`.
+    // `.hash()` on a data format checks arity, works with `@flan`, and rejects `@fid1`.
     let err = s
         .eval("dataFormats.debug.hash()", Some("program"), ParseMode::Eval)
         .unwrap_err();
-    assert!(
-        matches!(err, EvalError::Unsupported(_)),
-        "expected Unsupported for dataFormats.debug.hash(), got {err:?}"
+    assert_eq!(
+        s.format_error(&err, Some("dataFormats.debug.hash()"), Some("program")),
+        "program:1:1-24: Method `.hash()` takes 1 argument; got 0."
+    );
+    let df_hash = s
+        .eval(
+            "dataFormats.debug.hash(@flan).tag",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&df_hash, Layout::Compact).unwrap(),
+        "@flan"
     );
 
     // Exact messages and check ordering.

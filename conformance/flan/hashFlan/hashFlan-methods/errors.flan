@@ -1,0 +1,17 @@
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+class Box {}
+const b = new Box()
+fval1.write(stdout, [
+  try { => stdout.hash() } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => stdout.hash(1, extra: 2) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => stdout.hash("fid1") } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => stdout.hash(@md5) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => stdout.hash(@fid1) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => [1, stdout].hash(@fid1) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => { a: intrinsics.iota() }.hash(@fid1) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => #P@1(b).hash(@fid1) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => #.go(1, k: b).hash(@fid1) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => "abc".hash(@sha256) } catch (e) { => [e.problem.tag, messageOf(e)] },
+  try { => [1, b].hash(@sha256) } catch (e) { => [e.problem.tag, messageOf(e)] }
+])
