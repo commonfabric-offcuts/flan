@@ -1,7 +1,7 @@
 const program = dataFormats.flanCode.parse("""
   out.printStr("top")
   fn main() { out.printStr("main") }
-  -""")
+  """)
 
 class Out {
   public printStr(text) { stdout.printStr(`from the program: ${text}\n`) }
