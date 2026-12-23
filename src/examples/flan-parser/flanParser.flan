@@ -1914,6 +1914,38 @@ fn topLevelNode(
 }
 
 ---
+Gives a top-level program the name `exit` of its vat's own breaker, by a
+declaration which its text does not have.
+
+* args:
+  * body: The program's body, as `topLevelNode()` makes it.
+* returns: The body with the declaration first. If the program declares the name
+  too, in the same block, that block is nested in one of just the declaration,
+  as what is before the program's own refers to this one.
+---
+fn withExit(body :: Pickle) :: Pickle {
+  const inner   = body.payload[@expr]
+  const payload = inner.payload
+  const vars    = payload[@vars] ?? []
+  const own     = [...vars, ...(payload[@funcs] ?? [])].filter(
+    fn (-, node) => node.payload[@name] == @exit)
+  const exit    = #core.flan.ast.VarDef@1 {
+    expr: callNode(
+      #core.flan.ast.VarRef@1 { name: @intrinsics }, @"get exit", []),
+    name: @exit
+  }
+
+  return #core.flan.ast.Function@1 {
+    ...body.payload,
+    expr: ((own.length == 0)
+      ? #core.flan.ast.Block@1 { ...payload, vars: [exit, ...vars] }
+      : #core.flan.ast.Block@1 {
+        span: payload[@span], statements: [inner], vars: [exit]
+      })
+  }
+}
+
+---
 Gets the span of a list of nodes.
 
 * args:
@@ -2803,22 +2835,10 @@ class Parser {
         parsed[@result].payload[@span][@start])
     }
 
+    // A program has `exit` from its vat, if it uses it where it is not its own.
     const body = topLevelNode(statements, optName(), :?span, :?itemName)
 
-    if (!usedIn(body)[@exit]?) {
-      return body
-    }
-
-    // A program which uses `exit`, and does not bind it, has it from its vat.
-    const exit = #core.flan.ast.VarDef@1 {
-      expr: callNode(
-        #core.flan.ast.VarRef@1 { name: @intrinsics }, @"get exit", []),
-      name: @exit
-    }
-
-    return topLevelNode(
-      [{ kind: @var, node: exit }, ...statements], optName(), :?span,
-      :?itemName)
+    return usedIn(body)[@exit]? ? withExit(body) : body
   }
 
   ---
