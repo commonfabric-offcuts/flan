@@ -1,5 +1,7 @@
 import { fval1 } from core:dataFormats
+
 const formats = fviFormats()
+
 fn show(value) :: void {
   const given = try {
     => formats[@readFormatOf](value)
@@ -9,6 +11,7 @@ fn show(value) :: void {
 
   fval1.write(stdout, given, layout: @compact)
 }
+
 // Each format, which reads a series but for `flan-code`.
 show("fval1")
 show("fvj1")
@@ -16,6 +19,7 @@ show("json")
 show("jsonc")
 show("string")
 show("flan-code")
+
 // The variants, in any order, and each way to split strings.
 show("fval1:multi")
 show("json:whole-file")
@@ -25,16 +29,19 @@ show("string:newline-separated")
 show("string:newline-terminated")
 show("string:null-separated,multi")
 show("string:multi,null-terminated")
+
 // No such format, which is quoted.
 show("")
 show("nope")
 show("nope:multi")
 show(":multi")
 show("a`\e\u{7}")
+
 // A variant alone, and a comma for a colon.
 show("whole-file")
 show("null-separated")
 show("json,whole-file")
+
 // An empty variant, one it has not, one with a value, and one repeated.
 show("json:")
 show("json:multi,")
@@ -42,6 +49,7 @@ show("json:nope")
 show("json:multi=1")
 show("json:multi:multi")
 show("json:multi,multi")
+
 // Variants which do not go together, or with the format.
 show("json:multi,whole-file")
 show("string:null-separated,newline-terminated")

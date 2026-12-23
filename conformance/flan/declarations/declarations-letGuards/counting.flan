@@ -1,16 +1,22 @@
 let checks = 0
+
 class CountingInt {
   public assertAccepts(x) :: void {
     checks += 1
     Int.assertAccepts(x)
   }
 }
+
 const CI = new CountingInt()
+
 let x :: ?CI
 const c0 = checks
 x = 10
 x += 5
+
 const set = fn (v) { x = v }
 set(20)
+
 x = ?void
+
 [c0, checks, x?]

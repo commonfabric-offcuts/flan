@@ -1,5 +1,7 @@
 import { fval1 } from core:dataFormats
+
 const formats = fviFormats()
+
 fn show(value) :: void {
   const given = try {
     => formats[@argFormatOf](value)
@@ -9,10 +11,12 @@ fn show(value) :: void {
 
   fval1.write(stdout, given, layout: @compact)
 }
+
 // Each format is a format which is read.
 show("string")
 show("fval1")
 show("flan-code")
+
 // It has no variants.
 show("fval1:")
 show("fval1:multi")

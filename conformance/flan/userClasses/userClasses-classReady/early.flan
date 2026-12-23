@@ -6,4 +6,5 @@ unused const r = try {
 } catch { => @caught } finally {
   stdout.printStr("finally\n")
 }
+
 stdout.printStr("after\n")

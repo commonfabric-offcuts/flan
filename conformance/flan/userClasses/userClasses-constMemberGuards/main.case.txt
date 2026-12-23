@@ -34,14 +34,14 @@ true
 $ fvi --no-read --load-from=both-guards-arg-fail.flan --write-format=compact
 --
 stderr:
-both-guards-arg-fail.flan:8:1-16: The value must be accepted by `Base`; got a value of class `String`.
+both-guards-arg-fail.flan:12:1-16: The value must be accepted by `Base`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read --load-from=both-guards-member-fail.flan --write-format=compact
 --
 stderr:
-both-guards-member-fail.flan:5:15-23: The value must be accepted by `Sub`; got a value of class `Base`.
+both-guards-member-fail.flan:7:15-23: The value must be accepted by `Sub`; got a value of class `Base`.
 --
 exit 1
 
@@ -121,7 +121,7 @@ $ fvi --no-read --load-from=subclass.flan --write-format=compact
 $ fvi --no-read --load-from=subclass-fail.flan --write-format=compact
 --
 stderr:
-subclass-fail.flan:3:15-16: The value must be accepted by `Int`; got a value of class `String`.
+subclass-fail.flan:4:15-16: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 

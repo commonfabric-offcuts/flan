@@ -186,3 +186,79 @@ stderr:
 nowhere@20+6: Keyword arguments must be a `Record`; got a value of class `Int`.
 --
 exit 1
+
+#
+# A call's message, a `intrinsics.message(...)` call, a `super` arguments list,
+# a `break` message, an optional result guard, and a parameter with a pending
+# guard each keep their own span when the part inside has none.
+#
+
+$ flan callMessage.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan callMessageKeyword.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan madeMessage.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan madeMessageArgs.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan madeMessageBadArgs.fval1
+--
+stderr:
+nowhere@7+20: Arguments must be an `Array`; got a value of class `Int`.
+--
+exit 1
+
+$ flan superArgs.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan breakMessage.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan breakTailMessage.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan optionalResultGuard.fval1
+--
+stderr:
+nowhere@7+20: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan argGuardPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
