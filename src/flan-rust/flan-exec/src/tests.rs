@@ -4816,16 +4816,23 @@ fn system_flan_modules_core_options_core_tty_sys_and_loader_errors() {
         "program:1:1-38: Cannot import from `sys:moduleErrors`: no such source."
     );
 
-    // Every embedded `sys:` module loads cleanly into the session.
-    for name in ["moduleErrors", "ttyPolicy", "fviOptions", "fviErrors"] {
-        let rec = s
-            .load_system_module_for_test("sys", name)
-            .unwrap_or_else(|e| panic!("failed to load sys:{name}: {e}"))
-            .unwrap_or_else(|| panic!("sys:{name} missing"));
-        assert!(matches!(
-            rec,
-            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
-        ));
+    // Every embedded `core:` and `sys:` module loads cleanly into the session.
+    assert!(!crate::system_modules::EMBEDDED_CORE.is_empty());
+    assert!(!crate::system_modules::EMBEDDED_SYS.is_empty());
+    for (scheme, table) in [
+        ("core", crate::system_modules::EMBEDDED_CORE),
+        ("sys", crate::system_modules::EMBEDDED_SYS),
+    ] {
+        for &(name, _) in table {
+            let rec = s
+                .load_system_module_for_test(scheme, name)
+                .unwrap_or_else(|e| panic!("failed to load {scheme}:{name}: {e}"))
+                .unwrap_or_else(|| panic!("{scheme}:{name} missing"));
+            assert!(matches!(
+                rec,
+                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
+            ));
+        }
     }
 
     // Loader detects cycles, free variables, duplicate built-ins, and missing exports.

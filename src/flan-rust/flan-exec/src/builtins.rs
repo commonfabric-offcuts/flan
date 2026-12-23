@@ -52,15 +52,8 @@ pub(crate) fn is_known_core_source(source: &Wtf8String) -> bool {
     };
     matches!(
         path,
-        "" | "base"
-            | "dataFormats"
-            | "errors"
-            | "guards"
-            | "implementation"
-            | "intrinsics"
-            | "options"
-            | "tty"
-    )
+        "" | "base" | "dataFormats" | "errors" | "guards" | "implementation" | "intrinsics" | "tty"
+    ) || crate::system_modules::has_embedded_core(path)
 }
 
 /// Returns the purely built-in record for a `core:` source path (`"base"`,
