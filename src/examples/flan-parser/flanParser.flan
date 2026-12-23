@@ -2753,7 +2753,8 @@ class Parser {
   ---
   Parses the text as imports and nothing else.
 
-  * returns: Their nodes.
+  * returns: Their nodes, which have no spans, as they are for a program of
+    another text.
   ---
   public imports() :: Array {
     const nodes = readImports()
@@ -2762,7 +2763,8 @@ class Parser {
       fail(tokens[at])
     }
 
-    return nodes
+    return nodes.map(fn (-, node) => (
+      #core.flan.ast.Import@1(node.payload.without(@span))))
   }
 
   ---
