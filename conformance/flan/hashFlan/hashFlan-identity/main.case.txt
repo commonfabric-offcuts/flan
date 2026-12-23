@@ -11,8 +11,7 @@
 # time, and does not hash as its sequence number does.
 #
 
-$ fvi --no-read --write-format=compact \
-  'const a = intrinsics.iota(); const b = intrinsics.iota(); const c = intrinsics.iota(); [a.hash(@flan).tag, a.hash(@flan).blob.length, a.hash(@flan) == a.hash(@flan), a.hash(@flan) != b.hash(@flan), b.hash(@flan) != c.hash(@flan), a.hash(@flan) != c.hash(@flan), a.hash(@flan) != a.sequence.hash(@flan)]'
+$ fvi --no-read --write-format=compact --load-from=iotas.flan
 [@flan,32,true,true,true,true,true]
 --
 
@@ -67,6 +66,6 @@ $ fvi --no-read --write-format=compact 'const h = intrinsics.iota().hash(@flan).
 #
 
 $ fvi --write-format=compact '[it, intrinsics.iota()].hash(@flan)' < series.fval \
-  | fvi --no-read --write-format=compact 'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0].tag, vs[1].tag, vs[0] != vs[1]]'
+  | fvi --no-read --write-format=compact --load-from=seriesCheck.flan
 [2,@flan,@flan,true]
 --

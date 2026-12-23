@@ -1,0 +1,10 @@
+import { messageOf } from core:errors
+import { exact } from core:guards
+
+const g1 = exact(@ok, name: @Ok, span: { path: "p", start: 1, length: 2 })
+const g2 = exact(@ok, span: { path: "p", start: 1, length: 2 })
+
+[
+  try { => g1.assertAccepts(1) } catch (e) { => [e.problem, messageOf(e)] },
+  try { => g2.assertAccepts(1) } catch (e) { => [e.problem, messageOf(e)] }
+]

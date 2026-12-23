@@ -1,5 +1,7 @@
 import { fval1 } from core:dataFormats
+
 const formats = fviFormats()
+
 fn show(value) :: void {
   const given = try {
     => formats[@writeFormatOf](value)
@@ -9,12 +11,14 @@ fn show(value) :: void {
 
   fval1.write(stdout, given, layout: @compact)
 }
+
 // Each format.
 show("fval1")
 show("fvj1")
 show("json")
 show("jsonc")
 show("debug")
+
 // The variants, and variants alone, which are of the first format.
 show("json:compact")
 show("jsonc:prefixed,indented")
@@ -22,13 +26,16 @@ show("debug:indent=4")
 show("compact,prefixed")
 show("indent=16")
 show("json:indent=007")
+
 // No such format, which for variants alone is the variant.
 show("")
 show("nope")
 show("compact,nope")
 show("string")
+
 // A comma for a colon.
 show("fvj1,indented")
+
 // An empty variant, one it has not, one with a value or without the one it
 // needs, and one repeated.
 show("fval1:")
@@ -36,6 +43,7 @@ show("fval1:nope=1")
 show("fval1:compact=1")
 show("indent")
 show("indent=1,indent=2")
+
 // An `indent` which is not a number from 1 through 16, in digits.
 show("indent=")
 show("indent=0")
@@ -43,6 +51,7 @@ show("indent=17")
 show("indent=0x4")
 show("indent=-1")
 show("indent=0004")
+
 // Variants which do not go together, or with the format.
 show("indented,compact")
 show("indent=2,compact")

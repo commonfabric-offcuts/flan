@@ -1,12 +1,16 @@
 fn make(text) => vats.make(dataFormats.flanCode.parse(text))
+
 const exits  = make("fn main() => fn (s) => intrinsics.exit.break(s)")
 const limit  = make("fn main() => fn () => 1 << 600000")
 const engine = make("fn main() => fn () => (fn f(n) => f(n + 1))(0)")
+
 const toExit   = exits.init()
 const toLimit  = limit.init()
 const toEngine = engine.init()
+
 try { toExit(3) } catch { }
 try { toLimit() } catch { }
 try { toEngine() } catch { }
 exits.end()
+
 => [exits.endReason, limit.endReason, engine.endReason.tag]

@@ -9,10 +9,15 @@ class PosGuard {
     }
   }
 }
+
 const Pos = new PosGuard()
+
 class Counter {
   const start :: Pos
+
   constructor(start) {}
+
   public get() => start
 }
+
 new Counter(-1).get()

@@ -1,6 +1,8 @@
 class Box {
   const value
+
   constructor(value) {}
+
   fn bump(delta) :: Int => value + delta
   static fn scale(n) :: Int => n * 2
   public "get size"() :: Int => value
@@ -28,6 +30,7 @@ class Bad {
 const a = Box.of(3)
 const b = Box.of(4)
 const bad = new Bad()
+
 [
   a.size,
   a.plus(2),

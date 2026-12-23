@@ -1,16 +1,25 @@
 class K {}
+
 const k = new K()
+
 fn pick(unused x) => Object
+
 {
   class A {
     constructor(unused x :: K) {}
+
     public m(x) :: K => x
   }
+
   unused class B extends pick(new A(k).m(k)) {}
 }
+
 let g = null
+
 fn leak(h) { g = h; return Object }
+
 const ?T = void
+
 const r = try {
   {
     fn f(x :: T) => x
@@ -18,4 +27,5 @@ const r = try {
   }
   => @ok
 } catch (e) { => e.problem.tag }
+
 [r, try { => g(1) } catch (e) { => [e.problem.tag] }]

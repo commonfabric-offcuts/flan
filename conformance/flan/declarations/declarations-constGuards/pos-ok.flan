@@ -9,6 +9,7 @@ class PosGuard {
     }
   }
 }
+
 const Pos = new PosGuard()
 const ok :: Pos = 5
 ok

@@ -1,6 +1,8 @@
 import { fval1, json } from core:dataFormats
+
 const rules   = fviErrors()
 const program = { path: "p", text: "ab\ncdef" }
+
 fn errorOf(stack) {
   try {
     throw { #my.Oops@1(1), :stack }
@@ -8,6 +10,7 @@ fn errorOf(stack) {
     return e
   }
 }
+
 fn show(error, ?source) :: void {
   const line = (source?
     ? rules[@runErrorLine](error, program, source)
@@ -15,6 +18,7 @@ fn show(error, ?source) :: void {
 
   fval1.write(stdout, line, layout: @compact)
 }
+
 // Located by its stack's first frame which is not built in, after the value's
 // source.
 show(errorOf([{ span: { path: "p", start: 3, length: 3 } }, { span: {} }]),
@@ -24,21 +28,29 @@ show(errorOf([
   { builtIn: true, span: { path: "core:options", start: 1, length: 1 } },
   { span: { path: "p", start: 0, length: 1 } }
 ]), "stdin")
+
 // Every frame built in: not located.
 show(errorOf([{ builtIn: true, span: { path: "core:base" } }]), "stdin")
+
 // With `--no-read`, no source.
 show(errorOf([{ span: { start: 3, length: 3 } }]))
+
 // A first frame of another source: located there, by code points.
 show(errorOf([{ span: { path: "sys:x", start: 3, length: 3 } }]), "stdin")
+
 // A first frame with no span: not located.
 show(errorOf([{ span: {} }]), "stdin")
+
 // An empty stack: not located.
 show(errorOf([]), "stdin")
+
 // A syntax error a call raised, whose message is located already.
 show(try { json.parse("[1", path: "x") } catch (e) { => e }, "stdin")
+
 // A source's name with characters which are not graphic: each run of them
 // in an escape, as a location shows its path.
 show(errorOf([{ span: { path: "p", start: 3, length: 3 } }]), "a\tb\e.fval")
+
 // A first frame of a stack a program made up, with a `start` or a `length`
 // which none has: located by what is left of its span.
 show(errorOf([{ span: { start: -5, length: 3 } }]))

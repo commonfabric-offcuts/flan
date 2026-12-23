@@ -1,0 +1,222 @@
+#
+# Where a name of any text may be written. Every position that declares a
+# name, or refers to one by itself, takes a `name`: an identifier which is
+# not a reserved word, or `#ident("<name>")`, which may be any name. Every
+# position that names a method or a keyword takes a `memberName`: an
+# identifier, a reserved word included, or a string.
+#
+
+#
+# `name`: a function's, a class's, and their uses.
+#
+
+$ fvi --no-read --write-format=compact 'fn #ident("a b")() => 1; class #ident("P q") { public x() => 2 }; [#ident("a b")(), new #ident("P q")().x(), (fn #ident("g h")(n) => (n == 0) ? 3 : #ident("g h")(n - 1))(2)]'
+[1,2,3]
+--
+
+#
+# `name`: each kind of argument declaration, the keyword shorthand among them.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(#ident("a b"), ?#ident("c d"), ...#ident("r s")) => [#ident("a b"), #ident("c d") ?? @none, #ident("r s")]; f(1)'
+[1,@none,[]]
+--
+
+$ fvi --no-read --write-format=compact 'fn f(k: #ident("x y"), :?#ident("p q"), ...: #ident("k k")) => [#ident("x y"), #ident("p q") ?? @none, #ident("k k")]; [f(k: 1, z: 2), f(k: 1, "p q": 3)]'
+[[1,@none,{z:2}],[1,3,{}]]
+--
+
+#
+# `name`: a class's members, a `catch` name, a block's name after `block`,
+# `break`, and `breaker`.
+#
+
+$ fvi --no-read --write-format=compact --load-from=members.flan
+[[1,2],3]
+--
+
+$ fvi --no-read --write-format=compact '[try { throw #a@1{} } catch (#ident("e f")) { => #ident("e f").class.name }, block #ident("k k") { break #ident("k k") 5 }, block #ident("if") { breaker #ident("if").break(6) }]'
+[@Error,5,6]
+--
+
+#
+# `name`: an import's bindings, and a namespace import's name.
+#
+
+$ fvi --no-read --write-format=compact 'import { json: #ident("j j"), #ident("fval1") } from core:dataFormats; import #ident("d f") from core:dataFormats; [#ident("j j").class.name, fval1.class.name, #ident("d f").json.class.name]'
+[@ValueFormat,@ValueFormat,@ValueFormat]
+--
+
+#
+# A reserved word is no `name`, wherever one is.
+#
+
+$ fvi --no-read 'fn if() => 1'
+--
+stderr:
+program:1:4: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: if) => 1'
+--
+stderr:
+program:1:9: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(:if) => 1'
+--
+stderr:
+program:1:7: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'class if {}'
+--
+stderr:
+program:1:7: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'try { 1 } catch (if) { 2 }'
+--
+stderr:
+program:1:18: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'import { json: if } from core:dataFormats'
+--
+stderr:
+program:1:16: Cannot declare `if`: it is a reserved word.
+--
+exit 2
+
+#
+# Where a `name` refers to something rather than declaring it, a reserved
+# word is the error of a reference: as a variable, where the word is no form
+# of an expression of its own (`unused` and `export`, in each place an
+# operand is read), as the name of a shorthand entry or of a keyword
+# argument's shorthand, and after `breaker` and a named `break`.
+#
+
+$ fvi --no-read '[unused]'
+--
+stderr:
+program:1:2: Cannot use `unused` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '(unused)'
+--
+stderr:
+program:1:2: Cannot use `unused` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '1 + unused'
+--
+stderr:
+program:1:5: Cannot use `unused` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '[export]'
+--
+stderr:
+program:1:2: Cannot use `export` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '(export)'
+--
+stderr:
+program:1:2: Cannot use `export` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '1 + export'
+--
+stderr:
+program:1:5: Cannot use `export` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '{ :if }'
+--
+stderr:
+program:1:4: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...: k) => k; f(:if)'
+--
+stderr:
+program:1:23: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'block #ident("if") { breaker if }'
+--
+stderr:
+program:1:30: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'block #ident("if") { break if }'
+--
+stderr:
+program:1:28: Cannot use `if` as a name: it is a reserved word.
+--
+exit 2
+
+#
+# `memberName`: a keyword (declared or passed) and a public
+# method's name, each an identifier, a reserved word included, or a string;
+# and an import's key.
+#
+
+$ fvi --no-read --write-format=compact --load-from=keywords.flan
+[{"c d":2,if:3},[5,4],1,2]
+--
+
+$ fvi --no-read --write-format=compact 'import { "json": j } from core:dataFormats; j.class.name'
+@ValueFormat
+--
+
+#
+# `#ident(...)` is no `memberName`.
+#
+
+$ fvi --no-read 'fn f(...: k) => k; f(#ident("a"): 1)'
+--
+stderr:
+program:1:33: Unexpected token `:`; expected `,` or `)`.
+--
+exit 2
+
+#
+# An import's source and a template hole's directive are plain
+# identifiers: a source names a scheme and a module, not anything in scope,
+# and a directive is one of a fixed set of words, read with the template's
+# text, where `#ident(...)` is literal text.
+#
+
+$ fvi --no-read 'import { json } from #ident("core"):dataFormats'
+--
+stderr:
+program:1:22: Unexpected token `#`; expected an import source, `<scheme>:<path>`.
+--
+exit 2
+
+$ fvi --no-read 'import { json } from "core":dataFormats'
+--
+stderr:
+program:1:22: Unexpected token `"core"`; expected an import source, `<scheme>:<path>`.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '`$#ident("json"){1}`'
+"$#ident(\"json\"){1}"
+--

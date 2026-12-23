@@ -16,10 +16,10 @@ cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'imp
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat point.flan)" | fvi --no-read --write-form... [36cbef56] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatPoint.flan)" | fvi --no-read --writ... [12454437] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat crossing.flan)" | fvi --no-read --write-f... [e60b57d6] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatCrossing.flan)" | fvi --no-read --w... [b4082c33] fvi: Not yet implemented
+flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat point.flan)" | fvi --no-read --write-form... [f072b721] fvi: Not yet implemented
+flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatPoint.flan)" | fvi --no-read --writ... [a62081d1] fvi: Not yet implemented
+flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat crossing.flan)" | fvi --no-read --write-f... [5efb40b5] fvi: Not yet implemented
+flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatCrossing.flan)" | fvi --no-read --w... [309c0387] fvi: Not yet implemented
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatOnly.flan)" | fvi --no-read --write... [78a219f9] fvi: Not yet implemented
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs nested.flan | fvi --write-format=compa... [7e8c2fe7] fvi: Not yet implemented
 flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.flan | fvi --write-format=compact --... [90b1fda7] fvi: Not yet implemented
@@ -31,8 +31,8 @@ flan/streams/streams-rewindable/main.case.txt: mkfifo in4 p4 p5 && { (trap 'kill
 flan/streams/streams-rewindable/main.case.txt: flan misbehavingForwarder.flan < empty.txt [31367711] Reading from a `Forwarder` stream is not supported yet
 flan/templates/templates-escapes/main.case.txt: flan --debug-ast piece.flan | fvi --write-format=compact 'it... [33970b99] fvi: Not yet implemented
 flan/userClasses/userClasses-ast/main.case.txt: flan - < <(fvi --read-format=flan-code --read-from=small.fla... [c398b713] fvi: Not yet implemented
-flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-read --write-format=compact 'cons... [27aba552] fvi: Not yet implemented
-flan/userClasses/userClasses-debug/main.case.txt: flan --eval 'class Point { unused const x; unused const y; c... [3f34b661] fvi: Not yet implemented
+flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-read --write-format=compact --loa... [4356677a] fvi: Not yet implemented
+flan/userClasses/userClasses-debug/main.case.txt: flan --eval "$(cat printed.flan)" | fvi --no-read --write-fo... [5b5dfd09] fvi: Not yet implemented
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] fvi: Not yet implemented
 flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] fvi: Not yet implemented
 flan/vats/vats-crossing/main.case.txt: flan stdinInterleave.flan < stdinInterleave.txt [7d0c7003] Reading from a `Forwarder` stream is not supported yet
@@ -42,6 +42,6 @@ flan/vats/vats-crossing/main.case.txt: flan --eval "$(cat child.flan read.flan o
 flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat readCleanup.flan)" [6d6f053a] Reading from a `Forwarder` stream is not supported yet
 flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat readCleanup.flan)" release [a39c1517] Reading from a `Forwarder` stream is not supported yet
 flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat readCleanup.flan)" readSome [109f6876] Reading from a `Forwarder` stream is not supported yet
-flan/vats/vats-iotas/main.case.txt: flan --eval "$(cat ids.flan)" | fvi --no-read --write-format... [f9b8590f] fvi: Not yet implemented
+flan/vats/vats-iotas/main.case.txt: flan --eval "$(cat ids.flan)" | fvi --no-read --write-format... [ca8c038d] fvi: Not yet implemented
 flan/vats/vats-iotas/main.case.txt: cmp <(flan metaclassOrder.flan yes) <(flan metaclassOrder.fl... [1cdc5e56] fvi: Not yet implemented
 flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat state.flan)" | fvi --no-read --write-form... [801f80c2] fvi: Not yet implemented

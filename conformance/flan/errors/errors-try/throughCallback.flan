@@ -1,0 +1,31 @@
+import { fval1 } from core:dataFormats
+
+fn deep(n) {
+  let a = []
+  let i = 0
+
+  while (i < n) {
+    a = [a]
+    i += 1
+  }
+
+  return a
+}
+
+fn say(x) { fval1.write(stdout, x) }
+
+fn g() {
+  try {
+    return deep(600) :==: deep(600)
+  } finally {
+    say(@inner)
+  }
+}
+
+try {
+  => [1].map(fn (-, -) { return g() })
+} catch (unused e) {
+  say(@caught)
+} finally {
+  say(@outer)
+}

@@ -1,0 +1,12 @@
+import { Iota, OutputStream } from core:base
+import { messageOf } from core:errors
+
+[
+  stdout instanceof OutputStream,
+  stdout instanceof Object,
+  stdout instanceof Value,
+  intrinsics.iota() instanceof Iota,
+  #t@1(1) instanceof Pickle,
+  [1] instanceof Array,
+  messageOf instanceof Function
+]

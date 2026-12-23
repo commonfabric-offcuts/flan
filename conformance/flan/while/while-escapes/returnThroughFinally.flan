@@ -1,0 +1,21 @@
+let log = []
+
+fn f(n) {
+  let i = 0
+
+  while (true) {
+    try {
+      try {
+        if (i == n) { return i }
+      } finally {
+        log = log.append(@inner)
+      }
+    } finally {
+      log = log.append(@outer)
+    }
+
+    i += 1
+  }
+}
+
+=> [f(1), log]

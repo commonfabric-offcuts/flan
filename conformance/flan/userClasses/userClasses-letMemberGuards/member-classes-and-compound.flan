@@ -5,6 +5,7 @@ class Positive {
     }
   }
 }
+
 const Pos = new Positive()
 
 class Outer {
@@ -32,6 +33,7 @@ const sInner = Outer.makeStaticInner()
 inner.write(4)
 sInner.write(8)
 const added = Outer.addS(2)
+
 [
   o.getN(),
   added,

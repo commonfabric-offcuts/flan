@@ -1,0 +1,17 @@
+const f = fn () => 1
+const g = fn () {
+  unused const r = #ident("break return")
+  return 1
+}
+
+const a = intrinsics.iota().sequence
+f()
+f()
+
+const b = intrinsics.iota().sequence
+g()
+g()
+
+const c = intrinsics.iota().sequence
+
+=> [b - a, c - b]

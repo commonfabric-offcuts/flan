@@ -35,9 +35,11 @@ const kid = flanCode.parse("""
     ]
   }
   """)
+
 const fmtKid = flanCode.parse("""
   fn main(f :: Object) :: Array => [f.class.name, f]
   """)
+
 const sent = {
   :stdout,
   :stderr,
@@ -54,9 +56,11 @@ const sent = {
   :fakeExit,
   :fakeIntrinsics
 }
+
 const got = vats.make(kid).init(sent)
 const echo = got[@echo]
 const fmtGot = vats.make(fmtKid).init(debugger.format)
+
 fval1.write(stdout, [
   got[@classes],
   got[@fakeNames],

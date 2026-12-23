@@ -467,8 +467,8 @@ fn eval_flan_code_parse(
         None => Vec::new(),
         Some(RuntimeValue::Data(Value::String(s))) => {
             let univ_scope = prelude_scope_bindings(&[]);
-            let prelude_path = Wtf8String::from("prelude");
-            parse_imports_wtf8(s, Some("prelude"), &univ_scope).map_err(|e| match e {
+            let prelude_path = Wtf8String::from("(prelude)");
+            parse_imports_wtf8(s, Some("(prelude)"), &univ_scope).map_err(|e| match e {
                 ParseError::Syntax(syn) => EvalError::Runtime(
                     syn.into_runtime_error_with_path(
                         Some(DataFormatKind::FlanCode.name()),

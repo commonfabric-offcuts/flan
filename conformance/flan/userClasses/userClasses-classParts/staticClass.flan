@@ -1,0 +1,17 @@
+let log = []
+
+class A {
+  unused static const K = 1
+
+  static class I {
+    static { log = [...log, @I] }
+  }
+
+  static { log = [...log, @block] }
+
+  static public i() => I
+}
+
+class B extends A {}
+
+=> [log, A.i() == B.i(), B.i().name, new (B.i())() instanceof A.i()]

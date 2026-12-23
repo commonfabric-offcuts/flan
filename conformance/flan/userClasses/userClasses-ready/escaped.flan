@@ -1,8 +1,13 @@
 let ?seen
+
 class A {
   const x
+
   constructor(x) { seen = this }
+
   public get() :: Int => x
 }
+
 const a = new A(5)
+
 [seen == a, seen.get(), a.get()]

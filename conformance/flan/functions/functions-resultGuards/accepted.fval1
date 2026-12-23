@@ -1,0 +1,10 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.Function@1 {
+      args: [],
+      resultGuard: #core.flan.ast.VarRef@1 { name: @Int },
+      expr: #core.flan.ast.Literal@1 { value: 7 }
+    },
+    message: #core.flan.ast.Message@1 { name: @"op ()", args: [] }
+  }
+}

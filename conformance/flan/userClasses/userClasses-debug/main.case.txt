@@ -8,17 +8,16 @@
 #
 
 $ flan write.flan \
-  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `[#Point(${n}),#Class(Point)]\n`'
+  | fvi --no-read --write-format=compact --load-from=writeCheck.flan
 true
 --
 
-$ flan --eval 'class Point { unused const x; unused const y; constructor(x, y) {} }; const p = new Point(3, 4); stdout.printStr(`${p.iota.sequence}\n`); => [p, Point]' \
-  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `[\n  #Point(${n}) {\n    x: 3,\n    y: 4\n  },\n  #Class(Point)\n]\n`'
+$ flan --eval "$(cat printed.flan)" \
+  | fvi --no-read --write-format=compact --load-from=printedCheck.flan
 true
 --
 
-$ fvi --no-read --write-format=compact \
-  'class P { unused const a; unused const ?b; constructor(a, ?b) {} }; const p1 = new P(1); const p2 = new P([2], { c: 3 }); debugger.inspect([p1, p2], layout: @compact) == `[#P(${p1.iota.sequence}) {a:1},#P(${p2.iota.sequence}) {a:[2],b:{c:3}}]`'
+$ fvi --no-read --write-format=compact --load-from=absentVariable.flan
 true
 --
 
@@ -26,8 +25,7 @@ true
 # An object in an object's state is written with its own state.
 #
 
-$ fvi --no-read --write-format=compact \
-  'class Box { unused const v; constructor(v) {} }; const inner = new Box(1); const outer = new Box(inner); debugger.inspect(outer, layout: @compact) == `#Box(${outer.iota.sequence}) {v:#Box(${inner.iota.sequence}) {v:1}}`'
+$ fvi --no-read --write-format=compact --load-from=nested.flan
 true
 --
 
@@ -43,9 +41,8 @@ true
 # A program's `debug` never shows the state, whatever its options.
 #
 
-$ fvi --no-read \
-  'import { debug } from core:dataFormats; class P { unused const x = 1 }; const p = new P(); stdout.printStr(`${p.iota.sequence}\n`); debug.write(stdout, p, layout: @compact); 1' \
-  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `#P(${n})\n1\n`'
+$ fvi --no-read --load-from=writtenByFvi.flan \
+  | fvi --no-read --write-format=compact --load-from=writtenByFviCheck.flan
 true
 --
 

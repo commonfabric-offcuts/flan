@@ -13,8 +13,11 @@ const kid = flanCode.parse("""
     }
   }
   """)
+
 const r = new RewindableInputStream(stdin)
 const readInKid = vats.make(kid, grant: { stdin: r }).init()
+
 const first = readInKid()
 r.close()
+
 fval1.write(stdout, [first, readInKid()])
