@@ -62,9 +62,9 @@ object](./intrinsics-object.md)'s method for the operator: a `Call` whose
 `target` is an `Intrinsics` node, whose message's `name` is `@"infix "` and
 then the operator (`@"infix =="`), and whose message's `args` are the two
 operands. A pickle literal with an expression in it, `#Tag@1(e)` or
-`#(t) [e]`, is likewise the call of the intrinsics object's method `pickle`:
+`#(t) [e]`, is likewise the call of the intrinsics object's method `pickleFrom`:
 a `Call` whose `target` is an `Intrinsics` node, whose message's `name` is
-`@pickle`, and whose message's `args` are the tag and the payload. A `quant` and
+`@pickleFrom`, and whose message's `args` are the tag and the payload. A `quant` and
 a `#hash[...]` with an expression in them are such calls too, of `quantFrom` and
 of `hashFrom`, whose `args` are the unit and the value, or the tag and the
 `blob`. An array

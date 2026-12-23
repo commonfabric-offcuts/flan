@@ -10143,7 +10143,7 @@ class Parser {
       const span = spanFrom(start)
 
       if (isPartTag || !isLiteral(payload) || (partCount != partsBefore)) {
-        go(then, intrinsicNode(@pickle, [tag, payload], span))
+        go(then, intrinsicNode(@pickleFrom, [tag, payload], span))
       } else {
         const value = #(tag.payload[@value])(payload.payload[@value])
 

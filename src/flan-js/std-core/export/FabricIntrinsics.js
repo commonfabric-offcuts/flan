@@ -27,7 +27,7 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * `op <=>`, which every value has, this object included; an arithmetic or
  * bitwise one calls the first operand's method `op ` and the operator with
  * the second);
- * `pickle`, `quantFrom`, and `hashFrom`, which a pickle, a `quant`, and a
+ * `pickleFrom`, `quantFrom`, and `hashFrom`, which a pickle, a `quant`, and a
  * `hash` with an expression in it parse to calls of; `array` and `emptyArray`,
  * which make arrays; and `record`, which makes records. A Flan AST's
  * `Intrinsics` node evaluates to it, and so does the universal prelude's
@@ -745,7 +745,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `pickle`: makes a pickle from a tag, which must be a
+   * The method `pickleFrom`: makes a pickle from a tag, which must be a
    * `symbol`, and a payload of any type.
    *
    * @param {BaseFabricValue} tag The tag.
@@ -753,7 +753,7 @@ export class FabricIntrinsics extends FabricObject {
    * @returns {FabricPickle} The pickle.
    * @throws {FlanRuntimeError} Thrown if the tag is not a `symbol`.
    */
-  _model_pickle(tag, payload) {
+  _model_pickleFrom(tag, payload) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(tag instanceof FabricSymbol)) {
       throw FlanRuntimeError.partWrongClass(

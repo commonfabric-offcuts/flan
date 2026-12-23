@@ -1004,7 +1004,7 @@ export class ProblemDocs {
           + 'reports `` Argument 1 of `.record()` must be a `Symbol` or a '
           + '`String`; got a value of class `Int`. ``) The '
           + '[method '
-          + '`pickle`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle) '
+          + '`pickleFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom) '
           + 'reports a tag which is not a `symbol` the same way, as `Pickle '
           + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
           + '`Symbol`; got a value of class `Int`. `` So do the methods '
