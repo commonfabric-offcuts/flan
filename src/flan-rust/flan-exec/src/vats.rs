@@ -3514,4 +3514,116 @@ const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
             );
         }
     }
+
+    #[test]
+    fn total_call_depth_limit_4096_enforced_across_vats() {
+        // Exercises `MAX_TOTAL_CALL_DEPTH = 4096` cleanly below the per-vat
+        // `MAX_CALL_DEPTH = 512` cap across:
+        // 1. A 10-vat ring right below 4096 (4090 frames -> succeeds) vs right
+        //    above 4096 (4100 frames -> stackOverflow on forwarder call).
+        // 2. A chain of 9 vats × 454 frames (= 4086) entering a 10th vat whose
+        //    own local recursion crosses 4096 (`invoke_user_function`).
+        // 3. A chain of 9 vats × 455 frames (= 4095) calling `v.init()` across
+        //    4096 (`start_vat_init`).
+        let handle = std::thread::Builder::new()
+            .name("total-depth-4096".to_string())
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let src = r#"
+import { flanCode } from core:dataFormats
+
+const ringProg = flanCode.parse("""
+  fn main() {
+    let next = null
+    fn setNext(f) { next = f }
+    fn step(n) => n == 0 ? 0 : 1 + next(n - 1)
+    return { :setNext, :step }
+  }
+""")
+let ring = []
+let i = 0
+while (i < 10) {
+  ring = [...ring, vats.make(ringProg).init()]
+  i += 1
+}
+i = 0
+while (i < 10) {
+  ring[i][@setNext](ring[(i + 1) % 10][@step])
+  i += 1
+}
+const justUnder = ring[0][@step](4090)
+const justOverFwd = try { => ring[0][@step](4100) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
+
+const diveProg = flanCode.parse("""
+  fn main() {
+    fn dive(n, cont) => n == 0 ? cont() : 1 + dive(n - 1, cont)
+    return dive
+  }
+""")
+fn makeChain(count, perVat, leaf) {
+  let acc = leaf
+  let k = 0
+  while (k < count) {
+    const d = vats.make(diveProg).init()
+    const next = acc
+    acc = fn () => d(perVat, next)
+    k += 1
+  }
+  return acc
+}
+
+// Each `makeChain` link adds 1 root closure frame + `(perVat + 1)` frames in
+// `dive`, so 9 links + root + leaf closure = `9 * perVat + 20` frames.
+// With `perVat = 452`, total depth is 4088 (< 4096) and every vat has < 460
+// frames (< MAX_CALL_DEPTH = 512).
+const localLeafProg = flanCode.parse("""
+  fn main() {
+    fn localDive(n) => n == 0 ? 0 : 1 + localDive(n - 1)
+    fn padInit(n, p) => n == 0 ? vats.make(p).init() : padInit(n - 1, p)
+    return { :localDive, :padInit }
+  }
+""")
+const initLeafProg = flanCode.parse("fn main() => 1")
+
+const localLeaf = vats.make(localLeafProg, grant: { :vats }).init()
+const underLocal = makeChain(9, 452, fn () => localLeaf[@localDive](6))()
+const overLocal = try {
+  => makeChain(9, 452, fn () => localLeaf[@localDive](12))()
+} catch (e) {
+  => [e.problem.tag, e.cause.problem.tag]
+}
+
+const initRunner = vats.make(localLeafProg, grant: { :vats }).init()
+const underInit = makeChain(9, 452, fn () => initRunner[@padInit](4, initLeafProg))()
+const overInit = try {
+  => makeChain(9, 452, fn () => initRunner[@padInit](8, initLeafProg))()
+} catch (e) {
+  => [e.problem.tag, e.cause.problem.tag]
+}
+
+=> [justUnder, justOverFwd, underLocal, overLocal, underInit, overInit]
+"#;
+                let mut session = crate::Session::with_streams(
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                );
+                let val = session
+                    .eval(src, None, ParseMode::Program)
+                    .expect("eval")
+                    .expect("non-void");
+                let rendered = session
+                    .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                    .expect("stringify");
+                assert_eq!(
+                    rendered,
+                    "[4090,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4074,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4069,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+                );
+            })
+            .expect("spawn thread");
+        handle.join().expect("thread completed");
+    }
 }
