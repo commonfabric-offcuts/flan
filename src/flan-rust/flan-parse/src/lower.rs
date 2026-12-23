@@ -4052,12 +4052,12 @@ mod tests {
         let univ = prelude_scope_bindings(&[]);
         let imports = parse_imports(
             "import { json } from core:dataFormats\n",
-            Some("prelude"),
+            Some("(prelude)"),
             &univ,
         )
         .expect("valid import prelude parses");
         assert_eq!(imports.len(), 1);
-        assert_eq!(imports[0].span.path.as_deref(), Some("prelude"));
+        assert_eq!(imports[0].span.path.as_deref(), Some("(prelude)"));
         assert_eq!(imports[0].span.start, Some(0));
         assert_eq!(imports[0].span.length, Some(37));
 
@@ -4100,7 +4100,7 @@ mod tests {
             ]
         );
 
-        let err = parse_imports("const x = 1", Some("prelude"), &univ)
+        let err = parse_imports("const x = 1", Some("(prelude)"), &univ)
             .expect_err("non-import in prelude rejected");
         match err {
             ParseError::Syntax(syn) => {
@@ -4108,13 +4108,30 @@ mod tests {
                 assert_eq!(
                     syn.location,
                     SyntaxLocation {
-                        path: Some("prelude".to_string()),
+                        path: Some("(prelude)".to_string()),
                         line: None,
                         column: None,
                     }
                 );
             }
             other => panic!("expected Syntax error, got {other:?}"),
+        }
+
+        // A `let` with no value must end at the end of its statement.
+        for (src, expected) in [
+            (
+                "let ?x 1",
+                "test.flan:1:8: Unexpected token `1`; expected end of statement.",
+            ),
+            (
+                "{ let ?x 1 }",
+                "test.flan:1:10: Unexpected token `1`; expected end of statement or `}`.",
+            ),
+            ("let ?x \"", "test.flan:1:9: Unterminated string."),
+        ] {
+            let err = parse_and_lower(src, ParseMode::Program, false, &[], None)
+                .expect_err("expected error for let without value");
+            assert_eq!(err.to_string(), expected, "source: {src}");
         }
     }
 

@@ -588,6 +588,17 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let span = self.span_from(first.pos);
+                    let after = self.lexer.peek_token();
+                    if after.kind != FlanTokenKind::End
+                        && !after.is_punct(";")
+                        && !closer.is_some_and(|c| after.is_punct(c))
+                    {
+                        let expected = match closer {
+                            None => "end of statement".to_string(),
+                            Some(c) => format!("end of statement or `{c}`"),
+                        };
+                        return Err(self.mismatch(&after, &expected));
+                    }
                     if let Some(exp_pos) = exported {
                         return Err(self.syn_msg(
                             exp_pos,
