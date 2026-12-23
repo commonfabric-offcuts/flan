@@ -39,7 +39,9 @@ parse gives it. A node's span may also give a `path` which another one
 encloses, the same or not; nothing requires that a path be written only where
 it differs from the inherited one. Inheritance stops at a [literal](./LiteralAst.md):
 an AST held as a literal's value is data, not part of the tree around it, and
-its spans are its own.
+its spans are its own. Where no node around it gives one either, a span has no
+path: a stack's spans leave it out, and only a host's report of an error names
+the program in its place.
 
 The text a span covers is the node's own, from the start of its first token
 through the end of its last. A comment is not a token, so no span begins or

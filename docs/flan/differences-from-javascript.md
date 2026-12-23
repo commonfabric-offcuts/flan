@@ -119,7 +119,8 @@ literal syntax and is rarely used as data. Flan's
 used as a value, written `@name` (or `@"any name"`), and is everywhere a name
 is: every record key is a symbol, as are a class's name, a pickle's tag, and a
 message's name. A symbol is not a string: `@abc` and `"abc"` are different
-values.
+values. What JavaScript writes as `Symbol.for(text)` is `text as Symbol`, and
+[`as String`](#as-converts) converts it back.
 
 Why: a `symbol` is for the program's own names, behind the scenes, and a
 `string` is for text a person reads. A symbol's length is limited (1024

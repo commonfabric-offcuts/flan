@@ -67,6 +67,20 @@ export class FabricSymbol extends BaseFabricValue {
       this._prot_newString(this.#string));
   }
 
+  /**
+   * The method `op as`, a symbol's side of the coercion protocol (see the
+   * intrinsics object's `infix as`): the symbol's string, as the getter
+   * `string` gives it. Any other target is no answer.
+   *
+   * @param {BaseFabricValue} cls The target.
+   * @returns {?FabricString} The string, or `null` (`void`) for no answer.
+   */
+  ['_model_op as'](cls) {
+    return (BaseFabricValue.typeNameOfClassElseNull(cls) === 'string')
+      ? this['_model_get string']()
+      : null;
+  }
+
   //
   // Static members
   //

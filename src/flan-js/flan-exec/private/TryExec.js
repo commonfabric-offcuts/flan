@@ -60,7 +60,8 @@ export class TryExec {
    *   `-1` if there is none.
    * @param {?ExpressionExec} handler The handler, or `null`.
    * @param {?ExpressionExec} finallyExec The `finally` expression, or `null`.
-   * @param {?FlanSpan} span The span, or `null` for none.
+   * @param {?FlanSpan} span The span, or that of the nearest part around this
+   *   which has one, or `null` for none.
    * @param {boolean} [checksFinally] Whether the `finally` expression's value
    *   may be a breaking value.
    */
@@ -89,37 +90,41 @@ export class TryExec {
    *   expression, gives.
    */
   evaluateElseNull(frame) {
-    let result = null;
-    let thrown = null;
-
     try {
-      result = this.#evaluateBody(frame);
-    } catch (e) {
-      thrown = { error: e };
-    }
+      let result = null;
+      let thrown = null;
 
-    const finallyExec = this.#finally;
+      try {
+        result = this.#evaluateBody(frame);
+      } catch (e) {
+        thrown = { error: e };
+      }
 
-    if (finallyExec !== null) {
-      if ((thrown !== null) && ErrorValues.endsVat(thrown.error)) {
-        // The run is ending: no more of the program runs.
+      const finallyExec = this.#finally;
+
+      if (finallyExec !== null) {
+        if ((thrown !== null) && ErrorValues.endsVat(thrown.error)) {
+          // The run is ending: no more of the program runs.
+          throw thrown.error;
+        }
+
+        const finallyValue = finallyExec.evaluateElseNull(frame);
+
+        if (this.#checksFinally && (finallyValue instanceof BreakSignal)) {
+          // Ends the `try` as an escape thrown here would, whatever the body
+          // or handler gave.
+          return finallyValue;
+        }
+      }
+
+      if (thrown !== null) {
         throw thrown.error;
       }
 
-      const finallyValue = finallyExec.evaluateElseNull(frame);
-
-      if (this.#checksFinally && (finallyValue instanceof BreakSignal)) {
-        // Ends the `try` as an escape thrown here would, whatever the body
-        // or handler gave.
-        return finallyValue;
-      }
+      return result;
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
     }
-
-    if (thrown !== null) {
-      throw thrown.error;
-    }
-
-    return result;
   }
 
   /**
@@ -140,7 +145,10 @@ export class TryExec {
         throw e;
       }
 
-      const carrier = ErrorValues.carrierOf(e, frame.iotaFactory);
+      // The error becomes an `Error` here, so nothing outside this could
+      // locate it after.
+      const carrier = ErrorValues.carrierOf(
+        FlanRuntimeError.withSpan(e, this.#span), frame.iotaFactory);
       const error   = (carrier instanceof FlanRuntimeError)
         ? carrier.value
         : null;

@@ -1,8 +1,0 @@
-import { debug } from core:dataFormats
-let xs = [stdout]
-let n  = 0
-while (n < 60) {
-  xs = [xs, xs]
-  n += 1
-}
-debug.write(stdout, xs, layout: @compact, incrementalWrites: true)

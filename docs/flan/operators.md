@@ -482,15 +482,24 @@ An answer which is not an instance of `C` is a runtime error, as is a `C`
 which is neither a class nor a forwarder (``The target of an `as` must be a
 class; got a value of class `Symbol`.``, for `x as @float`). A
 side which has a conversion but cannot make it for this value says why, in
-its own error. The built-in conversions are between `int` and `float`, both
-exact: a `float` converts to an `int` only if it is finite and integral
-(so a lossy conversion is spelled out, as `x.round() as Int`), and an
-`int` converts to a `float` only if a `float` holds it exactly (see the
-[`int`](../../src/flan-system/skeletons/core/base/Int.flan) and
-[`float`](../../src/flan-system/skeletons/core/base/Float.flan) pages), and
-between arrays and the types whose elements or entries an array can hold (see
-[spreads and `as`](#spreads-and-as)). Converting between text and numbers is not
-coercion, and `as` does not do it.
+its own error. The built-in conversions are:
+
+* Between `int` and `float`, both exact: a `float` converts to an `int` only if
+  it is finite and integral (so a lossy conversion is spelled out, as
+  `x.round() as Int`), and an `int` converts to a `float` only if a `float`
+  holds it exactly (see the
+  [`int`](../../src/flan-system/skeletons/core/base/Int.flan) and
+  [`float`](../../src/flan-system/skeletons/core/base/Float.flan) pages).
+* Between `string` and `symbol`: a `string` converts to the `symbol` whose
+  string it is, whatever is in it, and a `symbol` to its string. So either one,
+  converted to the other and back, is equal to what it was. A `string` which is
+  longer than a symbol's may be does not convert (see the
+  [`string`](../../src/flan-system/skeletons/core/base/String.flan#coercion-operator-x-as-c)
+  and [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan) pages).
+* Between arrays and the types whose elements or entries an array can hold (see
+  [spreads and `as`](#spreads-and-as)).
+
+Converting between text and numbers is not coercion, and `as` does not do it.
 
 `as` is a cluster of operators of its own (see
 [operator clusters](#operator-clusters)). A chain of `as` joins from the
@@ -515,6 +524,10 @@ $ flan
 entry5:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
 > "5" as Int
 entry6:1:1-10: Cannot convert a value of class `String` to class `Int`.
+> "foo" as Symbol
+@foo
+> @foo as String
+"foo"
 ```
 
 ### Spreads and `as`

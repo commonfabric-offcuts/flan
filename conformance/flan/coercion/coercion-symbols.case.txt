@@ -1,0 +1,145 @@
+#
+# Coercions between `string` and `symbol`: a string as the symbol whose string
+# it is, whatever is in it, and a symbol as its string.
+#
+
+$ fvi --no-read --write-format=compact '["foo" as Symbol, "Tag@1" as Symbol, "a.b" as Symbol]'
+[@foo,@Tag@1,@a.b]
+--
+
+$ fvi --no-read --write-format=compact '[@foo as String, @Tag@1 as String, @a.b as String]'
+["foo","Tag@1","a.b"]
+--
+
+#
+# One whose string is not an identifier converts like any other: the empty
+# one, one with a space, a digit first, a line break, and lone surrogates.
+#
+
+$ fvi --no-read --write-format=compact '["" as Symbol, "a b" as Symbol, "1" as Symbol, "a\nb" as Symbol, "😀\u{d83d}" as Symbol, "\u{de00}" as Symbol]'
+[@"",@"a b",@"1",@"a\nb",@"😀\u{d83d}",@"\u{de00}"]
+--
+
+$ fvi --no-read --write-format=compact '[@"" as String, @"a b" as String, @"1" as String, @"a\nb" as String, @"😀\u{d83d}" as String, @"\u{de00}" as String]'
+["","a b","1","a\nb","😀\u{d83d}","\u{de00}"]
+--
+
+#
+# Each converts back to what it was.
+#
+
+$ fvi --no-read --write-format=compact '["foo", "", "a b", "\u{de00, d83d}"].map(fn (-, s) => ((s as Symbol) as String) == s)'
+[true,true,true,true]
+--
+
+$ fvi --no-read --write-format=compact '[@foo, @"", @"a b", @"\u{de00, d83d}"].map(fn (-, s) => ((s as String) as Symbol) == s)'
+[true,true,true,true]
+--
+
+$ fvi --no-read --write-format=compact '(@foo as String) == (@foo).string'
+true
+--
+
+#
+# A chain, and a value which is of the class already.
+#
+
+$ fvi --no-read --write-format=compact '[["a", "b"] as String as Symbol, @ab as String as Array, @a as Symbol, "a" as Value]'
+[@ab,["a","b"],@a,"a"]
+--
+
+#
+# What `as Symbol` gives is a symbol to a guard, as a string is not, and to
+# whatever else takes one.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(x :: Symbol) :: String => x as String; [f("a b" as Symbol), { a: 1 }["a" as Symbol], #("my.Tag@1" as Symbol)(1)]'
+["a b",1,#my.Tag@1(1)]
+--
+
+$ fvi --no-read 'fn f(x :: Symbol) => x; f("a")'
+--
+stderr:
+program:1:25-30: The value must be accepted by `Symbol`; got a value of class `String`.
+--
+exit 1
+
+#
+# The methods `op as`, called directly: `void`, no answer, for a class they do
+# not convert to.
+#
+
+$ fvi --no-read --write-format=compact '["a"."op as"(Symbol), (@a)."op as"(String), "a"."op as"(Int) ?? @none, (@a)."op as"(Array) ?? @none]'
+[@a,"a",@none,@none]
+--
+
+#
+# A symbol's string is at most 1024 code points, a surrogate pair being one. A
+# longer string is the error which making such a symbol in any other way is.
+#
+
+$ fvi --no-read --write-format=compact 'let s = "😀"; while (s.length < 1024) { s = `${s}${s}` }; const sym = s as Symbol; [sym.string.length, (sym as String) == s]'
+[1024,true]
+--
+
+$ fvi --no-read 'let s = "a"; while (s.length < 1024) { s = `${s}${s}` }; `${s}a` as Symbol'
+--
+stderr:
+program:1:58-74: `symbol` too long: more than 1024 code points.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'let s = "a"; while (s.length < 1024) { s = `${s}${s}` }; try { => `${s}a` as Symbol } catch (e) { => e.problem }'
+#core.problem.SymbolTooLong@1{max:1024}
+--
+
+#
+# No other class converts to `Symbol`, and a symbol to nothing but `String`, so
+# a spread of one does not convert.
+#
+
+$ fvi --no-read '5 as Symbol'
+--
+stderr:
+program:1:1-11: Cannot convert a value of class `Int` to class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read '["a", "b"] as Symbol'
+--
+stderr:
+program:1:1-20: Cannot convert a value of class `Array` to class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read '@ab as Array'
+--
+stderr:
+program:1:1-12: Cannot convert a value of class `Symbol` to class `Array`.
+--
+exit 1
+
+$ fvi --no-read '[...@ab]'
+--
+stderr:
+program:1:5-7: Cannot convert a value of class `Symbol` to class `Array`.
+--
+exit 1
+
+$ fvi --no-read '{ ...@ab }'
+--
+stderr:
+program:1:6-8: Cannot convert a value of class `Symbol` to class `Record`.
+--
+exit 1
+
+#
+# The right-hand side is an expression, and not a guard, so it has no `?`.
+#
+
+$ fvi --no-read '"a" as ?Symbol'
+--
+stderr:
+program:1:8: Unexpected token `?`; expected an expression.
+--
+exit 2
