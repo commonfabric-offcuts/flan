@@ -3,7 +3,7 @@ import { FlanArgError } from '@this/error';
 /**
  * The limits past which a writer cuts a value's text short, for a form which is
  * never read back: how much of the value it writes before it writes, in place
- * of the rest, how much more there is. Each is a positive integer, or
+ * of the rest, the size of the whole. Each is a positive integer, or
  * `Infinity` for no limit.
  */
 export class CutLimits {
