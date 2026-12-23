@@ -1,5 +1,5 @@
 import { FabricUserClass } from '@this/data-model';
-import { FlanInternalError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
 import { Cell } from '#p/Cell';
 import { GuardedCell } from '#p/GuardedCell';
@@ -97,50 +97,54 @@ export class ClassStateExec {
    *   ready (the error which ends the run).
    */
   evaluateElseNull(frame) {
-    const level = this.#target.evaluateElseNull(frame);
+    try {
+      const level = this.#target.evaluateElseNull(frame);
 
-    if (!(level instanceof FabricUserClass)) {
-      throw FlanInternalError.unexpectedState('class reference not a class');
-    }
-
-    /** @type {*} */
-    let found;
-
-    switch (this.#standsIn) {
-      case 'static': {
-        const receiver = this.#thisFromLocal
-          ? frame.locals[this.#thisSlot]
-          : frame.captures[this.#thisSlot];
-
-        found = /** @type {FabricUserClass} */ (receiver)
-          .partStateElseNull(level, this.#memberName);
-        break;
+      if (!(level instanceof FabricUserClass)) {
+        throw FlanInternalError.unexpectedState('class reference not a class');
       }
 
-      case 'instance': {
-        const obj = /** @type {FabricUserObject} */ (this.#thisFromLocal
-          ? frame.locals[this.#thisSlot]
-          : frame.captures[this.#thisSlot]);
+      /** @type {*} */
+      let found;
 
-        found = obj.userClass.guardedStateElseNull(level, this.#memberName);
-        break;
+      switch (this.#standsIn) {
+        case 'static': {
+          const receiver = this.#thisFromLocal
+            ? frame.locals[this.#thisSlot]
+            : frame.captures[this.#thisSlot];
+
+          found = /** @type {FabricUserClass} */ (receiver)
+            .partStateElseNull(level, this.#memberName);
+          break;
+        }
+
+        case 'instance': {
+          const obj = /** @type {FabricUserObject} */ (this.#thisFromLocal
+            ? frame.locals[this.#thisSlot]
+            : frame.captures[this.#thisSlot]);
+
+          found = obj.userClass.guardedStateElseNull(level, this.#memberName);
+          break;
+        }
+
+        default: {
+          found = level.guardedStateElseNull(level, this.#memberName);
+          break;
+        }
       }
 
-      default: {
-        found = level.guardedStateElseNull(level, this.#memberName);
-        break;
+      if (found === null) {
+        throw FlanInternalError.unexpectedState('class member not found');
       }
-    }
 
-    if (found === null) {
-      throw FlanInternalError.unexpectedState('class member not found');
+      // A slot holds the static variable's value; anything else is the
+      // static helper function (or static member class) itself.
+      return ((found instanceof Cell) || (found instanceof GuardedCell))
+        ? found.value
+        : /** @type {BaseFabricValue} */ (found);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
     }
-
-    // A slot holds the static variable's value; anything else is the
-    // static helper function (or static member class) itself.
-    return ((found instanceof Cell) || (found instanceof GuardedCell))
-      ? found.value
-      : /** @type {BaseFabricValue} */ (found);
   }
 
   static {

@@ -463,7 +463,7 @@ export class Fval1Writer {
   #string(string, indentation) {
     const out    = this.#out;
     const spaced = (indentation !== null);
-    const whole  = string.value;
+    const whole  = string.text;
     const end    = Fval1Writer.#endOfCodePoints(whole, this.#maxLength);
     const text   = (end === whole.length) ? whole : whole.slice(0, end);
 

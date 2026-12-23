@@ -924,6 +924,20 @@ manual's `try` and `throw`).
   few stores, and the `try`/`finally`; measured, the recursion depth of the
   deepest shape fell by about 2% (365 to 359 calls), and the simplest's by
   about 6% (1203 to 1125).
+* **An error with no span** is given one as it leaves each part of the program
+  (`FlanRuntimeError.withSpan()`), innermost first. So one in a part with no
+  span has that of the nearest part around it, up to the program's own. A part
+  which `Translator` fuses with the one around it (the message of a call, a
+  list of arguments, or a block of a simple constructor, say) has nothing made
+  for it, so what was right in it is given its span instead (`LocatedExec`, as
+  a program's body is), where that has none. An `Error` is made of it on its
+  way out of a function, or at a `try`, after which nothing would locate it. So
+  those have the nearest span themselves, their own or that of what is around
+  them: `Translator` finds it as it makes them (`FlanAst.nearestSpansOf()`),
+  which takes a walk of the tree the first time that one has no span, as none
+  has in what a parse gives. The functions which the desugaring of a top-level
+  program adds have none even so (`IotaPlan.isUnlocated()`), since they are
+  none of its text.
 * **The frames of built-ins** cost a call nothing but its `CallSite`, which has
   the method's name beside the span, and a store which clears the recorded site
   before the call's parts are evaluated. A built-in pushes no frame. Instead:

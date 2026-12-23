@@ -2,11 +2,8 @@
 ===========
 
 Lexing infrastructure shared by the parsers: `CharStream` (a bounded-lookahead
-character stream over a chunk source, with marks), `Token`, `BaseTokenizer`, the
-base class of every tokenizer, and `TextBuilder`, which assembles a token's
-value from many pieces (the runs and escapes of a long string literal) in time
-and memory in proportion to its length. It has no code for any particular
-grammar.
+character stream over a chunk source, with marks), `Token`, and `BaseTokenizer`,
+the base class of every tokenizer. It has no code for any particular grammar.
 
 `CharStream` is also where the parsers' read options are applied
 (`CharStream.optionsFrom()` validates them, and every parser passes them

@@ -226,7 +226,7 @@ export class FabricError extends FabricObject {
     const path = value.getElseNull('path');
 
     if (path instanceof FabricString) {
-      result.path = path.value;
+      result.path = path.text;
     }
 
     return result;
@@ -386,7 +386,7 @@ export class FabricError extends FabricObject {
       }
 
       case 'string': {
-        return (value instanceof FabricString) ? value.value : null;
+        return (value instanceof FabricString) ? value.text : null;
       }
 
       case 'symbol': {
@@ -418,7 +418,7 @@ export class FabricError extends FabricObject {
             result.push(element.string);
           } else if ((kind === 'strings')
               && (element instanceof FabricString)) {
-            result.push(element.value);
+            result.push(element.text);
           } else {
             return null;
           }

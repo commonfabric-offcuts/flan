@@ -1095,7 +1095,7 @@ export class AstReader {
         const sourceValue = req('source');
 
         if (!(sourceValue instanceof FabricString)
-            || !Import.isSource(sourceValue.value)) {
+            || !Import.isSource(sourceValue.text)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(at('source')),
             'a `string` source, `<scheme>:<path>`',
@@ -1116,7 +1116,7 @@ export class AstReader {
           ? []
           : AstReader.#bindings(req('bindings'), at('bindings'));
 
-        return new Import(sourceValue.value, bindings, span, namespace);
+        return new Import(sourceValue.text, bindings, span, namespace);
       }
 
       case 'IsVoid': {
@@ -1486,7 +1486,7 @@ export class AstReader {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
             'a `string`', AstReader.#got(v));
         }
-        span.path = v.value;
+        span.path = v.text;
       } else if ((field === 'start') || (field === 'length')) {
         const n = (v instanceof FabricInt) ? v.value : null;
 
@@ -1520,7 +1520,7 @@ export class AstReader {
         'a `string`', AstReader.#got(value));
     }
 
-    return value.value;
+    return value.text;
   }
 
   /**

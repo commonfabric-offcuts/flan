@@ -4,7 +4,9 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
-import { MessageText, StringEscapes } from '@this/text-syntax';
+import {
+  FlanText, MessageText, StringEscapes, TextBuilder
+} from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -106,22 +108,25 @@ export class TemplateRenderer {
       throw FlanRuntimeError.templateHoleCount(texts.length, holes.length);
     }
 
-    const max    = StringUtil.MAX_LENGTH;
-    let   result = texts[0];
+    const max     = StringUtil.MAX_LENGTH;
+    const builder = new TextBuilder();
+
+    builder.add(texts[0]);
 
     for (let i = 0; i < holes.length; i++) {
       const rendered = TemplateRenderer.#render(holes[i], i + 1);
       const next     = texts[i + 1];
 
-      if ((result.length + rendered.length + next.length) > max) {
+      if ((builder.length + rendered.length + next.length) > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      result += rendered + next;
+      builder.add(rendered);
+      builder.add(next);
     }
 
-    return new FabricString(result);
+    return new FabricString(builder.text);
   }
 
   /**
@@ -154,7 +159,7 @@ export class TemplateRenderer {
             : `a value of class \`${MessageText.contentOf(piece.className)}\` at index ${i}`);
       }
 
-      const cooked = StringEscapes.cook(piece.value);
+      const cooked = StringEscapes.cook(piece.text);
 
       if ('error' in cooked) {
         throw FlanRuntimeError.templateEscape(
@@ -257,7 +262,7 @@ export class TemplateRenderer {
           throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
         }
 
-        text += ' '.repeat(Number(padding));
+        text = FlanText.join(text, ' '.repeat(Number(padding)));
       }
     }
 
@@ -309,7 +314,7 @@ export class TemplateRenderer {
             + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
 
-        texts.set(k, v.value);
+        texts.set(k, v.text);
       } else {
         // `map`: anything which can be called, as a call of it calls it.
         map = (v instanceof FabricObject) ? v.callerElseNull() : null;
@@ -337,7 +342,7 @@ export class TemplateRenderer {
       pairSep: texts.get('pairSep') ?? lastSep,
       open,
       close,
-      empty:   texts.get('empty') ?? `${open}${close}`,
+      empty:   texts.get('empty') ?? FlanText.join(open, close),
       map
     });
   }
@@ -379,8 +384,10 @@ export class TemplateRenderer {
       return spec.empty;
     }
 
-    const max    = StringUtil.MAX_LENGTH;
-    let   result = spec.open;
+    const max     = StringUtil.MAX_LENGTH;
+    const builder = new TextBuilder();
+
+    builder.add(spec.open);
 
     if (spec.map !== null) {
       FabricObject.noteCallback();
@@ -403,19 +410,22 @@ export class TemplateRenderer {
       const sep  = TemplateRenderer.#sepBefore(i, count, spec);
       const text = TemplateRenderer.#textOf(item, name, options, number);
 
-      if ((result.length + sep.length + text.length) > max) {
+      if ((builder.length + sep.length + text.length) > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      result += sep + text;
+      builder.add(sep);
+      builder.add(text);
     }
 
-    if ((result.length + spec.close.length) > max) {
+    if ((builder.length + spec.close.length) > max) {
       throw FlanRuntimeError.textTooLong(max);
     }
 
-    return result + spec.close;
+    builder.add(spec.close);
+
+    return builder.text;
   }
 
   /**
@@ -555,7 +565,7 @@ export class TemplateRenderer {
       return '';
     } else if (name === null) {
       return (value instanceof FabricString)
-        ? value.value
+        ? value.text
         : TemplateRenderer.#print(value, PrintFormat.DEBUG, []);
     } else if (name === TemplateRenderer.#QUOTE) {
       if (!(value instanceof FabricString)) {
@@ -631,19 +641,19 @@ export class TemplateRenderer {
       return text;
     }
 
-    let result = '';
-    let width  = 0;
+    const builder = new TextBuilder();
+    let   width   = 0;
 
     for (const cell of TextWidth.cells(text)) {
       if ((width + cell.width) > max) {
         break;
       }
 
-      result += cell.text;
-      width  += cell.width;
+      builder.add(cell.text);
+      width += cell.width;
     }
 
-    return result;
+    return builder.text;
   }
 
   /**

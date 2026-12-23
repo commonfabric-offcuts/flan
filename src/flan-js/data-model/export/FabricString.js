@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { MessageText, TextBuilder } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -8,6 +8,7 @@ import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricInt } from '#x/FabricInt';
 import { FabricObject } from '#x/FabricObject';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
@@ -74,7 +75,18 @@ export class FabricString extends BaseFabricValue {
     return this.length;
   }
 
-  /** @returns {string} The value. */
+  /**
+   * @returns {string} The text: what code which makes text of this string's
+   * takes, and joins with `FlanText` or `TextBuilder`.
+   */
+  get text() {
+    return this.#value;
+  }
+
+  /**
+   * @returns {string} The value as a JS string: what a host takes, or code
+   * which compares the string with a word.
+   */
   get value() {
     return this.#value;
   }
@@ -154,13 +166,6 @@ export class FabricString extends BaseFabricValue {
    * would make a string longer than a string may be are an error, as soon as
    * the results so far would.
    *
-   * We join the results a stretch at a time, so that what is held as the
-   * string is made is its text and the results of one stretch, not an entry
-   * per code point: an array of one entry per code point would be held to the
-   * engine's bound on an array's length, short of the bound on strings (on
-   * Node 26.15.0, an array cannot be made longer than 2^27 elements, where a
-   * string can hold about 2^29 code units).
-   *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
@@ -171,10 +176,7 @@ export class FabricString extends BaseFabricValue {
     const call    = FabricObject.callerForArg('map', 1, fn);
     const max     = StringUtil.MAX_LENGTH;
     const value   = this.#value;
-    const stretch = FabricString.#MAP_STRETCH_LENGTH;
-    const pieces  = [];
-    let   texts   = [];
-    let   length  = 0;
+    const builder = new TextBuilder();
     let   changed = false;
     let   index   = 0;
 
@@ -185,30 +187,18 @@ export class FabricString extends BaseFabricValue {
         call([FabricInt.from(index), new FabricString(point)]);
       const text   = FabricString.#codePointResult(result);
 
-      length += text.length;
+      builder.add(text);
 
-      if (length > max) {
+      if (builder.length > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      texts.push(text);
       changed ||= (text !== point);
       at += size;
-
-      if (texts.length === stretch) {
-        pieces.push(texts.join(''));
-        texts = [];
-      }
     }
 
-    if (!changed) {
-      return this;
-    }
-
-    pieces.push(texts.join(''));
-
-    return new FabricString(pieces.join(''));
+    return changed ? new FabricString(builder.text) : this;
   }
 
   /**
@@ -454,16 +444,29 @@ export class FabricString extends BaseFabricValue {
    * The method `op as`, a string's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the string as an `array` of its code
    * points, each a one-code-point `string`, as `[i]` and `forEach` give them (a
-   * lone surrogate is one). Any other target is no answer.
+   * lone surrogate is one), or as the `symbol` whose string it is. Any other
+   * target is no answer.
    *
    * @param {BaseFabricValue} cls The target.
-   * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
+   * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
+   *   no answer.
+   * @throws {FlanRuntimeError} Thrown if the target is the class of `symbol`
+   *   but this string is longer than a symbol's may be.
    */
   ['_model_op as'](cls) {
-    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'array') {
-      return null;
+    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+      case 'array':  return this.#asArray();
+      case 'symbol': return new FabricSymbol(this.#value);
+      default:       return null;
     }
+  }
 
+  /**
+   * Converts this string to an `array` of its code points, for `op as`.
+   *
+   * @returns {FabricArray} The `array`.
+   */
+  #asArray() {
     const value    = this.#value;
     const elements = [];
 
@@ -614,12 +617,6 @@ export class FabricString extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'string';
-
-  /**
-   * @type {number} How many results `map` joins into one piece of its
-   * string (see {@link #_model_map}).
-   */
-  static #MAP_STRETCH_LENGTH = 2 ** 16;
 
   /**
    * @type {RegExp} Matcher for a surrogate, either half. A string without one

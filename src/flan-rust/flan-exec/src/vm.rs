@@ -252,6 +252,9 @@ pub(crate) struct RootRunResult {
 enum VmAction {
     Eval(ExprId),
     Value(Option<RuntimeValue>),
+    /// An already-constructed `Error` that unwound past every `try` handler
+    /// with its stack and location already settled.
+    Uncaught(EvalError),
 }
 
 enum CallKind {
@@ -387,6 +390,7 @@ enum GuardAfter {
     },
     MemberGuardDone,
     FnReturnDone {
+        func_code_id: FuncCodeId,
         val: Option<RuntimeValue>,
     },
     ArgGuardContinue(Box<ArgGuardState>),
@@ -395,7 +399,7 @@ enum GuardAfter {
 impl GuardAfter {
     fn trace_gc(&self, marker: &mut GcMarker<'_>) {
         match self {
-            Self::ConstStore { val, .. } | Self::FnReturnDone { val } => {
+            Self::ConstStore { val, .. } | Self::FnReturnDone { val, .. } => {
                 marker.mark_opt_value(val);
             }
             Self::LetStore { guard, val, .. } => {
@@ -598,13 +602,22 @@ enum Cont {
     Loop { expr_id: ExprId, body: ExprId },
     /// `try` catch handler boundary.
     TryCatch {
+        try_expr_id: ExprId,
         catch_slot: Option<u32>,
         handler: ExprId,
     },
     /// `try` finally handler boundary.
-    TryFinally { finally_block: ExprId },
+    TryFinally {
+        try_expr_id: ExprId,
+        finally_block: ExprId,
+    },
+    /// Preserves a `try`'s enclosing span while its catch handler evaluates.
+    TrySpan { try_expr_id: ExprId },
     /// Resumes a `try`'s pending normal value or unwind after `finally` ends.
-    FinallyResume { pending: FinallyPending },
+    FinallyResume {
+        try_expr_id: ExprId,
+        pending: FinallyPending,
+    },
     /// Problem expression of `throw` evaluated.
     ThrowProblem {
         keywords: Option<(ExprId, Span)>,
@@ -689,6 +702,7 @@ enum Cont {
         name: Wtf8String,
         stands_in: StaticRefContext,
         this_val: Option<RuntimeValue>,
+        span: Span,
     },
     /// Continuation marking a newly constructed user object as ready.
     FinishConstruct { obj: UserObjectHandle },
@@ -722,9 +736,9 @@ enum Cont {
     /// Short-circuiting `a ?? b ?? ...`.
     VoidWrangler { expr_id: ExprId, next_idx: usize },
     /// Presence test `expr?`.
-    IsPresent,
+    IsPresent { expr_id: ExprId },
     /// Void test `IsVoid(expr)`.
-    IsVoid,
+    IsVoid { expr_id: ExprId },
     /// Condition of `if` / ternary evaluated.
     IfTest {
         if_expr_id: ExprId,
@@ -989,7 +1003,7 @@ impl Cont {
                     marker.mark_breaker(*bid);
                 }
             }
-            Self::FinallyResume { pending } => pending.trace_gc(marker),
+            Self::FinallyResume { pending, .. } => pending.trace_gc(marker),
             Self::ThrowKeywords { problem, .. } => {
                 marker.mark_value(problem);
             }
@@ -1028,6 +1042,7 @@ impl Cont {
             | Self::Loop { .. }
             | Self::TryCatch { .. }
             | Self::TryFinally { .. }
+            | Self::TrySpan { .. }
             | Self::ThrowProblem { .. }
             | Self::LocalBreak { .. }
             | Self::BlockResult { .. }
@@ -1036,8 +1051,8 @@ impl Cont {
             | Self::LogicalLeft { .. }
             | Self::LogicalRight { .. }
             | Self::VoidWrangler { .. }
-            | Self::IsPresent
-            | Self::IsVoid
+            | Self::IsPresent { .. }
+            | Self::IsVoid { .. }
             | Self::IfTest { .. }
             | Self::IfBranch { .. }
             | Self::Get { .. }
@@ -1478,6 +1493,7 @@ impl<'a> Vm<'a> {
             (Rc::clone(&f.code), f.func_idx)
         };
         let fc = &code.funcs[func_idx.0 as usize];
+        let fn_span = stamp_span(&fc.enclosing_span, &code.source);
         let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
         for (i, g) in fc.arg_guards.iter().enumerate() {
             let slot = self
@@ -1488,11 +1504,10 @@ impl<'a> Vm<'a> {
                 .expect("deferred_guards present")
                 .arg_sources[i]
                 .clone();
-            arg_guards.push(Some(self.eval_deferred_guard_slot(
-                &slot,
-                g,
-                &code.source,
-            )?));
+            arg_guards.push(Some(
+                self.eval_deferred_guard_slot(&slot, g, &code.source)
+                    .map_err(|e| attach_span_stamped(e, &fn_span))?,
+            ));
         }
         let result_guard = if let Some(ref rg) = fc.result_guard {
             let slot = self
@@ -1505,7 +1520,9 @@ impl<'a> Vm<'a> {
                 .as_ref()
                 .expect("result_source present")
                 .clone();
-            let (gv, gspan) = self.eval_deferred_guard_slot(&slot, &rg.guard, &code.source)?;
+            let (gv, gspan) = self
+                .eval_deferred_guard_slot(&slot, &rg.guard, &code.source)
+                .map_err(|e| attach_span_stamped(e, &fn_span))?;
             Some((gv, gspan, rg.optional))
         } else {
             None
@@ -1661,7 +1678,7 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(None))
             }
             GuardAfter::MemberGuardDone => Ok(VmAction::Value(None)),
-            GuardAfter::FnReturnDone { val } => {
+            GuardAfter::FnReturnDone { val, .. } => {
                 let _ = self.call_stack.pop().expect("callee call frame present");
                 self.maybe_collect_gc(val.as_ref());
                 Ok(VmAction::Value(val))
@@ -2178,12 +2195,16 @@ impl<'a> Vm<'a> {
                     };
                     self.step_cont(cont, val)
                 }
+                VmAction::Uncaught(err) => {
+                    self.finish_all_active_breakers();
+                    return Err(err);
+                }
             };
             match step_res {
                 Ok(next) => action = next,
                 Err(EvalError::Runtime(mut re)) if !re.ends_run() && self.has_try_handler() => {
                     if re.span().is_none()
-                        && let Some(sp) = self.enclosing_span_in_current_frame(true)
+                        && let Some(sp) = self.enclosing_span_in_current_frame()
                     {
                         re = re.with_span(sp);
                     }
@@ -2203,7 +2224,7 @@ impl<'a> Vm<'a> {
                     if re.span().is_none()
                         && !(re.ends_run()
                             && re.problem().tag().as_str() == Some("core.problem.EngineFailure@1"))
-                        && let Some(sp) = self.enclosing_span_in_current_frame(false)
+                        && let Some(sp) = self.enclosing_span_in_current_frame()
                     {
                         re = re.with_span(sp);
                     }
@@ -2274,9 +2295,9 @@ impl<'a> Vm<'a> {
                 });
                 Ok(VmAction::Eval(*left))
             }
-            CompiledExpr::VoidWrangler { operands } => {
+            CompiledExpr::VoidWrangler { operands, span } => {
                 let first = operands[0];
-                if operands.len() > 1 {
+                if operands.len() > 1 || span_non_empty(span) {
                     self.cont_stack.push(Cont::VoidWrangler {
                         expr_id,
                         next_idx: 1,
@@ -2284,12 +2305,12 @@ impl<'a> Vm<'a> {
                 }
                 Ok(VmAction::Eval(first))
             }
-            CompiledExpr::IsPresent { expr } => {
-                self.cont_stack.push(Cont::IsPresent);
+            CompiledExpr::IsPresent { expr, .. } => {
+                self.cont_stack.push(Cont::IsPresent { expr_id });
                 Ok(VmAction::Eval(*expr))
             }
-            CompiledExpr::IsVoid { expr } => {
-                self.cont_stack.push(Cont::IsVoid);
+            CompiledExpr::IsVoid { expr, .. } => {
+                self.cont_stack.push(Cont::IsVoid { expr_id });
                 Ok(VmAction::Eval(*expr))
             }
             CompiledExpr::If {
@@ -2363,13 +2384,17 @@ impl<'a> Vm<'a> {
                 catch_slot,
                 handler,
                 finally_block,
+                ..
             } => {
                 if let Some(fb) = finally_block {
-                    self.cont_stack
-                        .push(Cont::TryFinally { finally_block: *fb });
+                    self.cont_stack.push(Cont::TryFinally {
+                        try_expr_id: expr_id,
+                        finally_block: *fb,
+                    });
                 }
                 if let Some(h) = handler {
                     self.cont_stack.push(Cont::TryCatch {
+                        try_expr_id: expr_id,
                         catch_slot: *catch_slot,
                         handler: *h,
                     });
@@ -2591,8 +2616,8 @@ impl<'a> Vm<'a> {
                 this_loc,
                 span,
             } => {
+                let stamped = self.stamp(span);
                 let this_val = if let Some(loc) = this_loc {
-                    let stamped = self.stamp(span);
                     let this_name = Wtf8String::from("this");
                     self.read_var_loc(*loc, &this_name, &stamped)?
                 } else {
@@ -2602,6 +2627,7 @@ impl<'a> Vm<'a> {
                     name: name.clone(),
                     stands_in: *stands_in,
                     this_val,
+                    span: stamped,
                 });
                 Ok(VmAction::Eval(*target))
             }
@@ -2687,13 +2713,19 @@ impl<'a> Vm<'a> {
     fn eval_make_fn(&mut self, func_code_id: FuncCodeId) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
         let fc = &code.funcs[func_code_id.0 as usize];
+        let fn_span = self.stamp(&fc.enclosing_span);
 
         let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
         for g in &fc.arg_guards {
-            arg_guards.push(Some(self.eval_guard_ref(g)?));
+            arg_guards.push(Some(
+                self.eval_guard_ref(g)
+                    .map_err(|e| attach_span_stamped(e, &fn_span))?,
+            ));
         }
         let result_guard = if let Some(ref rg) = fc.result_guard {
-            let (gv, gspan) = self.eval_guard_ref(&rg.guard)?;
+            let (gv, gspan) = self
+                .eval_guard_ref(&rg.guard)
+                .map_err(|e| attach_span_stamped(e, &fn_span))?;
             Some((gv, gspan, rg.optional))
         } else {
             None
@@ -2761,12 +2793,18 @@ impl<'a> Vm<'a> {
         // Pass 3: evaluate dynamic argument and result guards in source order.
         for &(fid, func_code_id) in &func_ids {
             let fc = &code.funcs[func_code_id.0 as usize];
+            let fn_span = self.stamp(&fc.enclosing_span);
             let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
             for g in &fc.arg_guards {
-                arg_guards.push(Some(self.eval_guard_ref(g)?));
+                arg_guards.push(Some(
+                    self.eval_guard_ref(g)
+                        .map_err(|e| attach_span_stamped(e, &fn_span))?,
+                ));
             }
             let result_guard = if let Some(ref rg) = fc.result_guard {
-                let (gv, gspan) = self.eval_guard_ref(&rg.guard)?;
+                let (gv, gspan) = self
+                    .eval_guard_ref(&rg.guard)
+                    .map_err(|e| attach_span_stamped(e, &fn_span))?;
                 Some((gv, gspan, rg.optional))
             } else {
                 None
@@ -2798,7 +2836,8 @@ impl<'a> Vm<'a> {
                 Cont::BlockResult { .. }
                 | Cont::IfBranch { .. }
                 | Cont::TryCatch { .. }
-                | Cont::TryFinally { .. } => {}
+                | Cont::TryFinally { .. }
+                | Cont::TrySpan { .. } => {}
                 Cont::Block {
                     stmts_expr: blk_id,
                     next_stmt,
@@ -2898,6 +2937,7 @@ impl<'a> Vm<'a> {
                     }
                 }
                 Cont::TryCatch {
+                    try_expr_id,
                     catch_slot,
                     handler,
                 } => match reason {
@@ -2907,12 +2947,22 @@ impl<'a> Vm<'a> {
                             self.frame_mut().locals[slot as usize] =
                                 LocalSlot::Val(Some(RuntimeValue::Error(err_obj)));
                         }
+                        if let CompiledExpr::Try { span, .. } =
+                            &self.frame().code.exprs[try_expr_id.0 as usize]
+                            && span_non_empty(span)
+                        {
+                            self.cont_stack.push(Cont::TrySpan { try_expr_id });
+                        }
                         return Ok(VmAction::Eval(handler));
                     }
                     other => reason = other,
                 },
-                Cont::TryFinally { finally_block } => {
+                Cont::TryFinally {
+                    try_expr_id,
+                    finally_block,
+                } => {
                     self.cont_stack.push(Cont::FinallyResume {
+                        try_expr_id,
                         pending: FinallyPending::Unwind(reason),
                     });
                     return Ok(VmAction::Eval(finally_block));
@@ -2922,10 +2972,13 @@ impl<'a> Vm<'a> {
         }
 
         match reason {
-            UnwindReason::Error(err_obj) => match err_obj.to_runtime_error() {
-                Some(re) => Err(EvalError::Runtime(re)),
-                None => Err(EvalError::Thrown(err_obj)),
-            },
+            UnwindReason::Error(err_obj) => {
+                let err = match err_obj.to_runtime_error() {
+                    Some(re) => EvalError::Runtime(re),
+                    None => EvalError::Thrown(err_obj),
+                };
+                Ok(VmAction::Uncaught(err))
+            }
             UnwindReason::Return(val)
             | UnwindReason::LocalBreak { val, .. }
             | UnwindReason::Breaker { val, .. } => Ok(VmAction::Value(val)),
@@ -2958,6 +3011,7 @@ impl<'a> Vm<'a> {
         };
 
         if let Some((guard_val, guard_span, guard_opt)) = result_guard {
+            let check_span = span_or(&guard_span, &body_span).clone();
             match val {
                 None => {
                     if guard_opt {
@@ -2969,17 +3023,23 @@ impl<'a> Vm<'a> {
                     // pops it via `GuardCheckAfter { FnReturnDone }` so the
                     // captured error stack includes this activation.
                     self.cont_stack.push(Cont::GuardCheckAfter {
-                        after: GuardAfter::FnReturnDone { val: None },
+                        after: GuardAfter::FnReturnDone {
+                            func_code_id,
+                            val: None,
+                        },
                     });
                     return Err(EvalError::Runtime(
-                        problem_err(Problem::VoidResult {}).with_span(guard_span),
+                        problem_err(Problem::VoidResult {}).with_span(check_span),
                     ));
                 }
                 Some(v) => {
                     if let RuntimeValue::Class(ref cls) = guard_val {
                         if !cls.is_instance(&v) {
                             self.cont_stack.push(Cont::GuardCheckAfter {
-                                after: GuardAfter::FnReturnDone { val: None },
+                                after: GuardAfter::FnReturnDone {
+                                    func_code_id,
+                                    val: None,
+                                },
                             });
                             return Err(EvalError::Runtime(
                                 problem_err(Problem::NotAccepted {
@@ -2987,7 +3047,7 @@ impl<'a> Vm<'a> {
                                     class_name: v.class_name_wtf8(),
                                     span: None,
                                 })
-                                .with_span(guard_span),
+                                .with_span(check_span),
                             ));
                         }
                         let _ = self.call_stack.pop().expect("callee call frame present");
@@ -3001,14 +3061,20 @@ impl<'a> Vm<'a> {
                     return self.begin_guard_check(
                         guard_val,
                         v.clone(),
-                        guard_span,
-                        GuardAfter::FnReturnDone { val: Some(v) },
+                        check_span,
+                        GuardAfter::FnReturnDone {
+                            func_code_id,
+                            val: Some(v),
+                        },
                     );
                 }
             }
         } else if val.is_none() && !result_opt {
             self.cont_stack.push(Cont::GuardCheckAfter {
-                after: GuardAfter::FnReturnDone { val: None },
+                after: GuardAfter::FnReturnDone {
+                    func_code_id,
+                    val: None,
+                },
             });
             return Err(EvalError::Runtime(
                 problem_err(Problem::VoidUsed {
@@ -3358,14 +3424,18 @@ impl<'a> Vm<'a> {
                 self.cont_stack.push(Cont::Loop { expr_id, body });
                 Ok(VmAction::Eval(body))
             }
-            Cont::TryCatch { .. } => Ok(VmAction::Value(val)),
-            Cont::TryFinally { finally_block } => {
+            Cont::TryCatch { .. } | Cont::TrySpan { .. } => Ok(VmAction::Value(val)),
+            Cont::TryFinally {
+                try_expr_id,
+                finally_block,
+            } => {
                 self.cont_stack.push(Cont::FinallyResume {
+                    try_expr_id,
                     pending: FinallyPending::Normal(val),
                 });
                 Ok(VmAction::Eval(finally_block))
             }
-            Cont::FinallyResume { pending } => match pending {
+            Cont::FinallyResume { pending, .. } => match pending {
                 FinallyPending::Normal(v) => Ok(VmAction::Value(v)),
                 FinallyPending::Unwind(reason) => self.unwind(reason),
             },
@@ -3701,7 +3771,8 @@ impl<'a> Vm<'a> {
                 name,
                 stands_in,
                 this_val,
-            } => self.eval_static_ref_target(val, &name, stands_in, this_val),
+                span,
+            } => self.eval_static_ref_target(val, &name, stands_in, this_val, span),
             Cont::FinishConstruct { obj, .. } => {
                 self.heap.user_object_mut(obj.id).ready = true;
                 Ok(VmAction::Value(Some(RuntimeValue::UserObject(obj))))
@@ -3826,16 +3897,16 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(b)))))
             }
             Cont::VoidWrangler { expr_id, next_idx } => {
-                if val.is_some() {
-                    return Ok(VmAction::Value(val));
-                }
                 let code = Rc::clone(&self.frame().code);
-                let CompiledExpr::VoidWrangler { operands } = &code.exprs[expr_id.0 as usize]
+                let CompiledExpr::VoidWrangler { operands, span } = &code.exprs[expr_id.0 as usize]
                 else {
                     unreachable!();
                 };
+                if val.is_some() || next_idx >= operands.len() {
+                    return Ok(VmAction::Value(val));
+                }
                 let next_expr = operands[next_idx];
-                if next_idx + 1 < operands.len() {
+                if next_idx + 1 < operands.len() || span_non_empty(span) {
                     self.cont_stack.push(Cont::VoidWrangler {
                         expr_id,
                         next_idx: next_idx + 1,
@@ -3843,10 +3914,10 @@ impl<'a> Vm<'a> {
                 }
                 Ok(VmAction::Eval(next_expr))
             }
-            Cont::IsPresent => Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
-                val.is_some(),
-            ))))),
-            Cont::IsVoid => Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
+            Cont::IsPresent { .. } => Ok(VmAction::Value(Some(RuntimeValue::Data(
+                Value::Boolean(val.is_some()),
+            )))),
+            Cont::IsVoid { .. } => Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
                 val.is_none(),
             ))))),
             Cont::IfTest {
@@ -4285,7 +4356,7 @@ impl<'a> Vm<'a> {
                     return self.begin_guard_check(
                         guard,
                         v.clone(),
-                        check_span,
+                        span_or(&check_span, &stmt_span).clone(),
                         GuardAfter::CellWrite { cid, val: new_val },
                     );
                 }
@@ -4302,7 +4373,7 @@ impl<'a> Vm<'a> {
                     return self.begin_guard_check(
                         guard.clone(),
                         v.clone(),
-                        check_span,
+                        span_or(&check_span, &stmt_span).clone(),
                         GuardAfter::InitCellWrite {
                             cid,
                             guard,
@@ -6066,7 +6137,8 @@ impl<'a> Vm<'a> {
                         class_name: super_cls.name_wtf8(),
                         sealed: is_sealed.then_some(true),
                     })
-                    .with_span(super_span),
+                    .with_span(super_span)
+                    .with_span(class_span),
                 ));
             }
             ClassObject::Metaclass(_) | ClassObject::UserMetaclass(_) => {
@@ -6075,7 +6147,8 @@ impl<'a> Vm<'a> {
                         class_name: super_cls.name_wtf8(),
                         sealed: None,
                     })
-                    .with_span(super_span),
+                    .with_span(super_span)
+                    .with_span(class_span),
                 ));
             }
         }
@@ -6455,6 +6528,7 @@ impl<'a> Vm<'a> {
         member_name: &Wtf8String,
         stands_in: StaticRefContext,
         this_val: Option<RuntimeValue>,
+        span: Span,
     ) -> Result<VmAction, EvalError> {
         let Some(RuntimeValue::Class(ClassObject::UserClass(ref level_uh))) = target_val else {
             unreachable!("StaticRef target evaluates to a UserClass");
@@ -6477,15 +6551,13 @@ impl<'a> Vm<'a> {
         };
         let recv_entry = self.heap.user_class(receiver_cls_id);
         if guarded && !recv_entry.ready {
-            // Match JS `ClassStateExec`: unspanned `ObjectNotReady` inherits
-            // the innermost enclosing expression, statement, or call span.
             let class_name = recv_entry.handle.name.clone();
             let mut err = problem_err(Problem::ObjectNotReady {
                 class_name,
                 is_static: Some(true),
             })
             .ending_run();
-            if let Some(span) = self.enclosing_eval_span() {
+            if span_non_empty(&span) {
                 err = err.with_span(span);
             }
             return Err(EvalError::Runtime(err));
@@ -6549,6 +6621,55 @@ impl<'a> Vm<'a> {
                     None
                 }
             }
+            Cont::TryCatch {
+                try_expr_id: eid, ..
+            }
+            | Cont::TryFinally {
+                try_expr_id: eid, ..
+            }
+            | Cont::TrySpan { try_expr_id: eid }
+            | Cont::FinallyResume {
+                try_expr_id: eid, ..
+            } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::Try { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::VoidWrangler { expr_id: eid, .. } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::VoidWrangler { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::IsPresent { expr_id: eid } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::IsPresent { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::IsVoid { expr_id: eid } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::IsVoid { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
             Cont::ThrowProblem { span, .. }
             | Cont::ThrowKeywords { span, .. }
             | Cont::LocalBreak { span, .. }
@@ -6561,20 +6682,15 @@ impl<'a> Vm<'a> {
             | Cont::IfTest { span, .. }
             | Cont::Get { span, .. }
             | Cont::CallTarget { span, .. }
+            | Cont::CallArgs { span, .. }
             | Cont::ApplyPartsTarget { span, .. }
             | Cont::ApplyPartsArgs { span, .. }
             | Cont::ApplyPartsKeywords { span, .. }
             | Cont::ApplyMessageTarget { span, .. }
             | Cont::ApplyMessageMsg { span, .. }
             | Cont::IndexTarget { span, .. }
-            | Cont::IndexKey { span, .. } => non_empty(span),
-            Cont::CallArgs { kind, span, .. } => {
-                if matches!(kind, CallKind::MessageLiteral { .. }) {
-                    None
-                } else {
-                    non_empty(span)
-                }
-            }
+            | Cont::IndexKey { span, .. }
+            | Cont::StaticRefTarget { span, .. } => non_empty(span),
             Cont::Const { stmt_span, .. }
             | Cont::Let { stmt_span, .. }
             | Cont::Assign { stmt_span, .. } => non_empty(stmt_span),
@@ -6603,61 +6719,49 @@ impl<'a> Vm<'a> {
                 }
             }
             Cont::FnReturn { .. }
-            | Cont::TryCatch { .. }
-            | Cont::TryFinally { .. }
-            | Cont::FinallyResume { .. }
             | Cont::GuardCheckAfter { .. }
             | Cont::GuardEval(_)
             | Cont::CoercionAfterOpAs { .. }
             | Cont::CoercionAfterOpAsFrom { .. }
-            | Cont::StaticRefTarget { .. }
             | Cont::FinishConstruct { .. }
-            | Cont::VoidWrangler { .. }
-            | Cont::IsPresent
-            | Cont::IsVoid
             | Cont::CollectionIter(_) => None,
         }
     }
 
     /// Walks `cont_stack` within the current call frame (stopping at
-    /// `Cont::FnReturn`, and at `Cont::TryCatch` when `stop_at_try` is true)
-    /// to inherit the nearest enclosing expression or statement span when a
-    /// spanless child node raises a runtime error.
-    fn enclosing_span_in_current_frame(&self, stop_at_try: bool) -> Option<Span> {
-        let frame_idx = self.call_stack.len().checked_sub(1)?;
+    /// `Cont::FnReturn` or `GuardAfter::FnReturnDone`, and falling back to the
+    /// enclosing function's or program's locating span, never the caller's;
+    /// transparent default-pass constructors whose initializers have finished
+    /// forward to the enclosing call's frame).
+    fn enclosing_span_in_current_frame(&self) -> Option<Span> {
+        let mut frame_idx = self.call_stack.len().checked_sub(1)?;
         for cont in self.cont_stack.iter().rev() {
             match cont {
-                Cont::FnReturn { .. } => return None,
-                Cont::TryCatch { .. } if stop_at_try => return None,
+                Cont::FnReturn { func_code_id, .. }
+                | Cont::GuardCheckAfter {
+                    after: GuardAfter::FnReturnDone { func_code_id, .. },
+                } => {
+                    if frame_idx > 0 && self.call_stack[frame_idx].call_site.is_none() {
+                        frame_idx -= 1;
+                        continue;
+                    }
+                    let frame = &self.call_stack[frame_idx];
+                    let sp = &frame.code.funcs[func_code_id.0 as usize].body_enclosing_span;
+                    return span_non_empty(sp).then(|| stamp_span(sp, &frame.code.source));
+                }
                 _ => {
+                    if frame_idx > 0 && self.call_stack[frame_idx].call_site.is_none() {
+                        continue;
+                    }
                     if let Some(sp) = self.cont_enclosing_span(cont, frame_idx) {
                         return Some(sp);
                     }
                 }
             }
         }
-        None
-    }
-
-    /// Walks `cont_stack` and `call_stack` from innermost to outermost to find
-    /// the span an unspanned `ClassStateExec` `ObjectNotReady` error inherits
-    /// from its innermost enclosing expression, statement, or call site.
-    fn enclosing_eval_span(&self) -> Option<Span> {
-        let mut frame_idx = self.call_stack.len().checked_sub(1)?;
-        for cont in self.cont_stack.iter().rev() {
-            let candidate = match cont {
-                Cont::FnReturn { .. } => {
-                    let cs = self.call_stack[frame_idx].call_site.clone();
-                    frame_idx = frame_idx.saturating_sub(1);
-                    cs.filter(span_non_empty)
-                }
-                _ => self.cont_enclosing_span(cont, frame_idx),
-            };
-            if candidate.is_some() {
-                return candidate;
-            }
-        }
-        None
+        let root = &self.call_stack[frame_idx];
+        span_non_empty(&root.code.program_span)
+            .then(|| stamp_span(&root.code.program_span, &root.code.source))
     }
 
     fn resolve_class_guards(&mut self, cls_id: UserClassId) -> Result<(), EvalError> {
@@ -6672,19 +6776,25 @@ impl<'a> Vm<'a> {
 
         let eval_fn_guards = |fc_id: FuncCodeId| -> Result<ResolvedFnGuards, EvalError> {
             let fc = &code.funcs[fc_id.0 as usize];
+            let fn_span = stamp_span(&fc.enclosing_span, &code.source);
             let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
             for g in &fc.arg_guards {
                 if g.is_static_member {
                     arg_guards.push(None);
                 } else {
-                    arg_guards.push(Some(self.eval_guard_in_class(cls_id, g)?));
+                    arg_guards.push(Some(
+                        self.eval_guard_in_class(cls_id, g)
+                            .map_err(|e| attach_span_stamped(e, &fn_span))?,
+                    ));
                 }
             }
             let result_guard = if let Some(ref rg) = fc.result_guard {
                 if rg.guard.is_static_member {
                     None
                 } else {
-                    let (gv, gspan) = self.eval_guard_in_class(cls_id, &rg.guard)?;
+                    let (gv, gspan) = self
+                        .eval_guard_in_class(cls_id, &rg.guard)
+                        .map_err(|e| attach_span_stamped(e, &fn_span))?;
                     Some((gv, gspan, rg.optional))
                 }
             } else {

@@ -66,7 +66,7 @@ $ fvi --no-read --write-format=compact '[{}, { a: 1 }, { "b": 2 }, { 10: 3 }, { 
 # The line break ends the statement, so a sign after it is a number's.
 #
 
-$ fvi --no-read --load-from=signs.flan
+$ flan signs.flan
 -1
 3
 --

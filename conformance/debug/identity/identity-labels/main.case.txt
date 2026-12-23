@@ -132,8 +132,16 @@ $ fvi --no-read --load-from=shared.flan
 # the value, and not to that of its text: this one is of 61 arrays, and its text
 # would be of over 2^60 characters, or of over 2^50 when cut at 50 levels.
 #
+# The program is in the command, and not in a `.flan` file, on purpose:
+# `scripts/dev-diff` runs each `.flan` file of the suite by itself, and keeps all
+# that it writes, without the `head` which ends this one. So it would run out of
+# memory. To move the program to a file, first have that tool pass the file over.
+#
 
-$ flan --eval 'let xs = [stdout]; let n = 0; while (n < 60) { xs = [xs, xs]; n += 1 }; dataFormats.debug.write(stdout, xs, layout: @compact, incrementalWrites: true)' \
+$ flan --eval \
+    'let xs = [stdout]; let n = 0; while (n < 60) { xs = [xs, xs]; n += 1 }; '\
+'dataFormats.debug.write(stdout, xs, layout: @compact, '\
+'incrementalWrites: true)' \
   | head -c 40
 [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
 -- no-newline

@@ -1,0 +1,21 @@
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 { source: "core:dataFormats", bindings: [ { key: @fval1, name: @fval1 } ] },
+    #core.flan.ast.Import@1 { source: "core:errors", bindings: [ { key: @locationOf, name: @locationOf } ] }
+  ],
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @fval1 },
+        message: #core.flan.ast.Message@1 { name: @write, args: [
+          #core.flan.ast.VarRef@1 { name: @stdout },
+          #core.flan.ast.Try@1 {
+            body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } },
+            catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e },
+            handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @locationOf }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [ #core.flan.ast.VarRef@1 { name: @e } ] } }
+          }
+        ] }
+      }
+    ]
+  }
+}
