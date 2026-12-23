@@ -241,7 +241,7 @@ impl fmt::Debug for Wtf8Buf {
 }
 
 /// Stride in code points between byte-offset checkpoints in a non-ASCII
-/// [`Wtf8String`]'s lazily built code-point index.
+/// [`Wtf8String`]'s code-point index.
 const INDEX_STRIDE: usize = 32;
 
 /// Maximum byte length stored inline inside [`Wtf8Inner`] without a separate
@@ -326,10 +326,9 @@ static ASCII_WTF8: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
 /// unpaired surrogates included.
 ///
 /// Cloning is O(1) via reference-counted storage. Ordering (`Ord`) compares raw
-/// WTF-8 bytes, which equals code point lexicographical order. Long strings
-/// lazily build a shared code-point index on first code-point length, indexing,
-/// or slicing operation so repeated `text[i]` and `text[a..b]` stay O(1) per
-/// lookup.
+/// WTF-8 bytes, which equals code point lexicographical order. A long string
+/// is made with a code-point index, shared by its clones, so that `text[i]` and
+/// finding the ends of `text[a..b]` are O(1).
 #[derive(Clone)]
 pub struct Wtf8String {
     inner: Arc<Wtf8Inner>,
@@ -586,7 +585,7 @@ impl Wtf8String {
     /// Returns the code point at the given 0-based code-point index, or `None`
     /// if `index` is out of bounds.
     ///
-    /// O(1) after the first indexed lookup on long strings.
+    /// O(1).
     pub fn code_point_at(&self, index: usize) -> Option<u32> {
         let bytes = self.as_bytes();
         let pos = self.byte_offset_of_code_point(index);
@@ -599,8 +598,7 @@ impl Wtf8String {
     /// Returns the single-code-point [`Wtf8String`] at the given 0-based
     /// code-point index, or `None` if `index` is out of bounds.
     ///
-    /// O(1) after the first indexed lookup on long strings, and allocation-free
-    /// for ASCII code points.
+    /// O(1), and allocation-free for ASCII code points.
     pub fn code_point_string_at(&self, index: usize) -> Option<Self> {
         let bytes = self.as_bytes();
         let pos = self.byte_offset_of_code_point(index);
