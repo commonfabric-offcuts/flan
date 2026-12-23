@@ -1,10 +1,10 @@
 #
 # The intrinsics object's methods that make a `quant` and a `hash` of their
-# parts: `quant(<unit>, <value>)` and `hashFrom(<tag>, <blob>)`. No form calls
-# them, since a literal of either has no expression in it.
+# parts: `quantFrom(<unit>, <value>)` and `hashFrom(<tag>, <blob>)`. No form
+# calls them, since a literal of either has no expression in it.
 #
-# Style departure: lines of `hashes.flan` run past 80 columns: each is a row of
-# a table of cases.
+# Style departure: lines of the program files run past 80 columns: each is a row
+# of a table of cases.
 #
 
 #
@@ -33,52 +33,52 @@ $ fvi --no-read --write-format=compact --load-from=hashes.flan
 # Each part has to be of its class, and there have to be two.
 #
 
-$ fvi --no-read 'intrinsics.quant("epochDay", 1)'
+$ fvi --no-read 'intrinsics.quantFrom("epochDay", 1)'
 --
 stderr:
-program:1:1-31: Quant unit must be a `Symbol`; got a value of class `String`.
+program:1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quant(@epochDay, "1")'
+$ fvi --no-read 'intrinsics.quantFrom(@epochDay, "1")'
 --
 stderr:
-program:1:1-32: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+program:1:1-36: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quant(@epochDay, null)'
+$ fvi --no-read 'intrinsics.quantFrom(@epochDay, null)'
 --
 stderr:
-program:1:1-33: Quant value must be an `Int` or a `Float`; got a value of class `Null`.
+program:1:1-37: Quant value must be an `Int` or a `Float`; got a value of class `Null`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quant(1, "1")'
+$ fvi --no-read 'intrinsics.quantFrom(1, "1")'
 --
 stderr:
-program:1:1-24: Quant unit must be a `Symbol`; got a value of class `Int`.
+program:1:1-28: Quant unit must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quant(@epochDay)'
+$ fvi --no-read 'intrinsics.quantFrom(@epochDay)'
 --
 stderr:
-program:1:1-27: Method `.quant()` takes 2 arguments; got 1.
+program:1:1-31: Method `.quantFrom()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quant(@epochDay, 1, 2)'
+$ fvi --no-read 'intrinsics.quantFrom(@epochDay, 1, 2)'
 --
 stderr:
-program:1:1-33: Method `.quant()` takes 2 arguments; got 3.
+program:1:1-37: Method `.quantFrom()` takes 2 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.quant(@epochDay, value: 1)'
+$ fvi --no-read 'intrinsics.quantFrom(@epochDay, value: 1)'
 --
 stderr:
-program:1:1-37: Method `.quant()` takes 2 arguments; got 1.
+program:1:1-41: Method `.quantFrom()` takes 2 arguments; got 1.
 --
 exit 1
 
@@ -136,7 +136,7 @@ exit 1
 # was made.
 #
 
-$ fvi --no-read 'intrinsics.quant(@"a b", 1)'
+$ fvi --no-read 'intrinsics.quantFrom(@"a b", 1)'
 --
 stderr:
 Cannot write the quant unit `a b` as FVAL1.

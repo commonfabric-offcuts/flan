@@ -2,27 +2,27 @@
 // by the inter-type equality, under which `nan` equals itself, and `-0.0` is
 // not equal to `0.0`.
 const pairs = [
-  [intrinsics.quant(@epochDay, 7), #quant[epochDay: 7]],
-  [intrinsics.quant(@epochDay, 7.0), #quant[epochDay: 7.0]],
-  [intrinsics.quant(@si.meter@1, -(5 * 2)), #quant[si.meter@1: -10]],
-  [intrinsics.quant(@m, 2 ** 100), #quant[m: 0x10000000000000000000000000]],
-  [intrinsics.quant(@m, nan), #quant[m: nan]],
-  [intrinsics.quant(@m, -infinity), #quant[m: -infinity]],
-  [intrinsics.quant(@m, -0.0), #quant[m: -0.0]],
-  [intrinsics.quant(@com.example.furlong, 1), #quant[com.example.furlong: 1]],
-  [intrinsics.quant(@"a b", 3), #quant["a b": 3]],
-  [intrinsics.quant(@"", 3), #quant["": 3]]
+  [intrinsics.quantFrom(@epochDay, 7), #quant[epochDay: 7]],
+  [intrinsics.quantFrom(@epochDay, 7.0), #quant[epochDay: 7.0]],
+  [intrinsics.quantFrom(@si.meter@1, -(5 * 2)), #quant[si.meter@1: -10]],
+  [intrinsics.quantFrom(@m, 2 ** 100), #quant[m: 0x10000000000000000000000000]],
+  [intrinsics.quantFrom(@m, nan), #quant[m: nan]],
+  [intrinsics.quantFrom(@m, -infinity), #quant[m: -infinity]],
+  [intrinsics.quantFrom(@m, -0.0), #quant[m: -0.0]],
+  [intrinsics.quantFrom(@com.example.furlong, 1), #quant[com.example.furlong: 1]],
+  [intrinsics.quantFrom(@"a b", 3), #quant["a b": 3]],
+  [intrinsics.quantFrom(@"", 3), #quant["": 3]]
 ]
 
 pairs.map(fn (-, pair) => pair[0] :==: pair[1])
 
 // An `Int` is not a `Float`, nor is one zero the other.
-intrinsics.quant(@m, 7) :==: #quant[m: 7.0]
-intrinsics.quant(@m, 0.0) :==: #quant[m: -0.0]
+intrinsics.quantFrom(@m, 7) :==: #quant[m: 7.0]
+intrinsics.quantFrom(@m, 0.0) :==: #quant[m: -0.0]
 
 // One taken apart and made again is equal.
 pairs.map(fn (-, pair) {
   const q = pair[1]
 
-  => intrinsics.quant(q.unit, q.value) :==: q
+  => intrinsics.quantFrom(q.unit, q.value) :==: q
 })

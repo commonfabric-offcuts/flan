@@ -20,8 +20,8 @@ calls which parsing generates, and a program mostly writes the form instead:
 
 * [`.iota()`](#iota), which makes an `iota`.
 * [`.exit`](#exit), the breaker which ends the program's run.
-* [`.quant()`](#quant), which makes a [`quant`](./Quant.flan) of a unit and a
-  number.
+* [`.quantFrom()`](#quantfrom), which makes a [`quant`](./Quant.flan) of a unit
+  and a number.
 * [`.hashFrom()`](#hashfrom), which makes a [`hash`](./Hash.flan) of an
   algorithm tag and a `blob`.
 
@@ -116,7 +116,7 @@ The methods are of these kinds:
   that parsing generates. A program reaches the classes through
   [`core:base`](../../../../../docs/flan/imports.md#core) instead.
 * What no form calls: [`.iota()`](#iota), [`.exit`](#exit),
-  [`.quant()`](#quant), and [`.hashFrom()`](#hashfrom).
+  [`.quantFrom()`](#quantfrom), and [`.hashFrom()`](#hashfrom).
 
 Each argument of a method must be a value. A call with a number of arguments
 which the method does not take is a [runtime
@@ -1067,12 +1067,12 @@ export final class Intrinsics extends Object {
 
   ```console
   $ flan
-  > intrinsics.quant(@epochDay, 20_000 + 1)
+  > intrinsics.quantFrom(@epochDay, 20_000 + 1)
   #quant[epochDay: 20001]
-  > intrinsics.quant(@"a b", 1.5) == #quant["a b": 1.5]
+  > intrinsics.quantFrom(@"a b", 1.5) == #quant["a b": 1.5]
   true
-  > intrinsics.quant("epochDay", 1)
-  entry3:1:1-31: Quant unit must be a `Symbol`; got a value of class `String`.
+  > intrinsics.quantFrom("epochDay", 1)
+  entry3:1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
   ```
 
   * args:
@@ -1081,7 +1081,7 @@ export final class Intrinsics extends Object {
     * value: The number itself, of either type.
   * returns: The `quant`.
   ---
-  public quant(unused unit :: Symbol, unused value :: IntOrFloat) :: Quant {
+  public quantFrom(unused unit :: Symbol, unused value :: IntOrFloat) :: Quant {
     throw #core.DocSkeleton@1 {}
   }
 

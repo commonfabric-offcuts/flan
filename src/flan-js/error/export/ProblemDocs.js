@@ -423,7 +423,7 @@ export class ProblemDocs {
       ['ComparedUnitsDiffer', {
         doc:
           'An intra-type comparison of two '
-          + '[`quant`](../../src/flan-system/skeletons/core/base/Quant.flan)s '
+          + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Quant.flan)s '
           + 'whose units differ, the first '
           + 'value\'s unit named first. So `#quant[m: 1.0] == #quant[s: 1.0]` '
           + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
@@ -1008,7 +1008,7 @@ export class ProblemDocs {
           + 'reports a tag which is not a `symbol` the same way, as `Pickle '
           + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
           + '`Symbol`; got a value of class `Int`. `` So do the methods '
-          + '[`quant`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#quant), '
+          + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom), '
           + 'whose parts are `Quant unit` and `Quant value`, and '
           + '[`hashFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom), '
           + 'whose parts are `Hash tag` and `Hash payload`. So does the [method '

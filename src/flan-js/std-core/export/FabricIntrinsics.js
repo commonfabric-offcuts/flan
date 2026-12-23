@@ -27,12 +27,12 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * `op <=>`, which every value has, this object included; an arithmetic or
  * bitwise one calls the first operand's method `op ` and the operator with
  * the second);
- * `pickle`, which a pickle with an expression in it parses to a call
- * of; `array` and `emptyArray`, which make arrays; `record`, which makes
- * records; and `quant` and `hashFrom`, which make a `quant` and a `hash` of
- * their parts, as no form does. A Flan AST's `Intrinsics` node evaluates to it, and so does the
- * universal prelude's `intrinsics`; the import source `core:intrinsics`
- * holds the standard set, as `intrinsics`.
+ * `pickle`, which a pickle with an expression in it parses to a call of;
+ * `array` and `emptyArray`, which make arrays; `record`, which makes records;
+ * and `quantFrom` and `hashFrom`, which make a `quant` and a `hash` of their
+ * parts, as no form does. A Flan AST's `Intrinsics` node evaluates to it, and
+ * so does the universal prelude's `intrinsics`; the import source
+ * `core:intrinsics` holds the standard set, as `intrinsics`.
  *
  * The intrinsics are an option of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the
@@ -764,7 +764,7 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `quant`: makes a `quant` from a unit, which must be a `symbol`,
+   * The method `quantFrom`: makes a `quant` from a unit, which must be a `symbol`,
    * and a value, which must be an `int` or a `float`.
    *
    * @param {BaseFabricValue} unit The unit.
@@ -772,7 +772,7 @@ export class FabricIntrinsics extends FabricObject {
    * @returns {FabricQuant} The `quant`.
    * @throws {FlanRuntimeError} Thrown if one of the parts is not of its type.
    */
-  _model_quant(unit, value) {
+  _model_quantFrom(unit, value) {
     // A program's values, so checked: what they are is not known by
     // construction.
     if (!(unit instanceof FabricSymbol)) {
