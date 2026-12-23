@@ -434,30 +434,41 @@ fn run_batch(
 ) -> u8 {
     let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
-            let (palette, width) = styles.stdout_style();
-            match render_runtime_value(session, &val, palette, width) {
-                Ok(rendered) => {
-                    let mut line = rendered.into_bytes();
-                    line.push(b'\n');
-                    match streams.write_stdout_text(&line) {
-                        Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
-                        Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
-                        Err(StreamWriteError::Failed { why, .. }) => {
-                            let msg = format!("Cannot write to `stdout`: {why}.");
-                            match streams.write_stderr_line(&msg) {
-                                Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
-                                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
-                                Err(code) => RunStatus::Exit(code),
+            if let Some(stdout_handle) = session.stdout_handle()
+                && let Err(e) = stdout_handle.check_open()
+            {
+                let msg = session.format_error(&e, Some(text), Some(source_path));
+                match streams.write_stderr_line(&msg) {
+                    Ok(()) => RunStatus::Exit(1),
+                    Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                    Err(code) => RunStatus::Exit(code),
+                }
+            } else {
+                let (palette, width) = styles.stdout_style();
+                match render_runtime_value(session, &val, palette, width) {
+                    Ok(rendered) => {
+                        let mut line = rendered.into_bytes();
+                        line.push(b'\n');
+                        match streams.write_stdout_text(&line) {
+                            Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
+                            Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
+                            Err(StreamWriteError::Failed { why, .. }) => {
+                                let msg = format!("Cannot write to `stdout`: {why}.");
+                                match streams.write_stderr_line(&msg) {
+                                    Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                                    Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                                    Err(code) => RunStatus::Exit(code),
+                                }
                             }
                         }
                     }
-                }
-                Err(e) => {
-                    let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
-                    match streams.write_stderr_line(&msg) {
-                        Ok(()) => RunStatus::Exit(1),
-                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
-                        Err(code) => RunStatus::Exit(code),
+                    Err(e) => {
+                        let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
+                        match streams.write_stderr_line(&msg) {
+                            Ok(()) => RunStatus::Exit(1),
+                            Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                            Err(code) => RunStatus::Exit(code),
+                        }
                     }
                 }
             }
@@ -1189,6 +1200,7 @@ fn stdio_session(
     stderr_facts: StreamFacts,
     streams: &StandardStreams,
     styles: Arc<dyn StyleProvider>,
+    close_stderr_with_program: bool,
     args: Vec<String>,
     argv: Vec<String>,
     env: BTreeMap<String, String>,
@@ -1211,7 +1223,7 @@ fn stdio_session(
         stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
         stdout_is_tty: stdout_facts.is_terminal,
         stdout_cols: stdout_facts.columns,
-        stderr_writer: streams.stderr_grant_styled(styles),
+        stderr_writer: streams.stderr_grant_styled(styles, close_stderr_with_program),
         stderr_is_tty: stderr_facts.is_terminal,
         stderr_cols: stderr_facts.columns,
         terminal: Some(Arc::new(ProcessTerminalFacility)),
@@ -1313,6 +1325,7 @@ fn main() -> ExitCode {
                 stderr_facts,
                 &streams,
                 Arc::clone(&styles),
+                true,
                 args,
                 raw_argv,
                 env_map,
@@ -1346,6 +1359,7 @@ fn main() -> ExitCode {
                         stderr_facts,
                         &streams,
                         Arc::clone(&styles),
+                        true,
                         args,
                         raw_argv,
                         env_map,
@@ -1392,6 +1406,7 @@ fn main() -> ExitCode {
                 stderr_facts,
                 &streams,
                 Arc::clone(&styles),
+                false,
                 Vec::new(),
                 raw_argv,
                 env_map,
@@ -1492,7 +1507,7 @@ mod tests {
             stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
             stdout_is_tty: false,
             stdout_cols: None,
-            stderr_writer: streams.stderr_grant_styled(styles),
+            stderr_writer: streams.stderr_grant_styled(styles, hold_stdout),
             stderr_is_tty: false,
             stderr_cols: None,
             terminal: None,
@@ -2090,5 +2105,106 @@ mod tests {
         assert_eq!(code2, 141);
         assert!(state2.lock().unwrap().stdout.is_empty());
         assert!(state2.lock().unwrap().stderr.is_empty());
+    }
+
+    #[test]
+    fn closed_standard_streams_affect_batch_only() {
+        let styles = plain_styles();
+
+        // Batch: closing `stdout` makes `--eval` value printing fail with
+        // unlocated `StreamClosed`, while keeping earlier output.
+        let (streams, state, mut session) = test_streams(true, None);
+        let code = run_batch(
+            &mut session,
+            styles.as_ref(),
+            "stdout.printStr(\"a\\n\"); stdout.close(); => 5",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams,
+        );
+        assert_eq!(code, 1);
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap(),
+            "a\n"
+        );
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap(),
+            "Cannot write to `stdout`: it is closed.\n"
+        );
+
+        // Batch: closing `stderr` suppresses tool error messages and flush
+        // failure messages while preserving held `stdout` and exit status.
+        let (streams2, state2, mut session2) = test_streams(true, None);
+        let code2 = run_batch(
+            &mut session2,
+            styles.as_ref(),
+            "stdout.printStr(\"a\\n\"); stderr.close(); [1][@x]",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams2,
+        );
+        assert_eq!(code2, 1);
+        assert!(streams2.is_stderr_closed());
+        assert_eq!(
+            String::from_utf8(state2.lock().unwrap().stdout.clone()).unwrap(),
+            "a\n"
+        );
+        assert!(state2.lock().unwrap().stderr.is_empty());
+
+        // Batch: closing both `stdout` and `stderr` writes nothing and exits 1.
+        let (streams3, state3, mut session3) = test_streams(true, None);
+        let code3 = run_batch(
+            &mut session3,
+            styles.as_ref(),
+            "stdout.close(); stderr.close(); => 5",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams3,
+        );
+        assert_eq!(code3, 1);
+        assert!(state3.lock().unwrap().stdout.is_empty());
+        assert!(state3.lock().unwrap().stderr.is_empty());
+
+        // Interactive session: closing `stdout` or `stderr` does not stop the
+        // session from printing subsequent entry results or errors.
+        let partial = PartialLineFlag::default();
+        let (streams4, state4, mut session4) = test_streams(false, Some(partial.clone()));
+        assert!(
+            super::eval_session_entry(
+                &mut session4,
+                styles.as_ref(),
+                "stdout.close(); stderr.close(); => 5",
+                1,
+                &streams4,
+                &partial,
+                false,
+            )
+            .is_ok()
+        );
+        assert!(!streams4.is_stderr_closed());
+        assert!(
+            super::eval_session_entry(
+                &mut session4,
+                styles.as_ref(),
+                "[1][@x]",
+                2,
+                &streams4,
+                &partial,
+                false,
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            String::from_utf8(state4.lock().unwrap().stdout.clone()).unwrap(),
+            "5\n"
+        );
+        assert!(
+            String::from_utf8(state4.lock().unwrap().stderr.clone())
+                .unwrap()
+                .contains("entry2:")
+        );
     }
 }
