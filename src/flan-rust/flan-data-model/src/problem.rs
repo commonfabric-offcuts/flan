@@ -2322,6 +2322,14 @@ define_problems! {
         },
     },
 
+    /// Vat ended by `Ctrl-C` in an interactive session, in the middle of a call.
+    EndedByInterrupt {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("The vat was ended by an interrupt.");
+        },
+    },
+
     /// Child vat exited with a status code.
     Exited {
         fields: {
