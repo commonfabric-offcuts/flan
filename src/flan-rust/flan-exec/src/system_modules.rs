@@ -399,6 +399,7 @@ fn resolve_and_eval_module(
         heap,
         vats,
         current_vat,
+        false,
         top_level,
         last_value,
         &extra_roots,

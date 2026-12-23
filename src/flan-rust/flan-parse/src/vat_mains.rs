@@ -98,6 +98,8 @@ pub struct VatProgram {
     pub program: CoreProgram,
     /// Whether this was desugared from a top-level program (`form: @topLevel`).
     pub is_top_level: bool,
+    /// Whether this was desugared from a program declaring `main`.
+    pub declares_main: bool,
 }
 
 impl VatProgram {
@@ -128,6 +130,33 @@ impl VatProgram {
             unreachable!("top-level funcs[0] is always the face Class");
         };
         Some((body_fn, emit_fn, face_cls))
+    }
+
+    /// Borrows the desugaring's outermost call by which the vat runs the
+    /// program's own code (the call of `main` in `init`, or the call of
+    /// `vatBody` in `VatFace.run`), or `None` for a plain program whose `init`
+    /// body is the program's own code directly (`VatProgram.call`).
+    pub fn outermost_call(&self) -> Option<&CoreCall> {
+        if let Some((_, _, face_cls)) = self.top_level_parts() {
+            if let CoreExpr::Call(call) = face_cls.instance_methods[0].expr.as_ref() {
+                return Some(call.as_ref());
+            }
+            return None;
+        }
+        if let CoreExpr::Block(body) = self.init_fn().expr.as_ref() {
+            let chain = top_level_block_chain(body);
+            if let Some(last) = chain.last()
+                && let Some(res) = last.result.as_deref()
+                && let CoreExpr::Call(call) = res
+                && let CoreExpr::VarRef(vr) = call.target.as_ref()
+                && vr.name.as_str() == Some(MAIN_NAME)
+                && vr.span.is_none()
+                && call.span.is_none()
+            {
+                return Some(call.as_ref());
+            }
+        }
+        None
     }
 }
 
@@ -314,10 +343,12 @@ pub fn vat_program_of(program: &CoreProgram) -> Result<VatProgram, AstError> {
                 span: program.span.clone(),
             },
             is_top_level: true,
+            declares_main: false,
         });
     }
 
-    let init = if declares_main(program) {
+    let has_main = declares_main(program);
+    let init = if has_main {
         let CoreExpr::Block(body) = program.body.as_ref() else {
             unreachable!();
         };
@@ -335,6 +366,7 @@ pub fn vat_program_of(program: &CoreProgram) -> Result<VatProgram, AstError> {
             span: program.span.clone(),
         },
         is_top_level: false,
+        declares_main: has_main,
     })
 }
 
@@ -1369,5 +1401,28 @@ mod tests {
         let top_occs = free_variable_occurrences(&top);
         let top_names: Vec<&str> = top_occs.iter().filter_map(|(n, _)| n.as_str()).collect();
         assert_eq!(top_names, vec!["rate", "tax"]);
+    }
+
+    #[test]
+    fn identifies_outermost_call_for_main_and_top_level_only() {
+        let plain = parse_core("=> 1 + 2", ParseMode::Program, None);
+        let plain_vp = vat_program_of(&plain).expect("plain desugars");
+        assert!(plain_vp.outermost_call().is_none());
+
+        let with_main = parse_core("fn main(x) => x", ParseMode::Program, None);
+        let main_vp = vat_program_of(&with_main).expect("main desugars");
+        let main_call = main_vp.outermost_call().expect("main outermost call");
+        assert!(matches!(
+            main_call.target.as_ref(),
+            CoreExpr::VarRef(vr) if vr.name.as_str() == Some("main")
+        ));
+
+        let top = parse_core("1 + 2", ParseMode::TopLevel, None);
+        let top_vp = vat_program_of(&top).expect("top-level desugars");
+        let top_call = top_vp.outermost_call().expect("top-level outermost call");
+        assert!(matches!(
+            top_call.target.as_ref(),
+            CoreExpr::VarRef(vr) if vr.name.as_str() == Some("vatBody")
+        ));
     }
 }

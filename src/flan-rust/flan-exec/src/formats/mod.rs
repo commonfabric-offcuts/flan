@@ -236,6 +236,11 @@ fn eval_reader(
 
     let stream = match &args[0] {
         RuntimeValue::RewindableInputStream(s) => s.clone(),
+        RuntimeValue::Forwarder(_) => {
+            return Err(EvalError::Unsupported(
+                "Reading from a `Forwarder` stream is not supported yet.".to_string(),
+            ));
+        }
         RuntimeValue::InputStream(_) => {
             return Err(EvalError::Runtime(problem_err(
                 Problem::StreamNotRewindable {},
@@ -273,6 +278,11 @@ fn eval_read_to_end(
     let stream = match &args[0] {
         RuntimeValue::InputStream(s) => AnyInputStream::Plain(s),
         RuntimeValue::RewindableInputStream(s) => AnyInputStream::Rewindable(s),
+        RuntimeValue::Forwarder(_) => {
+            return Err(EvalError::Unsupported(
+                "Reading from a `Forwarder` stream is not supported yet.".to_string(),
+            ));
+        }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
                 method_name,

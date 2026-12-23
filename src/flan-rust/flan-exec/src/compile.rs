@@ -61,17 +61,20 @@ pub(crate) struct IotaPlan {
     /// [`CoreFunction`] AST nodes that do not bind their own name (`(anonymous)`)
     /// inside their own body (`OwnlessFunctions` in JS).
     pub(crate) ownless_fns: HashSet<*const CoreFunction>,
+    /// Optional desugaring outermost call (`main(...)` or `vatBody(...)`) whose
+    /// activation frame ends stack traces (`CallSite.isOutermost`).
+    pub(crate) outermost_call: Option<*const CoreCall>,
 }
 
 impl IotaPlan {
     /// Builds the `IotaPlan` for a program desugared for a vat
     /// (`IotaPlan.forDesugaring`).
-    #[allow(dead_code)]
     pub(crate) fn for_desugaring(vat_prog: &VatProgram) -> Self {
         let mut plan = Self::default();
         let init_ptr = vat_prog.init_fn() as *const CoreFunction;
         plan.func_iotas.insert(init_ptr, system_iotas::INTERNAL_ID);
         plan.ownless_fns.insert(init_ptr);
+        plan.outermost_call = vat_prog.outermost_call().map(|c| c as *const CoreCall);
 
         if let Some((body_fn, emit_fn, face_cls)) = vat_prog.top_level_parts() {
             let body_ptr = body_fn as *const CoreFunction;
@@ -732,6 +735,10 @@ pub(crate) struct CodeUnit {
     pub(crate) root_expr: ExprId,
     pub(crate) root_frame_size: u32,
     pub(crate) root_top_bindings: Vec<TopLevelBindingSpec>,
+    /// Optional compiled expression ID of a desugared vat program's outermost
+    /// call (`main(...)` or `vatBody(...)`), whose callee frame stops stack
+    /// traces (`CallSite.isOutermost`).
+    pub(crate) outermost_call: Option<ExprId>,
 }
 
 fn span_or_default(sp: Option<&Span>) -> Span {
@@ -1294,6 +1301,7 @@ struct Compiler<'a> {
     func_iota_overrides: Vec<(FuncCodeId, i64)>,
     class_iota_overrides: Vec<(ClassCodeId, (i64, i64))>,
     class_object_iota_overrides: Vec<(ClassCodeId, i64)>,
+    outermost_call: Option<ExprId>,
 }
 
 impl<'a> Compiler<'a> {
@@ -1318,6 +1326,7 @@ impl<'a> Compiler<'a> {
             func_iota_overrides: Vec::new(),
             class_iota_overrides: Vec::new(),
             class_object_iota_overrides: Vec::new(),
+            outermost_call: None,
         }
     }
 
@@ -1344,6 +1353,7 @@ impl<'a> Compiler<'a> {
             root_expr: self.root_expr,
             root_frame_size: root_boundary.max_slot,
             root_top_bindings: self.root_top_bindings,
+            outermost_call: self.outermost_call,
         })
     }
 
@@ -3658,6 +3668,9 @@ impl<'a> Compiler<'a> {
         target_id: ExprId,
         stack: &mut Vec<CompileWork<'a>>,
     ) {
+        if self.env.iota_plan.and_then(|p| p.outermost_call) == Some(call as *const CoreCall) {
+            self.outermost_call = Some(target_id);
+        }
         let call_span = span_or_default(call.span.as_ref());
 
         // Case A: static `CoreExpr::Message`.

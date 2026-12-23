@@ -59,7 +59,7 @@ pub struct BindingInfo {
 pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
 
 /// Grants that `flan` provides in JS but are not implemented yet.
-const UNSUPPORTED_GRANTS: &[&str] = &["vats"];
+const UNSUPPORTED_GRANTS: &[&str] = &[];
 
 /// Options controlling `UnusedBindings` over a [`CoreProgram`], matching JS
 /// `UnusedBindings.firstOf(root, { allowUnusedTopBlocks, allowUnusedImports })`.

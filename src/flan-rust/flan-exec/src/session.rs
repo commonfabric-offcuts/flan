@@ -36,7 +36,8 @@ use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle
 #[cfg(test)]
 use crate::streams::{EmptyByteSource, NoFileOpener};
 use crate::system_modules;
-use crate::vats::{VatId, VatTable};
+use crate::vat_crossing::end_all_children_of;
+use crate::vats::{VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
@@ -275,6 +276,7 @@ impl Session {
         let stdin_id = granted_id("stdin");
         let stdout_id = granted_id("stdout");
         let terminal_id = granted_id("terminal");
+        let vats_id = granted_id("vats");
 
         let mut heap = SessionHeap::new();
         let exit_breaker = heap.alloc_exit_breaker(exit_id, VatId::ROOT);
@@ -309,6 +311,7 @@ impl Session {
         let debugger = DebuggerHandle::new(debugger_id, debugger_format_id);
         let terminal = TerminalHandle::new(terminal_id, host.terminal);
         let file_system = FileSystemHandle::new(file_system_id, host.file_opener);
+        let vats_handle = VatsHandle::new_in_vat(vats_id, VatId::ROOT, false);
         let stdin = if host.stdin_closed {
             InputStreamHandle::new_closed(stdin_id, "stdin", host.stdin_is_tty)
         } else {
@@ -357,6 +360,7 @@ impl Session {
             ("stdout", RuntimeValue::OutputStream(stdout)),
             ("stderr", RuntimeValue::OutputStream(stderr)),
             ("terminal", RuntimeValue::Terminal(terminal)),
+            ("vats", RuntimeValue::Vats(vats_handle.clone())),
             ("args", RuntimeValue::Data(args_val)),
             ("argv", RuntimeValue::Data(argv_val)),
             ("env", RuntimeValue::Data(env_val)),
@@ -375,6 +379,7 @@ impl Session {
             FIRST_GRANTED_ID + GRANTED_NAMES.len() as i64,
             exit_breaker_id,
             file_system,
+            Some(vats_handle),
         );
 
         Self {
@@ -921,6 +926,7 @@ impl Session {
             &mut self.heap,
             &mut self.vats,
             VatId::ROOT,
+            is_repl,
             &self.top_level,
             &self.last_value,
             &[],
@@ -994,6 +1000,8 @@ impl Session {
                     {
                         self.last_value = Some(v.clone());
                     }
+                } else {
+                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
                 }
                 drop(code);
                 drop(checkpoint);
@@ -1014,6 +1022,9 @@ impl Session {
                     && let Some(sp_path) = re.span().and_then(|s| s.path.as_deref())
                 {
                     self.sources.pin_for_error(sp_path);
+                }
+                if !is_repl || matches!(err, EvalError::Exit(_)) {
+                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
                 }
                 drop(code);
                 if is_repl && err.ends_run() {
@@ -1069,6 +1080,7 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
+        end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
         self.vats.close_all_opened_files();
     }
 }

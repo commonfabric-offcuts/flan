@@ -878,6 +878,9 @@ impl SessionHeap {
                 for root in vats_ref.iter_module_roots() {
                     marker.mark_value(root);
                 }
+                for root in vats_ref.iter_init_roots() {
+                    marker.mark_value(root);
+                }
                 for exit_bid in vats_ref.iter_live_exit_breakers() {
                     marker.mark_breaker(exit_bid);
                 }
@@ -1537,11 +1540,27 @@ fn trace_runtime_value<'a, 'v>(
                 cur = arc.cause.as_ref();
             }
         }
+        RuntimeValue::Iota(io) => {
+            // A stand-in `Iota` keeps its origin `(orig_vat, orig_id)` live in
+            // third-vat `iota_locals` tables even after `orig_vat` has ended
+            // (matching JS `VatSides.#STAND_INS` holding the original `FabricIota`).
+            if let Some((orig_vat, orig_id)) = io.origin
+                && orig_id != system_iotas::INTERNAL_ID
+            {
+                mark_identity_key(
+                    IdentityKey::Iota(orig_vat, orig_id),
+                    live_keys,
+                    ephemerons,
+                    ephemeron_stack,
+                );
+            }
+        }
         RuntimeValue::Debugger(d) => {
             // `debugger.format` is always reachable from `debugger`.
-            let fid = d.format().id();
+            let fmt = d.format();
+            let fid = fmt.id();
             mark_identity_key(
-                IdentityKey::Capability(d.vat_id(), fid),
+                IdentityKey::Capability(d.vat_id(), fid, fmt.uid()),
                 live_keys,
                 ephemerons,
                 ephemeron_stack,
@@ -1587,7 +1606,6 @@ fn trace_runtime_value<'a, 'v>(
             }
         }
         RuntimeValue::Data(_)
-        | RuntimeValue::Iota(_)
         | RuntimeValue::OutputStream(_)
         | RuntimeValue::InputStream(_)
         | RuntimeValue::RewindableInputStream(_)
@@ -1595,6 +1613,9 @@ fn trace_runtime_value<'a, 'v>(
         | RuntimeValue::FileSystem(_)
         | RuntimeValue::DebuggerFormat(_)
         | RuntimeValue::Terminal(_)
+        | RuntimeValue::Vats(_)
+        | RuntimeValue::Vat(_)
+        | RuntimeValue::Forwarder(_)
         | RuntimeValue::FormatReader(_)
         | RuntimeValue::DataFormat(_)
         | RuntimeValue::BuiltinFn(_) => {}
