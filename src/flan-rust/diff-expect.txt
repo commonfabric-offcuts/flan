@@ -36,10 +36,10 @@ expect cuts-in-output
 
 expect cuts-options
   status: any
-  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length|Text)`/
+  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length|Text|Lines)`/
 
-# Without the limit on the whole text, the Rust runs out of the time which the
+# Without the limits on the whole text, the Rust runs out of the time which the
 # comparison gives it.
 expect cuts-where-rust-is-slow
-  source: /debug\/cutting\/cutting-text/
+  source: /debug\/cutting\/cutting-(text|lines)/
   status: success to failure

@@ -1,0 +1,239 @@
+#
+# The limit on the lines of a value's whole text in the `debug` form, `maxLines`,
+# which is for the indented layout: past it, the text stops at the end of the
+# last line within the limit, and says at what limit it was cut.
+#
+
+#
+# A text of just that many lines is whole, and what says that the text was cut is
+# not counted. The lines of a multi-line string count, and so do those of a long
+# `blob`.
+#
+
+$ fvi --no-read 'const v = { a: [1, 2], b: "x\ny" }; [10, 9, 7, 6, 2, 1].map(fn (-, n) => `$debug{v, maxLines: n, layout: @indented}`)'
+[
+  """"
+    {
+      a: [
+        1,
+        2
+      ],
+      b: """
+        x
+        y
+        -"""
+    }
+    -"""",
+  """"
+    {
+      a: [
+        1,
+        2
+      ],
+      b: """
+        x
+        y
+        -"""
+    ... cut at 9 lines
+    -"""",
+  """
+    {
+      a: [
+        1,
+        2
+      ],
+      b: """
+        x
+    ... cut at 7 lines
+    -""",
+  """
+    {
+      a: [
+        1,
+        2
+      ],
+      b: """
+    ... cut at 6 lines
+    -""",
+  """
+    {
+      a: [
+    ... cut at 2 lines
+    -""",
+  """
+    {
+    ... cut at 1 line
+    -"""
+]
+--
+
+$ fvi --no-read 'const b = #0x[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122]; `$debug{[b], maxLines: 3}`; `$debug{5, maxLines: 1}`'
+"""
+[
+  #0x[
+    00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f
+... cut at 3 lines
+-"""
+"5"
+--
+
+#
+# The default is 1000, and `@none` is no limit.
+#
+
+$ fvi --no-read 'let row = []; while (row.length < 100) { row = [...row, 7] }; let v = []; while (v.length < 20) { v = [...v, row] }; const lines = `$debug{v, layout: @indented}`.split("\n"); [lines.length, lines[998..], `$debug{v, maxLines: @none}`.split("\n").length]'
+[
+  1001,
+  [
+    "    7,",
+    "    7,",
+    "... cut at 1000 lines"
+  ],
+  2042
+]
+--
+
+#
+# It and `maxText` are alternatives: where either is given, the other has no
+# limit, unless it is given too, and then the text stops at the first it reaches.
+#
+
+$ fvi --no-read 'let row = []; while (row.length < 100) { row = [...row, 1234567890] }; let v = []; while (v.length < 100) { v = [...v, row] }; fn sizeOf(s) => [s.length, s.split("\n").length]; [sizeOf(`$debug{v, layout: @indented}`), sizeOf(`$debug{v, layout: @indented, maxText: 50000}`), sizeOf(`$debug{v, layout: @indented, maxText: @none}`), sizeOf(`$debug{v, maxLines: 9000}`)]'
+[
+  [
+    15779,
+    1001
+  ],
+  [
+    50025,
+    3174
+  ],
+  [
+    160802,
+    10202
+  ],
+  [
+    141883,
+    9001
+  ]
+]
+--
+
+$ fvi --no-read 'const v = [10, 20, 30, 40]; [[1, 9], [2, 9], [2, 7], [3, 7], [9, 99]].map(fn (-, p) => `$debug{v, maxLines: p[0], maxText: p[1]}`)'
+[
+  """
+    [
+    ... cut at 1 line
+    -""",
+  """
+    [
+      10,
+    ... cut at 2 lines
+    -""",
+  """
+    [
+      10,
+    ... cut at 2 lines
+    -""",
+  """
+    [
+      10,
+    ... cut at 7 characters
+    -""",
+  """
+    [
+      10,
+      20,
+      30,
+      40
+    ]
+    -"""
+]
+--
+
+#
+# A value of few parts, shared many times over, whose whole text could never be
+# written, and one of 100 items in each of 4 levels, as `fvi` writes them.
+#
+
+$ fvi --no-read --write-format=debug 'let v = [stdout]; let n = 0; while (n < 60) { v = [v, v]; n += 1 }; v' | wc -l | tr -d ' '
+1001
+--
+
+$ fvi --no-read --write-format=debug 'let v = 0; let n = 0; while (n < 4) { let r = []; while (r.length < 100) { r = [...r, v] }; v = r; n += 1 }; v' | tail -n 2
+        0,
+... cut at 1000 lines
+--
+
+$ fvi --no-read --write-format=debug:full 'let v = []; while (v.length < 1500) { v = [...v, 1] }; v' | wc -l | tr -d ' '
+1502
+--
+
+#
+# What laying the text out to a width adds is not counted.
+#
+
+$ fvi --no-read '`$debug{["0123456789 0123456789 0123456789 0123456789 0123456789", 1, 2], maxLines: 3, width: 50}`'
+"""
+[
+  "0123456789 0123456789 0123456789 0123456789 01\\
+  23456789",
+  1,
+... cut at 3 lines
+-"""
+--
+
+#
+# Giving it asks for the indented layout in a template, as `indent` does, and the
+# compact layout, which is one line, does not take it.
+#
+
+$ fvi --no-read '`$debug{[1], maxLines: 9}`'
+"""
+[
+  1
+]
+-"""
+--
+
+$ fvi --no-read '`$debug{[1], maxLines: 9, layout: @compact}`'
+--
+stderr:
+program:1:1-44: Cannot use the keyword argument `maxLines` with `layout: @compact`.
+--
+exit 1
+
+$ fvi --no-read 'debugger.inspect([1], layout: @compact, maxLines: @none)'
+--
+stderr:
+program:1:1-56: Cannot use the keyword argument `maxLines` with `layout: @compact`.
+--
+exit 1
+
+$ fvi --no-read 'debugger.inspect([1], maxLines: 0)'
+--
+stderr:
+program:1:1-34: Keyword argument `maxLines` must be a positive integer or `@none`; got 0.
+--
+exit 1
+
+#
+# With `incrementalWrites`, the text is the same.
+#
+
+$ fvi --no-read 'debugger.inspectTo([1, 2, 3], stdout, maxLines: 2, incrementalWrites: true)'
+[
+  1,
+... cut at 2 lines
+--
+
+#
+# A text which was cut is not that of a value.
+#
+
+$ fvi --no-read '... cut at 2 lines'
+--
+stderr:
+program:1:1: Unexpected token `...`; expected an expression.
+--
+exit 2

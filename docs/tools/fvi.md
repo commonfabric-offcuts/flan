@@ -793,7 +793,7 @@ FVAL1 can write, and otherwise the same layout with the tags FVAL1 cannot carry
 written anyway. It takes `indented` (the default) and `compact`, but not
 `prefixed`. A large value is [cut
 short](../formats/debug.md#cutting-large-values-short), unless the variant
-`full` is given, which sets each of its four limits to `@none`.
+`full` is given, which turns each of its limits off.
 It writes with
 [`debugger.format`](../../src/flan-system/skeletons/core/base/DebuggerFormat.flan),
 in the program's own vat, so that an object of a [class a program

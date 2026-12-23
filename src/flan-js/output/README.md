@@ -11,8 +11,8 @@ what a renderer (`@this/std-tty`'s `AnsiRenderer`) styles by. `TextPassSink`
 passes the text on to a function, plain, in batches, as it is made, rather
 than collect it; `TextBatcher` makes the batches, for it and for
 `@this/std-tty`'s `AnsiPassSink`, the rendered counterpart. `LimitSink` passes
-what it is given on to another sink up to a limit, and there calls a breaker,
-which ends the write from outside the writer.
+what it is given on to another sink up to a limit on its length or its lines,
+and there calls a breaker, which ends the write from outside the writer.
 
 ## References
 

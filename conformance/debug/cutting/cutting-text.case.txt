@@ -1,7 +1,8 @@
 #
 # The limit on the whole text of a value in the `debug` form, `maxText`: past it,
 # the text stops after the last span which is whole within the limit, and says
-# at what limit it was cut.
+# at what limit it was cut. (The limit on its lines is in
+# `cutting-lines.case.txt`.)
 #
 
 #
@@ -12,24 +13,24 @@
 $ fvi --no-read 'const v = [10, "abc", { k: 5 }]; [16, 15, 14, 13, 12, 11, 10, 9, 4, 3, 2, 1].map(fn (-, n) => `$debug{v, maxText: n}`)'
 [
   "[10,\"abc\",{k:5}]",
-  "[10,\"abc\",{k:5}...cut at 15",
-  "[10,\"abc\",{k:5...cut at 14",
-  "[10,\"abc\",{k:...cut at 13",
-  "[10,\"abc\",{k...cut at 12",
-  "[10,\"abc\",{...cut at 11",
-  "[10,\"abc\",...cut at 10",
-  "[10,\"abc\"...cut at 9",
-  "[10,...cut at 4",
-  "[10...cut at 3",
-  "[...cut at 2",
-  "[...cut at 1"
+  "[10,\"abc\",{k:5}...cut at 15 characters",
+  "[10,\"abc\",{k:5...cut at 14 characters",
+  "[10,\"abc\",{k:...cut at 13 characters",
+  "[10,\"abc\",{k...cut at 12 characters",
+  "[10,\"abc\",{...cut at 11 characters",
+  "[10,\"abc\",...cut at 10 characters",
+  "[10,\"abc\"...cut at 9 characters",
+  "[10,...cut at 4 characters",
+  "[10...cut at 3 characters",
+  "[...cut at 2 characters",
+  "[...cut at 1 character"
 ]
 --
 
 $ fvi --no-read '`$debug{"abcdef", maxText: 7}`; `$debug{123, maxText: 2}`; `$debug{123, maxText: 2, layout: @indented}`'
-"...cut at 7"
-"...cut at 2"
-"... cut at 2"
+"...cut at 7 characters"
+"...cut at 2 characters"
+"... cut at 2 characters"
 --
 
 #
@@ -62,7 +63,7 @@ $ fvi --no-read 'const v = { a: [1, 2], b: "x\ny" }; [58, 57, 51, 34, 27, 3, 1].
         x
         y
         -"""
-    ... cut at 57
+    ... cut at 57 characters
     -"""",
   """
     {
@@ -73,7 +74,7 @@ $ fvi --no-read 'const v = { a: [1, 2], b: "x\ny" }; [58, 57, 51, 34, 27, 3, 1].
       b: """
         x
         y
-    ... cut at 51
+    ... cut at 51 characters
     -""",
   """
     {
@@ -82,7 +83,7 @@ $ fvi --no-read 'const v = { a: [1, 2], b: "x\ny" }; [58, 57, 51, 34, 27, 3, 1].
         2
       ],
       b:
-    ... cut at 34
+    ... cut at 34 characters
     -""",
   """
     {
@@ -90,15 +91,15 @@ $ fvi --no-read 'const v = { a: [1, 2], b: "x\ny" }; [58, 57, 51, 34, 27, 3, 1].
         1,
         2
       ],
-    ... cut at 27
+    ... cut at 27 characters
     -""",
   """
     {
-    ... cut at 3
+    ... cut at 3 characters
     -""",
   """
     {
-    ... cut at 1
+    ... cut at 1 character
     -"""
 ]
 --
@@ -109,8 +110,8 @@ $ fvi --no-read 'const v = { a: [1, 2], b: "x\ny" }; [58, 57, 51, 34, 27, 3, 1].
 #
 
 $ fvi --no-read '`$debug{["漢😀", 1], maxText: 5}`; `$debug{["漢😀", 1], maxText: 4}`'
-"[\"漢😀\"...cut at 5"
-"[...cut at 4"
+"[\"漢😀\"...cut at 5 characters"
+"[...cut at 4 characters"
 --
 
 $ fvi --no-read 'const b = #0x[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122]; [30, 90].map(fn (-, n) => `$debug{b, maxText: n, layout: @indented}`)'
@@ -118,7 +119,7 @@ $ fvi --no-read 'const b = #0x[000102030405060708090a0b0c0d0e0f10111213141516171
   """
     #0x[
       00010203 04050607
-    ... cut at 30
+    ... cut at 30 characters
     -""",
   """
     #0x[
@@ -130,15 +131,16 @@ $ fvi --no-read 'const b = #0x[000102030405060708090a0b0c0d0e0f10111213141516171
 --
 
 #
-# The default is 100000, and `@none` is no limit. The other limits hold too.
+# The default in the compact layout is 100000, and `@none` is no limit. The other
+# limits hold too.
 #
 
-$ fvi --no-read 'let row = []; while (row.length < 100) { row = [...row, 1000] }; let v = []; while (v.length < 100) { v = [...v, row] }; const w = [v, v, v]; const s = `$debug{w}`; [s.length, s[(s.length - 23)..], `$debug{w, maxText: @none}`.length, `$debug{w, maxText: 20, maxItems: 1}`]'
+$ fvi --no-read 'let row = []; while (row.length < 100) { row = [...row, 1000] }; let v = []; while (v.length < 100) { v = [...v, row] }; const w = [v, v, v]; const s = `$debug{w}`; [s.length, s[(s.length - 34)..], `$debug{w, maxText: @none}`.length, `$debug{w, maxText: 20, maxItems: 1}`]'
 [
-  100014,
-  "0,1000,...cut at 100000",
+  100025,
+  "0,1000,...cut at 100000 characters",
   150607,
-  "[[[1000,...size 100]...cut at 20"
+  "[[[1000,...size 100]...cut at 20 characters"
 ]
 --
 
@@ -147,14 +149,14 @@ $ fvi --no-read 'let row = []; while (row.length < 100) { row = [...row, 1000] }
 # written, and one of 100 items in each of 4 levels.
 #
 
-$ fvi --no-read --write-format=debug:compact 'let v = [stdout]; let n = 0; while (n < 60) { v = [v, v]; n += 1 }; `$debug{v}`.length < 100020; `$debug{v, maxDepth: @none}`.length < 100020'
+$ fvi --no-read --write-format=debug:compact 'let v = [stdout]; let n = 0; while (n < 60) { v = [v, v]; n += 1 }; `$debug{v}`.length < 100040; `$debug{v, maxDepth: @none}`.length < 100040'
 true
 true
 --
 
 $ fvi --no-read 'let v = 0; let n = 0; while (n < 4) { let r = []; while (r.length < 100) { r = [...r, v] }; v = r; n += 1 }; `$debug{v}`.length; `$debug{v, layout: @indented}`.length'
-100016
-100010
+100027
+10943
 --
 
 #
@@ -163,10 +165,10 @@ $ fvi --no-read 'let v = 0; let n = 0; while (n < 4) { let r = []; while (r.leng
 #
 
 $ fvi --no-read 'debugger.inspectTo([1, 2, 3], stdout, layout: @compact, maxText: 4, incrementalWrites: true); debugger.inspectTo([1, 2, 3], stdout, maxText: 9, incrementalWrites: true)'
-[1,2...cut at 4
+[1,2...cut at 4 characters
 [
   1,
-... cut at 9
+... cut at 9 characters
 --
 
 #
@@ -175,13 +177,13 @@ $ fvi --no-read 'debugger.inspectTo([1, 2, 3], stdout, layout: @compact, maxText
 #
 
 $ fvi --no-read '`$debug{[1, 22, 333], maxText: 6, palette: { int: { color: "blue" }, keyword: { color: "red" } }}`'
-"[\e[34m1\e[0m,\e[34m22\e[0m,\e[31m...cut at 6\e[0m"
+"[\e[34m1\e[0m,\e[34m22\e[0m,\e[31m...cut at 6 characters\e[0m"
 --
 
 $ fvi --no-read '`$debug{["0123456789 0123456789 0123456789 0123456789", 1, 2], maxText: 50, width: 50}`'
 """
 ["0123456789 0123456789 0123456789 0123456789",1,\\
-2...cut at 50
+2...cut at 50 characters
 -"""
 --
 
@@ -191,22 +193,22 @@ $ fvi --no-read '`$debug{["0123456789 0123456789 0123456789 0123456789", 1, 2], 
 #
 
 $ fvi --no-read '`$debug{[stdout, stdout, 1], maxText: 30}`; `$debug{[stdout, stdout, 1], maxText: 28}`'
-"[#1=#OutputStream(stdout),#1,1...cut at 30"
-"[#1=#OutputStream(stdout),#1...cut at 28"
+"[#1=#OutputStream(stdout),#1,1...cut at 30 characters"
+"[#1=#OutputStream(stdout),#1...cut at 28 characters"
 --
 
 #
 # A text which was cut is not that of a value.
 #
 
-$ fvi --no-read '[1,...cut at 4'
+$ fvi --no-read '[1,...cut at 4 characters'
 --
 stderr:
 program:1:11: Unexpected token `at`; expected `,` or `]`.
 --
 exit 2
 
-$ fvi --no-read '...cut at 2'
+$ fvi --no-read '...cut at 2 characters'
 --
 stderr:
 program:1:1: Unexpected token `...`; expected an expression.
