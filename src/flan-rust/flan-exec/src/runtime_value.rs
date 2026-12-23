@@ -35,6 +35,7 @@ use crate::streams::{
     stream_object_name,
 };
 use crate::system_iotas;
+use crate::vats::VatId;
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -45,6 +46,55 @@ pub struct IotaObject {
     pub id: i64,
     /// Optional human-readable name (e.g., `"stdout"`).
     pub name: Option<Wtf8String>,
+    /// Vat that owns this `Iota` (meaningless when `is_shared` is `true`).
+    pub vat_id: VatId,
+    /// Whether this `Iota` belongs to a built-in shared by every vat.
+    pub is_shared: bool,
+    /// Original `(origin_vat, origin_id)` when this `Iota` is a cross-vat
+    /// stand-in, or `None` for a native or shared `Iota`.
+    pub origin: Option<(VatId, i64)>,
+}
+
+impl IotaObject {
+    /// Constructs a vat-owned native `Iota`.
+    pub const fn in_vat(id: i64, vat_id: VatId, name: Option<Wtf8String>) -> Self {
+        Self {
+            id,
+            name,
+            vat_id,
+            is_shared: false,
+            origin: None,
+        }
+    }
+
+    /// Constructs a shared built-in `Iota` (crosses as itself across all vats).
+    pub const fn shared(id: i64, name: Option<Wtf8String>) -> Self {
+        Self {
+            id,
+            name,
+            vat_id: VatId::ROOT,
+            is_shared: true,
+            origin: None,
+        }
+    }
+
+    /// Constructs a stand-in `Iota` in `vat_id` standing for
+    /// `(origin_vat, origin_id)`.
+    pub const fn stand_in(
+        id: i64,
+        vat_id: VatId,
+        name: Option<Wtf8String>,
+        origin_vat: VatId,
+        origin_id: i64,
+    ) -> Self {
+        Self {
+            id,
+            name,
+            vat_id,
+            is_shared: false,
+            origin: Some((origin_vat, origin_id)),
+        }
+    }
 }
 
 /// Built-in Flan classes available in the universal prelude and runtime.
@@ -447,9 +497,14 @@ impl ClassObject {
 
     /// Returns this class's [`IotaObject`].
     pub fn iota(&self) -> IotaObject {
-        IotaObject {
-            id: self.iota_id(),
-            name: self.iota_name(),
+        match self {
+            Self::Class(_) | Self::Metaclass(_) => {
+                IotaObject::shared(self.iota_id(), self.iota_name())
+            }
+            Self::UserClass(h) => IotaObject::in_vat(h.iota, h.vat_id, h.iota_name.clone()),
+            Self::UserMetaclass(h) => {
+                IotaObject::in_vat(h.meta_iota, h.vat_id, h.meta_iota_name.clone())
+            }
         }
     }
 }
@@ -614,6 +669,7 @@ struct OutputStreamState {
 #[derive(Clone)]
 pub struct OutputStreamHandle {
     id: i64,
+    vat_id: VatId,
     name: Wtf8String,
     state: Arc<Mutex<OutputStreamState>>,
 }
@@ -653,8 +709,22 @@ impl OutputStreamHandle {
         is_terminal: bool,
         columns: Option<usize>,
     ) -> Self {
+        Self::with_stream_writer_in_vat(id, VatId::ROOT, name, writer, is_terminal, columns)
+    }
+
+    /// Creates an output stream owned by `vat_id` backed by a custom
+    /// [`StreamWriter`].
+    pub(crate) fn with_stream_writer_in_vat(
+        id: i64,
+        vat_id: VatId,
+        name: impl Into<Wtf8String>,
+        writer: Box<dyn StreamWriter>,
+        is_terminal: bool,
+        columns: Option<usize>,
+    ) -> Self {
         Self {
             id,
+            vat_id,
             name: name.into(),
             state: Arc::new(Mutex::new(OutputStreamState {
                 closed: false,
@@ -668,6 +738,11 @@ impl OutputStreamHandle {
     /// Returns this stream's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this stream handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Returns this stream's name (`stdout`, `stderr`, etc.).
@@ -1136,6 +1211,8 @@ pub enum ErrorStack {
 pub struct ErrorObject {
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
+    /// Vat that owns this `Error`.
+    pub vat_id: VatId,
     /// Underlying problem pickle (`e.problem`: `Data(Value::Pickle)` or
     /// `RuntimePickle`).
     pub problem: RuntimeValue,
@@ -1149,15 +1226,27 @@ pub struct ErrorObject {
 }
 
 impl ErrorObject {
-    /// Constructs a new [`ErrorObject`].
+    /// Constructs a new [`ErrorObject`] in [`VatId::ROOT`].
     pub fn new(
         iota: i64,
         problem: RuntimeValue,
         cause: Option<Arc<ErrorObject>>,
         stack: ErrorStack,
     ) -> Self {
+        Self::in_vat(iota, VatId::ROOT, problem, cause, stack)
+    }
+
+    /// Constructs a new [`ErrorObject`] owned by `vat_id`.
+    pub fn in_vat(
+        iota: i64,
+        vat_id: VatId,
+        problem: RuntimeValue,
+        cause: Option<Arc<ErrorObject>>,
+        stack: ErrorStack,
+    ) -> Self {
         Self {
             iota,
+            vat_id,
             problem,
             cause,
             stack,
@@ -1419,8 +1508,9 @@ impl ErrorObject {
     /// Returns a copy of this `Error` with a new `iota` and `cause` (used when
     /// an internal-iota `Error` escapes a system Flan module into a vat).
     pub(crate) fn with_iota(&self, iota: i64, cause: Option<Arc<ErrorObject>>) -> Arc<ErrorObject> {
-        Arc::new(ErrorObject::new(
+        Arc::new(ErrorObject::in_vat(
             iota,
+            self.vat_id,
             self.problem.clone(),
             cause,
             self.stack.clone(),
@@ -1772,6 +1862,7 @@ impl BuiltinFn {
 #[derive(Clone, Debug)]
 pub struct DebuggerHandle {
     id: i64,
+    vat_id: VatId,
     format_id: i64,
 }
 
@@ -1779,7 +1870,16 @@ impl DebuggerHandle {
     /// Creates a new `Debugger` handle with its own iota ID and its format's
     /// iota ID.
     pub const fn new(id: i64, format_id: i64) -> Self {
-        Self { id, format_id }
+        Self::in_vat(id, VatId::ROOT, format_id)
+    }
+
+    /// Creates a new `Debugger` handle owned by `vat_id`.
+    pub const fn in_vat(id: i64, vat_id: VatId, format_id: i64) -> Self {
+        Self {
+            id,
+            vat_id,
+            format_id,
+        }
     }
 
     /// Returns this debugger's iota sequence ID.
@@ -1787,11 +1887,17 @@ impl DebuggerHandle {
         self.id
     }
 
+    /// Returns the vat that owns this debugger handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
+    }
+
     /// Returns this debugger's [`DebuggerFormatHandle`] (always the same
     /// identity for a given `Debugger`).
     pub const fn format(&self) -> DebuggerFormatHandle {
         DebuggerFormatHandle {
             id: self.format_id,
+            vat_id: self.vat_id,
             debugger_id: self.id,
         }
     }
@@ -1802,6 +1908,7 @@ impl DebuggerHandle {
 #[derive(Clone, Debug)]
 pub struct DebuggerFormatHandle {
     id: i64,
+    vat_id: VatId,
     debugger_id: i64,
 }
 
@@ -1809,6 +1916,11 @@ impl DebuggerFormatHandle {
     /// Returns this format's iota sequence ID.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this debugger format handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Returns the iota sequence ID of the `Debugger` this format belongs to.
@@ -1847,6 +1959,7 @@ impl TerminalFacility for NoTerminalFacility {
 
 struct TerminalInner {
     id: i64,
+    vat_id: VatId,
     facility: Option<Arc<dyn TerminalFacility>>,
     present: std::sync::OnceLock<bool>,
 }
@@ -1870,9 +1983,15 @@ impl TerminalHandle {
     /// Creates a new `Terminal` handle with its iota sequence ID and optional
     /// host [`TerminalFacility`].
     pub fn new(id: i64, facility: Option<Arc<dyn TerminalFacility>>) -> Self {
+        Self::in_vat(id, VatId::ROOT, facility)
+    }
+
+    /// Creates a new `Terminal` handle owned by `vat_id`.
+    pub fn in_vat(id: i64, vat_id: VatId, facility: Option<Arc<dyn TerminalFacility>>) -> Self {
         Self {
             inner: Arc::new(TerminalInner {
                 id,
+                vat_id,
                 facility,
                 present: std::sync::OnceLock::new(),
             }),
@@ -1882,6 +2001,11 @@ impl TerminalHandle {
     /// Returns this terminal object's iota sequence ID.
     pub fn id(&self) -> i64 {
         self.inner.id
+    }
+
+    /// Returns the vat that owns this terminal handle.
+    pub fn vat_id(&self) -> VatId {
+        self.inner.vat_id
     }
 
     /// Returns whether there is a controlling terminal, found the first time
@@ -1926,6 +2050,8 @@ pub enum RuntimeValue {
     Intrinsics {
         /// Monotonic iota ID of `intrinsics`.
         id: i64,
+        /// Owning vat (`VatId::ROOT` when shared standard `core:intrinsics`).
+        vat_id: VatId,
         /// The vat's `exit` breaker (`intrinsics.exit`), or `None` for the
         /// shared standard `core:intrinsics`.
         exit: Option<BreakerHandle>,
@@ -2093,7 +2219,7 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Data(v) => write!(f, "Data({v:?})")?,
                 RuntimeValue::Iota(i) => write!(f, "Iota({i:?})")?,
                 RuntimeValue::Class(c) => write!(f, "Class({c:?})")?,
-                RuntimeValue::Intrinsics { id, exit } => {
+                RuntimeValue::Intrinsics { id, exit, .. } => {
                     write!(f, "Intrinsics {{ id: {id:?}, exit: {exit:?} }}")?
                 }
                 RuntimeValue::OutputStream(s) => write!(f, "OutputStream({s:?})")?,
@@ -2254,6 +2380,7 @@ impl RuntimeValue {
     pub fn standard_intrinsics() -> Self {
         Self::Intrinsics {
             id: system_iotas::id_of("core:intrinsics.intrinsics"),
+            vat_id: VatId::ROOT,
             exit: None,
         }
     }
@@ -2504,74 +2631,68 @@ impl RuntimeValue {
     pub fn object_iota(&self) -> Option<IotaObject> {
         match self {
             Self::Class(cls) => Some(cls.iota()),
-            Self::Intrinsics { id, .. } => Some(IotaObject {
-                id: *id,
-                name: Some(Wtf8String::from("intrinsics")),
-            }),
-            Self::DataFormat(df) => Some(IotaObject {
-                id: df.iota_id(),
-                name: Some(Wtf8String::from(df.name())),
-            }),
-            Self::BuiltinFn(bf) => Some(IotaObject {
-                id: bf.iota_id(),
-                name: Some(Wtf8String::from(bf.name())),
-            }),
-            Self::OutputStream(s) => Some(IotaObject {
-                id: s.id(),
-                name: Some(s.name().clone()),
-            }),
-            Self::InputStream(s) => Some(IotaObject {
-                id: s.id(),
-                name: Some(s.name().clone()),
-            }),
-            Self::RewindableInputStream(s) => Some(IotaObject {
-                id: s.id(),
-                name: Some(s.name().clone()),
-            }),
-            Self::StreamMark(m) => Some(IotaObject {
-                id: m.id(),
-                name: None,
-            }),
-            Self::FileSystem(fs) => Some(IotaObject {
-                id: fs.id(),
-                name: Some(Wtf8String::from("fileSystem")),
-            }),
-            Self::Debugger(d) => Some(IotaObject {
-                id: d.id(),
-                name: Some(Wtf8String::from("debugger")),
-            }),
-            Self::DebuggerFormat(df) => Some(IotaObject {
-                id: df.id(),
-                name: Some(Wtf8String::from("debuggerFormat")),
-            }),
-            Self::Terminal(t) => Some(IotaObject {
-                id: t.id(),
-                name: Some(Wtf8String::from("terminal")),
-            }),
-            Self::FormatReader(r) => Some(IotaObject {
-                id: r.id(),
-                name: None,
-            }),
-            Self::Function(f) => Some(IotaObject {
-                id: f.iota,
-                name: f.name.clone(),
-            }),
-            Self::Breaker(b) => Some(IotaObject {
-                id: b.iota,
-                name: b.iota_name.clone(),
-            }),
-            Self::Error(e) => Some(IotaObject {
-                id: e.iota,
-                name: None,
-            }),
-            Self::UserObject(oh) => Some(IotaObject {
-                id: oh.iota,
-                name: oh.class.iota_name.clone(),
-            }),
-            Self::Guard(gh) => Some(IotaObject {
-                id: gh.iota,
-                name: gh.iota_name.clone(),
-            }),
+            Self::Intrinsics { id, vat_id, exit } => {
+                let name = Some(Wtf8String::from("intrinsics"));
+                if exit.is_some() {
+                    Some(IotaObject::in_vat(*id, *vat_id, name))
+                } else {
+                    Some(IotaObject::shared(*id, name))
+                }
+            }
+            Self::DataFormat(df) => Some(IotaObject::shared(
+                df.iota_id(),
+                Some(Wtf8String::from(df.name())),
+            )),
+            Self::BuiltinFn(bf) => Some(IotaObject::shared(
+                bf.iota_id(),
+                Some(Wtf8String::from(bf.name())),
+            )),
+            Self::OutputStream(s) => Some(IotaObject::in_vat(
+                s.id(),
+                s.vat_id(),
+                Some(s.name().clone()),
+            )),
+            Self::InputStream(s) => Some(IotaObject::in_vat(
+                s.id(),
+                s.vat_id(),
+                Some(s.name().clone()),
+            )),
+            Self::RewindableInputStream(s) => Some(IotaObject::in_vat(
+                s.id(),
+                s.vat_id(),
+                Some(s.name().clone()),
+            )),
+            Self::StreamMark(m) => Some(IotaObject::in_vat(m.id(), m.vat_id(), None)),
+            Self::FileSystem(fs) => Some(IotaObject::in_vat(
+                fs.id(),
+                fs.vat_id(),
+                Some(Wtf8String::from("fileSystem")),
+            )),
+            Self::Debugger(d) => Some(IotaObject::in_vat(
+                d.id(),
+                d.vat_id(),
+                Some(Wtf8String::from("debugger")),
+            )),
+            Self::DebuggerFormat(df) => Some(IotaObject::in_vat(
+                df.id(),
+                df.vat_id(),
+                Some(Wtf8String::from("debuggerFormat")),
+            )),
+            Self::Terminal(t) => Some(IotaObject::in_vat(
+                t.id(),
+                t.vat_id(),
+                Some(Wtf8String::from("terminal")),
+            )),
+            Self::FormatReader(r) => Some(IotaObject::in_vat(r.id(), r.vat_id(), None)),
+            Self::Function(f) => Some(IotaObject::in_vat(f.iota, f.vat_id, f.name.clone())),
+            Self::Breaker(b) => Some(IotaObject::in_vat(b.iota, b.vat_id, b.iota_name.clone())),
+            Self::Error(e) => Some(IotaObject::in_vat(e.iota, e.vat_id, None)),
+            Self::UserObject(oh) => Some(IotaObject::in_vat(
+                oh.iota,
+                oh.vat_id,
+                oh.class.iota_name.clone(),
+            )),
+            Self::Guard(gh) => Some(IotaObject::in_vat(gh.iota, gh.vat_id, gh.iota_name.clone())),
             _ => None,
         }
     }
@@ -4627,9 +4748,11 @@ mod tests {
     fn test_intrinsics() -> RuntimeValue {
         RuntimeValue::Intrinsics {
             id: 0,
+            vat_id: crate::vats::VatId::ROOT,
             exit: Some(BreakerHandle {
                 id: BreakerId(0),
                 iota: 1,
+                vat_id: crate::vats::VatId::ROOT,
                 iota_name: Some(Wtf8String::from("exit")),
             }),
         }

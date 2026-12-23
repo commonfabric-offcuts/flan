@@ -20,7 +20,7 @@ use flan_ast::core_ast::{
 };
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::Value;
-use flan_parse::BindingKind;
+use flan_parse::{BindingKind, VatProgram};
 use flan_util::{Span, Wtf8String};
 
 use crate::heap::CellId;
@@ -48,6 +48,53 @@ pub(crate) struct ClassCodeId(pub(crate) u32);
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) struct ConstIdx(pub(crate) u32);
 
+/// Per-AST-node fixed `iota` ID overrides and ownless-function annotations
+/// (`IotaPlan` in JS), used when compiling a desugared vat program or system
+/// Flan module.
+#[derive(Default)]
+pub(crate) struct IotaPlan {
+    /// Fixed `iota` IDs for specific [`CoreFunction`] AST nodes (by node pointer).
+    pub(crate) func_iotas: HashMap<*const CoreFunction, i64>,
+    /// Fixed `(class_iota, metaclass_iota, optional_object_iota)` for specific
+    /// [`CoreClass`] AST nodes (by node pointer).
+    pub(crate) class_iotas: HashMap<*const CoreClass, (i64, i64, Option<i64>)>,
+    /// [`CoreFunction`] AST nodes that do not bind their own name (`(anonymous)`)
+    /// inside their own body (`OwnlessFunctions` in JS).
+    pub(crate) ownless_fns: HashSet<*const CoreFunction>,
+}
+
+impl IotaPlan {
+    /// Builds the `IotaPlan` for a program desugared for a vat
+    /// (`IotaPlan.forDesugaring`).
+    #[allow(dead_code)]
+    pub(crate) fn for_desugaring(vat_prog: &VatProgram) -> Self {
+        let mut plan = Self::default();
+        let init_ptr = vat_prog.init_fn() as *const CoreFunction;
+        plan.func_iotas.insert(init_ptr, system_iotas::INTERNAL_ID);
+        plan.ownless_fns.insert(init_ptr);
+
+        if let Some((body_fn, emit_fn, face_cls)) = vat_prog.top_level_parts() {
+            let body_ptr = body_fn as *const CoreFunction;
+            plan.func_iotas.insert(body_ptr, system_iotas::INTERNAL_ID);
+            plan.ownless_fns.insert(body_ptr);
+            plan.func_iotas.insert(
+                emit_fn as *const CoreFunction,
+                system_iotas::id_of("vat emit"),
+            );
+            plan.class_iotas.insert(
+                face_cls as *const CoreClass,
+                (
+                    system_iotas::id_of("vat face.class"),
+                    system_iotas::id_of("vat face.class.class"),
+                    Some(system_iotas::id_of("vat face")),
+                ),
+            );
+        }
+
+        plan
+    }
+}
+
 /// External environment snapshot supplied by [`Session`](crate::Session) when
 /// compiling a program, module, or REPL entry.
 pub(crate) struct CompileEnv<'a> {
@@ -67,6 +114,8 @@ pub(crate) struct CompileEnv<'a> {
     pub(crate) module_iota_source: Option<&'a str>,
     /// Exported top-level definition names of a system Flan module.
     pub(crate) module_exports: Option<&'a HashSet<Wtf8String>>,
+    /// Optional per-node `IotaPlan` (for vat desugarings).
+    pub(crate) iota_plan: Option<&'a IotaPlan>,
 }
 
 /// Persistent top-level REPL binding stored in [`Session`](crate::Session).
@@ -282,9 +331,11 @@ pub(crate) struct ClassCode {
     pub(crate) static_methods: Vec<(Wtf8String, FuncCodeId)>,
     pub(crate) static_final_method_names: HashSet<Wtf8String>,
     pub(crate) static_helpers: Vec<(Wtf8String, FuncCodeId, u32)>,
-    /// Optional fixed `(class_iota, metaclass_iota)` from a system module's
-    /// `IotaPlan`.
+    /// Optional fixed `(class_iota, metaclass_iota)` from a system module's or
+    /// vat desugaring's `IotaPlan`.
     pub(crate) iota_override: Option<(i64, i64)>,
+    /// Optional fixed instance `iota` ID (for a top-level vat's face object).
+    pub(crate) object_iota_override: Option<i64>,
 }
 
 impl ClassCode {
@@ -318,6 +369,7 @@ impl ClassCode {
             static_final_method_names: HashSet::new(),
             static_helpers: Vec::new(),
             iota_override: None,
+            object_iota_override: None,
         }
     }
 }
@@ -1238,8 +1290,10 @@ struct Compiler<'a> {
     current_ctor_span: Option<Span>,
     root_expr: ExprId,
     root_top_bindings: Vec<TopLevelBindingSpec>,
+    root_body_fn: Option<*const CoreFunction>,
     func_iota_overrides: Vec<(FuncCodeId, i64)>,
     class_iota_overrides: Vec<(ClassCodeId, (i64, i64))>,
+    class_object_iota_overrides: Vec<(ClassCodeId, i64)>,
 }
 
 impl<'a> Compiler<'a> {
@@ -1260,8 +1314,10 @@ impl<'a> Compiler<'a> {
             current_ctor_span: None,
             root_expr: ExprId(0),
             root_top_bindings: Vec::new(),
+            root_body_fn: None,
             func_iota_overrides: Vec::new(),
             class_iota_overrides: Vec::new(),
+            class_object_iota_overrides: Vec::new(),
         }
     }
 
@@ -1272,6 +1328,9 @@ impl<'a> Compiler<'a> {
         }
         for (cid, ids) in self.class_iota_overrides {
             self.classes[cid.0 as usize].iota_override = Some(ids);
+        }
+        for (cid, oid) in self.class_object_iota_overrides {
+            self.classes[cid.0 as usize].object_iota_override = Some(oid);
         }
         Rc::new(CodeUnit {
             source: self.source,
@@ -1945,6 +2004,9 @@ impl<'a> Compiler<'a> {
     }
 
     fn compile_root(&mut self, program: &'a CoreProgram) {
+        if let CoreExpr::Function(f) = program.body.as_ref() {
+            self.root_body_fn = Some(f.as_ref() as *const CoreFunction);
+        }
         let mut stack: Vec<CompileWork<'a>> = Vec::new();
         let root_id = self.reserve_expr();
         self.root_expr = root_id;
@@ -2263,6 +2325,18 @@ impl<'a> Compiler<'a> {
                     func_code_id,
                     kind,
                 } => {
+                    let fn_ptr = fn_def as *const CoreFunction;
+                    if let Some(plan) = self.env.iota_plan
+                        && let Some(&id) = plan.func_iotas.get(&fn_ptr)
+                    {
+                        self.func_iota_overrides.push((func_code_id, id));
+                    }
+                    let is_ownless = self.root_body_fn == Some(fn_ptr)
+                        || self
+                            .env
+                            .iota_plan
+                            .is_some_and(|p| p.ownless_fns.contains(&fn_ptr));
+
                     // Resolve argument and result guards in the enclosing boundary
                     // (or `ClassOuter` for class constructors/methods/helpers)
                     // BEFORE pushing the function's own parameter/self scope.
@@ -2322,7 +2396,7 @@ impl<'a> Compiler<'a> {
                     // Push the function's own boundary.
                     let (boundary_kind, self_name) = match &kind {
                         CompileFnKind::Normal { is_standalone } => {
-                            let sn = if *is_standalone {
+                            let sn = if *is_standalone && !is_ownless {
                                 Some(
                                     fn_def
                                         .name
@@ -2552,6 +2626,16 @@ impl<'a> Compiler<'a> {
                     class_code_id,
                     is_standalone,
                 } => {
+                    if let Some(plan) = self.env.iota_plan
+                        && let Some(&(cls_id, meta_id, obj_id)) =
+                            plan.class_iotas.get(&(class_def as *const CoreClass))
+                    {
+                        self.class_iota_overrides
+                            .push((class_code_id, (cls_id, meta_id)));
+                        if let Some(oid) = obj_id {
+                            self.class_object_iota_overrides.push((class_code_id, oid));
+                        }
+                    }
                     let super_id = self.reserve_expr();
                     stack.push(CompileWork::CompileClassBody {
                         class_def,
@@ -2720,6 +2804,7 @@ impl<'a> Compiler<'a> {
                             .collect(),
                         static_helpers: Vec::new(),
                         iota_override: None,
+                        object_iota_override: None,
                     };
 
                     stack.push(CompileWork::FinishClass {

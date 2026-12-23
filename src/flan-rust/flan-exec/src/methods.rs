@@ -1276,11 +1276,20 @@ pub(crate) fn eval_method_call(
         }
 
         // Intrinsics methods.
-        (RuntimeValue::Intrinsics { exit: Some(_), .. }, Some("iota")) => {
+        (
+            RuntimeValue::Intrinsics {
+                vat_id,
+                exit: Some(_),
+                ..
+            },
+            Some("iota"),
+        ) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let id = *next_iota_id;
             *next_iota_id += 1;
-            Ok(Some(RuntimeValue::Iota(IotaObject { id, name: None })))
+            Ok(Some(RuntimeValue::Iota(IotaObject::in_vat(
+                id, *vat_id, None,
+            ))))
         }
         (RuntimeValue::Intrinsics { .. }, Some("emptyArray")) => {
             check_arg_count(name, 1, Some(1), args.len())?;

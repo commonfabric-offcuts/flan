@@ -15,6 +15,8 @@ use flan_util::{Span, Wtf8String};
 
 use crate::compile::{ClassCodeId, CodeUnit, FuncCodeId};
 use crate::runtime_value::{ClassObject, RuntimeValue};
+use crate::system_iotas;
+use crate::vats::{IdentityKey, VatId, VatTable};
 
 /// Floor for allocations between automatic GC cycles.
 const GC_MIN_THRESHOLD: usize = 1024;
@@ -52,6 +54,8 @@ pub struct GuardHandle {
     /// Unique monotonic `iota` sequence number (or `system_iotas::INTERNAL_ID`
     /// for unreachable internal exact guards inside `oneOf`).
     pub iota: i64,
+    /// Vat that owns this guard.
+    pub vat_id: VatId,
     /// Display name returned by `.name` (a `Symbol`).
     pub name: Wtf8String,
     /// Optional `iota` name (`Some` for named, span-named, or inherited-name
@@ -84,6 +88,8 @@ pub(crate) enum GuardKind {
 
 /// Heap-allocated built-in `Guard` entry.
 pub(crate) struct GuardEntry {
+    pub(crate) iota: i64,
+    pub(crate) vat_id: VatId,
     pub(crate) kind: GuardKind,
 }
 
@@ -101,6 +107,8 @@ pub struct UserClassHandle {
     pub iota: i64,
     /// Unique monotonic `iota` sequence number for this class's metaclass.
     pub meta_iota: i64,
+    /// Vat that owns this user-defined class.
+    pub vat_id: VatId,
     /// Display name (`"Point"`, or `"(anonymous)"` for an anonymous class).
     pub name: Wtf8String,
     /// `iota` name (`Some("Point")` for a named class, `None` for anonymous).
@@ -133,6 +141,8 @@ pub struct UserObjectHandle {
     pub class: UserClassHandle,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
+    /// Vat that owns this user-defined object.
+    pub vat_id: VatId,
 }
 
 impl PartialEq for UserObjectHandle {
@@ -155,6 +165,8 @@ pub struct FuncHandle {
     pub(crate) id: FuncId,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
+    /// Vat that owns this function.
+    pub vat_id: VatId,
     /// Declared function name, or `None` for an anonymous function.
     pub name: Option<Wtf8String>,
 }
@@ -166,6 +178,8 @@ pub struct BreakerHandle {
     pub(crate) id: BreakerId,
     /// Unique monotonic `iota` sequence number.
     pub iota: i64,
+    /// Vat that owns this breaker.
+    pub vat_id: VatId,
     /// Optional `iota` name (`Some("exit")` for `intrinsics.exit`, `None` for
     /// block/loop/function breakers).
     pub iota_name: Option<Wtf8String>,
@@ -264,6 +278,8 @@ pub(crate) struct ObjectLevel {
 /// Heap-allocated user-defined object instance.
 pub(crate) struct UserObjectEntry {
     pub(crate) class_id: UserClassId,
+    pub(crate) iota: i64,
+    pub(crate) vat_id: VatId,
     pub(crate) ready: bool,
     pub(crate) levels: Vec<ObjectLevel>,
 }
@@ -281,6 +297,7 @@ pub(crate) struct FuncEntry {
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_idx: FuncCodeId,
     pub(crate) iota_id: i64,
+    pub(crate) vat_id: VatId,
     pub(crate) name: Option<Wtf8String>,
     pub(crate) captures: Vec<CaptureSlot>,
     /// Pre-evaluated argument guards aligned with `func_code.arg_guards`.
@@ -296,6 +313,9 @@ pub(crate) struct BreakerEntry {
     pub(crate) binding_name: Option<Wtf8String>,
     pub(crate) active: bool,
     pub(crate) is_exit: bool,
+    #[allow(dead_code)]
+    pub(crate) owner_vat: VatId,
+    pub(crate) iota_id: i64,
 }
 
 /// Per-entry undo log recording the first pre-entry value of every pre-existing
@@ -354,6 +374,16 @@ pub(crate) struct SessionHeap {
     gc_count: u64,
     #[cfg(test)]
     last_gc_trace_steps: usize,
+    #[cfg(test)]
+    gc_mode: TestGcMode,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TestGcMode {
+    Normal,
+    ForceEveryAlloc,
+    Disabled,
 }
 
 impl Default for SessionHeap {
@@ -396,7 +426,14 @@ impl SessionHeap {
             gc_count: 0,
             #[cfg(test)]
             last_gc_trace_steps: 0,
+            #[cfg(test)]
+            gc_mode: TestGcMode::Normal,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_gc_mode(&mut self, mode: TestGcMode) {
+        self.gc_mode = mode;
     }
 
     /// Advances the allocation epoch at the start of a new REPL entry.
@@ -427,6 +464,12 @@ impl SessionHeap {
     /// Returns `true` when enough allocations have occurred since the last GC
     /// to trigger a collection at the next safe point.
     pub(crate) fn should_gc(&self) -> bool {
+        #[cfg(test)]
+        match self.gc_mode {
+            TestGcMode::ForceEveryAlloc => return self.allocs_since_gc > 0,
+            TestGcMode::Disabled => return false,
+            TestGcMode::Normal => {}
+        }
         self.allocs_since_gc >= self.gc_threshold
     }
 
@@ -532,6 +575,7 @@ impl SessionHeap {
     /// Allocates a new function closure in the arena.
     pub(crate) fn alloc_func(&mut self, entry: FuncEntry) -> FuncHandle {
         let iota = entry.iota_id;
+        let vat_id = entry.vat_id;
         let name = entry.name.clone();
         self.live_funcs += 1;
         self.allocs_since_gc += 1;
@@ -545,7 +589,12 @@ impl SessionHeap {
             self.func_marks.push(0);
             FuncId(idx)
         };
-        FuncHandle { id, iota, name }
+        FuncHandle {
+            id,
+            iota,
+            vat_id,
+            name,
+        }
     }
 
     /// Reads a function closure immutably.
@@ -568,20 +617,22 @@ impl SessionHeap {
     pub(crate) fn alloc_breaker(
         &mut self,
         iota_id: i64,
+        vat_id: VatId,
         binding_name: Option<Wtf8String>,
     ) -> BreakerHandle {
-        self.alloc_breaker_inner(iota_id, binding_name, None, false)
+        self.alloc_breaker_inner(iota_id, vat_id, binding_name, None, false)
     }
 
     /// Allocates the vat's `intrinsics.exit` breaker entry in the arena.
-    pub(crate) fn alloc_exit_breaker(&mut self, iota_id: i64) -> BreakerHandle {
+    pub(crate) fn alloc_exit_breaker(&mut self, iota_id: i64, vat_id: VatId) -> BreakerHandle {
         let exit_name = Some(Wtf8String::from("exit"));
-        self.alloc_breaker_inner(iota_id, exit_name.clone(), exit_name, true)
+        self.alloc_breaker_inner(iota_id, vat_id, exit_name.clone(), exit_name, true)
     }
 
     fn alloc_breaker_inner(
         &mut self,
         iota_id: i64,
+        vat_id: VatId,
         binding_name: Option<Wtf8String>,
         iota_name: Option<Wtf8String>,
         is_exit: bool,
@@ -590,6 +641,8 @@ impl SessionHeap {
             binding_name,
             active: true,
             is_exit,
+            owner_vat: vat_id,
+            iota_id,
         };
         self.live_breakers += 1;
         self.allocs_since_gc += 1;
@@ -606,6 +659,7 @@ impl SessionHeap {
         BreakerHandle {
             id,
             iota: iota_id,
+            vat_id,
             iota_name,
         }
     }
@@ -672,10 +726,13 @@ impl SessionHeap {
         &mut self,
         class: UserClassHandle,
         iota: i64,
+        vat_id: VatId,
         levels: Vec<ObjectLevel>,
     ) -> UserObjectHandle {
         let entry = UserObjectEntry {
             class_id: class.id,
+            iota,
+            vat_id,
             ready: false,
             levels,
         };
@@ -692,7 +749,12 @@ impl SessionHeap {
             self.user_object_marks.push(0);
             UserObjectId(idx)
         };
-        UserObjectHandle { id, class, iota }
+        UserObjectHandle {
+            id,
+            class,
+            iota,
+            vat_id,
+        }
     }
 
     /// Reads a user-defined object entry immutably.
@@ -715,6 +777,7 @@ impl SessionHeap {
     pub(crate) fn alloc_guard(
         &mut self,
         iota: i64,
+        vat_id: VatId,
         name: Wtf8String,
         iota_name: Option<Wtf8String>,
         span: Option<Span>,
@@ -727,11 +790,12 @@ impl SessionHeap {
             let handle = GuardHandle {
                 id,
                 iota,
+                vat_id,
                 name,
                 iota_name,
                 span,
             };
-            self.guards[idx as usize] = Some(GuardEntry { kind });
+            self.guards[idx as usize] = Some(GuardEntry { iota, vat_id, kind });
             self.guard_marks[idx as usize] = 0;
             return handle;
         } else {
@@ -741,11 +805,12 @@ impl SessionHeap {
         let handle = GuardHandle {
             id,
             iota,
+            vat_id,
             name,
             iota_name,
             span,
         };
-        self.guards.push(Some(GuardEntry { kind }));
+        self.guards.push(Some(GuardEntry { iota, vat_id, kind }));
         self.guard_marks.push(0);
         handle
     }
@@ -759,11 +824,18 @@ impl SessionHeap {
     }
 
     /// Runs a full iterative mark-and-sweep cycle collection starting from the
-    /// roots visited by `seed_roots`.
+    /// roots visited by `seed_roots` plus all live vats' cached system module
+    /// roots and exit breakers, with linear-time O(V + E) ephemeron firing
+    /// across `vats`' weak crossing tables.
     ///
     /// Uses explicit heap worklists (`Vec`) with zero recursion so deep
-    /// runtime containers and cyclic closures never overflow a 1 MiB stack.
-    pub(crate) fn collect_garbage(&mut self, seed_roots: impl FnOnce(&mut GcMarker<'_>)) {
+    /// runtime containers, cyclic closures, and long ephemeron chains never
+    /// overflow a 1 MiB stack.
+    pub(crate) fn collect_garbage_with_vats(
+        &mut self,
+        vats: &mut VatTable,
+        seed_roots: impl FnOnce(&mut GcMarker<'_, '_>),
+    ) {
         self.mark_gen = self.mark_gen.wrapping_add(1);
         if self.mark_gen == 0 {
             self.cell_marks.fill(0);
@@ -776,77 +848,102 @@ impl SessionHeap {
         }
         let mark_gen = self.mark_gen;
 
-        let mut id_worklist: Vec<GcId> = Vec::new();
-        let mut seen_codes: HashSet<*const CodeUnit> = HashSet::new();
-        let mut seen_containers: HashSet<usize> = HashSet::new();
+        let mut live_keys: HashSet<IdentityKey> = HashSet::new();
         let mut trace_steps: usize = 0;
         {
-            let mut marker = GcMarker {
-                mark_gen,
-                cell_marks: &mut self.cell_marks,
-                func_marks: &mut self.func_marks,
-                breaker_marks: &mut self.breaker_marks,
-                user_class_marks: &mut self.user_class_marks,
-                user_object_marks: &mut self.user_object_marks,
-                guard_marks: &mut self.guard_marks,
-                id_worklist: &mut id_worklist,
-                seen_codes: &mut seen_codes,
-                seen_containers: &mut seen_containers,
-                trace_steps: &mut trace_steps,
-            };
-            seed_roots(&mut marker);
-        }
+            let vats_ref: &VatTable = &*vats;
+            let mut ephemerons = vats_ref.build_ephemeron_index();
+            let mut id_worklist: Vec<GcId> = Vec::new();
+            let mut seen_codes: HashSet<*const CodeUnit> = HashSet::new();
+            let mut seen_containers: HashSet<usize> = HashSet::new();
+            let mut ephemeron_stack: Vec<&RuntimeValue> = Vec::new();
 
-        // Iterative transitive mark phase.
-        let mut val_stack: Vec<&RuntimeValue> = Vec::new();
-        while let Some(item) = id_worklist.pop() {
-            match item {
-                GcId::Cell(cid) => {
-                    if let Some(cell) = &self.cells[cid.0 as usize] {
-                        if let Some(ref v) = cell.value {
-                            val_stack.push(v);
-                        }
-                        if let Some((ref gv, _)) = cell.guard {
-                            val_stack.push(gv);
+            {
+                let mut marker = GcMarker {
+                    mark_gen,
+                    cell_marks: &mut self.cell_marks,
+                    func_marks: &mut self.func_marks,
+                    breaker_marks: &mut self.breaker_marks,
+                    user_class_marks: &mut self.user_class_marks,
+                    user_object_marks: &mut self.user_object_marks,
+                    guard_marks: &mut self.guard_marks,
+                    id_worklist: &mut id_worklist,
+                    seen_codes: &mut seen_codes,
+                    seen_containers: &mut seen_containers,
+                    live_keys: &mut live_keys,
+                    ephemerons: &mut ephemerons,
+                    ephemeron_stack: &mut ephemeron_stack,
+                    trace_steps: &mut trace_steps,
+                };
+                for root in vats_ref.iter_module_roots() {
+                    marker.mark_value(root);
+                }
+                for exit_bid in vats_ref.iter_live_exit_breakers() {
+                    marker.mark_breaker(exit_bid);
+                }
+                seed_roots(&mut marker);
+            }
+
+            // Iterative transitive mark phase draining arena worklist, value
+            // stack, and fired ephemeron values until all three are empty.
+            let mut val_stack: Vec<&RuntimeValue> = Vec::new();
+            while !id_worklist.is_empty() || !val_stack.is_empty() || !ephemeron_stack.is_empty() {
+                while let Some(val) = ephemeron_stack.pop().or_else(|| val_stack.pop()) {
+                    trace_steps += 1;
+                    trace_runtime_value(
+                        val,
+                        mark_gen,
+                        &mut self.func_marks,
+                        &mut self.breaker_marks,
+                        &mut self.user_class_marks,
+                        &mut self.user_object_marks,
+                        &mut self.guard_marks,
+                        &mut id_worklist,
+                        &mut seen_containers,
+                        &mut live_keys,
+                        &mut ephemerons,
+                        &mut val_stack,
+                        &mut ephemeron_stack,
+                    );
+                }
+                let Some(item) = id_worklist.pop() else {
+                    continue;
+                };
+                match item {
+                    GcId::Cell(cid) => {
+                        if let Some(cell) = &self.cells[cid.0 as usize] {
+                            if let Some(ref v) = cell.value {
+                                val_stack.push(v);
+                            }
+                            if let Some((ref gv, _)) = cell.guard {
+                                val_stack.push(gv);
+                            }
                         }
                     }
-                }
-                GcId::Func(fid) => {
-                    if let Some(func) = &self.funcs[fid.0 as usize] {
-                        let code_ptr = Rc::as_ptr(&func.code);
-                        if seen_codes.insert(code_ptr) {
-                            for &idx in &func.code.gc_const_indices {
-                                val_stack.push(&func.code.const_pool[idx as usize]);
+                    GcId::Func(fid) => {
+                        if let Some(func) = &self.funcs[fid.0 as usize] {
+                            mark_identity_key(
+                                IdentityKey::Func(fid),
+                                &mut live_keys,
+                                &mut ephemerons,
+                                &mut ephemeron_stack,
+                            );
+                            if func.iota_id != system_iotas::INTERNAL_ID {
+                                mark_identity_key(
+                                    IdentityKey::Iota(func.vat_id, func.iota_id),
+                                    &mut live_keys,
+                                    &mut ephemerons,
+                                    &mut ephemeron_stack,
+                                );
                             }
-                        }
-                        for cap in &func.captures {
-                            match cap {
-                                CaptureSlot::Value(Some(v)) => val_stack.push(v),
-                                CaptureSlot::Value(None) => {}
-                                CaptureSlot::Cell(cid) => {
-                                    mark_cell_id(
-                                        *cid,
-                                        mark_gen,
-                                        &mut self.cell_marks,
-                                        &mut id_worklist,
-                                    );
+                            let code_ptr = Rc::as_ptr(&func.code);
+                            if seen_codes.insert(code_ptr) {
+                                for &idx in &func.code.gc_const_indices {
+                                    val_stack.push(&func.code.const_pool[idx as usize]);
                                 }
                             }
-                        }
-                        for (gv, _) in func.arg_guards.iter().flatten() {
-                            val_stack.push(gv);
-                        }
-                        if let Some((ref gv, _, _)) = func.result_guard {
-                            val_stack.push(gv);
-                        }
-                        if let Some(ref dg) = func.deferred_guards {
-                            for slot in dg
-                                .arg_sources
-                                .iter()
-                                .flatten()
-                                .chain(dg.result_source.iter().flatten())
-                            {
-                                match slot {
+                            for cap in &func.captures {
+                                match cap {
                                     CaptureSlot::Value(Some(v)) => val_stack.push(v),
                                     CaptureSlot::Value(None) => {}
                                     CaptureSlot::Cell(cid) => {
@@ -859,22 +956,226 @@ impl SessionHeap {
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-                GcId::UserClass(cid) => {
-                    if let Some(cls) = &self.user_classes[cid.0 as usize] {
-                        let code_ptr = Rc::as_ptr(&cls.code);
-                        if seen_codes.insert(code_ptr) {
-                            for &idx in &cls.code.gc_const_indices {
-                                val_stack.push(&cls.code.const_pool[idx as usize]);
+                            for (gv, _) in func.arg_guards.iter().flatten() {
+                                val_stack.push(gv);
+                            }
+                            if let Some((ref gv, _, _)) = func.result_guard {
+                                val_stack.push(gv);
+                            }
+                            if let Some(ref dg) = func.deferred_guards {
+                                for slot in dg
+                                    .arg_sources
+                                    .iter()
+                                    .flatten()
+                                    .chain(dg.result_source.iter().flatten())
+                                {
+                                    match slot {
+                                        CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                        CaptureSlot::Value(None) => {}
+                                        CaptureSlot::Cell(cid) => {
+                                            mark_cell_id(
+                                                *cid,
+                                                mark_gen,
+                                                &mut self.cell_marks,
+                                                &mut id_worklist,
+                                            );
+                                        }
+                                    }
+                                }
                             }
                         }
-                        for cap in &cls.captures {
-                            match cap {
-                                CaptureSlot::Value(Some(v)) => val_stack.push(v),
-                                CaptureSlot::Value(None) => {}
-                                CaptureSlot::Cell(cell_id) => {
+                    }
+                    GcId::Breaker(bid) => {
+                        if let Some(entry) = &self.breakers[bid.0 as usize] {
+                            mark_identity_key(
+                                IdentityKey::Breaker(bid),
+                                &mut live_keys,
+                                &mut ephemerons,
+                                &mut ephemeron_stack,
+                            );
+                            if entry.iota_id != system_iotas::INTERNAL_ID {
+                                mark_identity_key(
+                                    IdentityKey::Iota(entry.owner_vat, entry.iota_id),
+                                    &mut live_keys,
+                                    &mut ephemerons,
+                                    &mut ephemeron_stack,
+                                );
+                            }
+                        }
+                    }
+                    GcId::UserClass(cid) => {
+                        if let Some(cls) = &self.user_classes[cid.0 as usize] {
+                            mark_identity_key(
+                                IdentityKey::UserClass(cid),
+                                &mut live_keys,
+                                &mut ephemerons,
+                                &mut ephemeron_stack,
+                            );
+                            mark_identity_key(
+                                IdentityKey::UserMetaclass(cid),
+                                &mut live_keys,
+                                &mut ephemerons,
+                                &mut ephemeron_stack,
+                            );
+                            if cls.handle.iota != system_iotas::INTERNAL_ID {
+                                mark_identity_key(
+                                    IdentityKey::Iota(cls.handle.vat_id, cls.handle.iota),
+                                    &mut live_keys,
+                                    &mut ephemerons,
+                                    &mut ephemeron_stack,
+                                );
+                            }
+                            if cls.handle.meta_iota != system_iotas::INTERNAL_ID {
+                                mark_identity_key(
+                                    IdentityKey::Iota(cls.handle.vat_id, cls.handle.meta_iota),
+                                    &mut live_keys,
+                                    &mut ephemerons,
+                                    &mut ephemeron_stack,
+                                );
+                            }
+                            let code_ptr = Rc::as_ptr(&cls.code);
+                            if seen_codes.insert(code_ptr) {
+                                for &idx in &cls.code.gc_const_indices {
+                                    val_stack.push(&cls.code.const_pool[idx as usize]);
+                                }
+                            }
+                            for cap in &cls.captures {
+                                match cap {
+                                    CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                    CaptureSlot::Value(None) => {}
+                                    CaptureSlot::Cell(cell_id) => {
+                                        mark_cell_id(
+                                            *cell_id,
+                                            mark_gen,
+                                            &mut self.cell_marks,
+                                            &mut id_worklist,
+                                        );
+                                    }
+                                }
+                            }
+                            for rg in std::iter::once(&cls.guards.ctor)
+                                .chain(cls.guards.methods.iter())
+                                .chain(cls.guards.helpers.iter())
+                                .chain(cls.guards.static_methods.iter())
+                                .chain(cls.guards.static_helpers.iter())
+                            {
+                                for (gv, _) in rg.arg_guards.iter().flatten() {
+                                    val_stack.push(gv);
+                                }
+                                if let Some((ref gv, _, _)) = rg.result_guard {
+                                    val_stack.push(gv);
+                                }
+                            }
+                            for &(def_id, _) in cls
+                                .method_table
+                                .values()
+                                .chain(cls.static_method_table.values())
+                            {
+                                mark_user_class_id(
+                                    def_id,
+                                    mark_gen,
+                                    &mut self.user_class_marks,
+                                    &mut id_worklist,
+                                );
+                            }
+                            for slvl in &cls.static_levels {
+                                mark_user_class_id(
+                                    slvl.class_id,
+                                    mark_gen,
+                                    &mut self.user_class_marks,
+                                    &mut id_worklist,
+                                );
+                                for slot in &slvl.slots {
+                                    match slot {
+                                        CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                        CaptureSlot::Value(None) => {}
+                                        CaptureSlot::Cell(cell_id) => {
+                                            mark_cell_id(
+                                                *cell_id,
+                                                mark_gen,
+                                                &mut self.cell_marks,
+                                                &mut id_worklist,
+                                            );
+                                        }
+                                    }
+                                }
+                                for (_, cell_id) in &slvl.var_cells {
+                                    mark_cell_id(
+                                        *cell_id,
+                                        mark_gen,
+                                        &mut self.cell_marks,
+                                        &mut id_worklist,
+                                    );
+                                }
+                                for rg in &slvl.static_method_guards {
+                                    for (gv, _) in rg.arg_guards.iter().flatten() {
+                                        val_stack.push(gv);
+                                    }
+                                    if let Some((ref gv, _, _)) = rg.result_guard {
+                                        val_stack.push(gv);
+                                    }
+                                }
+                                for &fid in &slvl.static_helper_ids {
+                                    mark_func_id(
+                                        fid,
+                                        mark_gen,
+                                        &mut self.func_marks,
+                                        &mut id_worklist,
+                                    );
+                                }
+                            }
+                            mark_class_chain(
+                                &cls.handle.superclass,
+                                mark_gen,
+                                &mut self.user_class_marks,
+                                &mut id_worklist,
+                            );
+                        }
+                    }
+                    GcId::UserObject(oid) => {
+                        if let Some(obj) = &self.user_objects[oid.0 as usize] {
+                            mark_identity_key(
+                                IdentityKey::UserObject(oid),
+                                &mut live_keys,
+                                &mut ephemerons,
+                                &mut ephemeron_stack,
+                            );
+                            if obj.iota != system_iotas::INTERNAL_ID {
+                                mark_identity_key(
+                                    IdentityKey::Iota(obj.vat_id, obj.iota),
+                                    &mut live_keys,
+                                    &mut ephemerons,
+                                    &mut ephemeron_stack,
+                                );
+                            }
+                            mark_user_class_id(
+                                obj.class_id,
+                                mark_gen,
+                                &mut self.user_class_marks,
+                                &mut id_worklist,
+                            );
+                            for lvl in &obj.levels {
+                                mark_user_class_id(
+                                    lvl.class_id,
+                                    mark_gen,
+                                    &mut self.user_class_marks,
+                                    &mut id_worklist,
+                                );
+                                for slot in &lvl.slots {
+                                    match slot {
+                                        CaptureSlot::Value(Some(v)) => val_stack.push(v),
+                                        CaptureSlot::Value(None) => {}
+                                        CaptureSlot::Cell(cell_id) => {
+                                            mark_cell_id(
+                                                *cell_id,
+                                                mark_gen,
+                                                &mut self.cell_marks,
+                                                &mut id_worklist,
+                                            );
+                                        }
+                                    }
+                                }
+                                for (_, cell_id) in &lvl.var_cells {
                                     mark_cell_id(
                                         *cell_id,
                                         mark_gen,
@@ -884,150 +1185,36 @@ impl SessionHeap {
                                 }
                             }
                         }
-                        for rg in std::iter::once(&cls.guards.ctor)
-                            .chain(cls.guards.methods.iter())
-                            .chain(cls.guards.helpers.iter())
-                            .chain(cls.guards.static_methods.iter())
-                            .chain(cls.guards.static_helpers.iter())
-                        {
-                            for (gv, _) in rg.arg_guards.iter().flatten() {
-                                val_stack.push(gv);
-                            }
-                            if let Some((ref gv, _, _)) = rg.result_guard {
-                                val_stack.push(gv);
-                            }
-                        }
-                        for &(def_id, _) in cls
-                            .method_table
-                            .values()
-                            .chain(cls.static_method_table.values())
-                        {
-                            mark_user_class_id(
-                                def_id,
-                                mark_gen,
-                                &mut self.user_class_marks,
-                                &mut id_worklist,
+                    }
+                    GcId::Guard(gid) => {
+                        if let Some(entry) = &self.guards[gid.0 as usize] {
+                            mark_identity_key(
+                                IdentityKey::Guard(gid),
+                                &mut live_keys,
+                                &mut ephemerons,
+                                &mut ephemeron_stack,
                             );
-                        }
-                        for slvl in &cls.static_levels {
-                            mark_user_class_id(
-                                slvl.class_id,
-                                mark_gen,
-                                &mut self.user_class_marks,
-                                &mut id_worklist,
-                            );
-                            for slot in &slvl.slots {
-                                match slot {
-                                    CaptureSlot::Value(Some(v)) => val_stack.push(v),
-                                    CaptureSlot::Value(None) => {}
-                                    CaptureSlot::Cell(cell_id) => {
-                                        mark_cell_id(
-                                            *cell_id,
-                                            mark_gen,
-                                            &mut self.cell_marks,
-                                            &mut id_worklist,
-                                        );
+                            if entry.iota != system_iotas::INTERNAL_ID {
+                                mark_identity_key(
+                                    IdentityKey::Iota(entry.vat_id, entry.iota),
+                                    &mut live_keys,
+                                    &mut ephemerons,
+                                    &mut ephemeron_stack,
+                                );
+                            }
+                            match &entry.kind {
+                                GuardKind::Exact(v)
+                                | GuardKind::ArrayOf(v)
+                                | GuardKind::From(v) => val_stack.push(v),
+                                GuardKind::Union(members) => {
+                                    for m in members {
+                                        val_stack.push(m);
                                     }
                                 }
                             }
-                            for (_, cell_id) in &slvl.var_cells {
-                                mark_cell_id(
-                                    *cell_id,
-                                    mark_gen,
-                                    &mut self.cell_marks,
-                                    &mut id_worklist,
-                                );
-                            }
-                            for rg in &slvl.static_method_guards {
-                                for (gv, _) in rg.arg_guards.iter().flatten() {
-                                    val_stack.push(gv);
-                                }
-                                if let Some((ref gv, _, _)) = rg.result_guard {
-                                    val_stack.push(gv);
-                                }
-                            }
-                            for &fid in &slvl.static_helper_ids {
-                                mark_func_id(fid, mark_gen, &mut self.func_marks, &mut id_worklist);
-                            }
-                        }
-                        mark_class_chain(
-                            &cls.handle.superclass,
-                            mark_gen,
-                            &mut self.user_class_marks,
-                            &mut id_worklist,
-                        );
-                    }
-                }
-                GcId::UserObject(oid) => {
-                    if let Some(obj) = &self.user_objects[oid.0 as usize] {
-                        mark_user_class_id(
-                            obj.class_id,
-                            mark_gen,
-                            &mut self.user_class_marks,
-                            &mut id_worklist,
-                        );
-                        for lvl in &obj.levels {
-                            mark_user_class_id(
-                                lvl.class_id,
-                                mark_gen,
-                                &mut self.user_class_marks,
-                                &mut id_worklist,
-                            );
-                            for slot in &lvl.slots {
-                                match slot {
-                                    CaptureSlot::Value(Some(v)) => val_stack.push(v),
-                                    CaptureSlot::Value(None) => {}
-                                    CaptureSlot::Cell(cell_id) => {
-                                        mark_cell_id(
-                                            *cell_id,
-                                            mark_gen,
-                                            &mut self.cell_marks,
-                                            &mut id_worklist,
-                                        );
-                                    }
-                                }
-                            }
-                            for (_, cell_id) in &lvl.var_cells {
-                                mark_cell_id(
-                                    *cell_id,
-                                    mark_gen,
-                                    &mut self.cell_marks,
-                                    &mut id_worklist,
-                                );
-                            }
                         }
                     }
                 }
-                GcId::Guard(gid) => {
-                    if let Some(entry) = &self.guards[gid.0 as usize] {
-                        match &entry.kind {
-                            GuardKind::Exact(v) | GuardKind::ArrayOf(v) | GuardKind::From(v) => {
-                                val_stack.push(v)
-                            }
-                            GuardKind::Union(members) => {
-                                for m in members {
-                                    val_stack.push(m);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            while let Some(val) = val_stack.pop() {
-                trace_steps += 1;
-                trace_runtime_value(
-                    val,
-                    mark_gen,
-                    &mut self.func_marks,
-                    &mut self.breaker_marks,
-                    &mut self.user_class_marks,
-                    &mut self.user_object_marks,
-                    &mut self.guard_marks,
-                    &mut id_worklist,
-                    &mut seen_containers,
-                    &mut val_stack,
-                );
             }
         }
 
@@ -1082,6 +1269,10 @@ impl SessionHeap {
             }
         }
 
+        // Sweep unmarked weak crossing entries (releasing `key_holder` handles
+        // only after marking has completed).
+        vats.sweep(&live_keys);
+
         self.allocs_since_gc = 0;
         self.gc_count = self.gc_count.wrapping_add(1);
         let total_live = self.live_cells
@@ -1098,13 +1289,15 @@ impl SessionHeap {
 enum GcId {
     Cell(CellId),
     Func(FuncId),
+    Breaker(BreakerId),
     UserClass(UserClassId),
     UserObject(UserObjectId),
     Guard(GuardId),
 }
 
-/// Root-marking handle passed to callers during [`SessionHeap::collect_garbage`].
-pub(crate) struct GcMarker<'a> {
+/// Root-marking handle passed to callers during
+/// [`SessionHeap::collect_garbage_with_vats`].
+pub(crate) struct GcMarker<'a, 'v> {
     mark_gen: u32,
     cell_marks: &'a mut [u32],
     func_marks: &'a mut [u32],
@@ -1115,10 +1308,13 @@ pub(crate) struct GcMarker<'a> {
     id_worklist: &'a mut Vec<GcId>,
     seen_codes: &'a mut HashSet<*const CodeUnit>,
     seen_containers: &'a mut HashSet<usize>,
+    live_keys: &'a mut HashSet<IdentityKey>,
+    ephemerons: &'a mut HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
+    ephemeron_stack: &'a mut Vec<&'v RuntimeValue>,
     trace_steps: &'a mut usize,
 }
 
-impl GcMarker<'_> {
+impl GcMarker<'_, '_> {
     pub(crate) fn mark_cell(&mut self, id: CellId) {
         mark_cell_id(id, self.mark_gen, self.cell_marks, self.id_worklist);
     }
@@ -1128,7 +1324,7 @@ impl GcMarker<'_> {
     }
 
     pub(crate) fn mark_breaker(&mut self, id: BreakerId) {
-        mark_breaker_id(id, self.mark_gen, self.breaker_marks);
+        mark_breaker_id(id, self.mark_gen, self.breaker_marks, self.id_worklist);
     }
 
     pub(crate) fn mark_user_class(&mut self, id: UserClassId) {
@@ -1157,7 +1353,10 @@ impl GcMarker<'_> {
                 self.guard_marks,
                 self.id_worklist,
                 self.seen_containers,
+                self.live_keys,
+                self.ephemerons,
                 &mut stack,
+                self.ephemeron_stack,
             );
         }
     }
@@ -1186,6 +1385,20 @@ impl GcMarker<'_> {
 }
 
 #[inline]
+fn mark_identity_key<'v>(
+    key: IdentityKey,
+    live_keys: &mut HashSet<IdentityKey>,
+    ephemerons: &mut HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
+    ephemeron_stack: &mut Vec<&'v RuntimeValue>,
+) {
+    if live_keys.insert(key)
+        && let Some(vals) = ephemerons.remove(&key)
+    {
+        ephemeron_stack.extend(vals);
+    }
+}
+
+#[inline]
 fn mark_cell_id(id: CellId, mark_gen: u32, marks: &mut [u32], worklist: &mut Vec<GcId>) {
     let idx = id.0 as usize;
     if idx < marks.len() && marks[idx] != mark_gen {
@@ -1204,10 +1417,11 @@ fn mark_func_id(id: FuncId, mark_gen: u32, marks: &mut [u32], worklist: &mut Vec
 }
 
 #[inline]
-fn mark_breaker_id(id: BreakerId, mark_gen: u32, marks: &mut [u32]) {
+fn mark_breaker_id(id: BreakerId, mark_gen: u32, marks: &mut [u32], worklist: &mut Vec<GcId>) {
     let idx = id.0 as usize;
-    if idx < marks.len() {
+    if idx < marks.len() && marks[idx] != mark_gen {
         marks[idx] = mark_gen;
+        worklist.push(GcId::Breaker(id));
     }
 }
 
@@ -1257,7 +1471,7 @@ fn mark_class_chain(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn trace_runtime_value<'a>(
+fn trace_runtime_value<'a, 'v>(
     val: &'a RuntimeValue,
     mark_gen: u32,
     func_marks: &mut [u32],
@@ -1267,14 +1481,23 @@ fn trace_runtime_value<'a>(
     guard_marks: &mut [u32],
     worklist: &mut Vec<GcId>,
     seen_containers: &mut HashSet<usize>,
+    live_keys: &mut HashSet<IdentityKey>,
+    ephemerons: &mut HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
     val_stack: &mut Vec<&'a RuntimeValue>,
+    ephemeron_stack: &mut Vec<&'v RuntimeValue>,
 ) {
+    if let Some(key) = IdentityKey::of_value(val) {
+        mark_identity_key(key, live_keys, ephemerons, ephemeron_stack);
+    }
+    if let Some(iota_key) = IdentityKey::iota_key_of(val) {
+        mark_identity_key(iota_key, live_keys, ephemerons, ephemeron_stack);
+    }
     match val {
         RuntimeValue::Function(fh) => {
             mark_func_id(fh.id, mark_gen, func_marks, worklist);
         }
         RuntimeValue::Breaker(bh) => {
-            mark_breaker_id(bh.id, mark_gen, breaker_marks);
+            mark_breaker_id(bh.id, mark_gen, breaker_marks, worklist);
         }
         RuntimeValue::Guard(gh) => {
             mark_guard_id(gh.id, mark_gen, guard_marks, worklist);
@@ -1290,8 +1513,23 @@ fn trace_runtime_value<'a>(
         RuntimeValue::Error(err) => {
             let mut cur: Option<&Arc<crate::runtime_value::ErrorObject>> = Some(err);
             while let Some(arc) = cur {
-                if !seen_containers.insert(Arc::as_ptr(arc) as usize) {
+                let addr = Arc::as_ptr(arc) as usize;
+                if !seen_containers.insert(addr) {
                     break;
+                }
+                mark_identity_key(
+                    IdentityKey::Error(addr),
+                    live_keys,
+                    ephemerons,
+                    ephemeron_stack,
+                );
+                if arc.iota != system_iotas::INTERNAL_ID {
+                    mark_identity_key(
+                        IdentityKey::Iota(arc.vat_id, arc.iota),
+                        live_keys,
+                        ephemerons,
+                        ephemeron_stack,
+                    );
                 }
                 if arc.problem.needs_gc_trace() {
                     val_stack.push(&arc.problem);
@@ -1299,10 +1537,28 @@ fn trace_runtime_value<'a>(
                 cur = arc.cause.as_ref();
             }
         }
+        RuntimeValue::Debugger(d) => {
+            // `debugger.format` is always reachable from `debugger`.
+            let fid = d.format().id();
+            mark_identity_key(
+                IdentityKey::Capability(d.vat_id(), fid),
+                live_keys,
+                ephemerons,
+                ephemeron_stack,
+            );
+            if fid != system_iotas::INTERNAL_ID {
+                mark_identity_key(
+                    IdentityKey::Iota(d.vat_id(), fid),
+                    live_keys,
+                    ephemerons,
+                    ephemeron_stack,
+                );
+            }
+        }
         RuntimeValue::Intrinsics {
             exit: Some(exit), ..
         } => {
-            mark_breaker_id(exit.id, mark_gen, breaker_marks);
+            mark_breaker_id(exit.id, mark_gen, breaker_marks, worklist);
         }
         RuntimeValue::Intrinsics { exit: None, .. } => {}
         RuntimeValue::RuntimeArray(arr) => {
@@ -1337,7 +1593,6 @@ fn trace_runtime_value<'a>(
         | RuntimeValue::RewindableInputStream(_)
         | RuntimeValue::StreamMark(_)
         | RuntimeValue::FileSystem(_)
-        | RuntimeValue::Debugger(_)
         | RuntimeValue::DebuggerFormat(_)
         | RuntimeValue::Terminal(_)
         | RuntimeValue::FormatReader(_)

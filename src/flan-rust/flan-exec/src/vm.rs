@@ -46,6 +46,7 @@ use crate::templates::{
     MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements,
     parse_hole, push_checked_utf16, render_value_by_directive, sep_before, utf16_len,
 };
+use crate::vats::{VatId, VatTable};
 
 /// Maximum nested function call depth (`Problem::EngineFailure { kind: "stackOverflow" }`).
 pub(crate) const MAX_CALL_DEPTH: usize = 512;
@@ -84,7 +85,7 @@ impl ClassEnv {
         }
     }
 
-    fn trace_gc(self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Instance {
                 definer_cls_id,
@@ -123,7 +124,7 @@ struct StaticInitBatch {
 }
 
 impl StaticInitBatch {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         for (recv_id, ctors) in &self.classes {
             marker.mark_user_class(*recv_id);
             for &(def_id, _, _) in ctors {
@@ -210,7 +211,7 @@ enum UnwindReason {
 }
 
 impl UnwindReason {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Return(v) | Self::LocalBreak { val: v, .. } => marker.mark_opt_value(v),
             Self::Breaker { id, val } => {
@@ -235,7 +236,7 @@ enum FinallyPending {
 }
 
 impl FinallyPending {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Normal(v) => marker.mark_opt_value(v),
             Self::Unwind(reason) => reason.trace_gc(marker),
@@ -280,7 +281,7 @@ enum ApplyReceiver {
 }
 
 impl ApplyReceiver {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Value(v) => marker.mark_value(v),
             Self::Super {
@@ -310,7 +311,7 @@ enum PendingAssignGuard {
 }
 
 impl PendingAssignGuard {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::UseCellGuard | Self::SkipCellGuard => {}
             Self::CheckedConst { guard, .. } | Self::InitCell { guard, .. } => {
@@ -336,7 +337,7 @@ struct ArgGuardState {
 }
 
 impl ArgGuardState {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         marker.mark_code_unit(&self.code);
         if let Some(fid) = self.func_id {
             marker.mark_func(fid);
@@ -393,7 +394,7 @@ enum GuardAfter {
 }
 
 impl GuardAfter {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::ConstStore { val, .. } | Self::FnReturnDone { val } => {
                 marker.mark_opt_value(val);
@@ -439,7 +440,7 @@ struct DefRunState {
 }
 
 impl DefRunState {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         for &cid in &self.cells {
             marker.mark_cell(cid);
         }
@@ -475,7 +476,7 @@ impl CallArgsAcc {
         }
     }
 
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         for v in &self.pos_vals {
             marker.mark_value(v);
         }
@@ -559,7 +560,7 @@ enum GuardEvalCont {
 }
 
 impl GuardEvalCont {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::AssertAccepts { guard, .. } => marker.mark_guard(guard.id),
             Self::FromResult { .. } | Self::UserAcceptsResult { .. } => {}
@@ -865,7 +866,7 @@ impl RecordChainAcc {
         }
     }
 
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Borrowed(v) => marker.mark_value(v),
             Self::Owned(map) => {
@@ -888,7 +889,7 @@ struct RecordChainState {
 }
 
 impl RecordChainState {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         self.acc.trace_gc(marker);
         for v in &self.cur_args {
             marker.mark_value(v);
@@ -915,7 +916,7 @@ struct InterpolateState {
 }
 
 impl Cont {
-    fn trace_gc(&self, marker: &mut GcMarker<'_>) {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Const { guard, .. } | Self::Let { guard, .. } => {
                 if let Some((gv, _)) = guard {
@@ -1053,8 +1054,8 @@ impl Cont {
 /// Iterative continuation-stack VM executing one compiled [`CodeUnit`].
 pub(crate) struct Vm<'a> {
     heap: &'a mut SessionHeap,
-    next_iota_id: &'a mut i64,
-    exit_breaker_id: BreakerId,
+    vats: &'a mut VatTable,
+    current_vat: VatId,
     top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
     last_value: &'a Option<RuntimeValue>,
     extra_gc_roots: &'a [RuntimeValue],
@@ -1073,8 +1074,8 @@ impl<'a> Vm<'a> {
     pub(crate) fn run_root(
         code: Rc<CodeUnit>,
         heap: &'a mut SessionHeap,
-        next_iota_id: &'a mut i64,
-        exit_breaker_id: BreakerId,
+        vats: &'a mut VatTable,
+        current_vat: VatId,
         top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
         last_value: &'a Option<RuntimeValue>,
         extra_gc_roots: &'a [RuntimeValue],
@@ -1086,8 +1087,8 @@ impl<'a> Vm<'a> {
 
         let mut vm = Self {
             heap,
-            next_iota_id,
-            exit_breaker_id,
+            vats,
+            current_vat,
             top_level,
             last_value,
             extra_gc_roots,
@@ -1236,9 +1237,10 @@ impl<'a> Vm<'a> {
         if self.is_internal_frame() {
             system_iotas::INTERNAL_ID
         } else {
-            let id = *self.next_iota_id;
-            *self.next_iota_id += 1;
-            id
+            self.vats
+                .get_mut(self.current_vat)
+                .expect("active vat present")
+                .alloc_iota_id()
         }
     }
 
@@ -1250,6 +1252,10 @@ impl<'a> Vm<'a> {
         if self.is_internal_frame() || err.iota != system_iotas::INTERNAL_ID {
             return err;
         }
+        let vat = self
+            .vats
+            .get_mut(self.current_vat)
+            .expect("active vat present");
         let mut chain: Vec<(i64, Arc<ErrorObject>)> = Vec::new();
         let mut cur: Option<Arc<ErrorObject>> = Some(err);
         while let Some(e) = cur {
@@ -1257,8 +1263,7 @@ impl<'a> Vm<'a> {
                 cur = Some(e);
                 break;
             }
-            let new_iota = *self.next_iota_id;
-            *self.next_iota_id += 1;
+            let new_iota = vat.alloc_iota_id();
             let next = e.cause.clone();
             chain.push((new_iota, e));
             cur = next;
@@ -1277,13 +1282,11 @@ impl<'a> Vm<'a> {
         let top_level = self.top_level;
         let last_value = self.last_value;
         let extra_gc_roots = self.extra_gc_roots;
-        let exit_breaker_id = self.exit_breaker_id;
         let call_stack = &self.call_stack;
         let cont_stack = &self.cont_stack;
         let checkpoint = self.checkpoint.as_deref();
 
-        self.heap.collect_garbage(|marker| {
-            marker.mark_breaker(exit_breaker_id);
+        self.heap.collect_garbage_with_vats(self.vats, |marker| {
             for entry in top_level.values() {
                 match &entry.slot {
                     TopLevelSlot::Val(v) => marker.mark_opt_value(v),
@@ -1985,9 +1988,11 @@ impl<'a> Vm<'a> {
         let fc = &st.code.funcs[st.func_code_id.0 as usize];
         let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
             let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
-            let bh = self
-                .heap
-                .alloc_breaker(id, Some(Wtf8String::from("break return")));
+            let bh = self.heap.alloc_breaker(
+                id,
+                self.current_vat,
+                Some(Wtf8String::from("break return")),
+            );
             let bid = bh.id;
             st.locals[rb_slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(bh)));
             Some(bid)
@@ -2124,7 +2129,13 @@ impl<'a> Vm<'a> {
         stack: ErrorStack,
     ) -> Arc<ErrorObject> {
         let iota = self.alloc_iota_id();
-        Arc::new(ErrorObject::new(iota, problem, cause, stack))
+        Arc::new(ErrorObject::in_vat(
+            iota,
+            self.current_vat,
+            problem,
+            cause,
+            stack,
+        ))
     }
 
     fn has_try_handler(&self) -> bool {
@@ -2331,7 +2342,9 @@ impl<'a> Vm<'a> {
                 }
                 let breaker_id = if let Some((slot, ref name)) = *breaker {
                     let iota_id = self.breaker_iota_id(*is_breaker_reachable);
-                    let bh = self.heap.alloc_breaker(iota_id, Some(name.clone()));
+                    let bh = self
+                        .heap
+                        .alloc_breaker(iota_id, self.current_vat, Some(name.clone()));
                     let bid = bh.id;
                     self.frame_mut().locals[slot as usize] =
                         LocalSlot::Val(Some(RuntimeValue::Breaker(bh)));
@@ -2706,6 +2719,7 @@ impl<'a> Vm<'a> {
             code: Rc::clone(&code),
             func_idx: func_code_id,
             iota_id,
+            vat_id: self.current_vat,
             name: fc.name.clone(),
             captures,
             arg_guards,
@@ -2740,6 +2754,7 @@ impl<'a> Vm<'a> {
                 code: Rc::clone(&code),
                 func_idx: func_code_id,
                 iota_id,
+                vat_id: self.current_vat,
                 name: fc.name.clone(),
                 captures: Vec::new(),
                 arg_guards: Vec::new(),
@@ -4660,19 +4675,19 @@ impl<'a> Vm<'a> {
                     | BuiltinFn::GuardsUnion
             ) {
                 let is_internal = self.is_internal_frame();
-                let next_iota_id = &mut self.next_iota_id;
+                let current_vat = self.current_vat;
+                let vat = self.vats.get_mut(current_vat).expect("active vat present");
                 crate::guards::call_guard_constructor(
                     bf,
                     &pos_args,
                     &keywords,
                     self.heap,
+                    current_vat,
                     &mut || {
                         if is_internal {
                             system_iotas::INTERNAL_ID
                         } else {
-                            let id = **next_iota_id;
-                            **next_iota_id += 1;
-                            id
+                            vat.alloc_iota_id()
                         }
                     },
                 )
@@ -5009,12 +5024,17 @@ impl<'a> Vm<'a> {
             }
 
             let is_intrinsics = matches!(recv, RuntimeValue::Intrinsics { .. });
+            let next_iota_id = &mut self
+                .vats
+                .get_mut(self.current_vat)
+                .expect("active vat present")
+                .next_iota_id;
             let out = eval_method_call(
                 &recv,
                 &name,
                 &pos_args,
                 &keywords,
-                self.next_iota_id,
+                next_iota_id,
                 self.heap,
                 self.interrupt,
             )
@@ -5690,9 +5710,11 @@ impl<'a> Vm<'a> {
         //     `#ident("break return")` as a value or captures it in a closure.
         let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
             let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
-            let bh = self
-                .heap
-                .alloc_breaker(id, Some(Wtf8String::from("break return")));
+            let bh = self.heap.alloc_breaker(
+                id,
+                self.current_vat,
+                Some(Wtf8String::from("break return")),
+            );
             let bid = bh.id;
             locals[rb_slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(bh)));
             Some(bid)
@@ -6106,6 +6128,7 @@ impl<'a> Vm<'a> {
             id: UserClassId(0),
             iota: class_iota,
             meta_iota,
+            vat_id: self.current_vat,
             name,
             iota_name,
             meta_name,
@@ -6214,6 +6237,7 @@ impl<'a> Vm<'a> {
                         code: Rc::clone(&code),
                         func_idx: func_code_id,
                         iota_id,
+                        vat_id: self.current_vat,
                         name: fc.name.clone(),
                         captures,
                         arg_guards: Vec::new(),
@@ -6353,6 +6377,7 @@ impl<'a> Vm<'a> {
                     code: Rc::clone(&lvl_code),
                     func_idx: *hfid,
                     iota_id,
+                    vat_id: self.current_vat,
                     name: Some(hname.clone()),
                     captures: Vec::new(),
                     arg_guards: hg.arg_guards.clone(),
@@ -6747,7 +6772,7 @@ impl<'a> Vm<'a> {
         chain.reverse();
 
         // Validate simple zero-arg constructor arity before allocating the object.
-        let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg) = {
+        let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg, obj_iota_override) = {
             let entry = self.heap.user_class(cls_handle.id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
             (
@@ -6755,6 +6780,7 @@ impl<'a> Vm<'a> {
                 entry.class_idx,
                 cc.ctor,
                 cc.ctor_is_simple_zero_arg,
+                cc.object_iota_override,
             )
         };
         let _ = own_class_idx;
@@ -6767,7 +6793,7 @@ impl<'a> Vm<'a> {
                 .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
         }
 
-        let obj_iota = self.alloc_iota_id();
+        let obj_iota = obj_iota_override.unwrap_or_else(|| self.alloc_iota_id());
 
         let mut levels = Vec::with_capacity(chain.len());
         for lvl_ch in &chain {
@@ -6796,9 +6822,9 @@ impl<'a> Vm<'a> {
             });
         }
 
-        let obj_handle = self
-            .heap
-            .alloc_user_object(cls_handle.clone(), obj_iota, levels);
+        let obj_handle =
+            self.heap
+                .alloc_user_object(cls_handle.clone(), obj_iota, self.current_vat, levels);
 
         // Bind `this` and allocate helper closures on each level.
         for (lvl_idx, lvl_ch) in chain.iter().enumerate() {
@@ -6824,6 +6850,7 @@ impl<'a> Vm<'a> {
                         code: Rc::clone(&lvl_code),
                         func_idx: *hfid,
                         iota_id,
+                        vat_id: self.current_vat,
                         name: Some(hname.clone()),
                         captures: Vec::new(),
                         arg_guards: hg.arg_guards.clone(),
@@ -7350,12 +7377,17 @@ impl<'a> Vm<'a> {
                     )
                 ) {
                     let recv = RuntimeValue::UserObject(oh);
+                    let next_iota_id = &mut self
+                        .vats
+                        .get_mut(self.current_vat)
+                        .expect("active vat present")
+                        .next_iota_id;
                     let out = eval_method_call(
                         &recv,
                         &method_name,
                         &pos_args,
                         &keywords,
-                        self.next_iota_id,
+                        next_iota_id,
                         self.heap,
                         self.interrupt,
                     )
@@ -7444,12 +7476,17 @@ impl<'a> Vm<'a> {
                     || matches!(method_name.as_str(), Some("op as" | "op as from"))
                 {
                     let recv = RuntimeValue::Class(ClassObject::UserClass(receiver_uh));
+                    let next_iota_id = &mut self
+                        .vats
+                        .get_mut(self.current_vat)
+                        .expect("active vat present")
+                        .next_iota_id;
                     let out = eval_method_call(
                         &recv,
                         &method_name,
                         &pos_args,
                         &keywords,
-                        self.next_iota_id,
+                        next_iota_id,
                         self.heap,
                         self.interrupt,
                     )
