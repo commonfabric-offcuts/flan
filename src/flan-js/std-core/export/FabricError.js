@@ -451,6 +451,13 @@ export class FabricError extends FabricObject {
         + ` \`${MessageText.contentOf(frame.className)}\`.`;
     }
 
+    const unknown = FabricError.#unknownKeysElseNull(frame,
+      (k) => ((k === 'builtIn') || (k === 'name') || (k === 'span')));
+
+    if (unknown !== null) {
+      return `${Where} has ${unknown}.`;
+    }
+
     let hasSpan = false;
 
     for (const [key, value] of frame.entries()) {
@@ -467,21 +474,24 @@ export class FabricError extends FabricObject {
           return `The \`name\` of ${where} must be a \`Symbol\`; got a`
             + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
         }
-      } else if (key === 'span') {
+      } else {
+        // `span`, the only other.
         if (!(value instanceof FabricRecord)) {
           return `The \`span\` of ${where} must be a \`Record\`; got a`
             + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
         }
 
+        const unknownFields = FabricError.#unknownKeysElseNull(value,
+          (k) => FabricError.#SPAN_FIELD_CLASSES.has(k));
+
+        if (unknownFields !== null) {
+          return `The \`span\` of ${where} has ${unknownFields}.`;
+        }
+
         for (const [field, fieldValue] of value.entries()) {
           const cls = FabricError.#SPAN_FIELD_CLASSES.get(field);
 
-          if (cls === undefined) {
-            const unknown = FabricError.#unknownKeysOf(value,
-              (k) => FabricError.#SPAN_FIELD_CLASSES.has(k));
-
-            return `The \`span\` of ${where} has ${unknown}.`;
-          } else if (fieldValue.className !== cls) {
+          if (fieldValue.className !== cls) {
             const article = (cls === 'Int') ? 'an' : 'a';
 
             return `The \`${field}\` of the \`span\` of ${where} must be`
@@ -491,11 +501,6 @@ export class FabricError extends FabricObject {
         }
 
         hasSpan = true;
-      } else {
-        const unknown = FabricError.#unknownKeysOf(frame,
-          (k) => ((k === 'builtIn') || (k === 'name') || (k === 'span')));
-
-        return `${Where} has ${unknown}.`;
       }
     }
 
@@ -551,17 +556,22 @@ export class FabricError extends FabricObject {
   }
 
   /**
-   * Words the keys of a record which it may not have, as what is wrong with
-   * a stack's frame says it has them: every one, in key order (see
-   * `BaseFabricValue.keysNotTaken()`), ``an unknown key, `k` `` for one, and
-   * ``unknown keys, `j` and `k` `` for more.
+   * Words the keys of a record which it may not have, if it has any, as what is
+   * wrong with a stack's frame says it has them: every one, in key order (see
+   * `BaseFabricValue.keysNotTakenElseNull()`), ``an unknown key, `k` `` for
+   * one, and ``unknown keys, `j` and `k` `` for more.
    *
    * @param {FabricRecord} record The record.
    * @param {(key: string) => boolean} takes Whether the record may have a key.
-   * @returns {string} The words.
+   * @returns {?string} The words, or `null` if it has none.
    */
-  static #unknownKeysOf(record, takes) {
-    const keys = BaseFabricValue.keysNotTaken(record.keys(), takes);
+  static #unknownKeysElseNull(record, takes) {
+    const keys = BaseFabricValue.keysNotTakenElseNull(record.keys(), takes);
+
+    if (keys === null) {
+      return null;
+    }
+
     const list = MessageText.listOf(keys, 'and');
 
     return (keys.length === 1)

@@ -13,7 +13,7 @@ use flan_data_model::{
 };
 use flan_fval1::{Layout, MAX_DEPTH};
 use flan_tty::{ColorMode, DepthColor, default_palette_record};
-use flan_util::{Wtf8String, content_of_wtf8, visible_of, visible_of_wtf8};
+use flan_util::{Wtf8String, list_of, visible_of, visible_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -542,6 +542,21 @@ fn call_tty_mode_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, EvalErro
 }
 
 fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> String {
+    let unknown: Vec<&Wtf8String> = m
+        .keys()
+        .filter(|k| !matches!(k.as_str(), Some("ansi16" | "xterm256" | "rgb")))
+        .collect();
+    if !unknown.is_empty() {
+        let noun = if unknown.len() == 1 {
+            "depth"
+        } else {
+            "depths"
+        };
+        return format!(
+            "Invalid color: unknown {noun} {}.",
+            list_of(&unknown, "and")
+        );
+    }
     for (k, v) in m {
         let member_val = match v {
             RuntimeValue::Data(dv) => Some(dv),
@@ -578,9 +593,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                     return "Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).".to_string();
                 }
             }
-            _ => {
-                return format!("Invalid color: unknown depth `{}`.", content_of_wtf8(k));
-            }
+            _ => unreachable!("unknown depths already checked"),
         }
     }
     "Invalid color: no depth given.".to_string()

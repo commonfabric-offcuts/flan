@@ -115,12 +115,28 @@ export class ValueFormatter {
    * @param {PrintFormat} format The format.
    * @returns {?AnsiRenderer} The renderer, or `null` for plain text which is
    *   not laid out.
-   * @throws {FlanRuntimeError} Thrown if the width is not one a renderer
-   *   takes, if the palette record is not well-formed, or if the palette
+   * @throws {FlanRuntimeError} Thrown if the palette record is not
+   *   well-formed, if the width is not one a renderer takes, or if the palette
    *   names `border` and the width is no limit.
    */
   static rendererFor(format) {
     const { style, width } = format;
+
+    /** @type {?Palette} */
+    let palette = null;
+
+    // The options are checked in key order, as their classes were.
+    if (style !== null) {
+      try {
+        palette = Palette.fromValue(style.palette);
+      } catch (e) {
+        if (e instanceof FlanArgError) {
+          throw FlanRuntimeError.optionNotWellFormed(
+            'palette', 'a palette record', e.message, 'print');
+        }
+        throw e;
+      }
+    }
 
     if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
@@ -128,23 +144,11 @@ export class ValueFormatter {
         `an integer from ${AnsiRenderer.MIN_WIDTH} through`
         + ` ${AnsiRenderer.MAX_WIDTH}, or \`@none\``,
         String(width), 'print');
-    } else if (style === null) {
+    } else if (palette === null) {
       // An empty palette makes every span bare.
       return (width === AnsiRenderer.UNLIMITED_WIDTH)
         ? null
         : new AnsiRenderer(ValueFormatter.#NO_PALETTE, { width });
-    }
-
-    let palette;
-
-    try {
-      palette = Palette.fromValue(style.palette);
-    } catch (e) {
-      if (e instanceof FlanArgError) {
-        throw FlanRuntimeError.optionNotWellFormed(
-          'palette', 'a palette record', e.message, 'print');
-      }
-      throw e;
     }
 
     if ((width === AnsiRenderer.UNLIMITED_WIDTH)

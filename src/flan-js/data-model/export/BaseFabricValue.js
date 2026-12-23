@@ -987,6 +987,32 @@ export class BaseFabricValue {
   }
 
   /**
+   * Gets the keys of a record which are none of those it may have, as
+   * {@link BaseFabricValue.keysNotTaken} does, or `null` if there are none. A
+   * reader of a record of options calls this before it checks any of the
+   * values, so that the keys are what is reported whatever is wrong with a
+   * value.
+   *
+   * @param {Iterable<string>} keys The keys given, each once.
+   * @param {(key: string) => boolean} takes Whether a key is taken.
+   * @returns {?ReadonlyArray<string>} The keys not taken, in key order, or
+   *   `null` for none.
+   */
+  static keysNotTakenElseNull(keys, takes) {
+    /** @type {?Array<string>} */
+    let notTaken = null;
+
+    for (const key of keys) {
+      if (!takes(key)) {
+        notTaken ??= [];
+        notTaken.push(key);
+      }
+    }
+
+    return (notTaken === null) ? null : BaseFabricValue.keysNotTaken(notTaken);
+  }
+
+  /**
    * Indicates whether a member of the model protocol takes any number of
    * arguments, as its class said with {@link BaseFabricValue._prot_variadic}.
    * The language runtime calls this, and checks no argument count for such a

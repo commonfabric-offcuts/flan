@@ -260,7 +260,9 @@ string nor a record, is the error of an argument of the wrong class; a depth
 which is not one of the three is the error of an argument which is not a value
 the function takes; and a palette or a color which is not well-formed is
 ``Argument <index> of `<name>()` must be <what>: <problem>``, _what_ being
-`a palette record` or `a color`, and _problem_ what is wrong with it.
+`a palette record` or `a color`, and _problem_ what is wrong with it. An unknown
+key of a palette, of a style, or of a color given per depth is reported [before a
+wrong value](../../../docs/flan/functions.md#unknown-keywords-and-keys).
 
 ```console
 $ flan
@@ -279,7 +281,7 @@ entry3:1:1-25: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, 
   2.5.1: the luma coefficients `modeOf` judges by.
 ---
 
-import { contentOf } from sys:moduleErrors
+import { contentOf, listOf, unknownKeysOf } from sys:moduleErrors
 
 ---
 The facts naming `resolvePalette()` in the problem of an argument to it
@@ -320,6 +322,11 @@ const COLOR_KEYS = [@color, @background]
 The keys of a style record which are flags.
 ---
 const FLAG_KEYS = [@bold, @dim]
+
+---
+The keys a style record may have.
+---
+const STYLE_KEYS = [...COLOR_KEYS, ...FLAG_KEYS]
 
 ---
 The sixteen standard colors' names, in the order of their indices, `0`
@@ -392,6 +399,22 @@ fn badPalette(facts :: Record, index :: Int, why :: String) :: void {
     :index,
     :why
   }
+}
+
+---
+Words the keys of a record which it may not have, as the end of a sentence.
+
+* args:
+  * noun: What such a key is, a singular noun, with what follows it before the
+    keys: `"kind:"`, say.
+  * plural: The same for more than one key.
+  * keys: The keys, an array of at least one symbol.
+* returns: The one of the two which fits, and the list of the keys.
+---
+fn keysText(noun :: String, plural :: String, keys :: Array) :: String {
+  const list = listOf(keys.map(fn (-, key) => contentOf(key.string)))
+
+  return `${(keys.length == 1) ? noun : plural} ${list}`
 }
 
 ---
@@ -536,6 +559,12 @@ fn partsOf(value, fail :: Function) :: Record {
     fail(`a value of class $`${className}$` is not a color`)
   }
 
+  const unknown = unknownKeysOf(value, DEPTHS)
+
+  if (unknown.length != 0) {
+    fail(`unknown ${keysText("depth", "depths", unknown)}`)
+  }
+
   let parts = {}
 
   value.forEach(fn (key, member) {
@@ -553,14 +582,13 @@ fn partsOf(value, fail :: Function) :: Record {
       }
 
       parts = { ...parts, index: color[@index] }
-    } else if (key == @rgb) {
+    } else {
+      // `@rgb`, the only other.
       if (!color[@rgb]?) {
         fail(`$`rgb$` must be ${AN_RGB_VALUE}`)
       }
 
       parts = { ...parts, rgb: color[@rgb] }
-    } else {
-      fail(`unknown depth $`${contentOf(key.string)}$``)
     }
   })
 
@@ -731,10 +759,10 @@ fn atDepth(parts :: Record, depth :: Symbol) :: String {
 ---
 Checks that a value is a palette record, as the argument of a function at
 a position, throwing the problem of the argument if it is not: first that
-it is a record, then that each color in it is a color (in the order of the
-palette's keys and of the style records' keys), then that each style
-record is one (likewise), and then that each key is a span kind or
-`default`.
+it is a record; then that each key is a span kind or `default`; and then, in key
+order, that each member is a style record or `null`. A style record is checked
+likewise: first its keys, and then, in key order, that each member is as it must
+be.
 
 * args:
   * facts: The facts naming the function.
@@ -751,17 +779,15 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
     }
   }
 
-  const fail = fn (why) => badPalette(facts, index, `Invalid color: ${why}.`)
+  const unknownKinds = unknownKeysOf(palette, PALETTE_KEYS)
 
-  palette.forEach(fn (-, style) {
-    if (style instanceof Record) {
-      style.forEach(fn (key, member) {
-        if (COLOR_KEYS.locate(key)? && (member :!=: null)) {
-          partsOf(member, fail)
-        }
-      })
-    }
-  })
+  if (unknownKinds.length != 0) {
+    const what = keysText("kind:", "kinds:", unknownKinds)
+
+    badPalette(facts, index, `Unknown span ${what}.`)
+  }
+
+  const fail = fn (why) => badPalette(facts, index, `Invalid color: ${why}.`)
 
   palette.forEach(fn (-, style) {
     if (style :==: null) {
@@ -770,24 +796,24 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
       badPalette(facts, index, "`style` must be a `Record` or a `Null`.")
     }
 
+    const unknown = unknownKeysOf(style, STYLE_KEYS)
+
+    if (unknown.length != 0) {
+      const what = keysText("option", "options", unknown)
+
+      badPalette(facts, index, `$`style$` has unrecognized ${what}.`)
+    }
+
     style.forEach(fn (key, member) {
-      if (FLAG_KEYS.locate(key)?) {
-        if (!(member instanceof Boolean) && (member :!=: null)) {
-          badPalette(facts, index,
-            `$`${key.string}$` must be a $`Boolean$` or a $`Null$`.`)
-        }
-      } else if (!COLOR_KEYS.locate(key)?) {
+      if (member :==: null) {
+        return
+      } else if (COLOR_KEYS.locate(key)?) {
+        partsOf(member, fail)
+      } else if (!(member instanceof Boolean)) {
         badPalette(facts, index,
-          `$`style$` has unrecognized option $`${contentOf(key.string)}$`.`)
+          `$`${key.string}$` must be a $`Boolean$` or a $`Null$`.`)
       }
     })
-  })
-
-  palette.keys().forEach(fn (-, kind) {
-    if (!PALETTE_KEYS.locate(kind)?) {
-      badPalette(facts, index,
-        `Unknown span kind: $`${contentOf(kind.string)}$`.`)
-    }
   })
 }
 

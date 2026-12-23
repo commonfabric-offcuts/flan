@@ -106,6 +106,7 @@ describe('resolvePalette()', () => {
     text                                           | message
     ${'1'}                                         | ${'must be a `Record`; got a value of class `Int`.'}
     ${'{ bogus: {} }'}                             | ${'Unknown span kind: `bogus`.'}
+    ${'{ zog: {}, int: 5, bogus: {} }'}            | ${'Unknown span kinds: `bogus` and `zog`.'}
     ${'{ int: { color: "bogus" } }'}               | ${'Invalid color: `"bogus"` is not a standard color name'}
     ${'{ int: { color: { ansi16: "#123456" } } }'} | ${'`ansi16` must be a standard color name.'}
     ${'{ int: { color: { rgb: 1 } } }'}            | ${'`rgb` must be an RGB value'}
@@ -114,6 +115,7 @@ describe('resolvePalette()', () => {
     ${'{ int: { color: 5 } }'}                     | ${'Invalid color: a value of class `Int` is not a color.'}
     ${'{ int: { bold: 1 } }'}                      | ${'`bold` must be a `Boolean` or a `Null`.'}
     ${'{ int: { florp: 1 } }'}                     | ${'`style` has unrecognized option `florp`.'}
+    ${'{ int: { bold: 1, a: 1, zz: 1 } }'}         | ${'`style` has unrecognized options `a` and `zz`.'}
     ${'{ int: 5 }'}                                | ${'`style` must be a `Record` or a `Null`.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => resolve(parse(text), 'rgb')).toThrow(FlanRuntimeError);

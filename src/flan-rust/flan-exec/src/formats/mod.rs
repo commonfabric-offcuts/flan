@@ -25,9 +25,7 @@ use flan_parse::{
 use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
-use flan_util::{
-    LineTally, Wtf8Buf, Wtf8String, content_of_wtf8, exceeds_utf16_len, wtf8_utf16_len,
-};
+use flan_util::{LineTally, Wtf8Buf, Wtf8String, exceeds_utf16_len, list_of, wtf8_utf16_len};
 use num_bigint::BigInt;
 
 use crate::heap::SessionHeap;
@@ -398,42 +396,8 @@ fn eval_flan_code_parse(
     check_allowed_keywords(
         method_name,
         keywords,
-        &["path", "form", "prelude", "itemName"],
+        &["form", "itemName", "path", "prelude"],
     )?;
-
-    let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
-        None => Wtf8String::from("text"),
-        Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
-        Some(other) => {
-            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("path"),
-                expected: vec![Wtf8String::from("String")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
-            })));
-        }
-    };
-
-    let text: Cow<'_, Wtf8String> = match &args[0] {
-        RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
-        RuntimeValue::Data(Value::Blob(b)) => {
-            let decoded = decode_utf8_blob(b.as_ref(), DataFormatKind::FlanCode.name(), &raw_path)?;
-            Cow::Owned(Wtf8String::from(decoded))
-        }
-        other => {
-            return Err(EvalError::Runtime(method_arg_class(
-                method_name,
-                1,
-                &["String", "Blob"],
-                other,
-            )));
-        }
-    };
-    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
-        return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
-            max: BigInt::from(MAX_STRING_LENGTH),
-        })));
-    }
 
     let form = match keywords.get(&Wtf8String::from("form")) {
         None => FlanCodeForm::Program,
@@ -457,6 +421,32 @@ fn eval_flan_code_parse(
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: Wtf8String::from("form"),
                 expected: vec![Wtf8String::from("Symbol")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let item_name = match keywords.get(&Wtf8String::from("itemName")) {
+        None => None,
+        Some(RuntimeValue::Data(Value::Symbol(sym))) => Some(sym.as_wtf8().clone()),
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("itemName"),
+                expected: vec![Wtf8String::from("Symbol")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
+        None => Wtf8String::from("text"),
+        Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("path"),
+                expected: vec![Wtf8String::from("String")],
                 class_name: Wtf8String::from(other.class_name().as_ref()),
                 subject: Wtf8String::from("keyword"),
             })));
@@ -490,28 +480,35 @@ fn eval_flan_code_parse(
         }
     };
 
-    let item_name = match keywords.get(&Wtf8String::from("itemName")) {
-        None => None,
-        Some(RuntimeValue::Data(Value::Symbol(sym))) => {
-            if form != FlanCodeForm::TopLevel {
-                return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
-                    key: Wtf8String::from("form"),
-                    expected: Wtf8String::from("`@topLevel` with `itemName`"),
-                    actual: Wtf8String::from(format!("`@{}`", form.as_str())),
-                    subject: Wtf8String::from("keyword"),
-                })));
-            }
-            Some(sym.as_wtf8().clone())
+    if item_name.is_some() && form != FlanCodeForm::TopLevel {
+        return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+            key: Wtf8String::from("form"),
+            expected: Wtf8String::from("`@topLevel` with `itemName`"),
+            actual: Wtf8String::from(format!("`@{}`", form.as_str())),
+            subject: Wtf8String::from("keyword"),
+        })));
+    }
+
+    let text: Cow<'_, Wtf8String> = match &args[0] {
+        RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
+        RuntimeValue::Data(Value::Blob(b)) => {
+            let decoded = decode_utf8_blob(b.as_ref(), DataFormatKind::FlanCode.name(), &raw_path)?;
+            Cow::Owned(Wtf8String::from(decoded))
         }
-        Some(other) => {
-            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("itemName"),
-                expected: vec![Wtf8String::from("Symbol")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
-            })));
+        other => {
+            return Err(EvalError::Runtime(method_arg_class(
+                method_name,
+                1,
+                &["String", "Blob"],
+                other,
+            )));
         }
     };
+    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+        return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
 
     let format_name = DataFormatKind::FlanCode.name();
     let wrap_parse_err = |e: ParseError| match e {
@@ -822,6 +819,18 @@ fn parse_explicit_style(
     opts: &WriteOptions<'_>,
     subject: &str,
 ) -> Result<(Option<Palette>, Option<RenderWidth>), EvalError> {
+    let explicit_palette = match opts.palette {
+        None => None,
+        Some(val) => Some(parse_palette_runtime_value(val).map_err(|why| {
+            EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+                key: Wtf8String::from("palette"),
+                expected: Wtf8String::from("a palette record"),
+                why: Wtf8String::from(why),
+                subject: Wtf8String::from(subject),
+            }))
+        })?),
+    };
+
     let explicit_width = match &opts.width {
         None => None,
         Some(WidthSpec::Unlimited) => Some(RenderWidth::Unlimited),
@@ -841,29 +850,6 @@ fn parse_explicit_style(
         }
     };
 
-    let explicit_palette = match opts.palette {
-        None => None,
-        Some(RuntimeValue::Data(v)) => Some(Palette::from_value(v).map_err(|why| {
-            EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-                key: Wtf8String::from("palette"),
-                expected: Wtf8String::from("a palette record"),
-                why: Wtf8String::from(why),
-                subject: Wtf8String::from(subject),
-            }))
-        })?),
-        Some(RuntimeValue::RuntimeRecord(_)) => {
-            return Err(EvalError::Runtime(problem_err(
-                Problem::OptionNotWellFormed {
-                    key: Wtf8String::from("palette"),
-                    expected: Wtf8String::from("a palette record"),
-                    why: Wtf8String::from("`style` must be a `Record` or a `Null`."),
-                    subject: Wtf8String::from(subject),
-                },
-            )));
-        }
-        Some(_) => unreachable!("checked Record"),
-    };
-
     if explicit_width == Some(RenderWidth::Unlimited)
         && explicit_palette
             .as_ref()
@@ -875,6 +861,32 @@ fn parse_explicit_style(
     }
 
     Ok((explicit_palette, explicit_width))
+}
+
+fn parse_palette_runtime_value(val: &RuntimeValue) -> Result<Palette, String> {
+    match val {
+        RuntimeValue::Data(v) => Palette::from_value(v),
+        RuntimeValue::RuntimeRecord(map) => {
+            let unknown: Vec<&Wtf8String> = map
+                .keys()
+                .filter(|k| k.as_str().and_then(PaletteKey::from_name).is_none())
+                .collect();
+            if !unknown.is_empty() {
+                let noun = if unknown.len() == 1 { "kind" } else { "kinds" };
+                return Err(format!(
+                    "Unknown span {noun}: {}.",
+                    list_of(&unknown, "and")
+                ));
+            }
+            for member in map.values() {
+                if !matches!(member, RuntimeValue::Data(Value::Null)) {
+                    parse_style_runtime_value(member)?;
+                }
+            }
+            unreachable!("RuntimeRecord palette must contain a non-data runtime object")
+        }
+        _ => unreachable!("checked Record"),
+    }
 }
 
 fn build_standalone_renderer(
@@ -1114,6 +1126,21 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
     match val {
         RuntimeValue::Data(v) => Style::from_value(v),
         RuntimeValue::RuntimeRecord(map) => {
+            let unknown: Vec<&Wtf8String> = map
+                .keys()
+                .filter(|k| !matches!(k.as_str(), Some("background" | "bold" | "color" | "dim")))
+                .collect();
+            if !unknown.is_empty() {
+                let noun = if unknown.len() == 1 {
+                    "option"
+                } else {
+                    "options"
+                };
+                return Err(format!(
+                    "`style` has unrecognized {noun} {}.",
+                    list_of(&unknown, "and")
+                ));
+            }
             let mut data_entries = BTreeMap::new();
             for (key, member) in map.iter() {
                 match key.as_str() {
@@ -1143,12 +1170,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
                             ));
                         }
                     },
-                    _ => {
-                        return Err(format!(
-                            "`style` has unrecognized option `{}`.",
-                            content_of_wtf8(key)
-                        ));
-                    }
+                    _ => unreachable!("unknown style options already checked"),
                 }
             }
             let rec = Value::Record(

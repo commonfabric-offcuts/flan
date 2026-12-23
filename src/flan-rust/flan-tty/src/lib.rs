@@ -285,7 +285,7 @@ mod tests {
         );
 
         let rec = parse_value(
-            "{ paletteOverrides: { number: { color: \"\\e\\u{9b,d800}x\" } } }",
+            "{ paletteOverrides: { int: { color: \"\\e\\u{9b,d800}x\" } } }",
             None,
         )
         .unwrap();
@@ -335,5 +335,47 @@ mod tests {
                 )
             );
         }
+    }
+
+    #[test]
+    fn unknown_option_keys_reported_first_and_all_together() {
+        // Style: unknown keys `yy`/`zz` come after `bold`/`color`, still reported first.
+        let style = parse_value("{ bold: 1, color: 5, yy: 2, zz: 1 }", None).unwrap();
+        assert_eq!(
+            super::Style::from_value(&style).unwrap_err(),
+            "`style` has unrecognized options `yy` and `zz`."
+        );
+
+        // Palette: unknown span kinds come before invalid style values.
+        let pal = parse_value("{ int: 5, bogus: {}, zog: {} }", None).unwrap();
+        assert_eq!(
+            super::Palette::from_value(&pal).unwrap_err(),
+            "Unknown span kinds: `bogus` and `zog`."
+        );
+        assert_eq!(
+            super::check_palette_record(&pal).unwrap_err(),
+            "Unknown span kinds: `bogus` and `zog`."
+        );
+
+        // DepthColor: unknown depths come before invalid depth values.
+        let dc = parse_value("{ ansi16: 5, yy: 2, zz: 1 }", None).unwrap();
+        assert_eq!(
+            DepthColor::from_value(&dc).unwrap_err(),
+            "Invalid color: unknown depths `yy` and `zz`."
+        );
+
+        // PaletteOverride: per-mode record reports all unknown mode keys together.
+        let over = parse_value("{ light: 5, bogus: {}, zog: {} }", None).unwrap();
+        assert_eq!(
+            PaletteOverride::from_value(&over).unwrap_err(),
+            "A per-mode palette record may only have the keys `light` and `dark`; got `bogus` and `zog`."
+        );
+
+        // TtyOptions: unknown keys come before invalid known values.
+        let tty = parse_value("{ color: 5, yy: 2, zz: 1 }", None).unwrap();
+        assert_eq!(
+            TtyOptions::from_value(&tty).unwrap_err(),
+            "Unknown tty options: `yy` and `zz`."
+        );
     }
 }

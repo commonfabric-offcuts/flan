@@ -12,8 +12,10 @@
 //! code-point ordering for strings, symbols, and sorted record keys.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::fmt;
-use std::sync::Arc;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, LazyLock};
 
 /// First surrogate code point (`U+D800`).
 const SURROGATE_START: u32 = 0xd800;
@@ -212,9 +214,7 @@ impl Wtf8Buf {
 
     /// Finishes building and returns an immutable [`Wtf8String`].
     pub fn into_string(self) -> Wtf8String {
-        Wtf8String {
-            bytes: Arc::from(self.bytes),
-        }
+        Wtf8String::from_valid_vec(self.bytes)
     }
 }
 
@@ -240,21 +240,184 @@ impl fmt::Debug for Wtf8Buf {
     }
 }
 
+/// Stride in code points between byte-offset checkpoints in a non-ASCII
+/// [`Wtf8String`]'s code-point index.
+const INDEX_STRIDE: usize = 32;
+
+/// Maximum byte length stored inline inside [`Wtf8Inner`] without a separate
+/// boxed slice or code-point index allocation. Matches the size of the `Heap`
+/// variant so no bytes are wasted.
+const INLINE_CAP: usize = 39;
+
+/// Immutable code-point index for a long [`Wtf8String`].
+enum CodePointIndex {
+    /// Every byte is ASCII (`0x00..=0x7f`), so code-point index equals byte
+    /// offset with no checkpoint table.
+    Ascii,
+    /// Non-ASCII string: `cp_len` total code points and `offsets[k]` storing
+    /// the byte offset of code point `k * INDEX_STRIDE`.
+    Checkpoints {
+        cp_len: usize,
+        offsets: Box<[usize]>,
+    },
+}
+
+impl CodePointIndex {
+    fn build(bytes: &[u8]) -> Self {
+        if bytes.is_ascii() {
+            return Self::Ascii;
+        }
+        let mut offsets = Vec::with_capacity(bytes.len() / INDEX_STRIDE + 1);
+        let mut pos = 0usize;
+        let mut cp_idx = 0usize;
+        while pos < bytes.len() {
+            if cp_idx.is_multiple_of(INDEX_STRIDE) {
+                offsets.push(pos);
+            }
+            pos += sequence_len(bytes[pos]);
+            cp_idx += 1;
+        }
+        Self::Checkpoints {
+            cp_len: cp_idx,
+            offsets: offsets.into_boxed_slice(),
+        }
+    }
+}
+
+enum Wtf8Inner {
+    Inline {
+        len: u8,
+        buf: [u8; INLINE_CAP],
+    },
+    Heap {
+        bytes: Box<[u8]>,
+        index: CodePointIndex,
+    },
+}
+
+impl Wtf8Inner {
+    #[inline]
+    fn as_bytes(&self) -> &[u8] {
+        match self {
+            Self::Inline { len, buf } => &buf[..usize::from(*len)],
+            Self::Heap { bytes, .. } => bytes,
+        }
+    }
+}
+
+static EMPTY_WTF8: LazyLock<Wtf8String> = LazyLock::new(|| Wtf8String {
+    inner: Arc::new(Wtf8Inner::Inline {
+        len: 0,
+        buf: [0; INLINE_CAP],
+    }),
+});
+
+static ASCII_WTF8: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
+    std::array::from_fn(|b| {
+        let mut buf = [0u8; INLINE_CAP];
+        buf[0] = b as u8;
+        Wtf8String {
+            inner: Arc::new(Wtf8Inner::Inline { len: 1, buf }),
+        }
+    })
+});
+
 /// An immutable WTF-8 string holding zero or more Unicode code points,
 /// unpaired surrogates included.
 ///
-/// Cloning is O(1) via reference-counted byte storage. Ordering (`Ord`)
-/// compares raw WTF-8 bytes, which equals code point lexicographical order.
-#[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
+/// Cloning is O(1) via reference-counted storage. Ordering (`Ord`) compares raw
+/// WTF-8 bytes, which equals code point lexicographical order. A long string
+/// is made with a code-point index, shared by its clones, so that `text[i]` and
+/// finding the ends of `text[a..b]` are O(1).
+#[derive(Clone)]
 pub struct Wtf8String {
-    bytes: Arc<[u8]>,
+    inner: Arc<Wtf8Inner>,
 }
 
 impl Wtf8String {
-    /// Creates an empty [`Wtf8String`].
+    /// Creates an empty [`Wtf8String`] without allocating.
     pub fn empty() -> Self {
+        EMPTY_WTF8.clone()
+    }
+
+    /// Creates a one-code-point [`Wtf8String`] for an ASCII byte (`0..128`)
+    /// without allocating.
+    #[inline]
+    pub fn from_ascii_byte(byte: u8) -> Self {
+        debug_assert!(byte < 0x80);
+        ASCII_WTF8[usize::from(byte & 0x7f)].clone()
+    }
+
+    /// Creates a one-code-point [`Wtf8String`] from `cp` (`0..=0x10ffff`).
+    pub fn from_code_point(cp: u32) -> Result<Self, InvalidCodePoint> {
+        if cp > MAX_CODE_POINT {
+            return Err(InvalidCodePoint(cp));
+        }
+        if cp < 0x80 {
+            return Ok(Self::from_ascii_byte(cp as u8));
+        }
+        let mut buf = [0u8; INLINE_CAP];
+        let len = encode_code_point_into(cp, &mut buf);
+        Ok(Self {
+            inner: Arc::new(Wtf8Inner::Inline {
+                len: len as u8,
+                buf,
+            }),
+        })
+    }
+
+    /// Internal constructor from an already-validated WTF-8 byte slice.
+    fn from_valid_bytes(bytes: &[u8]) -> Self {
+        if bytes.is_empty() {
+            return Self::empty();
+        }
+        if bytes.len() == 1 && bytes[0] < 0x80 {
+            return Self::from_ascii_byte(bytes[0]);
+        }
+        if bytes.len() <= INLINE_CAP {
+            let mut buf = [0u8; INLINE_CAP];
+            buf[..bytes.len()].copy_from_slice(bytes);
+            return Self {
+                inner: Arc::new(Wtf8Inner::Inline {
+                    len: bytes.len() as u8,
+                    buf,
+                }),
+            };
+        }
+        let index = CodePointIndex::build(bytes);
         Self {
-            bytes: Arc::from([]),
+            inner: Arc::new(Wtf8Inner::Heap {
+                bytes: Box::from(bytes),
+                index,
+            }),
+        }
+    }
+
+    /// Internal constructor from an already-validated WTF-8 byte vector,
+    /// avoiding an extra copy for long strings.
+    fn from_valid_vec(bytes: Vec<u8>) -> Self {
+        if bytes.is_empty() {
+            return Self::empty();
+        }
+        if bytes.len() == 1 && bytes[0] < 0x80 {
+            return Self::from_ascii_byte(bytes[0]);
+        }
+        if bytes.len() <= INLINE_CAP {
+            let mut buf = [0u8; INLINE_CAP];
+            buf[..bytes.len()].copy_from_slice(&bytes);
+            return Self {
+                inner: Arc::new(Wtf8Inner::Inline {
+                    len: bytes.len() as u8,
+                    buf,
+                }),
+            };
+        }
+        let index = CodePointIndex::build(&bytes);
+        Self {
+            inner: Arc::new(Wtf8Inner::Heap {
+                bytes: bytes.into_boxed_slice(),
+                index,
+            }),
         }
     }
 
@@ -271,31 +434,34 @@ impl Wtf8String {
     }
 
     /// Returns the raw WTF-8 bytes.
+    #[inline]
     pub fn as_bytes(&self) -> &[u8] {
-        &self.bytes
+        self.inner.as_bytes()
     }
 
     /// Returns the number of encoded WTF-8 bytes.
+    #[inline]
     pub fn byte_len(&self) -> usize {
-        self.bytes.len()
+        self.as_bytes().len()
     }
 
     /// Returns `true` if the string contains no code points.
+    #[inline]
     pub fn is_empty(&self) -> bool {
-        self.bytes.is_empty()
+        self.as_bytes().is_empty()
     }
 
     /// Returns `Some(&str)` if the string contains no unpaired surrogates
     /// (that is, it is valid UTF-8), or `None` if it contains any unpaired
     /// surrogate.
     pub fn as_str(&self) -> Option<&str> {
-        std::str::from_utf8(&self.bytes).ok()
+        std::str::from_utf8(self.as_bytes()).ok()
     }
 
     /// Returns an iterator over the string's Unicode code points (`u32`).
     pub fn code_points(&self) -> Wtf8CodePoints<'_> {
         Wtf8CodePoints {
-            bytes: &self.bytes,
+            bytes: self.as_bytes(),
             pos: 0,
         }
     }
@@ -304,33 +470,147 @@ impl Wtf8String {
     /// `byte_offset`, or `None` if `byte_offset` is not a valid code-point
     /// boundary.
     pub fn code_points_from(&self, byte_offset: usize) -> Option<Wtf8CodePoints<'_>> {
-        if !is_wtf8_boundary(&self.bytes, byte_offset) {
+        let bytes = self.as_bytes();
+        if !is_wtf8_boundary(bytes, byte_offset) {
             return None;
         }
         Some(Wtf8CodePoints {
-            bytes: &self.bytes,
+            bytes,
             pos: byte_offset,
         })
     }
 
-    /// Returns the number of Unicode code points in the string.
+    /// Returns the number of Unicode code points in the string (O(1) on long
+    /// strings).
     pub fn code_point_len(&self) -> usize {
-        // Every code point starts with a byte that is not a UTF-8 continuation
-        // byte (`10xxxxxx`, i.e., `0x80..=0xbf`).
-        self.bytes.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
+        match &*self.inner {
+            Wtf8Inner::Inline { len, buf } => {
+                let bytes = &buf[..usize::from(*len)];
+                if bytes.is_ascii() {
+                    bytes.len()
+                } else {
+                    bytes.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
+                }
+            }
+            Wtf8Inner::Heap { bytes, index } => match index {
+                CodePointIndex::Ascii => bytes.len(),
+                CodePointIndex::Checkpoints { cp_len, .. } => *cp_len,
+            },
+        }
     }
 
     /// Returns the number of UTF-16 code units in the string (1 for BMP code
     /// points and unpaired surrogates, 2 for supplementary scalar values).
     pub fn utf16_len(&self) -> usize {
-        wtf8_utf16_len(&self.bytes)
+        wtf8_utf16_len(self.as_bytes())
+    }
+
+    /// Returns the byte offset of the `index`-th Unicode code point, or
+    /// `self.byte_len()` if `index >= self.code_point_len()` (O(1)).
+    pub fn byte_offset_of_code_point(&self, index: usize) -> usize {
+        match &*self.inner {
+            Wtf8Inner::Inline { len, buf } => {
+                let bytes = &buf[..usize::from(*len)];
+                if bytes.is_ascii() {
+                    return index.min(bytes.len());
+                }
+                let mut pos = 0usize;
+                let mut cp = 0usize;
+                while pos < bytes.len() && cp < index {
+                    pos += sequence_len(bytes[pos]);
+                    cp += 1;
+                }
+                pos
+            }
+            Wtf8Inner::Heap { bytes, index: idx } => match idx {
+                CodePointIndex::Ascii => index.min(bytes.len()),
+                CodePointIndex::Checkpoints { cp_len, offsets } => {
+                    if index >= *cp_len {
+                        return bytes.len();
+                    }
+                    let mut pos = offsets[index / INDEX_STRIDE];
+                    for _ in 0..(index % INDEX_STRIDE) {
+                        pos += sequence_len(bytes[pos]);
+                    }
+                    pos
+                }
+            },
+        }
+    }
+
+    /// Returns the 0-based code-point index corresponding to a valid WTF-8
+    /// `byte_offset` (clamped to `self.byte_len()`).
+    ///
+    /// O(1) for ASCII strings and O(log N) for non-ASCII long strings.
+    pub fn code_point_index_of_byte(&self, byte_offset: usize) -> usize {
+        match &*self.inner {
+            Wtf8Inner::Inline { len, buf } => {
+                let bytes = &buf[..usize::from(*len)];
+                let target = byte_offset.min(bytes.len());
+                if bytes.is_ascii() {
+                    return target;
+                }
+                let mut pos = 0usize;
+                let mut cp = 0usize;
+                while pos < target {
+                    pos += sequence_len(bytes[pos]);
+                    cp += 1;
+                }
+                cp
+            }
+            Wtf8Inner::Heap { bytes, index: idx } => {
+                let target = byte_offset.min(bytes.len());
+                match idx {
+                    CodePointIndex::Ascii => target,
+                    CodePointIndex::Checkpoints { cp_len, offsets } => {
+                        if target == bytes.len() {
+                            return *cp_len;
+                        }
+                        let block = offsets
+                            .partition_point(|&off| off <= target)
+                            .saturating_sub(1);
+                        let mut pos = offsets[block];
+                        let mut cp = block * INDEX_STRIDE;
+                        while pos < target {
+                            pos += sequence_len(bytes[pos]);
+                            cp += 1;
+                        }
+                        cp
+                    }
+                }
+            }
+        }
     }
 
     /// Returns the code point at the given 0-based code-point index, or `None`
     /// if `index` is out of bounds.
-    #[cfg(test)]
-    pub(crate) fn code_point_at(&self, index: usize) -> Option<u32> {
-        self.code_points().nth(index)
+    ///
+    /// O(1).
+    pub fn code_point_at(&self, index: usize) -> Option<u32> {
+        let bytes = self.as_bytes();
+        let pos = self.byte_offset_of_code_point(index);
+        if pos >= bytes.len() {
+            return None;
+        }
+        Some(decode_one(&bytes[pos..]).0)
+    }
+
+    /// Returns the single-code-point [`Wtf8String`] at the given 0-based
+    /// code-point index, or `None` if `index` is out of bounds.
+    ///
+    /// O(1), and allocation-free for ASCII code points.
+    pub fn code_point_string_at(&self, index: usize) -> Option<Self> {
+        let bytes = self.as_bytes();
+        let pos = self.byte_offset_of_code_point(index);
+        if pos >= bytes.len() {
+            return None;
+        }
+        let first = bytes[pos];
+        if first < 0x80 {
+            return Some(Self::from_ascii_byte(first));
+        }
+        let len = sequence_len(first);
+        Some(Self::from_valid_bytes(&bytes[pos..pos + len]))
     }
 
     /// Returns a slice spanning `[start..end)` in code-point indices, clamped
@@ -339,31 +619,16 @@ impl Wtf8String {
         if start >= end {
             return Self::empty();
         }
-
-        let mut start_byte = self.bytes.len();
-        let mut end_byte = self.bytes.len();
-        let mut cp_idx = 0usize;
-        let mut pos = 0usize;
-
-        while pos < self.bytes.len() {
-            if cp_idx == start {
-                start_byte = pos;
-            }
-            if cp_idx == end {
-                end_byte = pos;
-                break;
-            }
-            pos += sequence_len(self.bytes[pos]);
-            cp_idx += 1;
+        let bytes = self.as_bytes();
+        let start_byte = self.byte_offset_of_code_point(start);
+        if start_byte >= bytes.len() {
+            return Self::empty();
         }
-
+        let end_byte = self.byte_offset_of_code_point(end);
         if start_byte >= end_byte {
             return Self::empty();
         }
-
-        Self {
-            bytes: Arc::from(&self.bytes[start_byte..end_byte]),
-        }
+        Self::from_valid_bytes(&bytes[start_byte..end_byte])
     }
 
     /// Concatenates `self` and `other`, merging a surrogate pair across the
@@ -377,7 +642,7 @@ impl Wtf8String {
         }
 
         let mut buf = Wtf8Buf::with_capacity(self.byte_len() + other.byte_len());
-        buf.bytes.extend_from_slice(&self.bytes);
+        buf.bytes.extend_from_slice(self.as_bytes());
         buf.push_wtf8(other);
         buf.into_string()
     }
@@ -389,7 +654,7 @@ impl Wtf8String {
             return Cow::Borrowed(s);
         }
 
-        let mut out = String::with_capacity(self.bytes.len());
+        let mut out = String::with_capacity(self.byte_len());
         for cp in self.code_points() {
             match char::from_u32(cp) {
                 Some(c) => out.push(c),
@@ -397,6 +662,40 @@ impl Wtf8String {
             }
         }
         Cow::Owned(out)
+    }
+}
+
+impl PartialEq for Wtf8String {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner) || self.as_bytes() == other.as_bytes()
+    }
+}
+
+impl Eq for Wtf8String {}
+
+impl PartialOrd for Wtf8String {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Wtf8String {
+    #[inline]
+    fn cmp(&self, other: &Self) -> Ordering {
+        if Arc::ptr_eq(&self.inner, &other.inner) {
+            Ordering::Equal
+        } else {
+            self.as_bytes().cmp(other.as_bytes())
+        }
+    }
+}
+
+impl Hash for Wtf8String {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.as_bytes().hash(state);
     }
 }
 
@@ -408,23 +707,13 @@ impl Default for Wtf8String {
 
 impl From<&str> for Wtf8String {
     fn from(s: &str) -> Self {
-        if s.is_empty() {
-            return Self::empty();
-        }
-        Self {
-            bytes: Arc::from(s.as_bytes()),
-        }
+        Self::from_valid_bytes(s.as_bytes())
     }
 }
 
 impl From<String> for Wtf8String {
     fn from(s: String) -> Self {
-        if s.is_empty() {
-            return Self::empty();
-        }
-        Self {
-            bytes: Arc::from(s.into_bytes()),
-        }
+        Self::from_valid_vec(s.into_bytes())
     }
 }
 
@@ -435,20 +724,22 @@ impl From<Wtf8Buf> for Wtf8String {
 }
 
 impl PartialEq<str> for Wtf8String {
+    #[inline]
     fn eq(&self, other: &str) -> bool {
-        self.bytes.as_ref() == other.as_bytes()
+        self.as_bytes() == other.as_bytes()
     }
 }
 
 impl PartialEq<&str> for Wtf8String {
+    #[inline]
     fn eq(&self, other: &&str) -> bool {
-        self.bytes.as_ref() == other.as_bytes()
+        self.as_bytes() == other.as_bytes()
     }
 }
 
 impl fmt::Debug for Wtf8String {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt_wtf8_debug(&self.bytes, f)
+        fmt_wtf8_debug(self.as_bytes(), f)
     }
 }
 
@@ -493,29 +784,41 @@ fn combine_surrogates(lead: u32, trail: u32) -> char {
     char::from_u32(scalar).expect("surrogate pair combines to a valid scalar value")
 }
 
-/// Encodes a single code point (`0..=0x10ffff`) as 1 to 4 WTF-8 bytes.
-fn encode_code_point(cp: u32, out: &mut Vec<u8>) {
+/// Encodes a single code point (`0..=0x10ffff`) into `buf`, returning the
+/// number of bytes written (`1..=4`).
+fn encode_code_point_into(cp: u32, buf: &mut [u8]) -> usize {
     match cp {
         0x0000..=0x007f => {
-            out.push(cp as u8);
+            buf[0] = cp as u8;
+            1
         }
         0x0080..=0x07ff => {
-            out.push(0xc0 | ((cp >> 6) as u8));
-            out.push(0x80 | ((cp & 0x3f) as u8));
+            buf[0] = 0xc0 | ((cp >> 6) as u8);
+            buf[1] = 0x80 | ((cp & 0x3f) as u8);
+            2
         }
         0x0800..=0xffff => {
-            out.push(0xe0 | ((cp >> 12) as u8));
-            out.push(0x80 | (((cp >> 6) & 0x3f) as u8));
-            out.push(0x80 | ((cp & 0x3f) as u8));
+            buf[0] = 0xe0 | ((cp >> 12) as u8);
+            buf[1] = 0x80 | (((cp >> 6) & 0x3f) as u8);
+            buf[2] = 0x80 | ((cp & 0x3f) as u8);
+            3
         }
         0x1_0000..=0x10_ffff => {
-            out.push(0xf0 | ((cp >> 18) as u8));
-            out.push(0x80 | (((cp >> 12) & 0x3f) as u8));
-            out.push(0x80 | (((cp >> 6) & 0x3f) as u8));
-            out.push(0x80 | ((cp & 0x3f) as u8));
+            buf[0] = 0xf0 | ((cp >> 18) as u8);
+            buf[1] = 0x80 | (((cp >> 12) & 0x3f) as u8);
+            buf[2] = 0x80 | (((cp >> 6) & 0x3f) as u8);
+            buf[3] = 0x80 | ((cp & 0x3f) as u8);
+            4
         }
         _ => unreachable!("caller checked cp <= MAX_CODE_POINT"),
     }
+}
+
+/// Encodes a single code point (`0..=0x10ffff`) as 1 to 4 WTF-8 bytes.
+fn encode_code_point(cp: u32, out: &mut Vec<u8>) {
+    let mut buf = [0u8; 4];
+    let len = encode_code_point_into(cp, &mut buf);
+    out.extend_from_slice(&buf[..len]);
 }
 
 /// Returns the WTF-8 byte length of a code point from its leading byte.
@@ -724,5 +1027,80 @@ mod tests {
         assert_eq!(s.slice_code_points(0, 10), s);
         assert_eq!(s.slice_code_points(2, 2), Wtf8String::empty());
         assert_eq!(s.slice_code_points(3, 1), Wtf8String::empty());
+    }
+
+    #[test]
+    fn indexed_long_ascii_and_unicode_strings() {
+        assert_eq!(
+            std::mem::size_of::<Wtf8String>(),
+            std::mem::size_of::<usize>()
+        );
+
+        // Long ASCII string (> INLINE_CAP): every index/offset/slice is exact.
+        let ascii_raw: String = (0..256)
+            .map(|i| char::from((b'a') + (i % 26) as u8))
+            .collect();
+        let ascii = Wtf8String::from(ascii_raw.as_str());
+        assert_eq!(ascii.code_point_len(), 256);
+        for (i, ch) in ascii_raw.chars().enumerate() {
+            assert_eq!(ascii.byte_offset_of_code_point(i), i);
+            assert_eq!(ascii.code_point_index_of_byte(i), i);
+            assert_eq!(ascii.code_point_at(i), Some(ch as u32));
+            assert_eq!(
+                ascii.code_point_string_at(i),
+                Some(Wtf8String::from_code_point(ch as u32).unwrap())
+            );
+        }
+        assert_eq!(ascii.code_point_at(256), None);
+        assert_eq!(ascii.code_point_string_at(256), None);
+        assert_eq!(ascii.byte_offset_of_code_point(300), 256);
+        assert_eq!(ascii.code_point_index_of_byte(300), 256);
+        assert_eq!(ascii.slice_code_points(10, 70), &ascii_raw[10..70]);
+
+        // Long mixed non-ASCII + unpaired-surrogate string spanning multiple
+        // INDEX_STRIDE checkpoints (1-, 2-, 3-, and 4-byte WTF-8 sequences).
+        let pattern: [u32; 5] = [b'x' as u32, 0x00e9, 0x4e2d, 0xd800, 0x1f600];
+        let mut expected_cps = Vec::new();
+        for _ in 0..40 {
+            expected_cps.extend_from_slice(&pattern);
+        }
+        // Keep trailing unpaired surrogate separated from next lead by 'x'.
+        let mixed = Wtf8String::from_code_points(expected_cps.iter().copied()).unwrap();
+        assert_eq!(mixed.code_point_len(), expected_cps.len());
+
+        let mut expected_byte = 0usize;
+        for (i, &cp) in expected_cps.iter().enumerate() {
+            assert_eq!(mixed.byte_offset_of_code_point(i), expected_byte);
+            assert_eq!(mixed.code_point_index_of_byte(expected_byte), i);
+            assert_eq!(mixed.code_point_at(i), Some(cp));
+            assert_eq!(
+                mixed.code_point_string_at(i),
+                Some(Wtf8String::from_code_point(cp).unwrap())
+            );
+            expected_byte += match cp {
+                0..=0x7f => 1,
+                0x80..=0x7ff => 2,
+                0x800..=0xffff => 3,
+                _ => 4,
+            };
+        }
+        assert_eq!(expected_byte, mixed.byte_len());
+        assert_eq!(
+            mixed.byte_offset_of_code_point(expected_cps.len()),
+            mixed.byte_len()
+        );
+        assert_eq!(
+            mixed.code_point_index_of_byte(mixed.byte_len()),
+            expected_cps.len()
+        );
+        assert_eq!(mixed.code_point_at(expected_cps.len()), None);
+        assert_eq!(mixed.code_point_string_at(expected_cps.len()), None);
+
+        // Slice across multiple checkpoint blocks.
+        let slice = mixed.slice_code_points(31, 133);
+        assert_eq!(
+            slice.code_points().collect::<Vec<_>>(),
+            expected_cps[31..133]
+        );
     }
 }

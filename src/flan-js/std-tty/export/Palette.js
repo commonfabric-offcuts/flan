@@ -163,6 +163,11 @@ export class Palette {
    * Names the record leaves out are not given, so the result is an override
    * for {@link Palette#withOverrides}.
    *
+   * Names which are not ones a palette may have are what is reported, all of
+   * them, whatever else is wrong; and otherwise the first member in key order
+   * with something wrong. `checkPalette()` in the system Flan module `core:tty`
+   * reports the same for the same record.
+   *
    * @param {BaseFabricValue} value The record.
    * @returns {Palette} The palette.
    * @throws {FlanArgError} Thrown if the value is not a well-formed
@@ -173,6 +178,13 @@ export class Palette {
 
     if (value.typeName !== 'record') {
       throw FlanArgError.mustBeOfClasses('palette', ['Record']);
+    }
+
+    const unknown = BaseFabricValue.keysNotTakenElseNull(value.keys(),
+      (key) => (key === Palette.DEFAULT_KEY) || SpanKind.isName(key));
+
+    if (unknown !== null) {
+      throw FlanArgError.unknownSpanKind(unknown);
     }
 
     const entries = new Map();
@@ -190,7 +202,8 @@ export class Palette {
    * Makes a style from a style record value, as a palette record's member
    * is: optional `bold` and `dim` (booleans), `color`, and `background`
    * (each as {@link Color.fromValue} takes it), any of which may be `null`
-   * to explicitly unset it.
+   * to explicitly unset it. Keys which are none of these are what is reported,
+   * all of them, whatever is wrong with the value of another.
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Style} The style.
@@ -202,6 +215,13 @@ export class Palette {
 
     if (value.typeName !== 'record') {
       throw FlanArgError.mustBeOfClasses('style', ['Record', 'Null']);
+    }
+
+    const unknown = BaseFabricValue.keysNotTakenElseNull(value.keys(),
+      (key) => Style.PROPERTIES.includes(key));
+
+    if (unknown !== null) {
+      throw FlanArgError.unknownOption('style', unknown);
     }
 
     const parts = {};
@@ -220,16 +240,11 @@ export class Palette {
           break;
         }
 
-        case 'color':
-        case 'background': {
+        default: {
+          // `color` or `background`, the only others.
           parts[key] = (member.typeName === 'null')
             ? null
             : Color.fromValue(member);
-          break;
-        }
-
-        default: {
-          throw FlanArgError.unknownOption('style', key);
         }
       }
     }
