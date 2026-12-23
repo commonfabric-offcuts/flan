@@ -52,14 +52,18 @@ export class VoidWranglerExec {
    *   fails.
    */
   evaluateElseNull(frame) {
-    const operands = this.#operands;
-    let   result   = operands[0].evaluateElseNull(frame);
+    try {
+      const operands = this.#operands;
+      let   result   = operands[0].evaluateElseNull(frame);
 
-    for (let i = 1; (result === null) && (i < operands.length); i++) {
-      result = operands[i].evaluateElseNull(frame);
+      for (let i = 1; (result === null) && (i < operands.length); i++) {
+        result = operands[i].evaluateElseNull(frame);
+      }
+
+      return result;
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
     }
-
-    return result;
   }
 
   static {
