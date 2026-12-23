@@ -171,6 +171,13 @@ describe('FlanParser.parseImports()', () => {
       .toStrictEqual(['core:dataFormats', 'core:base']);
   });
 
+  test('gives the imports no spans', () => {
+    const imports = FlanParser.parseImports(
+      'import { json } from core:dataFormats; import base from core:base');
+
+    expect(imports.map((i) => i.span)).toStrictEqual([null, null]);
+  });
+
   test('refuses anything else', () => {
     expect(() => FlanParser.parseImports('import base from core:base\n1'))
       .toThrow();

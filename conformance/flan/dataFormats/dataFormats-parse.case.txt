@@ -78,6 +78,15 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("")'
 --
 
 #
+# A program has the imports of its `prelude` which it uses. They have no spans,
+# since they are not in its text.
+#
+
+$ fvi --no-read --write-format=compact 'import { flanCode } from core:dataFormats; flanCode.parse("[json, tty.modeOf]", prelude: "import { fvj1, json } from core:dataFormats; import tty from core:tty").payload[@imports]'
+[#core.flan.ast.Import@1{bindings:[{key:@json,name:@json}],source:"core:dataFormats"},#core.flan.ast.Import@1{bindings:[{key:@modeOf,name:@tty.modeOf}],namespace:@tty,source:"core:tty"}]
+--
+
+#
 # In `@topLevel` form with `itemName`, a program's own `let`, `const`, `fn`,
 # or `class` declaration may shadow the item's name; an `import` of that name
 # is an error.
