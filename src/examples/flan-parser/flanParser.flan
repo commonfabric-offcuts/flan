@@ -5,12 +5,14 @@ manual's `docs/flan/grammar.md` has the syntax, and its `docs/flan/ast/` the
 nodes, their spans, and what each form is made into.
 
 It is an example of a program of some size, and nothing depends on it. It parses
-a part of Flan: a program of the form `@expression`, whose expression has
-values, templates, operators, and calls, and none of the forms which begin with
-a word but `new` and `void`. What it finds beyond that is the problem
+a part of Flan: programs of the forms `@program` and `@expression`, with no
+imports and no classes. What it finds beyond that is the problem
 `examples.flanParser.NotYet@1 { start, what }`. Text which is not well-formed is
 `examples.flanParser.SyntaxError@1 { start, what }`, which has not the built-in
-parser's message. In both, `start` counts the code points before the problem.
+parser's message. In both, `start` counts the code points before the problem. It
+does not make the checks yet which are made of a whole program, such as that each
+variable is used, or those of where a doc comment stands and what its section
+says.
 
 The program is made to be run in a vat (see `compareParsers.flan`). Its face is
 an object with the method `parse()`, which takes what `flanCode.parse()` does.
@@ -232,35 +234,38 @@ The reserved words which begin what the parser does not parse yet, each with
 what that is.
 ---
 const LATER_WORDS = {
-  block:    "a named block",
-  break:    "a `break`",
-  breaker:  "a `breaker`",
-  class:    "a class",
-  const:    "a declaration",
-  continue: "a `continue`",
-  export:   "an `export`",
-  final:    "a class",
-  fn:       "a function",
-  if:       "an `if`",
-  import:   "an import",
-  let:      "a declaration",
-  return:   "a `return`",
-  super:    "a `super`",
-  this:     "a `this`",
-  throw:    "a `throw`",
-  try:      "a `try`",
-  unused:   "an `unused`",
-  while:    "a `while`"
+  class:  "a class",
+  final:  "a class",
+  import: "an import",
+  super:  "a `super`",
+  this:   "a `this`"
 }
 
 ---
-The other reserved words, as the keys of a record. Only `new` and `void` begin
-an expression.
+The reserved words which begin a form which is a whole expression, and an
+operand only in parentheses: the keys of a record.
+---
+const FORM_WORDS = {
+  block: true, break: true, continue: true, fn: true, if: true, return: true,
+  throw: true, try: true, while: true
+}
+
+---
+The other reserved words, as the keys of a record.
 ---
 const OTHER_WORDS = {
-  as: true, catch: true, delete: true, else: true, extends: true,
-  finally: true, hole: true, instanceof: true, new: true, public: true,
-  static: true, void: true
+  as: true, breaker: true, catch: true, const: true, delete: true, else: true,
+  export: true, extends: true, finally: true, hole: true, instanceof: true,
+  let: true, new: true, public: true, static: true, unused: true, void: true
+}
+
+---
+The punctuation which, right after the word of a `break` or a `return`, says
+that it has no value: the keys of a record. An operator which begins no operand
+does too.
+---
+const VALUE_ENDS = {
+  ")": true, ",": true, ".": true, ":": true, ";": true, "]": true, "}": true
 }
 
 ---
@@ -473,7 +478,8 @@ Tells whether a word is reserved.
 * returns: Whether it is.
 ---
 fn isReserved(word :: String) :: Boolean => (
-  VALUE_WORDS[word]? || LATER_WORDS[word]? || OTHER_WORDS[word]?)
+  VALUE_WORDS[word]? || LATER_WORDS[word]? || FORM_WORDS[word]?
+    || OTHER_WORDS[word]?)
 
 ---
 Tells whether text is a whole number with no leading zero.
@@ -1715,6 +1721,105 @@ fn piecesOf(items :: Records) :: Records {
 }
 
 ---
+Makes a block with one statement, or none, and no result.
+
+* args:
+  * statements: The statements' nodes.
+  * span: The block's span.
+  * breakerName: The name its breaker is bound to, if it has one.
+* returns: The node.
+---
+fn plainBlockNode(
+  statements  :: Array,
+  span        :: Record,
+  breakerName :: ?Symbol
+) :: Pickle => #core.flan.ast.Block@1 { :?breakerName, :span, :statements }
+
+---
+Gets the nodes of the statements of one kind.
+
+* args:
+  * statements: The statements, as `Parser`'s `parseStatement()` gives them.
+  * kind: The kind.
+* returns: The nodes, in order.
+---
+fn nodesOf(statements :: Records, kind :: Symbol) :: Array => (
+  statements.filter(fn (-, x) => x[@kind] == kind).map(fn (-, x) => x[@node]))
+
+---
+Makes a block of its statements, or a program's body. A block has its variables
+first, then its functions, and then what it does. So a declaration which is after
+what may not come before it begins a block of its own, with all of the rest,
+nested in the one before.
+
+* args:
+  * parsed: The statements, as `Parser`'s `parseStatements()` gives them.
+  * span: The block's span, which a body with no statements has none of.
+  * breakerName: The name its breaker is bound to, if it has one.
+* returns: The node.
+---
+fn blockNode(
+  parsed      :: Record,
+  span        :: ?Record,
+  breakerName :: ?Symbol
+) :: Pickle {
+  const statements = parsed[@statements]
+  const starts     = new ListBuilder()
+  let hasFuncs     = false
+  let hasOthers    = false
+
+  starts.add(0)
+  statements.forEach(fn (i, statement) {
+    const kind = statement[@kind]
+
+    if (((kind == @var) && (hasFuncs || hasOthers))
+        || ((kind == @func) && hasOthers)) {
+      starts.add(i)
+      hasFuncs  = false
+      hasOthers = false
+    }
+
+    hasFuncs  = hasFuncs || (kind == @func)
+    hasOthers = hasOthers || (kind == @other)
+  })
+
+  // The innermost block is made first, as the others hold it: as the result, if
+  // there is a result, and otherwise as the last statement.
+  const nested    = starts.build()
+  const hasResult = parsed[@result]?
+  let ?inner
+  let i           = nested.length - 1
+
+  while (i >= 0) {
+    const own     = statements[nested[i]..!nested[i + 1] ?? statements.length]
+    const ?result = inner? ? (hasResult ? inner : void) : parsed[@result]
+    const others  = nodesOf(own, @other)
+    const vars    = nodesOf(own, @var)
+    const funcs   = nodesOf(own, @func)
+    const isLast  = inner? && !hasResult
+    const isWhole = i == 0
+
+    // A nested one goes from its first declaration to the end of the outer one.
+    const ?ownSpan = (isWhole
+      ? span
+      : cover(own[0][@node].payload[@span], span))
+
+    inner = #core.flan.ast.Block@1 {
+      breakerName: ?(isWhole ? breakerName : void),
+      funcs:       ?((funcs.length == 0) ? void : funcs),
+      result:      ?result,
+      resultOpt:   ?((result? && parsed[@isOpt]) ? true : void),
+      span:        ?ownSpan,
+      statements:  isLast ? [...others, inner] : others,
+      vars:        ?((vars.length == 0) ? void : vars)
+    }
+    i -= 1
+  }
+
+  return inner
+}
+
+---
 Makes the item which an optional argument or element is: the spread of an array
 of its operand's value, or of an empty one where the operand produces none.
 
@@ -2059,6 +2164,81 @@ fn unspanned(node :: Pickle) :: Pickle {
 }
 
 ---
+Finds which of the prelude's classes a program's body refers to, and does not
+bind itself where it does.
+
+* args:
+  * body: The body's node.
+* returns: The classes' names, as the keys of a record.
+---
+fn freeClassesOf(body :: Pickle) :: Record {
+  let found    = {}
+  let ?waiting = { node: body, scope: {} }
+
+  // Adds nodes to visit, each with the names in scope there which hide a class.
+  fn visitAll(nodes :: Array, scope :: Record) :: void {
+    nodes.forEach(fn (-, node) { waiting = { after: ?waiting, :node, :scope } })
+  }
+
+  while (waiting?) {
+    const node    = waiting[@node]
+    const scope   = waiting[@scope]
+    const tag     = node.tag
+    const payload = node.payload
+
+    waiting = ?waiting[@after]
+
+    if (tag == @core.flan.ast.VarRef@1) {
+      const name = payload[@name]
+
+      if (PRELUDE_CLASSES.locate(name)? && !scope[name]?) {
+        found = { ...found, (name): true }
+      }
+    } else if (tag == @core.flan.ast.Block@1) {
+      const vars  = payload[@vars] ?? []
+      const funcs = payload[@funcs] ?? []
+      let inner   = scope
+
+      vars.forEach(fn (-, var) {
+        visitAll([?var.payload[@guard], var.payload[@expr]], inner)
+        inner = { ...inner, (var.payload[@name]): true }
+      })
+      funcs.forEach(fn (-, func) {
+        inner = { ...inner, (func.payload[@name]): true }
+      })
+      visitAll([...funcs, ...payload[@statements], ?payload[@result]], inner)
+    } else if (tag == @core.flan.ast.Function@1) {
+      let inner = { ...scope, (payload[@name] ?? @""): true }
+
+      payload[@args].forEach(fn (-, arg) {
+        visitAll([?arg.payload[@guard]], scope)
+        inner = { ...inner, (arg.payload[@name] ?? @""): true }
+      })
+      visitAll([?payload[@resultGuard]], scope)
+      visitAll([payload[@expr]], inner)
+    } else if (tag == @core.flan.ast.Try@1) {
+      const ?name = (payload[@catchArg]?
+        ? payload[@catchArg].payload[@name]
+        : void)
+
+      visitAll([payload[@body], ?payload[@finally]], scope)
+      visitAll([?payload[@handler]], { ...scope, (name ?? @""): true })
+    } else if ((payload instanceof Record)
+        && (tag != @core.flan.ast.Literal@1)) {
+      payload.forEach(fn (-, part) {
+        if (part instanceof Pickle) {
+          visitAll([part], scope)
+        } else if (part instanceof Array) {
+          visitAll(part.filter(fn (-, x) => x instanceof Pickle), scope)
+        }
+      })
+    }
+  }
+
+  return found
+}
+
+---
 A parser of the tokens of one text.
 
 Nesting is not recursion here, since a program can count on only so many calls
@@ -2081,42 +2261,63 @@ class Parser {
   // an element or a value of one. A pickle with one in it is not a literal.
   let partCount = 0
 
+  // The index of the first token of the latest statement, which may be after a
+  // line break.
+  let lineStart = 0
+
+  // The names of the `block`s around what is being parsed, as the keys of a
+  // record.
+  let blockNames = {}
+
+  // Whether what is being parsed is in a function, and whether that function
+  // has a `return` so far.
+  let isInFunction = false
+  let hasReturn = false
+
   // The names which the text has written as `#ident(...)`, as the keys of a
   // record.
   let identNames = {}
 
-  // The prelude's classes which the text refers to, likewise.
+  // The prelude's classes which the text refers to, likewise; and whether it
+  // also binds the name of one, so that some of those may be to what it binds.
   let classNames = {}
+  let hidesClass = false
 
   constructor(tokens :: Records) {}
 
   ---
-  Parses the text as a program of one expression.
+  Parses the text as a program.
 
   * args:
     * path: The path for the program's span.
+    * isExpression: Whether the program is to be just one expression, and not
+      the statements of a block.
   * returns: The program's node.
   ---
-  public expressionProgram(path :: String) :: Pickle {
-    let ?body
+  public program(path :: String, isExpression :: Boolean) :: Pickle {
+    let ?parsed
 
-    checkStatement()
-    parseExpression(IN_STATEMENT, fn (node) { body = node })
+    parseStatements("", fn (all) { parsed = all })
     run()
 
-    const token = tokens[at]
+    const statements = parsed[@statements]
+    const nodes      = [
+      ...statements.map(fn (-, x) => x[@node]), ?parsed[@result]
+    ]
+    const ?span      = (nodes.length == 0) ? void : cover(
+      nodes[0].payload[@span], nodes[nodes.length - 1].payload[@span])
 
-    if (body.tag == @core.flan.ast.Block@1) {
-      malformed("a block where one expression is wanted", 0)
-    } else if (token[@kind] != @end) {
-      if (token[@isAfterBreak] || (token[@text] == ";")) {
-        notYet("a list of statements", token[@start])
-      }
-
-      fail(token)
+    if (isExpression && ((nodes.length != 1) || parsed[@result]?
+        || parsed[@hasSeparator] || (statements[0][@kind] != @other)
+        || (nodes[0].tag == @core.flan.ast.Block@1)
+        || (nodes[0].tag == @core.flan.ast.VarSet@1))) {
+      malformed("statements where one expression is wanted", 0)
     }
 
-    const names    = PRELUDE_CLASSES.filter(fn (-, name) => classNames[name]?)
+    const body     = isExpression ? nodes[0] : blockNode(parsed, ?span)
+
+    const found    = hidesClass ? freeClassesOf(body) : classNames
+    const names    = PRELUDE_CLASSES.filter(fn (-, name) => found[name]?)
     const ?imports = (names.length == 0) ? void : [
       #core.flan.ast.Import@1 {
         bindings: names.map(fn (-, name) => { key: name, :name }),
@@ -2125,22 +2326,7 @@ class Parser {
     ]
 
     return #core.flan.ast.Program@1 {
-      :body, :?imports, span: { ...body.payload[@span], :path }
-    }
-  }
-
-  ---
-  Stops for a statement which is not an expression.
-  ---
-  fn checkStatement() :: void {
-    const token = tokens[0]
-
-    if (token[@kind] == @docComment) {
-      notYet("a doc comment", token[@start])
-    } else if (token[@text] == "=>") {
-      notYet("a result", token[@start])
-    } else if ((token[@kind] == @word) && ASSIGNMENTS[tokens[1][@text]]?) {
-      notYet("an assignment", token[@start])
+      :body, :?imports, span: { ...(span ?? {}), :path }
     }
   }
 
@@ -2196,7 +2382,7 @@ class Parser {
   fn peek(place :: Record) :: Record {
     const token = tokens[at]
 
-    return ((token[@isAfterBreak] && place[@isLine] && (at != 0))
+    return ((token[@isAfterBreak] && place[@isLine] && (at != lineStart))
       ? LINE_END
       : token)
   }
@@ -2206,10 +2392,13 @@ class Parser {
 
   * args:
     * text: The text.
+    * place: Where the token stands, if a line break may not come before it.
   ---
-  fn expect(text :: String) :: void {
-    if (tokens[at][@text] != text) {
-      fail(tokens[at])
+  fn expect(text :: String, place :: ?Record) :: void {
+    const token = place? ? peek(place) : tokens[at]
+
+    if (token[@text] != text) {
+      fail(token)
     }
 
     at += 1
@@ -2351,6 +2540,21 @@ class Parser {
   }
 
   ---
+  Reads the name of something which is declared.
+
+  * returns: The name.
+  ---
+  fn readBoundName() :: Symbol {
+    const name = symbolOf(readName())
+
+    if (PRELUDE_CLASSES.locate(name)?) {
+      hidesClass = true
+    }
+
+    return name
+  }
+
+  ---
   Makes a reference to a variable, whose name was just read.
 
   * args:
@@ -2425,6 +2629,844 @@ class Parser {
     return symbolOf(text)
   }
 
+  // Statements.
+
+  ---
+  Parses the statements of a block, up to its `}`, or of a program.
+
+  * args:
+    * closer: The `}` which ends them, or the empty string for a program, which
+      the end of the text does.
+    * then: What to do with a record of the `statements`, each as
+      `parseStatement()` gives it; the node of the `result`, if there is one,
+      and whether it is marked with a `?`, `isOpt`; and whether there is a `;`
+      among them, `hasSeparator`.
+  ---
+  fn parseStatements(closer :: String, then :: Function) :: void {
+    const statements = new ListBuilder()
+    let hasSeparator = false
+
+    fn isEnd() :: Boolean {
+      const token = tokens[at]
+
+      return ((token[@kind] == @end)
+        || ((closer != "") && (token[@text] == closer)))
+    }
+
+    fn finish(isOpt :: Boolean, ?result) :: void {
+      if (!isEnd() || ((closer != "") && (tokens[at][@kind] == @end))) {
+        fail(tokens[at])
+      }
+
+      go(then, {
+        :hasSeparator, :isOpt, :?result, statements: statements.build()
+      })
+    }
+
+    // Reads the `;` which ends a statement, or stops if nothing does.
+    fn readSeparator() :: void {
+      const token = tokens[at]
+
+      if (token[@isAfterBreak] || isEnd()) {
+        return
+      } else if (token[@text] != ";") {
+        fail(token)
+      }
+
+      at += 1
+      hasSeparator = true
+    }
+
+    fn parseNext() :: void {
+      // The AST has no text of a doc comment.
+      while (tokens[at][@kind] == @docComment) {
+        at += 1
+      }
+
+      lineStart = at
+
+      if (isEnd()) {
+        finish(false)
+      } else if (tokens[at][@text] == "=>") {
+        at += 1
+        parseResult(IN_STATEMENT, fn (result) {
+          readSeparator()
+          finish(result[@isOpt], result[@node])
+        })
+      } else {
+        parseStatement(fn (statement) {
+          statements.add(statement)
+          readSeparator()
+          parseNext()
+        })
+      }
+    }
+
+    parseNext()
+  }
+
+  ---
+  Parses the result of a block or a function, after its `=>`.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with a record of its `node`, and whether it is marked
+      with a `?`, `isOpt`.
+  ---
+  fn parseResult(place :: Record, then :: Function) :: void {
+    if (peek(place)[@text] == "?") {
+      at += 1
+      parseMarkedResult(place, fn (node) { go(then, { isOpt: true, :node }) })
+    } else {
+      parseExpression(place, fn (node) { go(then, { isOpt: false, :node }) })
+    }
+  }
+
+  ---
+  Parses the operand of a result, or of a `break` or a `return`, which is marked
+  with a `?`, after that. The operand stands alone.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseMarkedResult(place :: Record, then :: Function) :: void {
+    go(fn (-) {
+      parseOperand(place, fn (operand) {
+        const token = peek(place)
+
+        if (BINARY_OPERATORS[token[@text]]? || (token[@text] == "?")) {
+          fail(token)
+        }
+
+        go(then, operand[@node])
+      })
+    }, null)
+  }
+
+  ---
+  Parses a statement.
+
+  * args:
+    * then: What to do with it: a record of its `node`, and what `kind` it is:
+      `@var`, a `const` or a `let`; `@func`, a function; or `@other`.
+  ---
+  fn parseStatement(then :: Function) :: void {
+    const text = tokens[at][@text]
+
+    if (text == "unused") {
+      at += 1
+
+      if ((peek(IN_STATEMENT)[@kind] == @end)
+          || (tokens[at][@text] == "unused")) {
+        fail(tokens[at])
+      }
+
+      parseStatement(fn (statement) {
+        const node = statement[@node]
+
+        if (statement[@kind] == @other) {
+          malformed("an `unused` which marks no definition",
+            node.payload[@span][@start])
+        }
+
+        go(then, {
+          ...statement, node: #(node.tag) { ...node.payload, unused: true }
+        })
+      })
+    } else if ((text == "const") || (text == "let")) {
+      parseDeclaration(then)
+    } else if (isAssignment()) {
+      parseAssignment(then)
+    } else {
+      const isFunction = (text == "fn") && isNameAt(at + 1)
+
+      parseExpression(IN_STATEMENT, fn (node) {
+        go(then, { kind: isFunction ? @func : @other, :node })
+      })
+    }
+  }
+
+  ---
+  Tells whether the token at an index begins the name of a variable.
+
+  * args:
+    * index: The index.
+  * returns: Whether it does. It may still be a word which is reserved.
+  ---
+  fn isNameAt(index :: Int) :: Boolean => (
+    (tokens[index][@kind] == @word) || isIdentForm(index))
+
+  ---
+  Tells whether the statement which is next is an assignment.
+
+  * returns: Whether it is.
+  ---
+  fn isAssignment() :: Boolean {
+    if (!isNameAt(at)) {
+      return false
+    }
+
+    // A `#ident("x")` is five tokens.
+    const ?after = tokens[at + (isIdentForm(at) ? 5 : 1)]
+
+    return after? && ASSIGNMENTS[after[@text]]? && !after[@isAfterBreak]
+  }
+
+  ---
+  Parses a `const` or a `let`, whose word is next.
+
+  * args:
+    * then: What to do with it, as `parseStatement()` gives it.
+  ---
+  fn parseDeclaration(then :: Function) :: void {
+    const start     = tokens[at][@start]
+    const isMutable = tokens[at][@text] == "let"
+
+    at += 1
+
+    const isMarked = readMark(IN_STATEMENT)
+
+    if (peek(IN_STATEMENT)[@kind] == @end) {
+      fail(tokens[at])
+    }
+
+    const name   = readBoundName()
+    const guard  = readGuard(IN_STATEMENT, isMarked)
+    const ?isOpt = guard[@isOpt] ? true : void
+
+    fn finish(expr :: Pickle) :: void {
+      go(then, {
+        kind: @var,
+        node: #core.flan.ast.VarDef@1 {
+          :expr,
+          guard:   ?guard[@node],
+          mutable: ?(isMutable ? true : void),
+          :name,
+          opt:     ?isOpt,
+          span:    spanFrom(start)
+        }
+      })
+    }
+
+    if (peek(IN_STATEMENT)[@text] == "=") {
+      at += 1
+      parseExpression(IN_STATEMENT, finish)
+    } else if (isMutable && isOpt?) {
+      finish(plainBlockNode([], spanFrom(start)))
+    } else {
+      fail(peek(IN_STATEMENT))
+    }
+  }
+
+  ---
+  Parses an assignment, whose variable's name is next.
+
+  * args:
+    * then: What to do with it, as `parseStatement()` gives it.
+  ---
+  fn parseAssignment(then :: Function) :: void {
+    const start    = tokens[at][@start]
+    const name     = readName()
+    const target   = referenceTo(name, start)
+    const operator = tokens[at][@text]
+
+    fn finish(expr :: Pickle, ?isOpt) :: void {
+      go(then, {
+        kind: @other,
+        node: #core.flan.ast.VarSet@1 {
+          :expr, name: symbolOf(name), opt: ?isOpt, span: spanFrom(start)
+        }
+      })
+    }
+
+    at += 1
+
+    if (operator != "=") {
+      // The operator is what is before the `=`.
+      const method = symbolOf(`infix ${operator[..!operator.length - 1]}`)
+
+      parseExpression(IN_STATEMENT, fn (expr) {
+        finish(intrinsicNode(method, [target, expr], spanFrom(start)))
+      })
+    } else if (readMark(IN_STATEMENT)) {
+      parseMarkedResult(IN_STATEMENT, fn (expr) { finish(expr, true) })
+    } else {
+      parseExpression(IN_STATEMENT, fn (expr) { finish(expr) })
+    }
+  }
+
+  ---
+  Reads the `?` which marks what may be `void`, if it is next.
+
+  * args:
+    * place: Where it stands.
+  * returns: Whether it was there.
+  ---
+  fn readMark(place :: Record) :: Boolean {
+    if (peek(place)[@text] != "?") {
+      return false
+    }
+
+    at += 1
+    return true
+  }
+
+  ---
+  Reads the guard of a name which was just read, if it has one.
+
+  * args:
+    * place: Where it stands.
+    * isMarked: Whether the name has a `?` before it, which one with a guard may
+      not have.
+  * returns: A record of the guard's `node`, if there is one, and whether what
+    is bound may be `void`, `isOpt`.
+  ---
+  fn readGuard(place :: Record, isMarked :: Boolean) :: Record {
+    if (peek(place)[@text] != "::") {
+      return { isOpt: isMarked }
+    } else if (isMarked) {
+      malformed("a `?` before a name which has a guard", tokens[at][@start])
+    }
+
+    at += 1
+
+    const isOpt = readMark(place)
+    const token = peek(place)
+
+    if (token[@kind] == @end) {
+      fail(token)
+    }
+
+    return { :isOpt, node: referenceTo(readName(), token[@start]) }
+  }
+
+  // Forms which begin with a word, and blocks.
+
+  ---
+  Parses a form which is a whole expression, whose first word is next.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseForm(place :: Record, then :: Function) :: void {
+    const word = tokens[at][@text]
+
+    if (word == "if") {
+      parseIf(place, then)
+    } else if (word == "fn") {
+      parseFunction(place, then)
+    } else if ((word == "return") || (word == "break")
+        || (word == "continue")) {
+      parseEscape(place, then)
+    } else if (word == "while") {
+      parseWhile(place, then)
+    } else if (word == "try") {
+      parseTry(place, then)
+    } else if (word == "throw") {
+      parseThrow(place, then)
+    } else {
+      parseNamedBlock(place, then)
+    }
+  }
+
+  ---
+  Parses a block, whose `{` is next, through its `}`.
+
+  * args:
+    * place: Where it stands, if a line break may not come before it.
+    * then: What to do with its node.
+    * start: Where the block starts, if it is not at its `{`.
+    * breakerName: The name its breaker is bound to, if it has one.
+  ---
+  fn parseBlock(
+    place        :: Record,
+    then         :: Function,
+    :start       :: ?Int,
+    :breakerName :: ?Symbol
+  ) :: void {
+    const from = start ?? tokens[at][@start]
+
+    expect("{", place)
+    parseStatements("}", fn (parsed) {
+      at += 1
+      go(then, blockNode(parsed, spanFrom(from), ?breakerName))
+    })
+  }
+
+  ---
+  Parses an `if`, whose word is next.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseIf(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+
+    at += 1
+    checkNext("(", place)
+    parseParentheses(fn (test) {
+      parseBlock(place, fn (yes) {
+        fn finish(?no) :: void {
+          go(then, #core.flan.ast.If@1 {
+            else: ?no, span: spanFrom(start), :test, then: yes
+          })
+        }
+
+        if (peek(place)[@text] != "else") {
+          finish()
+          return
+        }
+
+        at += 1
+
+        if (peek(place)[@text] == "if") {
+          parseIf(place, fn (no) { finish(no) })
+        } else {
+          parseBlock(place, fn (no) { finish(no) })
+        }
+      })
+    })
+  }
+
+  ---
+  Stops if the next token is not one of a given text.
+
+  * args:
+    * text: The text.
+    * place: Where the token stands.
+  ---
+  fn checkNext(text :: String, place :: Record) :: void {
+    if (peek(place)[@text] != text) {
+      fail(peek(place))
+    }
+  }
+
+  ---
+  Parses a `while`, whose word is next. It is a loop in a block which `break`
+  ends, around one which `continue` ends.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseWhile(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+
+    at += 1
+    checkNext("(", place)
+    parseParentheses(fn (test) {
+      parseBlock(place, fn (body) {
+        const span = spanFrom(start)
+        const done = callNode(
+          #core.flan.ast.VarRef@1 { name: @"break break" }, @break, [])
+        const turn = plainBlockNode(
+          [ifNode(test, body, done, span)], span, @"break continue")
+        const loop = #core.flan.ast.Loop@1 { expr: turn, :span }
+
+        go(then, plainBlockNode([loop], span, @"break break"))
+      })
+    })
+  }
+
+  ---
+  Parses a named `block`, whose word is next.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseNamedBlock(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+    const outer = blockNames
+
+    at += 1
+
+    if (peek(place)[@kind] == @end) {
+      fail(peek(place))
+    }
+
+    const name = readName()
+
+    blockNames = { ...outer, (name): true }
+    parseBlock(
+      place,
+      fn (node) {
+        blockNames = outer
+        go(then, node)
+      },
+      breakerName: symbolOf(`break ${name}`),
+      :start
+    )
+  }
+
+  ---
+  Parses a `break`, a `continue`, or a `return`, whose word is next. Each is a
+  call of a breaker's `break`.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseEscape(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+    const word  = tokens[at][@text]
+    let name    = word
+
+    at += 1
+
+    if ((word == "break") && (peek(place)[@kind] != @end)
+        && isBlockNameAhead()) {
+      name = readName()
+    } else if ((word == "return") && !isInFunction) {
+      malformed("a `return` outside a function", start)
+    } else if (word == "return") {
+      hasReturn = true
+    }
+
+    const wordSpan = spanFrom(start)
+    const token    = peek(place)
+    const text     = token[@text]
+
+    // The reference to the breaker has the span of the words, but for that of a
+    // `return`, which has the span of its value too.
+    fn target() :: Pickle => varRefNode(
+      `break ${name}`, (word == "return") ? spanFrom(start) : wordSpan)
+
+    fn finish(args :: Array) :: void {
+      go(then, callNode(target(), @break, args, spanFrom(start)))
+    }
+
+    if ((token[@kind] == @end) || VALUE_ENDS[text]?
+        || (BINARY_OPERATORS[text]? && !PREFIX_OPERATORS[text]?)) {
+      finish([])
+    } else if (word == "continue") {
+      fail(token)
+    } else if (text == "?") {
+      at += 1
+      parseMarkedResult(place, fn (node) {
+        const item = optItem(node, spanFrom(token[@start]), optName())
+
+        go(then,
+          madeCallNode(target(), @break, item[@args], spanFrom(start)))
+      })
+    } else {
+      parseExpression(place, fn (node) { finish([node]) })
+    }
+  }
+
+  ---
+  Tells whether the name of a `block` around this is next.
+
+  * returns: Whether it is.
+  ---
+  fn isBlockNameAhead() :: Boolean {
+    if (isIdentForm(at)) {
+      // The name is the string in the form's parentheses.
+      const token = tokens[at + 3]
+
+      return (token[@kind] == @string) && blockNames[token[@value]]?
+    }
+
+    return (tokens[at][@kind] == @word) && blockNames[tokens[at][@text]]?
+  }
+
+  ---
+  Parses a `throw`, whose word is next.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseThrow(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+
+    at += 1
+
+    if (peek(place)[@text] != "{") {
+      parseExpression(place, fn (problem) {
+        go(then, #core.flan.ast.Throw@1 { :problem, span: spanFrom(start) })
+      })
+      return
+    }
+
+    at += 1
+    parseArgs(IN_HOLE, fn (args) {
+      const items = args[@items]
+      const span  = spanFrom(start)
+
+      if ((items.length != 1) || (items[0][@kind] != @elements)) {
+        malformed("a `throw` which does not have one problem", start)
+      }
+
+      go(then, #core.flan.ast.Throw@1 {
+        keywords: recordNode(args[@entries], span, optName()),
+        problem:  items[0][@args][0],
+        :span
+      })
+    })
+  }
+
+  ---
+  Parses a `try`, whose word is next.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseTry(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+
+    fn parseFinally(body :: Pickle, ?handler, ?catchArg) :: void {
+      fn finish(?last) :: void {
+        go(then, #core.flan.ast.Try@1 {
+          :body, :?catchArg, finally: ?last, :?handler, span: spanFrom(start)
+        })
+      }
+
+      if (peek(place)[@text] == "finally") {
+        at += 1
+        parseBlock(place, fn (last) { finish(last) })
+      } else if (handler?) {
+        finish()
+      } else {
+        malformed("a `try` with no `catch` and no `finally`", start)
+      }
+    }
+
+    at += 1
+    parseBlock(place, fn (body) {
+      if (peek(place)[@text] != "catch") {
+        parseFinally(body)
+        return
+      }
+
+      at += 1
+
+      const ?catchArg = (peek(place)[@text] == "(") ? readCatchArg() : void
+
+      parseBlock(place, fn (handler) {
+        parseFinally(body, handler, ?catchArg)
+      })
+    })
+  }
+
+  ---
+  Reads the name of a `catch`, whose `(` is next, through its `)`.
+
+  * returns: Its node, an `Arg`.
+  ---
+  fn readCatchArg() :: Pickle {
+    at += 1
+
+    const isUnused = readUnused()
+    const start    = tokens[at][@start]
+    const name     = readBoundName()
+    const span     = spanFrom(start)
+
+    expect(")")
+    return #core.flan.ast.Arg@1 {
+      kind: @required, :name, :span, unused: ?(isUnused ? true : void)
+    }
+  }
+
+  ---
+  Reads the word `unused`, if it is next.
+
+  * returns: Whether it was there.
+  ---
+  fn readUnused() :: Boolean {
+    if (tokens[at][@text] != "unused") {
+      return false
+    }
+
+    at += 1
+    return true
+  }
+
+  // Functions.
+
+  ---
+  Parses a function, whose `fn` is next.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseFunction(place :: Record, then :: Function) :: void {
+    const start         = tokens[at][@start]
+    const wasInFunction = isInFunction
+    const outerReturn   = hasReturn
+
+    at += 1
+
+    const isNamed = (peek(place)[@kind] != @end) && isNameAt(at)
+    const ?name   = isNamed ? readBoundName() : void
+
+    expect("(", place)
+
+    const args         = readArgDecls()
+    const ?resultGuard = readResultGuard(place)
+    const isVoid       = (resultGuard?
+      && (resultGuard.tag == @core.flan.ast.VoidGuard@1))
+
+    fn finish(body :: Pickle, isOpt :: Boolean) :: void {
+      // A `return` ends a block around the body.
+      const expr = (hasReturn
+        ? #core.flan.ast.Block@1 {
+          breakerName: @"break return",
+          result:      body,
+          resultOpt:   true,
+          span:        body.payload[@span],
+          statements:  []
+        }
+        : body)
+
+      isInFunction = wasInFunction
+      hasReturn    = outerReturn
+      go(then, #core.flan.ast.Function@1 {
+        :args,
+        :expr,
+        :?name,
+        :?resultGuard,
+        resultOpt: ?(isOpt ? true : void),
+        span:      spanFrom(start)
+      })
+    }
+
+    isInFunction = true
+    hasReturn    = false
+
+    if ((peek(place)[@text] == "=>") && !isVoid) {
+      at += 1
+      parseResult(place, fn (result) {
+        finish(result[@node], result[@isOpt])
+      })
+    } else {
+      parseBlock(place, fn (body) { finish(body, true) })
+    }
+  }
+
+  ---
+  Reads the arguments which a function declares, after its `(`, through its `)`.
+
+  * returns: Their nodes, each an `Arg`.
+  ---
+  fn readArgDecls() :: Array {
+    const args = new ListBuilder()
+
+    if (tokens[at][@text] == ")") {
+      at += 1
+      return []
+    }
+
+    args.add(readArgDecl())
+
+    while (readSeparator(")")) {
+      args.add(readArgDecl())
+    }
+
+    return args.build()
+  }
+
+  ---
+  Reads one argument which a function declares.
+
+  * returns: Its node, an `Arg`.
+  ---
+  fn readArgDecl() :: Pickle {
+    const isUnused = readUnused()
+    const start    = tokens[at][@start]
+    const isRest   = tokens[at][@text] == "..."
+
+    if (isRest) {
+      at += 1
+    }
+
+    const isColon = tokens[at][@text] == ":"
+    const isKey   = !isRest && !isColon && (tokens[at + 1][@text] == ":")
+
+    // The keyword of `keyword: name`; that of `:name` is the name.
+    const ?written = isKey ? readMemberName() : void
+
+    if (isColon || isKey) {
+      at += 1
+    }
+
+    const isMarked = readMark(IN_PARENTHESES)
+    const ?name    = readArgName()
+    const guard    = readGuard(IN_PARENTHESES, isMarked)
+    const isOpt    = guard[@isOpt]
+
+    if ((isRest && isOpt) || (isUnused && !name?)
+        || (isColon && !isRest && !name?)) {
+      malformed("an argument which may not be as it is", start)
+    }
+
+    const isKeyword = isColon || isKey
+    const kind      = (isRest
+      ? (isKeyword ? @keywordRest : @rest)
+      : (isKeyword
+        ? (isOpt ? @optKeyword : @keyword)
+        : (isOpt ? @opt : @required)))
+
+    return #core.flan.ast.Arg@1 {
+      guard:  ?guard[@node],
+      key:    ?((isColon && !isRest) ? name : written),
+      :kind,
+      :?name,
+      span:   spanFrom(start),
+      unused: ?(isUnused ? true : void)
+    }
+  }
+
+  ---
+  Reads the name of an argument, or the `-` in place of one.
+
+  * returns: The name, or `void` for a `-`.
+  ---
+  fn readArgName() :: ?Symbol {
+    if (tokens[at][@text] != "-") {
+      return readBoundName()
+    }
+
+    at += 1
+  }
+
+  ---
+  Reads the guard of a function's result, if it has one.
+
+  * args:
+    * place: Where the function stands.
+  * returns: The guard's node.
+  ---
+  fn readResultGuard(place :: Record) :: ?Pickle {
+    if (peek(place)[@text] != "::") {
+      return
+    }
+
+    const next = tokens[at + 1]
+
+    if ((next[@text] == "void")
+        && !(next[@isAfterBreak] && place[@isLine])) {
+      at += 2
+      return #core.flan.ast.VoidGuard@1 { span: spanFrom(next[@start]) }
+    }
+
+    const guard = readGuard(place, false)
+    const node  = guard[@node]
+
+    if (!guard[@isOpt]) {
+      return node
+    }
+
+    return #core.flan.ast.OptionalGuard@1 {
+      guard: node, span: spanFrom(next[@start])
+    }
+  }
+
   // Operators.
 
   ---
@@ -2436,8 +3478,24 @@ class Parser {
   ---
   fn parseExpression(place :: Record, then :: Function) :: void {
     go(fn (-) {
-      parseOperand(place, fn (operand) { parseOperators(place, operand, then) })
+      if (FORM_WORDS[peek(place)[@text]]?) {
+        parseForm(place, then)
+      } else {
+        parseOperation(place, then)
+      }
     }, null)
+  }
+
+  ---
+  Parses an expression which may not be one of the forms of `parseForm()`, such
+  as a part of a conditional.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseOperation(place :: Record, then :: Function) :: void {
+    parseOperand(place, fn (operand) { parseOperators(place, operand, then) })
   }
 
   ---
@@ -2612,12 +3670,14 @@ class Parser {
       stops:  { ",": ?place[@stops][@","], ":": true }
     }
 
-    parseExpression(inThen, fn (yes) {
-      expect(":")
-      parseExpression(place, fn (no) {
-        go(then, ifNode(test[@node], yes, no, spanFrom(test[@start])))
+    go(fn (-) {
+      parseOperation(inThen, fn (yes) {
+        expect(":", place)
+        parseOperation(place, fn (no) {
+          go(then, ifNode(test[@node], yes, no, spanFrom(test[@start])))
+        })
       })
-    })
+    }, null)
   }
 
   ---
@@ -2846,7 +3906,7 @@ class Parser {
     } else if (text == "[") {
       parseArray(then)
     } else if ((text == "{") && !isRecordAhead()) {
-      notYet("a block", start)
+      parseBlock(place, then)
     } else if (text == "{") {
       parseRecord(then)
     } else if (isIdentForm(at)) {
@@ -2901,6 +3961,12 @@ class Parser {
         #core.flan.ast.Block@1 { span: spanFrom(start), statements: [] })
     } else if (text == "new") {
       parseNew(place, then)
+    } else if (text == "breaker") {
+      at += 1
+
+      const name = readName()
+
+      go(then, varRefNode(`break ${name}`, spanFrom(start)))
     } else {
       go(then, referenceTo(readName(), start))
     }
@@ -3758,7 +4824,7 @@ class FlanParser {
     * path: What to call the text, which the AST's span has as its `path`. By
       default, it is `"text"`.
     * form: The form of program which the text is of, as `flanCode.parse()` has
-      it. By default, it is `@program`. So far, only `@expression` is parsed.
+      it. By default, it is `@program`. `@topLevel` is not parsed yet.
     * itemName: The name of the value which a program of the form `@topLevel`
       is run against.
     * prelude: Imports to parse the text after. None are parsed yet.
@@ -3771,15 +4837,15 @@ class FlanParser {
     unused :itemName :: ?Symbol,
     :prelude         :: ?String
   ) :: Pickle {
-    if ((form ?? @program) != @expression) {
-      notYet(`a program of the form $`${form ?? @program}$``, 0)
+    if ((form ?? @program) == @topLevel) {
+      notYet("a program of the form `@topLevel`", 0)
     } else if (prelude?) {
       notYet("a prelude", 0)
     }
 
     const parser = new Parser(new Tokenizer(text).read())
 
-    return parser.expressionProgram(path ?? "text")
+    return parser.program(path ?? "text", (form ?? @program) == @expression)
   }
 
   ---

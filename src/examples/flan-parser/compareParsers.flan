@@ -24,9 +24,13 @@ many came to each of these ends:
 * `same`: Both gave the same AST.
 * `different`: The ASTs differ, or the parser here refused what the built-in one
   takes, or failed.
-* `accepted`: The parser here took what the built-in one refuses.
+* `accepted`: The parser here took what the built-in one refuses. It does not
+  make all of the checks yet which the built-in one does.
 * `refused by both`: The text is not well-formed. The messages are not compared.
 * `not yet`: The parser here stopped at something which it does not parse yet.
+* `not whole alone`: With `--pieces`, the built-in parser takes the expression
+  where it is, but not by itself, as one with a `break` of a loop around it. The
+  expressions inside it are compared in its place.
 
 It exits with the status `1` if there are any `different` or `accepted`.
 ---
@@ -65,18 +69,23 @@ const ends = {
   different: "different",
   accepted:  "accepted",
   refused:   "refused by both",
-  notYet:    "not yet"
+  notYet:    "not yet",
+  partial:   "not whole alone"
 }
 
 ---
 The types of the nodes which `--pieces` compares by themselves, as the keys of a
-record. A node of another type is a statement's, or has statements in it.
+record. A node of another type is not an expression's.
 ---
 const pieceTypes = {
+  core.flan.ast.Block@1:        true,
   core.flan.ast.Call@1:         true,
+  core.flan.ast.Function@1:     true,
   core.flan.ast.If@1:           true,
   core.flan.ast.Literal@1:      true,
   core.flan.ast.Message@1:      true,
+  core.flan.ast.Throw@1:        true,
+  core.flan.ast.Try@1:          true,
   core.flan.ast.VarRef@1:       true,
   core.flan.ast.VoidWrangler@1: true
 }
@@ -367,9 +376,11 @@ fn comparePieces(
           parser, `(${piece})`, { form: @expression, path: name })
         const end    = result[@end]
 
-        // A span which both refuse is no expression, but several arguments or
-        // elements, say, or uses what is around it.
-        if (end != @refused) {
+        // A span which the built-in parser refuses may also be no expression,
+        // but several arguments or elements, say.
+        if ((end == @refused) || (end == @accepted)) {
+          note(@partial, name)
+        } else {
           note(end, `${name}@${start}+${span[@length]}`, result[@why])
           goesInside = end == @notYet
         }
@@ -425,7 +436,9 @@ given[@args].forEach(fn (-, path) {
 })
 
 stdout.printStr(`${given[@args].length} files\n`)
-[@same, @different, @accepted, @refused, @notYet].forEach(fn (-, end) {
+[
+  @same, @different, @accepted, @refused, @notYet, @partial
+].forEach(fn (-, end) {
   stdout.printStr(`${counts[end]} ${ends[end]}\n`)
 })
 notYetCounts.forEach(fn (what, count) {
