@@ -394,7 +394,7 @@ body (see [recursion depth](#recursion-depth)).
   evaluating the program; or in writing its value (a result of `fvi`, or what
   `flan --eval` prints) or its AST (`flan --debug-ast`). With
   `--incremental-writes=on`, a value whose writing ends that way has had its
-  text before that point written, and a newline after it.
+  text before that point written.
 
 | Nesting | Deepest that works |
 |---------|--------------------|

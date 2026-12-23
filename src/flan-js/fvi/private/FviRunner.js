@@ -37,9 +37,10 @@ import { Source } from '#p/Source';
  * tty and the rendering of the results (`ResultFileSink`), and the grant:
  * what the user's program is granted, which the system program passes on,
  * and the system program's own capabilities, `openResultFile` (which opens
- * the result file, once the program has checked the user's program) and
+ * the result file, once the program has checked the user's program),
  * `noteCurrentSourceFile` (which it gives each source's name before reading
- * it). An error which ends the system program's vat itself (one past a
+ * it), and `endPartialLine` (which it calls before it writes an error
+ * message). An error which ends the system program's vat itself (one past a
  * limit of the implementation, met in reading) is reported here, by `fvi`'s
  * message rules, after the name of the source being read.
  */
@@ -126,9 +127,10 @@ export class FviRunner {
    * Reports an error which ended the system program's vat itself, and exits:
    * one which is no catalogued problem by its message; a syntax error
    * (located already) as it is; and any other after the name of the source
-   * being read, by `fvi`'s message rules (system Flan's `fviErrors`,
-   * `inputErrorLine()`). With status `1` while reading, and `2` before any
-   * source is read (as for an error in parsing the user's program).
+   * being read, if one is, by `fvi`'s message rules (system Flan's
+   * `fviErrors`, `inputErrorLine()`). None has a location in the system
+   * program. With status `2` before the result file is open, while the user's
+   * program is being checked, and `1` after that.
    *
    * @param {FlanError} error The error the call of the vat raised.
    * @returns {never} Never returns.
@@ -139,13 +141,17 @@ export class FviRunner {
     const value   = (ending instanceof FlanRuntimeError) ? ending.value : null;
     const problem = (value instanceof FabricError) ? value.problem : null;
     const name    = this.#current.name;
+    const message = (ending instanceof FlanRuntimeError)
+      ? ending.catalogMessage
+      : ending.message;
     const line    = ((problem === null) || (name === null))
-      ? ending.message
+      ? message
       : SystemFlan.call(FviRunner.#ERRORS_MODULE, 'inputErrorLine',
         [problem, name]);
 
+    this.#resultFile.endPartialLine();
     this.#io.write(2, `${line}\n`);
-    throw new Exit((name === null) ? 2 : 1);
+    throw new Exit(this.#resultFile.isOpen ? 1 : 2);
   }
 
   //
@@ -235,9 +241,10 @@ export class FviRunner {
     // grant, which it passes on: `openResultFile`, which opens the result
     // file (once, when the user's program has been checked) and gives
     // what the user's program's vat is initialized with besides;
-    // and `noteCurrentSourceFile`, which is given each source's name before
-    // it is read, and remembers it. It opens the input files with the
-    // grant's `fileSystem`.
+    // `noteCurrentSourceFile`, which is given each source's name before
+    // it is read, and remembers it; and `endPartialLine`, which has an error
+    // message start on a line of its own at a terminal. It opens the input
+    // files with the grant's `fileSystem`.
     const openResultFile = new FabricFunction(
       iotas.makeIota('openResultFile'), 0,
       () => FviRunner.#openResultFile(runResultFile, grant, iotas));
@@ -247,6 +254,12 @@ export class FviRunner {
         current.name = /** @type {FabricString} */ (name).value;
         return null;
       });
+    const endPartialLine = new FabricFunction(
+      iotas.makeIota('endPartialLine'), 0,
+      () => {
+        runResultFile.endPartialLine();
+        return null;
+      });
 
     const system = SystemFlan.makeProgram(FviRunner.#MAIN_PROGRAM, iotas);
     const face   = /** @type {FabricForwarder} */ (system.init([
@@ -254,7 +267,8 @@ export class FviRunner {
         ...grant.entries(),
         ['options', FviRunner.#optionsOf(options)],
         ['openResultFile', openResultFile],
-        ['noteCurrentSourceFile', noteCurrentSourceFile]
+        ['noteCurrentSourceFile', noteCurrentSourceFile],
+        ['endPartialLine', endPartialLine]
       ])
     ], null));
 

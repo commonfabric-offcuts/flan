@@ -708,11 +708,11 @@ so that, as a built-in function's, the error is located at the call; the
 
 Those modules are internal: each is the import source
 <code>sys:<i>name</i></code>, which only a vat of system Flan serves to its
-programs (the manual's "`sys:`" in `runtime/imports.md`), so that system
+programs (the manual's "`sys:`" in `docs/flan/imports.md`), so that system
 programs may import them and no user program can; any vat's modules may. The
 modules in `src/flan-system/core/` are public: each gives the import source
 <code>core:<i>name</i></code> its exports (the manual's "Sources written in
-Flan" in `runtime/imports.md`), joining the source's built-in members, if it
+Flan" in `docs/flan/imports.md`), joining the source's built-in members, if it
 has any. The first is `core:options`, the parsing of a command's arguments
 against a description of its options, for programs and for `fvi`'s own
 command line (later, `flan`'s). `FlanModules` parses a module with
@@ -819,7 +819,10 @@ In JS:
     has been checked (reporting an output it cannot open as a usage error
     itself) and gives `{ resultFile, format, print }`;
   - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
-    name before reading it, and which remembers it.
+    name before reading it, and which remembers it;
+  - `endPartialLine()`, which `fviMain` calls before it writes an error
+    message, and which ends the line which the last text written to a terminal
+    leaves off partway through (`PartialLine`, which `flan` uses too).
 
   `fviMain` opens the input files with the grant's `fileSystem`.
 
@@ -831,7 +834,7 @@ In JS:
   `FviRunner` reports itself is one that ends `fviMain`'s vat, such as one
   past a limit met in reading: it is reported after the name of the source
   last noted, by `fviErrors`' `inputErrorLine()`, with status 1 (2 before
-  any source, as in parsing the user's program).
+  the result file is open, as in parsing the user's program).
 
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness

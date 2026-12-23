@@ -1,4 +1,4 @@
-import { OutputBuffer, StreamStyles } from '@this/cli-common';
+import { OutputBuffer, PartialLine, StreamStyles } from '@this/cli-common';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
 import { Utf8 } from '@this/util';
@@ -81,6 +81,12 @@ export class ResultFileSink {
   #isTerminal = false;
 
   /**
+   * @type {PartialLine} Whether what the run has written to a terminal leaves
+   * off partway through a line.
+   */
+  #partialLine;
+
+  /**
    * @type {?PrintFormat} The format of the last value written here, or
    * `null` if none has been.
    */
@@ -112,6 +118,7 @@ export class ResultFileSink {
     this.#options          = options;
     this.#outputBufferSize = outputBufferSize;
     this.#stdin            = stdin;
+    this.#partialLine      = new PartialLine(options.tty);
   }
 
   //
@@ -168,6 +175,15 @@ export class ResultFileSink {
    */
   get output() {
     return this.#openResults();
+  }
+
+  /**
+   * Ends the line which what the run has written to a terminal leaves off
+   * partway through, if it does, before an error message
+   * (`PartialLine#end()`).
+   */
+  endPartialLine() {
+    this.#partialLine.end();
   }
 
   /**
@@ -241,7 +257,13 @@ export class ResultFileSink {
     this.#bufferedIo = bufferedIo;
     this.#isTerminal = options.tty.isTerminal({ isTTY: output.isTTY });
     this.#results    = new ResultsOutput(
-      bufferedIo, this.#isTerminal, toStdout, streamStyles);
+      bufferedIo,
+      {
+        results: output.isTTY,
+        stdout:  Boolean(io.isTTY),
+        stderr:  Boolean(io.stderrIsTTY)
+      },
+      this.#partialLine, toStdout, streamStyles);
 
     return record;
   }
@@ -261,10 +283,7 @@ export class ResultFileSink {
    * Writes a value in a format, followed by a newline: the print sink's
    * `printValue()`, which a data format's `write()` to the result file
    * comes to. The `debug` format shows an object's state here
-   * (`PrintFormat#withState()`), the host's own rendering being tooling. The
-   * value is printed by `ResultsOutput#printValue()` as a result, and so,
-   * if it cannot be written and the output is treated as a terminal, the
-   * line written of it is ended.
+   * (`PrintFormat#withState()`), the host's own rendering being tooling.
    *
    * @param {BaseFabricValue} value The value.
    * @param {PrintFormat} format The format.

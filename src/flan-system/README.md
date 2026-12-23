@@ -71,11 +71,11 @@ alone, and never run (see [below](#skeletons)).
 ## The module format
 
 A module, internal or in `core/`, is a Flan module, as the manual's
-"Modules" in `runtime/imports.md` describes one: a program whose top-level
-`const`, function, and class statements written with `export` are what it
-exports, and which has no result (no `=>` at its top level). The exports,
-by name, are what a module in `core/` gives its source: what an `import`
-binds, with the source's built-in members, if it has any.
+["Modules"](../../docs/flan/imports.md#modules) describes one: a program whose
+top-level `const`, function, and class statements written with `export` are what
+it exports, and which has no result (no `=>` at its top level). The exports, by
+name, are what a module in `core/` gives its source: what an `import` binds,
+with the source's built-in members, if it has any.
 
 ```scala
 import { tty } from core:

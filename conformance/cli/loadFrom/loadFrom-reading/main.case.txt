@@ -53,13 +53,25 @@ $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.flan z
 
 #
 # A program that does not parse is a usage error, as an inline one is,
-# located in the file; so is a variable `fvi` does not bind.
+# located in the file; so are one whose text is not UTF-8, and a variable `fvi`
+# does not bind.
 #
 
 $ fvi --load-from=bad.flan < value.fval
 --
 stderr:
 bad.flan:3:1: Expected an expression.
+--
+exit 2
+
+not-utf8.flan: values
+"1\n2 " #0x[ff] "\n"
+--
+
+$ fvi --no-read --load-from=not-utf8.flan
+--
+stderr:
+not-utf8.flan:2:3: Invalid UTF-8 byte sequence at byte 4.
 --
 exit 2
 

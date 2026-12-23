@@ -4,7 +4,7 @@ in a vat of its own after it has read its command line. It parses the
 user's program, makes a vat of it and initializes it, reads the input, and
 runs the program against each value read, the program writing each result
 itself; and it reports what goes wrong, as `fvi` does (the manual's
-`fvi/README.md`), with `sys:fviErrors`' lines and the exit statuses `fvi`
+`docs/tools/fvi.md`), with `sys:fviErrors`' lines and the exit statuses `fvi`
 gives: `2` for an error in the program found before any input is read,
 `1` for an error in reading the input or in running the program, and a
 status the program gives with `exit`.
@@ -28,6 +28,10 @@ passes on, and, for itself alone:
   every check of the program has passed, and gives `{ resultFile, format,
   print }`, the keyword arguments the program's vat is initialized with; or,
   having reported an output it cannot open as a usage error, nothing.
+* `endPartialLine`, the host's function which is called before an error message
+  is written, and which has it start on a line of its own at a terminal: if the
+  last text written to a terminal leaves off partway through a line, it ends
+  that line.
 * `noteCurrentSourceFile`, the host's function which is given the name of
   each source before it is read, so that the host can name the source in
   reporting an error which ends this vat itself (one past a limit of the
@@ -48,7 +52,7 @@ The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
 const OWN_KEYS = [
-  @options, @openResultFile, @noteCurrentSourceFile, @vats
+  @options, @openResultFile, @noteCurrentSourceFile, @endPartialLine, @vats
 ]
 
 ---
@@ -60,14 +64,14 @@ every `core:` module in this vat, of which this program uses none.
 const READ_FORMATS = { :flanCode, :fval1, :fvj1, :json, :jsonc, :string }
 
 ---
-The tag of the problem of a call of a vat which has ended.
----
-const VAT_ENDED = @"core.problem.VatEnded@1"
-
----
 The tag of the problem of a vat's ending by its program's `exit`.
 ---
 const EXITED = @"core.problem.Exited@1"
+
+---
+The tag of the problem of a use of a stream which is closed.
+---
+const STREAM_CLOSED = @"core.problem.StreamClosed@1"
 
 ---
 The tag of the problem of a variable which the program does not bind.
@@ -92,14 +96,25 @@ fn main(grant :: Record) :: Object {
   const program   = { path: source[@path], text: source[@text] }
 
   ---
-  Writes a line to `stderr`, and exits with a status.
+  Writes an error message to `stderr`, and exits with a status. If the user's
+  program has closed `stderr`, which is this program's too, the message has
+  nowhere to go.
 
   * args:
-    * line: The line, without its newline.
+    * line: The message's line, without its newline.
     * status: The status.
   ---
   fn fail(line :: String, status :: Int) :: void {
-    stderr.printStr(`${line}\n`)
+    grant[@endPartialLine]()
+
+    try {
+      stderr.printStr(`${line}\n`)
+    } catch (e) {
+      if (e.problem.tag != STREAM_CLOSED) {
+        throw e
+      }
+    }
+
     exit.break(status)
   }
 
@@ -171,18 +186,20 @@ fn main(grant :: Record) :: Object {
   ---
   Reports an error the user's program raised as it ran, which ends the run:
   the vat's ending by its `exit` as its status, and any other as the line
-  for it, with the status `1`.
+  for it, with the status `1`. Whether the vat has ended is asked of the vat,
+  since a program may throw any problem, that of a vat's ending included.
 
   * args:
-    * error: The error, an `Error` of this vat, made again from the program's.
+    * vat: Its vat.
+    * error: The error, an `Error` of this vat, made again from the program's;
+      if the program's vat has ended, one with what ended it as its cause.
     * name: The name of the source of the value it ran against, or nothing with
       `--no-read`.
   ---
-  fn runFailed(error :: Error, name :: ?String) :: void {
-    const ended = (error.problem.tag == VAT_ENDED) && error.cause?
-    const cause = ended ? error.cause : error
+  fn runFailed(vat :: Vat, error :: Error, name :: ?String) :: void {
+    const cause = vat.ended ? error.cause : error
 
-    if (ended && (cause.problem.tag == EXITED)) {
+    if (vat.ended && (cause.problem.tag == EXITED)) {
       exit.break(cause.problem.payload[@status])
     }
 
@@ -195,15 +212,16 @@ fn main(grant :: Record) :: Object {
   error it raises.
 
   * args:
+    * vat: Its vat.
     * face: Its face.
     * value: The value, or nothing with `--no-read`.
     * name: The name of the value's source, or nothing with `--no-read`.
   ---
-  fn runOn(face :: Forwarder, ?value, name :: ?String) :: void {
+  fn runOn(vat :: Vat, face :: Forwarder, ?value, name :: ?String) :: void {
     try {
       face.run(?value)
     } catch (e) {
-      runFailed(e, ?name)
+      runFailed(vat, e, ?name)
     }
   }
 
@@ -215,10 +233,11 @@ fn main(grant :: Record) :: Object {
   read to its end, as a file is.
 
   * args:
+    * vat: The user's program's vat.
     * face: The user's program's face.
     * src: The source, a record as `options`' `sources` gives it.
   ---
-  fn readAndRun(face :: Forwarder, src :: Record) :: void {
+  fn readAndRun(vat :: Vat, face :: Forwarder, src :: Record) :: void {
     const name       = src[@name]
     const readFormat = options[@readFormat]
     const format     = READ_FORMATS[readFormat[@formatName]]
@@ -231,7 +250,7 @@ fn main(grant :: Record) :: Object {
     // `catch` is one in reading.
     try {
       if (src[@text]?) {
-        runOn(face, format.parse(src[@text], path: name), name)
+        runOn(vat, face, format.parse(src[@text], path: name), name)
         return
       }
 
@@ -243,7 +262,7 @@ fn main(grant :: Record) :: Object {
         const value = format.readToEnd(stream)
 
         stream.close()
-        runOn(face, value, name)
+        runOn(vat, face, value, name)
         return
       }
 
@@ -260,7 +279,7 @@ fn main(grant :: Record) :: Object {
         try {
           face.run(value)
         } catch (e) {
-          runFailed(e, name)
+          runFailed(vat, e, name)
         }
       }
 
@@ -280,9 +299,9 @@ fn main(grant :: Record) :: Object {
       const face   = vat.init(...: opened)
 
       if (noRead) {
-        runOn(face)
+        runOn(vat, face)
       } else {
-        options[@sources].forEach(fn (-, src) { readAndRun(face, src) })
+        options[@sources].forEach(fn (-, src) { readAndRun(vat, face, src) })
       }
     }
   }
