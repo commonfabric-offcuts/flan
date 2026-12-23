@@ -35,24 +35,26 @@ import { TerminalReply } from '@this/cli-common';
  * ever reports a problem: a terminal that cannot be opened, does not answer
  * in time, or answers unintelligibly is simply no answer.
  *
+ * An interactive session whose output is a terminal asks its own question
+ * otherwise, through the input it reads its entries from
+ * ({@link TerminalQuery.queryThrough}), and restores the terminal itself, also
+ * for a signal. The rest of this is about the exchange anywhere else
+ * ({@link TerminalQuery.queryBackground}).
+ *
  * Where nothing listens for `SIGINT`, `SIGTERM`, or `SIGHUP`, which is
- * everywhere but in an interactive session past the point where it asks its
- * own question (it listens for them from then on), one which arrives during
- * the exchange ends the process before the exchange can restore the
- * terminal. On `SIGINT` or `SIGTERM`, Node's own handler puts the terminal
- * back in line mode but leaves `PENDIN` set, and the process dies by the
- * signal (status 130 or 143); on `SIGHUP`, for which Node has no such
- * handler, the terminal stays in raw mode (status 129). This is so even where
- * the process was started with the signal ignored, since Node gives it its
- * default action as it starts. Nothing here can act on such a signal. The
- * exchange is synchronous, since it is asked for in the middle of a run (as
- * styles are resolved, or by a program), and Node runs a JavaScript listener
- * for a signal only from its event loop, which turns only once the code which
- * asked has returned to it; a worker thread sees no signals, and Node can
- * neither block signals nor set a terminal's flags itself. Closing this for a
- * session's own question would take asking it asynchronously, so that listeners
- * could restore the terminal and raise the signal again; closing it everywhere
- * would take doing the exchange in native code.
+ * everywhere but in such a session, one which arrives during the exchange ends
+ * the process before the exchange can restore the terminal. On `SIGINT` or
+ * `SIGTERM`, Node's own handler puts the terminal back in line mode but leaves
+ * `PENDIN` set, and the process dies by the signal (status 130 or 143); on
+ * `SIGHUP`, for which Node has no such handler, the terminal stays in raw mode
+ * (status 129). This is so even where the process was started with the signal
+ * ignored, since Node gives it its default action as it starts. Nothing here
+ * can act on such a signal. The exchange is synchronous, since it is asked for
+ * in the middle of a run (as styles are resolved, or by a program), and Node
+ * runs a JavaScript listener for a signal only from its event loop, which turns
+ * only once the code which asked has returned to it; a worker thread sees no
+ * signals, and Node can neither block signals nor set a terminal's flags
+ * itself. Closing this would take doing the exchange in native code.
  *
  * ## The terminal's input during the exchange
  *
@@ -179,6 +181,69 @@ export class TerminalQuery {
     const { color, input } = TerminalReply.scan(bytes);
 
     return { color, input };
+  }
+
+  /**
+   * Asks a terminal for its background color, as {@link #queryBackground}
+   * does, but asynchronously and through streams of the caller's, so that the
+   * caller's listeners for signals run in the meantime. The caller has put the
+   * terminal in raw mode, and restores it.
+   *
+   * The input comes back whole. Where the time is up before the terminal has
+   * answered all of it, that includes any part of a reply, so that a reader
+   * which knows replies can tell what comes later as the rest of it.
+   *
+   * @param {import('node:stream').Readable} input Stream which reads the
+   *   terminal. It is paused, after.
+   * @param {import('node:stream').Writable} output Stream which writes to it.
+   * @returns {Promise<QueryResult>} The color, and the user's input.
+   */
+  static queryThrough(input, output) {
+    return new Promise((resolve) => {
+      let bytes = TerminalQuery.#EMPTY;
+
+      const finish = () => {
+        const scanned = TerminalReply.scan(bytes);
+
+        clearTimeout(timer);
+        input.off('data', onData);
+        input.off('end', finish);
+        input.pause();
+        resolve({
+          color: scanned.color,
+          input: scanned.complete ? scanned.input : bytes
+        });
+      };
+
+      const onData = (/** @type {Uint8Array} */ chunk) => {
+        bytes = TerminalQuery.#concat([bytes, chunk]);
+
+        if (TerminalReply.scan(bytes).complete) {
+          finish();
+        }
+      };
+
+      const timer = setTimeout(finish, TerminalQuery.TIMEOUT_MSEC);
+
+      input.on('data', onData);
+      input.on('end', finish);
+      output.write(TerminalReply.QUERY);
+    });
+  }
+
+  /**
+   * Reads the controlling terminal once, without waiting, and drops what it
+   * reads: for a terminal just put back in line mode, by a process which is
+   * about to end, so that its settings are left as they were found (see the
+   * `PENDIN` flag, above).
+   */
+  static settle() {
+    const fd = TerminalQuery.#openElseNull();
+
+    if (fd !== null) {
+      TerminalQuery.#readNow(fd);
+      nodeFs.closeSync(fd);
+    }
   }
 
   /**

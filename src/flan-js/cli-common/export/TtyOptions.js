@@ -87,6 +87,18 @@ export class TtyOptions {
   }
 
   /**
+   * Determines whether {@link #paletteFor} asks the terminal for its background
+   * color. This is the `ttyPolicy` module's `needsBackground()`.
+   *
+   * @param {{ isTTY: boolean, env: object }} facts The facts (see
+   *   {@link #printOptions}).
+   * @returns {boolean} `true` iff it does.
+   */
+  needsBackground(facts) {
+    return TtyOptions.#callPolicy('needsBackground', this.#options, facts);
+  }
+
+  /**
    * Resolves these options and the facts about an output into the palette
    * a value printed there is styled by: when the output is colored, the
    * whole palette, as {@link #printOptions} describes it, and otherwise none.
@@ -109,8 +121,7 @@ export class TtyOptions {
       return null;
     }
 
-    const color   = TtyOptions.#callPolicy(
-      'needsBackground', this.#options, facts)
+    const color   = this.needsBackground(facts)
       ? facts.queryBackground()
       : null;
     const palette = TtyOptions.#callOptions('paletteOf', [

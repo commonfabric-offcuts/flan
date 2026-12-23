@@ -86,6 +86,15 @@ export class StreamStyles {
   //
 
   /**
+   * @returns {boolean} Whether working out the palettes of the two streams asks
+   * the terminal for its background color.
+   */
+  get needsBackground() {
+    return [...this.#facts.keys()].some(
+      (fd) => this.#tty.needsBackground(this.#factsFor(fd)));
+  }
+
+  /**
    * Gets the format to print a value to a stream in: the program's, with
    * the stream's settings filled in where the program gave no palette or no
    * width ({@link StreamStyles.filled}).
