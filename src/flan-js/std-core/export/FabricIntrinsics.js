@@ -1,8 +1,8 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
-  FabricInt, FabricMessage, FabricObject, FabricPickle, FabricRecord,
-  FabricSymbol, FabricUserClass, FabricUserObject, IotaFactory,
-  SystemIotas
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
+  FabricFloat, FabricFunction, FabricHash, FabricInt, FabricMessage,
+  FabricObject, FabricPickle, FabricQuant, FabricRecord, FabricSymbol,
+  FabricUserClass, FabricUserObject, IotaFactory, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -27,11 +27,12 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * `op <=>`, which every value has, this object included; an arithmetic or
  * bitwise one calls the first operand's method `op ` and the operator with
  * the second);
- * `pickle`, which a pickle with an expression in it parses to a call
- * of; `array` and `emptyArray`, which make arrays; and `record`, which makes
- * records. A Flan AST's `Intrinsics` node evaluates to it, and so does the
- * universal prelude's `intrinsics`; the import source `core:intrinsics`
- * holds the standard set, as `intrinsics`.
+ * `pickle`, which a pickle with an expression in it parses to a call of;
+ * `array` and `emptyArray`, which make arrays; `record`, which makes records;
+ * and `quantFrom` and `hashFrom`, which make a `quant` and a `hash` of their
+ * parts, as no form does. A Flan AST's `Intrinsics` node evaluates to it, and
+ * so does the universal prelude's `intrinsics`; the import source
+ * `core:intrinsics` holds the standard set, as `intrinsics`.
  *
  * The intrinsics are an option of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the
@@ -677,6 +678,30 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
+   * The method `hashFrom`: makes a hash from an algorithm tag, which must be a
+   * `symbol`, and a payload, which must be a `blob`. It is not named `hash`,
+   * which is a method that every value has, this object included.
+   *
+   * @param {BaseFabricValue} tag The algorithm tag.
+   * @param {BaseFabricValue} blob The payload.
+   * @returns {FabricHash} The hash.
+   * @throws {FlanRuntimeError} Thrown if one of the parts is not of its type.
+   */
+  _model_hashFrom(tag, blob) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    if (!(tag instanceof FabricSymbol)) {
+      throw FlanRuntimeError.partWrongClass(
+        'hash tag', 'Symbol', tag.className);
+    } else if (!(blob instanceof FabricBlob)) {
+      throw FlanRuntimeError.partWrongClass(
+        'hash payload', 'Blob', blob.className);
+    }
+
+    return new FabricHash(tag, blob);
+  }
+
+  /**
    * The method `message`: makes a message from a name, which must be a
    * `symbol`, positional arguments, which must be an `array` with no holes,
    * and keyword arguments, which must be a `record`, the empty record if
@@ -736,6 +761,30 @@ export class FabricIntrinsics extends FabricObject {
     }
 
     return new FabricPickle(tag, payload);
+  }
+
+  /**
+   * The method `quantFrom`: makes a `quant` from a unit, which must be a
+   * `symbol`, and a value, which must be an `int` or a `float`.
+   *
+   * @param {BaseFabricValue} unit The unit.
+   * @param {BaseFabricValue} value The value.
+   * @returns {FabricQuant} The `quant`.
+   * @throws {FlanRuntimeError} Thrown if one of the parts is not of its type.
+   */
+  _model_quantFrom(unit, value) {
+    // A program's values, so checked: what they are is not known by
+    // construction.
+    if (!(unit instanceof FabricSymbol)) {
+      throw FlanRuntimeError.partWrongClass(
+        'quant unit', 'Symbol', unit.className);
+    } else if (!((value instanceof FabricInt)
+        || (value instanceof FabricFloat))) {
+      throw FlanRuntimeError.partWrongClass(
+        'quant value', ['Int', 'Float'], value.className);
+    }
+
+    return new FabricQuant(unit, value);
   }
 
   /**
