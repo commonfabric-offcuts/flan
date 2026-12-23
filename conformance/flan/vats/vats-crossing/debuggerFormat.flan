@@ -1,0 +1,24 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const program = flanCode.readToEnd(
+  fileSystem.openRead("debuggerFormatChild.flan"))
+
+---
+Gives a new vat each of some values, by a call of its own, and gets what it says
+of them all.
+---
+fn told(values :: Array) :: Array {
+  const vat = vats.make(program).init()
+
+  values.map(fn (-, value) => vat.keep(value))
+
+  return vat.answer()
+}
+
+const format = debugger.format
+
+fval1.write(stdout, {
+  debuggerFirst: told([debugger, format]),
+  formatFirst:   told([format, debugger]),
+  formatTwice:   told([format, format])
+})

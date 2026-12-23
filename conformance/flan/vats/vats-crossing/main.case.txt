@@ -522,3 +522,60 @@ $ flan --eval "$(cat child.flan read.flan objectStream.flan)"
   @core.problem.IndexNotInt@1
 ]
 --
+
+#
+# A `fileSystem` which crosses into a vat with one of its own, over the same
+# host facility, is the vat's own there: one which it is given in a call, by
+# the vat which granted it its own or by another; and one which it gives back
+# is again the one of the vat which it came from.
+#
+
+$ flan ownFileSystem.flan
+{
+  given: true,
+  givenBack: true,
+  givenOnward: true
+}
+--
+
+#
+# A `debugger`'s `format` crosses as the `format` of that `debugger` made
+# again. So it is the same object in the receiving vat, whether it crosses by
+# itself or is that of the `debugger` there, and whichever of the two crosses
+# first.
+#
+
+$ flan debuggerFormat.flan
+{
+  debuggerFirst: [
+    [
+      @Debugger,
+      true
+    ],
+    [
+      @DebuggerFormat,
+      true
+    ]
+  ],
+  formatFirst: [
+    [
+      @DebuggerFormat,
+      true
+    ],
+    [
+      @Debugger,
+      true
+    ]
+  ],
+  formatTwice: [
+    [
+      @DebuggerFormat,
+      true
+    ],
+    [
+      @DebuggerFormat,
+      true
+    ]
+  ]
+}
+--
