@@ -5,7 +5,8 @@ manual's `docs/flan/grammar.md` has the syntax, and its `docs/flan/ast/` the
 nodes, their spans, and what each form is made into.
 
 It is an example of a program of some size, and nothing depends on it. It parses
-all of Flan but classes. What it finds of those is the problem
+all of Flan. But a program has no way to make a `quant` or a `hash` whose unit
+or tag FVAL1 does not take, so a literal of one is the problem
 `examples.flanParser.NotYet@1 { start, what }`. Text which is not well-formed is
 `examples.flanParser.SyntaxError@1 { start, what }`, which has not the built-in
 parser's message. In both, `start` counts the code points before the problem.
@@ -19,8 +20,8 @@ The program is made to be run in a vat (see `compareParsers.flan`). Its face is
 an object with the method `parse()`, which takes what `flanCode.parse()` does.
 
 It is in parts, in this order: the lists and spans which the rest use, the
-tokenizer, the AST's nodes, the nodes which literals and calls are made into,
-and the parser itself.
+tokenizer, the AST's nodes, the nodes which literals, calls, and classes are
+made into, and the parser itself.
 
 The numbers, the digits of a `blob` or a `hash`, a `quant`, and a `\u{...}`
 escape are given to the data format `fval1`, whose syntax they are, since a
@@ -231,20 +232,12 @@ const VALUE_WORDS = {
 }
 
 ---
-The reserved words which begin what the parser does not parse yet, each with
-what that is.
----
-const LATER_WORDS = {
-  class: "a class", final: "a class", super: "a `super`", this: "a `this`"
-}
-
----
 The reserved words which begin a form which is a whole expression, and an
 operand only in parentheses: the keys of a record.
 ---
 const FORM_WORDS = {
-  block: true, break: true, continue: true, fn: true, if: true, return: true,
-  throw: true, try: true, while: true
+  block: true, break: true, class: true, continue: true, final: true, fn: true,
+  if: true, return: true, throw: true, try: true, while: true
 }
 
 ---
@@ -254,7 +247,7 @@ const OTHER_WORDS = {
   as: true, breaker: true, catch: true, const: true, delete: true, else: true,
   export: true, extends: true, finally: true, hole: true, import: true,
   instanceof: true, let: true, new: true, public: true, static: true,
-  unused: true, void: true
+  super: true, this: true, unused: true, void: true
 }
 
 ---
@@ -277,6 +270,34 @@ const UNIVERSAL_PRELUDE = #core.flan.ast.Import@1 {
     @Error, @Function
   ].map(fn (-, name) => { key: name, :name }),
   source:   "core:base"
+}
+
+---
+The methods which every class has as an object, but for its operators', as the
+keys of a record. A getter is here both with its `get ` and without it.
+---
+const CLASS_METHODS = {
+  accepts:          true,
+  assertAccepts:    true,
+  class:            true,
+  "get class":      true,
+  "get iota":       true,
+  "get name":       true,
+  "get superclass": true,
+  hash:             true,
+  iota:             true,
+  name:             true,
+  superclass:       true
+}
+
+---
+The base of the name of the argument which stands for a constructor's argument
+named like an instance variable, before that name; and those of the arguments of
+the constructor of a class which has none in the text. Like `OPT_VALUE_NAME`,
+each has a space in it.
+---
+const CONSTRUCTOR_NAMES = {
+  arg: "arg ", args: "new args", keywords: "new keywords"
 }
 
 ---
@@ -315,6 +336,12 @@ The base of the name which an optional argument's value is bound to in the block
 it is made into. The text can write it only with `#ident(...)`.
 ---
 const OPT_VALUE_NAME = "opt value"
+
+---
+The name which a function or a class with none has in its own code. The text can
+write it only with `#ident(...)`.
+---
+const ANONYMOUS_NAME = @"(anonymous)"
 
 ---
 What a line break stands for where one ends an expression.
@@ -386,7 +413,7 @@ An array of strings.
 const Strings = arrayOf(String)
 
 ---
-Stops the parse at something which this parser does not parse yet.
+Stops the parse at something which this parser does not parse.
 
 * args:
   * what: What it is.
@@ -485,7 +512,7 @@ Tells whether a word is reserved.
 * returns: Whether it is.
 ---
 fn isReserved(word :: String) :: Boolean => (
-  VALUE_WORDS[word]? || LATER_WORDS[word]? || FORM_WORDS[word]?
+  VALUE_WORDS[word]? || FORM_WORDS[word]? || OTHER_WORDS[word]?
     || OTHER_WORDS[word]?)
 
 ---
@@ -1554,11 +1581,11 @@ Makes a reference to a variable.
 
 * args:
   * name: The variable's name.
-  * span: The reference's span.
+  * span: The reference's span, if it has one.
 * returns: The node, a `VarRef`.
 ---
-fn varRefNode(name :: String, span :: Record) :: Pickle => (
-  #core.flan.ast.VarRef@1 { name: symbolOf(name), :span })
+fn varRefNode(name :: String, span :: ?Record) :: Pickle => (
+  #core.flan.ast.VarRef@1 { name: symbolOf(name), :?span })
 
 ---
 Makes a call whose message is known as written.
@@ -1737,10 +1764,10 @@ Makes a block with one statement, or none, and no result.
 * returns: The node.
 ---
 fn plainBlockNode(
-  statements  :: Array,
-  span        :: Record,
-  breakerName :: ?Symbol
-) :: Pickle => #core.flan.ast.Block@1 { :?breakerName, :span, :statements }
+  statements   :: Array,
+  span         :: ?Record,
+  :breakerName :: ?Symbol
+) :: Pickle => #core.flan.ast.Block@1 { :?breakerName, :?span, :statements }
 
 ---
 Gets the nodes of the statements of one kind.
@@ -1813,18 +1840,27 @@ fn blockNode(
 
     inner = #core.flan.ast.Block@1 {
       breakerName: ?(isWhole ? breakerName : void),
-      funcs:       ?((funcs.length == 0) ? void : funcs),
+      funcs:       ?orVoid(funcs),
       result:      ?result,
       resultOpt:   ?((result? && parsed[@isOpt]) ? true : void),
       span:        ?ownSpan,
       statements:  isLast ? [...others, inner] : others,
-      vars:        ?((vars.length == 0) ? void : vars)
+      vars:        ?orVoid(vars)
     }
     i -= 1
   }
 
   return inner
 }
+
+---
+Gets a list of nodes as a field of a node has it, which is not there for none.
+
+* args:
+  * nodes: The nodes.
+* returns: The nodes, or `void` if there are none.
+---
+fn orVoid(nodes :: Array) :: ?Array => ?((nodes.length == 0) ? void : nodes)
 
 ---
 Gives an import its bindings.
@@ -1837,9 +1873,7 @@ Gives an import its bindings.
 fn withBindings(node :: Pickle, bindings :: Array) :: Pickle {
   const payload = node.payload.without(@bindings)
 
-  return #core.flan.ast.Import@1 {
-    ...payload, bindings: ?((bindings.length == 0) ? void : bindings)
-  }
+  return #core.flan.ast.Import@1 { ...payload, bindings: ?orVoid(bindings) }
 }
 
 ---
@@ -2247,6 +2281,256 @@ fn unspanned(node :: Pickle) :: Pickle {
 }
 
 ---
+Makes one side of a class, its objects' or its static one, with nothing in it
+yet. It is a record of lists, each a `ListBuilder`:
+
+* `vars`: The variables, each a `ClassVar`, the member classes among them.
+* `inits`: The assignments of their initializers, each a `VarSet`.
+* `voids`: The names of the variables which start as `void` without the text
+  saying so, unless a constructor's argument has the name.
+* `methods` and `funcs`: The methods and the helper functions.
+* `finals`: The names of the methods which are `final`.
+* `body`: What the text has of the side's constructor, if anything: a record of
+  the `node` of a `constructor`, and whether it `callsSuper`; or of the `block`
+  of a `static`, and its `span`.
+
+* returns: The side.
+---
+fn newSide() :: Record => {
+  body:    new ListBuilder(),
+  finals:  new ListBuilder(),
+  funcs:   new ListBuilder(),
+  inits:   new ListBuilder(),
+  methods: new ListBuilder(),
+  vars:    new ListBuilder(),
+  voids:   new ListBuilder()
+}
+
+---
+Makes a function which the text does not write as one: a constructor, of a
+class's objects or of its static side.
+
+* args:
+  * expr: Its body's node.
+  * args: The nodes of its arguments.
+  * isOpt: Whether its body may produce no value.
+  * span: Its span, if it has one.
+* returns: The node.
+---
+fn constructorNode(
+  expr  :: Pickle,
+  args  :: Array,
+  isOpt :: Boolean,
+  span  :: ?Record
+) :: Pickle => #core.flan.ast.Function@1 {
+  :args, :expr, resultOpt: ?(isOpt ? true : void), :?span
+}
+
+---
+Makes a call of the constructor of a class's superclass which the text does not
+write.
+
+* args:
+  * args: The node of its arguments, an array's.
+  * keywords: The node of its keyword arguments, if it has any.
+* returns: The node, a `SuperConstruct`.
+---
+fn superNode(args :: Pickle, keywords :: ?Pickle) :: Pickle => (
+  #core.flan.ast.SuperConstruct@1 { :args, :?keywords })
+
+---
+Makes the constructor of the objects of a class which has none in the text. It
+assigns the variables with initializers, and then passes all it is given on to
+the superclass's.
+
+* args:
+  * inits: The initializers' assignments.
+  * span: The class's span.
+  * freshName: A function which gives a name which the text does not write.
+* returns: The node.
+---
+fn passingConstructorNode(
+  inits     :: Array,
+  span      :: Record,
+  freshName :: Function
+) :: Pickle {
+  const args     = freshName(CONSTRUCTOR_NAMES[@args])
+  const keywords = freshName(CONSTRUCTOR_NAMES[@keywords])
+  const passing  = plainBlockNode(
+    [superNode(varRefNode(args), varRefNode(keywords))])
+  const expr     = ((inits.length == 0)
+    ? passing
+    : #core.flan.ast.Block@1 {
+      result:     passing,
+      resultOpt:  true,
+      span:       spanOfAll(inits),
+      statements: inits
+    })
+
+  return constructorNode(
+    expr,
+    [
+      #core.flan.ast.Arg@1 { kind: @rest, name: symbolOf(args) },
+      #core.flan.ast.Arg@1 { kind: @keywordRest, name: symbolOf(keywords) }
+    ],
+    true,
+    span)
+}
+
+---
+Makes the constructor of a class's objects. It assigns the variables which the
+constructor's arguments are named like, and then those with initializers, and
+then does what the text's own constructor does.
+
+* args:
+  * side: The class's side, as `newSide()` has it.
+  * span: The class's span.
+  * freshName: A function which gives a name which the text does not write.
+* returns: The node.
+---
+fn instanceConstructorNode(
+  side      :: Record,
+  span      :: Record,
+  freshName :: Function
+) :: Pickle {
+  const ?body = side[@body].build()[0]
+  const inits = side[@inits].build()
+
+  if (!body?) {
+    return passingConstructorNode(inits, span, freshName)
+  }
+
+  const own  = body[@node].payload
+  const sets = new ListBuilder()
+
+  // The names of the variables which an argument may assign, and those of the
+  // arguments, as the keys of records.
+  let varNames = {}
+  let argNames = {}
+
+  side[@vars].build().forEach(fn (-, var) {
+    if (!var.payload[@memberClass]?) {
+      varNames = { ...varNames, (var.payload[@name]): true }
+    }
+  })
+
+  const args = own[@args].map(fn (-, arg) {
+    const ?name = arg.payload[@name]
+
+    if (!name?) {
+      return arg
+    }
+
+    argNames = { ...argNames, (name): true }
+
+    if (!varNames[name]?) {
+      return arg
+    }
+
+    const newName = freshName(`${CONSTRUCTOR_NAMES[@arg]}${name.string}`)
+    const kind    = arg.payload[@kind]
+    const isOpt   = (kind == @opt) || (kind == @optKeyword)
+
+    sets.add(#core.flan.ast.VarSet@1 {
+      expr: varRefNode(newName), :name, opt: ?(isOpt ? true : void)
+    })
+    return #core.flan.ast.Arg@1 { ...arg.payload, name: symbolOf(newName) }
+  })
+
+  const voids      = side[@voids].build()
+  const kept       = inits.filter(fn (-, init) {
+    const name = init.payload[@name]
+
+    return !(argNames[name]? && voids.locate(name)?)
+  })
+  const statements = [...sets.build(), ...kept]
+  const ownIsOpt   = own[@resultOpt]?
+  const isOpt      = ownIsOpt || !body[@callsSuper]
+  const inner      = (body[@callsSuper]
+    ? own[@expr]
+    : #core.flan.ast.Block@1 {
+      result:     own[@expr],
+      resultOpt:  ?(ownIsOpt ? true : void),
+      span:       own[@span],
+      statements: [superNode(literalNode([]))]
+    })
+
+  if (statements.length == 0) {
+    return constructorNode(inner, args, isOpt, own[@span])
+  }
+
+  return constructorNode(
+    #core.flan.ast.Block@1 {
+      result:    inner,
+      resultOpt: ?(isOpt ? true : void),
+      span:      own[@span],
+      :statements
+    },
+    args,
+    true,
+    own[@span])
+}
+
+---
+Makes the constructor of a class's static side. It assigns the variables with
+initializers, and then does what the text's static block does.
+
+* args:
+  * side: The class's side, as `newSide()` has it.
+* returns: The node.
+---
+fn staticConstructorNode(side :: Record) :: Pickle {
+  const ?body = side[@body].build()[0]
+  const inits = side[@inits].build()
+  const ?span = body? ? body[@span] : spanOfAll(inits)
+
+  return constructorNode(
+    #core.flan.ast.Block@1 {
+      result:     ?(body? ? body[@block] : void),
+      resultOpt:  ?(body? ? true : void),
+      :?span,
+      statements: inits
+    },
+    [],
+    true,
+    ?span)
+}
+
+---
+Makes a class.
+
+* args:
+  * identity: The fields which say what class it is: its `name`, `superclass`,
+    and so on, and its `span`.
+  * sides: Its members, as `Parser`'s `parseMembers()` gives them.
+  * freshName: A function which gives a name which the text does not write.
+* returns: The node.
+---
+fn classNode(
+  identity  :: Record,
+  sides     :: Record,
+  freshName :: Function
+) :: Pickle {
+  const objects = sides[@instance]
+  const own     = sides[@static]
+
+  return #core.flan.ast.Class@1 {
+    ...identity,
+    finalMethodNames:       ?orVoid(objects[@finals].build()),
+    instanceConstructor:    instanceConstructorNode(
+      objects, identity[@span], freshName),
+    instanceFuncs:          ?orVoid(objects[@funcs].build()),
+    instanceMethods:        ?orVoid(objects[@methods].build()),
+    instanceVars:           ?orVoid(objects[@vars].build()),
+    staticConstructor:      staticConstructorNode(own),
+    staticFinalMethodNames: ?orVoid(own[@finals].build()),
+    staticFuncs:            ?orVoid(own[@funcs].build()),
+    staticMethods:          ?orVoid(own[@methods].build()),
+    staticVars:             ?orVoid(own[@vars].build())
+  }
+}
+
+---
 Finds which of some names a program's body refers to, and does not bind itself
 where it does.
 
@@ -2258,6 +2542,16 @@ where it does.
 fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
   let found    = {}
   let ?waiting = { node: body, scope: {} }
+
+  // Gets the names which a list of nodes bind, with those of a scope.
+  fn withNamesOf(nodes :: Array, scope :: Record) :: Record {
+    let result = scope
+
+    nodes.forEach(fn (-, node) {
+      result = { ...result, (node.payload[@name]): true }
+    })
+    return result
+  }
 
   // Adds nodes to visit, each with the names which are bound there.
   fn visitAll(nodes :: Array, scope :: Record) :: void {
@@ -2287,10 +2581,31 @@ fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
         visitAll([?var.payload[@guard], var.payload[@expr]], inner)
         inner = { ...inner, (var.payload[@name]): true }
       })
-      funcs.forEach(fn (-, func) {
-        inner = { ...inner, (func.payload[@name]): true }
-      })
-      visitAll([...funcs, ...payload[@statements], ?payload[@result]], inner)
+      visitAll(
+        [...funcs, ...payload[@statements], ?payload[@result]],
+        withNamesOf(funcs, inner))
+    } else if (tag == @core.flan.ast.Class@1) {
+      const vars    = [
+        ...(payload[@instanceVars] ?? []), ...(payload[@staticVars] ?? [])
+      ]
+      const funcs   = [
+        ...(payload[@instanceFuncs] ?? []), ...(payload[@staticFuncs] ?? [])
+      ]
+      const methods = [
+        ...(payload[@instanceMethods] ?? []), ...(payload[@staticMethods] ?? [])
+      ]
+      const own     = { ...scope, (payload[@name] ?? @""): true }
+
+      // A method's name is not one of a variable.
+      visitAll([payload[@superclass]], scope)
+      visitAll([
+        ...vars,
+        ...funcs,
+        ...methods.map(fn (-, method) => (
+          #core.flan.ast.Function@1(method.payload.without(@name)))),
+        payload[@instanceConstructor],
+        payload[@staticConstructor]
+      ], withNamesOf([...vars, ...funcs], own))
     } else if (tag == @core.flan.ast.Function@1) {
       let inner = { ...scope, (payload[@name] ?? @""): true }
 
@@ -2369,11 +2684,19 @@ class Parser {
   let usedNames = {}
   let hidesPrelude = false
 
-  // The namespaces which the text may refer to the names of, each with the
-  // bindings of its import so far; and those which a declaration around what is
-  // being parsed hides, as the keys of a record.
+  // The namespaces which the text imports or has from a prelude, each with the
+  // bindings of its import so far.
   let namespaces = {}
-  let hiddenNames = {}
+
+  // What a reference to some names is made into, by the name, where nothing
+  // nearer hides them. It is `{ kind: @namespace }`, or, for a class which this
+  // is in the code of, and for `class`, what `membersAhead()` gives.
+  let scope = {}
+
+  // Whether this is in the code of a class's members; and whether the
+  // constructor which it is in has called the superclass's so far.
+  let isInMember = false
+  let callsSuper = false
 
   constructor(tokens :: Records) {}
 
@@ -2401,7 +2724,7 @@ class Parser {
       const ?namespace = node.payload[@namespace]
 
       if (namespace?) {
-        namespaces = { ...namespaces, (namespace): [] }
+        addNamespace(namespace)
       } else {
         node.payload[@bindings].forEach(fn (-, binding) {
           preludeNames = { ...preludeNames, (binding[@name]): true }
@@ -2540,7 +2863,7 @@ class Parser {
     ).filter(fn (-, node) => node.payload[@bindings]?)
     const all = [...own, ...written.map(fn (-, node) => finish(node))]
 
-    return ?((all.length == 0) ? void : all)
+    return ?orVoid(all)
   }
 
   ---
@@ -2634,17 +2957,25 @@ class Parser {
   fn spanFrom(start :: Int) :: Record => spanOf(start, lastEnd())
 
   ---
-  Gets the name to bind an optional value to, which the text so far does not
-  write.
+  Gets the name to bind an optional value to.
 
   * returns: The name.
   ---
-  fn optName() :: String {
-    let name = OPT_VALUE_NAME
+  fn optName() :: String => freshName(OPT_VALUE_NAME)
+
+  ---
+  Gets a name which the text so far does not write.
+
+  * args:
+    * base: The name to make it from, which is the name itself if it can be.
+  * returns: The name.
+  ---
+  fn freshName(base :: String) :: String {
+    let name = base
     let n    = 2
 
     while (identNames[name]?) {
-      name = `${OPT_VALUE_NAME} ${n}`
+      name = `${base} ${n}`
       n += 1
     }
 
@@ -2762,7 +3093,7 @@ class Parser {
 
   ---
   Notes that a name is bound from here on, up to the end of what is around it,
-  which puts `hiddenNames` back.
+  which puts `scope` back.
 
   * args:
     * name: The name.
@@ -2772,8 +3103,31 @@ class Parser {
       hidesPrelude = true
     }
 
-    if (namespaces[name]?) {
-      hiddenNames = { ...hiddenNames, (name): true }
+    if (scope[name]?) {
+      scope = scope.without(name)
+    }
+  }
+
+  ---
+  Notes that a name is that of a namespace.
+
+  * args:
+    * name: The name.
+  ---
+  fn addNamespace(name :: Symbol) :: void {
+    namespaces = { ...namespaces, (name): [] }
+    scope      = { ...scope, (name): { kind: @namespace } }
+  }
+
+  ---
+  Notes that the text refers to a name.
+
+  * args:
+    * name: The name.
+  ---
+  fn noteUse(name :: String) :: void {
+    if (preludeNames[name]?) {
+      usedNames = { ...usedNames, (name): true }
     }
   }
 
@@ -2788,10 +3142,9 @@ class Parser {
   fn referenceTo(name :: String, start :: Int) :: Pickle {
     if (isNamespace(name)) {
       malformed("a namespace with no name after it", start)
-    } else if (preludeNames[name]?) {
-      usedNames = { ...usedNames, (name): true }
     }
 
+    noteUse(name)
     return varRefNode(name, spanFrom(start))
   }
 
@@ -2803,7 +3156,7 @@ class Parser {
   * returns: Whether it is.
   ---
   fn isNamespace(name :: String) :: Boolean => (
-    namespaces[name]? && !hiddenNames[name]?)
+    scope[name]? && (scope[name][@kind] == @namespace))
 
   ---
   Reads a reference to a variable, or to one of the names of a namespace,
@@ -2853,10 +3206,7 @@ class Parser {
     const nodes = new ListBuilder()
 
     while (true) {
-      // The AST has no text of a doc comment.
-      while (tokens[at][@kind] == @docComment) {
-        at += 1
-      }
+      at = skipDocComments(at)
 
       if (tokens[at][@text] != "import") {
         return nodes.build()
@@ -2893,8 +3243,8 @@ class Parser {
     } else if (peek(IN_STATEMENT)[@kind] == @end) {
       fail(peek(IN_STATEMENT))
     } else {
-      namespace  = readBoundName()
-      namespaces = { ...namespaces, (namespace): [] }
+      namespace = readBoundName()
+      addNamespace(namespace)
     }
 
     expect("from", IN_STATEMENT)
@@ -3050,8 +3400,9 @@ class Parser {
   ---
   fn parseStatements(closer :: String, then :: Function) :: void {
     const statements = new ListBuilder()
-    const outerNames = hiddenNames
+    const outerScope = scope
     let hasSeparator = false
+    let isInRun      = false
 
     fn isEnd() :: Boolean {
       const token = tokens[at]
@@ -3065,7 +3416,7 @@ class Parser {
         fail(tokens[at])
       }
 
-      hiddenNames = outerNames
+      scope = outerScope
       go(then, {
         :hasSeparator, :isOpt, :?result, statements: statements.build()
       })
@@ -3086,11 +3437,7 @@ class Parser {
     }
 
     fn parseNext() :: void {
-      // The AST has no text of a doc comment.
-      while (tokens[at][@kind] == @docComment) {
-        at += 1
-      }
-
+      at        = skipDocComments(at)
       lineStart = at
 
       if (isEnd()) {
@@ -3102,7 +3449,12 @@ class Parser {
           finish(result[@isOpt], result[@node])
         })
       } else {
+        if (!isInRun) {
+          declareRun()
+        }
+
         parseStatement(fn (statement) {
+          isInRun = statement[@kind] == @func
           statements.add(statement)
           readSeparator()
           parseNext()
@@ -3187,7 +3539,7 @@ class Parser {
     } else if (isAssignment()) {
       parseAssignment(then)
     } else {
-      const isFunction = (text == "fn") && isNameAt(at + 1)
+      const isFunction = definedNameAt(at)?
 
       parseExpression(IN_STATEMENT, fn (node) {
         if (isFunction) {
@@ -3196,6 +3548,134 @@ class Parser {
 
         go(then, { kind: isFunction ? @func : @other, :node })
       })
+    }
+  }
+
+  ---
+  Gets the name which a function statement or a class statement binds.
+
+  * args:
+    * index: The index of the statement's first token.
+  * returns: The name, or `void` if it is no such statement.
+  ---
+  fn definedNameAt(index :: Int) :: ?String {
+    const first = tokens[index][@text]
+    const word  = tokens[index + ((first == "final") ? 1 : 0)][@text]
+
+    if ((first == "fn") || (word == "class")) {
+      return ?boundNameAt(index + ((first == "final") ? 2 : 1))
+    }
+  }
+
+  ---
+  Gets the name of a variable which is at an index.
+
+  * args:
+    * index: The index.
+  * returns: The name, or `void` if there is none.
+  ---
+  fn boundNameAt(index :: Int) :: ?String {
+    const ?token = tokens[index]
+
+    if (token? && (token[@kind] == @word) && !isReserved(token[@text])) {
+      return token[@text]
+    } else if (token? && isIdentForm(index)
+        && (tokens[index + 3][@kind] == @string)) {
+      // The name is the string in the form's parentheses.
+      return tokens[index + 3][@value]
+    }
+  }
+
+  ---
+  Finds the end of a statement, or of a member of a class.
+
+  * args:
+    * index: The index of its first token.
+  * returns: The index of the first token after it: that of the next one, or of
+    a `;`, or of what closes the list which it is in.
+  ---
+  fn statementEnd(index :: Int) :: Int {
+    let depth = 0
+    let i     = index
+
+    while (true) {
+      const token = tokens[i]
+      const text  = token[@text]
+      const kind  = token[@kind]
+
+      if ((kind == @end) || (kind == @malformed)) {
+        return i
+      } else if ((text == "(") || (text == "[") || (text == "{")
+          || (kind == @holeOpen)) {
+        depth += 1
+      } else if (depth == 0) {
+        if ((text == ")") || (text == "]") || (text == "}") || (text == ";")
+            || ((i != index) && token[@isAfterBreak])) {
+          return i
+        }
+      } else if ((text == ")") || (text == "]") || (text == "}")) {
+        depth -= 1
+      }
+
+      i += 1
+    }
+  }
+
+  ---
+  Skips the doc comments which are next. The AST has no text of them.
+
+  * args:
+    * index: The index of the first token which may be one.
+  * returns: The index of the first which is not one.
+  ---
+  fn skipDocComments(index :: Int) :: Int {
+    let i = index
+
+    while (tokens[i][@kind] == @docComment) {
+      i += 1
+    }
+
+    return i
+  }
+
+  ---
+  Finds the first token of the next statement or member of a list.
+
+  * args:
+    * index: Where the one before ends, or where the list begins.
+  * returns: The token's index.
+  ---
+  fn skipBetween(index :: Int) :: Int {
+    let i = index
+
+    while ((tokens[i][@text] == ";") || (tokens[i][@kind] == @docComment)) {
+      i += 1
+    }
+
+    return i
+  }
+
+  ---
+  Notes the names which the functions and classes from the next statement on
+  bind, which are in scope in all of them.
+  ---
+  fn declareRun() :: void {
+    if (scope.keys().length == 0) {
+      return
+    }
+
+    let i = at
+
+    while (true) {
+      const ?name = definedNameAt(
+        i + ((tokens[i][@text] == "unused") ? 1 : 0))
+
+      if (!name?) {
+        return
+      }
+
+      declare(symbolOf(name))
+      i = skipBetween(statementEnd(i))
     }
   }
 
@@ -3232,7 +3712,37 @@ class Parser {
     * then: What to do with it, as `parseStatement()` gives it.
   ---
   fn parseDeclaration(then :: Function) :: void {
-    const start     = tokens[at][@start]
+    const start = tokens[at][@start]
+
+    parseVar(fn (var) {
+      const span  = spanFrom(start)
+      const ?expr = var[@expr]
+      const name  = var[@fields][@name]
+
+      if (!expr? && !var[@startsVoid]) {
+        fail(peek(IN_STATEMENT))
+      }
+
+      declare(name)
+      go(then, {
+        kind: @var,
+        node: #core.flan.ast.VarDef@1 {
+          ...var[@fields], expr: expr ?? plainBlockNode([], span), :span
+        }
+      })
+    })
+  }
+
+  ---
+  Parses a `const` or a `let`, a statement or a member of a class, whose word is
+  next.
+
+  * args:
+    * then: What to do with a record of its `fields`, which are those which its
+      node has of its declaration; its `expr`, if it has one; and whether it is
+      to start as `void`, though the text does not say so, `startsVoid`.
+  ---
+  fn parseVar(then :: Function) :: void {
     const isMutable = tokens[at][@text] == "let"
 
     at += 1
@@ -3245,30 +3755,21 @@ class Parser {
 
     const name   = readBoundName()
     const guard  = readGuard(IN_STATEMENT, isMarked)
-    const ?isOpt = guard[@isOpt] ? true : void
-
-    fn finish(expr :: Pickle) :: void {
-      declare(name)
-      go(then, {
-        kind: @var,
-        node: #core.flan.ast.VarDef@1 {
-          :expr,
-          guard:   ?guard[@node],
-          mutable: ?(isMutable ? true : void),
-          :name,
-          opt:     ?isOpt,
-          span:    spanFrom(start)
-        }
-      })
+    const isOpt  = guard[@isOpt]
+    const fields = {
+      guard:   ?guard[@node],
+      mutable: ?(isMutable ? true : void),
+      :name,
+      opt:     ?(isOpt ? true : void)
     }
 
     if (peek(IN_STATEMENT)[@text] == "=") {
       at += 1
-      parseExpression(IN_STATEMENT, finish)
-    } else if (isMutable && isOpt?) {
-      finish(plainBlockNode([], spanFrom(start)))
+      parseExpression(IN_STATEMENT, fn (expr) {
+        go(then, { :expr, :fields, startsVoid: false })
+      })
     } else {
-      fail(peek(IN_STATEMENT))
+      go(then, { :fields, startsVoid: isMutable && isOpt })
     }
   }
 
@@ -3379,6 +3880,8 @@ class Parser {
       parseTry(place, then)
     } else if (word == "throw") {
       parseThrow(place, then)
+    } else if ((word == "class") || (word == "final")) {
+      parseClass(then)
     } else {
       parseNamedBlock(place, then)
     }
@@ -3476,10 +3979,11 @@ class Parser {
         const done = callNode(
           #core.flan.ast.VarRef@1 { name: @"break break" }, @break, [])
         const turn = plainBlockNode(
-          [ifNode(test, body, done, span)], span, @"break continue")
+          [ifNode(test, body, done, span)], span,
+          breakerName: @"break continue")
         const loop = #core.flan.ast.Loop@1 { expr: turn, :span }
 
-        go(then, plainBlockNode([loop], span, @"break break"))
+        go(then, plainBlockNode([loop], span, breakerName: @"break break"))
       })
     })
   }
@@ -3576,14 +4080,9 @@ class Parser {
   * returns: Whether it is.
   ---
   fn isBlockNameAhead() :: Boolean {
-    if (isIdentForm(at)) {
-      // The name is the string in the form's parentheses.
-      const token = tokens[at + 3]
+    const ?name = boundNameAt(at)
 
-      return (token[@kind] == @string) && blockNames[token[@value]]?
-    }
-
-    return (tokens[at][@kind] == @word) && blockNames[tokens[at][@text]]?
+    return name? && blockNames[name]?
   }
 
   ---
@@ -3659,14 +4158,14 @@ class Parser {
       at += 1
 
       const ?catchArg  = (peek(place)[@text] == "(") ? readCatchArg() : void
-      const outerNames = hiddenNames
+      const outerScope = scope
 
       if (catchArg?) {
         declare(catchArg.payload[@name])
       }
 
       parseBlock(place, fn (handler) {
-        hiddenNames = outerNames
+        scope = outerScope
         parseFinally(body, handler, ?catchArg)
       })
     })
@@ -3715,15 +4214,39 @@ class Parser {
     * then: What to do with its node.
   ---
   fn parseFunction(place :: Record, then :: Function) :: void {
-    const start         = tokens[at][@start]
-    const wasInFunction = isInFunction
-    const outerReturn   = hasReturn
-    const outerNames    = hiddenNames
+    const start = tokens[at][@start]
 
     at += 1
 
     const isNamed = (peek(place)[@kind] != @end) && isNameAt(at)
     const ?name   = isNamed ? readBoundName() : void
+
+    parseFunctionRest(place, then, :?name, :start)
+  }
+
+  ---
+  Parses a function's arguments, which are next, through its body.
+
+  * args:
+    * place: Where the function stands.
+    * then: What to do with its node.
+    * start: Where the function starts.
+    * name: Its name, if it has one.
+    * isMember: Whether it is a method or a constructor, whose name is not one
+      of a variable in its body. By default, it is not.
+    * canReturn: Whether it may have a `return`. By default, it may.
+  ---
+  fn parseFunctionRest(
+    place      :: Record,
+    then       :: Function,
+    :start     :: Int,
+    :name      :: ?Symbol,
+    :isMember  :: ?Boolean,
+    :canReturn :: ?Boolean
+  ) :: void {
+    const wasInFunction = isInFunction
+    const outerReturn   = hasReturn
+    const outerScope    = scope
 
     expect("(", place)
 
@@ -3746,7 +4269,7 @@ class Parser {
 
       isInFunction = wasInFunction
       hasReturn    = outerReturn
-      hiddenNames  = outerNames
+      scope        = outerScope
       go(then, #core.flan.ast.Function@1 {
         :args,
         :expr,
@@ -3758,9 +4281,16 @@ class Parser {
     }
 
     // The names are bound in the body, and not in the guards.
-    [?name, ...args.map(fn (-, arg) => ?arg.payload[@name])].forEach(
-      fn (-, bound) { declare(bound) })
-    isInFunction = true
+    if (!(isMember ?? false)) {
+      declare(name ?? ANONYMOUS_NAME)
+    }
+
+    args.forEach(fn (-, arg) {
+      if (arg.payload[@name]?) {
+        declare(arg.payload[@name])
+      }
+    })
+    isInFunction = canReturn ?? true
     hasReturn    = false
 
     if ((peek(place)[@text] == "=>") && !isVoid) {
@@ -3891,6 +4421,444 @@ class Parser {
     }
   }
 
+  // Classes.
+
+  ---
+  Tells whether what is next is the word `class` as a reference to the class
+  which this is in the code of, and not the start of a class.
+
+  * args:
+    * place: Where it stands.
+  * returns: Whether it is.
+  ---
+  fn isClassRef(place :: Record) :: Boolean {
+    const after = tokens[at + 1]
+
+    return ((tokens[at][@text] == "class")
+      && ((after[@text] == ".") || (after[@text] == "("))
+      && !(after[@isAfterBreak] && place[@isLine]))
+  }
+
+  ---
+  Finds what the members of a class are named, before they are parsed, as each
+  of the names is in scope in all of them.
+
+  * args:
+    * open: The index of the class's `{`.
+  * returns: A record of the `names` which its members bind as variables; those
+    of its static variables and static helper functions, `state`, each with
+    whether it is a `@variable` or a `@helper`; and those of its static
+    methods, `methods`. Each of the three is by the names. Its `kind` is
+    `@class`.
+  ---
+  fn membersAhead(open :: Int) :: Record {
+    let names   = {}
+    let state   = {}
+    let methods = {}
+    let i       = skipBetween(open + 1)
+
+    while ((tokens[i][@text] != "}") && (tokens[i][@kind] != @end)) {
+      const from     = i + ((tokens[i][@text] == "unused") ? 1 : 0)
+      const isStatic = tokens[from][@text] == "static"
+      const start    = from + (isStatic ? 1 : 0)
+      const word     = tokens[start][@text]
+      const isVar    = (word == "const") || (word == "let")
+      const isMarked = isVar && (tokens[start + 1][@text] == "?")
+      const ?name    = (isVar
+        ? boundNameAt(start + (isMarked ? 2 : 1))
+        : definedNameAt(start))
+
+      if (name?) {
+        names = { ...names, (name): true }
+
+        if (isStatic) {
+          state = {
+            ...state, (name): (word == "fn") ? @helper : @variable
+          }
+        }
+      } else if (isStatic && ((word == "public") || (word == "final"))) {
+        const token = tokens[start + ((word == "final") ? 2 : 1)]
+
+        methods = {
+          ...methods,
+          (symbolOf((token[@value] ?? token[@text]) as String)): true
+        }
+      }
+
+      const end = statementEnd(i)
+
+      // One which is not well-formed may end where it begins.
+      i = skipBetween((end == i) ? i + 1 : end)
+    }
+
+    return { kind: @class, :methods, :names, :state }
+  }
+
+  ---
+  Gives a call on a class what it is made into in the code of the class, where
+  it is of the class's private state: a reference to a static variable or a
+  static helper function, or a call of the latter. What the class has a method
+  for is a call of that method, as everywhere.
+
+  * args:
+    * call: The call's node.
+  * returns: The node which it is made into, or the same one.
+  ---
+  fn resolved(call :: Pickle) :: Pickle {
+    const target = call.payload[@target]
+
+    if (target.tag != @core.flan.ast.VarRef@1) {
+      return call
+    }
+
+    const ?members = scope[target.payload[@name]]
+
+    if (!members? || (members[@kind] != @class)) {
+      return call
+    }
+
+    const message = call.payload[@message]
+    const isPlain = message.tag == @core.flan.ast.Message@1
+    const ?name   = isPlain ? message.payload[@name] : madeName(message)
+
+    if (!name? || CLASS_METHODS[name]? || members[@methods][name]?
+        || name.string.startsWithSeq("op ")) {
+      return call
+    }
+
+    const text     = name.string
+    const isGetter = (isPlain && text.startsWithSeq("get ")
+      && (message.payload[@args].length == 0)
+      && !message.payload[@keywords]?)
+    const member   = isGetter ? symbolOf(text[4..]) : name
+    const ?kind    = members[@state][member]
+    const span     = call.payload[@span]
+
+    if (!kind? || (!isGetter && (kind != @helper))) {
+      return call
+    } else if (isGetter) {
+      return #core.flan.ast.StaticRef@1 { name: member, :span, :target }
+    }
+
+    const helper = #core.flan.ast.StaticRef@1 {
+      name: member, span: target.payload[@span], :target
+    }
+
+    if (isPlain) {
+      return #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          ...message.payload, name: @"op ()"
+        },
+        :span,
+        target:  helper
+      }
+    }
+
+    return madeCallNode(
+      helper, @"op ()", message.payload[@message].payload[@args][1..], span)
+  }
+
+  ---
+  Gets the name of a message which is made as it runs, if the text has it.
+
+  * args:
+    * message: The message's node.
+  * returns: The name, or `void` if there is none.
+  ---
+  fn madeName(message :: Pickle) :: ?Symbol {
+    if ((message.tag != @core.flan.ast.Call@1)
+        || (message.payload[@target].tag != @core.flan.ast.Intrinsics@1)
+        || (message.payload[@message].payload[@name] != @message)) {
+      return
+    }
+
+    const first = message.payload[@message].payload[@args][0]
+
+    if (isLiteral(first) && (first.payload[@value] instanceof Symbol)) {
+      return first.payload[@value]
+    }
+  }
+
+  ---
+  Parses a `super`, whose word is next, through the arguments or the name which
+  is after it.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parseSuper(place :: Record, then :: Function) :: void {
+    const start = tokens[at][@start]
+
+    if (!isInMember) {
+      malformed("a `super` outside the code of a class", start)
+    }
+
+    at += 1
+
+    const target = #core.flan.ast.Super@1 { span: spanFrom(start) }
+
+    if (peek(place)[@text] == "(") {
+      at += 1
+      callsSuper = true
+      parseArgs(IN_ARGS, fn (args) {
+        const made = madeArgs(
+          args[@items], args[@entries], args[@span], optName())
+
+        go(then, #core.flan.ast.SuperConstruct@1 {
+          args: made[0], keywords: ?made[1], span: spanFrom(start)
+        })
+      })
+      return
+    } else if (peek(place)[@text] != ".") {
+      fail(peek(place))
+    }
+
+    at += 1
+
+    if (peek(place)[@kind] == @end) {
+      fail(peek(place))
+    }
+
+    const name = readMemberName()
+
+    if (peek(place)[@text] == "(") {
+      at += 1
+      parseArgs(IN_ARGS, fn (args) {
+        go(then, callOf(target, name, args, spanFrom(start)))
+      })
+    } else {
+      go(then, callNode(
+        target, symbolOf(`get ${name.string}`), [], spanFrom(start)))
+    }
+  }
+
+  ---
+  Parses a class, whose `class` or `final` is next.
+
+  * args:
+    * then: What to do with its node.
+  ---
+  fn parseClass(then :: Function) :: void {
+    const start   = tokens[at][@start]
+    const isFinal = tokens[at][@text] == "final"
+
+    at += 1
+
+    if (isFinal) {
+      expect("class", IN_STATEMENT)
+    }
+
+    const next    = peek(IN_STATEMENT)
+    const isNamed = (next[@text] != "{") && (next[@text] != "extends")
+
+    if (next[@kind] == @end) {
+      fail(next)
+    }
+
+    const ?name = isNamed ? readBoundName() : void
+
+    fn parseBody(superclass :: Pickle) :: void {
+      checkNext("{", IN_STATEMENT)
+      parseMembers(fn (sides) {
+        const identity = {
+          final: ?(isFinal ? true : void), :?name, span: spanFrom(start),
+          :superclass
+        }
+
+        go(then, classNode(identity, sides, freshName))
+      }, name ?? ANONYMOUS_NAME)
+    }
+
+    if (peek(IN_STATEMENT)[@text] == "extends") {
+      at += 1
+      go(fn (-) {
+        parseOperand(IN_STATEMENT, fn (operand) {
+          parseBody(operand[@node])
+        })
+      }, null)
+    } else {
+      noteUse("Object")
+      parseBody(varRefNode("Object"))
+    }
+  }
+
+  ---
+  Parses the members of a class, whose `{` is next, through its `}`.
+
+  * args:
+    * then: What to do with a record of the class's two sides, `instance` and
+      `static`, each as `newSide()` makes one.
+    * name: The name which the class has in its code.
+  ---
+  fn parseMembers(then :: Function, name :: Symbol) :: void {
+    const outerScope   = scope
+    const wasInMember  = isInMember
+    const didCallSuper = callsSuper
+    const members      = membersAhead(at)
+    const sides        = { instance: newSide(), static: newSide() }
+
+    fn parseNext() :: void {
+      at        = skipDocComments(at)
+      lineStart = at
+
+      if (tokens[at][@text] == "}") {
+        at        += 1
+        scope      = outerScope
+        isInMember = wasInMember
+        callsSuper = didCallSuper
+        go(then, sides)
+        return
+      }
+
+      parseMember(sides, fn (-) {
+        const after = peek(IN_STATEMENT)
+
+        if (after[@text] == ";") {
+          at += 1
+        } else if ((after[@kind] != @end) && (after[@text] != "}")) {
+          fail(after)
+        }
+
+        parseNext()
+      })
+    }
+
+    // The class's own name is bound in its code, unless a member has it.
+    declare(name)
+    scope = { ...scope, (name): members }
+
+    members[@names].forEach(fn (member, -) { declare(member) })
+    scope      = { ...scope, class: members }
+    isInMember = true
+    at        += 1
+    parseNext()
+  }
+
+  ---
+  Parses a member of a class.
+
+  * args:
+    * sides: The class's sides, to one of which the member is added.
+    * then: What to call after it, with `null`.
+  ---
+  fn parseMember(sides :: Record, then :: Function) :: void {
+    const isUnused = readUnused()
+    const start    = tokens[at][@start]
+    const isStatic = peek(IN_STATEMENT)[@text] == "static"
+    const side     = sides[isStatic ? @static : @instance]
+
+    if (isStatic) {
+      at += 1
+    }
+
+    const own        = tokens[at][@start]
+    const word       = peek(IN_STATEMENT)[@text]
+    const isFunction = word == "fn"
+    const isVar      = (word == "const") || (word == "let")
+
+    fn checkOnce(builder :: ListBuilder) :: void {
+      if (builder.build().length != 0) {
+        malformed("a second member where there may be one", start)
+      }
+    }
+
+    // Reads the name of a method or a helper function, and parses the rest.
+    fn parseNamed(isFinal :: Boolean) :: void {
+      at += 1
+
+      if (peek(IN_STATEMENT)[@kind] == @end) {
+        fail(peek(IN_STATEMENT))
+      }
+
+      const name      = isFunction ? readBoundName() : readMemberName()
+      const nameStart = isFinal ? tokens[at - 2][@start] : own
+
+      parseFunctionRest(IN_STATEMENT, fn (node) {
+        side[isFunction ? @funcs : @methods].add(marked(node))
+
+        if (isFinal) {
+          side[@finals].add(name)
+        }
+
+        go(then, null)
+      }, isMember: !isFunction, :name, start: nameStart)
+    }
+
+    fn marked(node :: Pickle) :: Pickle => (isUnused
+      ? #(node.tag) { ...node.payload, unused: true }
+      : node)
+
+    fn addVar(fields :: Record, ?expr) :: void {
+      const span = spanFrom(start)
+
+      side[@vars].add(marked(
+        #core.flan.ast.ClassVar@1 { ...fields, :span }))
+
+      if (expr?) {
+        side[@inits].add(#core.flan.ast.VarSet@1 {
+          :expr, name: fields[@name], opt: ?fields[@opt], :span
+        })
+      }
+
+      go(then, null)
+    }
+
+    if (isUnused && !isVar && !isFunction && (word != "class")) {
+      malformed("an `unused` which marks no definition", start)
+    }
+
+    if (isVar) {
+      parseVar(fn (var) {
+        const fields = var[@fields]
+
+        if (var[@startsVoid]) {
+          side[@voids].add(fields[@name])
+        }
+
+        addVar(fields, ?(var[@startsVoid]
+          ? plainBlockNode([])
+          : var[@expr]))
+      })
+    } else if (isFunction || (word == "public")) {
+      parseNamed(false)
+    } else if ((word == "final") && (tokens[at + 1][@text] == "public")) {
+      at += 1
+      checkNext("public", IN_STATEMENT)
+      parseNamed(true)
+    } else if ((word == "class") || (word == "final")) {
+      parseClass(fn (node) {
+        if (!node.payload[@name]?) {
+          malformed("a member class without a name", own)
+        }
+
+        addVar({ memberClass: true, name: node.payload[@name] }, node)
+      })
+    } else if (isStatic && (word == "{")) {
+      checkOnce(side[@body])
+
+      const wasInFunction = isInFunction
+
+      isInFunction = false
+      parseBlock(IN_STATEMENT, fn (code) {
+        isInFunction = wasInFunction
+        side[@body].add({ block: code, span: spanFrom(start) })
+        go(then, null)
+      })
+    } else if (!isStatic && (word == "constructor")
+        && (tokens[at + 1][@text] == "(")) {
+      checkOnce(side[@body])
+      at        += 1
+      callsSuper = false
+      parseFunctionRest(IN_STATEMENT, fn (node) {
+        side[@body].add({ :callsSuper, :node })
+        go(then, null)
+      }, canReturn: false, isMember: true, :start)
+    } else {
+      fail(peek(IN_STATEMENT))
+    }
+  }
+
   // Operators.
 
   ---
@@ -3902,7 +4870,7 @@ class Parser {
   ---
   fn parseExpression(place :: Record, then :: Function) :: void {
     go(fn (-) {
-      if (FORM_WORDS[peek(place)[@text]]?) {
+      if (FORM_WORDS[peek(place)[@text]]? && !isClassRef(place)) {
         parseForm(place, then)
       } else {
         parseOperation(place, then)
@@ -4221,20 +5189,20 @@ class Parser {
         if (peek(place)[@text] == "(") {
           at += 1
           parseArgs(IN_ARGS, fn (args) {
-            goOn(callOf(target, name, args, spanFrom(start)))
+            goOn(resolved(callOf(target, name, args, spanFrom(start))))
           })
           return
         }
 
-        node = callNode(
-          target, symbolOf(`get ${name.string}`), [], spanFrom(start))
+        node = resolved(callNode(
+          target, symbolOf(`get ${name.string}`), [], spanFrom(start)))
       } else if ((text == "(") && (tokens[at + 1][@text] == "*")) {
         at += 2
         parseExpression(IN_ARGS, fn (message) {
           expect(")")
-          goOn(#core.flan.ast.Call@1 {
+          goOn(resolved(#core.flan.ast.Call@1 {
             message: unspanned(message), span: spanFrom(start), :target
-          })
+          }))
         })
         return
       } else if (text == "(") {
@@ -4399,16 +5367,13 @@ class Parser {
     * then: What to do with its node.
   ---
   fn parseWord(place :: Record, then :: Function) :: void {
-    const token  = tokens[at]
-    const text   = token[@text]
-    const start  = token[@start]
-    const after  = tokens[at + 1]
-    const ?later = LATER_WORDS[text]
+    const token = tokens[at]
+    const text  = token[@text]
+    const start = token[@start]
+    const after = tokens[at + 1]
 
     if ((after[@text] == ":") && (after[@start] == token[@end])) {
       malformed("a format prefix", start)
-    } else if (later?) {
-      notYet(later, start)
     }
 
     if (VALUE_WORDS[text]?) {
@@ -4420,6 +5385,15 @@ class Parser {
         #core.flan.ast.Block@1 { span: spanFrom(start), statements: [] })
     } else if (text == "new") {
       parseNew(place, then)
+    } else if (text == "super") {
+      parseSuper(place, then)
+    } else if ((text == "this") || isClassRef(place)) {
+      if (!isInMember) {
+        malformed("a word which is only for the code of a class", start)
+      }
+
+      at += 1
+      go(then, varRefNode(text, spanFrom(start)))
     } else if (text == "breaker") {
       at += 1
 

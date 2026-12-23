@@ -28,7 +28,7 @@ many came to each of these ends:
 * `accepted`: The parser here took what the built-in one refuses. It does not
   make all of the checks yet which the built-in one does.
 * `refused by both`: The text is not well-formed. The messages are not compared.
-* `not yet`: The parser here stopped at something which it does not parse yet.
+* `not yet`: The parser here stopped at something which it does not parse.
 * `not whole alone`: With `--pieces`, the built-in parser takes the expression
   where it is, but not by itself, as one with a `break` of a loop around it. The
   expressions inside it are compared in its place.
