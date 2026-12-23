@@ -69,12 +69,11 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         match state {
-            IfState::Test { open_paren_pos } => {
+            IfState::Test => {
                 let Ret::Expr(test_pe) = ret else {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
-                self.lexer.resume_at_line_breaks(open_paren_pos);
                 if in_list {
                     self.lexer.end_at_line_breaks();
                 }
@@ -126,15 +125,13 @@ impl<'a> Parser<'a> {
                 self.lexer.next_token()?; // consume `else`
                 let after_else = self.lexer.next_token()?;
                 if after_else.is_word(self.src(), "if") {
-                    let open_paren = self.expect_punct("(", None)?;
+                    self.expect_punct("(", None)?;
                     stack.push(ParseFrame::If {
                         in_list,
                         first_pos,
                         kw_pos: after_else.pos,
                         branches,
-                        state: IfState::Test {
-                            open_paren_pos: open_paren.pos,
-                        },
+                        state: IfState::Test,
                     });
                     Ok(Step::Call(Task::Expr {
                         in_list: false,
@@ -932,10 +929,7 @@ impl<'a> Parser<'a> {
                 closer,
                 args,
                 rules,
-                pending: ArgPending::ParenOrComputedKey {
-                    open_pos: tok.pos,
-                    arg_start,
-                },
+                pending: ArgPending::ParenOrComputedKey { arg_start },
             });
             return Ok(Step::Call(Task::Expr {
                 in_list: false,
@@ -1098,16 +1092,12 @@ impl<'a> Parser<'a> {
                     span: arg_span,
                 })));
             }
-            ArgPending::ParenOrComputedKey {
-                open_pos,
-                arg_start,
-            } => {
+            ArgPending::ParenOrComputedKey { arg_start } => {
                 let Ret::Expr(inner_pe) = ret else {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
                 let paren_end = self.lexer.last_token_end();
-                self.lexer.resume_at_line_breaks(open_pos);
                 if self.lexer.peek_token().is_punct(":") {
                     self.keyword_arg_at(&mut rules, KeywordForm::Computed, arg_start)?;
                     self.lexer.next_token()?; // consume `:`
@@ -1176,11 +1166,11 @@ impl<'a> Parser<'a> {
         res
     }
 
-    /// Returns whether a `.` or a `(` is next, after the word `class`: it is then
-    /// the class of the code around it, and begins no class.
+    /// Returns whether a `.` is next, after the word `class`: it is then
+    /// a class-side reference (`class.<name>`), and begins no class (mirroring
+    /// `LanguageParser.#isClassStart`).
     fn class_side_ahead(&mut self) -> bool {
-        let next = self.lexer.peek_token();
-        next.is_punct(".") || next.is_punct("(")
+        self.lexer.peek_token().is_punct(".")
     }
 
     fn check_no_prefix_left(
@@ -1548,15 +1538,13 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     "if" => {
-                        let open_paren = self.expect_punct("(", None)?;
+                        self.expect_punct("(", None)?;
                         stack.push(ParseFrame::If {
                             in_list,
                             first_pos: token.pos,
                             kw_pos: token.pos,
                             branches: Vec::new(),
-                            state: IfState::Test {
-                                open_paren_pos: open_paren.pos,
-                            },
+                            state: IfState::Test,
                         });
                         return Ok(Step::Call(Task::Expr {
                             in_list: false,
@@ -1632,10 +1620,16 @@ impl<'a> Parser<'a> {
                         if peek.is_punct(".") || peek.is_punct("(") {
                             return self.start_class_side_ref(&token, stack);
                         }
-                        return Ok(Step::Call(Task::Class { first: token }));
+                        return Ok(Step::Call(Task::Class {
+                            first: token,
+                            doc: None,
+                        }));
                     }
                     "final" => {
-                        return Ok(Step::Call(Task::Class { first: token }));
+                        return Ok(Step::Call(Task::Class {
+                            first: token,
+                            doc: None,
+                        }));
                     }
                     "public" => {
                         return Err(self.syn_msg(
@@ -1672,9 +1666,7 @@ impl<'a> Parser<'a> {
             }
             FlanTokenKind::Punct(p) => match *p {
                 "(" => {
-                    stack.push(ParseFrame::Paren {
-                        open_pos: token.pos,
-                    });
+                    stack.push(ParseFrame::Paren);
                     return Ok(Step::Call(Task::Expr {
                         in_list: false,
                         closer: Some(")"),
@@ -1778,11 +1770,7 @@ impl<'a> Parser<'a> {
             let name = self.parse_ident_form_rest()?;
             self.reference_of(name, token.pos)?.expr
         } else if token.is_punct("(") {
-            stack.push(ParseFrame::NewTarget {
-                kw_pos,
-                kw_end,
-                open_paren_pos: token.pos,
-            });
+            stack.push(ParseFrame::NewTarget { kw_pos, kw_end });
             return Ok(Step::Call(Task::Expr {
                 in_list: false,
                 closer: Some(")"),
@@ -1803,7 +1791,6 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_end: usize,
-        open_paren_pos: usize,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -1811,7 +1798,6 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.expect_punct(")", None)?;
-        self.lexer.resume_at_line_breaks(open_paren_pos);
         self.start_new_args(kw_pos, kw_end, inner.expr, stack)
     }
 
@@ -1885,7 +1871,7 @@ impl<'a> Parser<'a> {
             ));
         }
 
-        if self.consume_punct("(")?.is_some() {
+        if let Some(open) = self.consume_punct("(")? {
             if self.lexer.peek_token().is_punct("*") {
                 return Err(self.syn_msg(
                     keyword.pos,
@@ -1894,6 +1880,7 @@ impl<'a> Parser<'a> {
             }
             stack.push(ParseFrame::SuperConstructArgs {
                 kw_pos: keyword.pos,
+                open_pos: open.pos,
             });
             return Ok(Step::Call(Task::ArgList { closer: ")" }));
         }
@@ -1947,14 +1934,21 @@ impl<'a> Parser<'a> {
     pub(super) fn resume_super_construct(
         &mut self,
         kw_pos: usize,
+        open_pos: usize,
         ret: Ret,
     ) -> Result<Step, ParseError> {
         let Ret::ArgList(args) = ret else {
             unreachable!();
         };
+        let args_span = self.span_from(open_pos);
         let span = self.span_from(kw_pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
-            Expr::SuperConstruct { args, span },
+            Expr::SuperConstruct {
+                args,
+                args_span,
+                is_synthesized_pass: false,
+                span,
+            },
         ))))
     }
 
@@ -2132,7 +2126,7 @@ impl<'a> Parser<'a> {
         &mut self,
         start_pos: usize,
         mut state: TemplateState,
-        mut pieces: Vec<String>,
+        mut pieces: Vec<Wtf8String>,
         holes: Vec<TemplateHole>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -2146,10 +2140,9 @@ impl<'a> Parser<'a> {
             }
             self.lexer.mark_operand_end();
             let span = self.span_from(start_pos);
-            let wtf8_pieces = pieces.into_iter().map(Wtf8String::from).collect();
             return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
                 Expr::Template(Box::new(TemplateExpr {
-                    pieces: wtf8_pieces,
+                    pieces,
                     holes,
                     span,
                 })),
@@ -2176,7 +2169,7 @@ impl<'a> Parser<'a> {
         &mut self,
         start_pos: usize,
         state: TemplateState,
-        pieces: Vec<String>,
+        pieces: Vec<Wtf8String>,
         mut holes: Vec<TemplateHole>,
         current_hole: TemplateHoleStart,
         saved_line_mode: LineModeState,
@@ -2323,6 +2316,7 @@ fn is_operand_part(stack: &[ParseFrame]) -> bool {
                 | ParseFrame::ExprLeveled { .. }
                 | ParseFrame::MarkedResult { .. }
                 | ParseFrame::MarkedOperand { .. }
+                | ParseFrame::ClassExtends { .. }
         )
     )
 }

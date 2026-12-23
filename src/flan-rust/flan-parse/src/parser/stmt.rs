@@ -84,6 +84,7 @@ impl<'a> Parser<'a> {
                 guard,
                 name,
                 name_span,
+                doc,
                 keyword_pos,
                 marked_unused,
                 exported,
@@ -118,6 +119,7 @@ impl<'a> Parser<'a> {
                         name_span,
                         optional,
                         guard,
+                        doc,
                         unused,
                         value: Some(init_pe.expr),
                         span,
@@ -128,6 +130,7 @@ impl<'a> Parser<'a> {
                         name_span,
                         optional,
                         guard,
+                        doc,
                         unused,
                         value: init_pe.expr,
                         span,
@@ -159,6 +162,7 @@ impl<'a> Parser<'a> {
                     name_span,
                     optional: false,
                     guard: None,
+                    doc: None,
                     unused: marked_unused.is_some(),
                     value: Some(init_pe.expr),
                     span,
@@ -294,6 +298,8 @@ impl<'a> Parser<'a> {
                             params: Vec::new(),
                             result_guard: None,
                             result_opt: false,
+                            doc: None,
+                            result_doc: None,
                             unused: false,
                             binds_own_name: true,
                             body: Box::new(Expr::Void {
@@ -321,6 +327,7 @@ impl<'a> Parser<'a> {
                             name: None,
                             name_span: None,
                             is_final: false,
+                            doc: None,
                             unused: false,
                             superclass: Box::new(Expr::Void {
                                 span: Span::default(),
@@ -332,6 +339,8 @@ impl<'a> Parser<'a> {
                                 params: Vec::new(),
                                 result_guard: None,
                                 result_opt: true,
+                                doc: None,
+                                result_doc: None,
                                 unused: false,
                                 binds_own_name: false,
                                 body: Box::new(Expr::Void {
@@ -349,6 +358,8 @@ impl<'a> Parser<'a> {
                                 params: Vec::new(),
                                 result_guard: None,
                                 result_opt: true,
+                                doc: None,
+                                result_doc: None,
                                 unused: false,
                                 binds_own_name: false,
                                 body: Box::new(Expr::Void {
@@ -431,13 +442,16 @@ impl<'a> Parser<'a> {
                 let doc_pos = first.pos;
                 if at_top && self.at_program_start && doc.blank_line_after && !doc.end_after {
                     self.at_program_start = false;
+                    if self.keep_docs {
+                        self.file_doc = Some(Wtf8String::from(doc.text));
+                    }
                     continue;
                 }
                 self.check_doc_attachment(&doc, doc_pos)?;
                 first = self.next_after_doc(doc_pos)?;
+                let is_top_level_stmt = at_top && self.mode == ParseMode::TopLevel;
                 if first.is_word(self.src(), "import")
-                    || first.is_punct("=>")
-                    || first.is_punct("?")
+                    || (!is_top_level_stmt && (first.is_punct("=>") || first.is_punct("?")))
                 {
                     return Err(self.doc_comment_not_expected(doc_pos));
                 }
@@ -488,6 +502,11 @@ impl<'a> Parser<'a> {
             if first.is_punct("=>") {
                 if let Some(mark_pos) = marked_unused {
                     return Err(self.unused_not_definition(mark_pos));
+                }
+                if at_top && self.mode == ParseMode::TopLevel {
+                    return Err(
+                        self.syn_msg(first.pos, "Cannot use a `=>` statement outside a block.")
+                    );
                 }
                 if at_top && self.mode == ParseMode::Module {
                     return Err(self.syn_msg(
@@ -575,12 +594,18 @@ impl<'a> Parser<'a> {
                             "Cannot export a `let`: an import binds a `const`.",
                         ));
                     }
+                    let decl_doc = if self.keep_docs {
+                        doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                    } else {
+                        None
+                    };
                     self.decl_scopes.insert(name.clone(), DeclKind::LetOpt);
                     statements.push(Statement::Let(Box::new(LetDecl {
                         name,
                         name_span,
                         optional: true,
                         guard,
+                        doc: decl_doc,
                         unused: marked_unused.is_some(),
                         value: None,
                         span,
@@ -591,6 +616,11 @@ impl<'a> Parser<'a> {
                     continue;
                 }
 
+                let decl_doc = if self.keep_docs {
+                    doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                } else {
+                    None
+                };
                 self.expect_punct("=", None)?;
                 self.lexer.end_at_line_breaks();
                 self.lexer.skip_to_token()?;
@@ -607,6 +637,7 @@ impl<'a> Parser<'a> {
                         guard,
                         name,
                         name_span,
+                        doc: decl_doc,
                         keyword_pos: first.pos,
                         marked_unused,
                         exported,
@@ -625,6 +656,13 @@ impl<'a> Parser<'a> {
             let first_pos = first.pos;
             let first_was_paren = first.is_punct("(");
             let doc_pos = doc_tok.as_ref().map(|&(_, p)| p);
+            let is_class_start = first.is_word(self.src(), "final")
+                || (first.is_word(self.src(), "class") && !self.lexer.peek_token().is_punct("."));
+            let class_doc = if is_class_start && self.keep_docs {
+                doc_tok.take().map(|(d, _)| Wtf8String::from(d.text))
+            } else {
+                None
+            };
             if first.is_word(self.src(), "fn")
                 && let Some((doc, dpos)) = doc_tok
             {
@@ -646,10 +684,11 @@ impl<'a> Parser<'a> {
                     exported,
                 },
             });
-            if first.is_word(self.src(), "final")
-                || (first.is_word(self.src(), "class") && !self.lexer.peek_token().is_punct("."))
-            {
-                return Ok(Step::Call(Task::Class { first }));
+            if is_class_start {
+                return Ok(Step::Call(Task::Class {
+                    first,
+                    doc: class_doc,
+                }));
             }
             return Ok(Step::Call(Task::Primary {
                 token: first,
@@ -962,7 +1001,10 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, true)?;
             let key = key.unwrap_or_else(|| name.clone());
 
-            if self.decl_scopes.contains_in_current(&name) || declared.contains(&name) {
+            if self.decl_scopes.contains_in_current(&name)
+                || self.bound_inside.as_ref() == Some(&name)
+                || declared.contains(&name)
+            {
                 return Err(self.syn_msg(
                     name_tok.pos,
                     format!("Cannot declare `{}` twice.", reference_text_of(&name)),
@@ -1021,7 +1063,8 @@ impl<'a> Parser<'a> {
         let name_tok = self.lexer.next_token()?;
         let name = self.name_from(&name_tok, true)?;
 
-        if self.decl_scopes.contains_in_current(&name) {
+        if self.decl_scopes.contains_in_current(&name) || self.bound_inside.as_ref() == Some(&name)
+        {
             return Err(self.syn_msg(
                 name_tok.pos,
                 format!("Cannot declare `{}` twice.", reference_text_of(&name)),
@@ -1256,10 +1299,15 @@ impl<'a> Parser<'a> {
             }
         };
         let span = self.span_from(kw_pos);
+        let var_span = if kw_word == "return" {
+            span.clone()
+        } else {
+            target_span
+        };
         let call = Expr::MethodCall {
             target: Box::new(Expr::Var {
                 name: target_name,
-                span: target_span,
+                span: var_span,
             }),
             name: Wtf8String::from("break"),
             name_span: Span::default(),

@@ -86,13 +86,64 @@ pub fn check_program(
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), ParseError> {
+    check_syntax_only(program, source, path, mode)?;
+    check_unbound_variables(program, prelude, grants, top_level)?;
+    Ok(())
+}
+
+/// Runs Flan's parse-time static checks (steps 1-5 of [`check_program`]:
+/// `LoopBreaks`, `IgnoredResults`, `ClassChecks`, `OwnDeclarationUses`, and
+/// `UnusedBindings`) without checking for unbound variables or mutable guards.
+///
+/// Mirrors JS `FlanParser.#rooted`, used by `--debug-ast` and `flanCode`.
+pub fn check_syntax_only(
+    program: &Program,
+    source: &str,
+    path: Option<&str>,
+    mode: ParseMode,
+) -> Result<(), ParseError> {
     check_loop_breaks(program, source, path)?;
-    check_ignored_results(program, source, path)?;
+    check_ignored_results(program, source, path, mode)?;
     check_classes(program, source, path)?;
     check_own_declaration_uses(program, source, path)?;
     check_unused_bindings(program, source, path, mode)?;
-    check_unbound_variables(program, prelude, grants, top_level)?;
     Ok(())
+}
+
+/// Runs [`check_syntax_only`] and shifts any syntax error's line and column by
+/// `origin` (for text parsed from a stream after earlier reads).
+pub fn check_syntax_only_with_origin(
+    program: &Program,
+    source: &str,
+    path: Option<&str>,
+    mode: ParseMode,
+    origin: flan_fval1::StreamOrigin,
+) -> Result<(), ParseError> {
+    match check_syntax_only(program, source, path, mode) {
+        Ok(()) => Ok(()),
+        Err(ParseError::Syntax(mut syn)) => {
+            if let (Some(line), Some(col)) = (syn.location.line, syn.location.column) {
+                if origin.after_cr && source.starts_with('\n') {
+                    if line == 1 {
+                        syn.location.line = Some(origin.line);
+                        syn.location.column = Some(origin.column);
+                    } else if line == 2 {
+                        syn.location.line = Some(origin.line);
+                        syn.location.column = Some(origin.column + col - 1);
+                    } else {
+                        syn.location.line = Some(origin.line + line - 2);
+                    }
+                } else if line == 1 {
+                    syn.location.line = Some(origin.line);
+                    syn.location.column = Some(origin.column + col - 1);
+                } else {
+                    syn.location.line = Some(origin.line + line - 1);
+                }
+            }
+            Err(ParseError::Syntax(syn))
+        }
+        Err(other) => Err(other),
+    }
 }
 
 #[cold]
@@ -619,6 +670,7 @@ fn check_ignored_results(
     program: &Program,
     source: &str,
     path: Option<&str>,
+    mode: ParseMode,
 ) -> Result<(), ParseError> {
     let mut breaker_scopes: Vec<HashMap<Wtf8String, Option<bool>>> = vec![HashMap::new()];
     let mut stack: Vec<IgnoredWork<'_>> = Vec::new();
@@ -626,6 +678,18 @@ fn check_ignored_results(
         if let Some(Statement::Expr(e)) = program.statements.first() {
             stack.push(IgnoredWork::Expr(e, None, false));
         }
+    } else if mode == ParseMode::TopLevel {
+        // In a top-level program, every expression statement is emitted as
+        // `emit result(?<expr>)`, so its result is used rather than discarded.
+        push_stmts_with_fn_runs(
+            &program.statements,
+            &mut stack,
+            |s| match s {
+                Statement::Expr(e) => IgnoredWork::Expr(e, None, false),
+                other => IgnoredWork::Stmt(other, false, None),
+            },
+            IgnoredWork::FnRun,
+        );
     } else {
         if let Some(res) = &program.result {
             stack.push(IgnoredWork::Expr(&res.expr, None, false));
@@ -1341,7 +1405,9 @@ fn check_unused_bindings(
                     match stmt {
                         Statement::Fn(f) => {
                             if let Some(ref name) = f.name {
-                                let is_main = is_top_level && name.as_str() == Some("main");
+                                let is_main = is_top_level
+                                    && mode != ParseMode::TopLevel
+                                    && name.as_str() == Some("main");
                                 let is_exported = is_top_level && exported_names.contains(name);
                                 let pre_used = is_main
                                     || is_exported

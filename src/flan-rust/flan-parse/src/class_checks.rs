@@ -3157,7 +3157,7 @@ pub(crate) fn check_classes(
                     Expr::Var { name, span } => {
                         checker.on_var(name, span_or(span, here));
                     }
-                    Expr::SuperConstruct { args, span } => {
+                    Expr::SuperConstruct { args, span, .. } => {
                         checker.on_super_construct(span_or(span, here), false);
                         push_call_args_children(args, &mut stack, |e| Frame::Expr(e, here));
                     }

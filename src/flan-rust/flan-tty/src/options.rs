@@ -219,6 +219,31 @@ impl TtyOptions {
         Ok(opts)
     }
 
+    /// `ttyOptions.checkBorder`: checks that a tool's own output can be drawn
+    /// as the options have it (a palette with `border` needs a column width).
+    pub fn check_border(
+        &self,
+        is_tty: bool,
+        columns: Option<usize>,
+        env: &BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        if self.depth_for(is_tty, env).is_some()
+            && self.width_for(is_tty, columns).is_unlimited()
+            && let Some(ref over) = self.palette_overrides
+        {
+            let border = PaletteKey::Kind(SpanKind::Border);
+            if over.has_for_mode(ColorMode::Light, border)
+                || over.has_for_mode(ColorMode::Dark, border)
+            {
+                return Err(
+                    "Cannot use a `border` palette entry without a tty option `width` of a number of columns when the output is not a terminal."
+                        .to_string(),
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// `ttyPolicy.isTerminal`: whether output is treated as a terminal.
     pub const fn is_terminal(&self, is_tty: bool) -> bool {
         !self.not_terminal && is_tty

@@ -74,6 +74,11 @@ impl<'a> Parser<'a> {
         doc: Option<(Box<DocCommentData>, usize)>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        let doc_text = if self.keep_docs {
+            doc.as_ref().map(|(d, _)| d.text.clone())
+        } else {
+            None
+        };
         let doc_section = match doc {
             Some((ref d, dpos)) => {
                 DocSection::from_doc(d, dpos, &|off| self.loc(off))?.map(Box::new)
@@ -135,6 +140,7 @@ impl<'a> Parser<'a> {
                     name_span,
                     kind: ParamKind::KeywordRest,
                     guard,
+                    doc: None,
                     unused: unused_mark.is_some(),
                     span: param_span,
                 });
@@ -164,6 +170,7 @@ impl<'a> Parser<'a> {
                     name_span,
                     kind,
                     guard,
+                    doc: None,
                     unused: unused_mark.is_some(),
                     span: param_span,
                 });
@@ -236,6 +243,7 @@ impl<'a> Parser<'a> {
                 name_span,
                 kind,
                 guard,
+                doc: None,
                 unused: unused_mark.is_some(),
                 span: param_span,
             });
@@ -244,12 +252,15 @@ impl<'a> Parser<'a> {
             }
         }
 
-        if let Some(ref sec) = doc_section {
-            sec.check_args(&params, &|off| self.loc(off))?;
+        let arg_docs = if let Some(ref sec) = doc_section {
+            let docs = sec.check_args(&params, &|off| self.loc(off))?;
             if is_constructor {
                 sec.check_returns(Some(VoidReason::Constructor), &|off| self.loc(off))?;
             }
-        }
+            if self.keep_docs { docs } else { None }
+        } else {
+            None
+        };
 
         if in_list {
             self.lexer.end_at_line_breaks();
@@ -311,7 +322,9 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_text,
                 doc_section,
+                arg_docs,
                 state: FnBodyState::Block {
                     open_brace_pos: body_tok.pos,
                     saved_line_mode,
@@ -340,7 +353,9 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_text,
                 doc_section,
+                arg_docs,
                 state: FnBodyState::Arrow { result_opt },
             });
             if result_opt {
@@ -375,10 +390,12 @@ impl<'a> Parser<'a> {
         kw_pos: usize,
         name: Option<Wtf8String>,
         name_span: Option<Span>,
-        params: Vec<ParamDecl>,
+        mut params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
         binds_own_name: bool,
+        doc_text: Option<String>,
         doc_section: Option<Box<DocSection>>,
+        arg_docs: Option<Vec<Option<String>>>,
         state: FnBodyState,
         ret: Ret,
     ) -> Result<Step, ParseError> {
@@ -469,6 +486,23 @@ impl<'a> Parser<'a> {
             self.lexer.end_at_line_breaks();
         }
 
+        let (doc, result_doc) = if let Some(raw) = doc_text {
+            if let Some(arg_docs) = arg_docs {
+                for (param, adoc) in params.iter_mut().zip(arg_docs) {
+                    param.doc = adoc.map(Wtf8String::from);
+                }
+            }
+            match doc_section {
+                None => (Some(Wtf8String::from(raw)), None),
+                Some(sec) => (
+                    sec.prose().map(Wtf8String::from),
+                    sec.returns().map(Wtf8String::from),
+                ),
+            }
+        } else {
+            (None, None)
+        };
+
         let span = self.span_from(kw_pos);
         let def = FnDef {
             name,
@@ -476,6 +510,8 @@ impl<'a> Parser<'a> {
             params,
             result_guard,
             result_opt,
+            doc,
+            result_doc,
             unused: false,
             binds_own_name,
             body: Box::new(body_expr),

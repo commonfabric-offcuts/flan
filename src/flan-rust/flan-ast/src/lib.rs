@@ -1,7 +1,9 @@
 //! Abstract syntax tree types for the Flan programming language.
 
+pub mod core_ast;
 mod debug;
 
+use std::collections::HashSet;
 use std::mem;
 
 use flan_data_model::Value;
@@ -70,6 +72,11 @@ pub struct Program {
     /// Optional top-level `=>` result (or synthesized last-expression result
     /// in REPL mode).
     pub result: Option<BlockResult>,
+    /// File doc comment text when doc comments are kept, or `None`.
+    pub doc: Option<Wtf8String>,
+    /// Names written via `#ident("...")` anywhere in the program, used to
+    /// pick collision-free synthetic names during lowering.
+    pub ident_names: HashSet<Wtf8String>,
 }
 
 /// Reference to a type/value guard name after `::`.
@@ -131,6 +138,8 @@ pub struct ParamDecl {
     pub kind: ParamKind,
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
+    /// Argument entry doc text from `* args:` when doc comments are kept.
+    pub doc: Option<Wtf8String>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Parameter declaration span.
@@ -150,6 +159,10 @@ pub struct FnDef {
     /// Whether the body may produce `void` (`true` for block bodies and
     /// `=> ?expr`, `false` for `=> expr`).
     pub result_opt: bool,
+    /// Doc comment prose when doc comments are kept.
+    pub doc: Option<Wtf8String>,
+    /// `* returns:` doc text when doc comments are kept.
+    pub result_doc: Option<Wtf8String>,
     /// Whether marked `unused` (valid only on function statements).
     pub unused: bool,
     /// Whether this function binds its own name (`name` or `(anonymous)`) in
@@ -175,6 +188,8 @@ pub struct ClassVarDecl {
     pub mutable: bool,
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
+    /// Doc comment text when doc comments are kept.
+    pub doc: Option<Wtf8String>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Whether this slot holds a member class.
@@ -191,6 +206,8 @@ pub struct ClassDef {
     pub name_span: Option<Span>,
     /// Whether declared `final`.
     pub is_final: bool,
+    /// Doc comment text when doc comments are kept.
+    pub doc: Option<Wtf8String>,
     /// Whether marked `unused` (valid only on class statements).
     pub unused: bool,
     /// Superclass expression (`Object` when no `extends` is written).
@@ -266,6 +283,8 @@ pub struct ConstDecl {
     pub optional: bool,
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
+    /// Doc comment text when doc comments are kept.
+    pub doc: Option<Wtf8String>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Initializer expression.
@@ -284,6 +303,8 @@ pub struct LetDecl {
     pub optional: bool,
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
+    /// Doc comment text when doc comments are kept.
+    pub doc: Option<Wtf8String>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Initializer expression (`None` for `let ?name` or `let name :: ?G`).
@@ -582,8 +603,12 @@ pub enum RecordValue {
 pub struct RecordPair {
     /// Entry key.
     pub key: RecordKey,
+    /// Span of the entry's key (or the whole shorthand entry `:x` / `:?x`).
+    pub key_span: Span,
     /// Entry value.
     pub value: RecordValue,
+    /// Span of the entry's value (for optional entries, from `?` through end of operand).
+    pub value_span: Span,
     /// Span covering the entry from key start through value end.
     pub span: Span,
 }
@@ -642,7 +667,12 @@ pub struct TemplateExpr {
 /// Tag of a computed pickle literal `#tag(...)`.
 pub enum PickleTag {
     /// Static tag symbol, already validated at parse time.
-    Static(Wtf8String),
+    Static {
+        /// Tag symbol name.
+        tag: Wtf8String,
+        /// Span of the tag token.
+        span: Span,
+    },
     /// Computed parenthesized tag `#(expr)(...)`.
     Computed(Box<Expr>),
 }
@@ -771,8 +801,12 @@ pub struct TryExpr {
 pub struct ThrowKeyword {
     /// Keyword name (`"cause"` or `"stack"`).
     pub key: Wtf8String,
+    /// Span of the keyword key.
+    pub key_span: Span,
     /// Value expression.
     pub value: Expr,
+    /// Span of the keyword value (for optional entries, from `?` through end of operand).
+    pub value_span: Span,
     /// Whether marked `?` (`void` omits the keyword).
     pub optional: bool,
     /// Span of the keyword argument.
@@ -978,6 +1012,11 @@ pub enum Expr {
     SuperConstruct {
         /// Arguments passed to the superclass constructor.
         args: Vec<CallArg>,
+        /// Span of the `(...)` argument list (empty when synthesized).
+        args_span: Span,
+        /// Whether this is the synthesized default constructor's direct pass-through
+        /// (`super(...new args, ...: new keywords)` without `as Array`/`as Record`).
+        is_synthesized_pass: bool,
         /// Whole `super(...)` span (empty when synthesized by the parser).
         span: Span,
     },
@@ -1189,9 +1228,13 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             }
         }
         Expr::Pickle { tag, payload, .. } => {
-            if let PickleTag::Computed(e) =
-                mem::replace(tag, PickleTag::Static(Wtf8String::default()))
-            {
+            if let PickleTag::Computed(e) = mem::replace(
+                tag,
+                PickleTag::Static {
+                    tag: Wtf8String::default(),
+                    span: Span::default(),
+                },
+            ) {
                 stack.push(*e);
             }
             stack.push(mem::replace(payload.as_mut(), dummy_expr()));
@@ -1505,6 +1548,8 @@ mod tests {
                         result_guard: None,
                         result_opt: true,
                         unused: false,
+                        doc: None,
+                        result_doc: None,
                         binds_own_name: true,
                         body: Box::new(Expr::Block {
                             breaker: None,
