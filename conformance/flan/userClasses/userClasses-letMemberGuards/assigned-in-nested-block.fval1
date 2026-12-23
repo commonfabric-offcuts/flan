@@ -1,0 +1,64 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @Bad,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceVars: [
+          #core.flan.ast.ClassVar@1 { name: @a },
+          #core.flan.ast.ClassVar@1 {
+            name: @x,
+            mutable: true,
+            guard: #core.flan.ast.VarRef@1 { name: @Int }
+          }
+        ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [#core.flan.ast.Arg@1 { name: @arg, kind: @required }],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.VarRef@1 { name: @arg }
+              },
+              #core.flan.ast.VarSet@1 {
+                name: @a,
+                expr: #core.flan.ast.Block@1 {
+                  statements: [
+                    #core.flan.ast.VarSet@1 {
+                      name: @x,
+                      expr: #core.flan.ast.Literal@1 { value: 99 }
+                    }
+                  ],
+                  result: #core.flan.ast.Literal@1 { value: 1 }
+                }
+              }
+            ],
+            result: #core.flan.ast.Block@1 {
+              statements: [
+                #core.flan.ast.SuperConstruct@1 {
+                  args: #core.flan.ast.Literal@1 { value: [] }
+                }
+              ]
+            },
+            resultOpt: true
+          },
+          resultOpt: true
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @get,
+            args: [],
+            expr: #core.flan.ast.VarRef@1 { name: @a }
+          }
+        ],
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 { statements: [] },
+          resultOpt: true
+        }
+      }
+    ],
+    statements: [],
+    result: #core.flan.ast.VarRef@1 { name: @Bad }
+  }
+}

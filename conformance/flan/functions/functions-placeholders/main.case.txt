@@ -249,31 +249,31 @@ $ flan --debug-ast --eval '(fn (-, ...-, k: -, ...: -) => 1)'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required }, #core.flan.ast.Arg@1 { kind: @required, name: @x }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 1 }, #core.flan.ast.Literal@1 { value: 2 }] } } }'
+$ flan --eval "$(cat required.fval1)"
 2
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @opt }, #core.flan.ast.Arg@1 { kind: @optKeyword, key: @k }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 2 }], keywords: [@k, #core.flan.ast.Literal@1 { value: 3 }] } } }'
+$ flan --eval "$(cat optional.fval1)"
 1
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, doc: "x" }], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan documented.fval1
 --
 stderr:
-program: At `body.args[0].doc`: Expected no such field (only a named `Arg` has a doc comment); got a value of class `String`.
+documented.fval1: At `body.args[0].doc`: Expected no such field (only a named `Arg` has a doc comment); got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, unused: true }], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan markedUnused.fval1
 --
 stderr:
-program: At `body.args[0].unused`: Expected no such field (only a name is marked unused); got `true`.
+markedUnused.fval1: At `body.args[0].unused`: Expected no such field (only a name is marked unused); got `true`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required }, handler: #core.flan.ast.Literal@1 { value: 2 } } }'
+$ flan catchArg.fval1
 --
 stderr:
-program: At `body.catchArg`: Expected an `Arg` of kind `@required` with a `name` and no `doc`; got one of kind `@required` with no `name`.
+catchArg.fval1: At `body.catchArg`: Expected an `Arg` of kind `@required` with a `name` and no `doc`; got one of kind `@required` with no `name`.
 --
 exit 1

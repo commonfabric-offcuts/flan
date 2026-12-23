@@ -1,0 +1,16 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.Function@1 {
+      args: [
+        #core.flan.ast.Arg@1 { kind: @opt },
+        #core.flan.ast.Arg@1 { kind: @optKeyword, key: @k }
+      ],
+      expr: #core.flan.ast.Literal@1 { value: 1 }
+    },
+    message: #core.flan.ast.Message@1 {
+      name: @"op ()",
+      args: [#core.flan.ast.Literal@1 { value: 2 }],
+      keywords: [@k, #core.flan.ast.Literal@1 { value: 3 }]
+    }
+  }
+}
