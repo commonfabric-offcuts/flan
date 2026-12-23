@@ -1,4 +1,8 @@
-const f = face(dataFormats.string.readToEnd(fileSystem.openRead("errorsChild.flan")), @it)
+const f = face(
+  dataFormats.string.readToEnd(fileSystem.openRead("errorsChild.flan")),
+  @it
+)
 const e = try { => f.run(0) } catch (e) { => e.problem }
+
 dataFormats.fval1.write(stdout, e, layout: @compact)
 f.run(7)

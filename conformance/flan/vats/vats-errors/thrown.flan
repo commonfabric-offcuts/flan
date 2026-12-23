@@ -1,3 +1,5 @@
 const f = vats.make(
-  dataFormats.flanCode.readToEnd(fileSystem.openRead("thrownChild.flan"))).init()
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("thrownChild.flan"))
+).init()
+
 => try { f() } catch (e) { => [e.problem, e.cause.problem] }

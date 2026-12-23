@@ -1,12 +1,16 @@
 fn effect() {}
 fn empty() :: ?Int {}
+
 fn fallsOff(x) :: ?Int {
   if (x) { return 1 }
 }
+
 fn bareReturn() :: ?Int { return }
+
 fn bareReturnInLoop() :: ?Int {
   while (true) { return }
 }
+
 fn optReturn(?x) :: ?Int { return ?x }
 fn optResult(?x) :: ?Int => ?x
 fn optBlockResult(?x) :: ?Int { => ?x }

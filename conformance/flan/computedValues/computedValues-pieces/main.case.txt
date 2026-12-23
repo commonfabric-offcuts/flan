@@ -316,7 +316,7 @@ $ flan same.flan
 true true 1
 --
 stderr:
-same.flan:8:1-33: Cannot compare the values: nesting too deep: more than 512 levels.
+same.flan:21:1-33: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

@@ -1,4 +1,5 @@
 import { fval1 } from core:dataFormats
+
 fval1.write(stdout, [
   (null).hash(@fid1),
   (true).hash(@fid1),
@@ -11,8 +12,10 @@ fval1.write(stdout, [
   (0.0).hash(@fid1),
   (-0.0).hash(@fid1),
   (nan).hash(@fid1),
-  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".hash(@fid1),
-  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".hash(@fid1),
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    .hash(@fid1),
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    .hash(@fid1),
   "\u{d800}".hash(@fid1),
   #quant[epochNsec: 1].hash(@fid1),
   #quant[epochNsec: 1.0].hash(@fid1),

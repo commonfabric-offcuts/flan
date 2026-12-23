@@ -1,4 +1,5 @@
 import { fval1 } from core:dataFormats
+
 fval1.write(stdout, [
   #0x[].hash(@sha256),
   #0x[616263].hash(@sha256),

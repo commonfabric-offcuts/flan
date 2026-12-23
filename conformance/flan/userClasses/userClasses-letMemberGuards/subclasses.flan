@@ -1,10 +1,13 @@
 class K1 {}
 class K2 {}
+
 let which = 0
+
 fn pickGuard() {
   which += 1
   return (which == 1) ? K1 : K2
 }
+
 class Base {
   static const G = pickGuard()
   static let last :: ?G

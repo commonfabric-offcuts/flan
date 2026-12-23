@@ -1,11 +1,15 @@
 let log = []
+
 fn note(x) { log = [...log, x]; return x }
+
 const ?Bad = void
+
 const tag = try {
   {
     unused class A {
       unused static const K = note(@a)
     }
+
     unused class B {
       public m(x :: Bad) => x
     }
@@ -14,4 +18,5 @@ const tag = try {
 } catch (e) {
   => e.problem.tag
 }
+
 [tag, log]

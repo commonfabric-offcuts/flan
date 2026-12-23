@@ -6,13 +6,17 @@ class PositiveGuard {
     }
   }
 }
+
 const Positive = new PositiveGuard()
+
 let n :: Positive = 5
 n += 3
+
 const err = try {
   n -= 10
   => @ok
 } catch (e) {
   => [e.problem.tag, e.problem.payload[@got]]
 }
+
 [n, err]
