@@ -114,7 +114,7 @@ $ flan --eval -- 'true ? 1 : 2'
 # line breaks. So a sign which begins a line there is a number's.
 #
 
-$ fvi --no-read --write-format=compact --load-from=signs.flan
+$ flan signs.flan
 1
 1
 [1]

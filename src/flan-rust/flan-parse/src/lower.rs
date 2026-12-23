@@ -1015,7 +1015,23 @@ impl Lowerer {
             if let CoreExpr::Function(ref mut f) = func_expr
                 && let CoreExpr::Block(ref mut b) = *f.expr
             {
-                b.vars.insert(0, exit_def);
+                let declares_exit = b.vars.iter().any(|v| v.name == exit_def.name)
+                    || b.funcs.iter().any(|d| d.name() == Some(&exit_def.name));
+                if declares_exit {
+                    let outer_span = b.span.clone();
+                    let inner = std::mem::replace(&mut f.expr, Box::new(CoreExpr::Intrinsics));
+                    *f.expr = CoreExpr::Block(Box::new(CoreBlock {
+                        breaker_name: None,
+                        vars: vec![exit_def],
+                        funcs: Vec::new(),
+                        statements: vec![CoreBlockStmt::Expr(inner)],
+                        result: None,
+                        result_opt: false,
+                        span: outer_span,
+                    }));
+                } else {
+                    b.vars.insert(0, exit_def);
+                }
             }
         }
         func_expr
@@ -3957,9 +3973,23 @@ mod tests {
             "test.flan:2:1: Unexpected token `class`; expected `{`."
         );
 
-        // `class(1)` in `extends` position is rejected as a bare `class` operand.
+        // `class(1)` in `extends` position is parsed as a class-side reference
+        // outside a class body, while a bare `class` literal is rejected as an
+        // unparenthesized operand.
         let err = parse_and_lower(
             "class P extends class(1) {}",
+            ParseMode::Program,
+            false,
+            &[],
+            None,
+        )
+        .expect_err("class-side ref in extends");
+        assert_eq!(
+            err.to_string(),
+            "test.flan:1:17: Cannot use `class.<name>` outside a class's body."
+        );
+        let err = parse_and_lower(
+            "class P extends class {} {}",
             ParseMode::Program,
             false,
             &[],
@@ -4027,6 +4057,48 @@ mod tests {
         )
         .expect("valid import prelude parses");
         assert_eq!(imports.len(), 1);
+        assert_eq!(imports[0].span.path.as_deref(), Some("prelude"));
+        assert_eq!(imports[0].span.start, Some(0));
+        assert_eq!(imports[0].span.length, Some(37));
+
+        let no_path = parse_imports("import { json } from core:dataFormats\n", None, &univ)
+            .expect("pathless import prelude parses");
+        assert_eq!(no_path.len(), 1);
+        assert_eq!(no_path[0].span.path, None);
+        assert_eq!(no_path[0].span.start, Some(0));
+        assert_eq!(no_path[0].span.length, Some(37));
+
+        let prelude = parse_imports(
+            "import { json } from core:dataFormats; import tty from core:tty",
+            Some("p"),
+            &univ,
+        )
+        .expect("prelude parses");
+        let prog = parse_and_lower(
+            "import { fval1 } from core:dataFormats; [fval1, json, tty.modeOf]",
+            ParseMode::Eval,
+            false,
+            &prelude,
+            None,
+        )
+        .expect("program with prelude parses");
+        let imp_spans: Vec<_> = prog
+            .imports
+            .iter()
+            .map(|i| {
+                i.span
+                    .as_ref()
+                    .map(|s| (s.path.as_deref(), s.start, s.length))
+            })
+            .collect();
+        assert_eq!(
+            imp_spans,
+            vec![
+                Some((Some("p"), Some(0), Some(37))),
+                Some((Some("p"), Some(39), Some(24))),
+                Some((None, Some(0), Some(38))),
+            ]
+        );
 
         let err = parse_imports("const x = 1", Some("prelude"), &univ)
             .expect_err("non-import in prelude rejected");
@@ -4104,5 +4176,90 @@ unused fn f(a) => a
         assert!(f2.doc.is_none());
         assert!(f2.args[0].doc.is_none());
         assert!(f2.result_doc.is_none());
+    }
+
+    #[test]
+    fn class_expressions_side_ref_forms_and_sequential_shadowing() {
+        // Class expression restores outer line mode inside delimiters.
+        assert!(
+            parse_and_lower(
+                "const cs = [\n  class {\n    public m() => 1\n  }\n]\n=> cs",
+                ParseMode::Program,
+                false,
+                &[],
+                None,
+            )
+            .is_ok()
+        );
+
+        // `class(*...)` works as a statement and as an operand of operators,
+        // and `C.n` before `const C = ...` stays a valid static reference.
+        let src = r#"
+class C {
+  static const n = 1
+  static public one() => 1
+  static fn two() => 2
+  public useAll() {
+    class(*#.one())
+    const s = 0 + class(*#.one()) + -class(*#.two())
+    const before = C.n + C.two()
+    const C = { n: 2 }
+    => [s, before, C[@n]]
+  }
+}
+=> new C().useAll()
+"#;
+        let prog = parse_and_lower(src, ParseMode::Program, false, &[], None)
+            .expect("class forms parse and lower");
+        check_core_syntax(&prog, src, Some("test"), CoreCheckOptions::default(), &[])
+            .expect("class forms pass static checks");
+    }
+
+    #[test]
+    fn top_level_exit_used_then_declared_nests_block() {
+        for (src, expected_inside) in [
+            (
+                "const f = exit; const exit = 3; [f, exit]",
+                vec!["f", "exit"],
+            ),
+            (
+                "const f = exit; fn exit() => 1; [f, exit()]",
+                vec!["f", "exit"],
+            ),
+            (
+                "const f = exit; class exit { }; [f, exit]",
+                vec!["f", "exit"],
+            ),
+        ] {
+            let prog = parse_and_lower(src, ParseMode::TopLevel, false, &[], Some(None))
+                .expect("top-level program parses");
+            let CoreExpr::Function(f) = &*prog.body else {
+                panic!("expected top-level Function for {src}");
+            };
+            let CoreExpr::Block(outer) = &*f.expr else {
+                panic!("expected outer Block for {src}");
+            };
+            let outer_vars: Vec<_> = outer
+                .vars
+                .iter()
+                .map(|v| v.name.as_str().unwrap())
+                .collect();
+            assert_eq!(outer_vars, vec!["exit"], "outer vars for {src}");
+            assert_eq!(outer.statements.len(), 1, "outer statements for {src}");
+            let CoreBlockStmt::Expr(inner_expr) = &outer.statements[0] else {
+                panic!("expected nested inner expr stmt for {src}");
+            };
+            let CoreExpr::Block(inner) = &**inner_expr else {
+                panic!("expected nested inner Block for {src}");
+            };
+            let mut inside_names: Vec<_> = inner
+                .vars
+                .iter()
+                .map(|v| v.name.as_str().unwrap())
+                .collect();
+            inside_names.extend(inner.funcs.iter().filter_map(|d| d.name()?.as_str()));
+            assert_eq!(inside_names, expected_inside, "inside names for {src}");
+            assert_eq!(inner.span, outer.span, "inner/outer span match for {src}");
+        }
     }
 }

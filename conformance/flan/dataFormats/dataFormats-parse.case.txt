@@ -82,8 +82,38 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("")'
 # the prelude's own text, whose path is `prelude`.
 #
 
-$ fvi --no-read --write-format=compact 'import { flanCode } from core:dataFormats; flanCode.parse("[json, tty.modeOf]", prelude: "import { fvj1, json } from core:dataFormats; import tty from core:tty").payload[@imports]'
-[#core.flan.ast.Import@1{bindings:[{key:@json,name:@json}],source:"core:dataFormats",span:{length:43,path:"prelude",start:0}},#core.flan.ast.Import@1{bindings:[{key:@modeOf,name:@tty.modeOf}],namespace:@tty,source:"core:tty",span:{length:24,path:"prelude",start:45}}]
+$ flan --eval 'import { flanCode } from core:dataFormats; => flanCode.parse("[json, tty.modeOf]", prelude: "import { fvj1, json } from core:dataFormats; import tty from core:tty").payload[@imports]'
+[
+  #core.flan.ast.Import@1 {
+    bindings: [
+      {
+        key: @json,
+        name: @json
+      }
+    ],
+    source: "core:dataFormats",
+    span: {
+      length: 43,
+      path: "prelude",
+      start: 0
+    }
+  },
+  #core.flan.ast.Import@1 {
+    bindings: [
+      {
+        key: @modeOf,
+        name: @tty.modeOf
+      }
+    ],
+    namespace: @tty,
+    source: "core:tty",
+    span: {
+      length: 24,
+      path: "prelude",
+      start: 45
+    }
+  }
+]
 --
 
 #
