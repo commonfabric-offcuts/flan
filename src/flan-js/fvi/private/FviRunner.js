@@ -1,18 +1,17 @@
-import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricFunction, FabricRecord, FabricString, JsValueUtil
+  CommandLinePrelude, Exit, HostGrants, WriteFormat
+} from '@this/cli-common';
+import {
+  FabricFunction, FabricRecord, JsValueUtil
 } from '@this/data-model';
 import { FlanError, FlanRuntimeError, ProblemCatalog } from '@this/error';
-import { Vat, VatMaker } from '@this/flan-exec';
+import { StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { SystemFlan } from '@this/flan-system';
-import { FabricDataFormats, FabricDebugger } from '@this/std-builtins';
 import { FabricError, FabricOutputStream } from '@this/std-core';
-import { PrintFormat } from '@this/std-print';
 
 import { CommandLine } from '#p/CommandLine';
 import { ReadFormat } from '#p/ReadFormat';
-import { ResultFileSink } from '#p/ResultFileSink';
-import { RunEnvironment } from '#p/RunEnvironment';
+import { RunOutput } from '#p/RunOutput';
 import { Source } from '#p/Source';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -33,26 +32,23 @@ import { Source } from '#p/Source';
  * is held and closes the output.
  *
  * What stays here is what comes before the system program and around it:
- * the command line (to the options record the program takes as data), the
- * tty and the rendering of the results (`ResultFileSink`), and the grant:
- * what the user's program is granted, which the system program passes on,
- * and the system program's own capabilities, `openResultFile` (which opens
- * the result file, once the program has checked the user's program),
- * `noteCurrentSourceFile` (which it gives each source's name before reading
- * it), and `endPartialLine` (which it calls before it writes an error
- * message). An error which ends the system program's vat itself (one past a
- * limit of the implementation, met in reading) is reported here, by `fvi`'s
- * message rules, after the name of the source being read.
+ * the command line (to the options record the program takes as data), and the
+ * grant: what the user's program is granted, which the system program passes
+ * on, and the system program's own capabilities. Of those,
+ * `noteCurrentSourceFile`, which it gives each source's name before reading
+ * it, is this class's own, and `RunOutput` does the work of the others:
+ * `openResultFile`, which opens the result file, once the program has checked
+ * the user's program, `setStreamDefaults`, and `endPartialLine`. An error
+ * which ends the system program's vat itself (one past a limit of the
+ * implementation, met in reading) is reported here, by `fvi`'s message rules,
+ * after the name of the source being read.
  */
 export class FviRunner {
   /** @type {object} The I/O environment. */
   #io;
 
-  /** @type {ResultFileSink} The result file, where the results go. */
-  #resultFile;
-
-  /** @type {RunEnvironment} The environment of the run. */
-  #runEnv;
+  /** @type {RunOutput} The output of the run. */
+  #output;
 
   /** @type {VatHandle} The system program's vat. */
   #system;
@@ -68,20 +64,17 @@ export class FviRunner {
    * one.
    *
    * @param {object} io The I/O environment.
-   * @param {ResultFileSink} resultFile The result file, where the results
-   *   go.
-   * @param {RunEnvironment} runEnv The environment of the run.
+   * @param {RunOutput} output The output of the run.
    * @param {VatHandle} system The system program's vat, initialized.
    * @param {FabricForwarder} face The system program's face.
    * @param {{ name: ?string }} current The name of the source last noted.
    */
-  constructor(io, resultFile, runEnv, system, face, current) {
-    this.#io         = io;
-    this.#resultFile = resultFile;
-    this.#runEnv     = runEnv;
-    this.#system     = system;
-    this.#face       = face;
-    this.#current    = current;
+  constructor(io, output, system, face, current) {
+    this.#io      = io;
+    this.#output  = output;
+    this.#system  = system;
+    this.#face    = face;
+    this.#current = current;
   }
 
   //
@@ -95,8 +88,7 @@ export class FviRunner {
    */
   finish() {
     this.#system.end();
-    this.#runEnv.finish();
-    this.#resultFile.finish();
+    this.#output.finish();
   }
 
   /**
@@ -110,8 +102,7 @@ export class FviRunner {
       this.#face.forward(FviRunner.#RUN_METHOD, [], FviRunner.#NO_KEYWORDS);
       return 0;
     } catch (e) {
-      const status = this.#system.exitStatusElseNull()
-        ?? this.#runEnv.exitStatusOf(e);
+      const status = this.#system.exitStatusElseNull();
 
       if (status !== null) {
         throw new Exit(status);
@@ -149,9 +140,9 @@ export class FviRunner {
       : SystemFlan.call(FviRunner.#ERRORS_MODULE, 'inputErrorLine',
         [problem, name]);
 
-    this.#resultFile.endPartialLine();
+    this.#output.endPartialLine();
     this.#io.write(2, `${line}\n`);
-    throw new Exit(this.#resultFile.isOpen ? 1 : 2);
+    throw new Exit(this.#output.isOpen ? 1 : 2);
   }
 
   //
@@ -202,78 +193,70 @@ export class FviRunner {
     const options = CommandLine.parse(args, io);
 
     // We make the arguments after the expression into values first; one
-    // that does not parse is a usage error. They are the user's program's
-    // grant's `args`, beside `argv` and `env`.
-    const runArgs = RunEnvironment.runArgsOf(
-      io, CommandLine.argValues(options, io));
+    // that does not parse is a usage error.
+    const argValues = CommandLine.argValues(options, io);
 
     // The run's own vat is made from this import resolution: its grant is
     // what the user's program is granted, and, beside it, `vats`, which the
-    // system program makes the user's program's vat with. The streams print
-    // through the run's output, once it is open (and straight to stdout or
-    // stderr before then: the system program's messages about the user's
-    // program come before it is opened). Stdin is the byte source `fvi`'s
-    // reading and the user's program share, and it and the files the run's
-    // `fileSystem` opens write the output held (once there is an output)
-    // before each read.
-    /** @type {?ResultFileSink} */
-    let   resultFile = null;
-    const flush      = () => resultFile?.flush();
-    const stdin      = HostGrants.stdinOf(io, flush);
-    const imports    = RunEnvironment.importsOf(
-      () => (resultFile?.isOpen ? resultFile.output : null), io, runArgs, {
-        stdin,
-        fileSystem: HostGrants.fileOpenerOf(io, flush),
-        vats:       VatMaker.STANDARD
-      });
+    // system program makes the user's program's vat with. Stdin is the byte
+    // source `fvi`'s reading and the user's program share, and it and the
+    // files the run's `fileSystem` opens write the output held before each
+    // read.
+    const output = new RunOutput(streams, outputBufferSize);
+    const flush  = () => output.flush();
+    const stdout = output.streamFor(1);
+    const stderr = output.streamFor(2);
+    const vat    = new Vat(StandardImports.of({
+      stdout:     stdout.sink,
+      stderr:     stderr.sink,
+      stdin:      HostGrants.stdinOf(io, flush),
+      fileSystem: HostGrants.fileOpenerOf(io, flush),
+      vats:       VatMaker.STANDARD,
+      terminal:   io.terminal ?? null,
+      debugger:   true,
+      args:       argValues,
+      argv:       io.argv,
+      env:        io.env ?? {}
+    }));
 
-    resultFile =
-      new ResultFileSink(streams, options, outputBufferSize, stdin);
-
-    const runResultFile = resultFile;
-    const vat           = new Vat(imports);
-    const grant         = vat.grant;
-    const iotas         = /** @type {IotaFactory} */
+    const iotas   = /** @type {IotaFactory} */
       (vat.globalEnvironment.iotaFactory);
-    const current       = { name: /** @type {?string} */ (null) };
+    const current = { name: /** @type {?string} */ (null) };
 
-    // The system program's own capabilities, beside the user's program's
-    // grant, which it passes on: `openResultFile`, which opens the result
-    // file (once, when the user's program has been checked) and gives
-    // what the user's program's vat is initialized with besides;
-    // `noteCurrentSourceFile`, which is given each source's name before
-    // it is read, and remembers it; and `endPartialLine`, which has an error
-    // message start on a line of its own at a terminal. It opens the input
-    // files with the grant's `fileSystem`.
-    const openResultFile = new FabricFunction(
-      iotas.makeIota('openResultFile'), 0,
-      () => FviRunner.#openResultFile(runResultFile, grant, iotas));
-    const noteCurrentSourceFile = new FabricFunction(
-      iotas.makeIota('noteCurrentSourceFile'), 1,
-      (/** @type {BaseFabricValue} */ name) => {
-        current.name = /** @type {FabricString} */ (name).value;
-        return null;
-      });
-    const endPartialLine = new FabricFunction(
-      iotas.makeIota('endPartialLine'), 0,
-      () => {
-        runResultFile.endPartialLine();
-        return null;
-      });
+    /**
+     * Makes one of the system program's own capabilities, a function.
+     *
+     * @param {string} name Its name, in the grant too.
+     * @param {number} count How many arguments it takes.
+     * @param {(...args: Array<*>) => (?BaseFabricValue|void)} func What it
+     *   does. A result of nothing is `void`.
+     * @returns {[string, FabricFunction]} The entry of the grant.
+     */
+    const hostFunction = (name, count, func) => [name,
+      new FabricFunction(iotas.makeIota(name), count,
+        (...funcArgs) => func(...funcArgs) ?? null)];
 
     const system = SystemFlan.makeProgram(FviRunner.#MAIN_PROGRAM, iotas);
     const face   = /** @type {FabricForwarder} */ (system.init([
       new FabricRecord([
-        ...grant.entries(),
+        ...vat.grant.entries(),
         ['options', FviRunner.#optionsOf(options)],
-        ['openResultFile', openResultFile],
-        ['noteCurrentSourceFile', noteCurrentSourceFile],
-        ['endPartialLine', endPartialLine]
+        hostFunction('openResultFile', 3, (path, append, notTerminal) =>
+          new FabricOutputStream(iotas.makeIota('resultFile'),
+            output.openResultFile(
+              path.value, append.value, notTerminal.value))),
+        hostFunction('setStreamDefaults', 2, (forStdout, forStderr) => {
+          stdout.setDefaults(forStdout);
+          stderr.setDefaults(forStderr);
+        }),
+        hostFunction('noteCurrentSourceFile', 1, (name) => {
+          current.name = name.value;
+        }),
+        hostFunction('endPartialLine', 0, () => output.endPartialLine())
       ])
     ], null));
 
-    return new FviRunner(
-      io, resultFile, RunEnvironment.of(vat), system, face, current);
+    return new FviRunner(io, output, system, face, current);
   }
 
   /**
@@ -297,62 +280,11 @@ export class FviRunner {
   }
 
   /**
-   * Opens the result file, for the system program's `openResultFile()`:
-   * resolves how the results are printed and written, by what the output
-   * is, and gives what the user's program's vat is initialized with besides
-   * its grant: the result file, as an output stream (`resultFile`), the
-   * format the results are written in (`format`: the data format the
-   * options name, but `debugger.format` for `debug`, so that objects' state
-   * shows), and the options they are written with (`print`: the options
-   * record, but its `format`).
-   *
-   * An output which cannot be opened, or a palette which names `border`
-   * with no width to draw it at, is a usage error, which this reports, as
-   * `ResultFileSink#open()` does, giving nothing; the system program then
-   * exits with status `2`.
-   *
-   * @param {ResultFileSink} resultFile The result file, where the results
-   *   go.
-   * @param {FabricRecord} grant The run's vat's grant.
-   * @param {IotaFactory} iotas The run's vat's identities.
-   * @returns {?FabricRecord} `{ resultFile, format, print }`, or `null`
-   *   (`void`) for a usage error, which has been reported.
-   */
-  static #openResultFile(resultFile, grant, iotas) {
-    let record;
-
-    try {
-      record = resultFile.open();
-    } catch (e) {
-      if (e instanceof Exit) {
-        return null;
-      }
-
-      throw e;
-    }
-
-    const stream = new FabricOutputStream(
-      iotas.makeIota('resultFile'), resultFile);
-    const name   = PrintFormat.fromOptions(record, null, 'print').format;
-    const format = (name === PrintFormat.DEBUG)
-      ? /** @type {FabricDebugger} */ (
-        grant.getElseNull(FabricDebugger.NAME)).format
-      : FabricDataFormats.forNameElseNull(name);
-    const print  = new FabricRecord(
-      [...record.entries()].filter(([key]) => (key !== 'format')));
-
-    return new FabricRecord([
-      ['resultFile', stream],
-      ['format', /** @type {*} */ (format)],
-      ['print', print]
-    ]);
-  }
-
-  /**
    * Gets the system program's options, its data: the user's program (its
    * text, the path its spans name, and, for one given on the command line,
    * the command-line prelude), the name the value read is bound under
-   * (none with `--no-read`), the read format, and the sources.
+   * (none with `--no-read`), the read format, the sources, and how and where
+   * the results are written.
    *
    * @param {Options} options The run's options.
    * @returns {BaseFabricValue} The options record.
@@ -381,7 +313,7 @@ export class FviRunner {
         path:    loadFrom ?? FviRunner.#PROGRAM_LABEL,
         prelude: (loadFrom === null) ? CommandLinePrelude.TEXT : undefined
       },
-      itemName:   Symbol.for(RunEnvironment.ITEM_VARIABLE),
+      itemName:   Symbol.for(CommandLine.ITEM_VARIABLE),
       noRead,
       readFormat: {
         formatName:
@@ -391,10 +323,41 @@ export class FviRunner {
           ? undefined
           : Symbol.for(ReadFormat.dataFormatNameOf(split))
       },
-      sources: sources.map((source) => (source.hasText
+      output: {
+        append: options.appendOutput,
+        option: options.appendOutput ? 'append-to' : 'write-to',
+        path:   options.outputPath
+      },
+      writeFormat:       FviRunner.#writeFormatOf(options.writeFormat),
+      incrementalWrites: Symbol.for(options.incrementalWrites.mode),
+      tty:               options.tty.options,
+      sources:           sources.map((source) => (source.hasText
         ? { name: source.name, text: source.text }
         : { name: source.name, path: source.path }))
     });
+  }
+
+  /**
+   * Gets a write format as the system program takes it.
+   *
+   * @param {WriteFormat} writeFormat The write format.
+   * @returns {{ formatName: symbol, print: object }} The name of the data
+   *   format, and the keyword arguments of its `write()` which the option
+   *   gives.
+   */
+  static #writeFormatOf(writeFormat) {
+    const { format, indent, indented, prefixed } = writeFormat;
+
+    return {
+      formatName: Symbol.for(format),
+      print:      {
+        indent:   indent ?? undefined,
+        layout:   (format === WriteFormat.FVJ1)
+          ? undefined
+          : Symbol.for(indented ? 'indented' : 'compact'),
+        prefixed: prefixed ? true : undefined
+      }
+    };
   }
 
   static {

@@ -16,7 +16,7 @@ import { messageOf } from core:errors
 import { oneOf } from core:guards
 import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
 import { shownContentOf } from sys:moduleErrors
-import { colorModeOf, depthOf, widthOf } from sys:ttyPolicy
+import { colorModeOf, depthOf, needsBackground, widthOf } from sys:ttyPolicy
 
 ---
 The values of `color`.
@@ -321,4 +321,42 @@ export fn paletteOf(tty :: Record, facts :: Record) :: ?Record {
   return ?((depth == @none)
     ? void
     : paletteFor(tty, colorModeOf(tty, facts), depth))
+}
+
+---
+How what a program prints to one of its streams is styled and laid out where
+the program does not say.
+
+* args:
+  * tty: The options.
+  * facts: The facts about the stream.
+  * isKnown: Whether the terminal has been asked for its background color. If
+    it has, the facts have the `background`, if there was an answer.
+* returns: A record of the `width`, an `int` or `@none`, and, if what is printed
+  is colored, `palettes`: a record from a color mode to its palette. It has the
+  one mode which the output has, or both if that is for the terminal's
+  background to say, and it has not been asked.
+---
+export fn streamDefaultsOf(
+  tty :: Record,
+  facts :: Record,
+  isKnown :: Boolean
+) :: Record {
+  const depth = depthOf(tty, facts)
+  const width = widthOf(tty, facts)
+
+  if (depth == @none) {
+    return { :width }
+  }
+
+  const modes    = ((needsBackground(tty, facts) && !isKnown)
+    ? MODES
+    : [colorModeOf(tty, facts)])
+  let   palettes = {}
+
+  modes.forEach(fn (-, mode) {
+    palettes = { ...palettes, (mode): paletteFor(tty, mode, depth) }
+  })
+
+  return { :palettes, :width }
 }

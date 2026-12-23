@@ -1,7 +1,5 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
-import { FabricBoolean, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { PrintFormat } from '@this/std-print';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
@@ -236,35 +234,6 @@ export class Options {
   /** @returns {WriteFormat} The output format. */
   get writeFormat() {
     return this.#writeFormat;
-  }
-
-  /**
-   * Resolves these options and the facts about where the results go into
-   * the options record which a data format's `write()` takes, by which the
-   * results are printed: what the write format and the `--tty` options
-   * resolve to (`TtyOptions#printOptions()`), and `incrementalWrites`, a
-   * boolean, which is what `--incremental-writes` comes to
-   * (`TtyOptions#incrementalWritesFor()`). Whatever depends on the output
-   * being a terminal goes by the one determination of that
-   * (`TtyOptions#isTerminal()`).
-   *
-   * @param {{ isTTY: boolean, columns: ?number, env: object,
-   *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
-   *   The facts (see `TtyOptions#printOptions()`).
-   * @returns {FabricRecord} The options record.
-   * @throws {import('@this/error').FlanRuntimeError} Thrown as
-   *   `TtyOptions#printOptions()` throws.
-   */
-  printOptions(facts) {
-    const record      = this.#tty.printOptions(this.#writeFormat, facts);
-    const incremental =
-      this.#tty.incrementalWritesFor(this.#incrementalWrites.mode, facts);
-
-    return new FabricRecord([
-      ...record.entries(),
-      [PrintFormat.KEY_INCREMENTAL_WRITES,
-        incremental ? FabricBoolean.TRUE : FabricBoolean.FALSE]
-    ]);
   }
 
   //

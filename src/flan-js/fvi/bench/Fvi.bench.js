@@ -82,7 +82,6 @@ function runOver(args, bytes) {
     isTTY:           false,
     columns:         null,
     env:             {},
-    queryBackground: () => null,
     write:           (fd, text) => {
       if (fd !== 1) {
         throw new Error(`Unexpected output to ${fd}: ${text}`);

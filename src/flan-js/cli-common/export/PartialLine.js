@@ -1,23 +1,16 @@
-import { FlanArgError } from '@this/error';
-
-import { TtyOptions } from '#x/TtyOptions';
-
 /**
  * Whether what a run has written to a terminal leaves off partway through a
  * line, so that a tool's error message can start on a line of its own there,
  * as the manual's page on terminal output states ("An error message's line").
- * What is written to an output which is no terminal has no part in it, and
- * neither has anything when the `--tty` options say to treat every output as
- * not one.
+ * What is written to an output which is no terminal has no part in it. (Where
+ * the `--tty` options say to treat every output as not one, a tool does not
+ * end a line at all, which is for it to see to.)
  *
  * An instance is stateful, holding how to end the line of the last text
  * written to a terminal. All the terminals a run writes to are taken for one,
  * since they nearly always are.
  */
 export class PartialLine {
-  /** @type {TtyOptions} The `--tty` options. */
-  #tty;
-
   /**
    * @type {?(text: string) => void} Function which writes text where the last
    * text written to a terminal went, or `null` if that text ended its line (or
@@ -27,15 +20,8 @@ export class PartialLine {
 
   /**
    * Constructs an instance, with nothing yet written.
-   *
-   * @param {TtyOptions} tty The `--tty` options.
    */
-  constructor(tty) {
-    if (!(tty instanceof TtyOptions)) {
-      throw FlanArgError.mustBe('tty', 'TtyOptions');
-    }
-
-    this.#tty = tty;
+  constructor() {
     Object.freeze(this);
   }
 
@@ -47,10 +33,7 @@ export class PartialLine {
     const write = this.#write;
 
     this.#write = null;
-
-    if ((write !== null) && this.#tty.isTerminal({ isTTY: true })) {
-      write('\n');
-    }
+    write?.('\n');
   }
 
   /**

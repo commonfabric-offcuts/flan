@@ -23,11 +23,18 @@ passes on, and, for itself alone:
   one value), and, for `string` split another way than by default, `split`;
   `sources`, an array of records, each a source's `name` and its `path` (a
   file, or `-` for stdin) or its `text` (a `--read-value`), empty with
-  `--no-read`.
-* `openResultFile`, the host's function which opens the result file, once
-  every check of the program has passed, and gives `{ resultFile, format,
-  print }`, the keyword arguments the program's vat is initialized with; or,
-  having reported an output it cannot open as a usage error, nothing.
+  `--no-read`; `output`, a record of the `path` which the results go to (`-`
+  for stdout), whether to `append` to it, and the name of the `option` which
+  gives it; `writeFormat`, a record of the `formatName` and `print`, the
+  keyword arguments of its `write()` which the option gives; `tty`, the tty
+  options, as `sys:ttyOptions` has them; and `incrementalWrites`, the mode
+  (`@on`, `@off`, or `@auto`).
+* `openResultFile`, the host's function which opens the result file, given its
+  path, whether to append to it, and whether to treat every output as not a
+  terminal, and gives it, an output stream.
+* `setStreamDefaults`, the host's function which is given how what is printed to
+  `stdout` and to `stderr` is styled and laid out where the program does not
+  say, each as `sys:ttyOptions`' `streamDefaultsOf()` gives it.
 * `endPartialLine`, the host's function which is called before an error message
   is written, and which has it start on a line of its own at a terminal: if the
   last text written to a terminal leaves off partway through a line, it ends
@@ -40,28 +47,33 @@ passes on, and, for itself alone:
   program is not granted.
 ---
 
-import { Forwarder, RewindableInputStream, Vat } from core:base
+import {
+  Forwarder, OutputStream, RewindableInputStream, Vat
+} from core:base
 import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 import { messageOf } from core:errors
 import {
-  inputErrorLine, programLocationOf, runErrorLine, unboundHintOf
+  inputErrorLine, programLocationOf, runErrorLine, shownName, unboundHintOf
 } from sys:fviErrors
+import { checkBorder, paletteOf, streamDefaultsOf } from sys:ttyOptions
+import { incrementalWritesOf, needsBackground, widthOf } from sys:ttyPolicy
 
 ---
 The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
 const OWN_KEYS = [
-  @options, @openResultFile, @noteCurrentSourceFile, @endPartialLine, @vats
+  @options, @openResultFile, @setStreamDefaults, @noteCurrentSourceFile,
+  @endPartialLine, @vats
 ]
 
 ---
-The data formats a source may be read in (those `--read-format` names), by
-name. They are imported from `core:dataFormats` by name, and not as the
-naked `core:`'s `dataFormats`, since an import from the naked `core:` makes
-every `core:` module in this vat, of which this program uses none.
+The data formats which sources are read in and results are written in, by name,
+but for `debug`. They are imported from `core:dataFormats` by name, and not as
+the naked `core:`'s `dataFormats`, since an import from the naked `core:` makes
+every `core:` module in this vat.
 ---
-const READ_FORMATS = { :flanCode, :fval1, :fvj1, :json, :jsonc, :string }
+const DATA_FORMATS = { :flanCode, :fval1, :fvj1, :json, :jsonc, :string }
 
 ---
 The tag of the problem of a vat's ending by its program's `exit`.
@@ -101,7 +113,7 @@ fn main(grant :: Record) :: Object {
   nowhere to go.
 
   * args:
-    * line: The message's line, without its newline.
+    * line: The message's line, or lines, without the last newline.
     * status: The status.
   ---
   fn fail(line :: String, status :: Int) :: void {
@@ -116,6 +128,16 @@ fn main(grant :: Record) :: Object {
     }
 
     exit.break(status)
+  }
+
+  ---
+  Reports a usage error, and exits with the status `2`.
+
+  * args:
+    * message: What is wrong, a sentence.
+  ---
+  fn usageError(message :: String) :: void {
+    fail(`fvi: ${message}\nTry $`fvi --help$`.`, 2)
   }
 
   ---
@@ -165,22 +187,106 @@ fn main(grant :: Record) :: Object {
   }
 
   ---
-  Opens the result file: `openResultFile()` reports an output which
-  cannot be opened (or a `--tty` palette which cannot be drawn on it) as
-  the usage error it is, and gives nothing, for which `fvi` exits with
-  the status `2`.
+  The facts about an output, as `sys:ttyPolicy` takes them, but for the
+  terminal's background color.
 
-  * returns: The record of `resultFile`, `format`, and `print` which
-    `openResultFile()` gives.
+  * args:
+    * stream: The stream which writes to it.
+  * returns: The facts.
   ---
-  fn openResultFile() :: Record {
-    const opened = grant[@openResultFile]() ?? {}
+  fn factsOf(stream :: OutputStream) :: Record => {
+    columns:    ?stream.columns,
+    env:        grant[@env],
+    isTerminal: stream.isTerminal
+  }
 
-    if (opened.size == 0) {
-      exit.break(2)
+  ---
+  Opens the result file, failing for one which cannot be opened, which is a
+  usage error.
+
+  * returns: The stream.
+  ---
+  fn openResultFile() :: OutputStream {
+    const output = options[@output]
+    const path   = output[@path]
+
+    try {
+      return grant[@openResultFile](
+        path,
+        output[@append],
+        options[@tty][@notTerminal] ?? false
+      )
+    } catch (e) {
+      const where = `--${output[@option]}: ${shownName(path)}`
+
+      usageError(`${where}: ${messageOf(e)}`)
+    }
+  }
+
+  ---
+  Settles how the results are written, and how what the program prints is, by
+  the options and by where each goes, failing for a palette which cannot be
+  drawn on the results' output, which is a usage error. The terminal is asked
+  for its background color if the results' palette needs it.
+
+  * args:
+    * resultFile: The stream which the results are written to.
+  * returns: The keyword arguments of the data format's `write()` with which
+    each result is written.
+  ---
+  fn settleStyles(resultFile :: OutputStream) :: Record {
+    const tty     = options[@tty]
+    const known   = factsOf(resultFile)
+    const isAsked = needsBackground(tty, known)
+
+    try {
+      checkBorder(tty, known)
+    } catch (e) {
+      usageError(`--tty: ${e.problem.payload[@why]}`)
     }
 
-    return opened
+    const ?background = isAsked ? grant[@terminal].queryBackground() : void
+    const facts       = { ...known, background: ?background }
+
+    fn defaultsOf(stream :: OutputStream) :: Record => streamDefaultsOf(
+      tty,
+      { ...factsOf(stream), background: ?background },
+      isAsked
+    )
+
+    grant[@setStreamDefaults](defaultsOf(grant[@stdout]), defaultsOf(stderr))
+
+    return {
+      ...options[@writeFormat][@print],
+      incrementalWrites: incrementalWritesOf(
+        { ...tty, incrementalWrites: options[@incrementalWrites] },
+        facts
+      ),
+      palette:           ?paletteOf(tty, facts),
+      width:             widthOf(tty, facts)
+    }
+  }
+
+  ---
+  Opens the result file, and settles how the results are written.
+
+  * returns: What the program's vat is initialized with: `resultFile`; `format`,
+    the data format the results are written in, which for `debug` is the
+    `debugger`'s, so that objects' state shows; and `print`, the keyword
+    arguments of its `write()`.
+  ---
+  fn openOutput() :: Record {
+    const resultFile = openResultFile()
+    const print      = settleStyles(resultFile)
+    const name       = options[@writeFormat][@formatName]
+
+    return {
+      format:     ((name == @debug)
+        ? grant[@debugger].format
+        : DATA_FORMATS[name]),
+      :print,
+      :resultFile
+    }
   }
 
   ---
@@ -240,7 +346,7 @@ fn main(grant :: Record) :: Object {
   fn readAndRun(vat :: Vat, face :: Forwarder, src :: Record) :: void {
     const name       = src[@name]
     const readFormat = options[@readFormat]
-    const format     = READ_FORMATS[readFormat[@formatName]]
+    const format     = DATA_FORMATS[readFormat[@formatName]]
     const ?split     = readFormat[@split]
 
     grant[@noteCurrentSourceFile](name)
@@ -294,9 +400,8 @@ fn main(grant :: Record) :: Object {
     Runs `fvi`, as the module's doc comment describes.
     ---
     public run() :: void {
-      const vat    = make(parse())
-      const opened = openResultFile()
-      const face   = vat.init(...: opened)
+      const vat  = make(parse())
+      const face = vat.init(...: openOutput())
 
       if (noRead) {
         runOn(vat, face)

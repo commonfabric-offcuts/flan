@@ -12,7 +12,7 @@
 #
 
 $ flan --eval "$(sh compose.txt exports.flan)"
-[@inputErrorLine,@programLocationOf,@runErrorLine,@unboundHintOf]
+[@inputErrorLine,@programLocationOf,@runErrorLine,@shownName,@unboundHintOf]
 --
 
 $ flan --eval "$(sh compose.txt programLocationOf.flan)"
