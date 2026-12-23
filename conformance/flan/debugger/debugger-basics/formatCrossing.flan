@@ -3,4 +3,9 @@ const v = vats.make(
   grant: { d: debugger, f: debugger.format, o: stdout }
 )
 const r = v.init()
-dataFormats.fval1.write(stdout, [r[0], r[1], r[2] == debugger.format], layout: @compact)
+
+dataFormats.fval1.write(
+  stdout,
+  [r[0], r[1], r[2] == debugger.format],
+  layout: @compact
+)

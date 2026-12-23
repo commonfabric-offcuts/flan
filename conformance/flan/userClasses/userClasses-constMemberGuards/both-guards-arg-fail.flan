@@ -1,8 +1,12 @@
 class Base {}
 class Sub extends Base {}
+
 class Holder {
   const x :: Sub
+
   constructor(x :: Base) {}
+
   public ok() => x instanceof Sub
 }
+
 new Holder("no").ok()

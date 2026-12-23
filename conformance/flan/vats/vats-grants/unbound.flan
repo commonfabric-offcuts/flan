@@ -1,5 +1,6 @@
 const text = "c + a\nb + d"
 const program = dataFormats.flanCode.parse(text, path: "kid")
+
 fn made(grant) {
   try {
     return vats.make(program, :grant).class.name
@@ -10,8 +11,12 @@ fn made(grant) {
     ]
   }
 }
+
 dataFormats.fval1.write(stdout, made({ a: 1, b: 1 }), layout: @compact)
 dataFormats.fval1.write(stdout, made({ a: 1, b: 1, c: 1 }), layout: @compact)
 dataFormats.fval1.write(
-  stdout, made({ a: 1, b: 1, c: 1, d: 1 }), layout: @compact)
+  stdout,
+  made({ a: 1, b: 1, c: 1, d: 1 }),
+  layout: @compact
+)
 dataFormats.fval1.write(stdout, made({}), layout: @compact)

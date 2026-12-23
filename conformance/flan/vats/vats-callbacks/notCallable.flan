@@ -1,5 +1,6 @@
 const r = child(read("callbacksChild.flan"))
 const plain = r[@plain]
+
 => [
   plain.class.name,
   [].map(plain),

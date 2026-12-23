@@ -1,4 +1,12 @@
 const before = intrinsics.iota()
 const r = child(read("intrinsicsInChild.flan"), { i: intrinsics })
 const after = intrinsics.iota()
-=> [r[0], r[1], r[2], before :<: r[3], r[4].sequence - r[3].sequence, r[4] :<: after]
+
+=> [
+  r[0],
+  r[1],
+  r[2],
+  before :<: r[3],
+  r[4].sequence - r[3].sequence,
+  r[4] :<: after
+]

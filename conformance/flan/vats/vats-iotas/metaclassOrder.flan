@@ -6,10 +6,12 @@ const sender = flanCode.parse("""
     return true
   }
   """)
+
 const receiver = flanCode.parse("""
   fn main() :: Boolean {
     return Blob.class.iota :<: Quant.class.iota
   }
   """)
+
 vats.make(sender).init(args[0] == "yes")
 fval1.write(stdout, vats.make(receiver).init())

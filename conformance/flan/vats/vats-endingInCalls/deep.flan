@@ -7,11 +7,14 @@ let i   = 0
 while (i < 200) {
   const vat = vats.make(middle, grant: { :child, :vats })
   try { vat.init()(i) } catch { }
+
   if (vat.ended) {
     vat.children.forEach(fn (unused i, made) {
       if (!made.ended) { bad += 1 }
     })
   }
+
   i += 1
 }
+
 => bad

@@ -1,3 +1,7 @@
-const program = dataFormats.flanCode.parse(
-  "const twice = n * 2\nfn main(x) => [twice, helper(x)]\nfn helper(y) => n + y")
+const program = dataFormats.flanCode.parse("""
+  const twice = n * 2
+  fn main(x) => [twice, helper(x)]
+  fn helper(y) => n + y
+  -""")
+
 => vats.make(program, grant: { n: 21 }).init(4)

@@ -6,14 +6,17 @@ const text = """
   }
   """
 const read = vats.make(dataFormats.flanCode.parse(text, path: "reader")).init()
+
 fn tryIt(s) {
   return try { => read(s) } catch (e) {
     => (e.cause ?? e).stack.map(
       fn (-, f) => [errors.locationOf(f[@span], text), f[@name]])
   }
 }
+
 fn nested(n) => if (n == 0) { => "[" } else {
   const half = nested(n - 1)
   => `${half}${half}`
 }
+
 => [tryIt(""), tryIt(nested(17))]
