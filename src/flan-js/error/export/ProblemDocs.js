@@ -1073,6 +1073,23 @@ export class ProblemDocs {
           'A slice whose start is less than `0`.'
       }],
 
+      ['SplitSurrogatePairNotHashable', {
+        doc:
+          '`.hash()` with `fid1` of a string which has a [split surrogate '
+          + 'pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs), '
+          + 'or of a value with such a string, or such a name (a record key, '
+          + 'say), anywhere in it.'
+      }],
+
+      ['SplitSurrogatePairNotWritable', {
+        doc:
+          'Writing as JSON or FVJ1 a string which has a [split surrogate '
+          + 'pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs), '
+          + 'or a value with such a string, or such a name (a record key, '
+          + 'say), anywhere in it: the format would read its two halves as the '
+          + 'pair.'
+      }],
+
       ['StreamClosed', {
         doc:
           'A read of an input stream, a rewind of one to a '

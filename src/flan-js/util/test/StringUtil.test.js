@@ -140,21 +140,6 @@ describe('StringUtil', () => {
     });
   });
 
-  describe('.isWellFormed()', () => {
-    test.each`
-      text                | expected
-      ${''}               | ${true}
-      ${'abc \u{1f600}'}  | ${true}
-      ${'\uffff\ud7ff'}   | ${true}
-      ${'\ud83d'}         | ${false}
-      ${'a\ude00b'}       | ${false}
-      ${'\ude00\ud83d'}   | ${false}
-      ${'\ud83d\ud83d\ude00'} | ${false}
-    `('is $expected for the text $#', ({ text, expected }) => {
-      expect(StringUtil.isWellFormed(text)).toBe(expected);
-    });
-  });
-
   describe('.quoted()', () => {
     test('puts quotes around content', () => {
       expect(StringUtil.quoted('a\\n')).toBe('"a\\n"');

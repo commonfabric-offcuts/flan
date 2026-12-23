@@ -1,0 +1,51 @@
+import { fval1 } from core:dataFormats
+import { locationOf } from core:errors
+
+---
+Gives the problem of the error which a function raises, and its stack, but for
+the frames of this function and of what calls it: the name of each frame of a
+built-in, after a `*`, and the name and the location of any other. What a
+built-in calls of its own, which may change, is left out.
+---
+fn told(f :: Function) :: Array {
+  try { f() } catch (e) {
+    const names = e.stack.map(fn (-, frame) => frame[@name] ?? @"-")
+    const stack = e.stack[..!(names.locate(@told) ?? names.length)]
+    let lines   = [`${e.problem.tag}`]
+
+    stack.map(fn (i, frame) {
+      const name = names[i].string
+
+      if (!frame[@builtIn]?) {
+        lines = [...lines, `${name} ${locationOf(frame[@span]) ?? "nowhere"}`]
+      } else if (!stack[i + 1][@builtIn]?) {
+        lines = [...lines, `*${name}`]
+      }
+
+      return @done
+    })
+
+    return lines
+  }
+
+  return ["no error"]
+}
+
+---
+Does to a thing, of another vat's, what it is told to, and fails.
+---
+fn main() => fn (thing, act :: Symbol) {
+  const acts = {
+    call:       fn () => thing(1),
+    getter:     fn () => thing.nope,
+    init:       fn () => thing.init(),
+    instanceof: fn () => 1 instanceof thing,
+    map:        fn () => [1].map(thing),
+    operator:   fn () => thing + 1,
+    parse:      fn () => thing(5, []),
+    guard:      fn () => (fn (x :: thing) => x)(1),
+    read:       fn () => fval1.readToEnd(thing)
+  }
+
+  => told(acts[act])
+}

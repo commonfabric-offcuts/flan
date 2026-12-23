@@ -1,5 +1,7 @@
-import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText, TextBuilder } from '@this/text-syntax';
+import {
+  FlanArgError, FlanInternalError, FlanRuntimeError
+} from '@this/error';
+import { FlanText, MessageText, TextBuilder } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -11,18 +13,31 @@ import { FabricObject } from '#x/FabricObject';
 import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
- * A `FabricValue` of type `string`: a sequence of Unicode code points, held
- * as a JS string (which may contain unpaired surrogates). Length and indexing
- * are by code point, not UTF-16 code unit.
+ * A `FabricValue` of type `string`: a sequence of Unicode code points, any
+ * surrogate among them, held as a JS string in the form which `FlanText`
+ * defines. Length and indexing are by code point, not UTF-16 code unit.
+ *
+ * Nearly every string's form is the JS string of its code points, and the
+ * methods work on that in place. One with a mark in it (see `FlanText`) they
+ * work on as an array of its code points, made the first time it is needed.
  */
 export class FabricString extends BaseFabricValue {
-  /** @type {string} The value. */
+  /** @type {string} The text, in the form `FlanText` defines. */
   #value;
+
+  /**
+   * @type {?Array<string>|undefined} The code points, each a one-code-point
+   * string, if the text has a mark in it; `null` if it has none; or
+   * `undefined` if that is not known yet.
+   */
+  #points = undefined;
 
   /**
    * Constructs an instance.
    *
-   * @param {string} value The value.
+   * @param {string} value The text, in the form `FlanText` defines. (For a JS
+   *   string from outside, that is `FlanText.fromUtf16()` of it, which differs
+   *   only where it has unpaired surrogates.)
    */
   constructor(value) {
     super();
@@ -47,14 +62,20 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {number} The length, in code points: counted in place, so that
-   * it costs no memory however long the string is.
+   * @returns {number} The length, in code points: counted in place (but for a
+   * text with a mark), so that it costs no memory however long the string is.
    */
   get length() {
     const value = this.#value;
 
     if (!FabricString.#SURROGATE_REGEX.test(value)) {
       return value.length;
+    }
+
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      return points.length;
     }
 
     let result = 0;
@@ -84,28 +105,36 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {string} The value as a JS string: what a host takes, or code
-   * which compares the string with a word.
+   * @returns {string} The value as a JS string, for a host. A string with a
+   * split surrogate pair has none, and what might be given one checks for it
+   * first, with an error of its own (see `FlanText.hasSplitPair()`).
+   * @throws {FlanInternalError} Thrown if the string has none.
    */
   get value() {
-    return this.#value;
+    const result = FlanText.toUtf16ElseNull(this.#value);
+
+    if (result === null) {
+      throw FlanInternalError.splitSurrogatePair();
+    }
+
+    return result;
   }
 
   /** @override */
   _impl_equals(other) {
-    return this.#value === other.value;
+    return this.#value === other.text;
   }
 
   /**
-   * Order by code point, an unpaired surrogate counting as its own code
-   * point: the order record keys are kept in.
+   * Order by code point, a surrogate counting as itself: the order record keys
+   * are kept in.
    *
    * @override
    */
   _impl_compare(other) {
-    const { value } = /** @type {FabricString} */ (other);
+    const { text } = /** @type {FabricString} */ (other);
 
-    return StringUtil.compareStrings(this.#value, value);
+    return FlanText.compare(this.#value, text);
   }
 
   /**
@@ -131,18 +160,14 @@ export class FabricString extends BaseFabricValue {
    */
   _model_forEach(fn) {
     const call  = FabricObject.callerForArg('forEach', 1, fn);
-    const value = this.#value;
+    const units = this.#units();
     let   index = 0;
 
-    for (let at = 0; at < value.length; index++) {
-      const size = FabricString.#isPairAt(value, at) ? 2 : 1;
+    for (let at = 0; at < units.length; index++) {
+      const { point, next } = FabricString.#pointAt(units, at);
 
-      call([
-        FabricInt.from(index),
-        new FabricString(value.slice(at, at + size))
-      ]);
-
-      at += size;
+      call([FabricInt.from(index), new FabricString(point)]);
+      at = next;
     }
 
     return null;
@@ -158,13 +183,13 @@ export class FabricString extends BaseFabricValue {
    * function once for each code point, in order of index, with two arguments,
    * the code-point index (an `int`) and the code point (a one-code-point
    * `string`, as `[index]` gives it). Each result must be a one-code-point
-   * `string` (a lone surrogate counting as one), which takes its code point's
-   * place; `void` and anything else are errors. The function is called as any
-   * call is (see `FabricObject.callerForArg()`), and an escape from it passes
-   * through. The string is walked once; where every result is the code point it
-   * was called with, the result is this string, not a copy. Results which
-   * would make a string longer than a string may be are an error, as soon as
-   * the results so far would.
+   * `string` (an unpaired surrogate counting as one), which takes its code
+   * point's place; `void` and anything else are errors. The function is called
+   * as any call is (see `FabricObject.callerForArg()`), and an escape from it
+   * passes through. The string is walked once; where every result is the code
+   * point it was called with, the result is this string, not a copy. Results
+   * which would make a string longer than a string may be are an error, as soon
+   * as the results so far would.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricString} The string.
@@ -175,16 +200,15 @@ export class FabricString extends BaseFabricValue {
   _model_map(fn) {
     const call    = FabricObject.callerForArg('map', 1, fn);
     const max     = StringUtil.MAX_LENGTH;
-    const value   = this.#value;
+    const units   = this.#units();
     const builder = new TextBuilder();
     let   changed = false;
     let   index   = 0;
 
-    for (let at = 0; at < value.length; index++) {
-      const size   = FabricString.#isPairAt(value, at) ? 2 : 1;
-      const point  = value.slice(at, at + size);
-      const result =
-        call([FabricInt.from(index), new FabricString(point)]);
+    for (let at = 0; at < units.length; index++) {
+      const { point, next } = FabricString.#pointAt(units, at);
+
+      const result = call([FabricInt.from(index), new FabricString(point)]);
       const text   = FabricString.#codePointResult(result);
 
       builder.add(text);
@@ -195,7 +219,7 @@ export class FabricString extends BaseFabricValue {
       }
 
       changed ||= (text !== point);
-      at += size;
+      at = next;
     }
 
     return changed ? new FabricString(builder.text) : this;
@@ -321,7 +345,7 @@ export class FabricString extends BaseFabricValue {
    * one), and with no occurrence the result is this string alone. An
    * occurrence counts only whole code points, so a separator never matches
    * half of a surrogate pair. An empty separator splits this string into its
-   * code points (a lone surrogate counting as one), so the empty string
+   * code points (an unpaired surrogate counting as one), so the empty string
    * splits into no pieces at all. The string is walked once; where nothing
    * is split off, the one piece is this string, not a copy.
    *
@@ -335,14 +359,9 @@ export class FabricString extends BaseFabricValue {
     const parts = [];
 
     if (sep === '') {
-      for (let at = 0; at < value.length; ) {
-        const size = FabricString.#isPairAt(value, at) ? 2 : 1;
-
-        parts.push(new FabricString(value.slice(at, at + size)));
-        at += size;
-      }
-
-      return new FabricArray(parts);
+      return this.#asArray();
+    } else if (this.#markedPoints() !== null) {
+      return this.#splitMarked(sep);
     }
 
     let start = 0;
@@ -443,9 +462,9 @@ export class FabricString extends BaseFabricValue {
   /**
    * The method `op as`, a string's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the string as an `array` of its code
-   * points, each a one-code-point `string`, as `[i]` and `forEach` give them (a
-   * lone surrogate is one), or as the `symbol` whose string it is. Any other
-   * target is no answer.
+   * points, each a one-code-point `string`, as `[i]` and `forEach` give them
+   * (an unpaired surrogate is one), or as the `symbol` whose string it is. Any
+   * other target is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
@@ -462,22 +481,43 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Converts this string to an `array` of its code points, for `op as`.
+   * Gets the array of this string's code points, each a one-code-point
+   * `string`.
    *
-   * @returns {FabricArray} The `array`.
+   * @returns {FabricArray} The array.
    */
   #asArray() {
-    const value    = this.#value;
+    const units    = this.#units();
     const elements = [];
 
-    for (let at = 0; at < value.length;) {
-      const size = FabricString.#isPairAt(value, at) ? 2 : 1;
+    for (let at = 0; at < units.length;) {
+      const { point, next } = FabricString.#pointAt(units, at);
 
-      elements.push(new FabricString(value.slice(at, at + size)));
-      at += size;
+      elements.push(new FabricString(point));
+      at = next;
     }
 
     return new FabricArray(elements);
+  }
+
+  /**
+   * Gets the code points of a text which has a mark in it (see `FlanText`),
+   * which are what a method works on, since the form's own code units are then
+   * not the text's. A search in any other text may use the forms of both as
+   * they are, whatever is looked for: a text with a mark is in no other.
+   *
+   * @returns {?Array<string>} The code points, each a one-code-point string, or
+   *   `null` if there is no mark.
+   */
+  #markedPoints() {
+    if (this.#points === undefined) {
+      const value = this.#value;
+
+      this.#points =
+        FlanText.hasMark(value) ? FlanText.codePointsOf(value) : null;
+    }
+
+    return this.#points;
   }
 
   /**
@@ -498,6 +538,12 @@ export class FabricString extends BaseFabricValue {
       return this;
     } else if (!FabricString.#SURROGATE_REGEX.test(value)) {
       return new FabricString(value.slice(from, to));
+    }
+
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      return FabricString.#ofPoints(points.slice(from, to));
     }
 
     // Walk to the start, then on to the end, in code points.
@@ -524,6 +570,12 @@ export class FabricString extends BaseFabricValue {
       return new FabricString(value[index]);
     }
 
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      return new FabricString(points[index]);
+    }
+
     // Walk to the code point, in place.
     let at = 0;
 
@@ -542,6 +594,15 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricBoolean} The answer.
    */
   #endsWith(search) {
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      const wanted = FlanText.codePointsOf(search);
+
+      return FabricBoolean.from(FabricString.#pointsMatch(
+        points, wanted, points.length - wanted.length));
+    }
+
     const value = this.#value;
     const at    = value.length - search.length;
 
@@ -559,8 +620,14 @@ export class FabricString extends BaseFabricValue {
    * @returns {?FabricInt} The code-point index, or `null` for `void`.
    */
   #locate(search, keywords) {
-    const value = this.#value;
-    const from  = this._prot_searchFrom(keywords, this.length, 0);
+    const value  = this.#value;
+    const from   = this._prot_searchFrom(keywords, this.length, 0);
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      return FabricString.#locateMarked(points, search, from, 1);
+    }
+
     const start = FabricString.#unitsBefore(value, from);
 
     for (let at = value.indexOf(search, start); at >= 0;
@@ -586,6 +653,12 @@ export class FabricString extends BaseFabricValue {
     const value  = this.#value;
     const length = this.length;
     const from   = this._prot_searchFrom(keywords, length, length);
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      return FabricString.#locateMarked(points, search, from, -1);
+    }
+
     const start  = FabricString.#unitsBefore(value, from);
 
     for (let at = value.lastIndexOf(search, start); at >= 0;
@@ -599,16 +672,64 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Does `split`, for a text with a mark in it and a separator which is not
+   * empty.
+   *
+   * @param {string} separator The separator's text.
+   * @returns {FabricArray} The pieces.
+   */
+  #splitMarked(separator) {
+    const points = /** @type {Array<string>} */ (this.#markedPoints());
+    const wanted = FlanText.codePointsOf(separator);
+    const parts  = [];
+    let   start  = 0;
+
+    for (let at = 0; at < points.length;) {
+      if (FabricString.#pointsMatch(points, wanted, at)) {
+        parts.push(FabricString.#ofPoints(points.slice(start, at)));
+        at   += wanted.length;
+        start = at;
+      } else {
+        at++;
+      }
+    }
+
+    parts.push((start === 0)
+      ? this
+      : FabricString.#ofPoints(points.slice(start)));
+
+    return new FabricArray(parts);
+  }
+
+  /**
    * Indicates whether this string starts with the given text, by code point.
    *
    * @param {string} search The text.
    * @returns {FabricBoolean} The answer.
    */
   #startsWith(search) {
+    const points = this.#markedPoints();
+
+    if (points !== null) {
+      return FabricBoolean.from(FabricString.#pointsMatch(
+        points, FlanText.codePointsOf(search), 0));
+    }
+
     const value = this.#value;
 
     return FabricBoolean.from(value.startsWith(search)
       && !FabricString.#splitsAt(value, search.length));
+  }
+
+  /**
+   * Gets what a walk over this string's code points is over, by
+   * {@link #pointAt}.
+   *
+   * @returns {string|Array<string>} The text, or, if it has a mark in it, its
+   *   code points.
+   */
+  #units() {
+    return this.#markedPoints() ?? this.#value;
   }
 
   //
@@ -629,7 +750,8 @@ export class FabricString extends BaseFabricValue {
    * already a `FabricString` (in which case it is returned as is). This is
    * the lenient form for constructors and factories that accept either.
    *
-   * @param {string|FabricString} value The value.
+   * @param {string|FabricString} value The value, a JS string being as the
+   *   constructor takes it.
    * @returns {FabricString} The corresponding instance.
    * @throws {FlanArgError} Thrown if `value` is neither.
    */
@@ -686,7 +808,7 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * Gets the text of a search method's item argument, which must be a
-   * one-code-point `string` (a lone surrogate counting as one).
+   * one-code-point `string` (an unpaired surrogate counting as one).
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
@@ -766,6 +888,79 @@ export class FabricString extends BaseFabricValue {
     const next = value.charCodeAt(at + 1);
 
     return (next >= 0xdc00) && (next <= 0xdfff);
+  }
+
+  /**
+   * Finds the first or last occurrence of a text in a text with a mark in it.
+   *
+   * @param {Array<string>} points The code points of the text searched.
+   * @param {string} search The text to look for.
+   * @param {number} from The code-point index to start from.
+   * @param {number} step `1` to look forward, or `-1` to look backward.
+   * @returns {?FabricInt} The code-point index, or `null` for `void`.
+   */
+  static #locateMarked(points, search, from, step) {
+    const wanted = FlanText.codePointsOf(search);
+
+    for (let at = from; (at >= 0) && (at <= points.length); at += step) {
+      if (FabricString.#pointsMatch(points, wanted, at)) {
+        return FabricInt.from(at);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Makes a string of code points.
+   *
+   * @param {Array<string>} points The code points, each a one-code-point
+   *   string.
+   * @returns {FabricString} The string.
+   */
+  static #ofPoints(points) {
+    const builder = new TextBuilder();
+
+    for (const point of points) {
+      builder.add(point);
+    }
+
+    return new FabricString(builder.text);
+  }
+
+  /**
+   * Gets the code point at a place in a walk over a string's, and where the
+   * next is.
+   *
+   * @param {string|Array<string>} units What the walk is over (see
+   *   {@link #units}).
+   * @param {number} at The index.
+   * @returns {{ point: string, next: number }} The code point, a one-code-point
+   *   string, and the index of the next.
+   */
+  static #pointAt(units, at) {
+    const next =
+      at + (((typeof units === 'string') && FabricString.#isPairAt(units, at))
+        ? 2
+        : 1);
+
+    return {
+      point: (typeof units === 'string') ? units.slice(at, next) : units[at],
+      next
+    };
+  }
+
+  /**
+   * Indicates whether code points occur at an index among others.
+   *
+   * @param {Array<string>} points The code points to look among.
+   * @param {Array<string>} wanted The code points to look for.
+   * @param {number} at The index, which may be out of range.
+   * @returns {boolean} `true` iff so.
+   */
+  static #pointsMatch(points, wanted, at) {
+    return (at >= 0) && ((at + wanted.length) <= points.length)
+      && wanted.every((point, i) => (points[at + i] === point));
   }
 
   /**

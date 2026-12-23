@@ -1,4 +1,5 @@
 import { FlanArgError } from '@this/error';
+import { FlanText, TextBuilder } from '@this/text-syntax';
 
 import { ClusterWalker } from '#p/ClusterWalker';
 import { ClusterWidth } from '#p/ClusterWidth';
@@ -91,6 +92,10 @@ export class TextWidth {
       throw FlanArgError.mustBe('text', 'string');
     }
 
+    if (FlanText.hasMark(text)) {
+      return TextWidth.of(TextWidth.#withoutMarks(text));
+    }
+
     // We sum the cells as `cells()` finds them rather than keeping them, so
     // that this costs no memory however long the text is. An escape
     // sequence's cell has no width.
@@ -126,6 +131,11 @@ export class TextWidth {
    * @yields {TextCell} Each cell, in order.
    */
   static *#cellsOf(text) {
+    if (FlanText.hasMark(text)) {
+      yield* TextWidth.#cellsOfMarked(text);
+      return;
+    }
+
     let runStart = 0;
 
     for (let i = 0; i < text.length; i++) {
@@ -146,6 +156,29 @@ export class TextWidth {
     }
 
     yield* TextWidth.#clustersOf(text.slice(runStart));
+  }
+
+  /**
+   * The cells of a text with a mark in it (see `FlanText`): those of the text
+   * {@link #withoutMarks} gives, each with the text it has in this one.
+   *
+   * @param {string} text The text.
+   * @yields {TextCell} Each cell, in order.
+   */
+  static *#cellsOfMarked(text) {
+    const points = FlanText.codePointsOf(text);
+    let   at     = 0;
+
+    for (const cell of TextWidth.#cellsOf(TextWidth.#withoutMarks(text))) {
+      const builder = new TextBuilder();
+
+      for (const point_unused of cell.text) {
+        builder.add(points[at]);
+        at++;
+      }
+
+      yield new TextCell(builder.text, cell.width);
+    }
   }
 
   /**
@@ -407,6 +440,23 @@ export class TextWidth {
     }
 
     return text.length - at;
+  }
+
+  /**
+   * Gets a text which measures as one with a mark in it (see `FlanText`) does,
+   * code point for code point, and has none: with every surrogate that is a
+   * code point of its own replaced by a trail one, which makes a pair with
+   * nothing. All of them measure alike.
+   *
+   * @param {string} text The text.
+   * @returns {string} The text to measure.
+   */
+  static #withoutMarks(text) {
+    // Under the `u` flag, a surrogate pair is one code point, which the class
+    // does not match.
+    return FlanText.segmentsOf(text)
+      .map((segment) => segment.replace(/[\ud800-\udfff]/gu, '\udc00'))
+      .join('');
   }
 
   static {

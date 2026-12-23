@@ -1,0 +1,8 @@
+import { flanCode } from core:dataFormats
+
+=> [
+  flanCode.parse("let x = 1; x", form: @topLevel, itemName: @x).tag,
+  flanCode.parse("const x = 1; x", form: @topLevel, itemName: @x).tag,
+  flanCode.parse("fn x() => 1; x()", form: @topLevel, itemName: @x).tag,
+  flanCode.parse("class x {}; x", form: @topLevel, itemName: @x).tag
+]

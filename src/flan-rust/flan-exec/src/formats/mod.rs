@@ -16,7 +16,8 @@ use std::rc::Rc;
 use flan_ast::core_ast::{CoreExpr, core_program_to_value_with_path};
 use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
-    FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation, parse_value_wtf8,
+    DebugLimits, FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation,
+    parse_value_wtf8,
 };
 use flan_parse::{
     CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax, lower_program,
@@ -25,14 +26,16 @@ use flan_parse::{
 use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
-use flan_util::{LineTally, Wtf8Buf, Wtf8String, exceeds_utf16_len, list_of, wtf8_utf16_len};
+use flan_util::{
+    LineTally, Wtf8Buf, Wtf8String, content_of_wtf8, exceeds_utf16_len, list_of, wtf8_utf16_len,
+};
 use num_bigint::BigInt;
 
 use crate::heap::SessionHeap;
 use crate::problem_err;
 use crate::runtime_value::{
     DataFormatKind, OutputStreamHandle, RuntimeValue, write_runtime_value_with_indent_step,
-    write_runtime_value_with_indent_step_and_state,
+    write_runtime_value_with_indent_step_and_state_and_limits,
 };
 use crate::session::{EvalError, InterruptSource};
 
@@ -65,7 +68,7 @@ const MAX_INDENT: usize = 16;
 /// JSONC prefix comment line (`JsonStringifier.JSONC_PREFIX`).
 const JSONC_PREFIX: &str = "// -*- jsonc -*-";
 
-/// Allowed keyword arguments for `.write()` and `debugger.inspectTo()`.
+/// Allowed keyword arguments for non-`debug` `.write()`.
 const WRITE_KEYWORDS: &[&str] = &[
     "layout",
     "indent",
@@ -75,8 +78,29 @@ const WRITE_KEYWORDS: &[&str] = &[
     "width",
 ];
 
+/// Allowed keyword arguments for `debug.write()`, `debugger.inspectTo()`, and
+/// `debugger.format.write()`.
+const DEBUG_WRITE_KEYWORDS: &[&str] = &[
+    "layout",
+    "indent",
+    "prefixed",
+    "incrementalWrites",
+    "palette",
+    "width",
+    "maxDepth",
+    "maxItems",
+    "maxLength",
+];
+
 /// Allowed keyword arguments for `debugger.inspect()`.
-const INSPECT_KEYWORDS: &[&str] = &["layout", "indent", "width"];
+const INSPECT_KEYWORDS: &[&str] = &[
+    "layout",
+    "indent",
+    "width",
+    "maxDepth",
+    "maxItems",
+    "maxLength",
+];
 
 /// Evaluates a method call on a built-in [`DataFormatKind`] object, or returns
 /// `None` when the format does not support `method_name` so the caller reports
@@ -236,6 +260,11 @@ fn eval_reader(
 
     let stream = match &args[0] {
         RuntimeValue::RewindableInputStream(s) => s.clone(),
+        RuntimeValue::Forwarder(_) => {
+            return Err(EvalError::Unsupported(
+                "Reading from a `Forwarder` stream is not supported yet.".to_string(),
+            ));
+        }
         RuntimeValue::InputStream(_) => {
             return Err(EvalError::Runtime(problem_err(
                 Problem::StreamNotRewindable {},
@@ -273,6 +302,11 @@ fn eval_read_to_end(
     let stream = match &args[0] {
         RuntimeValue::InputStream(s) => AnyInputStream::Plain(s),
         RuntimeValue::RewindableInputStream(s) => AnyInputStream::Rewindable(s),
+        RuntimeValue::Forwarder(_) => {
+            return Err(EvalError::Unsupported(
+                "Reading from a `Forwarder` stream is not supported yet.".to_string(),
+            ));
+        }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
                 method_name,
@@ -614,11 +648,50 @@ struct WriteOptions<'a> {
     state_heap: Option<&'a SessionHeap>,
     palette: Option<&'a RuntimeValue>,
     width: Option<WidthSpec>,
+    debug_limits: DebugLimits,
 }
 
 enum WidthSpec {
     Unlimited,
     Int(BigInt),
+}
+
+fn parse_limit_option(
+    key: &Wtf8String,
+    value: &RuntimeValue,
+    subject: &Wtf8String,
+) -> Result<Option<usize>, EvalError> {
+    match value {
+        RuntimeValue::Data(Value::Int(n)) => {
+            let bi = n.as_bigint();
+            if bi >= &BigInt::from(1) {
+                return Ok(usize::try_from(bi).ok());
+            }
+            Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                key: key.clone(),
+                expected: Wtf8String::from("a positive integer or `@none`"),
+                actual: Wtf8String::from(bi.to_string()),
+                subject: subject.clone(),
+            })))
+        }
+        RuntimeValue::Data(Value::Symbol(sym)) => {
+            if sym.as_str() == Some("none") {
+                return Ok(None);
+            }
+            Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                key: key.clone(),
+                expected: Wtf8String::from("a positive integer or `@none`"),
+                actual: Wtf8String::from(format!("`@{}`", content_of_wtf8(sym.as_wtf8()))),
+                subject: subject.clone(),
+            })))
+        }
+        _ => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+            key: key.clone(),
+            expected: vec![Wtf8String::from("Int"), Wtf8String::from("Symbol")],
+            class_name: Wtf8String::from(value.class_name().as_ref()),
+            subject: subject.clone(),
+        }))),
+    }
 }
 
 fn parse_write_options<'a>(
@@ -633,6 +706,9 @@ fn parse_write_options<'a>(
     let mut incremental_writes = false;
     let mut palette: Option<&'a RuntimeValue> = None;
     let mut width: Option<WidthSpec> = None;
+    let mut max_depth: Option<Option<usize>> = None;
+    let mut max_items: Option<Option<usize>> = None;
+    let mut max_length: Option<Option<usize>> = None;
 
     for (key, value) in keywords {
         match key.as_str() {
@@ -734,6 +810,15 @@ fn parse_write_options<'a>(
                     })));
                 }
             },
+            Some("maxDepth") => {
+                max_depth = Some(parse_limit_option(key, value, &subject)?);
+            }
+            Some("maxItems") => {
+                max_items = Some(parse_limit_option(key, value, &subject)?);
+            }
+            Some("maxLength") => {
+                max_length = Some(parse_limit_option(key, value, &subject)?);
+            }
             _ => {
                 let keys: Vec<Wtf8String> = keywords
                     .keys()
@@ -747,6 +832,9 @@ fn parse_write_options<'a>(
                                     | "incrementalWrites"
                                     | "palette"
                                     | "width"
+                                    | "maxDepth"
+                                    | "maxItems"
+                                    | "maxLength"
                             )
                         )
                     })
@@ -795,6 +883,24 @@ fn parse_write_options<'a>(
             subject,
         })));
     }
+    if df != DataFormatKind::Debug {
+        let first_limit = [
+            ("maxDepth", max_depth.is_some()),
+            ("maxItems", max_items.is_some()),
+            ("maxLength", max_length.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(k, given)| given.then_some(k));
+        if let Some(limit_key) = first_limit {
+            return Err(EvalError::Runtime(problem_err(
+                Problem::OptionNotForFormat {
+                    key: Wtf8String::from(limit_key),
+                    format_name: Wtf8String::from(format_name),
+                    subject,
+                },
+            )));
+        }
+    }
 
     let layout = if df == DataFormatKind::Fvj1
         || layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact")
@@ -802,6 +908,13 @@ fn parse_write_options<'a>(
         Layout::Compact
     } else {
         Layout::Indented
+    };
+
+    let defaults = DebugLimits::DEFAULT;
+    let debug_limits = DebugLimits {
+        max_depth: max_depth.unwrap_or(defaults.max_depth),
+        max_items: max_items.unwrap_or(defaults.max_items),
+        max_length: max_length.unwrap_or(defaults.max_length),
     };
 
     Ok(WriteOptions {
@@ -812,6 +925,7 @@ fn parse_write_options<'a>(
         state_heap: None,
         palette,
         width,
+        debug_limits,
     })
 }
 
@@ -962,7 +1076,12 @@ fn eval_write(
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 2, args.len())?;
-    check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
+    let allowed = if df == DataFormatKind::Debug {
+        DEBUG_WRITE_KEYWORDS
+    } else {
+        WRITE_KEYWORDS
+    };
+    check_allowed_keywords(method_name, keywords, allowed)?;
 
     let RuntimeValue::OutputStream(stream) = &args[0] else {
         return Err(EvalError::Runtime(method_arg_class(
@@ -1043,7 +1162,7 @@ fn write_with_state_to(
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 2, args.len())?;
-    check_allowed_keywords(method_name, keywords, WRITE_KEYWORDS)?;
+    check_allowed_keywords(method_name, keywords, DEBUG_WRITE_KEYWORDS)?;
 
     let (stream_arg, value_arg) = if stream_arg_index == 1 {
         (&args[0], &args[1])
@@ -1477,12 +1596,13 @@ fn emit_value_in_format(
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     match df {
-        DataFormatKind::Debug => write_runtime_value_with_indent_step_and_state(
+        DataFormatKind::Debug => write_runtime_value_with_indent_step_and_state_and_limits(
             value,
             opts.layout,
             FormatMode::Debug,
             opts.indent,
             opts.state_heap,
+            opts.debug_limits,
             sink,
         ),
         DataFormatKind::Fval1 => write_runtime_value_with_indent_step(

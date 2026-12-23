@@ -165,7 +165,8 @@ impl CollectionIterState {
             )
         };
         match &callback {
-            RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => {}
+            RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) | RuntimeValue::Forwarder(_) => {
+            }
             RuntimeValue::UserObject(oh) => {
                 let obj = heap.user_object(oh.id);
                 if !obj.ready {

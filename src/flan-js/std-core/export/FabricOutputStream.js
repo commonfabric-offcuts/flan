@@ -4,7 +4,8 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
-import { StringUtil, Utf8 } from '@this/util';
+import { FlanText } from '@this/text-syntax';
+import { Utf8 } from '@this/util';
 
 import { OutputStreamState } from '#p/OutputStreamState';
 
@@ -172,7 +173,7 @@ export class FabricOutputStream extends FabricObject {
 
     const text = /** @type {FabricString} */ (string).text;
 
-    if (!StringUtil.isWellFormed(text)) {
+    if (!FlanText.isWellFormed(text)) {
       throw FlanRuntimeError.cannotPrintUnpairedSurrogate();
     }
 

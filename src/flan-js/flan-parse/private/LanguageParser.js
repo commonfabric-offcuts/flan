@@ -82,6 +82,19 @@ import { ThrowArgRules } from '#p/ThrowArgRules';
  */
 
 /**
+ * @typedef {{ start: number, depth: number, assignments: Array<{
+ * name: string, text: string, kind: ?string, depth: number, first: Token,
+ * mark: ?Token }> }} ClassScope
+ * The scope of a class's members, as its body is parsed: where the body
+ * starts; how many scopes are around it; and the assignments in it which wait
+ * for its end (see {@link LanguageParser#settleAssignments}), each with the
+ * name it assigns, the name as a program writes a reference to it, what
+ * declares it where it is written (as {@link LanguageParser#declared} notes
+ * it) and the depth of the scope which does, and its first token and the `?`
+ * after its `=`, if it has one.
+ */
+
+/**
  * Parser for Flan text: a top-level program or a block, and the statements
  * (expressions, declarations, and assignments) which are theirs, or one
  * expression alone. It is
@@ -113,6 +126,33 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #checkStatementName}), or `null` for none.
    */
   #statementStart = null;
+
+  /**
+   * @type {?number} Where the run of function statements which the statements
+   * just parsed end with starts, in the block being parsed; or `null` if they
+   * end with none. The functions of a run are in scope in each other's code.
+   */
+  #runStart = null;
+
+  /**
+   * @type {Array<ClassScope>} The scopes of the members of the classes whose
+   * bodies are being parsed, outermost first.
+   */
+  #classScopes = [];
+
+  /**
+   * @type {?FlanSyntaxError} The first rule found broken of those of a class
+   * which only its text can break, as the nodes do not show it; or `null` if
+   * none. See {@link #classProblem}.
+   */
+  #classProblem = null;
+
+  /**
+   * @type {?FlanSyntaxError} The first binding found marked `unused` whose
+   * use the nodes do not show as its own; or `null` if none. See {@link
+   * #unusedProblem}.
+   */
+  #unusedProblem = null;
 
   /**
    * @type {?number} The position of the latest helper function or member class
@@ -174,6 +214,22 @@ export class LanguageParser extends LanguageValueParser {
    * @type {Set<string>}
    */
   #namespaceRefs = new Set();
+
+  /**
+   * Where the last reference to each namespace starts, by the namespace's
+   * name.
+   *
+   * @type {Map<string, number>}
+   */
+  #namespaceUses = new Map();
+
+  /**
+   * Whether the text is a prelude's, which has imports alone (see {@link
+   * #openPrelude}).
+   *
+   * @type {boolean}
+   */
+  #isPrelude = false;
 
   /**
    * The declarations a prelude gives the program's top (see {@link
@@ -334,6 +390,31 @@ export class LanguageParser extends LanguageValueParser {
    */
   get fileDoc() {
     return this.#keepDocs ? this.#fileDoc : null;
+  }
+
+  /**
+   * The first rule found broken of those of a class which only the class's
+   * text can break (what its initializers name, given its constructor's
+   * arguments, and which variables those assign), or `null` if none. These
+   * rules are of a whole parsed class, as `ClassChecks`'s are, and so are for
+   * whoever parses the text to look at once it has no other syntax error.
+   *
+   * @type {?FlanSyntaxError}
+   */
+  get classProblem() {
+    return this.#classProblem;
+  }
+
+  /**
+   * The first of the constructors' arguments which is marked `unused` but
+   * assigns an instance variable, as a syntax error at it, or `null` if there
+   * is none. As `UnusedBindings`'s are, this rule is for whoever parses the
+   * text to look at once it has no other syntax error.
+   *
+   * @type {?FlanSyntaxError}
+   */
+  get unusedProblem() {
+    return this.#unusedProblem;
   }
 
   /**
@@ -596,6 +677,14 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Notes that the text is a prelude's (after {@link #openImports}), which has
+   * import statements only: any other statement is a syntax error.
+   */
+  openPrelude() {
+    this.#isPrelude = true;
+  }
+
+  /**
    * Gets a program's imports, as the program's parse gives them, with each
    * namespace import made whole: with the bindings its references made (see
    * {@link #namespaceRefOf}), which are known only once the whole program
@@ -804,8 +893,11 @@ export class LanguageParser extends LanguageValueParser {
    *   ended any statement.
    */
   parseBlockBody(closer, noResult = false) {
+    const outerRunStart = this.#runStart;
+
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map();
+    this.#runStart = null;
     this.#nesting++;
 
     // A program's top: a block without braces, around which there is none.
@@ -879,6 +971,10 @@ export class LanguageParser extends LanguageValueParser {
           this._prot_consumePunctuation(';');
           continue;
         } else if (atTop) {
+          if (this.#isPrelude) {
+            throw FlanSyntaxError.preludeNotImports(first.location);
+          }
+
           this.#importsOpen = false;
         }
 
@@ -951,12 +1047,20 @@ export class LanguageParser extends LanguageValueParser {
             /** @type {FlanStatement} */ (statements.at(-1)), exported));
         }
 
+        if (this.isFunctionStatement(
+          /** @type {FlanStatement} */ (statements.at(-1)))) {
+          this.#runStart ??= first.position;
+        } else {
+          this.#runStart = null;
+        }
+
         separated = (this._prot_consumePunctuation(';') !== null) || separated;
       }
 
       return { imports, statements, exports, result, resultOpt, separated };
     } finally {
       this.#nesting--;
+      this.#runStart = outerRunStart;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
@@ -1424,23 +1528,51 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Checks that a name being declared is not used above as a namespace, in
+   * the code which the declaration is in scope in: that of the functions
+   * before it in its run, or of the class it is a member of. There, the name
+   * would be the declared one's, which was not known when the reference was
+   * read.
+   *
+   * @param {string} name The name.
+   * @param {Token} nameToken The name's token.
+   * @param {?number} start Where that code starts, or `null` if there is
+   *   none.
+   * @throws {FlanSyntaxError} Thrown if it is so used.
+   */
+  #checkNotNamespace(name, nameToken, start) {
+    const use = this.#namespaceUses.get(name);
+
+    if ((start !== null) && (use !== undefined) && (use >= start)) {
+      throw FlanSyntaxError.declaredNamespace(
+        VarRef.referenceTextOf(name), nameToken.location);
+    }
+  }
+
+  /**
    * Checks the name of a function or a class, just read, if it is that of a
    * statement, or of a member of a class: the list, or the class's body, must
-   * not have declared it already.
+   * not have declared it already, nor used it as a namespace where it is in
+   * scope (see {@link #checkNotNamespace}).
    *
    * @param {Token} first The first word of the function or class.
    * @param {string} name The name.
    * @param {Token} nameToken The name's token.
-   * @throws {FlanSyntaxError} Thrown if the list has declared it.
+   * @throws {FlanSyntaxError} Thrown if it breaks either rule.
    */
   #checkStatementName(first, name, nameToken) {
     const isMember = (first.position === this.#memberStart);
 
-    if ((isMember || (first.position === this.#statementStart))
-        && this.#declared.has(name)) {
+    if (!(isMember || (first.position === this.#statementStart))) {
+      return;
+    } else if (this.#declared.has(name)) {
       throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(name),
         (isMember ? first : nameToken).location);
     }
+
+    this.#checkNotNamespace(name, nameToken, isMember
+      ? /** @type {ClassScope} */ (this.#classScopes.at(-1)).start
+      : this.#runStart);
   }
 
   /**
@@ -1641,6 +1773,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_next();
+    this.#namespaceUses.set(name, position);
 
     return this.#namespaceRefOf(name, this.#parseMemberName(), position);
   }
@@ -1943,11 +2076,15 @@ export class LanguageParser extends LanguageValueParser {
    * apply (the variable's value and the expression's each must be a value).
    * The name must be that of a variable (a `let`'s) in scope where the
    * assignment is, as declared by a statement before it in its scope or one
-   * around it; and for `?`, of a variable which may hold `void` (one a
-   * `let ?` declares), or of a class's instance or static variable (which
-   * `ClassChecks` says where may be assigned). Any other name is a syntax
-   * error: a `const`, an argument, a function's name, or a name no `let`
-   * declares (as a name bound by the environment is not).
+   * around it; or of an instance or static variable of a class it is in the
+   * body of, before it or after (which `ClassChecks` says where may be
+   * assigned); and for `?`, of one of those which may hold `void` (one a
+   * `let ?` declares, say). Any other name is a syntax error: a `const`, an
+   * argument, a function's name, or a name no `let` declares (as a name bound
+   * by the environment is not). In a class's body, a name which nothing in
+   * the body so far declares may yet be a member's, so that the check waits
+   * for the body's end (see {@link #settleAssignments}); but no
+   * member's name begins with a reserved word (`this`, `breaker x`).
    *
    * @param {VarRef} target The variable's reference, as parsed.
    * @param {Token} first The statement's first token.
@@ -1963,13 +2100,11 @@ export class LanguageParser extends LanguageValueParser {
     const kind    = isNsRef
       ? LanguageParser.#IMPORT_DECLARATION
       : this.#declarationOf(name);
-
-    // An instance or static variable is assigned only where `ClassChecks`
-    // says (its class's constructor, or its static constructor).
-    const isMember = (kind === LanguageParser.#INSTANCE_DECLARATION)
-      || (kind === LanguageParser.#INSTANCE_OPT_DECLARATION)
-      || (kind === LanguageParser.#STATIC_VAR_DECLARATION)
-      || (kind === LanguageParser.#STATIC_OPT_DECLARATION);
+    const depth   = isNsRef ? -1 : this.#depthOf(name);
+    const inClass = this.#classScopes.at(-1);
+    const waits   = !isNsRef && (inClass !== undefined)
+      && (depth < inClass.depth)
+      && !LanguageParser.#isReservedWord(first.text);
 
     // At a REPL entry's top level, plain `x = expr` on an undeclared name
     // declares `x` as a `let`.
@@ -1978,12 +2113,10 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseImplicitLetRest(name, first, closer);
     }
 
-    if ((kind !== VarDef.LET_KEYWORD) && !isMember
-        && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
-      throw FlanSyntaxError.notAssignable(
-        LanguageParser.#assignedTextOf(name, isNsRef),
-        /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(kind)),
-        first.location);
+    const text = LanguageParser.#assignedTextOf(name, isNsRef);
+
+    if (!waits) {
+      LanguageParser.#checkAssignable(text, kind, first, null);
     }
 
     const operator = this._prot_next().text;
@@ -1992,6 +2125,16 @@ export class LanguageParser extends LanguageValueParser {
     // the tokenizer does before a token (see `#parseOperatorChain()`).
     this._prot_endAtLineBreaks();
     this._prot_tokenizer.atEnd();
+
+    const mark = (operator === '=')
+      ? this._prot_consumePunctuation('?')
+      : null;
+
+    if (waits) {
+      inClass.assignments.push({ name, text, kind, depth, first, mark });
+    } else {
+      LanguageParser.#checkAssignable(text, kind, first, mark);
+    }
 
     if (operator !== '=') {
       const method = /** @type {string} */ (
@@ -2003,21 +2146,52 @@ export class LanguageParser extends LanguageValueParser {
       return VarSet.of(name, call, span, false);
     }
 
-    const mark = this._prot_consumePunctuation('?');
-    let   expr;
-
-    if (mark === null) {
-      expr = this.expressionOf(this.parseExpression(true, closer));
-    } else if ((kind !== LanguageParser.#LET_OPT_DECLARATION)
-        && (kind !== LanguageParser.#INSTANCE_OPT_DECLARATION)
-        && (kind !== LanguageParser.#STATIC_OPT_DECLARATION)) {
-      throw FlanSyntaxError.notOptVariable(
-        LanguageParser.#assignedTextOf(name, isNsRef), mark.location);
-    } else {
-      expr = this.#parseMarkedResult(true, closer, false);
-    }
+    const expr = (mark === null)
+      ? this.expressionOf(this.parseExpression(true, closer))
+      : this.#parseMarkedResult(true, closer, false);
 
     return VarSet.of(name, expr, this.#spanOf(first.position), mark !== null);
+  }
+
+  /**
+   * Checks the assignments in a class's body which waited for its end, as
+   * every member's name is in scope in all of the body's code: each whose
+   * name a member has is that member's. Another waits further if it is in the
+   * body of a class around this one, whose member it may be; or else is of
+   * what was in scope where it is written.
+   *
+   * @param {ClassScope} scope The class's scope, whose names are those {@link
+   *   #declared} has.
+   * @throws {FlanSyntaxError} Thrown if one breaks a rule.
+   */
+  #settleAssignments(scope) {
+    const around = this.#classScopes.at(-2);
+
+    for (const assignment of scope.assignments) {
+      const { name, text, kind, depth, first, mark } = assignment;
+      const member = this.#declared.get(name);
+
+      if (member !== undefined) {
+        LanguageParser.#checkAssignable(text, member, first, mark);
+      } else if ((around !== undefined) && (depth < around.depth)) {
+        around.assignments.push(assignment);
+      } else {
+        LanguageParser.#checkAssignable(text, kind, first, mark);
+      }
+    }
+  }
+
+  /**
+   * Gets how deep the scope is which declares a name where the text being
+   * parsed is: how many scopes are around the nearest one which declares it.
+   *
+   * @param {string} name The name.
+   * @returns {number} The depth, or `-1` if no scope declares the name.
+   */
+  #depthOf(name) {
+    return this.#declared.has(name)
+      ? this.#outerScopes.length
+      : this.#outerScopes.findLastIndex((scope) => scope.has(name));
   }
 
   /**
@@ -3626,6 +3800,15 @@ export class LanguageParser extends LanguageValueParser {
     this.#inClass     = true;
     this.#nesting++;
 
+    /** @type {ClassScope} */
+    const scope = {
+      start:       open.position,
+      depth:       this.#outerScopes.length,
+      assignments: []
+    };
+
+    this.#classScopes.push(scope);
+
     try {
       for (;;) {
         this._prot_skipWhitespace();
@@ -3781,8 +3964,11 @@ export class LanguageParser extends LanguageValueParser {
           throw this._prot_mismatch(after, 'end of statement or `}`');
         }
       }
+
+      this.#settleAssignments(scope);
     } finally {
       this.#nesting--;
+      this.#classScopes.pop();
       this.#thisAllowed = outerThis;
       this.#inClass     = outerClass;
       this.#declared    = /** @type {Map<string, string>} */ (
@@ -3912,8 +4098,6 @@ export class LanguageParser extends LanguageValueParser {
     const ivars      = new Map(vars.filter((v) => !v.memberClass)
       .map((v) => [v.name, v]));
     const initByName = new Map(varInit.map((st) => [st.name, st]));
-    const location   = (/** @type {Arg} */ a) =>
-      this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span));
     /** @type {Array<VarSet>} */
     const sets     = [];
     const argDecls = construct.args.map((a) => {
@@ -3937,21 +4121,23 @@ export class LanguageParser extends LanguageValueParser {
           ? `?${shown}`
           : `${shown} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
 
-        throw FlanSyntaxError.classRule(`Cannot bind instance variable `
+        this.#noteClassProblem(`Cannot bind instance variable `
           + `\`${shown}\` to an optional argument: declare it `
-          + `\`${kw} ${optForm}\`.`, location(a));
+          + `\`${kw} ${optForm}\`.`, a.span ?? construct.span);
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
-        throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf({
-          kind: 'markedUsed', what: 'argument', name: a.name, path: [],
-          span: null
-        }), location(a));
+        this.#unusedProblem ??= FlanSyntaxError.unusedBinding(
+          UnusedBindings.messageOf({
+            kind: 'markedUsed', what: 'argument', name: a.name, path: [],
+            span: null
+          }),
+          this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span)));
       } else if (v.mutable && initByName.has(a.name)) {
         const init = /** @type {VarSet} */ (initByName.get(a.name));
 
-        throw FlanSyntaxError.classRule(
+        this.#noteClassProblem(
           `Cannot assign instance variable \`${VarRef.referenceTextOf(a.name)}\` twice.`,
-          this.locationOfSpan(/** @type {*} */ (init.span ?? construct.span)));
+          init.span ?? construct.span);
       }
 
       const renamed = LanguageParser.#freshName(
@@ -4155,6 +4341,18 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Notes a rule of a class's which is found broken as the class is parsed,
+   * unless one is noted already.
+   *
+   * @param {string} message What is wrong.
+   * @param {?object} span Where it is.
+   */
+  #noteClassProblem(message, span) {
+    this.#classProblem ??= FlanSyntaxError.classRule(message,
+      this.locationOfSpan(/** @type {*} */ (span)));
+  }
+
+  /**
    * Checks the names an instance variable's initializer uses which are
    * arguments declared by the class's `constructor`. The initializers are
    * the first statements of the constructor's body, so in the AST such a
@@ -4178,6 +4376,9 @@ export class LanguageParser extends LanguageValueParser {
    * (its superclass expression and its static constructor) may be such an
    * instance variable. (The rest of its code runs only once the object is
    * made.)
+   *
+   * The first use found against these rules is noted (see {@link
+   * #classProblem}).
    *
    * @param {ReadonlyArray<VarSet>} inits The initializers, as assignments.
    * @param {FlanFunction} construct The `constructor`, as parsed.
@@ -4204,13 +4405,13 @@ export class LanguageParser extends LanguageValueParser {
         const name  = v.guard.name;
         const shown = VarRef.referenceTextOf(name);
 
-        throw FlanSyntaxError.classRule(
+        this.#noteClassProblem(
           ivarNames.has(name)
             ? `Cannot use instance variable \`${shown}\` in a guard: `
               + 'only the constructor assigns it.'
             : `Cannot use \`${shown}\` in a guard: the constructor `
               + 'declares an argument of that name.',
-          this.locationOfSpan(/** @type {*} */ (v.guard.span ?? v.span)));
+          v.guard.span ?? v.span);
       }
     }
 
@@ -4219,8 +4420,7 @@ export class LanguageParser extends LanguageValueParser {
       const isMember = (expr.kind === 'class');
       const fail     = (/** @type {*} */ ref,
           /** @type {string} */ message) => {
-        throw FlanSyntaxError.classRule(message,
-          this.locationOfSpan(/** @type {*} */ (ref.span ?? init.span)));
+        this.#noteClassProblem(message, ref.span ?? init.span);
       };
 
       for (const ref of FreeVariables.occurrencesOf(expr)) {
@@ -4316,6 +4516,9 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.redeclaration(
         VarRef.referenceTextOf(name), nameToken.location);
     }
+
+    this.#checkNotNamespace(name, nameToken,
+      /** @type {ClassScope} */ (this.#classScopes.at(-1)).start);
 
     const { guard, opt } = this.#parseDeclGuard(nameMark);
 
@@ -6845,6 +7048,30 @@ export class LanguageParser extends LanguageValueParser {
     return ((block.result === null) && (block.breakerName === null))
       ? 'voidBody'
       : null;
+  }
+
+  /**
+   * Checks an assignment, given what declares the name it assigns.
+   *
+   * @param {string} text The name, as a program writes a reference to it.
+   * @param {?string} kind What declares it, as {@link #declared} notes it, or
+   *   `null` for nothing.
+   * @param {Token} first The assignment's first token.
+   * @param {?Token} mark The `?` after its `=`, or `null` for none.
+   * @throws {FlanSyntaxError} Thrown if the name is no variable's, or if the
+   *   assignment is of what may be `void` and the variable may not hold it.
+   */
+  static #checkAssignable(text, kind, first, mark) {
+    const notAssignable = LanguageParser.#NOT_ASSIGNABLE.get(kind);
+
+    if (notAssignable !== undefined) {
+      throw FlanSyntaxError.notAssignable(text, notAssignable, first.location);
+    } else if ((mark !== null)
+        && (kind !== LanguageParser.#LET_OPT_DECLARATION)
+        && (kind !== LanguageParser.#INSTANCE_OPT_DECLARATION)
+        && (kind !== LanguageParser.#STATIC_OPT_DECLARATION)) {
+      throw FlanSyntaxError.notOptVariable(text, mark.location);
+    }
   }
 
   /**

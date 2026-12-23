@@ -1,7 +1,8 @@
 import {
   FabricArray, FabricFunction, FabricInt, FabricIota, FabricString
 } from '@this/data-model';
-import { FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -171,6 +172,107 @@ describe('FabricString', () => {
     const s = new FabricString('abc');
 
     expect(() => s[method](FabricInt.from(1))).toThrow(FlanRuntimeError);
+  });
+});
+
+describe('FabricString with surrogates side by side', () => {
+  /** What the texts are made of, with the halves of a pair, and a pair. */
+  const POINTS = ['a', '\ud83d', '\ude00', '\uffff', '\u{1f600}'];
+
+  /**
+   * Makes a string of code points.
+   *
+   * @param {Array<string>} points The code points.
+   * @returns {FabricString} The string.
+   */
+  const stringOf = (points) =>
+    new FabricString(points.reduce((a, b) => FlanText.join(a, b), ''));
+
+  /**
+   * Gets the texts of an array of strings.
+   *
+   * @param {*} array The array.
+   * @returns {Array<string>} The texts.
+   */
+  const textsOf = (array) =>
+    Array.from({ length: array.length }, (_unused, i) =>
+      array.getElseNull(i).text);
+
+  /** @type {Array<Array<string>>} Every sequence of up to 4 of the points. */
+  const sequences = [[]];
+
+  for (let from = 0, length = 1; length <= 4; length++) {
+    for (const end = sequences.length; from < end; from++) {
+      sequences.push(...POINTS.map((p) => [...sequences[from], p]));
+    }
+  }
+
+  test('counts, indexes, and slices by code point', () => {
+    for (const points of sequences) {
+      const s = stringOf(points);
+
+      expect(s.length).toBe(points.length);
+      expect(textsOf(s._model_split(new FabricString(''))))
+        .toStrictEqual(points);
+
+      for (let i = 0; i <= points.length; i++) {
+        const at = FabricInt.from(i);
+
+        expect(s['_model_op []'](at)?.text).toBe(points[i]);
+        expect(s['_model_op [..]'](at).text)
+          .toBe(stringOf(points.slice(i)).text);
+        expect(s['_model_op [..!]'](FabricInt.from(0), at).text)
+          .toBe(stringOf(points.slice(0, i)).text);
+      }
+    }
+  });
+
+  test('searches and splits by code point', () => {
+    const wanted =
+      sequences.filter((s) => ((s.length === 1) || (s.length === 2)));
+
+    for (const points of sequences) {
+      const s       = stringOf(points);
+      const indexOf = (want, from, step) => {
+        for (let at = from; (at >= 0) && (at <= points.length); at += step) {
+          if (want.every((p, i) => (p === points[at + i]))) {
+            return BigInt(at);
+          }
+        }
+
+        return undefined;
+      };
+
+      for (const want of wanted) {
+        const seq   = stringOf(want);
+        const first = indexOf(want, 0, 1);
+
+        expect(s._model_locateSeq(seq)?.value).toBe(first);
+        expect(s._model_locateLastSeq(seq)?.value)
+          .toBe(indexOf(want, points.length, -1));
+        expect(s._model_startsWithSeq(seq).value).toBe(first === 0n);
+
+        const tail = points.length - want.length;
+
+        expect(s._model_endsWithSeq(seq).value)
+          .toBe(want.every((p, i) => (p === points[tail + i])));
+
+        const pieces = textsOf(s._model_split(seq));
+
+        expect(pieces[0]).toBe((first === undefined)
+          ? s.text
+          : stringOf(points.slice(0, Number(first))).text);
+        expect(pieces.reduce((a, b) =>
+          FlanText.join(FlanText.join(a, seq.text), b))).toBe(s.text);
+      }
+    }
+  });
+
+  test('has a JS string unless it has a split pair', () => {
+    expect(stringOf(['\ud83d', '\uffff', '\ude00']).value)
+      .toBe('\ud83d\uffff\ude00');
+    expect(() => stringOf(['a', '\ud83d', '\ude00']).value)
+      .toThrow(FlanInternalError);
   });
 });
 

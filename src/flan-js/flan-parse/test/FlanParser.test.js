@@ -47,6 +47,66 @@ describe('a `quant` or a `#hash[...]` with expressions', () => {
   });
 });
 
+describe('assignments in a class\'s body', () => {
+  test.each`
+    text
+    ${'class A { public m() { x = 1 }; let x = 0; public g() => x }'}
+    ${'class A { public m(v) { x = ?v }; let ?x; public g() => x ?? 1 }'}
+    ${'class A { public m() { x += 1 }; let x = 0 }'}
+    ${'class A { constructor() { x = 1 }; const x; public g() => x }'}
+    ${'class A { static { x = 1 }; static const x; static public g() => x }'}
+    ${'class A { static public m() { x = 1 }; static let x = 0; static public g() => x }'}
+    ${'fn () { const x = 9; class A { public m() { x = 1 }; let x = 0; public g() => x }; => [A, x] }'}
+    ${'class A { public m() => fn () { x = 1 }; let x = 0; public g() => x }'}
+    ${'class A { class B { public m() { x = 1 } }; let x = 0; public g() => [x, B] }'}
+    ${'class A { class B { public m() { x = 1 }; let x = 0; public g() => x }; public g() => B }'}
+    ${'fn () { let x = 0; class A { public m() { x = 1 } }; => [A, x] }'}
+  `('may be of a variable declared after them: $text', ({ text }) => {
+    expect(() => FlanParser.parseBlock(`f(${text})`)).not.toThrow();
+  });
+
+  test.each`
+    text                                                             | message
+    ${'class A { public m() { x = 1 } }'}                            | ${'1:24: Cannot assign to undeclared variable `x`.'}
+    ${'class A { public m() { x = 1 } }; let x = 0'}                 | ${'1:24: Cannot assign to undeclared variable `x`.'}
+    ${'class A { class B { public m() { x = 1 } } }; let x = 0'}     | ${'1:34: Cannot assign to undeclared variable `x`.'}
+    ${'class A { public m() { x = 1; let x = 0 } }'}                 | ${'1:24: Cannot assign to undeclared variable `x`.'}
+    ${'class A { public m() { fn g() { x = 1 }; let x = 0 } }'}      | ${'1:33: Cannot assign to undeclared variable `x`.'}
+    ${'fn f() { class A { public m() { x = 1 } }; let x = 0 }'}      | ${'1:33: Cannot assign to undeclared variable `x`.'}
+    ${'const x = 0; class A { public m() { x = 1 } }'}               | ${'1:37: Cannot bind `const x`.'}
+    ${'let x = 0; class A { public m() { x = 1 }; fn x() => 1 }'}    | ${'1:35: Cannot bind function `x`.'}
+    ${'let ?x; class A { public m() { x = ?void }; let x = 0 }'}     | ${'1:36: Cannot assign with `?` to `x`'}
+    ${'let x = 0; class A { public m() { x = ?void }; let y = 0 }'}  | ${'1:39: Cannot assign with `?` to `x`'}
+    ${'class A { public m() { x = 1; y = 2 }; const y = 0 }'}        | ${'1:24: Cannot assign to undeclared variable `x`.'}
+    ${'class A { public m() { x = 1 }; const x = 0 }'}               | ${'1:24: Cannot assign to instance variable `x` outside the constructor.'}
+    ${'class A { public m() { A = 1 } }'}                            | ${'1:24: Cannot bind class `A`.'}
+    ${'class A { public m() { this = 1; y = 2 } }'}                   | ${'1:24: Cannot assign to undeclared variable `this`.'}
+    ${'class A { public m() { this = 1 } }; +* 1'}                   | ${'1:24: Cannot assign to undeclared variable `this`.'}
+    ${'class A { public m(x) { x = 1 }; let x = 0 }'}                | ${'1:25: Cannot bind argument `x`.'}
+  `('refuses another\'s: $text', ({ text, message }) => {
+    expect(() => FlanParser.parseBlock(text)).toThrow(message);
+  });
+});
+
+describe('the rules of a class which its text breaks', () => {
+  test.each`
+    text                                                    | message
+    ${'class A { constructor(x) {}; const x; const y = x }'} | ${'1:49: Cannot use instance variable `x` in an initializer'}
+    ${'class A { constructor(z) {}; const y = z }'}         | ${'1:40: Cannot use `z` in an instance variable\'s initializer'}
+    ${'class A { constructor(?x) {}; const x }'}            | ${'1:23: Cannot bind instance variable `x` to an optional argument'}
+    ${'class A { constructor(x) {}; let x = 1 }'}           | ${'1:30: Cannot assign instance variable `x` twice.'}
+    ${'class A { constructor(unused x) {}; unused const x }'} | ${'1:30: Cannot mark `x` unused: it is used.'}
+  `('come after any other syntax error: $text', ({ text, message }) => {
+    expect(() => FlanParser.parseBlock(`f(\n${text})`))
+      .toThrow(message.replace(/^1:/, '2:'));
+    expect(() => FlanParser.parseBlock(`f(${text}); 1 +* 2`))
+      .toThrow('Unexpected token `*`');
+    expect(() => FlanParser.parseBlock(
+      `f(${text}); while (f()) { f(fn () { break }) }`))
+      .toThrow('Cannot use `break` here');
+  });
+});
+
 describe('FlanParser', () => {
   test('is frozen, with only static members', () => {
     expect(Object.isFrozen(FlanParser)).toBe(true);

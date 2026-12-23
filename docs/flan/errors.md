@@ -1353,8 +1353,8 @@ location only when it comes from a method call, such as a data format's `write`:
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
-with a tag the format cannot carry, and for a `quant` it has no form for. The
-message has a location only when it comes from a method call:
+with a tag or a string the format cannot carry, and for a `quant` it has no form
+for. The message has a location only when it comes from a method call:
 
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](./values.md#tags), as for FVAL1 above.
@@ -1366,6 +1366,13 @@ message has a location only when it comes from a method call:
   object](./values.md#identity-bearing-objects), as for FVAL1
   above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
   className :: Symbol }`, with `formatName: @fvj1`.
+* `Cannot write a string with a split surrogate pair as FVJ1.` -- A string in
+  the value has a [split surrogate
+  pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
+  or a name does (a symbol, a record key, a message's name, or a keyword): its
+  two halves would read back as the pair. Its problem is
+  `core.problem.SplitSurrogatePairNotWritable@1 { formatName :: Symbol
+  }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -1443,6 +1450,12 @@ has a location only when it comes from a method call:
   `text` the float as Flan writes it.
 * `Cannot write an array with holes as JSON.`
   Its problem is `core.problem.JsonHolesNotWritable@1 {}`.
+* `Cannot write a string with a split surrogate pair as JSON.` -- A string in
+  the value has a [split surrogate
+  pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
+  or a name does (a record key): its two halves would read back as the pair. Its
+  problem is `core.problem.SplitSurrogatePairNotWritable@1 { formatName ::
+  Symbol }`, with `formatName: @json`.
 
 ## In `fvi`
 
