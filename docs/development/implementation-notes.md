@@ -681,15 +681,20 @@ what it gives, with no result of its own), which names nothing from outside
 itself but what it imports, from the `core:` and `sys:` sources (and is
 granted nothing, so has no capabilities). Its functions are pure functions
 of their arguments. The directory's `README.md` states the format. Beside the
-modules are the system programs (below). The first module is `ttyPolicy`, the tools' decisions about an output from the tty
-options and the facts about it (whether it is treated as a terminal, its
-width, what `--incremental-writes=auto` comes to, the color depth, and the
-color mode), which `TtyOptions` in `@this/cli-common` calls. Asking the
+modules are the system programs (below). The first module is `ttyPolicy`, the
+tools' decisions about an output from the tty options and the facts about it
+(whether it is treated as a terminal, its width, what
+`--incremental-writes=auto` comes to, the color depth, and the color mode),
+which `TtyOptions` in `@this/cli-common` calls. Asking the
 terminal for its background color is not a pure function, so the host does
 it, between two calls: `needsBackground()` says whether the answer is
 needed, and only then does the host ask (once); `colorModeOf()` then takes
-the answer, if any, as the fact `background`. Making the palette from the
-depth and the mode is still JS. `fviOptions` is `fvi`'s command line as
+the answer, if any, as the fact `background`. `ttyOptions` is the option
+itself, which `TtyOptions` calls too: `optionsOf()` checks its record and
+gives it as `ttyPolicy` takes it, `paletteOf()` makes the palette from the
+depth and the mode, and `checkBorder()` finds a border with no width to draw it
+at. It throws what is wrong as one problem, with the message, which
+`TtyOptions` makes a `FlanRuntimeError` of. `fviOptions` is `fvi`'s command line as
 data, the description of its options, which `fvi`'s `CommandLine` parses
 its arguments by, with `core:options`' `parse()` (through
 `SystemFlan.coreSource()`, which reads a `core:` source through a vat of

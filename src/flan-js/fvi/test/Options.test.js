@@ -1,10 +1,19 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabricBoolean } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
+
+/**
+ * Makes tty options from the text of their record.
+ *
+ * @param {string} text The text.
+ * @returns {TtyOptions} The options.
+ */
+const ttyOf = (text) => TtyOptions.fromValue(Fval1Parser.parseOne(text));
 
 describe('Options', () => {
   test('holds the tty options, and checks them', () => {
@@ -15,7 +24,7 @@ describe('Options', () => {
       values:      null,
       expression:  'it'
     };
-    const tty = new TtyOptions({ color: 'rgb', width: 60 });
+    const tty = ttyOf('{ color: @rgb, width: 60 }');
 
     expect(new Options({ ...base, tty }).tty).toBe(tty);
     expect(new Options(base).tty).toBe(TtyOptions.DEFAULT);
@@ -152,7 +161,7 @@ describe('Options', () => {
       ?.equals(FabricBoolean.TRUE);
 
     test('is what the tty options resolve to, with `incrementalWrites`', () => {
-      const tty     = new TtyOptions({ color: 'rgb', width: 60 });
+      const tty     = ttyOf('{ color: @rgb, width: 60 }');
       const options = new Options({ ...base, tty });
       const record  = options.printOptions(facts(false));
       const ttyPart = tty.printOptions(WriteFormat.DEFAULT, facts(false));
@@ -184,7 +193,7 @@ describe('Options', () => {
     });
 
     test('goes by the terminal with a record which detects nothing', () => {
-      const tty = new TtyOptions({ color: 'none', width: Infinity });
+      const tty = ttyOf('{ color: @none, width: @none }');
 
       expect(incrementalOf({ tty }, true)).toBe(true);
       expect(incrementalOf({ tty }, false)).toBe(false);

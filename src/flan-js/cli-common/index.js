@@ -5,7 +5,6 @@ export { Exit } from '#x/Exit';
 export { FormatSpec } from '#x/FormatSpec';
 export { HostGrants } from '#x/HostGrants';
 export { OutputBuffer } from '#x/OutputBuffer';
-export { PaletteOverride } from '#x/PaletteOverride';
 export { PartialLine } from '#x/PartialLine';
 export { ProgramChecks } from '#x/ProgramChecks';
 export { SpanLocations } from '#x/SpanLocations';

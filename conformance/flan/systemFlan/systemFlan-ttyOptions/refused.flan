@@ -1,0 +1,41 @@
+import { fval1 } from core:dataFormats
+const options = ttyOptions()
+fn show(value) :: void {
+  const problem = try {
+    => options[@optionsOf](value)
+  } catch (e) {
+    => e.problem
+  }
+
+  fval1.write(stdout, problem, layout: @compact)
+}
+// Not a record, and keys which are no options, which are all named.
+show([])
+show({ depth: @rgb })
+show({ depth: @rgb, color: @auto, a: 1 })
+// `color` and `colorMode`: of the wrong class, and not one of the names.
+show({ color: "rgb" })
+show({ color: @on })
+show({ colorMode: true })
+show({ colorMode: @none })
+show({ colorMode: @"\e\u{7}`" })
+// `width`: out of range, at each end and far past it, and a name it has not.
+show({ width: 49 })
+show({ width: 10001 })
+show({ width: 2 ** 70 })
+show({ width: @wide })
+show({ width: 50.0 })
+// `paletteOverrides`: not a record, and not a palette.
+show({ paletteOverrides: 1 })
+show({ paletteOverrides: { florp: {} } })
+show({ paletteOverrides: { string: 1 } })
+show({ paletteOverrides: { string: { color: "florp" } } })
+// A palette for each mode: one which is not one, and a key besides.
+show({ paletteOverrides: { dark: { string: 1 }, light: {} } })
+show({ paletteOverrides: { dark: {}, light: 1 } })
+show({ paletteOverrides: { dark: {}, light: {}, string: {} } })
+// A `border` with no width, in either mode.
+show({ paletteOverrides: { border: {} }, width: @none })
+show({ paletteOverrides: { dark: { border: {} } }, width: @none })
+// The first thing wrong, in the order of the keys.
+show({ color: 1, colorMode: 1, width: 1 })
