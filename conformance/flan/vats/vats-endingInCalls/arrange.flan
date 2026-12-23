@@ -1,0 +1,23 @@
+const top = main()
+const M = top[@make]("M")
+const A = top[@make]("A")
+const G = M[@make]("G")
+
+// The vats, as the top one has them, and what each letter of a path visits.
+const all = { A: A[@vat], G: M[@vat].children[0], M: M[@vat] }
+const visits = {
+  A: A[@visit], G: G[@visit], M: M[@visit], T: top[@visit]
+}
+
+const given = dataFormats.fval1.parse(args[0])
+const path = dataFormats.fval1.parse(args[1])
+const what = ((given instanceof Symbol)
+  ? given
+  : (fn () { all[given[@end]].end() }))
+
+stdout.printStr("T:")
+top[@visit](1, path.map(fn (unused i, k) => visits[k]), what)
+stdout.printStr("\n")
+all.forEach(fn (k, vat) {
+  if (vat.ended) { stdout.printStr(`${k}: ${vat.endReason.tag}\n`) }
+})

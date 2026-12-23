@@ -2058,7 +2058,7 @@ mod tests {
     }
 
     #[test]
-    fn explicit_exit_141_flushes_buffered_stdout_and_finally_output() {
+    fn explicit_exit_141_flushes_buffered_stdout_and_runs_no_finally() {
         let styles = plain_styles();
         let (streams, state, mut session) = test_streams(true, None);
         let code = run_batch(
@@ -2088,10 +2088,7 @@ mod tests {
             &streams2,
         );
         assert_eq!(code2, 141);
-        assert_eq!(
-            String::from_utf8(state2.lock().unwrap().stdout.clone()).unwrap(),
-            "F"
-        );
+        assert!(state2.lock().unwrap().stdout.is_empty());
         assert!(state2.lock().unwrap().stderr.is_empty());
     }
 }

@@ -1,0 +1,9 @@
+const text = fviOptions()[@usage]()
+// Its first line, how many it has, and the longest.
+const lines = text.split("\n")
+stdout.printStr(`${lines[0]}\n${lines.length}\n`)
+let longest = 0
+lines.forEach(fn (-, line) {
+  longest = ((line.length > longest) ? line.length : longest)
+})
+stdout.printStr(`${longest}\n`)

@@ -9,6 +9,7 @@ import { CallSite } from '#p/CallSite';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/VatSides').VatSide} VatSide */
 
 /**
  * @typedef {{
@@ -23,6 +24,20 @@ import { CallSite } from '#p/CallSite';
  * the `caller`'s activation, or `null` at the top of the program; and the
  * factory of the identities of the vat the function belongs to, for what is
  * constructed in it (see {@link Frames.iotaFactoryElseNull}).
+ */
+
+/**
+ * @typedef {{ side: VatSide, outer: ?VatCall }} VatCall
+ * A call into a vat, from another or from the host, which is being evaluated:
+ * the called vat's `side`, and the `outer` such call which this one is inside,
+ * or `null` for none.
+ */
+
+/**
+ * @typedef {{ thrown: *, side: VatSide, outer: ?UnsettledThrow }}
+ *   UnsettledThrow
+ * What a call into a vat threw, the vat's `side`, and the `outer` such throw
+ * which is unsettled too, or `null` for none (see `VatSides.settle()`).
  */
 
 /**
@@ -60,18 +75,21 @@ export class Frames {
 
   /**
    * @type {{ top: ?Frame, callSite: ?CallSite, iotaFactory: ?IotaFactory,
-   *   isCheckingArg: boolean }}
+   *   isCheckingArg: boolean, vatCall: ?VatCall, unsettled: ?UnsettledThrow }}
    * The state: the innermost activation, or `null` at the top of the
    * program; the site of the call being made, which the callee takes as its
    * call site, or `null` while a call's own parts are evaluated, before it is
    * made (until a call in one of them); the factory of the identities of the
    * vat whose program the host is evaluating, set by the host's entry, or
-   * `null` outside one; and whether a built-in guard is checking an argument of
+   * `null` outside one; whether a built-in guard is checking an argument of
    * that call, and has called none of a program's code to do so (see
-   * {@link #noteCallback}).
+   * {@link #noteCallback}); the innermost call into a vat, or `null` outside
+   * one; and the last throw out of a call into a vat which is yet to be
+   * settled, or `null` for none.
    */
   static state = Object.seal({
-    top: null, callSite: null, iotaFactory: null, isCheckingArg: false
+    top: null, callSite: null, iotaFactory: null, isCheckingArg: false,
+    vatCall: null, unsettled: null
   });
 
   /**
@@ -120,6 +138,23 @@ export class Frames {
     }
 
     return result;
+  }
+
+  /**
+   * Indicates whether a vat is in the middle of a call: whether one into it is
+   * being evaluated.
+   *
+   * @param {VatSide} side The vat.
+   * @returns {boolean} `true` if it is.
+   */
+  static isInCall(side) {
+    for (let call = Frames.state.vatCall; call !== null; call = call.outer) {
+      if (call.side === side) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

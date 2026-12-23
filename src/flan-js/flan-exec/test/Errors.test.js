@@ -447,17 +447,14 @@ describe('evaluation', () => {
     expect(ErrorValues.endsVat(make())).toBe(expected);
   });
 
-  test('`endsVat()` of a breaker\'s escape is `false`, an exit\'s included', () => {
-    const iotas = new IotaFactory();
+  test('`endsVat()` of a breaker\'s escape is `false`, and of an exit `true`', () => {
+    const iotas   = new IotaFactory();
+    const breaker = new FabricBreaker(iotas.makeIota(), 'k');
+    const exit    = FabricBreaker.makeExit(iotas.makeIota());
 
-    for (const breaker of [
-      new FabricBreaker(iotas.makeIota(), 'k'),
-      FabricBreaker.makeExit(iotas.makeIota())
-    ]) {
-      const escape = thrown(() => breaker._model_break());
-
-      expect(ErrorValues.endsVat(escape)).toBe(false);
-    }
+    expect(ErrorValues.endsVat(thrown(() => breaker._model_break())))
+      .toBe(false);
+    expect(ErrorValues.endsVat(thrown(() => exit._model_break()))).toBe(true);
   });
 
   test('breakers pass through, and `finally` runs on each way out', () => {

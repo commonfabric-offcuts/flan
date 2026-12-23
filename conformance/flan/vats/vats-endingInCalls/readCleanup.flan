@@ -1,0 +1,24 @@
+fn step(name) {
+  stdout.printStr(`${name}\n`)
+  if (args.locate(name)?) { return 1 << 600000 }
+}
+
+class Mark {
+  public release() { step("release") }
+}
+
+class Source {
+  public mark() => new Mark()
+
+  public "get location"() => { byte: 0, column: 1, line: 1 }
+
+  public readSome(unused max) {
+    step("readSome")
+    throw #app.Failed@1 {}
+  }
+}
+
+const program = dataFormats.flanCode.readToEnd(
+  fileSystem.openRead("readCleanupChild.flan"))
+const read = vats.make(program).init()
+=> try { => read(new Source()) } catch { => @topCaught }

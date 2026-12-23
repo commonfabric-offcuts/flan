@@ -12,7 +12,7 @@
 #
 
 $ flan --eval "$(sh compose.txt exports.flan)"
-[@checkBorder,@optionsOf,@paletteOf,@streamDefaultsOf]
+[@HELP_KEYS,@NOT_TERMINAL,@checkBorder,@optionsOf,@paletteOf,@streamDefaultsOf]
 --
 
 $ flan --eval "$(sh compose.txt checked.flan)"

@@ -1,0 +1,2 @@
+const name = "T"
+const program = dataFormats.flanCode.readToEnd(fileSystem.openRead("vat.flan"))

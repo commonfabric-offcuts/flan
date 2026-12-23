@@ -59,8 +59,8 @@ $ flan --eval '{ intrinsics.exit.break(3); => 1 }'
 exit 3
 
 #
-# The escape unwinds whatever is being evaluated: here a function call,
-# inside a `while`, inside a named block.
+# It ends the run whatever is being evaluated: here a function call, inside a
+# `while`, inside a named block.
 #
 
 $ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { intrinsics.exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k }'
@@ -72,6 +72,47 @@ exit 7
 $ flan --eval 'const e = intrinsics.exit; fn f() => e.break(4); [1, 2].length; f()'
 --
 exit 4
+
+#
+# No `catch` and no `finally` runs, so that nothing calls it off: not an escape
+# in a `finally`, and not a second `exit`.
+#
+
+$ flan --eval 'try { intrinsics.exit.break(3) } catch { stdout.printStr("caught\n") } finally { stdout.printStr("finally\n") }'
+--
+exit 3
+
+$ flan --eval 'block k { try { intrinsics.exit.break(3) } finally { break k } }; stdout.printStr("after\n")'
+--
+exit 3
+
+$ flan --eval 'fn f() { try { intrinsics.exit.break(3) } finally { return 1 } }; stdout.printStr(`${f()}\n`)'
+--
+exit 3
+
+$ flan --eval 'try { intrinsics.exit.break(3) } finally { intrinsics.exit.break(4) }'
+--
+exit 3
+
+#
+# A program which wants each `finally` run leaves its blocks first, and then
+# exits.
+#
+
+$ flan --eval 'const status = block main { try { break main 3 } finally { stdout.printStr("finally\n") } }; intrinsics.exit.break(status)'
+finally
+--
+exit 3
+
+#
+# An `exit` with an argument which is wrong is an error as any other is, which
+# a `catch` catches.
+#
+
+$ flan --eval 'try { intrinsics.exit.break(300) } catch { stdout.printStr("caught\n") } finally { stdout.printStr("finally\n") }'
+caught
+finally
+--
 
 #
 # A status outside 0 to 255, or not an `int`, is a runtime error located at

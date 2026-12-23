@@ -1060,9 +1060,10 @@ The program itself may end the run early, with any status from 0 to 255, by
 calling <code>exit.break(<i>status</i>)</code> (or `exit.break()`, for 0; `exit`
 is `intrinsics.exit`, the [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)).
-The run ends at once: the results written before stay written, and nothing more
-is read. Since the program chooses the status, `1` and `2` from it mean whatever
-the program means by them, as the program likes; no message is written for it.
+The run ends at once, running no `finally`: the results written before stay
+written, and nothing more is read. Since the program chooses the status, `1` and
+`2` from it mean whatever the program means by them, as the program likes; no
+message is written for it.
 
 ```console
 $ printf '1 2 3 4' | fvi 'it == 3 ? exit.break(5) : it'; echo "status $?"
@@ -1261,11 +1262,10 @@ them are required to behave identically; the conformance suite (see
 See the `README.md` in each of those directories, and
 `docs/development/building.md` for how to build them.
 
-`fvi`'s top level, from parsing the program to reporting what goes wrong
-(all but reading the command line and rendering the results), is written
-in Flan, as a system program which an implementation runs in a vat of its
-own: `src/flan-system/programs/fviMain.flan`, the same for every
-implementation.
+`fvi` itself is written in Flan, as a system program which an implementation runs
+in a vat of its own: `src/flan-system/programs/fviMain.flan`, the same for every
+implementation. What each of them has for itself is what that program needs of
+its host, which is specified in `src/flan-system/README.md`.
 
 ## References
 

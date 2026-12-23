@@ -29,11 +29,12 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   `if`'s blocks.
 * **`finally`** is evaluated on every way out of the `try`: when the body
   (or the handler) finishes, when it throws, and when a breaker (`return`,
-  `break`, `continue`, `exit`) leaves through it. Its value goes nowhere, so
-  a `=>` in it is always an error. A `try` has a `catch`, a `finally`, or
-  both.
+  `break`, `continue`, or a named block's) leaves through it. It is not
+  evaluated where the run ends within the `try`, as below. Its value goes
+  nowhere, so a `=>` in it is always an error. A `try` has a `catch`, a
+  `finally`, or both.
 * **Breakers pass through.** A `catch` catches errors only: `return`,
-  `break`, `continue`, a named block's breaker, and `exit` go through a
+  `break`, `continue`, and a named block's breaker go through a
   `try` uncaught (its `finally`, if any, running on the way).
 * **An error past a limit ends the run.** A value or text past one of the
   implementation's [limits](../limits.md) (an `int` too large, text or an array
@@ -50,6 +51,9 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   [readiness](./initialization.md#readiness)).
 * **A failure of the engine ends the run** the same way: running out of stack,
   say (see [`EngineFailure`](./errors.md#enginefailure)).
+* **`exit` ends the run** the same way, though it is no error: no `catch` and no
+  `finally` runs (see [the exit
+  breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error which

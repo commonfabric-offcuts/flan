@@ -7,15 +7,13 @@ import { SystemFlan } from '@this/flan-system';
 import { PrintFormat, PrintStyle } from '@this/std-print';
 import { AnsiRenderer, Palette } from '@this/std-tty';
 
-import { WriteFormat } from '#x/WriteFormat';
-
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 
 /**
- * The `--tty` option: its record, checked, and the decisions it leads to given
- * the facts about where the results go, which the CLI gathers (whether that
- * is a terminal, the terminal's column count and background color, and the
- * environment), so that a decision is testable without a terminal.
+ * The `--tty` option of `flan`: its record, checked, and the decisions it leads
+ * to given the facts about where output goes, which the CLI gathers (whether
+ * that is a terminal, the terminal's column count and background color, and
+ * the environment), so that a decision is testable without a terminal.
  *
  * All of that is written in Flan, in two system Flan modules, which this class
  * calls through `@this/flan-system`'s `SystemFlan`: `ttyOptions`
@@ -23,16 +21,9 @@ import { WriteFormat } from '#x/WriteFormat';
  * ({@link TtyOptions.fromValue}, {@link #checkStyling}) and makes the palette
  * ({@link #paletteFor}); and `ttyPolicy` (`src/flan-system/ttyPolicy.flan`),
  * which decides whether the output is treated as a terminal
- * ({@link #isTerminal}), its width ({@link #widthFor}), what
- * `--incremental-writes` comes to ({@link #incrementalWritesFor}), and whether
- * the terminal's background color is needed.
- *
- * The decision is policy and nothing more: {@link #printOptions} resolves
- * the write format, this record, and the facts into the options record that
- * a data format's `write()` takes (a format, a layout, whether there is a
- * prefix, a width or none, and for color the one whole palette). The
- * results are then printed by that record, by the code which prints for
- * `write()`; nothing here renders anything.
+ * ({@link #isTerminal}), its width ({@link #widthFor}), and whether the
+ * terminal's background color is needed. (`fvi`, which is written in Flan, uses
+ * the same two modules.) Nothing here renders anything.
  */
 export class TtyOptions {
   /**
@@ -62,13 +53,6 @@ export class TtyOptions {
   //
 
   /**
-   * @returns {FabricRecord} The options, as the system Flan modules take them.
-   */
-  get options() {
-    return this.#options;
-  }
-
-  /**
    * Checks that these options and the facts about an output resolve to a
    * styling which can be drawn: a palette which names `border` needs a width
    * of a number of columns. The terminal is asked nothing. This is the
@@ -88,36 +72,12 @@ export class TtyOptions {
   }
 
   /**
-   * Decides whether each result's text is written as it is made (else it is
-   * made whole, and then written), given the `--incremental-writes` mode
-   * and the facts: mode `on` always is; `off` never is; `auto` is exactly
-   * when the output is treated as a terminal ({@link #isTerminal}). This is
-   * the `ttyPolicy` module's `incrementalWritesOf()`.
-   *
-   * @param {string} mode The mode: `on`, `off`, or `auto`.
-   * @param {{ isTTY: boolean }} facts Whether the output is a terminal.
-   * @returns {boolean} `true` iff each result is written as it is made.
-   */
-  incrementalWritesFor(mode, facts) {
-    if (!TtyOptions.INCREMENTAL_WRITES_MODES.includes(mode)) {
-      throw FlanArgError.mustBeOneOf(
-        'mode', TtyOptions.INCREMENTAL_WRITES_MODES);
-    }
-
-    const options = new FabricRecord([
-      ...this.#options.entries(), ['incrementalWrites', new FabricSymbol(mode)]
-    ]);
-
-    return TtyOptions.#callPolicy('incrementalWritesOf', options, facts);
-  }
-
-  /**
    * Determines whether the output is treated as a terminal: it is when it is
    * one, unless these options say to treat it as not one (which `--tty=none`
    * says and no record does). This is the one determination which everything
    * that depends on the output being a terminal goes by: the width, the
-   * color, what `--incremental-writes=auto` comes to, and the line which an
-   * error message starts on. This is the `ttyPolicy` module's `isTerminal()`.
+   * color, and the line which an error message starts on. This is the
+   * `ttyPolicy` module's `isTerminal()`.
    *
    * @param {{ isTTY: boolean }} facts Whether the output is a terminal.
    * @returns {boolean} `true` iff it is treated as one.
@@ -163,64 +123,41 @@ export class TtyOptions {
   }
 
   /**
-   * Resolves a write format, these options, and the facts about where the
-   * results go into the options record which a data format's `write()`
-   * takes, by which the results are printed: `format`; `layout` (not for
-   * `fvj1`, which has none); `prefixed`, only when the write format has the
-   * prefix (the formats without a prefix choice take no `prefixed` at all);
-   * `width`, a number of columns or
-   * `@none` ({@link #widthFor}); and, when the results are colored,
-   * `palette`, the whole palette: the default palette
-   * of the color mode with the overrides for that mode laid over it, each
-   * color resolved to the one color it is at the depth. The mode is the
-   * `colorMode` option, or for `auto` the judgment of the terminal's
-   * background color, which is asked for only then and only when the
-   * results go to a terminal and are colored; with no answer the mode is
-   * `light`.
+   * Resolves these options and the facts about where a tool's own output goes
+   * into the options record by which it prints a value there, in FVAL1 in its
+   * default layout: `format`; `width`, a number of columns or `@none`
+   * ({@link #widthFor}); and, when the output is colored, `palette`, the whole
+   * palette ({@link #paletteFor}): the default palette of the color mode with
+   * the overrides for that mode laid over it, each color resolved to the one
+   * color it is at the depth. The mode is the `colorMode` option, or for
+   * `auto` the judgment of the terminal's background color, which is asked
+   * for only then and only when the output is a terminal and is colored; with
+   * no answer the mode is `light`.
    *
-   * @param {WriteFormat} writeFormat The write format.
    * @param {{ isTTY: boolean, columns: ?number, env: object,
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
-   *   Whether the results go to a terminal; the terminal's column count, if
-   *   it reports one; the environment variables; and a function which asks
-   *   the terminal for its background color.
+   *   Whether the output is a terminal; the terminal's column count, if it
+   *   reports one; the environment variables; and a function which asks the
+   *   terminal for its background color.
    * @returns {FabricRecord} The options record.
    * @throws {FlanRuntimeError} Thrown if the palette names `border` and
-   *   the width is no limit, which is so only where the results do not go to
-   *   a terminal and no width is given ({@link TtyOptions.fromValue} refuses
-   *   an override with `border` beside `width: @none`).
+   *   the width is no limit, which is so only where the output is not a
+   *   terminal and no width is given ({@link TtyOptions.fromValue} refuses an
+   *   override with `border` beside `width: @none`).
    */
-  printOptions(writeFormat, facts) {
-    if (!(writeFormat instanceof WriteFormat)) {
-      throw FlanArgError.mustBe('writeFormat', 'WriteFormat');
-    }
-
+  printOptions(facts) {
     this.checkStyling(facts);
 
-    const { format, indent, indented, prefixed } = writeFormat;
     const width   = this.widthFor(facts);
     const palette = this.paletteFor(facts);
+
     /** @type {Array<[string, BaseFabricValue]>} */
     const entries = [
-      [PrintFormat.KEY_FORMAT, new FabricSymbol(format)],
+      [PrintFormat.KEY_FORMAT, new FabricSymbol(PrintFormat.FVAL1)],
       [PrintFormat.KEY_WIDTH, (width === AnsiRenderer.UNLIMITED_WIDTH)
         ? new FabricSymbol(PrintFormat.NO_WIDTH_NAME)
         : FabricInt.from(width)]
     ];
-
-    if (format !== WriteFormat.FVJ1) {
-      entries.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(indented
-        ? PrintFormat.INDENTED
-        : PrintFormat.COMPACT)]);
-    }
-
-    if (indent !== null) {
-      entries.push([PrintFormat.KEY_INDENT, FabricInt.from(indent)]);
-    }
-
-    if (prefixed) {
-      entries.push([PrintFormat.KEY_PREFIXED, FabricBoolean.TRUE]);
-    }
 
     if (palette !== null) {
       entries.push([PrintStyle.KEY_PALETTE, palette.toValue()]);
@@ -277,32 +214,10 @@ export class TtyOptions {
   static #POLICY_ENV_NAMES = Object.freeze(['COLORTERM', 'NO_COLOR', 'TERM']);
 
   /**
-   * @type {ReadonlyArray<string>} The modes `--incremental-writes` takes,
-   * which {@link #incrementalWritesFor} takes.
-   */
-  static INCREMENTAL_WRITES_MODES = Object.freeze(['off', 'on', 'auto']);
-
-  /**
    * @type {string} The option's own shorthand for no terminal, and the name of
    * the depth of output which is not colored.
    */
   static NONE_NAME = 'none';
-
-  /**
-   * @type {string} The keys of the `--tty` record, as a tool's `--help` lists
-   * them: two lines for each, indented to stand under the description of the
-   * option, which begins in column 29. It has no newline at its end.
-   */
-  static HELP_KEYS = [
-    'color: `@auto` (default), `@none`, or a depth',
-    '  (`@ansi16`, `@xterm256`, `@rgb`).',
-    'colorMode: `@auto` (default), `@light`, or',
-    '  `@dark`: which default palette.',
-    'paletteOverrides: a palette record, laid',
-    '  over the default palette.',
-    'width: `@auto` (default: the terminal\'s),',
-    `  \`@none\`, or ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH} columns.`
-  ].map((line) => `${' '.repeat(30)}${line}`).join('\n');
 
   /** @type {TtyOptions} The options when `--tty` is not given. */
   static DEFAULT = new TtyOptions(new FabricRecord([]));
@@ -317,6 +232,18 @@ export class TtyOptions {
     ['notTerminal', FabricBoolean.TRUE],
     ['width', new FabricSymbol('none')]
   ]));
+
+  /**
+   * @returns {string} The keys of the `--tty` record, as a tool's `--help`
+   * lists them: the `ttyOptions` module's `HELP_KEYS`. It has no newline at its
+   * end.
+   */
+  static get HELP_KEYS() {
+    const keys = /** @type {*} */ (
+      SystemFlan.module(TtyOptions.#OPTIONS_MODULE).getElseNull('HELP_KEYS'));
+
+    return keys.value;
+  }
 
   /**
    * Makes an instance from the record a `--tty` option gives, checked by the

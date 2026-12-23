@@ -20,9 +20,6 @@ async function main() {
   const io     = new NodeIo(Fvi.OUTPUT_BUFFER_SIZE);
   const status = Fvi.run(io.args, {
     ...io.facts,
-    version:         io.versionOf(
-      (typeof FVI_VERSION === 'string') ? FVI_VERSION : null,
-      new URL('../package.json', import.meta.url)),
     terminal:        io.terminal,
     write:           io.write,
     writeBytes:      io.writeBytes,

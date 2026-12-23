@@ -6,7 +6,7 @@ import { StringUtil } from '@this/util';
  * a run of `fvi` writes each result here, and the text goes on to its
  * destination (the sink) when it is flushed. That happens when the held text
  * reaches a limit, and whenever the owner calls {@link #flush}: a run of `fvi`
- * (`FviRunner`) does so before each read of input (so that a reader of the
+ * (`RunOutput`) does so before each read of input (so that a reader of the
  * output sees every result of the input read so far, however slowly the input
  * arrives), before anything is written to another output (so that the results
  * before an error message come before it), and at the end of the run, however

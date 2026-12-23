@@ -207,8 +207,6 @@ enum UnwindReason {
         id: BreakerId,
         val: Option<RuntimeValue>,
     },
-    /// `intrinsics.exit.break([code])`: runs enclosing `finally`, bypasses `catch`.
-    Exit(u8),
     /// Catchable `Error` (`try`/`catch` intercepts; `finally` runs on the way out).
     Error(Arc<ErrorObject>),
 }
@@ -228,7 +226,6 @@ impl UnwindReason {
                     cur = e.cause.as_deref();
                 }
             }
-            Self::Exit(_) => {}
         }
     }
 }
@@ -3384,7 +3381,6 @@ impl<'a> Vm<'a> {
         }
 
         match reason {
-            UnwindReason::Exit(code) => Err(EvalError::Exit(code)),
             UnwindReason::Error(err_obj) => match err_obj.to_runtime_error() {
                 Some(re) => Err(EvalError::Runtime(re)),
                 None => Err(EvalError::Thrown(err_obj)),
@@ -5681,7 +5677,7 @@ impl<'a> Vm<'a> {
                 } else {
                     0
                 };
-                return self.unwind(UnwindReason::Exit(code));
+                return Err(EvalError::Exit(code));
             }
             let val = pos_args.into_iter().next();
             return self.unwind(UnwindReason::Breaker { id: bh.id, val });

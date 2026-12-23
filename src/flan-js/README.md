@@ -259,8 +259,7 @@ order, each depending only on those before it:
 * `cli-common/` (`@this/cli-common`): what the command-line tools share. The
   `--tty` option (`TtyOptions`, over the system Flan modules `ttyOptions` and
   `ttyPolicy`), and the settings a program's `stdout` and `stderr` are printed
-  with (`StreamStyles`). Also the write formats (`WriteFormat`) and
-  the grammar of the format options (`FormatSpec`), usage and located errors
+  with (`StreamStyles`). Also usage and located errors
   and option files (`CliTool`), the end of a run with a status (`Exit`), the
   command-line prelude (`CommandLinePrelude`), what the tools check of a
   program before running it (`ProgramChecks`) and grant it beyond its

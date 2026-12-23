@@ -1,0 +1,5 @@
+import { fval1 } from core:dataFormats
+
+fn main() => fn (stream) {
+  try { return fval1.reader(stream).read() } catch { return @childCaught }
+}

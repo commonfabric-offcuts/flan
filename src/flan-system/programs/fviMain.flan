@@ -1,50 +1,17 @@
 ---
-`fvi`'s top level: a system program (see `../README.md`), which `fvi` runs
-in a vat of its own after it has read its command line. It parses the
-user's program, makes a vat of it and initializes it, reads the input, and
-runs the program against each value read, the program writing each result
-itself; and it reports what goes wrong, as `fvi` does (the manual's
-`docs/tools/fvi.md`), with `sys:fviErrors`' lines and the exit statuses `fvi`
-gives: `2` for an error in the program found before any input is read,
-`1` for an error in reading the input or in running the program, and a
-status the program gives with `exit`.
+`fvi`: a system program (see `../README.md`), which is all of `fvi` but what
+only the implementation can do. It reads the command line, parses the user's
+program, makes a vat of it and initializes it, reads the input, and runs the
+program against each value read, the program writing each result itself; and it
+reports what goes wrong. It does as the manual's `docs/tools/fvi.md` says, with
+`sys:fviErrors`' lines and the exit statuses `fvi` gives: `2` for a mistake in
+the command line or in the program, found before any input is read, `1` for an
+error in reading the input or in running the program, and a status the program
+gives with `exit`.
 
-Its grant holds what `fvi` grants the user's program (the streams,
-`fileSystem`, `terminal`, `debugger`, `args`, `argv`, and `env`), which it
-passes on, and, for itself alone:
-
-* `options`, the run's data: `program`, a record of the program's `text`,
-  the `path` its spans name (`program` for one given on the command line),
-  and, for one given on the command line, the command-line `prelude`, as
-  text; `itemName`, the name the value read is bound under (`@it`);
-  `noRead`, whether there is no input (`--no-read`), the program then running
-  once, against no value; `readFormat`, a record of the `formatName` (the
-  name of a `core:dataFormats` data format), `toEnd` (whether each source is
-  one value), and, for `string` split another way than by default, `split`;
-  `sources`, an array of records, each a source's `name` and its `path` (a
-  file, or `-` for stdin) or its `text` (a `--read-value`), empty with
-  `--no-read`; `output`, a record of the `path` which the results go to (`-`
-  for stdout), whether to `append` to it, and the name of the `option` which
-  gives it; `writeFormat`, a record of the `formatName` and `print`, the
-  keyword arguments of its `write()` which the option gives; `tty`, the tty
-  options, as `sys:ttyOptions` has them; and `incrementalWrites`, the mode
-  (`@on`, `@off`, or `@auto`).
-* `openResultFile`, the host's function which opens the result file, given its
-  path, whether to append to it, and whether to treat every output as not a
-  terminal, and gives it, an output stream.
-* `setStreamDefaults`, the host's function which is given how what is printed to
-  `stdout` and to `stderr` is styled and laid out where the program does not
-  say, each as `sys:ttyOptions`' `streamDefaultsOf()` gives it.
-* `endPartialLine`, the host's function which is called before an error message
-  is written, and which has it start on a line of its own at a terminal: if the
-  last text written to a terminal leaves off partway through a line, it ends
-  that line.
-* `noteCurrentSourceFile`, the host's function which is given the name of
-  each source before it is read, so that the host can name the source in
-  reporting an error which ends this vat itself (one past a limit of the
-  implementation, in reading).
-* `vats`, which the user's program's vat is made with, and which the user's
-  program is not granted.
+"What a host does for `fviMain`" in `../README.md` specifies its grant: what
+`fvi` grants the user's program, which this program passes on, and, for itself
+alone, `vats` and the host's functions (`OWN_KEYS`).
 ---
 
 import {
@@ -52,10 +19,15 @@ import {
 } from core:base
 import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 import { messageOf } from core:errors
+import { build } from core:implementation
 import {
   inputErrorLine, programLocationOf, runErrorLine, shownName, unboundHintOf
 } from sys:fviErrors
-import { checkBorder, paletteOf, streamDefaultsOf } from sys:ttyOptions
+import { checkTogether, optionsOf, usage } from sys:fviOptions
+import {
+  NOT_TERMINAL, checkBorder, optionsOf: ttyOptionsOf, paletteOf,
+  streamDefaultsOf
+} from sys:ttyOptions
 import { incrementalWritesOf, needsBackground, widthOf } from sys:ttyPolicy
 
 ---
@@ -63,8 +35,7 @@ The keys of this program's grant which are its own, not passed on to the
 user's program.
 ---
 const OWN_KEYS = [
-  @options, @openResultFile, @setStreamDefaults, @noteCurrentSourceFile,
-  @endPartialLine, @vats
+  @endPartialLine, @noteContext, @openResultFile, @setStreamDefaults, @vats
 ]
 
 ---
@@ -76,9 +47,54 @@ every `core:` module in this vat.
 const DATA_FORMATS = { :flanCode, :fval1, :fvj1, :json, :jsonc, :string }
 
 ---
+The imports which a program given on the command line has without writing them,
+the command-line prelude.
+---
+const PRELUDE = """
+  import base from core:base
+  import dataFormats from core:dataFormats
+  import errors from core:errors
+  import implementation from core:implementation
+  import tty from core:tty
+  """
+
+---
+The name which the value read is bound under, which is also the program when
+none is given.
+---
+const ITEM_NAME = @it
+
+---
+The path which the spans of a program given on the command line name.
+---
+const PROGRAM_PATH = "program"
+
+---
+The tag of the problem with which `sys:fviOptions` says what is wrong with the
+command line.
+---
+const BAD_USAGE = @"sys.problem.BadUsage@1"
+
+---
+The tag of the problem with which `sys:ttyOptions` says what is wrong with the
+tty options.
+---
+const BAD_TTY_OPTIONS = @"sys.problem.BadTtyOptions@1"
+
+---
+The tag of the problem of text which does not parse.
+---
+const NOT_WELL_FORMED = @"core.problem.NotWellFormed@1"
+
+---
 The tag of the problem of a vat's ending by its program's `exit`.
 ---
 const EXITED = @"core.problem.Exited@1"
+
+---
+The tag of the problem of a stream which cannot be read.
+---
+const STREAM_READ_FAILED = @"core.problem.StreamReadFailed@1"
 
 ---
 The tag of the problem of a use of a stream which is closed.
@@ -98,14 +114,10 @@ Makes the run: the face, whose `run()` does it.
 * returns: The face.
 ---
 fn main(grant :: Record) :: Object {
-  const options   = grant[@options]
-  const userGrant = grant.without(...OWN_KEYS)
-  const stderr    = grant[@stderr]
-  const exit      = intrinsics.exit
-  const source    = options[@program]
-  const itemName  = options[@itemName]
-  const noRead    = options[@noRead]
-  const program   = { path: source[@path], text: source[@text] }
+  const exit       = intrinsics.exit
+  const fileSystem = grant[@fileSystem]
+  const stderr     = grant[@stderr]
+  const stdout     = grant[@stdout]
 
   ---
   Writes an error message to `stderr`, and exits with a status. If the user's
@@ -141,257 +153,447 @@ fn main(grant :: Record) :: Object {
   }
 
   ---
-  Parses the user's program, as a top-level program, failing for a syntax
-  error, which is located in it.
+  Calls a function of `sys:fviOptions`, failing for what it finds wrong with the
+  command line.
 
-  * returns: The program's AST.
+  * args:
+    * check: The function, of no arguments.
+  * returns: What it gives.
   ---
-  fn parse() :: Pickle {
+  fn checked(check :: Function) :: ?Any {
     try {
-      return flanCode.parse(
-        source[@text],
-        form:     @topLevel,
-        path:     source[@path],
-        itemName: ?(noRead ? void : itemName),
-        prelude:  ?source[@prelude]
-      )
+      return ?check()
+    } catch (e) {
+      if (e.problem.tag != BAD_USAGE) {
+        throw e
+      }
+
+      usageError(e.problem.payload[@why])
+    }
+  }
+
+  ---
+  Reads a file which an option names, as text, failing for one which cannot be
+  opened or read. Text which is not UTF-8 is the problem `NotWellFormed`, for
+  the caller to report.
+
+  * args:
+    * option: The option's name.
+    * path: The file's path.
+  * returns: The text.
+  ---
+  fn readOptionFile(option :: String, path :: String) :: String {
+    const where = `--${option}: ${shownName(path)}`
+
+    // Text which is too long, say, ends this vat.
+    grant[@noteContext](`fvi: ${where}`, 2)
+
+    try {
+      const stream = fileSystem.openRead(path)
+      const text   = string.readToEnd(stream)
+
+      stream.close()
+      grant[@noteContext]("", 2)
+      return text
+    } catch (e) {
+      const problem = e.problem
+
+      if (problem.tag == NOT_WELL_FORMED) {
+        throw e
+      }
+
+      // A read's message names the stream, which the line does already.
+      const shown = ((problem.tag == STREAM_READ_FAILED)
+        ? #core.problem.ReadFailed@1 { why: problem.payload[@why] }
+        : problem)
+
+      usageError(`${where}: ${messageOf(shown)}`)
+    }
+  }
+
+  ---
+  Reads the value of `--tty`, failing for one which is wrong.
+
+  * args:
+    * value: The value, or nothing if the option is not given.
+  * returns: The tty options, as `sys:ttyOptions` has them.
+  ---
+  fn readTty(value :: ?String) :: Record {
+    if (!value?) {
+      return {}
+    } else if (value == "none") {
+      return NOT_TERMINAL
+    }
+
+    const ?path = value.startsWith("@") ? value[1..] : void
+
+    if (path? && (path == "")) {
+      usageError("`--tty` needs a path after `@`.")
+    } else if (path? && (path == "-")) {
+      usageError("Cannot read `--tty` from stdin.")
+    }
+
+    try {
+      const text = path? ? readOptionFile("tty", path) : value
+
+      return ttyOptionsOf(fval1.parse(text, path: path ?? "--tty"))
+    } catch (e) {
+      const facts = e.problem.payload
+
+      if (e.problem.tag == NOT_WELL_FORMED) {
+        // It is located in the file, or else by its line and column alone.
+        const located = path? ? facts : facts.without(@path)
+
+        usageError(
+          `--tty: ${messageOf(#core.problem.NotWellFormed@1(located))}`)
+      } else if (e.problem.tag == BAD_TTY_OPTIONS) {
+        const where = path? ? `${shownName(path)}: ` : ""
+
+        usageError(`--tty: ${where}${facts[@why]}`)
+      }
+
+      throw e
+    }
+  }
+
+  ---
+  Reads the program, failing for a file which cannot be read.
+
+  * args:
+    * options: The options.
+  * returns: A record of its `text`, the `path` which its spans name, and, for
+    one given on the command line, its `prelude`.
+  ---
+  fn readProgram(options :: Record) :: Record {
+    const ?path = options[@loadFrom]
+
+    if (!path?) {
+      return {
+        path:    PROGRAM_PATH,
+        prelude: PRELUDE,
+        text:    options[@program] ?? ITEM_NAME.string
+      }
+    }
+
+    try {
+      return { :path, text: readOptionFile("load-from", path) }
     } catch (e) {
       fail(messageOf(e), 2)
     }
   }
 
   ---
-  Makes the user's program's vat, failing for a variable it uses which its
-  grant does not have, or an import of what is not there, each located in
-  the program.
+  Makes the arguments after the program into the values of `args`, failing for
+  one which does not parse.
 
   * args:
-    * ast: The program's AST.
-  * returns: The vat.
+    * options: The options.
+  * returns: The values.
   ---
-  fn make(ast :: Pickle) :: Vat {
-    try {
-      return grant[@vats].make(ast, grant: userGrant)
-    } catch (e) {
-      const facts    = e.problem.payload
-      const location = programLocationOf(facts[@span] ?? {}, program) ?? ""
-      const where    = (location == "") ? "" : `${location}: `
-      const message  = ((noRead && (e.problem.tag == UNBOUND_VARIABLE)
-          && (facts[@reference] == itemName.string))
-        ? `Unbound variable: $`${itemName.string}$`${
-          unboundHintOf(itemName.string, itemName.string, noRead, "")}.`
-        : messageOf(e))
+  fn readArgs(options :: Record) :: Array {
+    const name = options[@argFormat]
 
-      fail(`${where}${message}`, 2)
+    if (name == @string) {
+      return options[@args]
     }
+
+    return options[@args].map(fn (index, arg) {
+      const path = `argument #${index + 1}`
+
+      grant[@noteContext](path, 2)
+
+      try {
+        return DATA_FORMATS[name].parse(arg, :path)
+      } catch (e) {
+        fail(messageOf(e), 2)
+      }
+    })
   }
 
   ---
-  The facts about an output, as `sys:ttyPolicy` takes them, but for the
-  terminal's background color.
+  Runs the user's program, as the command line says.
 
   * args:
-    * stream: The stream which writes to it.
-  * returns: The facts.
+    * options: The options, as `sys:fviOptions`' `optionsOf()` gives them.
+    * tty: The tty options.
+    * program: The program, as `readProgram()` gives it.
+    * args: The values of `args`.
   ---
-  fn factsOf(stream :: OutputStream) :: Record => {
-    columns:    ?stream.columns,
-    env:        grant[@env],
-    isTerminal: stream.isTerminal
-  }
+  fn runProgram(
+    options :: Record,
+    tty :: Record,
+    program :: Record,
+    args :: Array
+  ) :: void {
+    const noRead = options[@noRead]
 
-  ---
-  Opens the result file, failing for one which cannot be opened, which is a
-  usage error.
+    ---
+    Parses the user's program, as a top-level program, failing for a syntax
+    error, which is located in it.
 
-  * returns: The stream.
-  ---
-  fn openResultFile() :: OutputStream {
-    const output = options[@output]
-    const path   = output[@path]
+    * returns: The program's AST.
+    ---
+    fn parse() :: Pickle {
+      try {
+        return flanCode.parse(
+          program[@text],
+          form:     @topLevel,
+          path:     program[@path],
+          itemName: ?(noRead ? void : ITEM_NAME),
+          prelude:  ?program[@prelude]
+        )
+      } catch (e) {
+        fail(messageOf(e), 2)
+      }
+    }
 
-    try {
-      return grant[@openResultFile](
-        path,
-        output[@append],
-        options[@tty][@notTerminal] ?? false
+    ---
+    Makes the user's program's vat, failing for a variable it uses which its
+    grant does not have, or an import of what is not there, each located in
+    the program.
+
+    * args:
+      * ast: The program's AST.
+    * returns: The vat.
+    ---
+    fn make(ast :: Pickle) :: Vat {
+      try {
+        const userGrant = { ...grant.without(...OWN_KEYS), :args }
+
+        return grant[@vats].make(ast, grant: userGrant)
+      } catch (e) {
+        const facts    = e.problem.payload
+        const location = programLocationOf(facts[@span] ?? {}, program) ?? ""
+        const where    = (location == "") ? "" : `${location}: `
+        const message  = ((noRead && (e.problem.tag == UNBOUND_VARIABLE)
+            && (facts[@reference] == ITEM_NAME.string))
+          ? `Unbound variable: $`${ITEM_NAME.string}$`${
+            unboundHintOf(ITEM_NAME.string, ITEM_NAME.string, noRead, "")}.`
+          : messageOf(e))
+
+        fail(`${where}${message}`, 2)
+      }
+    }
+
+    ---
+    The facts about an output, as `sys:ttyPolicy` takes them, but for the
+    terminal's background color.
+
+    * args:
+      * stream: The stream which writes to it.
+    * returns: The facts.
+    ---
+    fn factsOf(stream :: OutputStream) :: Record => {
+      columns:    ?stream.columns,
+      env:        grant[@env],
+      isTerminal: stream.isTerminal
+    }
+
+    ---
+    Opens the result file, failing for one which cannot be opened, which is a
+    usage error.
+
+    * returns: The stream.
+    ---
+    fn openResultFile() :: OutputStream {
+      const output = options[@output]
+      const path   = output[@path]
+
+      try {
+        return grant[@openResultFile](
+          path,
+          output[@append],
+          tty[@notTerminal] ?? false
+        )
+      } catch (e) {
+        const where = `--${output[@option]}: ${shownName(path)}`
+
+        usageError(`${where}: ${messageOf(e)}`)
+      }
+    }
+
+    ---
+    Settles how the results are written, and how what the program prints is, by
+    the options and by where each goes, failing for a palette which cannot be
+    drawn on the results' output, which is a usage error. The terminal is asked
+    for its background color if the results' palette needs it.
+
+    * args:
+      * resultFile: The stream which the results are written to.
+    * returns: The keyword arguments of the data format's `write()` with which
+      each result is written.
+    ---
+    fn settleStyles(resultFile :: OutputStream) :: Record {
+      const known   = factsOf(resultFile)
+      const isAsked = needsBackground(tty, known)
+
+      try {
+        checkBorder(tty, known)
+      } catch (e) {
+        usageError(`--tty: ${e.problem.payload[@why]}`)
+      }
+
+      const ?background = isAsked ? grant[@terminal].queryBackground() : void
+      const facts       = { ...known, background: ?background }
+
+      fn defaultsOf(stream :: OutputStream) :: Record => streamDefaultsOf(
+        tty,
+        { ...factsOf(stream), background: ?background },
+        isAsked
       )
-    } catch (e) {
-      const where = `--${output[@option]}: ${shownName(path)}`
 
-      usageError(`${where}: ${messageOf(e)}`)
-    }
-  }
+      grant[@setStreamDefaults](defaultsOf(stdout), defaultsOf(stderr))
 
-  ---
-  Settles how the results are written, and how what the program prints is, by
-  the options and by where each goes, failing for a palette which cannot be
-  drawn on the results' output, which is a usage error. The terminal is asked
-  for its background color if the results' palette needs it.
-
-  * args:
-    * resultFile: The stream which the results are written to.
-  * returns: The keyword arguments of the data format's `write()` with which
-    each result is written.
-  ---
-  fn settleStyles(resultFile :: OutputStream) :: Record {
-    const tty     = options[@tty]
-    const known   = factsOf(resultFile)
-    const isAsked = needsBackground(tty, known)
-
-    try {
-      checkBorder(tty, known)
-    } catch (e) {
-      usageError(`--tty: ${e.problem.payload[@why]}`)
+      return {
+        ...options[@writeFormat][@print],
+        incrementalWrites: incrementalWritesOf(
+          { ...tty, incrementalWrites: options[@incrementalWrites] },
+          facts
+        ),
+        palette:           ?paletteOf(tty, facts),
+        width:             widthOf(tty, facts)
+      }
     }
 
-    const ?background = isAsked ? grant[@terminal].queryBackground() : void
-    const facts       = { ...known, background: ?background }
+    ---
+    Opens the result file, and settles how the results are written.
 
-    fn defaultsOf(stream :: OutputStream) :: Record => streamDefaultsOf(
-      tty,
-      { ...factsOf(stream), background: ?background },
-      isAsked
-    )
+    * returns: What the program's vat is initialized with: `resultFile`;
+      `format`, the data format the results are written in, which for `debug`
+      is the `debugger`'s, so that objects' state shows; and `print`, the
+      keyword arguments of its `write()`.
+    ---
+    fn openOutput() :: Record {
+      const resultFile = openResultFile()
+      const print      = settleStyles(resultFile)
+      const name       = options[@writeFormat][@formatName]
 
-    grant[@setStreamDefaults](defaultsOf(grant[@stdout]), defaultsOf(stderr))
-
-    return {
-      ...options[@writeFormat][@print],
-      incrementalWrites: incrementalWritesOf(
-        { ...tty, incrementalWrites: options[@incrementalWrites] },
-        facts
-      ),
-      palette:           ?paletteOf(tty, facts),
-      width:             widthOf(tty, facts)
-    }
-  }
-
-  ---
-  Opens the result file, and settles how the results are written.
-
-  * returns: What the program's vat is initialized with: `resultFile`; `format`,
-    the data format the results are written in, which for `debug` is the
-    `debugger`'s, so that objects' state shows; and `print`, the keyword
-    arguments of its `write()`.
-  ---
-  fn openOutput() :: Record {
-    const resultFile = openResultFile()
-    const print      = settleStyles(resultFile)
-    const name       = options[@writeFormat][@formatName]
-
-    return {
-      format:     ((name == @debug)
-        ? grant[@debugger].format
-        : DATA_FORMATS[name]),
-      :print,
-      :resultFile
-    }
-  }
-
-  ---
-  Reports an error the user's program raised as it ran, which ends the run:
-  the vat's ending by its `exit` as its status, and any other as the line
-  for it, with the status `1`. Whether the vat has ended is asked of the vat,
-  since a program may throw any problem, that of a vat's ending included.
-
-  * args:
-    * vat: Its vat.
-    * error: The error, an `Error` of this vat, made again from the program's;
-      if the program's vat has ended, one with what ended it as its cause.
-    * name: The name of the source of the value it ran against, or nothing with
-      `--no-read`.
-  ---
-  fn runFailed(vat :: Vat, error :: Error, name :: ?String) :: void {
-    const cause = vat.ended ? error.cause : error
-
-    if (vat.ended && (cause.problem.tag == EXITED)) {
-      exit.break(cause.problem.payload[@status])
+      return {
+        format:     ((name == @debug)
+          ? grant[@debugger].format
+          : DATA_FORMATS[name]),
+        :print,
+        :resultFile
+      }
     }
 
-    fail(name? ? runErrorLine(cause, program, name)
-      : runErrorLine(cause, program), 1)
-  }
+    ---
+    Reports an error the user's program raised as it ran, which ends the run:
+    the vat's ending by its `exit` as its status, and any other as the line
+    for it, with the status `1`. Whether the vat has ended is asked of the vat,
+    since a program may throw any problem, that of a vat's ending included.
 
-  ---
-  Runs the user's program against a value (or against none), reporting an
-  error it raises.
+    * args:
+      * vat: Its vat.
+      * error: The error, an `Error` of this vat, made again from the program's;
+        if the program's vat has ended, one with what ended it as its cause.
+      * name: The name of the source of the value it ran against, or nothing
+        with `--no-read`.
+    ---
+    fn runFailed(vat :: Vat, error :: Error, name :: ?String) :: void {
+      const cause = vat.ended ? error.cause : error
 
-  * args:
-    * vat: Its vat.
-    * face: Its face.
-    * value: The value, or nothing with `--no-read`.
-    * name: The name of the value's source, or nothing with `--no-read`.
-  ---
-  fn runOn(vat :: Vat, face :: Forwarder, ?value, name :: ?String) :: void {
-    try {
-      face.run(?value)
-    } catch (e) {
-      runFailed(vat, e, ?name)
-    }
-  }
-
-  ---
-  Reads a source's values, and runs the user's program against each, as
-  it is read; reporting an error in reading, the line for it after the
-  source's name (or as it is, for one located in the source already), with
-  the status `1`. Stdin, which the user's program shares, is closed once
-  read to its end, as a file is.
-
-  * args:
-    * vat: The user's program's vat.
-    * face: The user's program's face.
-    * src: The source, a record as `options`' `sources` gives it.
-  ---
-  fn readAndRun(vat :: Vat, face :: Forwarder, src :: Record) :: void {
-    const name       = src[@name]
-    const readFormat = options[@readFormat]
-    const format     = DATA_FORMATS[readFormat[@formatName]]
-    const ?split     = readFormat[@split]
-
-    grant[@noteCurrentSourceFile](name)
-
-    // An error of the user's program is reported where the program is run
-    // (by `runFailed()`), which ends the run, so an error which reaches this
-    // `catch` is one in reading.
-    try {
-      if (src[@text]?) {
-        runOn(vat, face, format.parse(src[@text], path: name), name)
-        return
+      if (vat.ended && (cause.problem.tag == EXITED)) {
+        exit.break(cause.problem.payload[@status])
       }
 
-      const stream = ((src[@path] == "-")
-        ? grant[@stdin]
-        : grant[@fileSystem].openRead(src[@path]))
+      fail(name? ? runErrorLine(cause, program, name)
+        : runErrorLine(cause, program), 1)
+    }
 
-      if (readFormat[@toEnd]) {
-        const value = format.readToEnd(stream)
+    ---
+    Runs the user's program against a value (or against none), reporting an
+    error it raises.
 
-        stream.close()
-        runOn(vat, face, value, name)
-        return
+    * args:
+      * vat: Its vat.
+      * face: Its face.
+      * value: The value, or nothing with `--no-read`.
+      * name: The name of the value's source, or nothing with `--no-read`.
+    ---
+    fn runOn(vat :: Vat, face :: Forwarder, ?value, name :: ?String) :: void {
+      try {
+        face.run(?value)
+      } catch (e) {
+        runFailed(vat, e, ?name)
       }
+    }
 
-      const source = new RewindableInputStream(stream)
-      const reader = format.reader(source, split: ?split)
+    ---
+    Reads a source's values, and runs the user's program against each, as
+    it is read; reporting an error in reading, the line for it after the
+    source's name (or as it is, for one located in the source already), with
+    the status `1`. Stdin, which the user's program shares, is closed once
+    read to its end, as a file is.
 
-      while (true) {
-        const ?value = reader.read()
+    * args:
+      * vat: The user's program's vat.
+      * face: The user's program's face.
+      * src: The source, a record as `options`' `sources` gives it.
+    ---
+    fn readAndRun(vat :: Vat, face :: Forwarder, src :: Record) :: void {
+      const name       = src[@name]
+      const readFormat = options[@readFormat]
+      const format     = DATA_FORMATS[readFormat[@formatName]]
+      const ?split     = readFormat[@split]
 
-        if (!value?) {
-          break
+      grant[@noteContext](shownName(name), 1)
+
+      // An error of the user's program is reported where the program is run
+      // (by `runFailed()`), which ends the run, so an error which reaches this
+      // `catch` is one in reading.
+      try {
+        if (src[@text]?) {
+          runOn(vat, face, format.parse(src[@text], path: name), name)
+          return
         }
 
-        try {
-          face.run(value)
-        } catch (e) {
-          runFailed(vat, e, name)
-        }
-      }
+        const stream = ((src[@path] == "-")
+          ? grant[@stdin]
+          : fileSystem.openRead(src[@path]))
 
-      source.close()
-    } catch (e) {
-      fail(inputErrorLine(e.problem, name), 1)
+        if (readFormat[@toEnd]) {
+          const value = format.readToEnd(stream)
+
+          stream.close()
+          runOn(vat, face, value, name)
+          return
+        }
+
+        const source = new RewindableInputStream(stream)
+        const reader = format.reader(source, split: ?split)
+
+        while (true) {
+          const ?value = reader.read()
+
+          if (!value?) {
+            break
+          }
+
+          try {
+            face.run(value)
+          } catch (e) {
+            runFailed(vat, e, name)
+          }
+        }
+
+        source.close()
+      } catch (e) {
+        fail(inputErrorLine(e.problem, name), 1)
+      }
+    }
+
+    grant[@noteContext]("", 2)
+
+    const vat  = make(parse())
+    const face = vat.init(...: openOutput())
+
+    grant[@noteContext]("", 1)
+
+    if (noRead) {
+      runOn(vat, face)
+    } else {
+      options[@sources].forEach(fn (-, src) { readAndRun(vat, face, src) })
     }
   }
 
@@ -400,14 +602,23 @@ fn main(grant :: Record) :: Object {
     Runs `fvi`, as the module's doc comment describes.
     ---
     public run() :: void {
-      const vat  = make(parse())
-      const face = vat.init(...: openOutput())
+      const options = checked(fn () => optionsOf(grant[@argv][1..]))
 
-      if (noRead) {
-        runOn(vat, face)
-      } else {
-        options[@sources].forEach(fn (-, src) { readAndRun(vat, face, src) })
+      if (options[@help]?) {
+        stdout.printStr(`${usage()}\n`)
+        return
+      } else if (options[@version]?) {
+        stdout.printStr(`fvi ${build[@version]}\n`)
+        return
       }
+
+      const tty = readTty(?options[@tty])
+
+      checked(fn () { checkTogether(options) })
+
+      const program = readProgram(options)
+
+      runProgram(options, tty, program, readArgs(options))
     }
   }
 
