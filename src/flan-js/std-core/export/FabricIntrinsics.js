@@ -764,8 +764,8 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `quantFrom`: makes a `quant` from a unit, which must be a `symbol`,
-   * and a value, which must be an `int` or a `float`.
+   * The method `quantFrom`: makes a `quant` from a unit, which must be a
+   * `symbol`, and a value, which must be an `int` or a `float`.
    *
    * @param {BaseFabricValue} unit The unit.
    * @param {BaseFabricValue} value The value.
