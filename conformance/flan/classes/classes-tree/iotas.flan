@@ -1,0 +1,14 @@
+import { Class, Iota } from core:base
+
+const cs = [Any, Value, Object, Class, Int, Iota, Undefined]
+
+[
+  cs.map(fn (-, c) => [
+    c.name,
+    c.iota.name == c.name.string,
+    c.iota.sequence < 0
+  ]),
+  cs.map(fn (-, c) => cs.filter(
+    fn (-, d) => d.iota.sequence == c.iota.sequence
+  ).length)
+]

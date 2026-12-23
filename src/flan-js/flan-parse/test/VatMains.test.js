@@ -171,6 +171,35 @@ describe('FlanParser.parseImports()', () => {
       .toStrictEqual(['core:dataFormats', 'core:base']);
   });
 
+  test('gives each import a span with the text\'s path', () => {
+    const source  =
+      'import { json } from core:dataFormats; import base from core:base';
+    const spansOf = (/** @type {?string} */ path) =>
+      FlanParser.parseImports(source, path).map((i) => i.span);
+
+    expect(spansOf('p')).toStrictEqual([
+      { path: 'p', start: 0, length: 37 }, { path: 'p', start: 39, length: 26 }
+    ]);
+    expect(spansOf(null)).toStrictEqual([
+      { start: 0, length: 37 }, { start: 39, length: 26 }
+    ]);
+  });
+
+  test('gives them to a program parsed after them, with their own path', () => {
+    const imports = FlanParser.parseImports(
+      'import { json } from core:dataFormats; import tty from core:tty', 'p');
+    const program = FlanParser.parseProgram(
+      'import { fval1 } from core:dataFormats; [fval1, json, tty.modeOf]',
+      'q', {}, imports);
+
+    expect(program.imports.map((i) => i.span)).toStrictEqual([
+      { path: 'p', start: 0, length: 37 },
+      { path: 'p', start: 39, length: 24 },
+      { start: 0, length: 38 }
+    ]);
+    expect(/** @type {*} */ (program.span).path).toBe('q');
+  });
+
   test('refuses anything else', () => {
     expect(() => FlanParser.parseImports('import base from core:base\n1'))
       .toThrow();

@@ -1,0 +1,17 @@
+import guards from core:guards
+
+const Yes = guards.exact(true)
+const Mode = guards.oneOf(@light, @dark)
+const IntOrStr = guards.union(Int, String)
+const Ints = guards.arrayOf(Int)
+const Pos = guards.from(fn (n) => (n instanceof Int) && (n > 0), name: @Pos)
+
+fn work(y :: Yes, m :: Mode, xs :: Ints, p :: Pos) :: IntOrStr {
+  const n :: Pos = p + xs.length
+  let out :: IntOrStr = (m == @light) ? "light" : "dark"
+  out = y ? n : out
+
+  => out
+}
+
+work(true, @light, [10, 20], 5)

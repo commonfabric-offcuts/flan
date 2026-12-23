@@ -1,0 +1,14 @@
+import { RewindableInputStream } from core:base
+import { string } from core:dataFormats
+
+const s = new RewindableInputStream(stdin)
+const n = string.reader(s).read()
+
+string.readToEnd(s) == ```
+  [1,{q:#Point(${n}) {x:3,y:4}}]
+  [1,{q:#Point(${n})}]
+  #Point(${n}) {
+    x: 3,
+    y: 4
+  }
+  ```

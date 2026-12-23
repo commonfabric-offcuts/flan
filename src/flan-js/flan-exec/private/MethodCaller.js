@@ -164,6 +164,17 @@ export class MethodCaller {
   }
 
   /**
+   * Indicates whether a value has the method, whatever arguments it takes.
+   *
+   * @param {BaseFabricValue} receiver The value.
+   * @returns {boolean} Whether it does.
+   */
+  isAnsweredBy(receiver) {
+    return (typeof (/** @type {*} */ (receiver)[this.#member]) === 'function')
+      || (this.#userMethodElseNull(receiver) !== null);
+  }
+
+  /**
    * Checks that the target produced a value, which is then the receiver.
    *
    * @param {?BaseFabricValue} value The target's value, or `null` if it

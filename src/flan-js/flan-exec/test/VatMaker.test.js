@@ -228,6 +228,35 @@ describe('VatMaker', () => {
       .toBe('core.problem.IndexNotInt@1');
   });
 
+  test('raises an error of the call itself as one of the calling vat\'s', () => {
+    const { face } = make('fn main() => fn (x :: Int) => x.nope');
+    const thrownBy = (/** @type {Array<*>} */ ...args) => {
+      try {
+        call(face, ...args);
+      } catch (e) {
+        return /** @type {*} */ (e);
+      }
+
+      throw new Error('Did not throw.');
+    };
+
+    // It is no `Error` until it leaves the calling vat's code, and arose in no
+    // built-in.
+    for (const [args, problem] of [
+      [[], 'ArgCount'],
+      [[new FabricString('x')], 'NotAccepted']
+    ]) {
+      const error = thrownBy(.../** @type {Array<*>} */(args));
+
+      expect(error.value).toBeNull();
+      expect(error.problem.name).toBe(problem);
+      expect(error.builtIns).toEqual([]);
+    }
+
+    // One of the vat's own code is made again.
+    expect(thrownBy(new FabricInt(1n)).value).toBeInstanceOf(FabricError);
+  });
+
   test('crosses the stack of an error it makes again', () => {
     const from  = VatSides.of(new IotaFactory());
     const to    = VatSides.of(new IotaFactory());

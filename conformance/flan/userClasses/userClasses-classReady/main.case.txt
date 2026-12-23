@@ -137,7 +137,7 @@ program:1:56: Cannot use static helper function `h` before every static variable
 --
 exit 1
 
-$ flan --eval 'class O { unused static const K = 1; static class I {}; static class J extends I { unused static const ONE = 1 }; static public j() => new J() instanceof I }; => O.j()'
+$ flan --eval "$(cat memberClasses.flan)"
 true
 --
 

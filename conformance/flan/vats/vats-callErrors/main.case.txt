@@ -1,0 +1,111 @@
+#
+# A cross-vat call which fails before any code of the object's vat has run: a
+# wrong argument, say, or a method which the object lacks. It is an error of the
+# call, as in a call within a vat. So its stack is the caller's, and its first
+# frame which is not built in has the span of the call. An error which the code
+# of the object's vat raises has that vat's stack, with none of the caller's.
+#
+
+$ flan caught.flan
+too few: @core.problem.ArgCount@1
+  - caught.flan@1065+13
+unknown keyword: @core.problem.KeywordUnknown@1
+  - caught.flan@1113+18
+missing keyword: @core.problem.KeywordMissing@1
+  - caught.flan@1166+14
+argument: @core.problem.NotAccepted@1
+  - caught.flan@1215+22
+keyword: @core.problem.NotAccepted@1
+  - caught.flan@1272+20
+no method: @core.problem.ObjectLacksMethod@1
+  - caught.flan@1327+20
+no bracket form: @core.problem.ObjectLacksMethod@1
+  - caught.flan@1382+13
+no call: @core.problem.ObjectLacksMethod@1
+  - caught.flan@1430+15
+a new: @core.problem.NotAClass@1
+  - caught.flan@1480+19
+operator: @core.problem.NotAccepted@1
+  *infix + core:base
+  - caught.flan@1597+18
+no operator: @core.problem.ObjectLacksMethod@1
+  *infix - core:base
+  - caught.flan@1650+16
+instanceof: @core.problem.NotAClass@1
+  *infix instanceof core:base
+  - caught.flan@1701+23
+map: @core.problem.ObjectLacksMethod@1
+  *map core:base
+  - caught.flan@1759+21
+map, argument: @core.problem.NotAccepted@1
+  - caught.flan@1838+20
+  *map core:base
+  - caught.flan@1815+44
+breaker: @core.problem.BreakerFinished@1
+  *break core:base
+  - caught.flan@1949+23
+breaker, count: @core.problem.ArgCount@1
+  - caught.flan@2007+26
+guard: @core.problem.NotAccepted@1
+  *assertAccepts core:base
+  - caught.flan@2068+28
+own code: @core.problem.ClassLacksGetter@1
+  fail child.flan@247+6
+--
+
+#
+# Uncaught, such an error is reported where the call is.
+#
+
+$ flan uncaught.flan argument
+--
+stderr:
+uncaught.flan:8:5-26: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan uncaught.flan keyword
+--
+stderr:
+uncaught.flan:10:5-22: Function `keyed` takes no keyword argument `j`.
+--
+exit 1
+
+$ flan uncaught.flan method
+--
+stderr:
+uncaught.flan:12:5-17: Cannot index `two`: it has no method `op []`.
+--
+exit 1
+
+$ flan uncaught.flan operator
+--
+stderr:
+uncaught.flan:14:5-22: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan uncaught.flan instanceof
+--
+stderr:
+uncaught.flan:16:5-27: Cannot use `instanceof` with a value of class `Function`: it is not a class.
+--
+exit 1
+
+$ flan uncaught.flan breaker
+--
+stderr:
+uncaught.flan:18:5-27: Cannot `break`: its block has finished.
+--
+exit 1
+
+#
+# One of the vat's own code is reported where it is in the vat's program.
+#
+
+$ flan uncaught.flan own
+--
+stderr:
+child.flan@247+6: Cannot get `.nope` of a value of class `Int`.
+--
+exit 1

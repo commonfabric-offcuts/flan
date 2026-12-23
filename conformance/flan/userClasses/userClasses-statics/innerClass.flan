@@ -1,0 +1,15 @@
+class Outer {
+  static const COUNT = 7
+
+  public m() {
+    class Inner {
+      static const COUNT = 1
+
+      public n() => [Outer.COUNT, Inner.COUNT, class.COUNT]
+    }
+
+    return new Inner().n()
+  }
+}
+
+=> new Outer().m()

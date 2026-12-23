@@ -1,0 +1,26 @@
+import { exact, oneOf, union } from core:guards
+
+const u1 = union(Int, String)
+const u2 = union(u1, Boolean, Int)
+const u3 = union(Int, exact(@none))
+const o1 = oneOf(1, 2)
+const o2 = oneOf(1, 2)
+
+[
+  union(Int) == Int,
+  union(Int, Int) == Int,
+  union(Int, span: {}) == Int,
+  union(Int, name: @MyInt) == Int,
+  union(Int, name: @MyInt).name,
+  union(Int, span: { path: "p", start: 2 }).name,
+  union(u1) == u1,
+  union(u1, u1) == u1,
+  union(u1, Int, String) == u1,
+  union(Int, u1) == u1,
+  union(u1, name: @Renamed) == u1,
+  u1 == union(Int, String),
+  union(o1, o2) == o1
+]
+
+[u1.name, u2.name, u3.name]
+[u3.accepts(1), u3.accepts(@none), u3.accepts("a")]

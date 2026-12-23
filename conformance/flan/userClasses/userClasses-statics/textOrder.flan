@@ -1,0 +1,22 @@
+let log = []
+
+fn note(x) {
+  log = log.append(x)
+  return x
+}
+
+unused class P {
+  unused static const A = note(@a)
+
+  static { note(@block) }
+
+  unused static const B = note(@b)
+
+  unused static class S {
+    static { note(@s) }
+  }
+
+  unused static const C = note(@c)
+}
+
+=> log
