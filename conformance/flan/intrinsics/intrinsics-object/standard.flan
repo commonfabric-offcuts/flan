@@ -1,0 +1,14 @@
+import { intrinsics: std } from core:intrinsics
+
+const next = intrinsics.iota()
+
+[
+  std :==: intrinsics,
+  std :!=: intrinsics,
+  (std :<=>: intrinsics) != @"==",
+  (std <=> intrinsics) != @"==",
+  (std :<=>: intrinsics) == (std.iota :<=>: intrinsics.iota),
+  std.hash(@flan) != intrinsics.hash(@flan),
+  std.iota :<: next,
+  intrinsics.iota :<: next
+]

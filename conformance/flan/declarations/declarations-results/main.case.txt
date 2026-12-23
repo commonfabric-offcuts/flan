@@ -56,8 +56,7 @@ $ fvi --write-format=compact --load-from=multiLine.flan < record.fval
 #
 
 $ fvi --write-format=compact 'const size = it.size; const mine = intrinsics.iota(); [size, mine.sequence]' < series.fval \
-  | fvi --no-read --write-format=compact \
-  'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.map(fn (-, r) => r[0]), vs[1][1] - vs[0][1], vs[2][1] - vs[1][1]]'
+  | fvi --no-read --write-format=compact --load-from=steps.flan
 [[2,2,1],1,1]
 --
 

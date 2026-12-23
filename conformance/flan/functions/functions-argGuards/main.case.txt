@@ -16,12 +16,12 @@
 # shorthand), and keyword rest arguments.
 #
 
-$ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: ?String, ...xs :: Array, from: start :: ?Int, :label :: ?String, ...: kws :: Record) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]; f(1); f(1, "hi", 2, 3, from: 4, label: "ok", extra: true); f(1, 2)'
+$ fvi --no-read --write-format=compact --load-from=everyKind.flan
 [1,@none,[],@none,@none,{}]
 [1,"hi",[2,3],4,"ok",{extra:true}]
 --
 stderr:
-program:1:226-232: The value must be accepted by `String`; got a value of class `Int`.
+everyKind.flan:12:1-7: The value must be accepted by `String`; got a value of class `Int`.
 --
 exit 1
 

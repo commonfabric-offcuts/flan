@@ -1,0 +1,15 @@
+fn box(T, v) {
+  let x :: T = v
+
+  return {
+    get: fn () => x,
+    set: fn (n) { x = n }
+  }
+}
+
+const ib = box(Int, 1)
+const sb = box(String, "a")
+ib[@set](2)
+sb[@set]("b")
+
+=> [ib[@get](), sb[@get]()]

@@ -1,0 +1,11 @@
+class C {
+  public a() => 1
+  public b(m) => this(*m)
+  public e(m) => class(*m)
+  static public c() => 2
+  static public d(m) => this(*m)
+}
+
+new C().b(#.a())
+new C().e(#.c())
+C.d(#.c())

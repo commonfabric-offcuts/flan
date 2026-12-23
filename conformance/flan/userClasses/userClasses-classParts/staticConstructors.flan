@@ -1,0 +1,15 @@
+let log = []
+
+class A {
+  unused static const TAG = this.name
+
+  static { log = [...log, [@A, this.name]] }
+}
+
+class B extends A {
+  static { log = [...log, [@B, this.name]] }
+}
+
+unused class C extends B {}
+
+=> log

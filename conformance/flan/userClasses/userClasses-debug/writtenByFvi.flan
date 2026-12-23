@@ -1,0 +1,11 @@
+import { debug } from core:dataFormats
+
+class P {
+  unused const x = 1
+}
+
+const p = new P()
+stdout.printStr(`${p.iota.sequence}\n`)
+debug.write(stdout, p, layout: @compact)
+
+1

@@ -1,0 +1,14 @@
+class Box {
+  unused const v
+
+  constructor(v) {}
+}
+
+const inner = new Box(1)
+const outer = new Box(inner)
+
+debugger.inspect(outer, layout: @compact) == ```
+  #Box(${outer.iota.sequence}) {v:\
+  #Box(${inner.iota.sequence}) {v:1}\
+  }
+  -```

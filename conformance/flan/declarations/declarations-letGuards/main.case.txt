@@ -119,7 +119,7 @@ program:1:40-44: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ flan --eval 'fn box(T, v) { let x :: T = v; return { get: fn () => x, set: fn (n) { x = n } } }; const ib = box(Int, 1); const sb = box(String, "a"); ib[@set](2); sb[@set]("b"); => [ib[@get](), sb[@get]()]'
+$ flan --eval "$(cat guardFromArgument.flan)"
 [
   2,
   "b"

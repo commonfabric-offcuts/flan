@@ -1,0 +1,7 @@
+import { debug, fval1, fvj1, json, jsonc } from core:dataFormats
+
+fval1.write(stdout, [1, @s], prefixed: true)
+fvj1.write(stdout, [1, @s])
+json.write(stdout, [1.5], layout: @compact)
+jsonc.write(stdout, [1.5], layout: @compact, prefixed: true)
+debug.write(stdout, [1, stderr], layout: @compact)
