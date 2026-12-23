@@ -20,5 +20,4 @@ class Counted {
   }
 }
 
-new Counted().sum()
-new Counted().nearer()
+stdout.printStr(`${new Counted().sum()}\n${new Counted().nearer()}\n`)

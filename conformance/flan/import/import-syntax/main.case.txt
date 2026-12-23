@@ -314,6 +314,48 @@ program:1:62: Cannot use namespace `fmts` as a value; name one of its bindings, 
 --
 exit 1
 
+#
+# A namespace is not used in code where a later declaration's name is in scope:
+# that of the functions of a run, or of a class's members. Elsewhere, a later
+# declaration is of the statements after it.
+#
+
+$ fvi --no-read 'fn f() { fn g() => base.Int; fn base() => 1; => [g(), base()] }; f()'
+--
+stderr:
+program:1:33: Cannot declare `base`: it is used above as a namespace.
+--
+exit 2
+
+$ fvi --no-read 'fn f() { fn g() => base.Int; class base {}; => [g(), base] }; f()'
+--
+stderr:
+program:1:36: Cannot declare `base`: it is used above as a namespace.
+--
+exit 2
+
+$ fvi --no-read 'class A { public m() => base.Int; const base = 1; public n() => base }; new A().m()'
+--
+stderr:
+program:1:41: Cannot declare `base`: it is used above as a namespace.
+--
+exit 2
+
+$ fvi --no-read 'class A { public m() => base.Int; static fn base() => 1; static public n() => base }; A.n()'
+--
+stderr:
+program:1:45: Cannot declare `base`: it is used above as a namespace.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'fn f() { fn g() => base.Int; const x = g(); fn base() => 1; => [x == Int, base()] }; f()'
+[true,1]
+--
+
+$ fvi --no-read --write-format=compact 'fn f() { fn g() => base.Int; const base = 1; => [g() == Int, base] }; f()'
+[true,1]
+--
+
 $ flan --eval 'import fmts from core:dataFormats; => fmts.yaml'
 --
 stderr:

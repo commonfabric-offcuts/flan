@@ -1,7 +1,7 @@
 export { Flan } from '#x/Flan';
 
 export { DebugStringifier } from '@this/codec-debug';
-export { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+export { CutLimits, Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 export { Fvj1Guarantees, Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 export { JsonParser, JsonStringifier, JsoncParser } from '@this/codec-json';
 export {
@@ -37,4 +37,5 @@ export {
   PrintFormat, PrintStyle, PrintTextStyle, TextPrintSink, ValueFormatter,
   ValuePrinter
 } from '@this/std-print';
+export { FlanText } from '@this/text-syntax';
 export { FormatLimits, Utf8 } from '@this/util';

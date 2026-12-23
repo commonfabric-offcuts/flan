@@ -588,6 +588,17 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let span = self.span_from(first.pos);
+                    let after = self.lexer.peek_token();
+                    if after.kind != FlanTokenKind::End
+                        && !after.is_punct(";")
+                        && !closer.is_some_and(|c| after.is_punct(c))
+                    {
+                        let expected = match closer {
+                            None => "end of statement".to_string(),
+                            Some(c) => format!("end of statement or `{c}`"),
+                        };
+                        return Err(self.mismatch(&after, &expected));
+                    }
                     if let Some(exp_pos) = exported {
                         return Err(self.syn_msg(
                             exp_pos,
@@ -657,7 +668,7 @@ impl<'a> Parser<'a> {
             let first_was_paren = first.is_punct("(");
             let doc_pos = doc_tok.as_ref().map(|&(_, p)| p);
             let is_class_start = first.is_word(self.src(), "final")
-                || (first.is_word(self.src(), "class") && !self.lexer.peek_token().is_punct("."));
+                || (first.is_word(self.src(), "class") && !self.class_side_ahead());
             let class_doc = if is_class_start && self.keep_docs {
                 doc_tok.take().map(|(d, _)| Wtf8String::from(d.text))
             } else {

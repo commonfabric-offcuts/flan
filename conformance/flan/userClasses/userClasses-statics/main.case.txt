@@ -544,7 +544,11 @@ program:1:62: Cannot declare `x` in a static block: it is a static variable's na
 --
 exit 1
 
-$ flan --eval 'class A { static { X = 1 }; static const X }'
+$ fvi --no-read 'class A { static { X = 1 }; static const X; static public x() => X }; A.x()'
+1
+--
+
+$ flan --eval 'class A { static { X = 1 }; static const Y }'
 --
 stderr:
 program:1:20: Cannot assign to undeclared variable `X`.
@@ -876,7 +880,7 @@ exit 1
 # declaration of the name.
 #
 
-$ fvi --no-read --write-format=compact --load-from=sideRefForms.flan
+$ flan sideRefForms.flan
 -1
 [12,@hidden]
 --

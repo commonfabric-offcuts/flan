@@ -23,14 +23,16 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
 * Values: `BaseFabricValue`, and the datatypes' classes, `FabricArray`,
   `FabricBlob`, `FabricBoolean`, `FabricFloat`, `FabricHash`, `FabricInt`,
   `FabricMessage`, `FabricNull`, `FabricPickle`, `FabricQuant`, `FabricRecord`,
-  `FabricString`, `FabricSymbol`, and `FabricUndefined`.
+  `FabricString`, `FabricSymbol`, and `FabricUndefined`; and `FlanText`, the
+  form in which the text of a string or a name is held as a JS string.
 * Objects: `FabricObject`, `FabricIota`, `FabricFunction`, `FabricClass`,
   `FabricError` (the class `Error`'s instances), and `FabricForwarder` (what
   stands in one vat for an object of another); `IotaFactory`, a vat's maker of
   `iota`s.
 * Data formats: `Fval1Parser`, `Fval1Stringifier`, `Fvj1Parser`,
   `Fvj1Stringifier`, `JsonParser`, `JsoncParser`, `JsonStringifier`, and
-  `DebugStringifier`; `FabricDataFormats` and `FabricDataFormat`, the formats
+  `DebugStringifier`, with `CutLimits`, the limits past which it cuts a large
+  value short; `FabricDataFormats` and `FabricDataFormat`, the formats
   by name, as `core:dataFormats` has them; `FormatLimits` and
   `Fvj1Guarantees`, the limits the manual's `limits.md` and `fvj1.md` state;
   and `Utf8`, the UTF-8 codec by the library's rules.

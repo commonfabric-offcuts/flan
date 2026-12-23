@@ -24,9 +24,13 @@ symbol or of an array of one-code-point strings.
 ## Overview and semantics
 
 A `string` is a sequence of zero or more Unicode code points. Any code point is
-allowed, _including unpaired surrogates_, so every JavaScript string is
-representable. It corresponds to the JavaScript `string` of the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project's data model.
+allowed, _including unpaired surrogates_, and none is changed by what is beside
+it. It corresponds to the JavaScript `string` of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model, and every
+JavaScript string is representable: a surrogate pair in one is the one code
+point which the pair encodes, and an unpaired surrogate is itself. The reverse
+does not hold, for a string with a [split surrogate
+pair](#split-surrogate-pairs).
 
 Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
 code unit.
@@ -43,30 +47,47 @@ The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare any two strings, as they are equal and ordered.
 
-### Lone surrogates
+### Split surrogate pairs
 
-An unpaired surrogate is a code point of its own only where its other half is
-not directly beside it. A lead surrogate (`d800` through `dbff`) directly
-followed by a trail surrogate (`dc00` through `dfff`) is not two code points but
-one, the one which the pair encodes, as in UTF-16.
+A lead surrogate (`d800` through `dbff`) directly before a trail surrogate
+(`dc00` through `dfff`) is a **split surrogate pair**: two code points, each an
+unpaired surrogate, as they are anywhere else. It is not the one code point
+which UTF-16 encodes as those two, so `"\u{d83d, de00}"` has a length of 2, and
+is not equal to `"😀"`.
 
-So wherever strings are joined, a lone lead at the end of one and a lone trail
-at the start of the next become one code point: escapes side by side
-(`"\u{d83d}\u{de00}"` and `"\u{d83d, de00}"` are both `"😀"`), a line of a
-multi-line string and the next, which a `\` at its end joins to it, an array's
-elements joined by [`as String`](./Array.flan#coercion-operator-x-as-c), a
+Two halves can come to be side by side wherever strings are joined, and joining
+them changes neither: escapes in a row, a line of a multi-line string and the
+next, which a `\` at its end joins to it, an array's elements joined by [`as
+String`](./Array.flan#coercion-operator-x-as-c), a
 [template](../../../../../docs/flan/templates.md)'s pieces and holes, and
-the results of [`.map()`](#map). A trail followed by a lead is two code points
-still.
+the results of [`.map()`](#map).
 
 ```console
 $ flan
 > ["\u{d83d}", "\u{de00}"] as String
-"😀"
+"\u{d83d, de00}"
 > (["\u{d83d}", "\u{de00}"] as String).length
-1
-> ["\u{de00}", "\u{d83d}"] as String
-"\u{de00, d83d}"
+2
+> "\u{d83d, de00}" == "😀"
+false
+```
+
+A string with a split surrogate pair is no JavaScript string, and so is none of
+`labs`' strings, since there the two halves are the pair. So what is defined in
+terms of those refuses it, wherever in a value it is, a symbol, a record key, or
+any other name included: writing it as
+[FVJ1](../../../../../docs/formats/fvj1.md#writing) or
+[JSON](../../../../../docs/formats/json.md#writing), and hashing it with
+[`fid1`](../../../../../docs/formats/hashing.md#the-fid1-algorithm), are
+errors. FVAL1 writes it and reads it back, and
+[`flan`](../../../../../docs/formats/hashing.md#the-flan-algorithm) hashes it.
+
+```console
+$ flan
+> "\u{d83d, de00}".hash(@fid1)
+entry1:1:1-28: Cannot hash a string with a split surrogate pair with `fid1`.
+> { "\u{d83d, de00}": 1 }.hash(@flan) == { "😀": 1 }.hash(@flan)
+false
 ```
 
 ## FVAL1 syntax
@@ -119,9 +140,10 @@ before it is a syntax error, with a `\` before the line break or without. Each
   an empty `\u{}`.
 * One `\u{...}` escape may hold several code points in a row, separated by
   commas: `\u{1b, 5b}` stands for what `\u{1b}\u{5b}` does (and the halves of a
-  surrogate pair make one code point either way: see [lone
-  surrogates](#lone-surrogates)). Any number of spaces (and no other whitespace)
-  may come before and after each comma, and none directly inside the braces.
+  surrogate pair are two code points either way: see [split surrogate
+  pairs](#split-surrogate-pairs)). Any number of spaces (and no other
+  whitespace) may come before and after each comma, and none directly inside the
+  braces.
   Each code point is as in a single escape, and none may be empty, so `\u{ 1b}`,
   `\u{1b }`, `\u{1b,}`, and `\u{1b,,5b}` are syntax errors.
 * An unpaired surrogate can be written _only_ in a `\u{...}` escape: text is
@@ -501,14 +523,14 @@ methods](./Any.flan), a
 string has the ones on this page.
 
 A string's elements are its code points, each given as a one-code-point string
-(a lone surrogate counting as one), and indexed from zero counting code points,
-so that a method never splits a surrogate pair. The [search
+(an unpaired surrogate counting as one), and indexed from zero counting code
+points, so that a method never splits a surrogate pair. The [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest) and the
-[slices](../../../../../docs/flan/shared-methods.md#slices) are those of
-the array-like types, whose overview gives `from:`, the clamping of a slice's
-ends, and the edge cases. The search methods compare code points, so a search
-never matches part of a surrogate pair: half of a pair is not found in a string
+[slices](../../../../../docs/flan/shared-methods.md#slices) are those of the
+array-like types, whose overview gives `from:`, the clamping of a slice's ends,
+and the edge cases. The search methods compare code points, so a search never
+matches part of a surrogate pair: half of a pair is not found in a string
 holding the whole pair, though an unpaired surrogate is found where it stands
 alone. An item to look for that is not a one-code-point string, and a sequence
 that is not a `string`, are errors.
@@ -767,10 +789,8 @@ export final class String extends Value {
       [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
       string of one code point. Anything else is an error, `void` included.
-  * returns: The string, with each result in its code point's place, a lone lead
-    surrogate and a lone trail side by side making one code point (see [lone
-    surrogates](#lone-surrogates)). Where every result is the code point it was
-    called with, it is this string itself.
+  * returns: The string, with each result in its code point's place. Where every
+    result is the code point it was called with, it is this string itself.
   ---
   public map(unused function :: Callable) :: String {
     throw #core.DocSkeleton@1 {}

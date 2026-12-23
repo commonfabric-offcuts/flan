@@ -105,8 +105,8 @@ order, each depending only on those before it:
 * `codec-debug/` (`@this/codec-debug`): the `debug` output form,
   `DebugStringifier`, which writes with `Fval1Writer`, sharing FVAL1's layout
   and differing only in writing every tag (quoting what the unquoted syntax
-  cannot write), in writing objects, with labels, and in having no limit on
-  depth.
+  cannot write), in writing objects, with labels, and in cutting a large value
+  short.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;

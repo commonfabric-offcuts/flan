@@ -369,7 +369,6 @@ impl<'a> Parser<'a> {
 
     fn colon_ahead(&mut self, comma_ends: bool) -> Result<bool, ParseError> {
         let mark = self.lexer.mark();
-        let saved_line = self.lexer.save_line_mode();
         let res = (|| -> Result<bool, SyntaxError> {
             let mut depth = 0usize;
             loop {
@@ -395,8 +394,6 @@ impl<'a> Parser<'a> {
             }
         })();
         self.lexer.reset(mark);
-        self.lexer.unsuspend_line_mode(saved_line);
-        self.lexer.forget_ahead();
         Ok(res?)
     }
 
@@ -1167,11 +1164,12 @@ impl<'a> Parser<'a> {
         res
     }
 
-    /// Returns whether a `.` is next, after the word `class`: it is then
-    /// a class-side reference (`class.<name>`), and begins no class (mirroring
-    /// `LanguageParser.#isClassStart`).
-    fn class_side_ahead(&mut self) -> bool {
-        self.lexer.peek_token().is_punct(".")
+    /// Returns whether a `.` or `(` is next, after the word `class`: it is then
+    /// a class-side reference (`class.<name>` or `class(*<message>)`), and
+    /// begins no class (mirroring `LanguageParser.#isSideRefAhead`).
+    pub(super) fn class_side_ahead(&mut self) -> bool {
+        let peek = self.lexer.peek_token();
+        peek.is_punct(".") || peek.is_punct("(")
     }
 
     fn check_no_prefix_left(
@@ -1617,8 +1615,7 @@ impl<'a> Parser<'a> {
                         return self.start_super(&token, stack);
                     }
                     "class" => {
-                        let peek = self.lexer.peek_token();
-                        if peek.is_punct(".") || peek.is_punct("(") {
+                        if self.class_side_ahead() {
                             return self.start_class_side_ref(&token, stack);
                         }
                         return Ok(Step::Call(Task::Class {

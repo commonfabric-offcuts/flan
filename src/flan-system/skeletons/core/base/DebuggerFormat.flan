@@ -5,6 +5,7 @@ import { DataFormat, OutputStream } from core:base
 import { exact, oneOf, union } from core:guards
 
 const Layout      = oneOf(@compact, @indented)
+const LimitOrNone = union(Int, exact(@none))
 const WidthOrNone = union(Int, exact(@none))
 
 ---
@@ -59,6 +60,9 @@ export final class DebuggerFormat extends DataFormat {
     * incrementalWrites: As `.inspectTo()` takes it.
     * palette: As `.inspectTo()` takes it.
     * width: As `.inspectTo()` takes it.
+    * maxDepth: As `.inspectTo()` takes it.
+    * maxItems: As `.inspectTo()` takes it.
+    * maxLength: As `.inspectTo()` takes it.
   ---
   public write(
     unused stream             :: OutputStream,
@@ -68,7 +72,10 @@ export final class DebuggerFormat extends DataFormat {
     unused :prefixed          :: ?Boolean,
     unused :incrementalWrites :: ?Boolean,
     unused :palette           :: ?Record,
-    unused :width             :: ?WidthOrNone
+    unused :width             :: ?WidthOrNone,
+    unused :maxDepth          :: ?LimitOrNone,
+    unused :maxItems          :: ?LimitOrNone,
+    unused :maxLength         :: ?LimitOrNone
   ) :: void {
     throw #core.DocSkeleton@1 {}
   }
