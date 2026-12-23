@@ -14,7 +14,7 @@ use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
 use crate::problem_err;
-use crate::runtime_value::{OutputStreamHandle, StreamWriter};
+use crate::runtime_value::{OutputStreamHandle, StreamWriteError, StreamWriter};
 use crate::session::EvalError;
 
 /// Block size for `RewindableState` history ring (64 KiB).
@@ -104,6 +104,10 @@ pub enum StreamReadError {
         /// Non-empty host error code or reason string (e.g., `"EIO"`, `"EBADF"`).
         why: String,
     },
+    /// Flushing held-back output before a read failed, reported as
+    /// `StreamWriteFailed` (or `ReaderGone` / `Interrupted`), without doing
+    /// the read.
+    FlushWrite(StreamWriteError),
 }
 
 impl StreamReadError {
@@ -271,6 +275,20 @@ impl InputStreamState {
             StreamReadError::Failed { why } => {
                 EvalError::Runtime(problem_err(Problem::StreamReadFailed {
                     object_name: stream_object_name(path),
+                    why: Wtf8String::from(why),
+                }))
+            }
+            StreamReadError::FlushWrite(StreamWriteError::ReaderGone) => EvalError::ReaderGone,
+            StreamReadError::FlushWrite(StreamWriteError::Interrupted) => EvalError::Interrupted,
+            StreamReadError::FlushWrite(StreamWriteError::Failed { stream, why }) => {
+                let raw_name = stream.unwrap_or_else(|| "stdout".to_string());
+                let why = if why.is_empty() {
+                    "write failed".to_string()
+                } else {
+                    why
+                };
+                EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
+                    object_name: stream_object_name(&Wtf8String::from(raw_name)),
                     why: Wtf8String::from(why),
                 }))
             }
@@ -1289,6 +1307,7 @@ impl RewindableInputStreamHandle {
 pub(crate) struct RewindableChunkSource<'a> {
     stream: &'a RewindableInputStreamHandle,
     interrupted: bool,
+    reader_gone: bool,
 }
 
 impl<'a> RewindableChunkSource<'a> {
@@ -1296,11 +1315,16 @@ impl<'a> RewindableChunkSource<'a> {
         Self {
             stream,
             interrupted: false,
+            reader_gone: false,
         }
     }
 
     pub(crate) const fn is_interrupted(&self) -> bool {
         self.interrupted
+    }
+
+    pub(crate) const fn is_reader_gone(&self) -> bool {
+        self.reader_gone
     }
 }
 
@@ -1312,6 +1336,13 @@ impl ByteChunkSource for RewindableChunkSource<'_> {
     ) -> Result<Option<Vec<u8>>, RuntimeError> {
         match self.stream.peek_at(offset, max_bytes) {
             Ok(chunk) => Ok(chunk),
+            Err(EvalError::ReaderGone) => {
+                self.reader_gone = true;
+                Err(problem_err(Problem::StreamWriteFailed {
+                    object_name: Some(Wtf8String::from("stdout")),
+                    why: Wtf8String::from("EPIPE"),
+                }))
+            }
             Err(EvalError::Interrupted) => {
                 self.interrupted = true;
                 Err(problem_err(Problem::StreamReadFailed {
@@ -1320,7 +1351,7 @@ impl ByteChunkSource for RewindableChunkSource<'_> {
                 }))
             }
             Err(EvalError::Runtime(r)) => Err(r),
-            Err(_) => unreachable!("peek_at only returns Runtime or Interrupted"),
+            Err(_) => unreachable!("peek_at only returns Runtime, Interrupted, or ReaderGone"),
         }
     }
 }
@@ -1330,6 +1361,7 @@ impl ByteChunkSource for RewindableChunkSource<'_> {
 pub(crate) struct WholeChunkSource<'a> {
     kind: WholeChunkKind<'a>,
     interrupted: bool,
+    reader_gone: bool,
 }
 
 enum WholeChunkKind<'a> {
@@ -1342,6 +1374,7 @@ impl<'a> WholeChunkSource<'a> {
         Self {
             kind: WholeChunkKind::Plain(stream),
             interrupted: false,
+            reader_gone: false,
         }
     }
 
@@ -1349,11 +1382,16 @@ impl<'a> WholeChunkSource<'a> {
         Self {
             kind: WholeChunkKind::Rewindable(stream),
             interrupted: false,
+            reader_gone: false,
         }
     }
 
     pub(crate) const fn is_interrupted(&self) -> bool {
         self.interrupted
+    }
+
+    pub(crate) const fn is_reader_gone(&self) -> bool {
+        self.reader_gone
     }
 }
 
@@ -1369,6 +1407,13 @@ impl ByteChunkSource for WholeChunkSource<'_> {
         };
         match res {
             Ok(chunk) => Ok(chunk),
+            Err(EvalError::ReaderGone) => {
+                self.reader_gone = true;
+                Err(problem_err(Problem::StreamWriteFailed {
+                    object_name: Some(Wtf8String::from("stdout")),
+                    why: Wtf8String::from("EPIPE"),
+                }))
+            }
             Err(EvalError::Interrupted) => {
                 self.interrupted = true;
                 Err(problem_err(Problem::StreamReadFailed {
@@ -1377,7 +1422,7 @@ impl ByteChunkSource for WholeChunkSource<'_> {
                 }))
             }
             Err(EvalError::Runtime(r)) => Err(r),
-            Err(_) => unreachable!("read_some only returns Runtime or Interrupted"),
+            Err(_) => unreachable!("read_some only returns Runtime, Interrupted, or ReaderGone"),
         }
     }
 }

@@ -39,6 +39,66 @@ caught
 --
 
 #
+# Writing out held `stdout` fails before a read of `stdin`: the read raises
+# `StreamWriteFailed`, located at its call, and is not done.
+#
+$ printf 'x' | flan --eval 'stdout.printStr("a"); stdin.readByte()' 1< /dev/null
+--
+stderr:
+program:1:23-38: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ printf 'x' | flan --eval \
+    'stdout.printStr("a"); '\
+'try { stdin.readByte() } catch (e) { stderr.printStr(`${e.problem.tag} `) }; '\
+'stderr.printStr(`${stdin.readByte()}\n`)' \
+    1< /dev/null
+--
+stderr:
+@core.problem.StreamWriteFailed@1 120
+--
+
+#
+# Writing out held `stdout` fails before a read of a file: the read raises
+# `StreamWriteFailed`, located at its call, and is not done.
+#
+$ flan --eval \
+    'const w = fileSystem.openWrite("in.txt"); w.printStr("x"); w.close(); '\
+'const r = fileSystem.openRead("in.txt"); stdout.printStr("a"); r.readByte()' \
+    1< /dev/null
+--
+stderr:
+program:1:134-145: Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ flan --eval \
+    'const w = fileSystem.openWrite("in.txt"); w.printStr("x"); w.close(); '\
+'const r = fileSystem.openRead("in.txt"); stdout.printStr("a"); '\
+'try { r.readByte() } catch (e) { stderr.printStr(`${e.problem.tag} `) }; '\
+'stderr.printStr(`${r.readByte()}\n`)' \
+    1< /dev/null
+--
+stderr:
+@core.problem.StreamWriteFailed@1 120
+--
+
+#
+# Writing out held `stdout` fails before a write to `stderr`: the write raises
+# `StreamWriteFailed` naming `stdout`, located at its call, and is not done.
+#
+$ flan --eval \
+    'stdout.printStr("a"); '\
+'try { stderr.printStr("nope\n") } catch (e) { '\
+'stderr.printStr(`${e.problem.payload[@objectName]}:${e.problem.payload[@why]}\n`) }' \
+    1< /dev/null
+--
+stderr:
+@stdout:EBADF
+--
+
+#
 # Stderr opened only to read, after a print to stdout, which stays written;
 # the message of the failure has nowhere to go.
 #
