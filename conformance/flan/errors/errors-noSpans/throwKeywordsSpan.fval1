@@ -1,0 +1,8 @@
+fval1: #core.flan.ast.Program@1 {
+  span: { path: "nowhere", start: 0, length: 90 },
+  body: #core.flan.ast.Throw@1 {
+    span: { start: 7, length: 20 },
+    problem: #core.flan.ast.Literal@1 { value: #a@1(1) },
+    keywords: #core.flan.ast.Literal@1 { span: { start: 20, length: 6 }, value: 1 }
+  }
+}
