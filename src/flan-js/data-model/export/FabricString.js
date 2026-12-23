@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { FlanText, MessageText } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -74,7 +74,18 @@ export class FabricString extends BaseFabricValue {
     return this.length;
   }
 
-  /** @returns {string} The value. */
+  /**
+   * @returns {string} The text: what code which makes text of this string's
+   * takes, and joins with {@link FlanText}.
+   */
+  get text() {
+    return this.#value;
+  }
+
+  /**
+   * @returns {string} The value as a JS string: what a host takes, or code
+   * which compares the string with a word.
+   */
   get value() {
     return this.#value;
   }
@@ -197,7 +208,7 @@ export class FabricString extends BaseFabricValue {
       at += size;
 
       if (texts.length === stretch) {
-        pieces.push(texts.join(''));
+        pieces.push(FlanText.joinAll(texts));
         texts = [];
       }
     }
@@ -206,9 +217,9 @@ export class FabricString extends BaseFabricValue {
       return this;
     }
 
-    pieces.push(texts.join(''));
+    pieces.push(FlanText.joinAll(texts));
 
-    return new FabricString(pieces.join(''));
+    return new FabricString(FlanText.joinAll(pieces));
   }
 
   /**

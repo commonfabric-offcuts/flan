@@ -1,5 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import { BaseTokenizer, TextBuilder } from '@this/lexer';
+import { FlanText } from '@this/text-syntax';
 
 /**
  * Tokenizer for the contents of a JSON string literal: `chars` runs and
@@ -46,7 +47,7 @@ export class JsonStringTokenizer extends BaseTokenizer {
     let result = '';
 
     for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {
-      result += this.#scanChars();
+      result = FlanText.join(result, this.#scanChars());
 
       const piece = this.#scanStop();
 
@@ -54,7 +55,7 @@ export class JsonStringTokenizer extends BaseTokenizer {
         return result;
       }
 
-      result += piece;
+      result = FlanText.join(result, piece);
     }
 
     const builder = new TextBuilder();

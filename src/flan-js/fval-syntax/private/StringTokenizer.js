@@ -1,5 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import { BaseTokenizer, TextBuilder } from '@this/lexer';
+import { FlanText } from '@this/text-syntax';
 
 /**
  * Tokenizer for string literals. {@link #next} tokenizes the contents of a
@@ -56,7 +57,8 @@ export class StringTokenizer extends BaseTokenizer {
     let result = '';
 
     for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {
-      result += this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
+      result = FlanText.join(result,
+        this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
 
       const piece = this.#scanStop();
 
@@ -64,7 +66,7 @@ export class StringTokenizer extends BaseTokenizer {
         return result;
       }
 
-      result += piece;
+      result = FlanText.join(result, piece);
     }
 
     const builder = new TextBuilder();
@@ -284,7 +286,8 @@ export class StringTokenizer extends BaseTokenizer {
     let   result = '';
 
     for (;;) {
-      result += this._prot_scanRun(StringTokenizer.#LINE_CHARS_RUN_REGEX);
+      result = FlanText.join(result,
+        this._prot_scanRun(StringTokenizer.#LINE_CHARS_RUN_REGEX));
 
       const c = stream.peek();
 
@@ -299,7 +302,7 @@ export class StringTokenizer extends BaseTokenizer {
           return false;
         }
 
-        result += this.#scanEscape();
+        result = FlanText.join(result, this.#scanEscape());
       } else if (this.#scanLineBreak()) {
         builder.add(result);
         return true;
@@ -475,7 +478,7 @@ export class StringTokenizer extends BaseTokenizer {
     let result = '';
 
     for (const hex of hexes) {
-      result += this.#codePointText(hex, position);
+      result = FlanText.join(result, this.#codePointText(hex, position));
     }
 
     return result;

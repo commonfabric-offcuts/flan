@@ -1,3 +1,5 @@
+import { FlanText } from '#x/FlanText';
+
 /**
  * The escapes of Flan's string syntax, as plain functions of text: the
  * per-slice escapers that `@this/util`'s `StringUtil` runs (a slice at a
@@ -147,7 +149,7 @@ export class StringEscapes {
 
     pieces.push(text.slice(start));
 
-    return { text: pieces.join('') };
+    return { text: FlanText.joinAll(pieces) };
   }
 
   /**
@@ -270,7 +272,7 @@ export class StringEscapes {
         return { error: { at, kind: 'range', hex } };
       }
 
-      result += String.fromCodePoint(codePoint);
+      result = FlanText.join(result, String.fromCodePoint(codePoint));
     }
 
     return { text: result, end: regex.lastIndex };

@@ -4,7 +4,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
-import { MessageText, StringEscapes } from '@this/text-syntax';
+import { FlanText, MessageText, StringEscapes } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -118,7 +118,7 @@ export class TemplateRenderer {
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      result += rendered + next;
+      result = FlanText.join(FlanText.join(result, rendered), next);
     }
 
     return new FabricString(result);
@@ -154,7 +154,7 @@ export class TemplateRenderer {
             : `a value of class \`${MessageText.contentOf(piece.className)}\` at index ${i}`);
       }
 
-      const cooked = StringEscapes.cook(piece.value);
+      const cooked = StringEscapes.cook(piece.text);
 
       if ('error' in cooked) {
         throw FlanRuntimeError.templateEscape(
@@ -257,7 +257,7 @@ export class TemplateRenderer {
           throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
         }
 
-        text += ' '.repeat(Number(padding));
+        text = FlanText.join(text, ' '.repeat(Number(padding)));
       }
     }
 
@@ -309,7 +309,7 @@ export class TemplateRenderer {
             + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
 
-        texts.set(k, v.value);
+        texts.set(k, v.text);
       } else {
         // `map`: anything which can be called, as a call of it calls it.
         map = (v instanceof FabricObject) ? v.callerElseNull() : null;
@@ -337,7 +337,7 @@ export class TemplateRenderer {
       pairSep: texts.get('pairSep') ?? lastSep,
       open,
       close,
-      empty:   texts.get('empty') ?? `${open}${close}`,
+      empty:   texts.get('empty') ?? FlanText.join(open, close),
       map
     });
   }
@@ -408,14 +408,14 @@ export class TemplateRenderer {
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      result += sep + text;
+      result = FlanText.join(FlanText.join(result, sep), text);
     }
 
     if ((result.length + spec.close.length) > max) {
       throw FlanRuntimeError.textTooLong(max);
     }
 
-    return result + spec.close;
+    return FlanText.join(result, spec.close);
   }
 
   /**
@@ -555,7 +555,7 @@ export class TemplateRenderer {
       return '';
     } else if (name === null) {
       return (value instanceof FabricString)
-        ? value.value
+        ? value.text
         : TemplateRenderer.#print(value, PrintFormat.DEBUG, []);
     } else if (name === TemplateRenderer.#QUOTE) {
       if (!(value instanceof FabricString)) {
@@ -639,8 +639,8 @@ export class TemplateRenderer {
         break;
       }
 
-      result += cell.text;
-      width  += cell.width;
+      result = FlanText.join(result, cell.text);
+      width += cell.width;
     }
 
     return result;

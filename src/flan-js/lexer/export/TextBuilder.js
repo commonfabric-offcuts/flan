@@ -1,3 +1,5 @@
+import { FlanText } from '@this/text-syntax';
+
 /**
  * Builds a string from pieces appended in order, in time and memory in
  * proportion to its length however many pieces there are: for a tokenizer
@@ -5,11 +7,12 @@
  * can have millions. A string node costs several times the size of a short
  * piece, so we gather short pieces and join them in batches, a node per batch,
  * and append a long piece (such as a run that a `CharStream` gives out, which
- * may be millions of characters) as it is, uncopied, a node to itself.
+ * may be millions of characters) as it is, uncopied, a node to itself. The
+ * pieces are joined as {@link FlanText} joins text.
  *
- * Gathering and joining cost more per piece than appending with `+`, whose
- * string nodes cost nothing until the string is read, so a tokenizer builds
- * a string of a few pieces with `+`, and only one of more than
+ * Gathering and joining cost more per piece than appending to a string, whose
+ * string nodes cost nothing until the string is read, so a tokenizer builds a
+ * string of a few pieces with `FlanText.join()`, and only one of more than
  * {@link TextBuilder.MIN_PIECES} with an instance of this class.
  *
  * Like a `CharStream`, an instance is a stateful handle, not a piece of data,
@@ -45,7 +48,7 @@ export class TextBuilder {
   add(piece) {
     if (piece.length >= TextBuilder.#LONG_LENGTH) {
       this.#join();
-      this.#text += piece;
+      this.#text = FlanText.join(this.#text, piece);
     } else {
       const pending = this.#pending;
 
@@ -64,8 +67,8 @@ export class TextBuilder {
     const pending = this.#pending;
 
     if (pending.length !== 0) {
-      this.#text    += pending.join('');
-      this.#pending  = [];
+      this.#text    = FlanText.join(this.#text, FlanText.joinAll(pending));
+      this.#pending = [];
     }
   }
 
@@ -82,8 +85,8 @@ export class TextBuilder {
 
   /**
    * @type {number} How many pieces a string is built from before an
-   * instance of this class is worth its cost: below this, appending with
-   * `+` is faster, and the string nodes it makes are a small, bounded cost.
+   * instance of this class is worth its cost: below this, appending to a
+   * string is faster, and the string nodes it makes are a small, bounded cost.
    */
   static MIN_PIECES = 1024;
 
