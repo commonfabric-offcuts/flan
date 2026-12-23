@@ -76,16 +76,16 @@ export class Frames {
   /**
    * @type {{ top: ?Frame, callSite: ?CallSite, iotaFactory: ?IotaFactory,
    *   isCheckingArg: boolean, vatCall: ?VatCall, unsettled: ?UnsettledThrow }}
-   * The state: the innermost activation, or `null` at the top of the
-   * program; the site of the call being made, which the callee takes as its
-   * call site, or `null` while a call's own parts are evaluated, before it is
-   * made (until a call in one of them); the factory of the identities of the
-   * vat whose program the host is evaluating, set by the host's entry, or
-   * `null` outside one; whether a built-in guard is checking an argument of
-   * that call, and has called none of a program's code to do so (see
-   * {@link #noteCallback}); the innermost call into a vat, or `null` outside
-   * one; and the last throw out of a call into a vat which is yet to be
-   * settled, or `null` for none.
+   * The state: the innermost activation, or `null` at the top of the program;
+   * the site of the call being made, which the callee takes as its call site,
+   * or `null` while a call's own parts are evaluated, before it is made (until
+   * a call in one of them); the factory of the identities of the vat whose
+   * program the host is evaluating, set by the host's entry, or `null` outside
+   * one; whether a built-in guard (or a forwarder for one of another vat's) is
+   * checking an argument of that call, and has called none of a program's code
+   * to do so (see {@link #noteCallback}); the innermost call into a vat, or
+   * `null` outside one; and the last throw out of a call into a vat which is
+   * yet to be settled, or `null` for none.
    */
   static state = Object.seal({
     top: null, callSite: null, iotaFactory: null, isCheckingArg: false,
@@ -144,16 +144,18 @@ export class Frames {
 
   /**
    * Captures the stack of an error which the built-in being called makes for
-   * itself, with its own frame first.
+   * itself, with its own frame first; or with none, where it is a guard which
+   * is checking an argument, since the check is part of the call.
    *
    * @returns {Array<RawFrame>} The frames.
    */
   static captureInBuiltIn() {
-    const callSite = Frames.state.callSite;
+    const { callSite, isCheckingArg } = Frames.state;
 
     return (callSite === null)
       ? Frames.capture(null)
-      : Frames.capture(callSite.span, callSite.calledBack().builtIns);
+      : Frames.capture(callSite.span,
+        (isCheckingArg ? callSite : callSite.calledBack()).builtIns);
   }
 
   /**
