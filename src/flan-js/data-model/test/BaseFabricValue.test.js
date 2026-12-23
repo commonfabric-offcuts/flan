@@ -637,6 +637,15 @@ describe('methods', () => {
     expect(Object.isFrozen(BaseFabricValue.keysNotTaken(given))).toBe(true);
   });
 
+  test('`keysNotTakenElseNull()` gives the same, or `null` for none', () => {
+    const takes = (/** @type {string} */ key) => (key === 'from');
+
+    expect(BaseFabricValue.keysNotTakenElseNull([], takes)).toBeNull();
+    expect(BaseFabricValue.keysNotTakenElseNull(['from'], takes)).toBeNull();
+    expect(BaseFabricValue.keysNotTakenElseNull(['k', 'from', 'j'], takes))
+      .toStrictEqual(['j', 'k']);
+  });
+
   test('declaring a variadic method checks that the class has it', () => {
     class NoSuch extends FabricPickle {
       static declare() { this._prot_variadic('noSuch'); }

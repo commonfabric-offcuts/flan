@@ -136,6 +136,20 @@ export class FabricGuards {
         'span', ['Record'], value.className, 'keyword');
     }
 
+    const unknown = BaseFabricValue.keysNotTakenElseNull(value.keys(),
+      (k) => ((k === 'path') || (k === 'start') || (k === 'length')));
+
+    if (unknown !== null) {
+      const list = MessageText.listOf(unknown, 'and');
+
+      throw FlanRuntimeError.optionNotWellFormed(
+        'span', 'a span record',
+        (unknown.length === 1)
+          ? `It has an unknown key, ${list}.`
+          : `It has unknown keys, ${list}.`,
+        'keyword');
+    }
+
     /** @type {ErrorSpan} */
     const result = {};
 
@@ -147,7 +161,8 @@ export class FabricGuards {
         }
 
         result.path = fieldValue.value;
-      } else if ((key === 'start') || (key === 'length')) {
+      } else {
+        // `start` or `length`, the only others.
         if (!(fieldValue instanceof FabricInt) || (fieldValue.value < 0n)) {
           throw FlanRuntimeError.optionNotWellFormed(
             'span', 'a span record',
@@ -159,18 +174,8 @@ export class FabricGuards {
             'keyword');
         }
 
-        result[key] = Number(fieldValue.value);
-      } else {
-        const keys = BaseFabricValue.keysNotTaken(value.keys(),
-          (k) => ((k === 'path') || (k === 'start') || (k === 'length')));
-        const list = MessageText.listOf(keys, 'and');
-
-        throw FlanRuntimeError.optionNotWellFormed(
-          'span', 'a span record',
-          (keys.length === 1)
-            ? `It has an unknown key, ${list}.`
-            : `It has unknown keys, ${list}.`,
-          'keyword');
+        result[/** @type {'length'|'start'} */ (key)] =
+          Number(fieldValue.value);
       }
     }
 

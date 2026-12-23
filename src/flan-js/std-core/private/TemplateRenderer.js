@@ -216,18 +216,18 @@ export class TemplateRenderer {
     /** @type {?ArraySpec} */
     let arraySpec = null;
 
+    if (!keywords.every(([key]) => TemplateRenderer.#takesKeyword(name, key))) {
+      throw TemplateRenderer.#keywordError(name, keywords, number);
+    }
+
     for (const [key, keywordValue] of keywords) {
       if ((key === TemplateRenderer.#MIN_WIDTH)
           || (key === TemplateRenderer.#MAX_WIDTH)) {
         widths.set(key, TemplateRenderer.#widthOf(key, keywordValue));
       } else if (key === TemplateRenderer.#ARRAY) {
         arraySpec = TemplateRenderer.#arraySpecOf(keywordValue);
-      } else if ((name !== null) && (name !== TemplateRenderer.#QUOTE)
-          && TemplateRenderer.#FORMAT_KEYWORDS.has(key)
-          && PrintFormat.FORMATS.includes(name)) {
-        options.push([key, keywordValue]);
       } else {
-        throw TemplateRenderer.#keywordError(name, keywords, number);
+        options.push([key, keywordValue]);
       }
     }
 
@@ -286,6 +286,17 @@ export class TemplateRenderer {
         'keyword');
     }
 
+    const unknown = BaseFabricValue.keysNotTakenElseNull(value.keys(),
+      (k) => (TemplateRenderer.#ARRAY_TEXT_KEYS.includes(k) || (k === 'map')));
+
+    if (unknown !== null) {
+      const list = MessageText.listOf(unknown, 'and');
+
+      throw bad((unknown.length === 1)
+        ? `It has an unknown key, ${list}.`
+        : `It has unknown keys, ${list}.`);
+    }
+
     /** @type {Map<string, string>} */
     const texts = new Map();
     let   map   = null;
@@ -299,23 +310,14 @@ export class TemplateRenderer {
         }
 
         texts.set(k, v.value);
-      } else if (k === 'map') {
-        // Anything which can be called, as a call of it calls it.
+      } else {
+        // `map`: anything which can be called, as a call of it calls it.
         map = (v instanceof FabricObject) ? v.callerElseNull() : null;
 
         if (map === null) {
           throw bad('Its `map` must be callable; got a value of class'
             + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
-      } else {
-        const keys = BaseFabricValue.keysNotTaken(value.keys(),
-          (arrayKey) => (TemplateRenderer.#ARRAY_TEXT_KEYS.includes(arrayKey)
-            || (arrayKey === 'map')));
-        const list = MessageText.listOf(keys, 'and');
-
-        throw bad((keys.length === 1)
-          ? `It has an unknown key, ${list}.`
-          : `It has unknown keys, ${list}.`);
       }
     }
 
@@ -468,18 +470,9 @@ export class TemplateRenderer {
       return FlanRuntimeError.templateUnknownDirective(name, number);
     }
 
-    // The directive is known. Every hole takes the widths and `array`, and
-    // one with a data format's directive takes that format's keywords, as
-    // `#render()` takes them.
-    const format = (name !== null) && (name !== TemplateRenderer.#QUOTE);
-    const takes  = (/** @type {string} */ key) =>
-      (key === TemplateRenderer.#MIN_WIDTH)
-        || (key === TemplateRenderer.#MAX_WIDTH)
-        || (key === TemplateRenderer.#ARRAY)
-        || (format && TemplateRenderer.#FORMAT_KEYWORDS.has(key));
-
     return FlanRuntimeError.templateKeyword(name,
-      BaseFabricValue.keysNotTaken(keywords.map(([key]) => key), takes),
+      BaseFabricValue.keysNotTaken(keywords.map(([key]) => key),
+        (key) => TemplateRenderer.#takesKeyword(name, key)),
       number);
   }
 
@@ -669,6 +662,23 @@ export class TemplateRenderer {
     }
 
     return value.value;
+  }
+
+  /**
+   * Indicates whether a hole takes a keyword: every hole takes the widths and
+   * `array`, and one with a data format's directive takes that format's
+   * keywords too.
+   *
+   * @param {?string} name The hole's directive, or `null` for none.
+   * @param {string} key The keyword.
+   * @returns {boolean} `true` iff it does.
+   */
+  static #takesKeyword(name, key) {
+    return (key === TemplateRenderer.#MIN_WIDTH)
+      || (key === TemplateRenderer.#MAX_WIDTH)
+      || (key === TemplateRenderer.#ARRAY)
+      || ((name !== null) && PrintFormat.FORMATS.includes(name)
+        && TemplateRenderer.#FORMAT_KEYWORDS.has(key));
   }
 
   static {

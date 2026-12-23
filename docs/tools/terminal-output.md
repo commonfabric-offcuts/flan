@@ -260,7 +260,9 @@ A non-empty record whose keys are all among `light` and `dark` is a per-mode
 record, and any other is a palette. A record mixing a mode key with other keys
 is an error, and so are overrides which name an unknown kind or style key, give
 a kind anything but a style record or `null`, or give a malformed color. Each is
-a usage error of the `--tty` option. The overrides are checked whether or not an
+a usage error of the `--tty` option, an unknown name or key being reported
+[before a wrong value](../flan/functions.md#unknown-keywords-and-keys), as it is
+in the option's own record. The overrides are checked whether or not an
 output ends up colored, and are not used when it does not.
 
 ```console

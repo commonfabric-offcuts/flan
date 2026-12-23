@@ -124,6 +124,28 @@ impl TtyOptions {
             ));
         };
 
+        let unknown: Vec<&Wtf8String> = rec
+            .iter()
+            .map(|(k, _)| k)
+            .filter(|k| {
+                !matches!(
+                    k.as_str(),
+                    Some("color" | "colorMode" | "width" | "paletteOverrides")
+                )
+            })
+            .collect();
+        if !unknown.is_empty() {
+            let noun = if unknown.len() == 1 {
+                "tty option"
+            } else {
+                "tty options"
+            };
+            return Err(format!(
+                "Unknown {noun}: {}.",
+                flan_util::list_of(&unknown, "and")
+            ));
+        }
+
         let mut opts = Self::default();
 
         for (key, member) in rec.iter() {
@@ -178,27 +200,7 @@ impl TtyOptions {
                     })?;
                     opts.palette_overrides = Some(over);
                 }
-                _ => {
-                    let unknown: Vec<&flan_util::Wtf8String> = rec
-                        .iter()
-                        .map(|(k, _)| k)
-                        .filter(|k| {
-                            !matches!(
-                                k.as_str(),
-                                Some("color" | "colorMode" | "width" | "paletteOverrides")
-                            )
-                        })
-                        .collect();
-                    let noun = if unknown.len() == 1 {
-                        "tty option"
-                    } else {
-                        "tty options"
-                    };
-                    return Err(format!(
-                        "Unknown {noun}: {}.",
-                        flan_util::list_of(&unknown, "and")
-                    ));
-                }
+                _ => unreachable!("unknown tty options already checked"),
             }
         }
 

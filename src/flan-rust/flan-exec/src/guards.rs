@@ -245,6 +245,27 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
     }
     let map = record_map(value);
 
+    let bad_keys: Vec<&Wtf8String> = map
+        .keys()
+        .filter(|k| !matches!(k.as_str(), Some("path" | "start" | "length")))
+        .collect();
+    if !bad_keys.is_empty() {
+        let list = list_of(&bad_keys, "and");
+        let why = if bad_keys.len() == 1 {
+            format!("It has an unknown key, {list}.")
+        } else {
+            format!("It has unknown keys, {list}.")
+        };
+        return Err(EvalError::Runtime(problem_err(
+            Problem::OptionNotWellFormed {
+                subject: Wtf8String::from("keyword"),
+                key: Wtf8String::from("span"),
+                expected: Wtf8String::from("a span record"),
+                why: Wtf8String::from(why),
+            },
+        )));
+    }
+
     let mut path: Option<String> = None;
     let mut start: Option<usize> = None;
     let mut length: Option<usize> = None;
@@ -306,27 +327,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                     length = Some(num);
                 }
             }
-            _ => {
-                let bad_keys: Vec<Wtf8String> = map
-                    .keys()
-                    .filter(|k| !matches!(k.as_str(), Some("path" | "start" | "length")))
-                    .cloned()
-                    .collect();
-                let list = list_of(&bad_keys, "and");
-                let why = if bad_keys.len() == 1 {
-                    format!("It has an unknown key, {list}.")
-                } else {
-                    format!("It has unknown keys, {list}.")
-                };
-                return Err(EvalError::Runtime(problem_err(
-                    Problem::OptionNotWellFormed {
-                        subject: Wtf8String::from("keyword"),
-                        key: Wtf8String::from("span"),
-                        expected: Wtf8String::from("a span record"),
-                        why: Wtf8String::from(why),
-                    },
-                )));
-            }
+            _ => unreachable!("unknown span keys already checked"),
         }
     }
 

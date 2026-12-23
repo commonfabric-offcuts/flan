@@ -278,6 +278,34 @@ pub(crate) fn validate_hole_parts(
     let mut format_options: BTreeMap<Wtf8String, RuntimeValue> = BTreeMap::new();
 
     let has_format = directive.as_ref().and_then(directive_format).is_some();
+    let unknown_keys: Vec<Wtf8String> = keywords
+        .keys()
+        .filter(|k| {
+            !matches!(k.as_str(), Some("minWidth" | "maxWidth" | "array"))
+                && !(has_format && k.as_str().is_some_and(is_format_keyword))
+        })
+        .cloned()
+        .collect();
+    if !unknown_keys.is_empty() {
+        if !is_known_directive(directive.as_ref()) {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::TemplateUnknownDirective {
+                    template_hole: BigInt::from(hole_number),
+                    directive: directive.expect("non-null unknown directive"),
+                })
+                .with_span(call_span.clone()),
+            ));
+        }
+        return Err(EvalError::Runtime(
+            problem_err(Problem::TemplateKeywordUnknown {
+                template_hole: BigInt::from(hole_number),
+                directive,
+                keys: unknown_keys,
+            })
+            .with_span(call_span.clone()),
+        ));
+    }
+
     for (key, kw_val) in &keywords {
         match key.as_str() {
             Some("minWidth") => {
@@ -292,33 +320,7 @@ pub(crate) fn validate_hole_parts(
             Some(ks) if is_format_keyword(ks) && has_format => {
                 format_options.insert(key.clone(), kw_val.clone());
             }
-            _ => {
-                if !is_known_directive(directive.as_ref()) {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::TemplateUnknownDirective {
-                            template_hole: BigInt::from(hole_number),
-                            directive: directive.expect("non-null unknown directive"),
-                        })
-                        .with_span(call_span.clone()),
-                    ));
-                }
-                let keys: Vec<Wtf8String> = keywords
-                    .keys()
-                    .filter(|k| {
-                        !matches!(k.as_str(), Some("minWidth" | "maxWidth" | "array"))
-                            && !(has_format && k.as_str().is_some_and(is_format_keyword))
-                    })
-                    .cloned()
-                    .collect();
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::TemplateKeywordUnknown {
-                        template_hole: BigInt::from(hole_number),
-                        directive,
-                        keys,
-                    })
-                    .with_span(call_span.clone()),
-                ));
-            }
+            _ => unreachable!("unknown template hole keywords already checked"),
         }
     }
 
@@ -417,6 +419,24 @@ fn parse_array_spec(
         }
     };
 
+    let unknown_keys: Vec<&Wtf8String> = entries
+        .keys()
+        .filter(|ak| {
+            !matches!(
+                ak.as_str(),
+                Some("sep" | "lastSep" | "pairSep" | "open" | "close" | "empty" | "map")
+            )
+        })
+        .collect();
+    if !unknown_keys.is_empty() {
+        let list = list_of(&unknown_keys, "and");
+        return Err(bad(if unknown_keys.len() == 1 {
+            format!("It has an unknown key, {list}.")
+        } else {
+            format!("It has unknown keys, {list}.")
+        }));
+    }
+
     let mut sep: Option<Wtf8String> = None;
     let mut last_sep: Option<Wtf8String> = None;
     let mut pair_sep: Option<Wtf8String> = None;
@@ -501,25 +521,7 @@ fn parse_array_spec(
                 }
                 map = Some(v.clone());
             }
-            _ => {
-                let keys: Vec<&Wtf8String> = entries
-                    .keys()
-                    .filter(|ak| {
-                        !matches!(
-                            ak.as_str(),
-                            Some(
-                                "sep" | "lastSep" | "pairSep" | "open" | "close" | "empty" | "map",
-                            )
-                        )
-                    })
-                    .collect();
-                let list = list_of(&keys, "and");
-                return Err(bad(if keys.len() == 1 {
-                    format!("It has an unknown key, {list}.")
-                } else {
-                    format!("It has unknown keys, {list}.")
-                }));
-            }
+            _ => unreachable!("unknown array spec keys already checked"),
         }
     }
 

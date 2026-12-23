@@ -1,6 +1,6 @@
 ---
-Quoting a string in the text of a problem, and of a message, for the modules
-in `core/` and `sys:`.
+Quoting a string in the text of a problem, and of a message, and finding the
+unknown keys of a record of options, for the modules in `core/` and `sys:`.
 ---
 
 import { locationOf } from core:errors
@@ -49,3 +49,37 @@ which are not graphic in a `\u{...}` escape.
 export fn shownContentOf(text :: String) :: String => (
   // A location shows its path so.
   locationOf({ path: contentOf(text) }) ?? "")
+
+---
+Lists what a message quotes, each between backticks, as a sentence lists things:
+`a` and `b` for two, and with commas for more.
+
+* args:
+  * contents: The texts to quote, an array of at least one string, each as
+    [`contentOf()`](#contentof) or [`shownContentOf()`](#showncontentof) gives
+    it.
+* returns: The list.
+---
+export fn listOf(contents :: Array) :: String {
+  const list = {
+    lastSep: ", and ",
+    map:     fn (-, content) => `$`${content}$``,
+    pairSep: " and ",
+    sep:     ", "
+  }
+
+  return `${contents, array: list}`
+}
+
+---
+Gets the keys of a record which are none of those it may have. What reads a
+record of options calls this before it checks any of the values, so that these
+keys, every one, are what it reports whatever is wrong with a value.
+
+* args:
+  * record: The record.
+  * allowed: The keys it may have, an array of symbols.
+* returns: The rest of its keys, an array of symbols, in key order.
+---
+export fn unknownKeysOf(record :: Record, allowed :: Array) :: Array => (
+  record.without(...allowed).keys())

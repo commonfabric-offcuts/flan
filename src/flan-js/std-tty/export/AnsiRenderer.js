@@ -66,7 +66,7 @@ export class AnsiRenderer {
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FlanArgError.unknownOption('options', unknown[0]);
+      throw FlanArgError.unknownOption('options', unknown);
     } else if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
         && !AnsiRenderer.isWidthInRange(width)) {
       throw FlanArgError.mustBeOneOf('options.width', [

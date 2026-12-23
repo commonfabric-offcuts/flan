@@ -261,11 +261,8 @@ $ flan
 
 Methods take keyword arguments too: a method call's arguments are written
 as a function call's are, and each method's description says which
-keywords it takes. A keyword a function or a method does not take is a
-runtime error, located at the call, which names every keyword of the call
-that the callee does not take, in the order of a record's keys (see
-[`KeywordUnknown`](./errors.md#keywordunknown)). It is the error reported even
-where the value of another keyword argument is wrong too.
+keywords it takes. A keyword which the callee does not take is [an
+error](#unknown-keywords-and-keys).
 
 A **`return`** ends a call of the innermost function around it at once: `return`
 alone with `void`, <code>return <i>expression</i></code> with the expression's
@@ -320,6 +317,36 @@ $ flan
 entry2:1:35-43: Cannot `break`: its block has finished.
 > while (true) { const stop = fn () { break @done }; stop() }
 entry4:1:37: Cannot use `break` here: no loop encloses it in this function.
+```
+
+## Unknown keywords and keys
+
+A keyword a function or a method does not take is a runtime error, located at
+the call, which names every keyword of the call that the callee does not take,
+in the order of a record's keys (see
+[`KeywordUnknown`](./errors.md#keywordunknown)). It is the error reported even
+where the value of another keyword argument is wrong too. A built-in function or
+method then checks the values of the ones it takes, in the same order, and
+reports the first which is wrong by itself before what is wrong only with two
+together. What it checks only as it uses a value, as a data format's `write`
+does the styles of a `palette`, it reports after all of that.
+
+The same holds for a **record of options**, which is any record whose keys must
+be among a few which the manual gives: a
+[palette](../formats/styled-output.md#palettes), say, or the record of a
+[`--tty` option](../tools/terminal-output.md#the---tty-option). The keys it may
+not have are what is reported, all of them, in order, before anything which is
+wrong with the value of a key which it may have. Where one such record holds
+another, as a palette holds styles, the inner one is a value of the outer one,
+and is checked by the same rule in its turn:
+
+```console
+$ flan
+> import { debug } from core:dataFormats
+> debug.write(stdout, 1, palette: { int: { zz: 1 }, nope: {}, also: 5 })
+entry2:1:1-70: Print option `palette` must be a palette record: Unknown span kinds: `also` and `nope`.
+> debug.write(stdout, 1, palette: { int: { bold: 1, zz: 1 } })
+entry3:1:1-60: Print option `palette` must be a palette record: `style` has unrecognized option `zz`.
 ```
 
 ## Argument guards

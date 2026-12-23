@@ -196,7 +196,7 @@ export class BuiltIns {
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FlanArgError.unknownOption('options', unknown[0]);
+      throw FlanArgError.unknownOption('options', unknown);
     } else if ((stdout !== null) && !BuiltIns.#isPrintSink(stdout)) {
       throw FlanArgError.mustBe('options.stdout', 'PrintSink|null');
     } else if ((stderr !== null) && !BuiltIns.#isPrintSink(stderr)) {

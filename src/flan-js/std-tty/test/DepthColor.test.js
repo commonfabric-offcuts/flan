@@ -127,5 +127,6 @@ describe('DepthColor', () => {
     bad('{ rgb: 1 }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ rgb: "00cd00" }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');
+    bad('{ zog: 1, ansi16: 1, "24": "red" }', 'Invalid color: unknown depths `24` and `zog`.');
   });
 });
