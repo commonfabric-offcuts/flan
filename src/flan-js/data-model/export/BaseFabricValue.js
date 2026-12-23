@@ -1,5 +1,5 @@
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
-import { StringUtil } from '@this/util';
+import { FlanText } from '@this/text-syntax';
 
 /**
  * @typedef {new (...args: any[]) => BaseFabricValue} ValueClass A concrete
@@ -983,7 +983,7 @@ export class BaseFabricValue {
       : [...keys].filter((key) => !takes(key));
 
     return Object.freeze(
-      notTaken.sort((a, b) => StringUtil.compareStrings(a, b)));
+      notTaken.sort((a, b) => FlanText.compare(a, b)));
   }
 
   /**

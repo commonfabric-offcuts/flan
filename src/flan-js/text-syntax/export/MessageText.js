@@ -1,6 +1,8 @@
 import { UnicodeProperties } from '@this/unicode';
 
+import { FlanText } from '#x/FlanText';
 import { StringEscapes } from '#x/StringEscapes';
+import { TextBuilder } from '#x/TextBuilder';
 
 /**
  * How a message shows the text it quotes, as the manual's errors page states
@@ -164,6 +166,17 @@ export class MessageText {
    * @returns {string} The text to show.
    */
   static #textOf(text, named) {
+    if (FlanText.hasMark(text)) {
+      const builder = new TextBuilder();
+
+      StringEscapes.escapeByPoint(text, ',',
+        (char) => (named ? StringEscapes.namedEscapeOf(char) : null),
+        (codePoint) => !MessageText.#isGraphic(codePoint),
+        (piece) => builder.add(piece));
+
+      return builder.text;
+    }
+
     let result = '';
     let at     = 0;
 

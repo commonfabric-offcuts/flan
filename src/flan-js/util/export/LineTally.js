@@ -1,10 +1,11 @@
 /**
- * A running count of lines and columns over text, as the manual's errors
- * page defines a location: a line break is a newline, a carriage return, or
- * the pair of them (counted once); a column counts code points, so a
- * surrogate pair is one column; every other character, tab included, is one
- * column. An instance is mutable, and is fed the text in order, in pieces of
- * any size: a pair split between pieces counts the same as a whole one.
+ * A running count of lines and columns over text, as the manual's errors page
+ * defines a location: a line break is a newline, a carriage return, or the pair
+ * of them (counted once); a column counts code points, so a surrogate pair is
+ * one column, and a mark (see `FlanText`) is none; every other character, tab
+ * included, is one column. An instance is mutable, and is fed the text in
+ * order, in pieces of any size: a pair split between pieces counts the same as
+ * a whole one.
  */
 export class LineTally {
   /** @type {number} The 1-based line just past the text so far. */
@@ -16,7 +17,11 @@ export class LineTally {
   /** @type {boolean} Whether the last character was a carriage return. */
   #afterCR = false;
 
-  /** @type {boolean} Whether the last character was a high surrogate. */
+  /**
+   * @type {boolean} Whether a low surrogate would not be a column more: whether
+   * the text so far ends with a high surrogate, which it would pair with, or
+   * with one and then `U+FFFF`s, of which one would then be a mark.
+   */
   #afterHighSurrogate = false;
 
   // @defaultConstructor
@@ -108,20 +113,23 @@ export class LineTally {
     const plain = regex.test(text) ? (regex.lastIndex - 1) : end;
 
     if (plain > lineStart) {
-      column   += plain - lineStart;
-      afterHigh = false;
+      column += plain - lineStart;
+      // A piece may begin with the `U+FFFF`s which follow a high surrogate.
+      afterHigh &&= /^\uffff+$/.test(text.slice(lineStart, plain));
     }
 
     for (let i = plain; i < end; i++) {
       const c = text.charCodeAt(i);
 
       // Anything but the low half of a surrogate pair, whose column was
-      // counted at the high half.
+      // counted at the high half, or of one with a mark, which was counted as a
+      // column itself.
       if (!(afterHigh && (c >= 0xdc00) && (c <= 0xdfff))) {
         column++;
       }
 
-      afterHigh = (c >= 0xd800) && (c <= 0xdbff);
+      afterHigh = ((c >= 0xd800) && (c <= 0xdbff))
+        || (afterHigh && (c === 0xffff));
     }
 
     this.#line               = line;

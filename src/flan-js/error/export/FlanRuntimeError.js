@@ -905,6 +905,30 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A string or a name with a split surrogate pair, which a hash algorithm has
+   * no encoding of.
+   *
+   * @param {string} name The algorithm name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static cannotHashSplitSurrogatePair(name) {
+    return FlanRuntimeError.ofProblem('SplitSurrogatePairNotHashable',
+      { algorithm: name });
+  }
+
+  /**
+   * A string or a name with a split surrogate pair, which the format being
+   * written would read back as the pair.
+   *
+   * @param {string} formatName The format's name, such as `json`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static cannotWriteSplitSurrogatePair(formatName) {
+    return FlanRuntimeError.ofProblem('SplitSurrogatePairNotWritable',
+      { formatName });
+  }
+
+  /**
    * A value of a class JSON has no form for, for which the JSON writer
    * therefore throws this error rather than converting the value. Death
    * before confusion!

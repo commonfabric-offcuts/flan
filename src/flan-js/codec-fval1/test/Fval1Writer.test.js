@@ -210,6 +210,21 @@ describe('`Fval1Writer`, cutting a value short', () => {
       .toBe('"\u{1f600}\u{1f601}"');
   });
 
+  test('cuts a string with split surrogate pairs by code points too', () => {
+    const text = '"a\\u{d83d, de00}b\\u{d83d, ffff, de00}"';
+
+    expect([1, 2, 3, 4, 5, 6, 7].map(
+      (maxLength) => write(text, { maxLength })[0])).toStrictEqual([
+      '"a"(...size 7)',
+      '"a\\u{d83d}"(...size 7)',
+      '"a\\u{d83d,de00}"(...size 7)',
+      '"a\\u{d83d,de00}b"(...size 7)',
+      '"a\\u{d83d,de00}b\\u{d83d}"(...size 7)',
+      '"a\\u{d83d,de00}b\\u{d83d}\uffff"(...size 7)',
+      '"a\\u{d83d,de00}b\\u{d83d}\uffff\\u{de00}"'
+    ]);
+  });
+
   test('writes a string which is cut on several lines if what is left has them', () => {
     expect(write('["ab\\ncd\\n"]', { maxLength: 4 })[1])
       .toBe('[\n  """\n    ab\n    c\n    -"""(... size 6)\n]');

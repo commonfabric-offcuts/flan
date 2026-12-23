@@ -21,6 +21,7 @@ import { QuantGenerator } from './QuantGenerator.js';
 import { RecordGenerator } from './RecordGenerator.js';
 import { ScalarGenerator } from './ScalarGenerator.js';
 import { StringGenerator } from './StringGenerator.js';
+import { TextGenerator } from './TextGenerator.js';
 
 /** @typedef {import('./BaseGenerator.js').BaseGenerator} BaseGenerator */
 
@@ -57,6 +58,7 @@ export class Generators {
     new FunctionGenerator(),
     new ControlGenerator(),
     new CollectionGenerator(),
+    new TextGenerator(),
     new ClassGenerator(),
     new DocCommentGenerator(),
     new GuardGenerator(),

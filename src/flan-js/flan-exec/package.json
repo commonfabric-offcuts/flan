@@ -20,7 +20,6 @@
     "@this/flan-parse": "*",
     "@this/std-builtins": "*",
     "@this/std-core": "*",
-    "@this/text-syntax": "*",
-    "@this/util": "*"
+    "@this/text-syntax": "*"
   }
 }

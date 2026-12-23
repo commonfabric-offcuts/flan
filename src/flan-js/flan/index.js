@@ -37,4 +37,5 @@ export {
   PrintFormat, PrintStyle, PrintTextStyle, TextPrintSink, ValueFormatter,
   ValuePrinter
 } from '@this/std-print';
+export { FlanText } from '@this/text-syntax';
 export { FormatLimits, Utf8 } from '@this/util';
