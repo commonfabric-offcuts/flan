@@ -175,6 +175,7 @@ manual. They are in [`development`](./development/README.md).
   * [An embedding API](./future-directions/embedding-api.md)
 * `sys:`
   * [`sys:fviErrors`](../src/flan-system/fviErrors.flan)
+  * [`sys:fviFormats`](../src/flan-system/fviFormats.flan)
   * [`sys:fviOptions`](../src/flan-system/fviOptions.flan)
   * [`sys:moduleErrors`](../src/flan-system/moduleErrors.flan)
   * [`sys:ttyOptions`](../src/flan-system/ttyOptions.flan)

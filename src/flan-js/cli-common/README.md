@@ -15,7 +15,6 @@ its I/O as arguments, so the tools run in the browser tests too.
 * The settings a program's `stdout` and `stderr` are printed with where it
   gives none itself (`StreamStyles`): the same resolution, for each stream
   by its own facts, filled in to what the program prints.
-* The write formats (`WriteFormat`, over `FormatSpec`).
 * Usage errors, located errors, and the files options name (`CliTool`, one
   per tool, by its name); reading text from an input (`TextInput`); the
   locations of a program's spans and a runtime error's located message

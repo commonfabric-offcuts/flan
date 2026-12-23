@@ -77,7 +77,6 @@ function runOver(args, bytes) {
   let output = 0;
 
   const status = Fvi.run(args, {
-    version:         'bench',
     argv:            ['fvi', ...args],
     isTTY:           false,
     columns:         null,
@@ -87,6 +86,9 @@ function runOver(args, bytes) {
         throw new Error(`Unexpected output to ${fd}: ${text}`);
       }
       output += encodeAll(text);
+    },
+    openOutput: () => {
+      throw new Error('Unexpected output to a file.');
     },
     openSource: () => ({
       read: (buffer) => {

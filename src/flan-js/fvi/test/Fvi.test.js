@@ -1,8 +1,8 @@
 /* global TextEncoder */
 
-import { Exit, TtyOptions, WriteFormat } from '@this/cli-common';
+import { Exit, TtyOptions } from '@this/cli-common';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { FabricBoolean, FabricRecord } from '@this/data-model';
+import { FabricBoolean, FabricRecord, FabricSymbol } from '@this/data-model';
 import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
 import { StringUtil, Utf8 } from '@this/util';
@@ -91,7 +91,6 @@ function run(args, files = {}, env = {},
     terminal = { isTTY: false, columns: null }) {
   const out = { 1: [], 2: [] };
   const status = Fvi.run(args, {
-    version:         'test',
     argv:            ['fvi', ...args],
     isTTY:           terminal.isTTY,
     columns:         terminal.columns ?? null,
@@ -429,7 +428,6 @@ describe('writing output', () => {
     const events   = [];
     let   at       = 0;
     const status   = Fvi.run(fullArgs, {
-      version:         'test',
       argv:            ['fvi', ...fullArgs],
       isTTY:           false,
       columns:         null,
@@ -527,7 +525,7 @@ describe('--read-format=string', () => {
     const out   = { 1: [], 2: [] };
     let   at    = 0;
     const status = Fvi.run([...args, '--read-from=in.txt'], {
-      version: 'test', argv: ['fvi', ...args], isTTY: false, columns: null,
+      argv: ['fvi', ...args], isTTY: false, columns: null,
       env: {},
       write:           (fd, chunk) => out[fd].push(chunk),
       openOutput:      openNoOutput,
@@ -731,7 +729,6 @@ describe('--tty', () => {
       let   asked  = 0;
       const out    = [];
       const status = Fvi.run([...ARGS, '--tty=none', '1'], {
-        version:         'test',
         argv:            ['fvi'],
         isTTY:           true,
         columns:         80,
@@ -1227,12 +1224,19 @@ describe('results and a data format\'s `write()`', () => {
    * @returns {import('@this/data-model').FabricRecord} The record.
    */
   function resolved(writeFormat, tty, mode, terminal) {
-    const facts       = { ...terminal, env: {}, queryBackground: () => null };
-    const incremental = tty.incrementalWritesFor(mode, facts);
+    const facts = { ...terminal, env: {}, queryBackground: () => null };
+    const [format, variantText = ''] = writeFormat.split(':');
+    const variants = variantText.split(',');
+    const layout   = variants.includes('compact') ? 'compact' : 'indented';
 
     return new FabricRecord([
-      ...tty.printOptions(WriteFormat.parse(writeFormat), facts).entries(),
-      ['incrementalWrites', FabricBoolean.from(incremental)]
+      ...tty.printOptions(facts).entries(),
+      ['format', new FabricSymbol(format)],
+      ...((format === 'fvj1') ? [] : [['layout', new FabricSymbol(layout)]]),
+      ...(variants.includes('prefixed')
+        ? [['prefixed', FabricBoolean.TRUE]]
+        : []),
+      ['incrementalWrites', FabricBoolean.from(mode === 'on')]
     ]);
   }
 
@@ -1287,7 +1291,7 @@ describe('results and a data format\'s `write()`', () => {
       const options = TtyOptions.fromValue(
         Fval1Parser.parseOne('{ color: @ansi16, width: 50 }'));
       const record  =
-        resolved(format, options, 'auto', { isTTY: false, columns: null });
+        resolved(format, options, 'off', { isTTY: false, columns: null });
       const common  = ['--read-format=json', '--read-from=in.json'];
       const results = run([...common, `--write-format=${format}`,
         '--tty={ color: @ansi16, width: 50 }'], files);
@@ -1684,13 +1688,13 @@ describe('text longer than a string can be', () => {
     });
   });
 
-  test('exits with status 2 for a program, as a usage error', () => {
+  test('exits with status 2 for a program', () => {
     withMaxLength(() => {
       expect(run(['--no-read', '--load-from=p.flan'],
         { 'p.flan': '1 ; '.repeat(LIMIT / 4) + '1' }))
         .toStrictEqual({
           status: 2, stdout: '',
-          stderr: `fvi: --load-from: p.flan: ${TEXT_TOO_LONG}\nTry \`fvi --help\`.\n`
+          stderr: `fvi: --load-from: p.flan: ${TEXT_TOO_LONG}\n`
         });
     });
   });
@@ -1786,7 +1790,6 @@ describe('--incremental-writes', () => {
   function runLogged(args, files = {}, isTTY = false) {
     const events = [];
     const status = Fvi.run(args, {
-      version:         'test',
       argv:            ['fvi', ...args],
       isTTY,
       columns:         isTTY ? 80 : null,
@@ -2002,7 +2005,6 @@ describe('--write-to and --append-to', () => {
     const events   = [];
     const contents = { ...outputs };
     const status   = Fvi.run(args, {
-      version:         'test',
       argv:            ['fvi', ...args],
       isTTY,
       columns:         isTTY ? 80 : null,
@@ -2105,8 +2107,11 @@ describe('--write-to and --append-to', () => {
   });
 
   test('writes `--help` and `--version` to stdout, opening no file', () => {
-    expect(runWith(['--write-to=out', '--version'], { outputs: { out: '' } }).events)
-      .toStrictEqual(['1: fvi test\n']);
+    const { events } =
+      runWith(['--write-to=out', '--version'], { outputs: { out: '' } });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatch(/^1: fvi [0-9]+\.[0-9]+\.[0-9]+\n$/);
   });
 
   test('opens no file for a syntax error or an unbound variable in the program', () => {
@@ -2464,7 +2469,6 @@ describe('writes which fail', () => {
       logged(String(fd), data, failing[fd] ?? null);
 
     const status = Fvi.run(args, {
-      version:         'test',
       argv:            ['fvi', ...args],
       isTTY:           false,
       columns:         null,
