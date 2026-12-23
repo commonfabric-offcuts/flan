@@ -936,6 +936,13 @@ fn error_message_starts_on_fresh_line_at_terminal() {
             "a",
             1,
         ),
+        (
+            "after stderr.close(), no newline",
+            plain,
+            "stdout.printStr(\"a\"); stderr.close(); [1][@x]",
+            "a",
+            1,
+        ),
     ];
 
     for &(label, tty, program, expected, expected_code) in cases {

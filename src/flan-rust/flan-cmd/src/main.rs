@@ -677,6 +677,9 @@ impl<'a> SessionDriver<'a> {
                     self.exit_code = Some(code);
                     return;
                 }
+                if self.end_if_stream_closed() {
+                    return;
+                }
             }
         }
 
@@ -689,6 +692,32 @@ impl<'a> SessionDriver<'a> {
             self.write_text("\n");
             self.partial.reset();
         }
+    }
+
+    fn end_if_stream_closed(&mut self) -> bool {
+        let stdin_closed = self.session.stdin_handle().is_some_and(|s| s.is_closed());
+        let stdout_closed = self.session.stdout_handle().is_some_and(|s| s.is_closed());
+        let stderr_closed = self.session.stderr_handle().is_some_and(|s| s.is_closed());
+        if !stdin_closed && !stdout_closed && !stderr_closed {
+            return false;
+        }
+        if !stderr_closed {
+            let clause = match (stdin_closed, stdout_closed) {
+                (true, true) => "`stdin` and `stdout` are",
+                (true, false) => "`stdin` is",
+                (false, true) => "`stdout` is",
+                (false, false) => unreachable!("at least one standard stream is closed"),
+            };
+            let msg = format!(
+                "Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open. {clause} now closed."
+            );
+            if write_session_error(self.streams, self.partial, &msg).is_err() {
+                self.exit_code = Some(READER_GONE_STATUS);
+                return true;
+            }
+        }
+        self.exit_code = Some(1);
+        true
     }
 
     fn suspend_session(&mut self) {
@@ -1132,6 +1161,13 @@ fn eval_session_entry(
     let eval_res = session.eval(text, Some(&path), ParseMode::Repl);
     match eval_res {
         Ok(Some(val)) => {
+            if let Some(stdout_handle) = session.stdout_handle()
+                && let Err(e) = stdout_handle.check_open()
+            {
+                drop(scope);
+                let msg = session.format_error(&e, Some(text), Some(&path));
+                return write_session_error(streams, partial, &msg);
+            }
             let (palette, width) = styles.stdout_style();
             let outcome =
                 stream_session_result(session, &val, palette, width, streams, catch_interrupts);
@@ -1206,7 +1242,6 @@ fn stdio_session(
     stderr_facts: StreamFacts,
     streams: &StandardStreams,
     styles: Arc<dyn StyleProvider>,
-    close_stderr_with_program: bool,
     args: Vec<String>,
     argv: Vec<String>,
     env: BTreeMap<String, String>,
@@ -1229,7 +1264,7 @@ fn stdio_session(
         stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
         stdout_is_tty: stdout_facts.is_terminal,
         stdout_cols: stdout_facts.columns,
-        stderr_writer: streams.stderr_grant_styled(styles, close_stderr_with_program),
+        stderr_writer: streams.stderr_grant_styled(styles),
         stderr_is_tty: stderr_facts.is_terminal,
         stderr_cols: stderr_facts.columns,
         terminal: Some(Arc::new(ProcessTerminalFacility)),
@@ -1335,7 +1370,6 @@ fn main() -> ExitCode {
                 stderr_facts,
                 &streams,
                 Arc::clone(&styles),
-                true,
                 args,
                 raw_argv,
                 env_map,
@@ -1373,7 +1407,6 @@ fn main() -> ExitCode {
                         stderr_facts,
                         &streams,
                         Arc::clone(&styles),
-                        true,
                         args,
                         raw_argv,
                         env_map,
@@ -1420,7 +1453,6 @@ fn main() -> ExitCode {
                 stderr_facts,
                 &streams,
                 Arc::clone(&styles),
-                false,
                 Vec::new(),
                 raw_argv,
                 env_map,
@@ -1521,7 +1553,7 @@ mod tests {
             stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
             stdout_is_tty: false,
             stdout_cols: None,
-            stderr_writer: streams.stderr_grant_styled(styles, hold_stdout),
+            stderr_writer: streams.stderr_grant_styled(styles),
             stderr_is_tty: false,
             stderr_cols: None,
             terminal: None,
@@ -2126,7 +2158,7 @@ mod tests {
     }
 
     #[test]
-    fn closed_standard_streams_affect_batch_only() {
+    fn closed_standard_streams_in_batch_and_session() {
         let styles = plain_styles();
 
         // Batch: closing `stdout` makes `--eval` value printing fail with
@@ -2186,43 +2218,107 @@ mod tests {
         assert!(state3.lock().unwrap().stdout.is_empty());
         assert!(state3.lock().unwrap().stderr.is_empty());
 
-        // Interactive session: closing `stdout` or `stderr` does not stop the
-        // session from printing subsequent entry results or errors.
-        let partial = PartialLineFlag::default();
-        let (streams4, state4, mut session4) = test_streams(false, Some(partial.clone()));
-        assert!(
-            super::eval_session_entry(
-                &mut session4,
+        // Interactive session: closing `stdin`, `stdout`, or `stderr` ends the
+        // session before the next prompt with status 1 (unless the entry itself
+        // exited via `intrinsics.exit.break`).
+        let run_entries = |input: &str| -> (u8, String, String) {
+            let partial = PartialLineFlag::default();
+            let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
+            let mut cursor = Cursor::new(input.as_bytes().to_vec());
+            let code = run_session(
+                &mut cursor,
+                &streams,
+                &mut session,
                 styles.as_ref(),
-                "stdout.close(); stderr.close(); => 5",
-                1,
-                &streams4,
                 &partial,
-                false,
-            )
-            .is_ok()
-        );
-        assert!(!streams4.is_stderr_closed());
-        assert!(
-            super::eval_session_entry(
-                &mut session4,
-                styles.as_ref(),
-                "[1][@x]",
-                2,
-                &streams4,
-                &partial,
-                false,
-            )
-            .is_ok()
-        );
+                SessionMode {
+                    interactive_prompts: false,
+                    both_tty: false,
+                    is_dumb: false,
+                    can_edit: false,
+                    use_termios: false,
+                    timed_stdin: false,
+                    catch_interrupts: false,
+                },
+                || false,
+                Vec::new,
+            );
+            let out = String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap();
+            let err = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
+            (code, out, err)
+        };
+
+        let prefix = "Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open.";
+
+        let (code, out, err) = run_entries("stdin.close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(err, format!("{prefix} `stdin` is now closed.\n"));
+
+        let (code, out, err) = run_entries("stdout.close(); 7\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
         assert_eq!(
-            String::from_utf8(state4.lock().unwrap().stdout.clone()).unwrap(),
-            "5\n"
+            err,
+            format!("Cannot write to `stdout`: it is closed.\n{prefix} `stdout` is now closed.\n")
         );
-        assert!(
-            String::from_utf8(state4.lock().unwrap().stderr.clone())
-                .unwrap()
-                .contains("entry2:")
+
+        let (code, out, err) = run_entries("stdout.close(); stdin.close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(
+            err,
+            format!("{prefix} `stdin` and `stdout` are now closed.\n")
         );
+
+        let (code, out, err) = run_entries("stderr.close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(err.is_empty());
+
+        let (code, out, err) = run_entries("stderr.close(); 7\n99\n");
+        assert_eq!(code, 1);
+        assert_eq!(out, "7\n");
+        assert!(err.is_empty());
+
+        let (code, out, err) = run_entries("stderr.close(); [1][@x]\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(err.is_empty());
+
+        let (code, out, err) = run_entries("stdout.printStr(\"a\"); stdout.close(); [1][@x]\n99\n");
+        assert_eq!(code, 1);
+        assert_eq!(out, "a");
+        assert_eq!(
+            err,
+            format!(
+                "\nentry1:1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{prefix} `stdout` is now closed.\n"
+            )
+        );
+
+        // Rebinding `stdout` does not hide closing the granted stream.
+        let (code, out, err) = run_entries("const io = [stdout]; stdout = 5; io[0].close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(err, format!("{prefix} `stdout` is now closed.\n"));
+
+        // Engine failure restores checkpoint, then still ends the session.
+        let (code, out, err) = run_entries("stdin.close(); (fn f(n) => f(n + 1))(0)\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(err.contains("Note: Checkpoint restored from before this entry.\n"));
+        assert!(err.ends_with(&format!("{prefix} `stdin` is now closed.\n")));
+
+        // Explicit `intrinsics.exit.break(n)` takes precedence over closed streams.
+        let (code, out, err) = run_entries("stdout.close(); intrinsics.exit.break(3)\n99\n");
+        assert_eq!(code, 3);
+        assert!(out.is_empty());
+        assert!(err.is_empty());
+
+        // Reading `stdin` to EOF is not a close; the session continues.
+        let (code, out, err) = run_entries("stdin.readByte() ?? @eof\n42\n");
+        assert_eq!(code, 0);
+        assert_eq!(out, "@eof\n42\n");
+        assert!(err.is_empty());
     }
 }

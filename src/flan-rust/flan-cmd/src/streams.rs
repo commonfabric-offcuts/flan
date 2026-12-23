@@ -507,23 +507,16 @@ impl StandardStreams {
             streams: self.clone(),
             fd: 1,
             styles: None,
-            close_with_program: false,
         })
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stderr` (`fd = 2`).
     #[cfg(test)]
     pub fn stderr_grant(&self) -> Box<dyn StreamWriter> {
-        let close_with_program = self
-            .inner
-            .lock()
-            .expect("streams mutex not poisoned")
-            .hold_stdout;
         Box::new(GrantStreamWriter {
             streams: self.clone(),
             fd: 2,
             styles: None,
-            close_with_program,
         })
     }
 
@@ -534,24 +527,17 @@ impl StandardStreams {
             streams: self.clone(),
             fd: 1,
             styles: Some(styles),
-            close_with_program: false,
         })
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stderr` (`fd = 2`) backed by
-    /// the run's shared [`StyleProvider`]. When `close_with_program` is `true`
-    /// (batch runs, not interactive sessions), closing the program's `stderr`
-    /// closes `stderr` for the tool too.
-    pub fn stderr_grant_styled(
-        &self,
-        styles: Arc<dyn StyleProvider>,
-        close_with_program: bool,
-    ) -> Box<dyn StreamWriter> {
+    /// the run's shared [`StyleProvider`]. Closing the program's `stderr` closes
+    /// `stderr` for the tool too.
+    pub fn stderr_grant_styled(&self, styles: Arc<dyn StyleProvider>) -> Box<dyn StreamWriter> {
         Box::new(GrantStreamWriter {
             streams: self.clone(),
             fd: 2,
             styles: Some(styles),
-            close_with_program,
         })
     }
 
@@ -621,7 +607,8 @@ impl StandardStreams {
 
     /// If the last non-empty program write to a terminal stream outside a
     /// session did not end with `\n`, writes `\n` to that same stream (unless
-    /// `--tty=none` is in effect).
+    /// `--tty=none` is in effect or `stderr` is closed, since no message will
+    /// follow).
     pub fn end_partial_line(&self) -> Result<(), u8> {
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
         let Some(fd) = guard
@@ -631,6 +618,9 @@ impl StandardStreams {
         else {
             return Ok(());
         };
+        if guard.stderr_closed {
+            return Ok(());
+        }
         match guard.write_text_inner(fd, b"\n", false) {
             Ok(()) | Err(StreamWriteError::Interrupted) => Ok(()),
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
@@ -693,7 +683,6 @@ struct GrantStreamWriter {
     streams: StandardStreams,
     fd: i32,
     styles: Option<Arc<dyn StyleProvider>>,
-    close_with_program: bool,
 }
 
 impl StreamWriter for GrantStreamWriter {
@@ -726,7 +715,7 @@ impl StreamWriter for GrantStreamWriter {
     }
 
     fn close(&mut self) {
-        if self.fd == 2 && self.close_with_program {
+        if self.fd == 2 {
             self.streams.close_stderr();
         }
     }
@@ -1208,6 +1197,19 @@ mod tests {
         assert_eq!(streams3.write_stderr_line("err"), Ok(()));
         assert_eq!(state3.lock().unwrap().stdout, b"abc");
         assert_eq!(state3.lock().unwrap().stderr, b"err\n");
+
+        // Once `stderr` is closed, `end_partial_line()` writes nothing on
+        // either stream because no error message follows.
+        let state4 = Arc::new(Mutex::new(MockIoState::default()));
+        let streams4 = StandardStreams::with_io(Box::new(MockIo(state4.clone())), true, None)
+            .with_batch_partial(true, true, true);
+        streams4.stdout_grant().write_text(b"a").unwrap();
+        streams4.stderr_grant().close();
+        assert_eq!(streams4.end_partial_line(), Ok(()));
+        assert_eq!(streams4.write_stderr_line("err"), Ok(()));
+        assert_eq!(streams4.finish_run(RunStatus::Exit(1)), 1);
+        assert_eq!(state4.lock().unwrap().stdout, b"a");
+        assert!(state4.lock().unwrap().stderr.is_empty());
     }
 
     #[test]
