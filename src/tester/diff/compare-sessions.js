@@ -110,8 +110,9 @@ async function main() {
 
   try {
     const harness  = await ShellHarness.make(runDir, ['false']);
-    const commands = flans.map((flan) => ShellHarness.commandOfPath(resolve(flan))
-      .map(ShellHarness.shellQuote).join(' '));
+    const commands = flans
+      .map((flan) => ShellHarness.commandOfPath(resolve(flan)))
+      .map((words) => words.map(ShellHarness.shellQuote).join(' '));
     const compare  = async (i) => {
       const steps   = generateSteps(new GeneratorRandom(seed, `session-${i}`))
         .map(ShellHarness.shellQuote).join(' ');
@@ -126,7 +127,8 @@ async function main() {
 
       return (one === two) ? null : { steps, one, two };
     };
-    const tasks     = Array.from({ length: count }, (value_unused, i) => () => compare(i));
+    const tasks     = Array.from(
+      { length: count }, (value_unused, i) => () => compare(i));
     const differing = (await ShellHarness.runAll(tasks, jobs))
       .filter((d) => d !== null);
 
