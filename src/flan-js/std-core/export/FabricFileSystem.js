@@ -5,6 +5,7 @@ import {
   FlanArgError, FlanError, FlanRuntimeError
 } from '@this/error';
 import { TextPrintSink } from '@this/std-print';
+import { StringUtil } from '@this/util';
 
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
@@ -140,7 +141,8 @@ export class FabricFileSystem extends FabricObject {
    * @param {BaseFabricValue} path The path, a `string` value.
    * @returns {FabricInputStream} The stream.
    * @throws {FlanRuntimeError} Thrown if the path is not a string, or if
-   *   the file cannot be opened (``Cannot open file: <code>.``).
+   *   the file cannot be opened (``Cannot open file: <code>.``), as one whose
+   *   path has an unpaired surrogate never can be.
    */
   _model_openRead(path) {
     const name   = FabricFileSystem.#pathOf('openRead', path);
@@ -221,6 +223,13 @@ export class FabricFileSystem extends FabricObject {
   /** @type {FabricClass} The class, as a value. */
   static CLASS = FabricClass.define('FileSystem');
 
+  /**
+   * @type {string} The error code for a path which cannot be encoded: that of
+   * POSIX for an illegal sequence of bytes, which a host that checks the
+   * encoding of names gives.
+   */
+  static #ILLEGAL_PATH = 'EILSEQ';
+
   /** @type {string} The key of the option `append`. */
   static #KEY_APPEND = 'append';
 
@@ -280,7 +289,8 @@ export class FabricFileSystem extends FabricObject {
    * @param {string} methodName The method's name, for an error.
    * @param {BaseFabricValue} path The path, a `string` value.
    * @returns {string} The path.
-   * @throws {FlanRuntimeError} Thrown if it is not a string.
+   * @throws {FlanRuntimeError} Thrown if it is not a string, or if it has an
+   *   unpaired surrogate (``Cannot open file: EILSEQ.``).
    */
   static #pathOf(methodName, path) {
     BaseFabricValue.mustBeValue(path);
@@ -291,7 +301,15 @@ export class FabricFileSystem extends FabricObject {
         methodName, 1, 'String', path.className);
     }
 
-    return path.value;
+    const result = path.value;
+
+    if (!StringUtil.isWellFormed(result)) {
+      // No file has such a name, and a host asked for one may open another
+      // file: Node puts U+FFFD in place of each unpaired surrogate.
+      throw FlanRuntimeError.cannotOpenFile(FabricFileSystem.#ILLEGAL_PATH);
+    }
+
+    return result;
   }
 
   /**

@@ -132,6 +132,41 @@ program:1:1-25: Cannot open file: EISDIR.
 exit 1
 
 #
+# A path with an unpaired surrogate names no file, whatever is there: not one
+# with U+FFFD in its place, which is not emptied.
+#
+
+$ fvi --no-read 'fileSystem.openRead("\u{d83d}x")'
+--
+stderr:
+program:1:1-32: Cannot open file: EILSEQ.
+--
+exit 1
+
+$ fvi --no-read 'fileSystem.openWrite("\u{d83d}x")'
+--
+stderr:
+program:1:1-33: Cannot open file: EILSEQ.
+--
+exit 1
+
+$ fvi --no-read 'fileSystem.openWrite("a\u{de00}", append: true)'
+--
+stderr:
+program:1:1-47: Cannot open file: EILSEQ.
+--
+exit 1
+
+$ fvi --no-read 'fileSystem.openWrite("\u{fffd}x").printStr("another file\n")' \
+  && fvi --no-read 'fileSystem.openWrite("\u{d83d}x")'; \
+  cat $'\xef\xbf\xbdx'
+another file
+--
+stderr:
+program:1:1-33: Cannot open file: EILSEQ.
+--
+
+#
 # The path is a string, and `openWrite()`'s options a record with `append`,
 # a `boolean`.
 #
