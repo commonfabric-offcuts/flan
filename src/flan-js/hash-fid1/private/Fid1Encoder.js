@@ -2,6 +2,7 @@ import { FabricMessage, FabricRecord } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 import { StandardQuantUnit } from '@this/standard-pickles';
+import { FlanText } from '@this/text-syntax';
 import { TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
@@ -25,10 +26,12 @@ import { ByteSink } from '#p/ByteSink';
  * of one walk.
  *
  * The `fid1` stream encodes data, and so an identity-bearing object (an
- * `iota` or an `object`), anywhere in the value, is a runtime error. An
- * encoder made to feed identity encodes those two as well, under two tag
- * bytes of this project's own, for the stream of the `flan` algorithm (see
- * `Fid1Stream`).
+ * `iota` or an `object`), anywhere in the value, is a runtime error. So is a
+ * string or a name with a split surrogate pair, since the format's strings are
+ * UTF-16, in which the two halves are the pair. An encoder for the stream of
+ * the `flan` algorithm (see `Fid1Stream`) encodes all of these as well: the
+ * objects under two tag bytes of this project's own, and a split pair as the
+ * three bytes of each half.
  */
 export class Fid1Encoder {
   /** @type {ByteSink} The sink the walk feeds. */
@@ -49,8 +52,9 @@ export class Fid1Encoder {
   #propertyIterators;
 
   /**
-   * @type {boolean} Whether the walk feeds an identity-bearing object (else
-   * it throws a runtime error for one).
+   * @type {boolean} Whether the walk feeds what the `flan` stream has beyond
+   * the `fid1` stream: an identity-bearing object and a split surrogate pair
+   * (else it throws a runtime error for one).
    */
   #identity;
 
@@ -376,17 +380,63 @@ export class Fid1Encoder {
   }
 
   /**
+   * Does {@link #feedString} for a string whose form has a mark in it.
+   *
+   * @param {string} text The string.
+   */
+  #feedMarkedString(text) {
+    const sink = this.#sink;
+
+    if (!this.#identity && FlanText.hasSplitPair(text)) {
+      throw FlanRuntimeError.cannotHashSplitSurrogatePair('fid1');
+    }
+
+    // A mark stands for nothing, so the encoding is that of what is between
+    // them.
+    const segments = FlanText.segmentsOf(text);
+    let   length   = 0;
+
+    for (const segment of segments) {
+      length += Utf8.encode(segment).length;
+    }
+
+    if (length <= Fid1Encoder.#DIRECT_STRING_MAX) {
+      sink.appendByte(Fid1Encoder.#TAG_STRING);
+      sink.appendLeb128(length);
+
+      for (const segment of segments) {
+        sink.appendBytes(Utf8.encode(segment));
+      }
+    } else {
+      const hasher = Sha256.create();
+
+      for (const segment of segments) {
+        Fid1Encoder.#updateWithText(hasher, segment);
+      }
+
+      sink.appendByte(Fid1Encoder.#TAG_STRING_HASH);
+      sink.appendBytes(hasher.digest());
+    }
+  }
+
+  /**
    * Feeds a string, as a complete tagged `string` encoding: the direct form
    * (tag, byte length, UTF-8 bytes) when the UTF-8 encoding is at most 64
    * bytes, and the hashed form (tag, SHA-256 of the UTF-8 bytes) otherwise.
    *
-   * @param {string} text The string.
+   * @param {string} text The string, in the form `FlanText` defines.
+   * @throws {FlanRuntimeError} Thrown if the string has a split surrogate pair
+   *   and this is a `fid1` stream.
    */
   #feedString(text) {
     const sink = this.#sink;
 
-    if (!sink.appendShortText(
+    if (sink.appendShortText(
       Fid1Encoder.#TAG_STRING, text, Fid1Encoder.#DIRECT_STRING_MAX)) {
+      return;
+    } else if (FlanText.hasMark(text)) {
+      this.#feedMarkedString(text);
+    } else {
       sink.appendByte(Fid1Encoder.#TAG_STRING_HASH);
       sink.appendBytes(Fid1Encoder.#digestOfText(text));
     }
@@ -459,6 +509,21 @@ export class Fid1Encoder {
 
     const hasher = Sha256.create();
 
+    Fid1Encoder.#updateWithText(hasher, text);
+
+    return hasher.digest();
+  }
+
+  /**
+   * Feeds a string's UTF-8 (WTF-8) bytes to a hasher, a chunk at a time (see
+   * {@link #digestOfText}).
+   *
+   * @param {*} hasher The hasher, as `Sha256.create()` makes it.
+   * @param {string} text The string.
+   */
+  static #updateWithText(hasher, text) {
+    const { length } = text;
+
     for (let at = 0; at < length;) {
       let end = Math.min(at + Fid1Encoder.#TEXT_CHUNK, length);
       const last = text.charCodeAt(end - 1);
@@ -471,8 +536,6 @@ export class Fid1Encoder {
       hasher.update(Utf8.encode(text.slice(at, end)));
       at = end;
     }
-
-    return hasher.digest();
   }
 
   static {

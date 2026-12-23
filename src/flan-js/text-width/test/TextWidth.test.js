@@ -1,4 +1,5 @@
 import { FlanArgError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 import { TextCell, TextWidth } from '@this/text-width';
 
 import { ClusterWalker } from '#p/ClusterWalker';
@@ -50,6 +51,26 @@ describe('TextWidth', () => {
     expect(TextWidth.of('a字é\u{1F1FA}\u{1F1F8}')).toBe(6);
     expect(TextWidth.of('')).toBe(0);
     expect(TextWidth.cells('')).toStrictEqual([]);
+  });
+
+  test.each`
+    name                         | before           | after         | width
+    ${'alone'}                   | ${''}            | ${''}         | ${0}
+    ${'between letters'}         | ${'a'}           | ${'b'}        | ${2}
+    ${'after a lead surrogate'}  | ${'a\ud83d'}     | ${'b'}        | ${2}
+    ${'before a trail one'}      | ${'a'}           | ${'\ude00b'}  | ${2}
+    ${'before a mark'}           | ${'a'}           | ${'\u0301b'}  | ${2}
+    ${'in a control string'}     | ${'a\x1b]0;x'}   | ${'y\x07b'}   | ${2}
+    ${'beside a surrogate pair'} | ${'\u{1f600}'}   | ${'\u{1f600}'} | ${4}
+  `('measures a split surrogate pair as two of no width: $name', ({ before, after, width }) => {
+    const text  = [before, '\ud83d', '\ude00', after]
+      .reduce((a, b) => FlanText.join(a, b));
+    const cells = TextWidth.cells(text);
+
+    expect(TextWidth.of(text)).toBe(width);
+    expect(cells.reduce((sum, cell) => sum + cell.width, 0)).toBe(width);
+    expect(cells.map((cell) => cell.text).reduce((a, b) => FlanText.join(a, b)))
+      .toBe(text);
   });
 
   test('checks its arguments', () => {

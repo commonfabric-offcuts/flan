@@ -5,6 +5,7 @@ import { Breaker, Class, Forwarder, Iota } from core:base
 import { arrayOf, oneOf, union } from core:guards
 
 const ClassOrForwarder = union(Class, Forwarder)
+const IntOrFloat       = union(Int, Float)
 const Ordering         = oneOf(@"<", @"==", @">")
 const Records          = arrayOf(Record)
 const Strings          = arrayOf(String)
@@ -15,11 +16,14 @@ are not calls of a value's own methods.
 
 Every program has it as `intrinsics`, without an import. Most of it is for the
 calls which parsing generates, and a program mostly writes the form instead:
-`a + b`, and not `intrinsics."infix +"(a, b)`. These two are for a program to
-call:
+`a + b`, and not `intrinsics."infix +"(a, b)`. These are for a program to call:
 
 * [`.iota()`](#iota), which makes an `iota`.
 * [`.exit`](#exit), the breaker which ends the program's run.
+* [`.quantFrom()`](#quantfrom), which makes a [`quant`](./Quant.flan) of a unit
+  and a number.
+* [`.hashFrom()`](#hashfrom), which makes a [`hash`](./Hash.flan) of an
+  algorithm tag and a `blob`.
 
 ## Overview and semantics
 
@@ -111,7 +115,8 @@ The methods are of these kinds:
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
   [`core:base`](../../../../../docs/flan/imports.md#core) instead.
-* [`.iota()`](#iota) and [`.exit`](#exit).
+* What no form calls: [`.iota()`](#iota), [`.exit`](#exit),
+  [`.quantFrom()`](#quantfrom), and [`.hashFrom()`](#hashfrom).
 
 Each argument of a method must be a value. A call with a number of arguments
 which the method does not take is a [runtime
@@ -880,6 +885,38 @@ export final class Intrinsics extends Object {
   }
 
   ---
+  Makes a [`hash`](./Hash.flan) of an algorithm tag and a payload. A [hash
+  literal](./Hash.flan#flan-syntax) has no expression in it, so this is how a
+  program makes one of parts which it computes. It hashes nothing, and does not
+  check the payload against the algorithm.
+
+  It is not named `.hash()`, since every value has a method
+  [`.hash()`](./Any.flan#hash), which makes the hash of that value. The
+  intrinsics object has it too.
+
+  ```console
+  $ flan
+  > intrinsics.hashFrom(@goodHash7, #0x[0001]) == #0x[goodHash7: 0001]
+  true
+  > const h = "abc".hash(@fid1)
+  > intrinsics.hashFrom(h.tag, h.blob) == h
+  true
+  > intrinsics.hashFrom("fid1", #0x[00])
+  entry4:1:1-36: Hash tag must be a `Symbol`; got a value of class `String`.
+  ```
+
+  * args:
+    * tag: The algorithm tag, which may be any symbol, whether or not a format
+      can write it, and whether or not it names an algorithm which `.hash()`
+      takes.
+    * blob: The payload, of any length.
+  * returns: The hash.
+  ---
+  public hashFrom(unused tag :: Symbol, unused blob :: Blob) :: Hash {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
   The class [`InputStream`](./InputStream.flan), for the calls which parsing
   generates.
 
@@ -1020,6 +1057,31 @@ export final class Intrinsics extends Object {
   * returns: The pickle.
   ---
   public pickle(unused tag :: Symbol, unused payload) :: Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a [`quant`](./Quant.flan) of a unit and a value. A [`quant`
+  literal](./Quant.flan#flan-syntax) has no expression in it, so this is how a
+  program makes one of parts which it computes.
+
+  ```console
+  $ flan
+  > intrinsics.quantFrom(@epochDay, 20_000 + 1)
+  #quant[epochDay: 20001]
+  > intrinsics.quantFrom(@"a b", 1.5) == #quant["a b": 1.5]
+  true
+  > intrinsics.quantFrom("epochDay", 1)
+  entry3:1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
+  ```
+
+  * args:
+    * unit: The unit, which may be any symbol, whether or not a format can write
+      it.
+    * value: The number itself, of either type.
+  * returns: The `quant`.
+  ---
+  public quantFrom(unused unit :: Symbol, unused value :: IntOrFloat) :: Quant {
     throw #core.DocSkeleton@1 {}
   }
 

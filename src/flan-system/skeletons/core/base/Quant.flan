@@ -10,7 +10,9 @@ A `quant` ("quantity"), a number with a unit, which names what the number counts
 or measures.
 
 A program writes one as a literal, such as `#quant[epochDay: 20000]` or
-`#quant[si.meter@1: 1.5]`. Neither part of it can be an expression.
+`#quant[si.meter@1: 1.5]`. Neither part of that can be an expression: to make
+one of a unit and a number which it computes, a program calls
+[`intrinsics.quantFrom()`](./Intrinsics.flan#quantfrom).
 
 ## Overview and semantics
 
@@ -192,8 +194,8 @@ tag   ::= (component ".")* component ("@" version)? | string
   may be a [part](../../../../../docs/flan/expressions.md#expressions),
   and a `(` in either place is a syntax error. The value is a number literal, a
   single token, so `#quant[si.meter@1: -5]` is the number `-5`, not an operation
-  on `5`. Flan has no form that makes a `quant` from a unit or a number computed
-  by an expression.
+  on `5`. The method [`intrinsics.quantFrom()`](./Intrinsics.flan#quantfrom)
+  makes a `quant` from a unit and a number computed by expressions.
 
 ```console
 $ flan

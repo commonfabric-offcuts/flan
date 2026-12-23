@@ -15,6 +15,51 @@ $ fvi --no-read --load-from=helper.flan --write-format=compact
 --
 
 #
+# Where in the class's body a variable is declared does not matter to the code
+# which assigns it. A function's own variable is another matter: it is in scope
+# from its declaration on.
+#
+
+$ fvi --no-read --load-from=lateLet.flan --write-format=compact
+[[5,7,2,[2]],[5,10,3,[2,3]],2,100]
+--
+
+$ fvi --no-read 'class A { public m() { fn f() { x = 1 }; f(); let x = 2; => x } }; new A().m()'
+--
+stderr:
+program:1:33: Cannot assign to undeclared variable `x`.
+--
+exit 2
+
+$ fvi --no-read 'class A { public m() { x = 1 }; const y = 2; public get() => y }; new A().m()'
+--
+stderr:
+program:1:24: Cannot assign to undeclared variable `x`.
+--
+exit 2
+
+$ fvi --no-read 'class A { public m() { x = 1 }; const x = 2; public get() => x }; new A().m()'
+--
+stderr:
+program:1:24: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 2
+
+$ fvi --no-read 'class A { public m() { x = 1 }; fn x() => 2; public get() => x }; new A().m()'
+--
+stderr:
+program:1:24: Cannot bind function `x`.
+--
+exit 2
+
+$ fvi --no-read 'class A { public m(v) { x = ?v }; let x = 2; public get() => x }; new A().m(1)'
+--
+stderr:
+program:1:29: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
+--
+exit 2
+
+#
 # In the constructor, a `let` is assigned at least once on every path, by the
 # rules for a `const` one's single assignment; once assigned, it may be
 # assigned again anywhere in the constructor's code.

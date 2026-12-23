@@ -218,8 +218,9 @@ it (leaving the previous value unchanged on failure).
 * The class's methods and helper functions, and the functions inside them,
   assign it as a function assigns a local `let`: <code>x =
   <i>expression</i></code>, a compound assignment such as `x += 1`, and
-  <code>x = ?<i>operand</i></code> for one declared `let ?x`. A function
-  made in a method sees the variable itself, not a copy: a later assignment
+  <code>x = ?<i>operand</i></code> for one declared `let ?x`. Where in the
+  class's body the variable is declared does not matter, before that code or
+  after it. A function made in a method sees the variable itself, not a copy: a later assignment
   changes what it reads.
 * Nothing else assigns it: not code outside the class, not a subclass's
   code (to which it is private, as every instance variable is), and not the

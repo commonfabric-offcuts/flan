@@ -223,12 +223,12 @@ export class FlanSyntaxError extends FlanError {
    * A prelude's text (the imports a program is parsed after) with anything
    * but import statements in it.
    *
-   * @param {?string} [path] The prelude's designation, or `null` for none.
+   * @param {object} location Where the first other statement starts.
    * @returns {FlanSyntaxError} The error.
    */
-  static preludeNotImports(path = null) {
+  static preludeNotImports(location) {
     return new FlanSyntaxError('A prelude has import statements only.',
-      { path, line: null, column: null });
+      location);
   }
 
   /**
@@ -2202,6 +2202,21 @@ export class FlanSyntaxError extends FlanError {
   static redeclaration(name, location) {
     return new FlanSyntaxError(
       `Cannot declare \`${name}\` twice.`, location);
+  }
+
+  /**
+   * A declaration, by a function or class statement or a class's member, of a
+   * name which code before it uses as a namespace, where the declared name is
+   * in scope.
+   *
+   * @param {string} name The name.
+   * @param {object} location Where the declaration's name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static declaredNamespace(name, location) {
+    return new FlanSyntaxError(
+      `Cannot declare \`${name}\`: it is used above as a namespace.`,
+      location);
   }
 
   /**

@@ -19,6 +19,15 @@ $ fvi --no-read --write-format=debug '[stdout, { out: stdout }]'
 ]
 --
 
+$ flan --eval '[stdout, { out: stdout }]'
+[
+  #1=#OutputStream(stdout),
+  {
+    out: #1
+  }
+]
+--
+
 #
 # Every kind is labeled: a function, which can then be told from another of its
 # name; a class; and an `iota`, which is not the object it is the `iota` of.
@@ -81,6 +90,13 @@ $ fvi --no-read '`${[[stdout, stdout], stdout], array: { sep: "," }}`'
 #
 
 $ fvi --no-read 'throw #my.Oops@1 { a: stdout, b: [stdout] }'
+--
+stderr:
+program:1:1-43: #my.Oops@1{a:#1=#OutputStream(stdout),b:[#1]}
+--
+exit 1
+
+$ flan --eval 'throw #my.Oops@1 { a: stdout, b: [stdout] }'
 --
 stderr:
 program:1:1-43: #my.Oops@1{a:#1=#OutputStream(stdout),b:[#1]}
@@ -183,6 +199,17 @@ $ fvi --no-read 'const v = [stdout, 1, stdout, stderr, 2, stderr]; [2, 3, 5, 6].
 
 $ fvi --no-read --write-format=compact --load-from=cut.flan
 [true,true,true,true,true]
+--
+
+$ flan --eval \
+    'class Box { unused let held; constructor(held) {}; '\
+'public hold(v) :: void { held = v } }; const b = new Box(1); b.hold(b); '\
+'=> [debugger.inspect(b, layout: @compact) == `#1=#Box(${b.iota.sequence}) '\
+'{held:#1}`, `$debug{[[stdout], stdout], maxDepth: 1}`]'
+[
+  true,
+  "[[...size 1],#OutputStream(stdout)]"
+]
 --
 
 #

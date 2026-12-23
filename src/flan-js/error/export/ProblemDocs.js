@@ -1007,7 +1007,11 @@ export class ProblemDocs {
           + '`pickle`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle) '
           + 'reports a tag which is not a `symbol` the same way, as `Pickle '
           + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
-          + '`Symbol`; got a value of class `Int`. `` So does the [method '
+          + '`Symbol`; got a value of class `Int`. `` So do the methods '
+          + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom), '
+          + 'whose parts are `Quant unit` and `Quant value`, and '
+          + '[`hashFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom), '
+          + 'whose parts are `Hash tag` and `Hash payload`. So does the [method '
           + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
           + 'a name which is not a `symbol`, as `Message name`: `#.(1)()` '
           + 'reports `` Message name must be a `Symbol`; got a value of class '
@@ -1067,6 +1071,23 @@ export class ProblemDocs {
       ['SliceStartNegative', {
         doc:
           'A slice whose start is less than `0`.'
+      }],
+
+      ['SplitSurrogatePairNotHashable', {
+        doc:
+          '`.hash()` with `fid1` of a string which has a [split surrogate '
+          + 'pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs), '
+          + 'or of a value with such a string, or such a name (a record key, '
+          + 'say), anywhere in it.'
+      }],
+
+      ['SplitSurrogatePairNotWritable', {
+        doc:
+          'Writing as JSON or FVJ1 a string which has a [split surrogate '
+          + 'pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs), '
+          + 'or a value with such a string, or such a name (a record key, '
+          + 'say), anywhere in it: the format would read its two halves as the '
+          + 'pair.'
       }],
 
       ['StreamClosed', {

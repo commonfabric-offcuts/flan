@@ -4,7 +4,8 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::mem;
@@ -16,17 +17,18 @@ use flan_data_model::{
     Value,
 };
 use flan_fval1::internal::{
-    format_debug_tag, format_key, format_name, write_value_at_indent_step_and_depth,
+    format_debug_tag, format_key, format_name, write_cut_container,
+    write_value_at_indent_step_and_depth_with_limits,
 };
-use flan_fval1::{FormatMode, Layout, OutputSink, SpanKind, TextSink};
+use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
 use flan_util::{Span, Wtf8String, content_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
-    BreakerHandle, FuncHandle, GuardHandle, SessionHeap, UserClassHandle, UserClassId,
-    UserObjectHandle, UserObjectId,
+    BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
+    UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
 use crate::session::EvalError;
@@ -35,7 +37,7 @@ use crate::streams::{
     stream_object_name,
 };
 use crate::system_iotas;
-use crate::vats::VatId;
+use crate::vats::{ForwarderHandle, VatId, VatObjHandle, VatsHandle};
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -676,8 +678,8 @@ struct OutputStreamState {
 #[derive(Clone)]
 pub struct OutputStreamHandle {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     name: Wtf8String,
     state: Arc<Mutex<OutputStreamState>>,
 }
@@ -732,8 +734,8 @@ impl OutputStreamHandle {
     ) -> Self {
         Self {
             id,
-            vat_id,
             uid: 0,
+            vat_id,
             name: name.into(),
             state: Arc::new(Mutex::new(OutputStreamState {
                 closed: false,
@@ -744,15 +746,26 @@ impl OutputStreamHandle {
         }
     }
 
-    /// Returns this stream's unique remade-capability UID (`0` for native
-    /// streams with non-internal iotas).
-    pub const fn uid(&self) -> u64 {
-        self.uid
+    /// Remakes this output stream in another vat, sharing the underlying
+    /// [`OutputStreamState`] (writer, closed state, terminal metadata).
+    pub(crate) fn remake(&self, id: i64, uid: u64, vat_id: VatId) -> Self {
+        Self {
+            id,
+            uid,
+            vat_id,
+            name: self.name.clone(),
+            state: Arc::clone(&self.state),
+        }
     }
 
     /// Returns this stream's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns the vat that owns this stream handle.
@@ -1520,12 +1533,34 @@ impl ErrorObject {
         msg
     }
 
-    /// Returns a copy of this `Error` with a new `iota` and `cause` (used when
-    /// an internal-iota `Error` escapes a system Flan module into a vat).
-    pub(crate) fn with_iota(&self, iota: i64, cause: Option<Arc<ErrorObject>>) -> Arc<ErrorObject> {
+    /// Returns the leading prefix of raw stack frames that belong to the
+    /// system (`built_in == true`), innermost first, or an empty slice for a
+    /// user-supplied stack value.
+    pub(crate) fn built_in_frames(&self) -> &[RawStackFrame] {
+        match &self.stack {
+            ErrorStack::Raw(frames) => {
+                let end = frames
+                    .iter()
+                    .position(|f| !f.built_in)
+                    .unwrap_or(frames.len());
+                &frames[..end]
+            }
+            ErrorStack::Value(_) => &[],
+        }
+    }
+
+    /// Returns a copy of this `Error` with a new `iota`, `vat_id`, and `cause`
+    /// (used when an internal-iota `Error` escapes system Flan or a cross-vat
+    /// boundary into a vat).
+    pub(crate) fn with_iota_in_vat(
+        &self,
+        iota: i64,
+        vat_id: VatId,
+        cause: Option<Arc<ErrorObject>>,
+    ) -> Arc<ErrorObject> {
         Arc::new(ErrorObject::in_vat(
             iota,
-            self.vat_id,
+            vat_id,
             self.problem.clone(),
             cause,
             self.stack.clone(),
@@ -1877,9 +1912,10 @@ impl BuiltinFn {
 #[derive(Clone, Debug)]
 pub struct DebuggerHandle {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     format_id: i64,
+    format_uid: u64,
 }
 
 impl DebuggerHandle {
@@ -1893,21 +1929,38 @@ impl DebuggerHandle {
     pub const fn in_vat(id: i64, vat_id: VatId, format_id: i64) -> Self {
         Self {
             id,
-            vat_id,
             uid: 0,
+            vat_id,
             format_id,
+            format_uid: 0,
         }
     }
 
-    /// Returns this debugger's unique remade-capability UID (`0` for native
-    /// debuggers with non-internal iotas).
-    pub const fn uid(&self) -> u64 {
-        self.uid
+    /// Remakes a `Debugger` handle in another vat with explicit IDs and UIDs.
+    pub(crate) const fn remake(
+        id: i64,
+        uid: u64,
+        format_id: i64,
+        format_uid: u64,
+        vat_id: VatId,
+    ) -> Self {
+        Self {
+            id,
+            uid,
+            vat_id,
+            format_id,
+            format_uid,
+        }
     }
 
     /// Returns this debugger's iota sequence ID.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns the vat that owns this debugger handle.
@@ -1920,9 +1973,10 @@ impl DebuggerHandle {
     pub const fn format(&self) -> DebuggerFormatHandle {
         DebuggerFormatHandle {
             id: self.format_id,
+            uid: self.format_uid,
             vat_id: self.vat_id,
-            uid: self.uid,
             debugger_id: self.id,
+            debugger_uid: self.uid,
         }
     }
 }
@@ -1932,20 +1986,21 @@ impl DebuggerHandle {
 #[derive(Clone, Debug)]
 pub struct DebuggerFormatHandle {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     debugger_id: i64,
+    debugger_uid: u64,
 }
 
 impl DebuggerFormatHandle {
-    /// Returns this format's unique remade-capability UID (`0` for native
-    /// formats with non-internal iotas).
-    pub const fn uid(&self) -> u64 {
-        self.uid
-    }
     /// Returns this format's iota sequence ID.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns the vat that owns this debugger format handle.
@@ -1953,9 +2008,15 @@ impl DebuggerFormatHandle {
         self.vat_id
     }
 
-    /// Returns the iota sequence ID of the `Debugger` this format belongs to.
-    pub const fn debugger_id(&self) -> i64 {
-        self.debugger_id
+    /// Returns the owning [`DebuggerHandle`] of this format.
+    pub(crate) const fn debugger(&self) -> DebuggerHandle {
+        DebuggerHandle {
+            id: self.debugger_id,
+            uid: self.debugger_uid,
+            vat_id: self.vat_id,
+            format_id: self.id,
+            format_uid: self.uid,
+        }
     }
 }
 
@@ -1989,8 +2050,8 @@ impl TerminalFacility for NoTerminalFacility {
 
 struct TerminalInner {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     facility: Option<Arc<dyn TerminalFacility>>,
     present: std::sync::OnceLock<bool>,
 }
@@ -2022,23 +2083,36 @@ impl TerminalHandle {
         Self {
             inner: Arc::new(TerminalInner {
                 id,
-                vat_id,
                 uid: 0,
+                vat_id,
                 facility,
                 present: std::sync::OnceLock::new(),
             }),
         }
     }
 
-    /// Returns this terminal handle's unique remade-capability UID (`0` for
-    /// native terminals with non-internal iotas).
-    pub fn uid(&self) -> u64 {
-        self.inner.uid
+    /// Remakes this `Terminal` handle in another vat sharing the underlying
+    /// host [`TerminalFacility`] with a fresh `is_present` cache.
+    pub(crate) fn remake(&self, id: i64, uid: u64, vat_id: VatId) -> Self {
+        Self {
+            inner: Arc::new(TerminalInner {
+                id,
+                uid,
+                vat_id,
+                facility: self.inner.facility.clone(),
+                present: std::sync::OnceLock::new(),
+            }),
+        }
     }
 
     /// Returns this terminal object's iota sequence ID.
     pub fn id(&self) -> i64 {
         self.inner.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub fn uid(&self) -> u64 {
+        self.inner.uid
     }
 
     /// Returns the vat that owns this terminal handle.
@@ -2114,6 +2188,12 @@ pub enum RuntimeValue {
     DebuggerFormat(DebuggerFormatHandle),
     /// A `Terminal` grant object (`terminal`).
     Terminal(TerminalHandle),
+    /// A `Vats` grant object (`vats`).
+    Vats(VatsHandle),
+    /// A `Vat` controller handle object.
+    Vat(VatObjHandle),
+    /// A `Forwarder` object standing for an object of another vat.
+    Forwarder(ForwarderHandle),
     /// A `FormatReader` object created by `DataFormat.reader()`.
     FormatReader(FormatReaderHandle),
     /// A user-defined `Function` closure stored in the session heap.
@@ -2180,19 +2260,42 @@ impl RuntimeValue {
             }
             Self::DataFormat(x) => matches!(other, Self::DataFormat(y) if x == y),
             Self::BuiltinFn(x) => matches!(other, Self::BuiltinFn(y) if x == y),
-            Self::OutputStream(x) => matches!(other, Self::OutputStream(y) if x.id == y.id),
-            Self::InputStream(x) => matches!(other, Self::InputStream(y) if x.id() == y.id()),
+            Self::OutputStream(x) => {
+                matches!(other, Self::OutputStream(y) if x.id == y.id && x.uid == y.uid && x.vat_id == y.vat_id)
+            }
+            Self::InputStream(x) => {
+                matches!(other, Self::InputStream(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
             Self::RewindableInputStream(x) => {
-                matches!(other, Self::RewindableInputStream(y) if x.id() == y.id())
+                matches!(other, Self::RewindableInputStream(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
             }
-            Self::StreamMark(x) => matches!(other, Self::StreamMark(y) if x.id() == y.id()),
-            Self::FileSystem(x) => matches!(other, Self::FileSystem(y) if x.id() == y.id()),
-            Self::Debugger(x) => matches!(other, Self::Debugger(y) if x.id() == y.id()),
+            Self::StreamMark(x) => {
+                matches!(other, Self::StreamMark(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+            }
+            Self::FileSystem(x) => {
+                matches!(other, Self::FileSystem(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Debugger(x) => {
+                matches!(other, Self::Debugger(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
             Self::DebuggerFormat(x) => {
-                matches!(other, Self::DebuggerFormat(y) if x.id() == y.id())
+                matches!(other, Self::DebuggerFormat(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
             }
-            Self::Terminal(x) => matches!(other, Self::Terminal(y) if x.id() == y.id()),
-            Self::FormatReader(x) => matches!(other, Self::FormatReader(y) if x.id() == y.id()),
+            Self::Terminal(x) => {
+                matches!(other, Self::Terminal(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Vats(x) => {
+                matches!(other, Self::Vats(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Vat(x) => {
+                matches!(other, Self::Vat(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Forwarder(x) => {
+                matches!(other, Self::Forwarder(y) if x.uid() == y.uid())
+            }
+            Self::FormatReader(x) => {
+                matches!(other, Self::FormatReader(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+            }
             Self::Function(x) => matches!(other, Self::Function(y) if x.id == y.id),
             Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
             Self::Error(x) => matches!(other, Self::Error(y) if Arc::ptr_eq(x, y)),
@@ -2270,6 +2373,9 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Debugger(d) => write!(f, "Debugger({d:?})")?,
                 RuntimeValue::DebuggerFormat(df) => write!(f, "DebuggerFormat({df:?})")?,
                 RuntimeValue::Terminal(t) => write!(f, "Terminal({t:?})")?,
+                RuntimeValue::Vats(v) => write!(f, "Vats({v:?})")?,
+                RuntimeValue::Vat(v) => write!(f, "Vat({v:?})")?,
+                RuntimeValue::Forwarder(fwd) => write!(f, "Forwarder({fwd:?})")?,
                 RuntimeValue::FormatReader(r) => write!(f, "FormatReader({r:?})")?,
                 RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
                 RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
@@ -2558,6 +2664,9 @@ impl RuntimeValue {
             Self::Debugger(_) => ClassObject::Class(BuiltinClass::Debugger),
             Self::DebuggerFormat(_) => ClassObject::Class(BuiltinClass::DebuggerFormat),
             Self::Terminal(_) => ClassObject::Class(BuiltinClass::Terminal),
+            Self::Vats(_) => ClassObject::Class(BuiltinClass::Vats),
+            Self::Vat(_) => ClassObject::Class(BuiltinClass::Vat),
+            Self::Forwarder(_) => ClassObject::Class(BuiltinClass::Forwarder),
             Self::FormatReader(_) => ClassObject::Class(BuiltinClass::FormatReader),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
@@ -2601,6 +2710,9 @@ impl RuntimeValue {
             | Self::Debugger(_)
             | Self::DebuggerFormat(_)
             | Self::Terminal(_)
+            | Self::Vats(_)
+            | Self::Vat(_)
+            | Self::Forwarder(_)
             | Self::FormatReader(_)
             | Self::Function(_)
             | Self::Breaker(_)
@@ -2631,6 +2743,9 @@ impl RuntimeValue {
                 | Self::Debugger(_)
                 | Self::DebuggerFormat(_)
                 | Self::Terminal(_)
+                | Self::Vats(_)
+                | Self::Vat(_)
+                | Self::Forwarder(_)
                 | Self::FormatReader(_)
                 | Self::Function(_)
                 | Self::Breaker(_)
@@ -2655,6 +2770,8 @@ impl RuntimeValue {
             Self::Debugger(_) => Some(Wtf8String::from("debugger")),
             Self::DebuggerFormat(_) => Some(Wtf8String::from("debuggerFormat")),
             Self::Terminal(_) => Some(Wtf8String::from("terminal")),
+            Self::Vats(_) => Some(Wtf8String::from("vats")),
+            Self::Forwarder(fwd) => fwd.iota_name().cloned(),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
             Self::UserObject(oh) => oh.class.iota_name.clone(),
@@ -2718,6 +2835,17 @@ impl RuntimeValue {
                 t.id(),
                 t.vat_id(),
                 Some(Wtf8String::from("terminal")),
+            )),
+            Self::Vats(v) => Some(IotaObject::in_vat(
+                v.id(),
+                v.vat_id(),
+                Some(Wtf8String::from("vats")),
+            )),
+            Self::Vat(v) => Some(IotaObject::in_vat(v.id(), v.vat_id(), None)),
+            Self::Forwarder(fwd) => Some(IotaObject::in_vat(
+                fwd.id(),
+                fwd.vat_id(),
+                fwd.iota_name().cloned(),
             )),
             Self::FormatReader(r) => Some(IotaObject::in_vat(r.id(), r.vat_id(), None)),
             Self::Function(f) => Some(IotaObject::in_vat(f.iota, f.vat_id, f.name.clone())),
@@ -2796,6 +2924,13 @@ impl RuntimeValue {
                 Wtf8String::from("Terminal"),
                 BuiltinClass::Terminal.id(),
                 t.id(),
+            )),
+            Self::Vats(v) => Some((Wtf8String::from("Vats"), BuiltinClass::Vats.id(), v.id())),
+            Self::Vat(v) => Some((Wtf8String::from("Vat"), BuiltinClass::Vat.id(), v.id())),
+            Self::Forwarder(fwd) => Some((
+                Wtf8String::from("Forwarder"),
+                BuiltinClass::Forwarder.id(),
+                fwd.id(),
             )),
             Self::FormatReader(r) => Some((
                 Wtf8String::from("FormatReader"),
@@ -3061,7 +3196,25 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 CmpVal::Runtime(RuntimeValue::Terminal(x)),
                 CmpVal::Runtime(RuntimeValue::Terminal(y)),
             ) => {
-                if x.id() != y.id() {
+                if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Vats(x)), CmpVal::Runtime(RuntimeValue::Vats(y))) => {
+                if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Vat(x)), CmpVal::Runtime(RuntimeValue::Vat(y))) => {
+                if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Forwarder(x)),
+                CmpVal::Runtime(RuntimeValue::Forwarder(y)),
+            ) => {
+                if x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
@@ -3867,13 +4020,30 @@ fn check_depth(depth: usize) -> Result<(), RuntimeError> {
     Ok(())
 }
 
-/// Renders `value` as canonical `debug` text.
+/// Renders `value` as canonical `debug` text with default cut limits.
 pub fn stringify_runtime_debug(
     value: &RuntimeValue,
     layout: Layout,
 ) -> Result<String, RuntimeError> {
+    stringify_runtime_debug_with_limits(value, layout, DebugLimits::DEFAULT)
+}
+
+/// Renders `value` as canonical `debug` text with explicit `limits`.
+pub fn stringify_runtime_debug_with_limits(
+    value: &RuntimeValue,
+    layout: Layout,
+    limits: DebugLimits,
+) -> Result<String, RuntimeError> {
     let mut sink = TextSink::new();
-    write_runtime_value(value, layout, FormatMode::Debug, &mut sink)?;
+    write_runtime_value_with_indent_step_and_state_and_limits(
+        value,
+        layout,
+        FormatMode::Debug,
+        2,
+        None,
+        limits,
+        &mut sink,
+    )?;
     Ok(sink.into_string())
 }
 
@@ -3888,6 +4058,360 @@ pub fn stringify_runtime_fval1(
     Ok(sink.into_string())
 }
 
+/// Identity key for `debug` label tracking (`ObjectWalk`), distinguishing an
+/// `Iota` from the object whose `iota` it is, disambiguating internal remade
+/// capabilities and `Forwarder` handles by `uid`, and agreeing with
+/// [`RuntimeValue::same_identity`].
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum IdentityKey {
+    Iota(VatId, i64),
+    BuiltinClass(BuiltinClass),
+    BuiltinMetaclass(BuiltinClass),
+    SharedObject(i64),
+    UserClass(UserClassId),
+    UserMetaclass(UserClassId),
+    UserObject(UserObjectId),
+    Func(FuncId),
+    Breaker(BreakerId),
+    Guard(GuardId),
+    Error(usize),
+    Capability(VatId, i64, u64),
+    Forwarder(u64),
+}
+
+impl RuntimeValue {
+    fn identity_key(&self) -> Option<IdentityKey> {
+        match self {
+            Self::Data(_)
+            | Self::RuntimeArray(_)
+            | Self::RuntimeRecord(_)
+            | Self::RuntimePickle(_)
+            | Self::RuntimeMessage(_) => None,
+            Self::Iota(iota) => Some(IdentityKey::Iota(iota.vat_id, iota.id)),
+            Self::Class(ClassObject::Class(c)) => Some(IdentityKey::BuiltinClass(*c)),
+            Self::Class(ClassObject::Metaclass(c)) => Some(IdentityKey::BuiltinMetaclass(*c)),
+            Self::Class(ClassObject::UserClass(h)) => Some(IdentityKey::UserClass(h.id)),
+            Self::Class(ClassObject::UserMetaclass(h)) => Some(IdentityKey::UserMetaclass(h.id)),
+            Self::Intrinsics { id, vat_id, exit } => {
+                if exit.is_some() {
+                    Some(IdentityKey::Capability(*vat_id, *id, 0))
+                } else {
+                    Some(IdentityKey::SharedObject(*id))
+                }
+            }
+            Self::DataFormat(df) => Some(IdentityKey::SharedObject(df.iota_id())),
+            Self::BuiltinFn(bf) => Some(IdentityKey::SharedObject(bf.iota_id())),
+            Self::OutputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), s.uid())),
+            Self::InputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), s.uid())),
+            Self::RewindableInputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), 0)),
+            Self::StreamMark(m) => Some(IdentityKey::Capability(m.vat_id(), m.id(), 0)),
+            Self::FileSystem(fs) => Some(IdentityKey::Capability(fs.vat_id(), fs.id(), fs.uid())),
+            Self::Debugger(d) => Some(IdentityKey::Capability(d.vat_id(), d.id(), d.uid())),
+            Self::DebuggerFormat(df) => {
+                Some(IdentityKey::Capability(df.vat_id(), df.id(), df.uid()))
+            }
+            Self::Terminal(t) => Some(IdentityKey::Capability(t.vat_id(), t.id(), t.uid())),
+            Self::Vats(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
+            Self::Vat(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
+            Self::Forwarder(fwd) => Some(IdentityKey::Forwarder(fwd.uid())),
+            Self::FormatReader(r) => Some(IdentityKey::Capability(r.vat_id(), r.id(), 0)),
+            Self::Function(f) => Some(IdentityKey::Func(f.id)),
+            Self::Breaker(b) => Some(IdentityKey::Breaker(b.id)),
+            Self::Error(e) => Some(IdentityKey::Error(Arc::as_ptr(e) as usize)),
+            Self::UserObject(oh) => Some(IdentityKey::UserObject(oh.id)),
+            Self::Guard(gh) => Some(IdentityKey::Guard(gh.id)),
+        }
+    }
+}
+
+/// Pointer identity of an `Arc`-backed runtime container for depth-aware
+/// memoization in [`ObjectWalk`].
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum ContainerPtr {
+    Array(usize),
+    Record(usize),
+    Pickle(usize),
+    Message(usize),
+}
+
+/// Depth- and limit-aware iterative walk over a [`RuntimeValue`] before the
+/// first identity-bearing value is written in `debug` form (`ObjectWalk.js`).
+struct ObjectWalk<'a> {
+    repeated: HashSet<IdentityKey>,
+    states: HashMap<IdentityKey, Vec<(Wtf8String, &'a RuntimeValue)>>,
+}
+
+impl<'a> ObjectWalk<'a> {
+    fn run(
+        root: &'a RuntimeValue,
+        state_heap: Option<&'a SessionHeap>,
+        limits: DebugLimits,
+        sink: &dyn OutputSink,
+    ) -> Self {
+        let mut seen: HashSet<IdentityKey> = HashSet::new();
+        let mut repeated: HashSet<IdentityKey> = HashSet::new();
+        let mut states: HashMap<IdentityKey, Vec<(Wtf8String, &'a RuntimeValue)>> = HashMap::new();
+        let mut opened_depths: HashMap<ContainerPtr, (usize, Option<usize>)> = HashMap::new();
+        let mut pending: Vec<(&'a RuntimeValue, usize)> = Vec::new();
+
+        if !matches!(root, RuntimeValue::Data(_)) {
+            pending.push((root, 0));
+        }
+
+        let note_opened = |opened: &mut HashMap<ContainerPtr, (usize, Option<usize>)>,
+                           ptr: ContainerPtr,
+                           depth: usize|
+         -> bool {
+            let at = if limits.max_depth.is_none() { 0 } else { depth };
+            match opened.entry(ptr) {
+                Entry::Vacant(e) => {
+                    e.insert((at, None));
+                    true
+                }
+                Entry::Occupied(mut e) => {
+                    let (least, next) = *e.get();
+                    if next.is_some_and(|n| at >= n) {
+                        return false;
+                    }
+                    e.insert((least.min(at), Some(least.max(at))));
+                    true
+                }
+            }
+        };
+
+        let mut parts: Vec<&'a RuntimeValue> = Vec::new();
+
+        while let Some((val, depth)) = pending.pop() {
+            if sink.should_stop() {
+                break;
+            }
+            if let Some(key) = val.identity_key() {
+                if !seen.insert(key) {
+                    repeated.insert(key);
+                    continue;
+                }
+                if let Some(heap) = state_heap {
+                    let state_entries = match val {
+                        RuntimeValue::UserObject(oh) => {
+                            Some(collect_user_object_state(oh.id, heap))
+                        }
+                        RuntimeValue::Class(ClassObject::UserClass(uh)) => {
+                            collect_user_class_state(uh.id, heap)
+                        }
+                        _ => None,
+                    };
+                    if let Some(entries) = state_entries {
+                        let inner = depth + 1;
+                        if limits.max_depth.is_none_or(|m| inner <= m) {
+                            let take = limits
+                                .max_items
+                                .map_or(entries.len(), |m| entries.len().min(m));
+                            for (_, v) in entries[..take].iter().rev() {
+                                if !matches!(v, RuntimeValue::Data(_)) {
+                                    pending.push((v, inner));
+                                }
+                            }
+                        }
+                        states.insert(key, entries);
+                    }
+                }
+                continue;
+            }
+
+            parts.clear();
+            match val {
+                RuntimeValue::Data(_) => {}
+                RuntimeValue::RuntimeArray(arr) => {
+                    let inner = depth + 1;
+                    if limits.max_depth.is_some_and(|m| inner > m)
+                        || !note_opened(
+                            &mut opened_depths,
+                            ContainerPtr::Array(Arc::as_ptr(arr) as usize),
+                            depth,
+                        )
+                    {
+                        continue;
+                    }
+                    let mut count = 0usize;
+                    let mut cursor = 0usize;
+                    for (index, elem) in arr.entries() {
+                        if *index > cursor {
+                            if limits.max_items.is_some_and(|m| count >= m) {
+                                break;
+                            }
+                            count += 1;
+                        }
+                        if limits.max_items.is_some_and(|m| count >= m) {
+                            break;
+                        }
+                        count += 1;
+                        if !matches!(elem, RuntimeValue::Data(_)) {
+                            parts.push(elem);
+                        }
+                        cursor = *index + 1;
+                    }
+                    for v in parts.drain(..).rev() {
+                        pending.push((v, inner));
+                    }
+                }
+                RuntimeValue::RuntimeRecord(map) => {
+                    let inner = depth + 1;
+                    if limits.max_depth.is_some_and(|m| inner > m)
+                        || !note_opened(
+                            &mut opened_depths,
+                            ContainerPtr::Record(Arc::as_ptr(map) as usize),
+                            depth,
+                        )
+                    {
+                        continue;
+                    }
+                    for (count, v) in map.values().enumerate() {
+                        if limits.max_items.is_some_and(|m| count >= m) {
+                            break;
+                        }
+                        if !matches!(v, RuntimeValue::Data(_)) {
+                            parts.push(v);
+                        }
+                    }
+                    for v in parts.drain(..).rev() {
+                        pending.push((v, inner));
+                    }
+                }
+                RuntimeValue::RuntimePickle(pickle) => {
+                    let inner = depth + 1;
+                    if limits.max_depth.is_some_and(|m| inner > m)
+                        || !note_opened(
+                            &mut opened_depths,
+                            ContainerPtr::Pickle(Arc::as_ptr(pickle) as usize),
+                            depth,
+                        )
+                    {
+                        continue;
+                    }
+                    let payload = &pickle.1;
+                    if !matches!(payload, RuntimeValue::Data(_)) {
+                        pending.push((payload, inner));
+                    }
+                }
+                RuntimeValue::RuntimeMessage(msg) => {
+                    let inner = depth + 2;
+                    if limits.max_depth.is_some_and(|m| inner > m)
+                        || !note_opened(
+                            &mut opened_depths,
+                            ContainerPtr::Message(Arc::as_ptr(msg) as usize),
+                            depth,
+                        )
+                    {
+                        continue;
+                    }
+                    let mut count = 0usize;
+                    match &msg.args {
+                        RuntimeValue::Data(Value::Array(a)) => {
+                            count = limits.max_items.map_or(a.len(), |m| a.len().min(m));
+                        }
+                        RuntimeValue::RuntimeArray(a) => {
+                            for (_, arg) in a.entries() {
+                                if limits.max_items.is_some_and(|m| count >= m) {
+                                    break;
+                                }
+                                count += 1;
+                                if !matches!(arg, RuntimeValue::Data(_)) {
+                                    parts.push(arg);
+                                }
+                            }
+                        }
+                        _ => unreachable!(),
+                    }
+                    if limits.max_items.is_none_or(|m| count < m)
+                        && let RuntimeValue::RuntimeRecord(r) = &msg.keywords
+                    {
+                        for v in r.values() {
+                            if limits.max_items.is_some_and(|m| count >= m) {
+                                break;
+                            }
+                            count += 1;
+                            if !matches!(v, RuntimeValue::Data(_)) {
+                                parts.push(v);
+                            }
+                        }
+                    }
+                    for v in parts.drain(..).rev() {
+                        pending.push((v, inner));
+                    }
+                }
+                _ => unreachable!("identity-bearing variants handled above"),
+            }
+        }
+
+        Self { repeated, states }
+    }
+}
+
+fn collect_user_object_state<'a>(
+    oid: UserObjectId,
+    heap: &'a SessionHeap,
+) -> Vec<(Wtf8String, &'a RuntimeValue)> {
+    let obj = heap.user_object(oid);
+    let mut entries: BTreeMap<Wtf8String, &'a RuntimeValue> = BTreeMap::new();
+    for (i, lvl) in obj.levels.iter().enumerate() {
+        let cls_name = &heap.user_class(lvl.class_id).handle.name;
+        for (vname, cid) in &lvl.var_cells {
+            if let Some(ref v) = heap.cell(*cid).value {
+                let repeated_below = obj.levels[i + 1..]
+                    .iter()
+                    .any(|below| below.var_cells.iter().any(|(n, _)| n == vname));
+                let key = if repeated_below {
+                    let mut kb = flan_util::Wtf8Buf::new();
+                    kb.push_wtf8(cls_name);
+                    kb.push_str(".");
+                    kb.push_wtf8(vname);
+                    kb.into_string()
+                } else {
+                    vname.clone()
+                };
+                entries.insert(key, v);
+            }
+        }
+    }
+    entries.into_iter().collect()
+}
+
+fn collect_user_class_state<'a>(
+    cid: UserClassId,
+    heap: &'a SessionHeap,
+) -> Option<Vec<(Wtf8String, &'a RuntimeValue)>> {
+    let cls_entry = heap.user_class(cid);
+    let has_static_vars = cls_entry
+        .static_levels
+        .iter()
+        .any(|lvl| !lvl.var_cells.is_empty());
+    if !has_static_vars {
+        return None;
+    }
+    let mut entries: BTreeMap<Wtf8String, &'a RuntimeValue> = BTreeMap::new();
+    for (i, lvl) in cls_entry.static_levels.iter().enumerate() {
+        let lvl_cls_name = &heap.user_class(lvl.class_id).handle.name;
+        for (vname, cell_id) in &lvl.var_cells {
+            if let Some(ref v) = heap.cell(*cell_id).value {
+                let repeated_below = cls_entry.static_levels[i + 1..]
+                    .iter()
+                    .any(|below| below.var_cells.iter().any(|(n, _)| n == vname));
+                let key = if repeated_below {
+                    let mut kb = flan_util::Wtf8Buf::new();
+                    kb.push_wtf8(lvl_cls_name);
+                    kb.push_str(".");
+                    kb.push_wtf8(vname);
+                    kb.into_string()
+                } else {
+                    vname.clone()
+                };
+                entries.insert(key, v);
+            }
+        }
+    }
+    Some(entries.into_iter().collect())
+}
+
 enum WriteTask<'a> {
     Value {
         val: &'a RuntimeValue,
@@ -3900,8 +4424,6 @@ enum WriteTask<'a> {
         depth: usize,
     },
     Emit(SpanKind, Cow<'static, str>),
-    LeaveUserObject(UserObjectId),
-    LeaveUserClass(UserClassId),
 }
 
 /// Iteratively writes `value` in `debug` format to `sink`.
@@ -3939,7 +4461,8 @@ pub(crate) fn write_runtime_value_with_indent_step(
 
 /// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, optionally
 /// including user-object state records when `state_heap` is `Some` (for host
-/// result rendering in `flan` / `debugger.inspect`).
+/// result rendering in `flan` / `debugger.inspect`), using
+/// [`DebugLimits::DEFAULT`] for `debug` output.
 pub(crate) fn write_runtime_value_with_indent_step_and_state(
     value: &RuntimeValue,
     layout: Layout,
@@ -3948,26 +4471,60 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
     state_heap: Option<&SessionHeap>,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
+    write_runtime_value_with_indent_step_and_state_and_limits(
+        value,
+        layout,
+        mode,
+        indent_step,
+        state_heap,
+        DebugLimits::DEFAULT,
+        sink,
+    )
+}
+
+/// Iteratively writes `value` to `sink` in FVAL1 or `debug` format with
+/// explicit [`DebugLimits`] (applied when `mode` is [`FormatMode::Debug`]).
+pub(crate) fn write_runtime_value_with_indent_step_and_state_and_limits(
+    value: &RuntimeValue,
+    layout: Layout,
+    mode: FormatMode,
+    indent_step: usize,
+    state_heap: Option<&SessionHeap>,
+    limits: DebugLimits,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
     let indent_unit = " ".repeat(indent_step);
     let child_mode = match mode {
         FormatMode::Fval1 { .. } => FormatMode::Fval1 { prefixed: false },
         FormatMode::Debug => FormatMode::Debug,
     };
+    let is_debug = matches!(mode, FormatMode::Debug);
     let check_write_depth = matches!(mode, FormatMode::Fval1 { .. });
+    let max_depth = if is_debug { limits.max_depth } else { None };
+    let max_items = if is_debug { limits.max_items } else { None };
     if let FormatMode::Fval1 { prefixed: true } = mode {
         sink.emit(SpanKind::Prefix, "fval1:");
         if indented {
             sink.emit(SpanKind::Whitespace, " ");
         }
     }
-    let mut active_objects: HashSet<UserObjectId> = HashSet::new();
-    let mut active_classes: HashSet<UserClassId> = HashSet::new();
+
+    let mut walk: Option<ObjectWalk<'_>> = None;
+    let mut labels: HashMap<IdentityKey, usize> = HashMap::new();
     let mut stack: Vec<WriteTask<'_>> = vec![WriteTask::Value {
         val: value,
         indent_level: 0,
         depth: 0,
     }];
+
+    let cut_text = |size: usize| -> String {
+        if indented {
+            format!("... size {size}")
+        } else {
+            format!("...size {size}")
+        }
+    };
 
     while let Some(task) = stack.pop() {
         if sink.should_stop() {
@@ -3975,24 +4532,19 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
         }
         match task {
             WriteTask::Emit(kind, text) => sink.emit(kind, &text),
-            WriteTask::LeaveUserObject(oid) => {
-                active_objects.remove(&oid);
-            }
-            WriteTask::LeaveUserClass(cid) => {
-                active_classes.remove(&cid);
-            }
             WriteTask::DataValue {
                 val,
                 indent_level,
                 depth,
             } => {
-                write_value_at_indent_step_and_depth(
+                write_value_at_indent_step_and_depth_with_limits(
                     val,
                     layout,
                     child_mode,
                     indent_level,
                     indent_step,
                     depth,
+                    limits,
                     sink,
                 )?;
             }
@@ -4000,322 +4552,39 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                 val,
                 indent_level,
                 depth,
-            } => match val {
-                RuntimeValue::Data(v) => {
-                    write_value_at_indent_step_and_depth(
-                        v,
-                        layout,
-                        child_mode,
-                        indent_level,
-                        indent_step,
-                        depth,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::Iota(iota) => {
-                    write_identity_object(
-                        "Iota",
-                        iota.name.as_ref(),
-                        iota.id,
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::Class(cls) => {
-                    if matches!(mode, FormatMode::Fval1 { .. }) {
+            } => {
+                if let Some(key) = val.identity_key() {
+                    if !is_debug {
                         return Err(problem_err(Problem::ClassNotWritable {
                             format_name: Wtf8String::from("fval1"),
-                            class_name: cls.class_name_wtf8(),
+                            class_name: val.class_name_wtf8(),
                         }));
                     }
-                    let iota_name = cls.iota_name();
-                    write_identity_object_wtf8(
-                        &Wtf8String::from("Class"),
-                        iota_name.as_ref(),
-                        cls.iota_id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                    if let Some(heap) = state_heap
-                        && let ClassObject::UserClass(uh) = cls
-                    {
-                        let cls_entry = heap.user_class(uh.id);
-                        let has_static_vars = cls_entry
-                            .static_levels
-                            .iter()
-                            .any(|lvl| !lvl.var_cells.is_empty());
-                        if has_static_vars {
-                            if !active_classes.insert(uh.id) || depth >= MAX_COMPARE_DEPTH {
-                                return Err(problem_err(Problem::EngineFailure {
-                                    kind: Wtf8String::from("stackOverflow"),
-                                    message: None,
-                                })
-                                .ending_run());
-                            }
-                            let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();
-                            for (i, lvl) in cls_entry.static_levels.iter().enumerate() {
-                                let lvl_cls_name = &heap.user_class(lvl.class_id).handle.name;
-                                for (vname, cid) in &lvl.var_cells {
-                                    if let Some(ref v) = heap.cell(*cid).value {
-                                        let repeated_below =
-                                            cls_entry.static_levels[i + 1..].iter().any(|below| {
-                                                below.var_cells.iter().any(|(n, _)| n == vname)
-                                            });
-                                        let key = if repeated_below {
-                                            let mut kb = flan_util::Wtf8Buf::new();
-                                            kb.push_wtf8(lvl_cls_name);
-                                            kb.push_str(".");
-                                            kb.push_wtf8(vname);
-                                            kb.into_string()
-                                        } else {
-                                            vname.clone()
-                                        };
-                                        entries.insert(key, v);
-                                    }
-                                }
-                            }
-                            sink.emit(SpanKind::Whitespace, " ");
-                            if entries.is_empty() {
-                                sink.emit(SpanKind::Delimiter, "{}");
-                                active_classes.remove(&uh.id);
-                                continue;
-                            }
-                            sink.emit(SpanKind::Delimiter, "{");
-                            if indented {
-                                sink.emit(SpanKind::Whitespace, "\n");
-                            }
-                            let child_indent = if indented {
-                                indent_unit.repeat(indent_level + 1)
-                            } else {
-                                String::new()
-                            };
-                            let close_indent = if indented {
-                                indent_unit.repeat(indent_level)
-                            } else {
-                                String::new()
-                            };
-                            stack.push(WriteTask::LeaveUserClass(uh.id));
-                            stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
-                            if indented {
-                                stack.push(WriteTask::Emit(
-                                    SpanKind::Indent,
-                                    Cow::Owned(close_indent),
-                                ));
-                            }
-                            let total = entries.len();
-                            let next_depth = depth + 1;
-                            for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
-                                if indented {
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Whitespace,
-                                        Cow::Borrowed("\n"),
-                                    ));
-                                }
-                                if idx + 1 < total {
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Punctuation,
-                                        Cow::Borrowed(","),
-                                    ));
-                                }
-                                stack.push(WriteTask::Value {
-                                    val: v,
-                                    indent_level: indent_level + 1,
-                                    depth: next_depth,
-                                });
-                                if indented {
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Whitespace,
-                                        Cow::Borrowed(" "),
-                                    ));
-                                }
-                                stack.push(WriteTask::Emit(
-                                    SpanKind::Punctuation,
-                                    Cow::Borrowed(":"),
-                                ));
-                                stack.push(WriteTask::Emit(
-                                    SpanKind::Key,
-                                    Cow::Owned(format_key(&k, indented)),
-                                ));
-                                if indented {
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Indent,
-                                        Cow::Owned(child_indent.clone()),
-                                    ));
-                                }
-                            }
-                        }
+                    let w = walk
+                        .get_or_insert_with(|| ObjectWalk::run(value, state_heap, limits, sink));
+                    if sink.should_stop() {
+                        return Ok(());
                     }
-                }
-                RuntimeValue::Intrinsics { id, .. } => {
-                    let name = Wtf8String::from("intrinsics");
-                    write_identity_object("Intrinsics", Some(&name), *id, mode, indented, sink)?;
-                }
-                RuntimeValue::DataFormat(df) => {
-                    let name = Wtf8String::from(df.name());
-                    write_identity_object(
-                        df.class().name(),
-                        Some(&name),
-                        df.iota_id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::BuiltinFn(bf) => {
-                    let name = Wtf8String::from(bf.name());
-                    write_identity_object(
-                        "Function",
-                        Some(&name),
-                        bf.iota_id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::OutputStream(s) => {
-                    write_identity_object(
-                        "OutputStream",
-                        Some(s.name()),
-                        s.id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::InputStream(s) => {
-                    write_identity_object(
-                        "InputStream",
-                        Some(s.name()),
-                        s.id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::RewindableInputStream(s) => {
-                    write_identity_object(
-                        "RewindableInputStream",
-                        Some(s.name()),
-                        s.id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::StreamMark(m) => {
-                    write_identity_object("StreamMark", None, m.id(), mode, indented, sink)?;
-                }
-                RuntimeValue::FileSystem(fs) => {
-                    let name = Wtf8String::from("fileSystem");
-                    write_identity_object(
-                        "FileSystem",
-                        Some(&name),
-                        fs.id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::Debugger(d) => {
-                    let name = Wtf8String::from("debugger");
-                    write_identity_object("Debugger", Some(&name), d.id(), mode, indented, sink)?;
-                }
-                RuntimeValue::DebuggerFormat(df) => {
-                    let name = Wtf8String::from("debuggerFormat");
-                    write_identity_object(
-                        "DebuggerFormat",
-                        Some(&name),
-                        df.id(),
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::Terminal(t) => {
-                    let name = Wtf8String::from("terminal");
-                    write_identity_object("Terminal", Some(&name), t.id(), mode, indented, sink)?;
-                }
-                RuntimeValue::FormatReader(r) => {
-                    write_identity_object("FormatReader", None, r.id(), mode, indented, sink)?;
-                }
-                RuntimeValue::Function(f) => {
-                    write_identity_object(
-                        "Function",
-                        f.name.as_ref(),
-                        f.iota,
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::Breaker(b) => {
-                    write_identity_object(
-                        "Breaker",
-                        b.iota_name.as_ref(),
-                        b.iota,
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::Error(e) => {
-                    write_identity_object("Error", None, e.iota, mode, indented, sink)?;
-                }
-                RuntimeValue::Guard(gh) => {
-                    write_identity_object(
-                        "Guard",
-                        gh.iota_name.as_ref(),
-                        gh.iota,
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                }
-                RuntimeValue::UserObject(oh) => {
-                    write_identity_object_wtf8(
-                        &oh.class.name,
-                        None,
-                        oh.iota,
-                        mode,
-                        indented,
-                        sink,
-                    )?;
-                    if let Some(heap) = state_heap {
-                        if !active_objects.insert(oh.id) || depth >= MAX_COMPARE_DEPTH {
-                            return Err(problem_err(Problem::EngineFailure {
-                                kind: Wtf8String::from("stackOverflow"),
-                                message: None,
-                            })
-                            .ending_run());
+                    if w.repeated.contains(&key) {
+                        if let Some(&label) = labels.get(&key) {
+                            sink.emit(SpanKind::Keyword, &format!("#{label}"));
+                            continue;
                         }
-                        let obj = heap.user_object(oh.id);
-                        let mut entries: BTreeMap<Wtf8String, &RuntimeValue> = BTreeMap::new();
-                        for (i, lvl) in obj.levels.iter().enumerate() {
-                            let cls_name = &heap.user_class(lvl.class_id).handle.name;
-                            for (vname, cid) in &lvl.var_cells {
-                                if let Some(ref v) = heap.cell(*cid).value {
-                                    let repeated_below = obj.levels[i + 1..].iter().any(|below| {
-                                        below.var_cells.iter().any(|(n, _)| n == vname)
-                                    });
-                                    let key = if repeated_below {
-                                        let mut kb = flan_util::Wtf8Buf::new();
-                                        kb.push_wtf8(cls_name);
-                                        kb.push_str(".");
-                                        kb.push_wtf8(vname);
-                                        kb.into_string()
-                                    } else {
-                                        vname.clone()
-                                    };
-                                    entries.insert(key, v);
-                                }
-                            }
-                        }
+                        let label = labels.len() + 1;
+                        labels.insert(key, label);
+                        sink.emit(SpanKind::Keyword, &format!("#{label}="));
+                    }
+                    write_runtime_identity(val, indented, sink);
+                    if let Some(entries) = w.states.remove(&key) {
                         sink.emit(SpanKind::Whitespace, " ");
-                        if entries.is_empty() {
+                        let total = entries.len();
+                        let next_depth = depth + 1;
+                        if max_depth.is_some_and(|m| next_depth > m) {
+                            write_cut_container("{", total == 0, total, "}", indented, sink);
+                            continue;
+                        }
+                        if total == 0 {
                             sink.emit(SpanKind::Delimiter, "{}");
-                            active_objects.remove(&oh.id);
                             continue;
                         }
                         sink.emit(SpanKind::Delimiter, "{");
@@ -4332,21 +4601,42 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                         } else {
                             String::new()
                         };
-                        stack.push(WriteTask::LeaveUserObject(oh.id));
                         stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         if indented {
                             stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
                         }
-                        let total = entries.len();
-                        let next_depth = depth + 1;
-                        for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
+                        let is_cut = max_items.is_some_and(|m| total > m);
+                        let shown = if is_cut {
+                            max_items.expect("checked Some")
+                        } else {
+                            total
+                        };
+                        if is_cut {
                             if indented {
                                 stack.push(WriteTask::Emit(
                                     SpanKind::Whitespace,
                                     Cow::Borrowed("\n"),
                                 ));
                             }
-                            if idx + 1 < total {
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Keyword,
+                                Cow::Owned(cut_text(total)),
+                            ));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        }
+                        for (idx, (k, v)) in entries.into_iter().take(shown).enumerate().rev() {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
+                            if idx + 1 < shown || is_cut {
                                 stack.push(WriteTask::Emit(
                                     SpanKind::Punctuation,
                                     Cow::Borrowed(","),
@@ -4376,382 +4666,592 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
                             }
                         }
                     }
+                    continue;
                 }
-                RuntimeValue::RuntimeMessage(msg) => {
-                    let msg_depth = depth + 1;
-                    let args_depth = depth + 2;
-                    if check_write_depth
-                        && (msg_depth > MAX_COMPARE_DEPTH || args_depth > MAX_COMPARE_DEPTH)
-                    {
-                        return Err(problem_err(Problem::WrittenTooDeep {
-                            max: BigInt::from(MAX_COMPARE_DEPTH),
-                        }));
-                    }
-                    sink.emit(
-                        SpanKind::Type,
-                        &format!("#.{}", format_name(&msg.name, indented)),
-                    );
-                    sink.emit(SpanKind::Delimiter, "(");
-                    let total = msg.args_len() + msg.keywords_len();
-                    if total == 0 {
-                        sink.emit(SpanKind::Delimiter, ")");
-                        continue;
-                    }
-                    if indented {
-                        sink.emit(SpanKind::Whitespace, "\n");
-                    }
-                    let child_indent = if indented {
-                        indent_unit.repeat(indent_level + 1)
-                    } else {
-                        String::new()
-                    };
-                    let close_indent = if indented {
-                        indent_unit.repeat(indent_level)
-                    } else {
-                        String::new()
-                    };
 
-                    stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed(")")));
-                    if indented {
-                        stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
-                        stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
+                match val {
+                    RuntimeValue::Data(v) => {
+                        write_value_at_indent_step_and_depth_with_limits(
+                            v,
+                            layout,
+                            child_mode,
+                            indent_level,
+                            indent_step,
+                            depth,
+                            limits,
+                            sink,
+                        )?;
                     }
-                    let mut idx = total;
-                    let push_kw_prefix = |stack: &mut Vec<WriteTask<'_>>, idx: &mut usize| {
-                        *idx -= 1;
-                        if *idx + 1 < total {
-                            if indented {
-                                stack.push(WriteTask::Emit(
-                                    SpanKind::Whitespace,
-                                    Cow::Borrowed("\n"),
-                                ));
-                            }
-                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
+                    RuntimeValue::RuntimeMessage(msg) => {
+                        let msg_depth = depth + 1;
+                        let args_depth = depth + 2;
+                        if check_write_depth
+                            && (msg_depth > MAX_COMPARE_DEPTH || args_depth > MAX_COMPARE_DEPTH)
+                        {
+                            return Err(problem_err(Problem::WrittenTooDeep {
+                                max: BigInt::from(MAX_COMPARE_DEPTH),
+                            }));
                         }
-                    };
-                    let push_kw_key = |stack: &mut Vec<WriteTask<'_>>, k: &Wtf8String| {
-                        if indented {
-                            stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
+                        let total = msg.args_len() + msg.keywords_len();
+                        if max_depth.is_some_and(|m| args_depth > m) {
+                            sink.emit(
+                                SpanKind::Type,
+                                &format!("#.{}", format_name(&msg.name, indented)),
+                            );
+                            write_cut_container("(", total == 0, total, ")", indented, sink);
+                            continue;
                         }
-                        stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
-                        stack.push(WriteTask::Emit(
-                            SpanKind::Key,
-                            Cow::Owned(format_key(k, indented)),
-                        ));
-                        if indented {
-                            stack.push(WriteTask::Emit(
-                                SpanKind::Indent,
-                                Cow::Owned(child_indent.clone()),
-                            ));
-                        }
-                    };
-                    match &msg.keywords {
-                        RuntimeValue::Data(Value::Record(r)) => {
-                            for (k, v) in r.iter().rev() {
-                                push_kw_prefix(&mut stack, &mut idx);
-                                stack.push(WriteTask::DataValue {
-                                    val: v,
-                                    indent_level: indent_level + 1,
-                                    depth: args_depth,
-                                });
-                                push_kw_key(&mut stack, k);
-                            }
-                        }
-                        RuntimeValue::RuntimeRecord(r) => {
-                            for (k, v) in r.iter().rev() {
-                                push_kw_prefix(&mut stack, &mut idx);
-                                stack.push(WriteTask::Value {
-                                    val: v,
-                                    indent_level: indent_level + 1,
-                                    depth: args_depth,
-                                });
-                                push_kw_key(&mut stack, k);
-                            }
-                        }
-                        _ => unreachable!(),
-                    }
-                    match &msg.args {
-                        RuntimeValue::Data(Value::Array(a)) => {
-                            let vals: Vec<&Value> = a
-                                .items()
-                                .filter_map(|it| match it {
-                                    ArrayItem::Value { value, .. } => Some(value),
-                                    ArrayItem::Holes { .. } => None,
-                                })
-                                .collect();
-                            for arg in vals.into_iter().rev() {
-                                idx -= 1;
-                                if idx + 1 < total {
-                                    if indented {
-                                        stack.push(WriteTask::Emit(
-                                            SpanKind::Whitespace,
-                                            Cow::Borrowed("\n"),
-                                        ));
-                                    }
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Punctuation,
-                                        Cow::Borrowed(","),
-                                    ));
-                                }
-                                stack.push(WriteTask::DataValue {
-                                    val: arg,
-                                    indent_level: indent_level + 1,
-                                    depth: args_depth,
-                                });
-                                if indented {
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Indent,
-                                        Cow::Owned(child_indent.clone()),
-                                    ));
-                                }
-                            }
-                        }
-                        RuntimeValue::RuntimeArray(a) => {
-                            for (_, arg) in a.entries().iter().rev() {
-                                idx -= 1;
-                                if idx + 1 < total {
-                                    if indented {
-                                        stack.push(WriteTask::Emit(
-                                            SpanKind::Whitespace,
-                                            Cow::Borrowed("\n"),
-                                        ));
-                                    }
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Punctuation,
-                                        Cow::Borrowed(","),
-                                    ));
-                                }
-                                stack.push(WriteTask::Value {
-                                    val: arg,
-                                    indent_level: indent_level + 1,
-                                    depth: args_depth,
-                                });
-                                if indented {
-                                    stack.push(WriteTask::Emit(
-                                        SpanKind::Indent,
-                                        Cow::Owned(child_indent.clone()),
-                                    ));
-                                }
-                            }
-                        }
-                        _ => unreachable!(),
-                    }
-                }
-                RuntimeValue::RuntimeArray(arr) => {
-                    let next_depth = depth + 1;
-                    if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
-                        return Err(problem_err(Problem::WrittenTooDeep {
-                            max: BigInt::from(MAX_COMPARE_DEPTH),
-                        }));
-                    }
-                    if arr.is_empty() {
-                        sink.emit(SpanKind::Delimiter, "[]");
-                        continue;
-                    }
-                    sink.emit(SpanKind::Delimiter, "[");
-                    if indented {
-                        sink.emit(SpanKind::Whitespace, "\n");
-                    }
-                    let child_indent = if indented {
-                        indent_unit.repeat(indent_level + 1)
-                    } else {
-                        String::new()
-                    };
-                    let close_indent = if indented {
-                        indent_unit.repeat(indent_level)
-                    } else {
-                        String::new()
-                    };
-
-                    // Collect array pieces in order, then push onto stack in reverse.
-                    let mut pieces: Vec<Vec<WriteTask<'_>>> = Vec::new();
-                    let mut cursor = 0usize;
-                    let push_hole_piece = |pieces: &mut Vec<Vec<WriteTask<'_>>>, count: usize| {
-                        let mut p = Vec::new();
-                        p.push(WriteTask::Emit(SpanKind::Keyword, Cow::Borrowed("hole")));
-                        if count > 1 {
-                            if indented {
-                                p.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
-                            }
-                            p.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed("*")));
-                            if indented {
-                                p.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
-                            }
-                            p.push(WriteTask::Emit(
-                                SpanKind::Int,
-                                Cow::Owned(count.to_string()),
-                            ));
-                        }
-                        pieces.push(p);
-                    };
-
-                    for (index, elem) in arr.entries() {
-                        if *index > cursor {
-                            push_hole_piece(&mut pieces, *index - cursor);
-                        }
-                        pieces.push(vec![WriteTask::Value {
-                            val: elem,
-                            indent_level: indent_level + 1,
-                            depth: next_depth,
-                        }]);
-                        cursor = *index + 1;
-                    }
-                    if arr.len() > cursor {
-                        push_hole_piece(&mut pieces, arr.len() - cursor);
-                    }
-
-                    stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
-                    if indented {
-                        stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
-                        stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
-                    }
-                    let total = pieces.len();
-                    for (idx, piece) in pieces.into_iter().enumerate().rev() {
-                        if idx + 1 < total {
-                            if indented {
-                                stack.push(WriteTask::Emit(
-                                    SpanKind::Whitespace,
-                                    Cow::Borrowed("\n"),
-                                ));
-                            }
-                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
-                        }
-                        for step in piece.into_iter().rev() {
-                            stack.push(step);
+                        sink.emit(
+                            SpanKind::Type,
+                            &format!("#.{}", format_name(&msg.name, indented)),
+                        );
+                        sink.emit(SpanKind::Delimiter, "(");
+                        if total == 0 {
+                            sink.emit(SpanKind::Delimiter, ")");
+                            continue;
                         }
                         if indented {
-                            stack.push(WriteTask::Emit(
-                                SpanKind::Indent,
-                                Cow::Owned(child_indent.clone()),
-                            ));
+                            sink.emit(SpanKind::Whitespace, "\n");
                         }
-                    }
-                }
-                RuntimeValue::RuntimeRecord(map) => {
-                    let next_depth = depth + 1;
-                    if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
-                        return Err(problem_err(Problem::WrittenTooDeep {
-                            max: BigInt::from(MAX_COMPARE_DEPTH),
-                        }));
-                    }
-                    if map.is_empty() {
-                        sink.emit(SpanKind::Delimiter, "{}");
-                        continue;
-                    }
-                    sink.emit(SpanKind::Delimiter, "{");
-                    if indented {
-                        sink.emit(SpanKind::Whitespace, "\n");
-                    }
-                    let child_indent = if indented {
-                        indent_unit.repeat(indent_level + 1)
-                    } else {
-                        String::new()
-                    };
-                    let close_indent = if indented {
-                        indent_unit.repeat(indent_level)
-                    } else {
-                        String::new()
-                    };
+                        let child_indent = if indented {
+                            indent_unit.repeat(indent_level + 1)
+                        } else {
+                            String::new()
+                        };
+                        let close_indent = if indented {
+                            indent_unit.repeat(indent_level)
+                        } else {
+                            String::new()
+                        };
 
-                    stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
-                    if indented {
-                        stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
-                    }
-                    let total = map.len();
-                    for (idx, (k, v)) in map.iter().enumerate().rev() {
+                        stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed(")")));
                         if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
                             stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
                         }
-                        if idx + 1 < total {
-                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(",")));
-                        }
-                        stack.push(WriteTask::Value {
-                            val: v,
-                            indent_level: indent_level + 1,
-                            depth: next_depth,
-                        });
-                        if indented {
-                            stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed(" ")));
-                        }
-                        stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
-                        stack.push(WriteTask::Emit(
-                            SpanKind::Key,
-                            Cow::Owned(format_key(k, indented)),
-                        ));
-                        if indented {
+
+                        let is_cut = max_items.is_some_and(|m| total > m);
+                        let shown = if is_cut {
+                            max_items.expect("checked Some")
+                        } else {
+                            total
+                        };
+                        let pos_len = msg.args_len();
+                        let shown_pos = pos_len.min(shown);
+                        let shown_kw = shown.saturating_sub(shown_pos);
+
+                        if is_cut {
                             stack.push(WriteTask::Emit(
-                                SpanKind::Indent,
-                                Cow::Owned(child_indent.clone()),
+                                SpanKind::Keyword,
+                                Cow::Owned(cut_text(total)),
                             ));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        }
+
+                        let mut idx = shown;
+                        let push_sep = |stack: &mut Vec<WriteTask<'_>>, idx: &mut usize| {
+                            *idx -= 1;
+                            if *idx + 1 < shown || is_cut {
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Whitespace,
+                                        Cow::Borrowed("\n"),
+                                    ));
+                                }
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Punctuation,
+                                    Cow::Borrowed(","),
+                                ));
+                            }
+                        };
+                        let push_kw_key = |stack: &mut Vec<WriteTask<'_>>, k: &Wtf8String| {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed(" "),
+                                ));
+                            }
+                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Key,
+                                Cow::Owned(format_name(k, indented)),
+                            ));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        };
+                        if shown_kw > 0 {
+                            match &msg.keywords {
+                                RuntimeValue::Data(Value::Record(r)) => {
+                                    let kws: Vec<(&Wtf8String, &Value)> =
+                                        r.iter().take(shown_kw).collect();
+                                    for (k, v) in kws.into_iter().rev() {
+                                        push_sep(&mut stack, &mut idx);
+                                        stack.push(WriteTask::DataValue {
+                                            val: v,
+                                            indent_level: indent_level + 1,
+                                            depth: args_depth,
+                                        });
+                                        push_kw_key(&mut stack, k);
+                                    }
+                                }
+                                RuntimeValue::RuntimeRecord(r) => {
+                                    let kws: Vec<(&Wtf8String, &RuntimeValue)> =
+                                        r.iter().take(shown_kw).collect();
+                                    for (k, v) in kws.into_iter().rev() {
+                                        push_sep(&mut stack, &mut idx);
+                                        stack.push(WriteTask::Value {
+                                            val: v,
+                                            indent_level: indent_level + 1,
+                                            depth: args_depth,
+                                        });
+                                        push_kw_key(&mut stack, k);
+                                    }
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        if shown_pos > 0 {
+                            match &msg.args {
+                                RuntimeValue::Data(Value::Array(a)) => {
+                                    let vals: Vec<&Value> = a
+                                        .items()
+                                        .filter_map(|it| match it {
+                                            ArrayItem::Value { value, .. } => Some(value),
+                                            ArrayItem::Holes { .. } => None,
+                                        })
+                                        .take(shown_pos)
+                                        .collect();
+                                    for arg in vals.into_iter().rev() {
+                                        push_sep(&mut stack, &mut idx);
+                                        stack.push(WriteTask::DataValue {
+                                            val: arg,
+                                            indent_level: indent_level + 1,
+                                            depth: args_depth,
+                                        });
+                                        if indented {
+                                            stack.push(WriteTask::Emit(
+                                                SpanKind::Indent,
+                                                Cow::Owned(child_indent.clone()),
+                                            ));
+                                        }
+                                    }
+                                }
+                                RuntimeValue::RuntimeArray(a) => {
+                                    for (_, arg) in a.entries()[..shown_pos].iter().rev() {
+                                        push_sep(&mut stack, &mut idx);
+                                        stack.push(WriteTask::Value {
+                                            val: arg,
+                                            indent_level: indent_level + 1,
+                                            depth: args_depth,
+                                        });
+                                        if indented {
+                                            stack.push(WriteTask::Emit(
+                                                SpanKind::Indent,
+                                                Cow::Owned(child_indent.clone()),
+                                            ));
+                                        }
+                                    }
+                                }
+                                _ => unreachable!(),
+                            }
                         }
                     }
-                }
-                RuntimeValue::RuntimePickle(inner) => {
-                    let next_depth = depth + 1;
-                    if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
-                        return Err(problem_err(Problem::WrittenTooDeep {
-                            max: BigInt::from(MAX_COMPARE_DEPTH),
-                        }));
-                    }
-                    let (tag, payload) = inner.as_ref();
-                    let tag_text = format_debug_tag(tag, true, indented);
-                    sink.emit(SpanKind::Type, &format!("#{tag_text}"));
-                    if matches!(
-                        payload,
-                        RuntimeValue::RuntimeArray(_)
-                            | RuntimeValue::RuntimeRecord(_)
-                            | RuntimeValue::Data(Value::Array(_) | Value::Record(_))
-                    ) {
+                    RuntimeValue::RuntimeArray(arr) => {
+                        let next_depth = depth + 1;
+                        if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
+                            return Err(problem_err(Problem::WrittenTooDeep {
+                                max: BigInt::from(MAX_COMPARE_DEPTH),
+                            }));
+                        }
+                        let total_size = arr.entries().len();
+                        if max_depth.is_some_and(|m| next_depth > m) {
+                            write_cut_container(
+                                "[",
+                                arr.is_empty(),
+                                total_size,
+                                "]",
+                                indented,
+                                sink,
+                            );
+                            continue;
+                        }
+                        if arr.is_empty() {
+                            sink.emit(SpanKind::Delimiter, "[]");
+                            continue;
+                        }
+                        sink.emit(SpanKind::Delimiter, "[");
                         if indented {
-                            sink.emit(SpanKind::Whitespace, " ");
+                            sink.emit(SpanKind::Whitespace, "\n");
                         }
-                        stack.push(WriteTask::Value {
-                            val: payload,
-                            indent_level,
-                            depth: next_depth,
-                        });
-                    } else {
-                        sink.emit(SpanKind::Delimiter, "(");
-                        stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed(")")));
-                        stack.push(WriteTask::Value {
-                            val: payload,
-                            indent_level,
-                            depth: next_depth,
-                        });
+                        let child_indent = if indented {
+                            indent_unit.repeat(indent_level + 1)
+                        } else {
+                            String::new()
+                        };
+                        let close_indent = if indented {
+                            indent_unit.repeat(indent_level)
+                        } else {
+                            String::new()
+                        };
+
+                        // Collect up to `max_items` array pieces in order,
+                        // stopping early with a cut piece if another item
+                        // follows.
+                        let mut pieces: Vec<Vec<WriteTask<'_>>> = Vec::new();
+                        let mut cursor = 0usize;
+                        let mut is_cut = false;
+                        let push_hole_piece =
+                            |pieces: &mut Vec<Vec<WriteTask<'_>>>, count: usize| {
+                                let mut p = Vec::new();
+                                p.push(WriteTask::Emit(SpanKind::Keyword, Cow::Borrowed("hole")));
+                                if count > 1 {
+                                    if indented {
+                                        p.push(WriteTask::Emit(
+                                            SpanKind::Whitespace,
+                                            Cow::Borrowed(" "),
+                                        ));
+                                    }
+                                    p.push(WriteTask::Emit(
+                                        SpanKind::Punctuation,
+                                        Cow::Borrowed("*"),
+                                    ));
+                                    if indented {
+                                        p.push(WriteTask::Emit(
+                                            SpanKind::Whitespace,
+                                            Cow::Borrowed(" "),
+                                        ));
+                                    }
+                                    p.push(WriteTask::Emit(
+                                        SpanKind::Int,
+                                        Cow::Owned(count.to_string()),
+                                    ));
+                                }
+                                pieces.push(p);
+                            };
+
+                        for (index, elem) in arr.entries() {
+                            if *index > cursor {
+                                if max_items.is_some_and(|m| pieces.len() >= m) {
+                                    is_cut = true;
+                                    break;
+                                }
+                                push_hole_piece(&mut pieces, *index - cursor);
+                            }
+                            if max_items.is_some_and(|m| pieces.len() >= m) {
+                                is_cut = true;
+                                break;
+                            }
+                            pieces.push(vec![WriteTask::Value {
+                                val: elem,
+                                indent_level: indent_level + 1,
+                                depth: next_depth,
+                            }]);
+                            cursor = *index + 1;
+                        }
+                        if !is_cut && arr.len() > cursor {
+                            if max_items.is_some_and(|m| pieces.len() >= m) {
+                                is_cut = true;
+                            } else {
+                                push_hole_piece(&mut pieces, arr.len() - cursor);
+                            }
+                        }
+                        if is_cut {
+                            pieces.push(vec![WriteTask::Emit(
+                                SpanKind::Keyword,
+                                Cow::Owned(cut_text(total_size)),
+                            )]);
+                        }
+
+                        stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
+                        if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
+                            stack.push(WriteTask::Emit(SpanKind::Whitespace, Cow::Borrowed("\n")));
+                        }
+                        let total_pieces = pieces.len();
+                        for (idx, piece) in pieces.into_iter().enumerate().rev() {
+                            if idx + 1 < total_pieces {
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Whitespace,
+                                        Cow::Borrowed("\n"),
+                                    ));
+                                }
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Punctuation,
+                                    Cow::Borrowed(","),
+                                ));
+                            }
+                            for step in piece.into_iter().rev() {
+                                stack.push(step);
+                            }
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        }
                     }
+                    RuntimeValue::RuntimeRecord(map) => {
+                        let next_depth = depth + 1;
+                        if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
+                            return Err(problem_err(Problem::WrittenTooDeep {
+                                max: BigInt::from(MAX_COMPARE_DEPTH),
+                            }));
+                        }
+                        let total = map.len();
+                        if max_depth.is_some_and(|m| next_depth > m) {
+                            write_cut_container("{", total == 0, total, "}", indented, sink);
+                            continue;
+                        }
+                        if total == 0 {
+                            sink.emit(SpanKind::Delimiter, "{}");
+                            continue;
+                        }
+                        sink.emit(SpanKind::Delimiter, "{");
+                        if indented {
+                            sink.emit(SpanKind::Whitespace, "\n");
+                        }
+                        let child_indent = if indented {
+                            indent_unit.repeat(indent_level + 1)
+                        } else {
+                            String::new()
+                        };
+                        let close_indent = if indented {
+                            indent_unit.repeat(indent_level)
+                        } else {
+                            String::new()
+                        };
+
+                        stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
+                        if indented {
+                            stack.push(WriteTask::Emit(SpanKind::Indent, Cow::Owned(close_indent)));
+                        }
+                        let is_cut = max_items.is_some_and(|m| total > m);
+                        let shown = if is_cut {
+                            max_items.expect("checked Some")
+                        } else {
+                            total
+                        };
+                        if is_cut {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Keyword,
+                                Cow::Owned(cut_text(total)),
+                            ));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        }
+                        let entries: Vec<(&Wtf8String, &RuntimeValue)> =
+                            map.iter().take(shown).collect();
+                        for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
+                            if idx + 1 < shown || is_cut {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Punctuation,
+                                    Cow::Borrowed(","),
+                                ));
+                            }
+                            stack.push(WriteTask::Value {
+                                val: v,
+                                indent_level: indent_level + 1,
+                                depth: next_depth,
+                            });
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed(" "),
+                                ));
+                            }
+                            stack.push(WriteTask::Emit(SpanKind::Punctuation, Cow::Borrowed(":")));
+                            stack.push(WriteTask::Emit(
+                                SpanKind::Key,
+                                Cow::Owned(format_key(k, indented)),
+                            ));
+                            if indented {
+                                stack.push(WriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                            }
+                        }
+                    }
+                    RuntimeValue::RuntimePickle(inner) => {
+                        let next_depth = depth + 1;
+                        if check_write_depth && next_depth > MAX_COMPARE_DEPTH {
+                            return Err(problem_err(Problem::WrittenTooDeep {
+                                max: BigInt::from(MAX_COMPARE_DEPTH),
+                            }));
+                        }
+                        let (tag, payload) = inner.as_ref();
+                        let tag_text = format_debug_tag(tag, true, indented);
+                        sink.emit(SpanKind::Type, &format!("#{tag_text}"));
+                        if max_depth.is_some_and(|m| next_depth > m) {
+                            sink.emit(SpanKind::Delimiter, "(");
+                            sink.emit(SpanKind::Keyword, "...");
+                            sink.emit(SpanKind::Delimiter, ")");
+                            continue;
+                        }
+                        if matches!(
+                            payload,
+                            RuntimeValue::RuntimeArray(_)
+                                | RuntimeValue::RuntimeRecord(_)
+                                | RuntimeValue::Data(Value::Array(_) | Value::Record(_))
+                        ) {
+                            if indented {
+                                sink.emit(SpanKind::Whitespace, " ");
+                            }
+                            stack.push(WriteTask::Value {
+                                val: payload,
+                                indent_level,
+                                depth: next_depth,
+                            });
+                        } else {
+                            sink.emit(SpanKind::Delimiter, "(");
+                            stack.push(WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed(")")));
+                            stack.push(WriteTask::Value {
+                                val: payload,
+                                indent_level,
+                                depth: next_depth,
+                            });
+                        }
+                    }
+                    _ => unreachable!("identity-bearing variants handled above"),
                 }
-            },
+            }
         }
     }
     Ok(())
 }
 
-fn write_identity_object(
+fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn OutputSink) {
+    match val {
+        RuntimeValue::Iota(iota) => {
+            emit_identity_str("Iota", iota.name.as_ref(), iota.id, indented, sink);
+        }
+        RuntimeValue::Class(cls) => {
+            let iota_name = cls.iota_name();
+            emit_identity_str("Class", iota_name.as_ref(), cls.iota_id(), indented, sink);
+        }
+        RuntimeValue::Intrinsics { id, .. } => {
+            let name = Wtf8String::from("intrinsics");
+            emit_identity_str("Intrinsics", Some(&name), *id, indented, sink);
+        }
+        RuntimeValue::DataFormat(df) => {
+            let name = Wtf8String::from(df.name());
+            emit_identity_str(df.class().name(), Some(&name), df.iota_id(), indented, sink);
+        }
+        RuntimeValue::BuiltinFn(bf) => {
+            let name = Wtf8String::from(bf.name());
+            emit_identity_str("Function", Some(&name), bf.iota_id(), indented, sink);
+        }
+        RuntimeValue::OutputStream(s) => {
+            emit_identity_str("OutputStream", Some(s.name()), s.id(), indented, sink);
+        }
+        RuntimeValue::InputStream(s) => {
+            emit_identity_str("InputStream", Some(s.name()), s.id(), indented, sink);
+        }
+        RuntimeValue::RewindableInputStream(s) => {
+            emit_identity_str(
+                "RewindableInputStream",
+                Some(s.name()),
+                s.id(),
+                indented,
+                sink,
+            );
+        }
+        RuntimeValue::StreamMark(m) => {
+            emit_identity_str("StreamMark", None, m.id(), indented, sink);
+        }
+        RuntimeValue::FileSystem(fs) => {
+            let name = Wtf8String::from("fileSystem");
+            emit_identity_str("FileSystem", Some(&name), fs.id(), indented, sink);
+        }
+        RuntimeValue::Debugger(d) => {
+            let name = Wtf8String::from("debugger");
+            emit_identity_str("Debugger", Some(&name), d.id(), indented, sink);
+        }
+        RuntimeValue::DebuggerFormat(df) => {
+            let name = Wtf8String::from("debuggerFormat");
+            emit_identity_str("DebuggerFormat", Some(&name), df.id(), indented, sink);
+        }
+        RuntimeValue::Terminal(t) => {
+            let name = Wtf8String::from("terminal");
+            emit_identity_str("Terminal", Some(&name), t.id(), indented, sink);
+        }
+        RuntimeValue::Vats(v) => {
+            let name = Wtf8String::from("vats");
+            emit_identity_str("Vats", Some(&name), v.id(), indented, sink);
+        }
+        RuntimeValue::Vat(v) => {
+            emit_identity_str("Vat", None, v.id(), indented, sink);
+        }
+        RuntimeValue::Forwarder(fwd) => {
+            emit_identity_str("Forwarder", fwd.iota_name(), fwd.id(), indented, sink);
+        }
+        RuntimeValue::FormatReader(r) => {
+            emit_identity_str("FormatReader", None, r.id(), indented, sink);
+        }
+        RuntimeValue::Function(f) => {
+            emit_identity_str("Function", f.name.as_ref(), f.iota, indented, sink);
+        }
+        RuntimeValue::Breaker(b) => {
+            emit_identity_str("Breaker", b.iota_name.as_ref(), b.iota, indented, sink);
+        }
+        RuntimeValue::Error(e) => {
+            emit_identity_str("Error", None, e.iota, indented, sink);
+        }
+        RuntimeValue::Guard(gh) => {
+            emit_identity_str("Guard", gh.iota_name.as_ref(), gh.iota, indented, sink);
+        }
+        RuntimeValue::UserObject(oh) => {
+            emit_identity_wtf8(&oh.class.name, None, oh.iota, indented, sink);
+        }
+        _ => unreachable!("non-identity variant passed to write_runtime_identity"),
+    }
+}
+
+fn emit_identity_str(
     class_name: &'static str,
     iota_name: Option<&Wtf8String>,
     id: i64,
-    mode: FormatMode,
     indented: bool,
     sink: &mut dyn OutputSink,
-) -> Result<(), RuntimeError> {
+) {
     let class_wtf8 = Wtf8String::from(class_name);
-    write_identity_object_wtf8(&class_wtf8, iota_name, id, mode, indented, sink)
+    emit_identity_wtf8(&class_wtf8, iota_name, id, indented, sink);
 }
 
-fn write_identity_object_wtf8(
+fn emit_identity_wtf8(
     class_name: &Wtf8String,
     iota_name: Option<&Wtf8String>,
     id: i64,
-    mode: FormatMode,
     indented: bool,
     sink: &mut dyn OutputSink,
-) -> Result<(), RuntimeError> {
-    if matches!(mode, FormatMode::Fval1 { .. }) {
-        return Err(problem_err(Problem::ClassNotWritable {
-            format_name: Wtf8String::from("fval1"),
-            class_name: class_name.clone(),
-        }));
-    }
+) {
     sink.emit(
         SpanKind::Type,
         &format!("#{}", format_name(class_name, indented)),
@@ -4762,7 +5262,6 @@ fn write_identity_object_wtf8(
         None => sink.emit(SpanKind::Int, &id.to_string()),
     }
     sink.emit(SpanKind::Delimiter, ")");
-    Ok(())
 }
 
 #[cfg(test)]
@@ -4918,7 +5417,17 @@ mod tests {
             b.push(val).unwrap();
             val = b.finish().unwrap();
         }
-        let s = stringify_runtime_debug(&val, Layout::Compact).unwrap();
-        assert_eq!(s.len(), 20_000 * 2 + "#Intrinsics(intrinsics)".len());
+        let cut = stringify_runtime_debug(&val, Layout::Compact).unwrap();
+        assert_eq!(
+            cut,
+            format!("{}...size 1{}", "[".repeat(51), "]".repeat(51))
+        );
+        let full = super::stringify_runtime_debug_with_limits(
+            &val,
+            Layout::Compact,
+            flan_fval1::DebugLimits::NONE,
+        )
+        .unwrap();
+        assert_eq!(full.len(), 20_000 * 2 + "#Intrinsics(intrinsics)".len());
     }
 }

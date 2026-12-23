@@ -689,7 +689,7 @@ describe('static members', () => {
       /Cannot use static variable `x` before it is assigned/],
     ['class A { static const x; static { const x = 1 } }',
       /Cannot declare `x` in a static block/],
-    ['class A { static { x = 1 }; static const x }',
+    ['class A { static { x = 1 }; static const y }',
       /Cannot assign to undeclared variable `x`/],
     ['class A { static { return 1 } }',
       /Cannot use `return` in a static block/],
