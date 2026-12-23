@@ -356,7 +356,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_quant_form_with_line_mode(&mut self) -> Result<Value, ParseError> {
-        let open = self.expect_punct("[", None)?;
+        self.expect_punct("[", None)?;
         let unit_tok = self.lexer.next_in_tag_place()?;
         let unit = match unit_tok.to_fval_token() {
             Some(ft) => parse_broad_tag(self.lexer.inner_mut(), &ft, TagKind::QuantUnit)?,
@@ -377,7 +377,6 @@ impl<'a> Parser<'a> {
             _ => return Err(self.mismatch(&num_tok, "a number")),
         };
         self.expect_punct("]", None)?;
-        self.lexer.resume_at_line_breaks(open.pos);
         let qn = match num_val {
             Value::Int(n) => flan_data_model::QuantNumber::Int(n),
             Value::Float(x) => flan_data_model::QuantNumber::Float(x),
@@ -554,7 +553,6 @@ impl<'a> Parser<'a> {
         let depth = self.next_depth(&open, parent_depth)?;
         let token = self.lexer.next_token()?;
         if token.is_punct("]") {
-            self.lexer.resume_at_line_breaks(open.pos);
             return Ok(Step::Done(Ret::Value(ValueItem::Lit(Value::Array(
                 FabricArrayBuilder::new().build(),
             )))));
@@ -643,7 +641,6 @@ impl<'a> Parser<'a> {
                 let sep = self.lexer.next_token()?;
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 if !sep.is_punct(",") {
@@ -678,7 +675,6 @@ impl<'a> Parser<'a> {
                 ));
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 let next = self.lexer.next_token()?;
@@ -848,7 +844,6 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         if sep.is_punct("]") {
             let res = self.finish_array(open_pos, items, has_expr)?;
-            self.lexer.resume_at_line_breaks(open_pos);
             return Ok(Step::Done(Ret::Value(res)));
         }
         if !sep.is_punct(",") {
@@ -1084,7 +1079,6 @@ impl<'a> Parser<'a> {
         let depth = self.next_depth(&open, parent_depth)?;
         let token = self.lexer.next_in_tag_place()?;
         if token.is_punct("}") {
-            self.lexer.resume_at_line_breaks(open.pos);
             return Ok(Step::Done(Ret::Value(ValueItem::Lit(Value::Record(
                 FabricRecord::empty(),
             )))));
@@ -1233,7 +1227,6 @@ impl<'a> Parser<'a> {
                 });
                 if sep.is_punct("}") {
                     let res = self.finish_record(open_pos, entries, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 if !sep.is_punct(",") {
@@ -1282,7 +1275,6 @@ impl<'a> Parser<'a> {
                 });
                 if sep.is_punct("}") {
                     let res = self.finish_record(open_pos, entries, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 let next = self.lexer.next_in_tag_place()?;
@@ -1366,7 +1358,6 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         if sep.is_punct("}") {
             let res = self.finish_record(open_pos, entries, has_expr)?;
-            self.lexer.resume_at_line_breaks(open_pos);
             return Ok(Step::Done(Ret::Value(res)));
         }
         if !sep.is_punct(",") {

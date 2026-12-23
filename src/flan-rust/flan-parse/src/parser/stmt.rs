@@ -449,9 +449,9 @@ impl<'a> Parser<'a> {
                 }
                 self.check_doc_attachment(&doc, doc_pos)?;
                 first = self.next_after_doc(doc_pos)?;
+                let is_top_level_stmt = at_top && self.mode == ParseMode::TopLevel;
                 if first.is_word(self.src(), "import")
-                    || first.is_punct("=>")
-                    || first.is_punct("?")
+                    || (!is_top_level_stmt && (first.is_punct("=>") || first.is_punct("?")))
                 {
                     return Err(self.doc_comment_not_expected(doc_pos));
                 }
@@ -559,9 +559,7 @@ impl<'a> Parser<'a> {
                 self.check_not_block_name(&name, name_tok.pos)?;
                 let name_span = self.span_of(name_tok.pos, name_tok.end);
 
-                if self.decl_scopes.contains_in_current(&name)
-                    || self.bound_inside.as_ref() == Some(&name)
-                {
+                if self.decl_scopes.contains_in_current(&name) {
                     return Err(self.syn_msg(
                         name_tok.pos,
                         format!("Cannot declare `{}` twice.", reference_text_of(&name)),

@@ -444,8 +444,6 @@ impl<'a> StatementLexer<'a> {
     pub fn peek_token(&mut self) -> FlanToken {
         let saved_mark = self.inner.mark();
         let saved_last_token_end = self.last_token_end;
-        let saved_last_ends_operand = self.last_ends_operand;
-        let saved_last_end = self.last_end;
         let result = self.next_token();
         self.inner.reset(saved_mark);
         let tok = result.unwrap_or_else(|error| {
@@ -463,8 +461,6 @@ impl<'a> StatementLexer<'a> {
             }
         });
         self.last_token_end = saved_last_token_end;
-        self.last_ends_operand = saved_last_ends_operand;
-        self.last_end = saved_last_end;
         tok
     }
 

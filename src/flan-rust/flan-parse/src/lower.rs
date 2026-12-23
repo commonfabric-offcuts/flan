@@ -3844,6 +3844,123 @@ mod tests {
         )
         .expect_err("topLevel forbids importing itemName");
         assert!(matches!(err, ParseError::Syntax(_)));
+
+        // Declaring `itemName` with `let`, `const`, `fn`, or `class` shadows the
+        // item parameter in an inner scope, and an unused declaration is still an error.
+        for src in [
+            "let it = 2; it",
+            "const it = 2; it",
+            "fn it() => 2; it()",
+            "class it {}; it",
+        ] {
+            assert!(
+                parse_and_lower(src, ParseMode::TopLevel, false, &[], Some(Some(&it))).is_ok(),
+                "expected `{src}` to shadow itemName cleanly"
+            );
+        }
+        let unused_err = parse_and_lower(
+            "let it = 2; 3",
+            ParseMode::TopLevel,
+            false,
+            &[],
+            Some(Some(&it)),
+        )
+        .expect_err("unused shadowing declaration is still an error");
+        assert!(
+            unused_err.to_string().contains("Unused variable `it`"),
+            "got: {unused_err}"
+        );
+
+        // Doc comment directly before `?` in `@topLevel` parses `?` as expression start.
+        let doc_q_err = parse_and_lower(
+            "---\nhello\n---?\na id(fn) => a",
+            ParseMode::TopLevel,
+            false,
+            &[],
+            Some(None),
+        )
+        .expect_err("doc comment followed by `?` in topLevel");
+        assert_eq!(
+            doc_q_err.to_string(),
+            "test.flan:3:4: Unexpected token `?`; expected an expression."
+        );
+    }
+
+    #[test]
+    fn parser_edge_cases_from_differential_testing() {
+        // Record/array/paren superclass keeps line mode off across the newline
+        // until the operand ends.
+        let err = parse_and_lower(
+            "class B extends {}\nclass C {}",
+            ParseMode::Program,
+            false,
+            &[],
+            None,
+        )
+        .expect_err("missing class body brace");
+        assert_eq!(
+            err.to_string(),
+            "test.flan:2:1: Unexpected token `class`; expected `{`."
+        );
+
+        // `class(1)` in `extends` position is rejected as a bare `class` operand.
+        let err = parse_and_lower(
+            "class P extends class(1) {}",
+            ParseMode::Program,
+            false,
+            &[],
+            None,
+        )
+        .expect_err("bare class in extends");
+        assert_eq!(
+            err.to_string(),
+            "test.flan:1:17: Cannot use a `class` as an operand without parentheses."
+        );
+
+        // A negative literal on the line after an import stays a signed literal,
+        // not unary `-` applied to a positive literal.
+        let core = parse_and_lower(
+            "import { fval1 } from core:dataFormats\n-1\nfval1",
+            ParseMode::Program,
+            false,
+            &[],
+            None,
+        )
+        .expect("import followed by negative literal");
+        let CoreExpr::Block(b) = &*core.body else {
+            panic!("expected block");
+        };
+        let flan_ast::core_ast::CoreBlockStmt::Expr(stmt_expr) = &b.statements[0] else {
+            panic!("expected expression statement");
+        };
+        assert!(matches!(
+            &**stmt_expr,
+            CoreExpr::Literal(lit)
+                if matches!(
+                    &lit.value,
+                    flan_data_model::Value::Int(n) if *n == flan_data_model::FabricInt::from(-1)
+                )
+        ));
+
+        // Multi-piece array with a continued literal covers the full expression span.
+        let core = parse_and_lower("[10, hole, 30?][1]", ParseMode::Eval, false, &[], None)
+            .expect("multi-piece array with continued element");
+        let CoreExpr::Call(index_call) = &*core.body else {
+            panic!("expected index call");
+        };
+        let CoreExpr::Call(concat_call) = &*index_call.target else {
+            panic!("expected concat call");
+        };
+        let CoreExpr::Message(concat_msg) = &*concat_call.message else {
+            panic!("expected concat message");
+        };
+        let CoreExpr::Call(piece_call) = &concat_msg.args[2] else {
+            panic!("expected intrinsics.array piece call");
+        };
+        assert_eq!(
+            piece_call.span.as_ref().map(|s| (s.start, s.length)),
+            Some((Some(11), Some(3)))
+        );
     }
 
     #[test]

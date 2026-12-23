@@ -627,9 +627,7 @@ enum BlockPending {
 }
 
 enum IfState {
-    Test {
-        open_paren_pos: usize,
-    },
+    Test,
     Then {
         test: Box<Expr>,
         open_brace_pos: usize,
@@ -642,9 +640,7 @@ enum IfState {
 }
 
 enum WhileState {
-    Cond {
-        open_paren_pos: usize,
-    },
+    Cond,
     Body {
         cond: Box<Expr>,
         open_brace_pos: usize,
@@ -723,7 +719,6 @@ enum ArgPending {
         opt_pos: usize,
     },
     ParenOrComputedKey {
-        open_pos: usize,
         arg_start: usize,
     },
 }
@@ -824,9 +819,7 @@ enum ParseFrame {
         separated: bool,
         pending: BlockPending,
     },
-    Paren {
-        open_pos: usize,
-    },
+    Paren,
     BlockExpr {
         open_pos: usize,
         saved_line_mode: LineModeState,
@@ -858,7 +851,6 @@ enum ParseFrame {
     NewTarget {
         kw_pos: usize,
         kw_end: usize,
-        open_paren_pos: usize,
     },
     NewArgs {
         kw_pos: usize,
@@ -1601,13 +1593,12 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance("ident".len()),
             "expected `ident` word"
         );
-        let open = self.expect_punct("(", None)?;
+        let _open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {
             return Err(self.mismatch(&name_tok, "a string"));
         };
         self.expect_punct(")", None)?;
-        self.lexer.resume_at_line_breaks(open.pos);
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(self.syn(SyntaxError::symbol_too_long(
                 MAX_SYMBOL_LENGTH,
@@ -1834,12 +1825,11 @@ impl<'a> Parser<'a> {
                 closer, no_result, at_top, statements, separated, pending, ret, stack,
             ),
 
-            ParseFrame::Paren { open_pos } => {
+            ParseFrame::Paren => {
                 let Ret::Expr(inner) = ret else {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
-                self.lexer.resume_at_line_breaks(open_pos);
                 Ok(Step::Done(Ret::Primary(PrimaryResult::plain(inner.expr))))
             }
 
@@ -1889,11 +1879,9 @@ impl<'a> Parser<'a> {
 
             ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
-            ParseFrame::NewTarget {
-                kw_pos,
-                kw_end,
-                open_paren_pos,
-            } => self.resume_new_target(kw_pos, kw_end, open_paren_pos, ret, stack),
+            ParseFrame::NewTarget { kw_pos, kw_end } => {
+                self.resume_new_target(kw_pos, kw_end, ret, stack)
+            }
 
             ParseFrame::NewArgs {
                 kw_pos,
