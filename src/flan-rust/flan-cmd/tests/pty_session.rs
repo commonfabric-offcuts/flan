@@ -624,7 +624,7 @@ mod unix_tests {
         assert_eq!(out2.status.code(), Some(1));
         assert_eq!(
             String::from_utf8(out2.stderr).unwrap(),
-            "program:1:1-29: Cannot write to `stdout`: EBADF.\n"
+            "(program):1:1-29: Cannot write to `stdout`: EBADF.\n"
         );
 
         // 3. Stderr read-only after stdout print -> stdout stays written, exit 1.
@@ -664,7 +664,7 @@ mod unix_tests {
         assert_eq!(out4a.status.code(), Some(1));
         assert_eq!(
             String::from_utf8(out4a.stderr).unwrap(),
-            "program:1:25-46: Cannot write to `stdout`: EBADF.\n"
+            "(program):1:25-46: Cannot write to `stdout`: EBADF.\n"
         );
 
         let out4b = flan_cmd()
@@ -679,7 +679,7 @@ mod unix_tests {
         assert_eq!(out4b.status.code(), Some(1));
         assert_eq!(
             String::from_utf8(out4b.stderr).unwrap(),
-            "program:1:25-53: Cannot write to `stdout`: EBADF.\n"
+            "(program):1:25-53: Cannot write to `stdout`: EBADF.\n"
         );
 
         // 5. Program error after a failed held stdout write reports unlocated stdout EBADF, exit 1.
@@ -723,7 +723,7 @@ mod unix_tests {
         assert!(out7.stdout.is_empty());
         assert_eq!(
             String::from_utf8(out7.stderr).unwrap(),
-            "stdin: Cannot read: EBADF.\n"
+            "(stdin): Cannot read: EBADF.\n"
         );
     }
 
@@ -1442,7 +1442,7 @@ mod unix_tests {
         assert_eq!(
             run_single_entry("stdout.printStr(\"a\"); stdout.close(); [1][@x]", 1),
             format!(
-                "a\nentry1:1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{STREAMS_REQUIRED} `stdout` is now closed.\n"
+                "a\n(entry #1):1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{STREAMS_REQUIRED} `stdout` is now closed.\n"
             )
         );
         assert_eq!(

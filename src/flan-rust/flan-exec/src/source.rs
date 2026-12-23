@@ -1,5 +1,5 @@
 //! Source text registry for resolving error locations back to earlier REPL
-//! entries (`entry1`, `entry2`, ...) and stamping source paths onto spans.
+//! entries (`(entry #1)`, `(entry #2)`, ...) and stamping source paths onto spans.
 
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -10,17 +10,18 @@ use flan_util::Span;
 /// `CodeUnit` produced from an entry or file.
 #[derive(Clone, Debug)]
 pub(crate) struct SourceEntry {
-    /// Display path of the source (e.g., `"entry1"`, `"program"`, or file path).
+    /// Display path of the source (e.g., `"(entry #1)"`, `"(program)"`, or file path).
     pub(crate) path: Option<String>,
     /// Full UTF-8 source text used to convert byte/code-point offsets into
     /// line and column numbers, or `None` for AST programs loaded from FVAL1.
     pub(crate) text: Option<String>,
 }
 
-/// Session-scoped weak registry mapping source path names (such as `"entry1"`,
-/// `"entry2"`, ...) to their [`SourceEntry`] texts while any live [`CodeUnit`]
-/// or recent diagnostic still references them, so runtime errors raised inside
-/// functions defined by earlier entries format as `entry5:1:13-17` while
+/// Session-scoped weak registry mapping source path names (such as
+/// `"(entry #1)"`, `"(entry #2)"`, ...) to their [`SourceEntry`] texts while
+/// any live [`CodeUnit`] or recent diagnostic still references them, so runtime
+/// errors raised inside functions defined by earlier entries format as
+/// `(entry #5):1:13-17` while
 /// constant-only or collected entries are reclaimed instead of retained
 /// indefinitely.
 #[derive(Clone, Debug, Default)]

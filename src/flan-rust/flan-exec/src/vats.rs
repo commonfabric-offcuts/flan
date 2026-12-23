@@ -248,6 +248,7 @@ pub struct ForwarderHandle {
     vat_id: VatId,
     iota_name: Option<Wtf8String>,
     origin_vat: VatId,
+    source_name: Option<Wtf8String>,
 }
 
 impl ForwarderHandle {
@@ -259,6 +260,7 @@ impl ForwarderHandle {
         vat_id: VatId,
         iota_name: Option<Wtf8String>,
         origin_vat: VatId,
+        source_name: Option<Wtf8String>,
     ) -> Self {
         Self {
             id,
@@ -266,6 +268,7 @@ impl ForwarderHandle {
             vat_id,
             iota_name,
             origin_vat,
+            source_name,
         }
     }
 
@@ -292,6 +295,12 @@ impl ForwarderHandle {
     /// Returns the vat that owns the object this forwarder stands for.
     pub const fn origin_vat(&self) -> VatId {
         self.origin_vat
+    }
+
+    /// Returns the forwarded stream's text source name when forwarding an
+    /// input stream, or `None` for other targets.
+    pub fn source_name(&self) -> Option<&Wtf8String> {
+        self.source_name.as_ref()
     }
 }
 
@@ -3004,8 +3013,14 @@ const b = seqOf(v.children[0])
         );
         vats.root().reap_child(kept_id);
         let held_vat = RuntimeValue::Vat(VatObjHandle::new(10, VatId::ROOT, kept_id));
-        let held_fwd =
-            RuntimeValue::Forwarder(ForwarderHandle::new(11, 99, VatId::ROOT, None, kept_id));
+        let held_fwd = RuntimeValue::Forwarder(ForwarderHandle::new(
+            11,
+            99,
+            VatId::ROOT,
+            None,
+            kept_id,
+            None,
+        ));
 
         // Root only `held_vat`: kept_id survives GC with its Exited(7) endReason.
         heap.collect_garbage_with_vats(&mut vats, |m| {

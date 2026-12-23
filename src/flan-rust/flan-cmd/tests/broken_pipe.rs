@@ -42,7 +42,7 @@ mod unix_tests {
         assert_eq!(out2.status.code(), Some(141));
         assert_eq!(
             String::from_utf8(out2.stderr).unwrap(),
-            "program:1:25-31: Index must be an `Int`; got a value of class `Symbol`.\n"
+            "(program):1:25-31: Index must be an `Int`; got a value of class `Symbol`.\n"
         );
 
         // 3. Usage error to gone stderr -> quiet exit 141 (never panic 101).

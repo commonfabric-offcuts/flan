@@ -1852,7 +1852,7 @@ fn data_formats_parse_write_options_utf8_blob_and_wtf8_paths() {
         .unwrap();
     assert_eq!(
         stringify_runtime_debug(&prob, Layout::Compact).unwrap(),
-        "#core.problem.NotWellFormed@1{column:2,formatName:@json,line:2,message:\"Invalid UTF-8 byte sequence at byte 3.\",path:\"text\"}"
+        "#core.problem.NotWellFormed@1{column:2,formatName:@json,line:2,message:\"Invalid UTF-8 byte sequence at byte 3.\",path:\"(text)\"}"
     );
 
     // Unpaired surrogates in `path` and string input are preserved as WTF-8.
@@ -1914,10 +1914,10 @@ fn parses_and_writes_deep_json_and_fvj1_iteratively_on_1mib_stack() {
             assert!(err.ends_run());
             assert_eq!(
                 s.format_error(&err, Some(&too_deep), Some("program")),
-                "text:1:513: Nesting too deep: more than 512 levels."
+                "(text):1:513: Nesting too deep: more than 512 levels."
             );
 
-            // FVJ1 513 nested arrays include exact column location `text:1:518`.
+            // FVJ1 513 nested arrays include exact column location `(text):1:518`.
             let fvj1_too_deep = format!("dataFormats.fvj1.parse(\"fvj1:{depth_513}\")");
             let err = s
                 .eval(&fvj1_too_deep, Some("program"), ParseMode::Eval)
@@ -1925,7 +1925,7 @@ fn parses_and_writes_deep_json_and_fvj1_iteratively_on_1mib_stack() {
             assert!(err.ends_run());
             assert_eq!(
                 s.format_error(&err, Some(&fvj1_too_deep), Some("program")),
-                "text:1:518: Nesting too deep: more than 512 levels."
+                "(text):1:518: Nesting too deep: more than 512 levels."
             );
         })
         .expect("spawn 1 MiB thread");
@@ -1988,7 +1988,7 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
     for (src, expected) in [
         (
             "dataFormats.fvj1.parse(\"42\")",
-            "text:1:1: Expected the `fvj1:` prefix.",
+            "(text):1:1: Expected the `fvj1:` prefix.",
         ),
         (
             "dataFormats.fval1.write(stdout, Int)",
@@ -1996,15 +1996,15 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
         ),
         (
             "dataFormats.json.parse(\"x\")",
-            "text:1:1: Unexpected word: `x`.",
+            "(text):1:1: Unexpected word: `x`.",
         ),
         (
             "dataFormats.jsonc.parse(\"x\")",
-            "text:1:1: Unexpected word: `x`.",
+            "(text):1:1: Unexpected word: `x`.",
         ),
         (
             "dataFormats.fvj1.parse(\"fvj1:x\")",
-            "text:1:6: Unexpected word: `x`.",
+            "(text):1:6: Unexpected word: `x`.",
         ),
         (
             "dataFormats.debug.write(stdout, k: 1)",
@@ -3460,7 +3460,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     );
     assert_eq!(
         err_arr,
-        "text:1:9: Array too long: more than 4294967295 elements."
+        "(text):1:9: Array too long: more than 4294967295 elements."
     );
 
     let (err_q, _) = eval_debug(
@@ -5212,7 +5212,7 @@ fn format_readers_slow_chunks_split_crlf_and_utf8_locations() {
         .unwrap();
     assert_eq!(
         stringify_runtime_debug(&res2, Layout::Compact).unwrap(),
-        "[\"a\",\"stdin:2:2: Invalid UTF-8 byte sequence at byte 4.\"]"
+        "[\"a\",\"(stdin):2:2: Invalid UTF-8 byte sequence at byte 4.\"]"
     );
 }
 
@@ -6610,5 +6610,87 @@ fn debug_labels_and_cuts_cover_cycles_dags_options_and_styling() {
     assert_eq!(
         stringify_runtime_debug(&styled, Layout::Compact).unwrap(),
         r#"["[\e[31m#1=\e[0m#OutputStream(stdout),\e[31m#1\e[0m]","[\"a\"(\e[31m...size 2\e[0m),\e[31m...size 3\e[0m]"]"#
+    );
+}
+
+#[test]
+fn stdin_source_name_vs_stream_name_across_rewindable_and_child_vat() {
+    let make_sess = |input: &[u8]| session_with_stdin(vec![Ok(input.to_vec())], false).0;
+
+    // Plain `stdin`: own name is `stdin`, text source name is `(stdin)`.
+    let mut s1 = make_sess(b"[1 2");
+    let r1 = s1
+        .eval(
+            r#"
+            import { json } from core:dataFormats
+            import { messageOf } from core:errors
+            const parseErr = try { => json.readToEnd(stdin) } catch (e) { => messageOf(e) }
+            stdin.close()
+            const closeErr = try { => stdin.readByte() } catch (e) { => messageOf(e) }
+            => [stdin.iota.name, parseErr, closeErr]
+            "#,
+            Some("(program)"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&r1, Layout::Compact).unwrap(),
+        r#"["stdin","(stdin):1:4: Unexpected token `2`; expected `,` or `]`.","Cannot read from `stdin`: it is closed."]"#
+    );
+
+    // Wrapped in one or two `RewindableInputStream`s: still `(stdin)` for text,
+    // `stdin` for stream errors.
+    let mut s2 = make_sess(b"[1 2");
+    let r2 = s2
+        .eval(
+            r#"
+            import { RewindableInputStream } from core:base
+            import { json } from core:dataFormats
+            import { messageOf } from core:errors
+            const w1 = new RewindableInputStream(stdin)
+            const w2 = new RewindableInputStream(w1)
+            const rdr = json.reader(w2)
+            const parseErr = try { => rdr.read() } catch (e) { => messageOf(e) }
+            w2.close()
+            const closeErr = try { => w2.readByte() } catch (e) { => messageOf(e) }
+            => [w2.iota.name, parseErr, closeErr]
+            "#,
+            Some("(program)"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&r2, Layout::Compact).unwrap(),
+        r#"["stdin","(stdin):1:4: Unexpected token `2`; expected `,` or `]`.","Cannot read from `stdin`: it is closed."]"#
+    );
+
+    // Remade `stdin` granted to a child vat keeps `(stdin)` as source name and
+    // `stdin` as object name.
+    let mut s3 = make_sess(b"[1 2");
+    let r3 = s3
+        .eval(
+            r#"
+            import { flanCode } from core:dataFormats
+            const prog = flanCode.parse("""
+              import { json } from core:dataFormats
+              import { messageOf } from core:errors
+              const parseErr = try { => json.readToEnd(stdin) } catch (e) { => messageOf(e) }
+              stdin.close()
+              const closeErr = try { => stdin.readByte() } catch (e) { => messageOf(e) }
+              => [stdin.iota.name, parseErr, closeErr]
+            -""")
+            const child = vats.make(prog, grant: { :stdin })
+            => child.init()
+            "#,
+            Some("(program)"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&r3, Layout::Compact).unwrap(),
+        r#"["stdin","(stdin):1:4: Unexpected token `2`; expected `,` or `]`.","Cannot read from `stdin`: it is closed."]"#
     );
 }

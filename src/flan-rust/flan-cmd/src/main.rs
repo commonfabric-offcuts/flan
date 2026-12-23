@@ -30,7 +30,7 @@ use flan::parse::{
     lower_program, parse_program_with_options, prelude_scope_bindings, program_from_value,
 };
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, TtyOptions};
-use flan::util::visible_of;
+use flan::util::{SOURCE_PROGRAM, SOURCE_STDIN, source_entry, visible_of};
 use flan::{
     EvalError, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation, parse_value,
 };
@@ -298,8 +298,8 @@ fn read_bounded_utf8_limit<R: Read>(
 
 fn read_program_file(path: &str) -> Result<(String, String), String> {
     if path == "-" {
-        let text = read_bounded_utf8_limit(RawStdin, "stdin", MAX_STRING_LENGTH)?;
-        Ok((text, "stdin".to_string()))
+        let text = read_bounded_utf8_limit(RawStdin, SOURCE_STDIN, MAX_STRING_LENGTH)?;
+        Ok((text, SOURCE_STDIN.to_string()))
     } else {
         let file = File::open(path).map_err(|e| {
             format!(
@@ -370,7 +370,7 @@ fn run_debug_ast(
     streams: &StandardStreams,
 ) -> u8 {
     let (text, source_path) = if evaluate {
-        (input.to_string(), "program".to_string())
+        (input.to_string(), SOURCE_PROGRAM.to_string())
     } else {
         match read_program_file(input) {
             Ok(pair) => pair,
@@ -1266,7 +1266,7 @@ fn eval_session_entry(
     partial: &PartialLineFlag,
     catch_interrupts: bool,
 ) -> Result<(), u8> {
-    let path = format!("entry{entry_num}");
+    let path = source_entry(entry_num);
     let scope = terminal::InterruptScope::enter(catch_interrupts);
     let eval_res = session.eval(text, Some(&path), ParseMode::Repl);
     match eval_res {
@@ -1421,7 +1421,7 @@ fn main() -> ExitCode {
                 &mut session,
                 styles.as_ref(),
                 &program,
-                "program",
+                SOURCE_PROGRAM,
                 ParseMode::Eval,
                 true,
                 &streams,
@@ -1912,11 +1912,11 @@ mod tests {
         assert!(err_text.contains("Unknown command: `/quit`. Try `/help`.\n"));
         assert!(err_text.contains("Unknown command: `/foo`. Try `/help`.\n"));
         assert!(
-            err_text.contains("entry2:1:4: Expected a value.\n"),
+            err_text.contains("(entry #2):1:4: Expected a value.\n"),
             "got err_text={err_text:?}"
         );
         assert!(err_text.contains(
-            "\nentry3:1:23-28: Cannot add a value of class `Int` and one of class `Symbol`.\n"
+            "\n(entry #3):1:23-28: Cannot add a value of class `Int` and one of class `Symbol`.\n"
         ));
         assert!(err_text.contains("Note: Checkpoint restored from before this entry.\n"));
     }
@@ -2152,7 +2152,7 @@ mod tests {
         );
         assert_eq!(code, 0);
         let err_text = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
-        assert_eq!(err_text, "entry1:1:13-17: Division by zero.\n");
+        assert_eq!(err_text, "(entry #1):1:13-17: Division by zero.\n");
     }
 
     #[test]
@@ -2325,7 +2325,7 @@ mod tests {
         assert_eq!(
             err,
             format!(
-                "\nentry1:1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{prefix} `stdout` is now closed.\n"
+                "\n(entry #1):1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{prefix} `stdout` is now closed.\n"
             )
         );
 

@@ -19,7 +19,7 @@ use flan_parse::{
     ParseMode, ScopeBindings, check_core_program, check_core_unbound, command_line_prelude_imports,
     lower_repl_program, parse_program, program_from_value, reference_text_of,
 };
-use flan_util::{Span, Wtf8String, name_text_of_wtf8, visible_of};
+use flan_util::{SOURCE_STDIN, Span, Wtf8String, name_text_of_wtf8, visible_of};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
@@ -312,10 +312,22 @@ impl Session {
         let terminal = TerminalHandle::new(terminal_id, host.terminal);
         let file_system = FileSystemHandle::new(file_system_id, host.file_opener);
         let vats_handle = VatsHandle::new_in_vat(vats_id, VatId::ROOT, false);
+        let stdin_source = Some(Wtf8String::from(SOURCE_STDIN));
         let stdin = if host.stdin_closed {
-            InputStreamHandle::new_closed(stdin_id, "stdin", host.stdin_is_tty)
+            InputStreamHandle::new_closed_with_source_name(
+                stdin_id,
+                "stdin",
+                stdin_source,
+                host.stdin_is_tty,
+            )
         } else {
-            InputStreamHandle::new(stdin_id, "stdin", host.stdin_source, host.stdin_is_tty)
+            InputStreamHandle::new_with_source_name(
+                stdin_id,
+                "stdin",
+                stdin_source,
+                host.stdin_source,
+                host.stdin_is_tty,
+            )
         };
         let stdout = OutputStreamHandle::with_stream_writer(
             stdout_id,

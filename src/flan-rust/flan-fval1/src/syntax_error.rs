@@ -15,7 +15,7 @@ pub const MAX_DEPTH: usize = 512;
 /// Source location attached to a [`SyntaxError`].
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SyntaxLocation {
-    /// Optional source path (e.g., `"stdin"`, `"program"`, or a file path).
+    /// Optional source path (e.g., `"(stdin)"`, `"(program)"`, or a file path).
     pub path: Option<String>,
     /// Optional 1-based line number.
     pub line: Option<usize>,

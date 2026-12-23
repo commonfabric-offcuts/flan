@@ -33,7 +33,7 @@ impl fmt::Display for LineCol {
 /// (`type Span = { path :: ?String, start :: ?Int, length :: ?Int }`).
 #[derive(Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Span {
-    /// Optional source path (e.g., `"program"`, `"stdin"`, `"entry1"`).
+    /// Optional source path (e.g., `"(program)"`, `"(stdin)"`, `"(entry #1)"`).
     pub path: Option<String>,
     /// Optional 0-based start offset in Unicode code points.
     pub start: Option<usize>,

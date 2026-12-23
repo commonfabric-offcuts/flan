@@ -27,7 +27,8 @@ use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
 use flan_util::{
-    LineTally, Wtf8Buf, Wtf8String, content_of_wtf8, exceeds_utf16_len, list_of, wtf8_utf16_len,
+    LineTally, SOURCE_PRELUDE, SOURCE_TEXT, Wtf8Buf, Wtf8String, content_of_wtf8,
+    exceeds_utf16_len, list_of, wtf8_utf16_len,
 };
 use num_bigint::BigInt;
 
@@ -353,7 +354,7 @@ fn eval_parse(
     check_allowed_keywords(method_name, keywords, &["path"])?;
 
     let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
-        None => Wtf8String::from("text"),
+        None => Wtf8String::from(SOURCE_TEXT),
         Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
@@ -475,7 +476,7 @@ fn eval_flan_code_parse(
     };
 
     let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
-        None => Wtf8String::from("text"),
+        None => Wtf8String::from(SOURCE_TEXT),
         Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
@@ -491,8 +492,8 @@ fn eval_flan_code_parse(
         None => Vec::new(),
         Some(RuntimeValue::Data(Value::String(s))) => {
             let univ_scope = prelude_scope_bindings(&[]);
-            let prelude_path = Wtf8String::from("(prelude)");
-            parse_imports_wtf8(s, Some("(prelude)"), &univ_scope).map_err(|e| match e {
+            let prelude_path = Wtf8String::from(SOURCE_PRELUDE);
+            parse_imports_wtf8(s, Some(SOURCE_PRELUDE), &univ_scope).map_err(|e| match e {
                 ParseError::Syntax(syn) => EvalError::Runtime(
                     syn.into_runtime_error_with_path(
                         Some(DataFormatKind::FlanCode.name()),
