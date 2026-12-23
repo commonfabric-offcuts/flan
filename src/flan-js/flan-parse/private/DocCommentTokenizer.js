@@ -1,5 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
-import { BaseTokenizer, TextBuilder } from '@this/lexer';
+import { BaseTokenizer } from '@this/lexer';
+import { TextBuilder } from '@this/text-syntax';
 
 /**
  * @typedef {{ text: string, blankLineAfter: boolean, commentAfter: boolean,

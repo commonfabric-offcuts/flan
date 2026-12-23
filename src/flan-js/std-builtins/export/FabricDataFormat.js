@@ -276,7 +276,7 @@ export class FabricDataFormat extends FabricObject {
         'path', ['String'], value.className, 'keyword');
     }
 
-    return value.value;
+    return value.text;
   }
 
   /**
@@ -293,7 +293,7 @@ export class FabricDataFormat extends FabricObject {
     BaseFabricValue.mustBeValue(text);
 
     if (text instanceof FabricString) {
-      return text.value;
+      return text.text;
     } else if (text instanceof FabricBlob) {
       return Utf8.decode(text.value, path);
     }
