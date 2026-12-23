@@ -222,6 +222,20 @@ $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { nope } from 
 }
 --
 
+# The import may be in the parse's `prelude`, and so is the span then.
+
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("nope", path: "mine", prelude: "import { nope } from core:tty")) } catch (e) { => e.problem }'
+#core.problem.ImportNoName@1 {
+  name: @nope,
+  source: "core:tty",
+  span: {
+    length: 29,
+    path: "prelude",
+    start: 0
+  }
+}
+--
+
 $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn main() => x")) } catch (e) { => e.problem }'
 #core.problem.UnboundVariable@1 {
   reference: "x",
