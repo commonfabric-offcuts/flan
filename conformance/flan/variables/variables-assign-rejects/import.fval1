@@ -1,0 +1,17 @@
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:dataFormats",
+      bindings: [{ key: @json, name: @json }]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.VarSet@1 {
+        name: @json,
+        expr: #core.flan.ast.Literal@1 { value: 1 }
+      }
+    ],
+    result: #core.flan.ast.VarRef@1 { name: @json }
+  }
+}
