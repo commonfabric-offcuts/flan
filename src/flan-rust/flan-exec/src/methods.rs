@@ -353,9 +353,9 @@ pub(crate) fn eval_op_as(
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Array) => {
             let mut elems = Vec::with_capacity(s.code_point_len());
             for cp in s.code_points() {
-                let mut buf = Wtf8Buf::new();
-                let _ = buf.push_code_point(cp);
-                elems.push(Value::String(buf.into_string()));
+                elems.push(Value::String(
+                    Wtf8String::from_code_point(cp).expect("decoded code point is valid"),
+                ));
             }
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(elems)?,
@@ -897,11 +897,9 @@ pub(crate) fn eval_index(
         }
         RuntimeValue::Data(Value::String(s)) => {
             let idx = expect_index_int(key)?;
-            Ok(idx.and_then(|i| s.code_points().nth(i)).map(|cp| {
-                let mut buf = Wtf8Buf::new();
-                let _ = buf.push_code_point(cp);
-                RuntimeValue::Data(Value::String(buf.into_string()))
-            }))
+            Ok(idx
+                .and_then(|i| s.code_point_string_at(i))
+                .map(|ch| RuntimeValue::Data(Value::String(ch))))
         }
         RuntimeValue::Data(Value::Blob(bytes)) => {
             let idx = expect_index_int(key)?;
@@ -2827,31 +2825,11 @@ fn rfind_bytes_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize
 }
 
 fn wtf8_cp_index_to_byte(s: &Wtf8String, cp_index: usize) -> usize {
-    let bytes = s.as_bytes();
-    let mut byte_idx = 0usize;
-    let mut cps = 0usize;
-    while cps < cp_index {
-        let Some((_, next)) = flan_util::decode_wtf8_next(bytes, byte_idx) else {
-            break;
-        };
-        byte_idx = next;
-        cps += 1;
-    }
-    byte_idx
+    s.byte_offset_of_code_point(cp_index)
 }
 
 fn wtf8_byte_to_cp_index(s: &Wtf8String, target_byte: usize) -> usize {
-    let bytes = s.as_bytes();
-    let mut byte_idx = 0usize;
-    let mut cps = 0usize;
-    while byte_idx < target_byte {
-        let Some((_, next)) = flan_util::decode_wtf8_next(bytes, byte_idx) else {
-            break;
-        };
-        byte_idx = next;
-        cps += 1;
-    }
-    cps
+    s.code_point_index_of_byte(target_byte)
 }
 
 fn string_locate(haystack: &Wtf8String, needle: &Wtf8String, from_cp: usize) -> Option<usize> {
