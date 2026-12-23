@@ -68,9 +68,9 @@ declaration](./ArgAst.md) covers its whole form (`?x`, `x :: ?Int`, `...xs`, `k:
 [variable](./ClassVarAst.md) covers its declaration (`static let ?n = 0`), as
 its initializer's assignment does, and a member class's slot the member class
 statement. None of these covers the word `unused` before it, nor does any span
-cover a doc comment. The `Call` a pickle literal is covers the whole pickle, and
-so does the outermost `Call` an array or record literal is; each node the
-literal desugars to covers the stretch of the literal's text it stands for (see
+cover a doc comment. The `Call` a pickle literal, a `quant`, or a `#hash[...]`
+is covers the whole of it, and so does the outermost `Call` an array or record
+literal is; each node the literal desugars to covers the stretch of the literal's text it stands for (see
 [arrays](./from-text.md#arrays)), and a record's literal key covers the key.
 
 A span is optional, and so is each of its fields. Parsing gives every node a

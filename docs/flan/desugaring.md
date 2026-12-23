@@ -210,6 +210,12 @@ they build:
   <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
   [`.pickle()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
+* A [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)
+  with anything but a literal unit and a literal number is, likewise,
+  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>, and a
+  [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
+  with anything but a literal tag and a literal `blob` is
+  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>.
 * A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
   whose name is computed or whose arguments are not plain (see [the

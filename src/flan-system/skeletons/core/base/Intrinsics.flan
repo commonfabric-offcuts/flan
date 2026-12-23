@@ -5,6 +5,7 @@ import { Breaker, Class, Forwarder, Iota } from core:base
 import { arrayOf, oneOf, union } from core:guards
 
 const ClassOrForwarder = union(Class, Forwarder)
+const IntOrFloat       = union(Int, Float)
 const Ordering         = oneOf(@"<", @"==", @">")
 const Records          = arrayOf(Record)
 const Strings          = arrayOf(String)
@@ -31,8 +32,9 @@ of Flan which are not calls of a value's own methods are defined as: each
 the [coercion
 operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) `as`,
 is a call of one of its methods, and so is each
-[template](../../../../../docs/flan/templates.md#templates), each [pickle
-literal](./Pickle.flan#flan-syntax) with an expression in it, each
+[template](../../../../../docs/flan/templates.md#templates), each
+[pickle](./Pickle.flan#flan-syntax), [`quant`](./Quant.flan#flan-syntax), and
+[`hash`](./Hash.flan#flan-syntax) literal with an expression in it, each
 [message](./Message.flan#flan-syntax), and each array and record literal with an
 expression, a spread, or a `delete` entry in it begins with a call of its
 methods that make arrays and records.
@@ -82,10 +84,10 @@ true
 
 ## The operators call it directly
 
-An operator, a template, a spread, or a pickle, array, or record literal with an
-expression in it, calls the intrinsics object's method without looking up any
-variable, so what a program binds the name `intrinsics` to in an inner scope (or
-any other name) has no bearing on what the operator does. (At a program's top,
+An operator, a template, a spread, or a compound, `quant`, or `hash` literal
+with an expression in it, calls the intrinsics object's method without looking
+up any variable, so what a program binds the name `intrinsics` to in an inner
+scope (or any other name) has no bearing on what the operator does. (At a program's top,
 `intrinsics` is the prelude's, and may not be declared again.) In a program's
 [AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of such a call
 is an `Intrinsics` node, which stands for the object itself.
@@ -106,7 +108,8 @@ The methods are of these kinds:
   values](../../../../../docs/flan/comparing.md#what-an-operator-does) has what
   the comparison methods do.
 * What the other forms call: [`.interpolate()`](#interpolate),
-  [`.pickle()`](#pickle), [`.message()`](#message), [`.array()`](#array-1),
+  [`.pickle()`](#pickle), [`.quantFrom()`](#quantfrom),
+  [`.hashFrom()`](#hashfrom), [`.message()`](#message), [`.array()`](#array-1),
   [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
@@ -880,6 +883,38 @@ export final class Intrinsics extends Object {
   }
 
   ---
+  Makes a [`hash`](./Hash.flan) of an algorithm tag and a payload. It is what
+  the form [`#hash[...]`](./Hash.flan#flan-syntax) calls, but for one which is a
+  literal: `#hash[(t): b]` is `intrinsics.hashFrom(t, b)`. It hashes nothing, and
+  does not check the payload against the algorithm.
+
+  It is not named `.hash()`, since every value has a method
+  [`.hash()`](./Any.flan#hash), which makes the hash of that value. The
+  intrinsics object has it too.
+
+  ```console
+  $ flan
+  > intrinsics.hashFrom(@goodHash7, #0x[0001]) == #0x[goodHash7: 0001]
+  true
+  > const h = "abc".hash(@fid1)
+  > intrinsics.hashFrom(h.tag, h.blob) == h
+  true
+  > intrinsics.hashFrom("fid1", #0x[00])
+  entry4:1:1-36: Hash tag must be a `Symbol`; got a value of class `String`.
+  ```
+
+  * args:
+    * tag: The algorithm tag, which may be any symbol, whether or not a format
+      can write it, and whether or not it names an algorithm which `.hash()`
+      takes.
+    * blob: The payload, of any length.
+  * returns: The hash.
+  ---
+  public hashFrom(unused tag :: Symbol, unused blob :: Blob) :: Hash {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
   The class [`InputStream`](./InputStream.flan), for the calls which parsing
   generates.
 
@@ -1020,6 +1055,31 @@ export final class Intrinsics extends Object {
   * returns: The pickle.
   ---
   public pickle(unused tag :: Symbol, unused payload) :: Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a [`quant`](./Quant.flan) of a unit and a value. It is what a
+  [`quant` with an expression in it](./Quant.flan#flan-syntax) calls:
+  `#quant[(u): n]` is `intrinsics.quantFrom(u, n)`.
+
+  ```console
+  $ flan
+  > intrinsics.quantFrom(@epochDay, 20_000 + 1)
+  #quant[epochDay: 20001]
+  > intrinsics.quantFrom(@"a b", 1.5) == #quant["a b": 1.5]
+  true
+  > intrinsics.quantFrom("epochDay", 1)
+  entry3:1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
+  ```
+
+  * args:
+    * unit: The unit, which may be any symbol, whether or not a format can write
+      it.
+    * value: The number itself, of either type.
+  * returns: The `quant`.
+  ---
+  public quantFrom(unused unit :: Symbol, unused value :: IntOrFloat) :: Quant {
     throw #core.DocSkeleton@1 {}
   }
 

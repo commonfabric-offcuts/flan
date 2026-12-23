@@ -21,9 +21,11 @@ Evaluation
   keys and values (including what a repeated key, a `delete` entry, and a spread
   entry mean), a
   [pickle](../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)'s
-  tag and payload, and a
+  tag and payload, a
+  [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)'s
+  unit and value, and a
   [hash](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)'s
-  tag.
+  tag and, in the form `#hash[...]`, its payload.
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
   the receiver. So a chain is applied left to right: `it[1][@x][2]` gets
@@ -126,7 +128,8 @@ give produces `void` too.
   whose entry lists each of these places in the words of its message); as the
   target or the message of an applied message, or an argument of a message
   written out; as an array element, a hole count, a record key or value, or a
-  pickle's tag or payload; as the operand of a spread entry, and the arguments
+  pickle's tag or payload, or either part of a `quant` or a `#hash[...]`; as the
+  operand of a spread entry, and the arguments
   of a call with an argument spread; as a guard, a test, a `throw`'s problem,
   or a class's superclass; and as the value of a `const`, a `let`, an
   assignment (of an instance or a static variable among them), or an escape,

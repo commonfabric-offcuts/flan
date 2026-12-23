@@ -60,7 +60,10 @@ import { WithoutItem } from '#p/WithoutItem';
  * is admitted at each value position of a compound literal: written as it
  * stands at an array element, a record value, or a hole count, wherever it is
  * anything other than a literal value by itself; and in parentheses at a
- * record key or a pickle tag, where a word is a literal key or tag. The
+ * record key, a pickle tag, or a `quant`'s unit, where a word is a literal key
+ * or tag. After the `:` of a `quant` is an expression too; and there is a form
+ * `#hash[<tag>: <expression>]`, a `hash` of a tag, or an expression in
+ * parentheses, and of a `blob`. The
  * parentheses of the payload of a pickle, `#<tag>(...)`, hold an
  * expression rather than a value: one which is a plain literal is that value,
  * and any other is the expression. Parentheses are syntax only: an
@@ -183,6 +186,17 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Parses one expression between brackets which hold no list, up to the `]`
+   * that ends it, which is left unconsumed. This default takes an element of
+   * an array literal, whose expression ends at a `,` too.
+   *
+   * @returns {FlanExpression} The expression.
+   */
+  _impl_parseBracketExpression() {
+    return this._impl_parseEntryExpression(']');
+  }
+
+  /**
    * Parses the value of an array literal's indexed entry, after its `:`, up
    * to the `,` or the `]` that ends it, which is left unconsumed: `hole`
    * alone, for a hole at the index, or an expression. A subclass may admit
@@ -288,7 +302,8 @@ export class LanguageValueParser extends BaseValueParser {
    * Makes the node for a compound literal from the parts the base class hands
    * over, with a span for it and for each node in it which the base class's
    * positions give one to. A pickle is a call of the intrinsics object's
-   * method `pickle` with its tag and payload. An array and a record are
+   * method `pickle` with its tag and payload, and a `quant` and a `hash` are
+   * such calls of `quantFrom` and `hashFrom`. An array and a record are
    * the calls they desugar to (see {@link #_prot_arrayNodeOf} and
    * {@link #recordNodeOf}).
    *
@@ -335,12 +350,13 @@ export class LanguageValueParser extends BaseValueParser {
       }
 
       default: {
-        // A `pickle`, the one other type.
-        const nodes = parts.map((part) =>
+        // One of two parts: a `pickle`, a `quant`, or a `hash`.
+        const nodes  = parts.map((part) =>
           LanguageValueParser.#nodeOf(part, nextSpan()));
+        const method = /** @type {string} */ (
+          LanguageValueParser.#PAIR_METHODS.get(type));
 
-        return new NodeBox(Call.of(
-          Intrinsics.of(), LanguageValueParser.#PICKLE_METHOD, nodes, span));
+        return new NodeBox(Call.of(Intrinsics.of(), method, nodes, span));
       }
     }
   }
@@ -576,6 +592,36 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Parses what comes after the `:` of a `quant` or of a `hash` in the form
+   * `#hash[...]`: an expression. One which is a literal by itself, of a value
+   * which the type takes there (a number, or a `blob`), is that value, where
+   * the whole may be a value; any other is the expression, whose node has its
+   * own span.
+   *
+   * @override
+   * @param {string} type The type: `quant` or `hash`.
+   * @param {boolean} isComputed Whether the whole is a computed value whatever
+   *   this is.
+   * @returns {BaseFabricValue|NodeBox} The value, or the expression in a box.
+   */
+  _impl_parseSecond(type, isComputed) {
+    const expression = this._impl_parseBracketExpression();
+
+    if (!isComputed && (expression instanceof Literal)) {
+      const value   = expression.value;
+      const isTaken = (type === 'quant')
+        ? LanguageValueParser.#NUMBER_TYPES.has(value.typeName)
+        : (value.typeName === 'blob');
+
+      if (isTaken) {
+        return value;
+      }
+    }
+
+    return new NodeBox(expression);
+  }
+
+  /**
    * Parses a part, after its `(`: an expression, then the `)`. If the `(`
    * turned the tokenizer's line mode off (see {@link StatementTokenizer}),
    * the `)` turns it back on, since what follows is outside the part again.
@@ -647,6 +693,16 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {boolean} `true`, always.
    */
   _impl_wantsBraceForms() {
+    return true;
+  }
+
+  /**
+   * Has the form `#hash[...]` (see {@link #_impl_parseSecond}).
+   *
+   * @override
+   * @returns {boolean} `true`, always.
+   */
+  _impl_wantsHashForm() {
     return true;
   }
 
@@ -1149,10 +1205,15 @@ export class LanguageValueParser extends BaseValueParser {
   static #EMPTY_ARRAY_METHOD = 'emptyArray';
 
   /**
-   * @type {string} The name of the intrinsics object's method a pickle
-   * which is not a literal desugars to a call of.
+   * @type {ReadonlyMap<string, string>} The name of the intrinsics object's
+   * method which a pickle, a `quant`, or a `hash` which is not a literal
+   * desugars to a call of, by its type.
    */
-  static #PICKLE_METHOD = 'pickle';
+  static #PAIR_METHODS = new Map([
+    ['hash',   'hashFrom'],
+    ['pickle', 'pickle'],
+    ['quant',  'quantFrom']
+  ]);
 
   /**
    * @type {string} The name of records' method which joins records, in the

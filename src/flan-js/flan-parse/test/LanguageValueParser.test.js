@@ -3,15 +3,25 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
-import { Call } from '@this/flan-ast';
+import { Call, Literal } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 
+/**
+ * The parser, with no expressions but values between brackets.
+ */
+class ValuesParser extends LanguageValueParser {
+  /** @override */
+  _impl_parseBracketExpression() {
+    return Literal.of(/** @type {*} */ (this.parseValue()), null);
+  }
+}
+
 // A computed value comes back in a `NodeBox` (see that class), which we open.
 const parse = (text) => {
-  const result = new LanguageValueParser(text).parseValue();
+  const result = new ValuesParser(text).parseValue();
 
   return (result instanceof NodeBox) ? result.node : result;
 };
@@ -138,12 +148,13 @@ describe('LanguageValueParser', () => {
 
   test.each`
     text                  | message
-    ${'#quant [x: (1)]'}  | ${'1:12: Unexpected token `(`; expected a number.'}
-    ${'#quant [(x): 1]'}  | ${'1:9: Unexpected token `(`; expected a unit.'}
-    ${'#quant [x: v]'}    | ${'1:12: Unexpected token `v`; expected a number.'}
+    ${'#quant [x 1]'}     | ${'1:11: Unexpected token `1`; expected `:`.'}
+    ${'#hash [x 1]'}      | ${'1:10: Unexpected token `1`; expected `:`.'}
+    ${'#hash [[1]: 1]'}   | ${'1:8: Unexpected token `[`; expected a tag.'}
+    ${'#hash(1)'}         | ${'1:6: Unexpected token `(`; expected `[`.'}
     ${'#quant(1)'}        | ${'1:7: Unexpected token `(`; expected `[`.'}
     ${'#quant'}           | ${'1:7: Expected `[`.'}
-  `('admits no part in a `quant`: $text', ({ text, message }) => {
+  `('refuses a `quant` or a `#hash[...]` which is not whole: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FlanSyntaxError);
   });

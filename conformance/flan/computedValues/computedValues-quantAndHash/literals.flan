@@ -1,0 +1,26 @@
+import { flanCode } from core:dataFormats
+
+// What is after the `:`, if it is a literal of a number or of a `blob` by itself,
+// makes a literal, a value which is made once; in parentheses, too.
+fn kindOf(text :: String) :: String {
+  const program = flanCode.parse(text, form: @expression)
+
+  => program.payload[@body].tag.string
+}
+
+[
+  "#quant[m: 1]", "#quant[m: -1.5]", "#quant[m: nan]", "#quant[m: (1)]",
+  "#quant[\"a b\": ((1))]", "#hash[fid1: #0x[0102]]",
+  "#hash[fid1: (#base64[AQI])]", "[#hash[fid1: #0x[]], #quant[m: (1)]]"
+].map(fn (-, text) => kindOf(text))
+
+// Any other is a call: with a part for its unit or tag, or with what is no
+// literal, or a literal of another class.
+[
+  "#quant[(@m): 1]", "#quant[m: - 1]", "#quant[m: 1 + 1]", "#quant[m: x]",
+  "#quant[m: \"1\"]", "#hash[(@fid1): #0x[]]", "#hash[fid1: 1]",
+  "[#quant[m: x]]"
+].map(fn (-, text) => kindOf(text))
+
+// The value of a `#hash[...]` with a literal `blob` is that of the digits.
+#hash[fid1: #0x[0102]] == #0x[fid1: 0102]

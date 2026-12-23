@@ -147,8 +147,8 @@ program:1:11: Cannot mix `-` with `??` without parentheses.
 exit 2
 
 #
-# Where a prefix operator cannot stand: in a key position, and inside a
-# `quant`, whose number is a literal.
+# Where a prefix operator cannot stand: in a key position, a `quant`'s unit
+# included.
 #
 
 $ fvi --no-read '{ z: 0, -a: 1 }'
@@ -158,10 +158,10 @@ program:1:9: Unexpected token `-`; expected a record key.
 --
 exit 2
 
-$ fvi --no-read '#quant[m: - 1]'
+$ fvi --no-read '#quant[-m: 1]'
 --
 stderr:
-program:1:11: Unexpected token `-`; expected a number.
+program:1:8: Unexpected token `-`; expected a unit.
 --
 exit 2
 
