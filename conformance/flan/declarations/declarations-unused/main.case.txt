@@ -139,7 +139,7 @@ $ flan --eval '[1, 2].map(fn (unused i, v) => v * 10)'
 ]
 --
 
-$ flan --eval 'class C { unused const x; unused static let s = 1; unused fn h() => 1; unused static fn sh() => 1; unused class Inner {}; constructor() { x = 1 }; public m() => 2 }; => new C().m()'
+$ flan --eval "$(cat markedMembers.flan)"
 2
 --
 

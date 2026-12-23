@@ -92,7 +92,7 @@ $ fvi --no-read --write-format=compact 'import { flanCode } from core:dataFormat
 # is an error.
 #
 
-$ flan --eval 'import { flanCode } from core:dataFormats; => [flanCode.parse("let x = 1; x", form: @topLevel, itemName: @x).tag, flanCode.parse("const x = 1; x", form: @topLevel, itemName: @x).tag, flanCode.parse("fn x() => 1; x()", form: @topLevel, itemName: @x).tag, flanCode.parse("class x {}; x", form: @topLevel, itemName: @x).tag]'
+$ flan --eval "$(cat itemNames.flan)"
 [
   @core.flan.ast.Program@1,
   @core.flan.ast.Program@1,
