@@ -29,14 +29,6 @@ pub enum KeyAction {
     Suspend,
 }
 
-/// Terminal escape sequence enabling bracketed paste and xterm
-/// `modifyOtherKeys=1`.
-pub const ENABLE_TERMINAL_MODES: &str = "\x1b[?2004h\x1b[>4;1m";
-
-/// Terminal escape sequence disabling bracketed paste and xterm
-/// `modifyOtherKeys`.
-pub const DISABLE_TERMINAL_MODES: &str = "\x1b[?2004l\x1b[>4;0m";
-
 /// Raw-mode multi-line interactive entry editor matching
 /// `src/flan-js/session-editor/export/EntryEditor.js`.
 #[derive(Default)]

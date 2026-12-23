@@ -22,8 +22,10 @@ use flan::exec::{
     ByteSource, FileOpenError, FileOpener, StreamReadError, StreamWriteError, StreamWriter,
     io_error_to_stream_error,
 };
-use flan::tty::{Palette, RenderWidth, Rgb, StreamStyles};
+use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
 use flan::util::Wtf8String;
+
+use crate::errno::{errno_code_of, path_to_os};
 
 /// Shared per-stream default style provider backed by a [`StreamStyles`] mutex.
 pub trait StyleProvider: Send + Sync {
@@ -74,8 +76,8 @@ pub const READER_GONE_STATUS: u8 = 141;
 /// Exit status when an end-of-run write or flush fails.
 pub const WRITE_FAILED_STATUS: u8 = 1;
 
-/// Batch buffer size for held-back `stdout` text in batch mode (64 KiB).
-const STDOUT_BATCH_LIMIT: usize = 65_536;
+/// Batch buffer size for held-back output text in batch mode (64 KiB).
+pub const STDOUT_BATCH_LIMIT: usize = 65_536;
 
 /// Shared flag tracking whether the current interactive session entry wrote
 /// output whose last byte was not `\n` (`FlanRepl.#wrotePartialLine`).
@@ -83,14 +85,17 @@ const STDOUT_BATCH_LIMIT: usize = 65_536;
 pub struct PartialLineFlag(Arc<AtomicBool>);
 
 impl PartialLineFlag {
+    /// Clears the partial-line flag.
     pub fn reset(&self) {
         self.0.store(false, Ordering::SeqCst);
     }
 
+    /// Returns `true` if the last non-empty write did not end with `\n`.
     pub fn is_partial(&self) -> bool {
         self.0.load(Ordering::SeqCst)
     }
 
+    /// Updates the flag from a chunk of bytes written to the session output.
     pub fn note_bytes(&self, bytes: &[u8]) {
         if !bytes.is_empty() {
             self.0.store(!bytes.ends_with(b"\n"), Ordering::SeqCst);
@@ -101,6 +106,7 @@ impl PartialLineFlag {
 /// Low-level synchronous descriptor write abstraction so `StandardStreams` can
 /// write directly to Unix fds 1 and 2 in production and to mock sinks in tests.
 pub trait RawFdIo: Send {
+    /// Writes all `bytes` to `fd` (`1` for stdout, `2` for stderr).
     fn write_fd(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError>;
 
     /// Writes `bytes` to `fd`, stopping early with [`StreamWriteError::Interrupted`]
@@ -265,6 +271,7 @@ struct StreamsInner {
     stdout_buf: Vec<u8>,
     partial: Option<PartialLineFlag>,
     batch_partial: Option<BatchPartialLine>,
+    stdout_closed: bool,
     stderr_closed: bool,
 }
 
@@ -456,6 +463,7 @@ impl StandardStreams {
                 stdout_buf: Vec::new(),
                 partial,
                 batch_partial: None,
+                stdout_closed: false,
                 stderr_closed: false,
             })),
         }
@@ -482,6 +490,22 @@ impl StandardStreams {
         self
     }
 
+    /// Notes that the program closed `stdout`.
+    pub fn close_stdout(&self) {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .stdout_closed = true;
+    }
+
+    /// Returns whether the program has closed `stdout` for this run.
+    pub fn is_stdout_closed(&self) -> bool {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .stdout_closed
+    }
+
     /// Notes that the program closed `stderr`: subsequent tool writes to
     /// `stderr` write nothing and do not fail.
     pub fn close_stderr(&self) {
@@ -492,7 +516,6 @@ impl StandardStreams {
     }
 
     /// Returns whether the program has closed `stderr` for this run.
-    #[cfg(test)]
     pub fn is_stderr_closed(&self) -> bool {
         self.inner
             .lock()
@@ -501,7 +524,6 @@ impl StandardStreams {
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stdout` (`fd = 1`).
-    #[cfg(test)]
     pub fn stdout_grant(&self) -> Box<dyn StreamWriter> {
         Box::new(GrantStreamWriter {
             streams: self.clone(),
@@ -511,7 +533,6 @@ impl StandardStreams {
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stderr` (`fd = 2`).
-    #[cfg(test)]
     pub fn stderr_grant(&self) -> Box<dyn StreamWriter> {
         Box::new(GrantStreamWriter {
             streams: self.clone(),
@@ -560,7 +581,6 @@ impl StandardStreams {
 
     /// Writes text to `stderr`, flushing any held-back `stdout` first (and
     /// still delivering `bytes` to `stderr` if flushing `stdout` hits `EPIPE`).
-    #[cfg(test)]
     pub fn write_stderr_text(&self, bytes: &[u8]) -> Result<(), StreamWriteError> {
         self.inner
             .lock()
@@ -715,7 +735,9 @@ impl StreamWriter for GrantStreamWriter {
     }
 
     fn close(&mut self) {
-        if self.fd == 2 {
+        if self.fd == 1 {
+            self.streams.close_stdout();
+        } else if self.fd == 2 {
             self.streams.close_stderr();
         }
     }
@@ -743,6 +765,7 @@ pub struct ProcessStdinSource<P: FnMut() -> Vec<u8> + Send> {
 }
 
 impl<P: FnMut() -> Vec<u8> + Send> ProcessStdinSource<P> {
+    /// Creates a `stdin` byte source backed by `streams` and `take_pending`.
     pub fn new(streams: StandardStreams, take_pending: P) -> Self {
         Self {
             streams,
@@ -782,7 +805,7 @@ impl<P: FnMut() -> Vec<u8> + Send> ByteSource for ProcessStdinSource<P> {
                 match io::stdin().read(buf) {
                     Ok(n) => return Ok(n),
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(e) => return Err(StreamReadError::failed(crate::errno_code_of(&e))),
+                    Err(e) => return Err(StreamReadError::failed(errno_code_of(&e))),
                 }
             }
         }
@@ -811,7 +834,7 @@ fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> 
             std::thread::sleep(std::time::Duration::from_millis(1));
             continue;
         }
-        return Err(StreamReadError::failed(crate::errno_code_of(&err)));
+        return Err(StreamReadError::failed(errno_code_of(&err)));
     }
 }
 
@@ -841,9 +864,36 @@ fn write_all_file_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> 
             std::thread::sleep(std::time::Duration::from_millis(1));
             continue;
         }
-        return Err(StreamWriteError::failed(crate::errno_code_of(&err)));
+        return Err(StreamWriteError::failed(errno_code_of(&err)));
     }
     Ok(())
+}
+
+/// Opened host output file together with its terminal facts (`is_terminal`,
+/// `columns`), as used for `fvi`'s result file (`openResultFile`).
+pub struct OpenedOutputFile {
+    /// The underlying OS file handle.
+    pub file: File,
+    /// True terminal facts for the opened descriptor (for example, `/dev/tty`).
+    pub facts: StreamFacts,
+}
+
+/// Opens a host file for writing (creating if absent, truncating unless
+/// `append` is `true`) and detects whether it targets a terminal.
+pub fn open_output_file(
+    path: &Wtf8String,
+    append: bool,
+) -> Result<OpenedOutputFile, FileOpenError> {
+    let os_path = path_to_os(path);
+    let file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(!append)
+        .append(append)
+        .open(os_path)
+        .map_err(|e| FileOpenError::new(Some(errno_code_of(&e))))?;
+    let facts = crate::terminal::file_terminal_facts(&file);
+    Ok(OpenedOutputFile { file, facts })
 }
 
 /// Host [`FileOpener`] opening real OS files for the `fileSystem` grant.
@@ -852,31 +902,20 @@ pub struct OsFileOpener {
 }
 
 impl OsFileOpener {
+    /// Creates a file opener whose reads flush held-back output on `streams`.
     pub fn new(streams: StandardStreams) -> Self {
         Self { streams }
-    }
-}
-
-fn path_to_os(path: &Wtf8String) -> std::ffi::OsString {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        std::ffi::OsStr::from_bytes(path.as_bytes()).to_os_string()
-    }
-    #[cfg(not(unix))]
-    {
-        std::ffi::OsString::from(path.to_string_lossy().into_owned())
     }
 }
 
 impl FileOpener for OsFileOpener {
     fn open_read(&self, path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError> {
         let os_path = path_to_os(path);
-        let file =
-            File::open(os_path).map_err(|e| FileOpenError::new(Some(crate::errno_code_of(&e))))?;
+        let file = File::open(os_path).map_err(|e| FileOpenError::new(Some(errno_code_of(&e))))?;
         Ok(Box::new(OsFileReader {
             file: Some(file),
             streams: self.streams.clone(),
+            #[cfg(unix)]
             pending: std::collections::VecDeque::new(),
         }))
     }
@@ -886,21 +925,17 @@ impl FileOpener for OsFileOpener {
         path: &Wtf8String,
         append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
-        let os_path = path_to_os(path);
-        let file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(!append)
-            .append(append)
-            .open(os_path)
-            .map_err(|e| FileOpenError::new(Some(crate::errno_code_of(&e))))?;
-        Ok(Box::new(OsFileWriter { file: Some(file) }))
+        let opened = open_output_file(path, append)?;
+        Ok(Box::new(OsFileWriter {
+            file: Some(opened.file),
+        }))
     }
 }
 
 struct OsFileReader {
     file: Option<File>,
     streams: StandardStreams,
+    #[cfg(unix)]
     pending: std::collections::VecDeque<u8>,
 }
 
@@ -941,7 +976,7 @@ impl ByteSource for OsFileReader {
                 match file.read(buf) {
                     Ok(n) => return Ok(n),
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(e) => return Err(StreamReadError::failed(crate::errno_code_of(&e))),
+                    Err(e) => return Err(StreamReadError::failed(errno_code_of(&e))),
                 }
             }
         }
@@ -974,7 +1009,7 @@ impl StreamWriter for OsFileWriter {
         {
             use std::io::Write;
             file.write_all(bytes)
-                .map_err(|e| StreamWriteError::failed(crate::errno_code_of(&e)))
+                .map_err(|e| StreamWriteError::failed(errno_code_of(&e)))
         }
     }
 
