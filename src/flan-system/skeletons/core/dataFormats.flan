@@ -210,7 +210,10 @@ $ flan
 
 The keyword arguments of `write`, each optional, are these, and the [style
 keyword arguments](#the-style-keyword-arguments). The format is not among them:
-it is the format whose `write` is called.
+it is the format whose `write` is called. The format [`debug`](#debug) has three
+more, `maxDepth`, `maxItems`, and `maxLength`, for how much of a large value it
+writes: see [cutting large values
+short](../../../../docs/formats/debug.md#cutting-large-values-short).
 
 * `layout :: ?Symbol`: `@compact` or `@indented`. Without it: `@indented`.
 * `indent :: ?Int`: from 1 through 16, the number of spaces per level of the
@@ -274,6 +277,7 @@ the option is the symbol of the same name: `compact` is `@compact`.
 | `jsonc:compact,prefixed` | `jsonc` | `layout: @compact, prefixed: true` |
 | `debug`                  | `debug` | none                               |
 | `debug:compact`          | `debug` | `layout: @compact`                 |
+| `debug:full`             | `debug` | the three limits, each `@none`     |
 
 ```console
 $ flan
@@ -369,7 +373,9 @@ import {
 
 ---
 The [`debug` form](../../../../docs/formats/debug.md), which has text for
-any value at all, for a person to read. It does not show the state of an object.
+any value at all, for a person to read. It [cuts a large value
+short](../../../../docs/formats/debug.md#cutting-large-values-short), unless it
+is told not to. It does not show the state of an object.
 A [`DebuggerFormat`](./base/DebuggerFormat.flan) does.
 
 ```console

@@ -70,7 +70,7 @@ export class TemplateRenderer {
     Object.freeze(['sep', 'lastSep', 'pairSep', 'open', 'close', 'empty']);
 
   /**
-   * @type {Set<string>} The keywords a data-format directive takes
+   * @type {Set<string>} The keywords every data-format directive takes
    * besides the widths: those of its `write()`, less `incrementalWrites`,
    * which means nothing for text made whole.
    */
@@ -677,7 +677,8 @@ export class TemplateRenderer {
   /**
    * Indicates whether a hole takes a keyword: every hole takes the widths and
    * `array`, and one with a data format's directive takes that format's
-   * keywords too.
+   * keywords too: for `debug`, the limits past which it cuts its text short
+   * among them.
    *
    * @param {?string} name The hole's directive, or `null` for none.
    * @param {string} key The keyword.
@@ -688,7 +689,8 @@ export class TemplateRenderer {
       || (key === TemplateRenderer.#MAX_WIDTH)
       || (key === TemplateRenderer.#ARRAY)
       || ((name !== null) && PrintFormat.FORMATS.includes(name)
-        && TemplateRenderer.#FORMAT_KEYWORDS.has(key));
+        && TemplateRenderer.#FORMAT_KEYWORDS.has(key))
+      || ((name === PrintFormat.DEBUG) && PrintFormat.LIMIT_KEYS.includes(key));
   }
 
   static {

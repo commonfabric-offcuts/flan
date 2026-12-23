@@ -31,7 +31,8 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
   `iota`s.
 * Data formats: `Fval1Parser`, `Fval1Stringifier`, `Fvj1Parser`,
   `Fvj1Stringifier`, `JsonParser`, `JsoncParser`, `JsonStringifier`, and
-  `DebugStringifier`; `FabricDataFormats` and `FabricDataFormat`, the formats
+  `DebugStringifier`, with `CutLimits`, the limits past which it cuts a large
+  value short; `FabricDataFormats` and `FabricDataFormat`, the formats
   by name, as `core:dataFormats` has them; `FormatLimits` and
   `Fvj1Guarantees`, the limits the manual's `limits.md` and `fvj1.md` state;
   and `Utf8`, the UTF-8 codec by the library's rules.

@@ -1,3 +1,4 @@
+import { CutLimits } from '@this/codec-fval1';
 import { FabricClass, FabricIota } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { StandardImports, Vat } from '@this/flan-exec';
@@ -92,7 +93,8 @@ describe('FabricDebugger', () => {
     const seq      = value.getElseNull(2).value;
     const format   =
       new PrintFormat(PrintFormat.DEBUG, false, false, null,
-        PrintFormat.UNLIMITED_WIDTH, true).withState();
+        PrintFormat.UNLIMITED_WIDTH, true, [], PrintFormat.DEFAULT_INDENT,
+        true, CutLimits.NONE);
     const pieces   = [];
     const sink     = new TextPrintSink((t) => {
       pieces.push(t);
@@ -123,6 +125,19 @@ describe('FabricDebugger', () => {
       .toThrow(FlanRuntimeError);
     expect(printed('debugger.inspectTo({ a: 1 }, stdout, layout: @compact)'))
       .toBe('{a:1}\n');
+  });
+
+  test('its methods and its `format` take the limits past which the text is cut', () => {
+    for (const call of [
+      'debugger.inspectTo(x, stdout, ', 'debugger.format.write(stdout, x, '
+    ]) {
+      expect(printed(`const x = [1, 2, 3]; ${call}layout: @compact, maxItems: 1)`))
+        .toBe('[1,...2 more]\n');
+    }
+
+    expect(printed('stdout.printStr(debugger.inspect([["ab"], 2], '
+      + 'layout: @compact, maxDepth: 1, maxItems: 1, maxLength: 1))'))
+      .toBe('[[...1 more],...1 more]');
   });
 
   test('`inspect` takes no style or writing keywords', () => {

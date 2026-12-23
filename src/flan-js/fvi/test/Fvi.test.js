@@ -1761,13 +1761,17 @@ describe('a value nested too deep to write', () => {
     }
   });
 
-  test('is written in the `debug` form, which has no limit', () => {
-    const result = run(
-      ['--write-format=debug:compact', '--read-from=in.fval', '[(it)]'],
-      { 'in.fval': `1.5\n${deep}\n2.5` });
+  test('is written in the `debug` form, cut short, or in full with the variant `full`', () => {
+    const cut = `${'['.repeat(51)}...1 more${']'.repeat(51)}`;
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe(`[1.5]\n[${deep}]\n[2.5]\n`);
+    for (const [variants, text] of [['compact', cut], ['compact,full', `[${deep}]`]]) {
+      const result = run(
+        [`--write-format=debug:${variants}`, '--read-from=in.fval', '[(it)]'],
+        { 'in.fval': `1.5\n${deep}\n2.5` });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(`[1.5]\n${text}\n[2.5]\n`);
+    }
   });
 });
 

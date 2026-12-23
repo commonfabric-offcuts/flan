@@ -81,9 +81,10 @@ const greeting = ```
     value as that format's `write` writes it, compact unless the hole gives a
     `layout`, or an `indent`, which asks for the indented layout. Such a hole
     takes that `write`'s keyword arguments, `layout`, `indent`, `prefixed`,
-    `palette`, and `width` (but `incrementalWrites`, which means nothing for
-    text made whole), with the same meanings and errors: `$fval1{x, layout:
-    @indented}`, or `$fval1{x, indent: 4}`. A value the format cannot write is
+    `palette`, and `width`, and for `debug`, `maxDepth`, `maxItems`, and
+    `maxLength` (but `incrementalWrites`, which means nothing for text made
+    whole), with the same meanings and errors: `$fval1{x, layout: @indented}`,
+    or `$fval1{x, indent: 4}`. A value the format cannot write is
     that format's error.
 
   A hole without a name renders a `string` as its content, where
