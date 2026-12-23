@@ -265,3 +265,13 @@ stderr:
 unnamedStatement.fval1: At `body.funcs[0]`: Expected a `Class` with a `name`; got one without.
 --
 exit 1
+
+#
+# After a class expression, a line break is whitespace again inside what is
+# around it.
+#
+
+$ fvi --no-read --write-format=compact --load-from=lines.flan
+[@first,@second,@third]
+@yes
+--

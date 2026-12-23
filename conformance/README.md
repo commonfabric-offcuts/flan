@@ -168,8 +168,13 @@ header, or a remark introducing a section) is bracketed by a line holding just
 
 The Flan of a case, in its command lines and its `.flan` files, follows the
 manual's [style guide](../docs/flan/style.md), as the
-[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say.
-A case which departs from it on purpose, because the departure is what it
+[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say. A
+longer program in a `.flan` file need not follow it in everything, but it is
+spaced and wrapped as real code is: a blank line between its parts, lines of at
+most 80 columns, and a long text which it compares with written as a multi-line
+string or template. A few short lines which read well need no spacing out.
+
+A case which departs from the guide on purpose, because the departure is what it
 tests, says so in a comment beginning `Style departure:`, in the file's header
 when it applies to the whole file, and otherwise just above the command:
 
@@ -535,15 +540,19 @@ command lines of exactly this shape, and no other:
 with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
 with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
 character outside quotes; a backslash and line break joining a continued command
-dropped, as the shell drops them). Nothing of the shell beyond that is read: no
+dropped, as the shell drops them). The program which `flan`'s `--eval` takes may
+also be given as <code>"$(cat <i>name</i> ...)"</code>, with each _name_ one of
+the case's files: it is the texts of those files, one after another, without the
+newlines at the end. Nothing of the shell beyond that is read: no other
 expansion, no other command or pipe, no other redirect. That run passes a
-recognized command to the library's own `Fvi.run()` (or `FlanCmd.run()`), the same
-code the CLI runs, with the case's files as its inputs. It writes no files: a
-file named by `--write-to` or `--append-to` cannot be opened there, and a case
-that writes one shows its contents with `cat`, which is checked only through the
-shell. It skips a command outside that shape, which is checked only through the
-shell; the tools which generate case files write only recognized commands, so
-that run covers the whole generated suite.
+recognized command to the library's own `Fvi.run()` (or `FlanCmd.run()`), the
+same code the CLI runs, with the case's files as its inputs. A file which a
+command writes is held in memory until the command ends, so a program can read
+back what it wrote; a case which shows a file's contents with a `cat` after the
+command is checked only through the shell. It skips a command outside that
+shape, which is checked only through the shell; the tools which generate case
+files write only recognized commands, so that run covers the whole generated
+suite.
 
 ## Running
 

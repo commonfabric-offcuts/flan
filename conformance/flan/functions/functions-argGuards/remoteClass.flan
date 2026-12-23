@@ -1,5 +1,20 @@
-const prog = dataFormats.flanCode.parse("class Token { const n; constructor(n) {}; public get() => n }; => { Token: Token, make: fn (n) => new Token(n) }")
+const prog = dataFormats.flanCode.parse("""
+  class Token {
+    const n
+
+    constructor(n) {}
+
+    public get() => n
+  }
+
+  => { Token: Token, make: fn (n) => new Token(n) }
+  """)
 const child = vats.make(prog).init()
 const RemoteToken = child[@Token]
+
 fn readToken(t :: RemoteToken) => t.get()
-=> [readToken(child[@make](7)), try { => readToken(7) } catch (e) { => e.problem }]
+
+=> [
+  readToken(child[@make](7)),
+  try { => readToken(7) } catch (e) { => e.problem }
+]

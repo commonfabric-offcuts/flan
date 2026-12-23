@@ -329,16 +329,17 @@ describe('ValueTokenizer', () => {
     ${'a.b'}
     ${'a.b #c'}
     ${'a.b // c'}
-  `('reads a word as an ordinary one again after reading ahead from a tag\'s place, rewinding, and `forgetAhead()`: $text', ({ text }) => {
+  `('reads a word as an ordinary one again after reading ahead from a tag\'s place, once its state is restored: $text', ({ text }) => {
     const stream    = new CharStream(text);
     const tokenizer = new ValueTokenizer(stream);
+    const state     = tokenizer.saveState();
     const mark      = stream.mark();
 
     tokenizer.expectTag();
     expect(tokenizer.next().text).toBe('a.b');
     tokenizer.next();
     mark.reset();
-    tokenizer.forgetAhead();
+    tokenizer.restoreState(state);
     expect(tokenizer.next().text).toBe('a');
     expect(tokenizer.next().text).toBe('.');
   });

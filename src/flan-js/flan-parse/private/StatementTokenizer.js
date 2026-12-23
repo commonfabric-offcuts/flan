@@ -60,30 +60,14 @@ export class StatementTokenizer extends ValueTokenizer {
   #lastEndsOperand = false;
 
   /**
-   * @type {number} The position just past the token last read, so that a
-   * token read at an earlier position is known to be read again, after the
-   * stream was rewound (a peek, or a parser's lookahead).
-   */
-  #lastEnd = -1;
-
-  /**
    * @type {number} The position of the sign directly before a number last
-   * read, with {@link #lastSignIsOperator} its reading, for the common case
-   * of reading it again at once (a peek and then the read).
+   * read, with {@link #lastSignIsOperator} its reading, for reading it again
+   * (a peek and then the read), when the token last read is the sign itself.
    */
   #lastSignAt = -1;
 
   /** @type {boolean} The reading of the sign at {@link #lastSignAt}. */
   #lastSignIsOperator = false;
-
-  /**
-   * @type {Set<number>} The positions of the signs directly before a number
-   * read so far as operators. A sign read again after a rewind, when the
-   * token last read is not the one before it, is an operator if it was the
-   * first time, which this records (a number's sign, the more common, being
-   * what is not recorded).
-   */
-  #operatorSigns = new Set();
 
   /** @type {TemplateTokenizer} Tokenizer for a template's opener. */
   #templateTokenizer;
@@ -133,18 +117,30 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
-   * Forgets how the signs read ahead were read too, since a line break before
-   * one may end a statement now, where it was whitespace to the reading ahead.
-   * No operand is right before the position rewound to.
+   * Adds the line mode, and what tells how a sign is read. A sign read ahead
+   * may be read otherwise the next time, since a line break before it may end a
+   * statement then, where it was whitespace to the reading ahead.
    *
    * @override
    */
-  forgetAhead() {
-    super.forgetAhead();
+  saveState() {
+    return {
+      ...super.saveState(),
+      lastEndsOperand:    this.#lastEndsOperand,
+      lastSignAt:         this.#lastSignAt,
+      lastSignIsOperator: this.#lastSignIsOperator,
+      lineMode:           this.saveLineMode()
+    };
+  }
 
-    this.#lastEndsOperand = false;
-    this.#lastEnd         = this._prot_stream.position;
-    this.#lastSignAt      = -1;
+  /** @override */
+  restoreState(state) {
+    super.restoreState(state);
+
+    this.#lastEndsOperand    = state.lastEndsOperand;
+    this.#lastSignAt         = state.lastSignAt;
+    this.#lastSignIsOperator = state.lastSignIsOperator;
+    this.restoreLineMode(state.lineMode);
   }
 
   /**
@@ -156,7 +152,6 @@ export class StatementTokenizer extends ValueTokenizer {
    */
   markOperandEnd() {
     this.#lastEndsOperand = true;
-    this.#lastEnd         = this._prot_stream.position;
   }
 
   /**
@@ -173,7 +168,6 @@ export class StatementTokenizer extends ValueTokenizer {
     this.#lineMode        = false;
     this.#lineModeOpener  = -1;
     this.#lastEndsOperand = false;
-    this.#lastEnd         = this._prot_stream.position;
   }
 
   /**
@@ -209,7 +203,6 @@ export class StatementTokenizer extends ValueTokenizer {
     const token = super.next();
 
     this.#lastEndsOperand = StatementTokenizer.#endsOperand(token);
-    this.#lastEnd         = this._prot_stream.position;
 
     return token;
   }
@@ -292,22 +285,10 @@ export class StatementTokenizer extends ValueTokenizer {
       return this.#lastSignIsOperator;
     }
 
-    const isAgain = (position < this.#lastEnd);
-    const result  = isAgain
-      ? this.#operatorSigns.has(position)
-      : this.#lastEndsOperand;
-
-    if (result) {
-      this.#operatorSigns.add(position);
-    } else if (!isAgain) {
-      // It may have been read ahead as an operator, which is forgotten.
-      this.#operatorSigns.delete(position);
-    }
-
     this.#lastSignAt         = position;
-    this.#lastSignIsOperator = result;
+    this.#lastSignIsOperator = this.#lastEndsOperand;
 
-    return result;
+    return this.#lastSignIsOperator;
   }
 
   //
