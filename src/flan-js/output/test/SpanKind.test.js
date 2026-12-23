@@ -21,6 +21,8 @@ describe('SpanKind', () => {
     expect(() => SpanKind.forName('florp')).toThrow(FlanArgError);
     expect(() => SpanKind.forName('florp'))
       .toThrow('Unknown span kind: `florp`.');
+    expect(SpanKind.isName('florp')).toBe(false);
+    expect(SpanKind.isName('string')).toBe(true);
   });
 
   test('cannot be constructed outside the class', () => {

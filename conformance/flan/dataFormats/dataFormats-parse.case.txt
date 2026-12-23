@@ -188,3 +188,65 @@ stderr:
 program:1:41-56: Cannot call `.parse()` on `debug`: it has no such method.
 --
 exit 1
+
+#
+# What is wrong with the keyword arguments is reported before what is wrong with
+# the text: first the keywords which `parse` does not take, then the values, in
+# key order, and then the ones which don't go together.
+#
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, zz: 1, form: 5, aa: 2)'
+--
+stderr:
+program:1:44-83: Method `.parse()` takes no keyword arguments `aa` and `zz`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, path: 5, itemName: 5, form: 5)'
+--
+stderr:
+program:1:44-103: Keyword argument `form` must be a `Symbol`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, path: 5, itemName: 5)'
+--
+stderr:
+program:1:44-94: Keyword argument `itemName` must be a `Symbol`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, path: 5, itemName: @x)'
+--
+stderr:
+program:1:44-95: Keyword argument `path` must be a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, itemName: @x)'
+--
+stderr:
+program:1:44-86: Keyword argument `prelude` must be a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: "+", itemName: @x)'
+--
+stderr:
+prelude:1:2: Expected an expression.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, itemName: @x)'
+--
+stderr:
+program:1:44-74: Keyword argument `form` must be `@topLevel` with `itemName`; got `@program`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(#0x[ff], path: "p")'
+--
+stderr:
+p:1:1: Invalid UTF-8 byte sequence at byte 0.
+--
+exit 1

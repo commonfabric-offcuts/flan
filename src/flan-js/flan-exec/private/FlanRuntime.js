@@ -131,7 +131,7 @@ export class FlanRuntime {
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FlanArgError.unknownOption('options', unknown[0]);
+      throw FlanArgError.unknownOption('options', unknown);
     } else if (!(sources instanceof ImportSources)) {
       throw FlanArgError.mustBe('options.sources', 'ImportSources');
     } else if (!(iotaPlan instanceof IotaPlan)) {

@@ -464,7 +464,7 @@ exit 1
 $ fvi 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: it)' < palette-per-mode.fval
 --
 stderr:
-stdin: program:1:41-75: Print option `palette` must be a palette record: `style` has unrecognized option `int`.
+stdin: program:1:41-75: Print option `palette` must be a palette record: Unknown span kinds: `dark` and `light`.
 --
 exit 1
 

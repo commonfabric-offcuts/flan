@@ -944,7 +944,7 @@ export class CharStream {
 
     for (const key of Object.keys(options)) {
       if ((key !== 'errors') && (key !== 'origin')) {
-        throw FlanArgError.unknownOption('options', key);
+        throw FlanArgError.unknownOption('options', [key]);
       }
     }
 

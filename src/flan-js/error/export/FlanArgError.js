@@ -386,14 +386,17 @@ export class FlanArgError extends FlanError {
   }
 
   /**
-   * An options object with a key the callee does not define.
+   * An options object, or a style record, with keys the callee does not define.
    *
    * @param {string} argName The argument name.
-   * @param {string} key The unrecognized key.
+   * @param {ReadonlyArray<string>} keys The unrecognized keys, at least one, in
+   *   the order to name them.
    * @returns {FlanArgError} The error.
    */
-  static unknownOption(argName, key) {
-    return new FlanArgError(`\`${argName}\` has unrecognized option \`${MessageText.contentOf(key)}\`.`);
+  static unknownOption(argName, keys) {
+    const noun = (keys.length === 1) ? 'option' : 'options';
+
+    return new FlanArgError(`\`${argName}\` has unrecognized ${noun} ${MessageText.listOf(keys, 'and')}.`);
   }
 
   /**
@@ -457,13 +460,16 @@ export class FlanArgError extends FlanError {
   }
 
   /**
-   * A span kind name which is not one of the defined kinds.
+   * Span kind names which are not ones of the defined kinds.
    *
-   * @param {*} name The name.
+   * @param {ReadonlyArray<string>} names The names, at least one, in the order
+   *   to name them.
    * @returns {FlanArgError} The error.
    */
-  static unknownSpanKind(name) {
-    return new FlanArgError(`Unknown span kind: \`${MessageText.contentOf(String(name))}\`.`);
+  static unknownSpanKind(names) {
+    const noun = (names.length === 1) ? 'kind' : 'kinds';
+
+    return new FlanArgError(`Unknown span ${noun}: ${MessageText.listOf(names, 'and')}.`);
   }
 
   /**

@@ -196,6 +196,17 @@ export class DepthColor {
       }
 
       case 'record': {
+        const unknown = BaseFabricValue.keysNotTakenElseNull(
+          /** @type {*} */ (value).keys(),
+          (key) => DepthColor.DEPTHS.includes(key));
+
+        if (unknown !== null) {
+          const noun = (unknown.length === 1) ? 'depth' : 'depths';
+
+          throw FlanArgError.invalidColor(
+            `unknown ${noun} ${MessageText.listOf(unknown, 'and')}`);
+        }
+
         const parts   = {};
         const entries = /** @type {Iterable<[string, *]>} */ (
           /** @type {*} */ (value).entries());
@@ -222,18 +233,13 @@ export class DepthColor {
               break;
             }
 
-            case DepthColor.DEPTH_RGB: {
+            default: {
+              // `rgb`, the only other.
               if (color?.form !== Color.FORM_RGB) {
                 throw FlanArgError.invalidColor(
                   '`rgb` must be an RGB value (`#` and three or six hex digits)');
               }
               parts.rgb = color.rgb;
-              break;
-            }
-
-            default: {
-              throw FlanArgError.invalidColor(
-                `unknown depth \`${MessageText.contentOf(key)}\``);
             }
           }
         }

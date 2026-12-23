@@ -84,7 +84,8 @@ program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
 A keyword other than `style`, a value of the wrong class, or a record which is
 not a well-formed style record is a [runtime
 error](../../../../../docs/flan/errors.md#runtime-error-catalog), and nothing of
-the string is printed.
+the string is printed. An unknown key of the record is reported [before a wrong
+value](../../../../../docs/flan/functions.md#unknown-keywords-and-keys).
 
 ## Writes which fail
 

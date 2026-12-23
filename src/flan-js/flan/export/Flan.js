@@ -47,7 +47,7 @@ export class Flan {
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
-      throw FlanArgError.unknownOption('options', unknown[0]);
+      throw FlanArgError.unknownOption('options', unknown);
     }
 
     if (!Array.isArray(hashAlgorithms)) {

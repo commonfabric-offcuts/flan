@@ -194,7 +194,8 @@ describe('rendererFor()', () => {
     ${styleOf(PALETTE, -80)}                    | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.'}
     ${styleOf('{ florp: {} }')}                 | ${'Print option `palette` must be a palette record: Unknown span kind: `florp`.'}
     ${styleOf('{ string: 1 }')}                 | ${'Print option `palette` must be a palette record: `style` must be a `Record` or a `Null`.'}
-    ${styleOf('{ light: { string: {} } }')}     | ${'Print option `palette` must be a palette record: `style` has unrecognized option `string`.'}
+    ${styleOf('{ light: { string: {} } }')}     | ${'Print option `palette` must be a palette record: Unknown span kind: `light`.'}
+    ${styleOf('{ florp: {} }', 49)}             | ${'Print option `palette` must be a palette record: Unknown span kind: `florp`.'}
     ${styleOf('{ dark: {} }')}                  | ${'Print option `palette` must be a palette record: Unknown span kind: `dark`.'}
     ${styleOf('{ border: {} }')}                | ${'Cannot use a `border` palette entry without a print option `width` of a number of columns.'}
     ${styleOf('{ string: { color: { ansi16: "red", rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.'}

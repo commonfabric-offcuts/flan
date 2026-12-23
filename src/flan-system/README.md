@@ -27,7 +27,8 @@ writing it.
   reading of its arguments by that, all but what needs a file, and the usage
   summary.
 * `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
-  of a message, for the modules in `core/` and `sys:`.
+  of a message, and the finding of the unknown keys of a record of options, for
+  the modules in `core/` and `sys:`.
 * `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
   record, with the messages about what is wrong with it, and the palette which
   it and the facts about an output come to.

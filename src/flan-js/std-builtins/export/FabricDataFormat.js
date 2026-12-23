@@ -249,23 +249,50 @@ export class FabricDataFormat extends FabricObject {
    *   UTF-8.
    */
   static parseArgs(text, keywords) {
-    BaseFabricValue.mustBeValue(text);
+    const path = FabricDataFormat.parsePathOf(keywords);
 
-    const pathValue = keywords?.get('path') ?? null;
+    return { text: FabricDataFormat.parseTextOf(text, path), path };
+  }
 
-    if ((pathValue !== null) && !(pathValue instanceof FabricString)) {
+  /**
+   * Gets the designation of the source of the text a format's `parse` parses,
+   * from the method's keyword arguments (see {@link #parseArgs}).
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {string} The designation.
+   * @throws {FlanRuntimeError} Thrown if `path` is not a `string`.
+   */
+  static parsePathOf(keywords) {
+    const value = keywords?.get('path') ?? null;
+
+    if (value === null) {
+      return FabricDataFormat.#DEFAULT_PARSE_PATH;
+    } else if (!(value instanceof FabricString)) {
       throw FlanRuntimeError.optionClass(
-        'path', ['String'], pathValue.className, 'keyword');
+        'path', ['String'], value.className, 'keyword');
     }
 
-    const path = (pathValue === null)
-      ? FabricDataFormat.#DEFAULT_PARSE_PATH
-      : pathValue.value;
+    return value.value;
+  }
+
+  /**
+   * Gets the text a format's `parse` parses, from its text argument (see
+   * {@link #parseArgs}).
+   *
+   * @param {BaseFabricValue} text The text argument, a `string` or `blob`.
+   * @param {string} path The designation of its source.
+   * @returns {string} The text.
+   * @throws {FlanRuntimeError} Thrown if the argument is neither.
+   * @throws {FlanSyntaxError} Thrown if a `blob` is not well-formed UTF-8.
+   */
+  static parseTextOf(text, path) {
+    BaseFabricValue.mustBeValue(text);
 
     if (text instanceof FabricString) {
-      return { text: text.value, path };
+      return text.value;
     } else if (text instanceof FabricBlob) {
-      return { text: Utf8.decode(text.value, path), path };
+      return Utf8.decode(text.value, path);
     }
 
     throw FlanRuntimeError.methodArgClass(
