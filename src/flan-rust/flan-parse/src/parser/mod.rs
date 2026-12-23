@@ -1481,6 +1481,7 @@ impl<'a> Parser<'a> {
             }
         })();
         self.lexer.reset(mark);
+        self.lexer.forget_ahead();
         match res {
             Ok(b) => Ok(b),
             Err(_) => Ok(true),
@@ -3018,5 +3019,63 @@ mod tests {
                 "call length for {src}"
             );
         }
+    }
+
+    #[test]
+    fn parses_signs_in_later_template_holes() {
+        assert!(parse_eval("`${1}${-1 as Float}`").is_ok());
+        assert!(parse_eval("`${1}${+2 as Float}`").is_ok());
+
+        let prog = parse_eval("`${1}${-1}`").expect("template parses");
+        let Some(Statement::Expr(expr)) = prog.statements.first() else {
+            panic!("expected expression statement");
+        };
+        let Expr::Template(tpl) = expr.as_ref() else {
+            panic!("expected template expression");
+        };
+        assert_eq!(tpl.holes.len(), 2);
+        assert!(
+            matches!(*tpl.holes[1].value, Expr::Literal { .. }),
+            "expected signed numeric literal in second hole, got: {:?}",
+            tpl.holes[1].value
+        );
+    }
+
+    #[test]
+    fn shorthand_optional_record_entry_span_starts_at_question_mark() {
+        let prog = parse_eval("{ : /* c */ ?a }").expect("record parses");
+        let Some(Statement::Expr(expr)) = prog.statements.first() else {
+            panic!("expected expression statement");
+        };
+        let Expr::Record { entries, .. } = expr.as_ref() else {
+            panic!("expected record expression");
+        };
+        let Some(flan_ast::RecordEntry::Pair(pair)) = entries.first() else {
+            panic!("expected record pair");
+        };
+        assert_eq!(pair.value_span.start, Some(12));
+        assert_eq!(pair.value_span.length, Some(2));
+    }
+
+    #[test]
+    fn parses_sign_after_block_first_name_and_line_break() {
+        assert!(parse_eval("=> { a\n-1 as Float }").is_ok());
+        assert!(parse_eval("a ? (if (x) {\n  b\n  -1 as Float\n}) : c").is_ok());
+
+        let prog = parse_eval("{ a\n-1 }").expect("block parses");
+        let Some(Statement::Expr(expr)) = prog.statements.first() else {
+            panic!("expected expression statement");
+        };
+        let Expr::Block { statements, .. } = expr.as_ref() else {
+            panic!("expected block expression");
+        };
+        assert_eq!(statements.len(), 2);
+        let Statement::Expr(second) = &statements[1] else {
+            panic!("expected expression second statement");
+        };
+        assert!(
+            matches!(second.as_ref(), Expr::Literal { .. }),
+            "expected signed numeric literal, got: {second:?}"
+        );
     }
 }

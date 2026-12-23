@@ -292,7 +292,7 @@ export class TtyOptions {
         : null;
 
       if (problem?.tag.string === TtyOptions.#BAD_OPTIONS_TAG) {
-        throw new FlanRuntimeError(problem.payload.getElseNull('why').value);
+        throw new FlanRuntimeError(problem.payload.getElseNull('why').text);
       }
 
       throw FlanInternalError.systemFlan(TtyOptions.#OPTIONS_MODULE,

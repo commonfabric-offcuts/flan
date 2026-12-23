@@ -1,4 +1,5 @@
 import { FabricBoolean } from '@this/data-model';
+import { FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -45,9 +46,13 @@ export class IsVoidExec {
    * @returns {FabricBoolean} `true` if it produced `void`, else `false`.
    */
   evaluateElseNull(frame) {
-    return (this.#expr.evaluateElseNull(frame) === null)
-      ? FabricBoolean.TRUE
-      : FabricBoolean.FALSE;
+    try {
+      return (this.#expr.evaluateElseNull(frame) === null)
+        ? FabricBoolean.TRUE
+        : FabricBoolean.FALSE;
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
+    }
   }
 
   static {

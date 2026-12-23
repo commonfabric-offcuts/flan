@@ -593,7 +593,7 @@ export class Fval1Writer {
 
       case 'string': {
         out.emit(
-          SpanKind.STRING, Fval1Writer.#stringText(value.value, spaced));
+          SpanKind.STRING, Fval1Writer.#stringText(value.text, spaced));
         return;
       }
 
@@ -1060,7 +1060,7 @@ export class Fval1Writer {
       return null;
     }
 
-    const string = /** @type {FabricString} */ (value).value;
+    const string = /** @type {FabricString} */ (value).text;
 
     return string.includes('\n') ? string : null;
   }

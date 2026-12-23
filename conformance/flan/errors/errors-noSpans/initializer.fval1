@@ -1,0 +1,28 @@
+fval1: #core.flan.ast.Program@1 {
+  span: { path: "nowhere", start: 0, length: 90 },
+  imports: [ #core.flan.ast.Import@1 { source: "core:base", bindings: [ { key: @Int, name: @Int }, { key: @Object, name: @Object } ] } ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        span: { start: 1, length: 80 },
+        name: @C,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } },
+        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, unused: true } ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          span: { start: 2, length: 70 },
+          args: [],
+          resultOpt: true,
+          expr: #core.flan.ast.Block@1 {
+            span: { start: 7, length: 20 },
+            resultOpt: true,
+            statements: [ #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } } ],
+            result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+          }
+        }
+      }
+    ],
+    statements: [],
+    result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }
+  }
+}

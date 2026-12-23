@@ -1,3 +1,5 @@
+import { TextBuilder } from '#x/TextBuilder';
+
 /**
  * The escapes of Flan's string syntax, as plain functions of text: the
  * per-slice escapers that `@this/util`'s `StringUtil` runs (a slice at a
@@ -127,12 +129,12 @@ export class StringEscapes {
       return { text };
     }
 
-    const pieces = [];
-    let   start  = 0;
-    let   at     = text.indexOf('\\');
+    const builder = new TextBuilder();
+    let   start   = 0;
+    let   at      = text.indexOf('\\');
 
     while (at !== -1) {
-      pieces.push(text.slice(start, at));
+      builder.add(text.slice(start, at));
 
       const escape = StringEscapes.#cookEscape(text, at);
 
@@ -140,14 +142,14 @@ export class StringEscapes {
         return escape;
       }
 
-      pieces.push(escape.text);
+      builder.add(escape.text);
       start = escape.end;
       at    = text.indexOf('\\', start);
     }
 
-    pieces.push(text.slice(start));
+    builder.add(text.slice(start));
 
-    return { text: pieces.join('') };
+    return { text: builder.text };
   }
 
   /**
@@ -260,8 +262,8 @@ export class StringEscapes {
       return { error: { at, kind: 'unicode' } };
     }
 
-    const hexes  = match[1].split(/ *, */);
-    let   result = '';
+    const hexes   = match[1].split(/ *, */);
+    const builder = new TextBuilder();
 
     for (const hex of hexes) {
       const codePoint = parseInt(hex, 16);
@@ -270,10 +272,10 @@ export class StringEscapes {
         return { error: { at, kind: 'range', hex } };
       }
 
-      result += String.fromCodePoint(codePoint);
+      builder.add(String.fromCodePoint(codePoint));
     }
 
-    return { text: result, end: regex.lastIndex };
+    return { text: builder.text, end: regex.lastIndex };
   }
 
   /**
