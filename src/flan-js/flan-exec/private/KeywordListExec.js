@@ -102,7 +102,7 @@ export class KeywordListExec {
         }
       }
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, pieces[i].span);
+      throw FlanRuntimeError.withSpan(e, pieces[i].span ?? this.#span);
     }
 
     if (!sorted) {

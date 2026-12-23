@@ -1,13 +1,16 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
+import { Class } from core:base
+
 ---
 A `symbol`, a name used as a value, which stands for itself rather than for
 text.
 
 A program writes one as a literal, such as `@name`, `@com.example.Draft`, or
-`@"any text"`. The keys of a record, the tag of a pickle or of a hash, the name
-of a message, and the unit of a quant are each a symbol too.
+`@"any text"`, or converts a `string` to one with `as Symbol`. The keys of a
+record, the tag of a pickle or of a hash, the name of a message, and the unit of
+a quant are each a symbol too.
 
 ## Overview and semantics
 
@@ -30,9 +33,10 @@ A symbol's string is at most 1024 code points, counted as a string's length
 is: a surrogate pair is one code point, and so is a lone surrogate. The limit
 is meant to keep symbols to their purpose as names and keys; arbitrary text
 belongs in strings. It holds everywhere: no longer symbol exists, a literal
-or text that writes one is a syntax error, and making one at run time (a
-record key given by a string, say) is a catchable error, ``\`symbol\` too
-long: more than 1024 code points.``, problem `core.problem.SymbolTooLong@1`.
+or text that writes one is a syntax error, and making one at run time (with
+`as Symbol`, or as a record key given by a string, say) is a catchable error,
+``\`symbol\` too long: more than 1024 code points.``, problem
+`core.problem.SymbolTooLong@1`.
 
 Tags are symbols: the `.tag` of a
 [`pickle`](./Pickle.flan) (its type tag) and of a [`hash`](./Hash.flan) (its
@@ -137,9 +141,10 @@ Every value of type `symbol` is of the
 [class](./Class.flan) `Symbol`, which is under
 `Value`. Besides the [universal
 methods](./Any.flan), a
-symbol has the getter `.string`, which this page specifies. A symbol has no
-`.length`, `.size`, or bracket form; use `.string` and then access the resulting
-string.
+symbol has the getter `.string`, and the method which the [coercion
+operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) calls,
+which this page specifies. A symbol has no `.length`, `.size`, or bracket form;
+use `.string` and then access the resulting string.
 
 ## References
 
@@ -150,6 +155,35 @@ string.
   the primitive types, among them the registry-interned `symbol`.
 ---
 export final class Symbol extends Value {
+  ---
+  Converts the symbol to its string, the same as [`.string`](#string). The
+  [coercion
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
+  calls this, as `x as String`. The string converts back with
+  [`as Symbol`](./String.flan#coercion-operator-x-as-c).
+
+  ```console
+  $ flan
+  > @foo as String
+  "foo"
+  > [@"a b" as String, @"" as String]
+  [
+    "a b",
+    ""
+  ]
+  > @foo as String as Symbol
+  @foo
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: Where `target` is `String`, the symbol's string. Otherwise `void`,
+    which is no answer.
+  ---
+  public "op as"(unused target :: Class) :: ?String {
+    throw #core.DocSkeleton@1 {}
+  }
+
   ---
   The symbol's string (its "key string"), which is its name as text. A symbol
   has no `.length` or bracket form of its own, and this string has both.

@@ -409,9 +409,9 @@ const given    = parse(options, args)
 const form     = given[@options][@form] ?? "program"
 const keywords = {
   form:     forms[form],
-  itemName: ?(given[@options][@itemName]? ? {
-    (given[@options][@itemName]): true
-  }.keys()[0] : void),
+  itemName: ?(given[@options][@itemName]?
+    ? (given[@options][@itemName] as Symbol)
+    : void),
   prelude:  ?given[@options][@prelude]
 }
 
