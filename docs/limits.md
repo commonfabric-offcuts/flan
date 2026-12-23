@@ -186,7 +186,9 @@ vat cannot observe where an implementation's limits fall (see
   of the value's text is written; with `on`, after the text of the levels
   within the limit (see
   [incremental writing](./tools/fvi.md#incremental-writing)). The `debug` form,
-  which is never read back, has no limit.
+  which is never read back, is [cut
+  short](./formats/debug.md#cutting-large-values-short) instead, at 50 levels
+  unless it is told otherwise, and has no limit of its own.
 * **Flan programs.** A program's literals are read to the same 512 levels, and
   their levels are counted as FVAL1's are: each array, record, and pickle is a
   level, so a pickle whose payload is in `[...]` or `{...}` is two. A literal
