@@ -572,6 +572,12 @@ impl Session {
         self.heap.set_gc_mode(mode);
     }
 
+    /// Returns the number of garbage-collection cycles run in this session.
+    #[cfg(test)]
+    pub(crate) fn gc_count_for_test(&self) -> u64 {
+        self.heap.gc_count()
+    }
+
     /// Formats a [`RuntimeValue`] as canonical `debug` text, including
     /// user-object state records (for host result rendering in `flan`).
     pub fn stringify_debug_with_state(

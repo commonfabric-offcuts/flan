@@ -985,8 +985,9 @@ impl VatTable {
         self.ended_vat_count
     }
 
-    /// Total number of vats currently retained in the table (including root).
-    #[cfg(test)]
+    /// Total number of vats currently retained in the table (including root and
+    /// unreaped ended vats).
+    #[inline]
     pub(crate) fn vat_count(&self) -> usize {
         self.vats.len()
     }
@@ -3346,5 +3347,42 @@ const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.cause.problem.tag]
         handle
             .join()
             .expect("1MiB thread completed without stack overflow");
+    }
+
+    #[test]
+    fn unreaped_ended_vats_grow_gc_threshold_geometrically() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+const p = flanCode.parse("=> 1")
+let i = 0
+while (i < 10000) {
+  vats.make(p).end()
+  i += 1
+}
+=> i
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(rendered, "10000");
+        // With retained vats counted toward `gc_threshold`, 10,000 unreaped
+        // ended vats trigger O(log N) collections instead of O(N) collections.
+        let gc_count = session.gc_count_for_test();
+        assert!(
+            gc_count <= 10,
+            "expected O(log N) collections for 10,000 unreaped ended vats, got {gc_count}"
+        );
     }
 }

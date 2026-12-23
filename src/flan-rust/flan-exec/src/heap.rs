@@ -1341,7 +1341,8 @@ impl SessionHeap {
             + self.live_user_classes
             + self.live_user_objects
             + self.live_guards
-            + vats.total_weak_entries();
+            + vats.total_weak_entries()
+            + vats.vat_count().saturating_mul(4);
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
 }
