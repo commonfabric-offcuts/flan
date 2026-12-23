@@ -49,6 +49,9 @@ only between two of its tokens (all of `1 /* c */ + 2`, and of `1 + 2 // c`
 only `1 + 2`). A `Call` covers all of its text:
 its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
 operator, the operator and its operands (all of `a == b`, and all of `!a`).
+A `break`, a `continue`, or a `return` is a `Call` too, and covers its value,
+while its target, the reference to the breaker, covers just the words which say
+which one it is (`return` of `return x`, and `break k` of `break k x`).
 An `Intrinsics` node, which has no text of its own, has no span, and nor has
 a call's `Message`, nor the message of a call whose message is made as it
 runs and the parts of that message which the call's text has no stretch of
@@ -72,7 +75,8 @@ A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an
 `Intrinsics` node, a call's message as above, and the call of `array` or
 `record` with no arguments that an array or record literal starting with a
-spread or a `delete` entry starts from, and the arguments a desugaring
+spread or a `delete` entry starts from, the call which ends a `while`, and the
+arguments a desugaring
 makes, such as those of a class's constructor when it has none written),
 and gives the root the source's path, if it has one. Two ASTs that differ only
 in their spans, or only in where their paths are written, are different values;
