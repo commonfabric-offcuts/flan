@@ -35,7 +35,7 @@ flan/identity/identity-numbers/main.case.txt: flan --eval '=> vats.make(dataForm
 flan/identity/identity-numbers/main.case.txt: flan crossing.flan [03705313] Grant `vats` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan face.flan [3373d750] Grant `vats` is not supported yet
 flan/identity/identity-numbers/main.case.txt: flan errors.flan [9730d65e] Grant `vats` is not supported yet
-flan/import/import-sources/main.case.txt: flan --eval 'const seq = fn (src) => vats.make(dataFormats.f... [247de722] Grant `vats` is not supported yet
+flan/import/import-sources/main.case.txt: flan --eval "$(cat sequences.flan)" [e6aba254] Grant `vats` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: flan crossVat.flan < nums.txt [57c18939] Grant `vats` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: flan plainCrossVat.flan < nums.txt [5fb682c5] Grant `vats` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: mkfifo in4 p4 p5 && { (trap 'kill $(jobs -p) 2>/dev/null; ex... [0d877d0f] Grant `vats` is not supported yet

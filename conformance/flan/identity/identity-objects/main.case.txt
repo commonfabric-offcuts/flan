@@ -5,10 +5,6 @@
 # built-in objects.
 #
 
-series.fval:
-"a" "b" "c"
---
-
 #
 # A built-in object, `stdin`: its class, and its own `iota`, which has the
 # object's name.
@@ -82,8 +78,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --write-format=compact '[it, intrinsics.iota().sequence]; intrinsics.iota().sequence' < series.fval \
-  | fvi --no-read --write-format=compact \
-  'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[2][0], vs[4][0], vs[1] - vs[0][1], vs[2][1] - vs[1], vs[3] - vs[2][1], vs[4][1] - vs[3], vs[5] - vs[4][1]]'
+  | fvi --no-read --write-format=compact --load-from=steps.flan
 [6,"a","b","c",1,1,1,1,1]
 --
 
