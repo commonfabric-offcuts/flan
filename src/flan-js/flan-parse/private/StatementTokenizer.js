@@ -133,6 +133,21 @@ export class StatementTokenizer extends ValueTokenizer {
   }
 
   /**
+   * Forgets how the signs read ahead were read too, since a line break before
+   * one may end a statement now, where it was whitespace to the reading ahead.
+   * No operand is right before the position rewound to.
+   *
+   * @override
+   */
+  forgetAhead() {
+    super.forgetAhead();
+
+    this.#lastEndsOperand = false;
+    this.#lastEnd         = this._prot_stream.position;
+    this.#lastSignAt      = -1;
+  }
+
+  /**
    * Notes that an operand ended just now, at the stream's position, as a
    * token which ends one would (see {@link #next}): for a template, which
    * the parser reads past its `templateOpen` token, and for a digits form
@@ -277,12 +292,16 @@ export class StatementTokenizer extends ValueTokenizer {
       return this.#lastSignIsOperator;
     }
 
-    const result = (position < this.#lastEnd)
+    const isAgain = (position < this.#lastEnd);
+    const result  = isAgain
       ? this.#operatorSigns.has(position)
       : this.#lastEndsOperand;
 
     if (result) {
       this.#operatorSigns.add(position);
+    } else if (!isAgain) {
+      // It may have been read ahead as an operator, which is forgotten.
+      this.#operatorSigns.delete(position);
     }
 
     this.#lastSignAt         = position;
