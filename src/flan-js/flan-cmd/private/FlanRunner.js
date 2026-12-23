@@ -1,7 +1,7 @@
 import {
-  CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer, ProgramChecks,
-  SpanLocations, StandardStreams, StreamStyles, TextInput, TtyOptions,
-  WriteFormat
+  CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer, PartialLine,
+  ProgramChecks, SpanLocations, StandardStreams, StreamStyles, TextInput,
+  TtyOptions, WriteFormat
 } from '@this/cli-common';
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricString } from '@this/data-model';
@@ -430,11 +430,12 @@ went away.`;
     // program's AST does not have, and does not print through. Its `stdin`
     // is the one a program given as `-` was read from, closed once read, so
     // closed from the start for that program.
-    const styles  = /** @type {StreamStyles} */ (streamStyles);
-    const stdout  = FlanRunner.#sinkFor(1, io, styles);
-    const imports = StandardImports.of({
+    const styles      = /** @type {StreamStyles} */ (streamStyles);
+    const partialLine = new PartialLine();
+    const stdout      = FlanRunner.#sinkFor(1, io, styles, partialLine);
+    const imports     = StandardImports.of({
       stdout,
-      stderr:     FlanRunner.#sinkFor(2, io, styles),
+      stderr:     FlanRunner.#sinkFor(2, io, styles, partialLine),
       stdin,
       fileSystem: HostGrants.fileOpenerOf(io, flush),
       vats:       VatMaker.STANDARD,
@@ -530,8 +531,19 @@ went away.`;
         stdout.printValue(value, FlanRunner.#RESULT_FORMAT);
       }
     } catch (e) {
-      return vat.exitStatusOf(e)
-        ?? FlanRunner.#failWith(io, e, sourceText, sourcePath);
+      const status = vat.exitStatusOf(e);
+
+      if (status !== null) {
+        return status;
+      }
+
+      // The message starts on a line of its own, whatever the program left
+      // on the terminal.
+      if (tty.isTerminal({ isTTY: true })) {
+        partialLine.end();
+      }
+
+      return FlanRunner.#failWith(io, e, sourceText, sourcePath);
     } finally {
       vat.finish();
 
@@ -556,21 +568,39 @@ went away.`;
    * @param {number} fd The stream: `1` for stdout, `2` for stderr.
    * @param {object} io The I/O environment.
    * @param {StreamStyles} styles The streams' settings.
+   * @param {PartialLine} partialLine Where what is written is noted.
    * @returns {{ printStr: Function, printValue: Function,
    *   writeBytes: (Function|undefined), isTerminal: boolean,
    *   columns: ?number }} The sink, with the I/O environment's facts about
    *   the stream (`isTTY` and `columns` for stdout, `stderrIsTTY` and
    *   `stderrColumns` for stderr).
    */
-  static #sinkFor(fd, io, styles) {
-    const sink = new TextPrintSink((t) => io.write(fd, t));
+  static #sinkFor(fd, io, styles, partialLine) {
+    const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
+    const columns    = isTerminal
+      ? (((fd === 1) ? io.columns : io.stderrColumns) ?? null)
+      : null;
+
+    /**
+     * @param {string} text The text.
+     * @returns {void}
+     */
+    const write = (text) => {
+      io.write(fd, text);
+      partialLine.note(isTerminal, text, write);
+    };
+
+    const sink = new TextPrintSink(write);
 
     /**
      * @param {Uint8Array} bytes The bytes.
      * @returns {void}
      */
     const writeBytes = (typeof io.writeBytes === 'function')
-      ? (bytes) => io.writeBytes(fd, bytes)
+      ? (bytes) => {
+        io.writeBytes(fd, bytes);
+        partialLine.note(isTerminal, bytes, write);
+      }
       : undefined;
 
     /**
@@ -587,11 +617,6 @@ went away.`;
      */
     const printValue = (value, format) =>
       sink.printValue(value, styles.formatFor(fd, format));
-
-    const isTerminal = Boolean((fd === 1) ? io.isTTY : io.stderrIsTTY);
-    const columns    = isTerminal
-      ? (((fd === 1) ? io.columns : io.stderrColumns) ?? null)
-      : null;
 
     return Object.freeze({
       printStr, printValue, writeBytes, isTerminal, columns

@@ -91,12 +91,12 @@ test('fails without `--xfail-update`, and leaves the list as it is', () => {
     ['flan pass-listed: needs x', 'flan lacks-listed: needs x']);
 });
 
-test('writes the list which holds, and passes', () => {
+test('writes the list which holds, updating stale reasons, and passes', () => {
   const { status, list } = run(COMMANDS, '--xfail-update');
 
   expect(status).toBe(0);
   expect(list).toStrictEqual([
-    'flan lacks-listed: needs x',
+    'flan lacks-listed: Classes are not supported yet',
     'flan lacks: Classes are not supported yet'
   ]);
 });
@@ -116,4 +116,16 @@ test('reports a listed command which fails in another way, and keeps it', () => 
   expect(status).toBe(1);
   expect(stdout).toContain('command: flan wrong-listed');
   expect(list).toStrictEqual(['flan wrong-listed: needs x']);
+});
+
+test('`--xfail-without` allows an unblocked command to pass or hit another unsupported diagnostic', () => {
+  const { status: passStatus } =
+    run(['flan pass-listed', 'flan lacks-listed'], '--xfail-without=needs x');
+
+  expect(passStatus).toBe(0);
+
+  const { status: failStatus } =
+    run(['flan wrong-listed'], '--xfail-without=needs x');
+
+  expect(failStatus).toBe(1);
 });

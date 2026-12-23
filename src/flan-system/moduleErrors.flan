@@ -1,7 +1,9 @@
 ---
-Quoting a string in the text of a problem, as a message quotes one, for the
-problems which the modules of the `core:` sources throw.
+Quoting a string in the text of a problem, and of a message, for the modules
+in `core/` and `sys:`.
 ---
+
+import { locationOf } from core:errors
 
 ---
 The escapes of their own of the characters which have them, by the character.
@@ -34,3 +36,16 @@ export fn contentOf(text :: String) :: String {
 
   return `${text as Array, array: each}`
 }
+---
+Gets a string's content as a whole message quotes it, for a message which is
+put together in Flan and not made from a problem's facts: as
+[`contentOf()`](#contentof) gives it, with each run of the other characters
+which are not graphic in a `\u{...}` escape.
+
+* args:
+  * text: The string.
+* returns: The content.
+---
+export fn shownContentOf(text :: String) :: String => (
+  // A location shows its path so.
+  locationOf({ path: contentOf(text) }) ?? "")

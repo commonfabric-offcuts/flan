@@ -1,0 +1,59 @@
+import { fval1 } from core:dataFormats
+
+const FnG = fn (x) => x
+const IntG = 42
+class NoAssert {}
+const ObjG = new NoAssert()
+class ThrowG {
+  public assertAccepts(v) {
+    throw #test.GuardBoom@1(v)
+  }
+}
+const BoomG = new ThrowG()
+
+let log = []
+fn runDepth(depth, f) {
+  => try {
+    => if (depth <= 0) {
+      => f()
+    } else {
+      => runDepth(depth - 1, f)
+    }
+  } finally {
+    log = [...log, depth]
+  }
+}
+
+fn show(depth, f) {
+  log = []
+  => try {
+    => [@ok, runDepth(depth, f), log]
+  } catch (e) {
+    => [@err, e.problem, e.stack.length, log]
+  }
+}
+
+fn retVoid(?x) :: Int => ?x
+fn retVoidNoGuard(?x) => ?x
+fn retByReturn(x) :: FnG {
+  return x
+}
+fn retWithFinally(x) :: FnG {
+  try {
+    return x
+  } finally {
+    log = [...log, @calleeFin]
+  }
+}
+
+fval1.write(stdout, [
+  show(0, fn () => (fn (x) :: FnG => x)(2)),
+  show(2, fn () => (fn (x) :: IntG => x)(2)),
+  show(2, fn () => (fn (x) :: ObjG => x)(2)),
+  show(2, fn () => (fn (x) :: BoomG => x)(9)),
+  show(2, fn () => (fn (x) :: Int => x)("bad")),
+  show(2, fn () => retVoid()),
+  show(2, fn () => retVoidNoGuard()),
+  show(1, fn () => retByReturn(2)),
+  show(1, fn () => retWithFinally(2))
+], layout: @compact)

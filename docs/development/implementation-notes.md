@@ -681,15 +681,21 @@ what it gives, with no result of its own), which names nothing from outside
 itself but what it imports, from the `core:` and `sys:` sources (and is
 granted nothing, so has no capabilities). Its functions are pure functions
 of their arguments. The directory's `README.md` states the format. Beside the
-modules are the system programs (below). The first module is `ttyPolicy`, the tools' decisions about an output from the tty
-options and the facts about it (whether it is treated as a terminal, its
-width, what `--incremental-writes=auto` comes to, the color depth, and the
-color mode), which `TtyOptions` in `@this/cli-common` calls. Asking the
+modules are the system programs (below). The first module is `ttyPolicy`, the
+tools' decisions about an output from the tty options and the facts about it
+(whether it is treated as a terminal, its width, what
+`--incremental-writes=auto` comes to, the color depth, and the color mode),
+which `TtyOptions` in `@this/cli-common` calls. Asking the
 terminal for its background color is not a pure function, so the host does
 it, between two calls: `needsBackground()` says whether the answer is
 needed, and only then does the host ask (once); `colorModeOf()` then takes
-the answer, if any, as the fact `background`. Making the palette from the
-depth and the mode is still JS. `fviOptions` is `fvi`'s command line as
+the answer, if any, as the fact `background`. `ttyOptions` is the option
+itself, which `TtyOptions` and `fviMain` call: `optionsOf()` checks its record
+and gives it as `ttyPolicy` takes it, `paletteOf()` makes the palette from the
+depth and the mode, `checkBorder()` finds a border with no width to draw it at,
+and `streamDefaultsOf()` gives what `fviMain` hands the host for a program's
+stream. It throws what is wrong as one problem, with the message, which
+`TtyOptions` makes a `FlanRuntimeError` of. `fviOptions` is `fvi`'s command line as
 data, the description of its options, which `fvi`'s `CommandLine` parses
 its arguments by, with `core:options`' `parse()` (through
 `SystemFlan.coreSource()`, which reads a `core:` source through a vat of
@@ -708,11 +714,11 @@ error is located at the call into the module.
 
 Those modules are internal: each is the import source
 <code>sys:<i>name</i></code>, which only a vat of system Flan serves to its
-programs (the manual's "`sys:`" in `runtime/imports.md`), so that system
+programs (the manual's "`sys:`" in `docs/flan/imports.md`), so that system
 programs may import them and no user program can; any vat's modules may. The
 modules in `src/flan-system/core/` are public: each gives the import source
 <code>core:<i>name</i></code> its exports (the manual's "Sources written in
-Flan" in `runtime/imports.md`), joining the source's built-in members, if it
+Flan" in `docs/flan/imports.md`), joining the source's built-in members, if it
 has any. The first is `core:options`, the parsing of a command's arguments
 against a description of its options, for programs and for `fvi`'s own
 command line (later, `flan`'s). `FlanModules` parses a module with
@@ -807,18 +813,25 @@ In JS:
   `FviRunner` keeps what comes before it and around it:
   - the command line, through `core:options` with `sys:fviOptions`, up to
     the options record that `fviMain` takes as data;
-  - the tty and the rendering of the results, to the result file
-    (`ResultFileSink`);
-  - the grant.
+  - the grant, the streams of which go through `RunOutput`, which has the
+    rules for what is written to stdout, stderr, and the result file.
 
   The grant is what the user's program is granted (the run's vat's), which
   `fviMain` passes on. Beside it are `fviMain`'s own capabilities:
   - `vats`;
-  - `openResultFile`, which opens the result file once the user's program
-    has been checked (reporting an output it cannot open as a usage error
-    itself) and gives `{ resultFile, format, print }`;
+  - `openResultFile(path, append, notTerminal)`, which opens the result file
+    once the user's program has been checked, and gives it as an output
+    stream;
+  - `setStreamDefaults(stdout, stderr)`, which is given how a value is styled
+    and laid out on each where the program does not say: a width, and a
+    palette, or one for each color mode if the terminal's background is still
+    to be asked for. That is left to `RunOutput`, which asks when a value first
+    needs it, since it is the user's program which prints it;
   - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
-    name before reading it, and which remembers it.
+    name before reading it, and which remembers it;
+  - `endPartialLine()`, which `fviMain` calls before it writes an error
+    message, and which ends the line which the last text written to a terminal
+    leaves off partway through (`PartialLine`, which `flan` uses too).
 
   `fviMain` opens the input files with the grant's `fileSystem`.
 
@@ -830,7 +843,7 @@ In JS:
   `FviRunner` reports itself is one that ends `fviMain`'s vat, such as one
   past a limit met in reading: it is reported after the name of the source
   last noted, by `fviErrors`' `inputErrorLine()`, with status 1 (2 before
-  any source, as in parsing the user's program).
+  the result file is open, as in parsing the user's program).
 
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness

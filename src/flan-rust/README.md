@@ -21,15 +21,17 @@ A Cargo workspace (`Cargo.toml` here) of twelve crates:
 * `flan-parse/`: streaming Flan lexer, iterative parser, and iterative static
   lexical-scope checker.
 * `flan-exec/`: runtime values (data values, `iota`, built-in classes and
-  metaclasses, `intrinsics`, `stdout`/`stderr`), universal prelude, built-in
-  operators and core methods, and iterative evaluator with persistent `Session`.
+  metaclasses, `intrinsics`, `stdout`/`stderr`, `stdin`, `fileSystem`,
+  `debugger`, `terminal`, user-defined classes, `core:guards`), universal
+  prelude, built-in operators and core methods, and iterative evaluator with
+  persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-text-width`, `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`,
   `flan-parse`, and `flan-exec`.
 * `flan-cmd/`: the native `flan` CLI binary (`--eval`, `--tty`, file/`-`
-  execution, platform terminal queries, and interactive session — currently
-  basic line-by-line input without line editing, history, `Opt-Enter`,
-  bracketed paste, or interrupting running entries).
+  execution, platform terminal queries, and interactive session with line
+  editing, history, `Opt-Enter`, bracketed paste, `Ctrl-C` interruption, and
+  `Ctrl-Z` suspension).
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.

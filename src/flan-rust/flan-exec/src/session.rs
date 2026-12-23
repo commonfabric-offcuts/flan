@@ -22,8 +22,8 @@ use crate::problem_err;
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, ErrorObject, OutputStreamHandle, RuntimeValue, StreamWriter,
-    write_runtime_value_with_indent_step_and_state,
+    BuiltinClass, ClassObject, DebuggerHandle, ErrorObject, OutputStreamHandle, RuntimeValue,
+    StreamWriter, TerminalFacility, TerminalHandle, write_runtime_value_with_indent_step_and_state,
 };
 use crate::source::SourceStore;
 use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle};
@@ -156,6 +156,8 @@ pub struct HostGrants {
     pub stderr_is_tty: bool,
     /// Optional terminal column width for `stderr`.
     pub stderr_cols: Option<usize>,
+    /// Optional controlling terminal capability backing the `terminal` grant.
+    pub terminal: Option<Arc<dyn TerminalFacility>>,
     /// Program arguments (`args`).
     pub args: Vec<String>,
     /// Full process argv (`argv`).
@@ -239,10 +241,13 @@ impl Session {
         // breaker, and goes on with what it is granted.
         let intrinsics_id = 0;
         let exit_id = 1;
+        let debugger_id = granted_id("debugger");
+        let debugger_format_id = granted_id("debugger.format");
         let file_system_id = granted_id("fileSystem");
         let stderr_id = granted_id("stderr");
         let stdin_id = granted_id("stdin");
         let stdout_id = granted_id("stdout");
+        let terminal_id = granted_id("terminal");
 
         let mut heap = SessionHeap::new();
         let exit_breaker = heap.alloc_exit_breaker(exit_id);
@@ -276,6 +281,8 @@ impl Session {
                 .insert(Wtf8String::from(ns), Wtf8String::from(format!("core:{ns}")));
         }
 
+        let debugger = DebuggerHandle::new(debugger_id, debugger_format_id);
+        let terminal = TerminalHandle::new(terminal_id, host.terminal);
         let file_system = FileSystemHandle::new(file_system_id, host.file_opener);
         let stdin = if host.stdin_closed {
             InputStreamHandle::new_closed(stdin_id, "stdin", host.stdin_is_tty)
@@ -319,10 +326,12 @@ impl Session {
         let mut grants = HashMap::new();
         let mut grants_scope = HashMap::new();
         for (name, val) in [
+            ("debugger", RuntimeValue::Debugger(debugger)),
             ("fileSystem", RuntimeValue::FileSystem(file_system.clone())),
             ("stdin", RuntimeValue::InputStream(stdin)),
             ("stdout", RuntimeValue::OutputStream(stdout)),
             ("stderr", RuntimeValue::OutputStream(stderr)),
+            ("terminal", RuntimeValue::Terminal(terminal)),
             ("args", RuntimeValue::Data(args_val)),
             ("argv", RuntimeValue::Data(argv_val)),
             ("env", RuntimeValue::Data(env_val)),
@@ -457,6 +466,7 @@ impl Session {
             stderr_writer: IoStreamWriter::boxed(stderr_writer),
             stderr_is_tty,
             stderr_cols,
+            terminal: None,
             args: Vec::new(),
             argv: Vec::new(),
             env: BTreeMap::new(),

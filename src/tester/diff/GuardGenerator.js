@@ -72,7 +72,10 @@ export class GuardGenerator extends BaseGenerator {
     'import { union } from core:guards\n=> union()',
     'import { exact } from core:guards\n=> 1 instanceof exact(1)',
     'import { exact } from core:guards\n=> 1 as exact(1)',
-    'import { exact } from core:guards\nlet G = exact(1)\nconst x :: G = 1\n=> x'
+    'import { exact } from core:guards\nlet G = exact(1)\nconst x :: G = 1\n=> x',
+    // Non-guard and throwing result guards unwound across `try`/`catch` and
+    // `try`/`finally`.
+    'import { messageOf } from core:errors\nconst FnG = fn (x) => x\nclass ThrowG { public assertAccepts(v) { throw #test.Boom@1(v) } }\nconst BoomG = new ThrowG()\nlet fin = []\nfn show(f) { => try { => try { => [@ok, f()] } finally { fin = [...fin, @f] } } catch (e) { => [@err, e.problem.tag, messageOf(e), e.stack] } }\n=> [show(fn () => (fn (x) :: FnG => x)(2)), show(fn () => (fn (x) :: BoomG => x)(3)), fin]'
   ]);
 
   /** @type {ReadonlyArray<string>} Base guard class names. */
@@ -269,7 +272,8 @@ export class GuardGenerator extends BaseGenerator {
       : random.pick(GuardGenerator.#TEST_VALUES);
     const v2       = random.pick(GuardGenerator.#TEST_VALUES);
     const mode     = random.pick([
-      'methods', 'fn', 'vars', 'class', 'identity', 'ops', 'mistake', 'mistake'
+      'methods', 'fn', 'resultGuardError', 'vars', 'class', 'identity', 'ops',
+      'mistake', 'mistake'
     ]);
     let body;
 
@@ -287,6 +291,53 @@ export class GuardGenerator extends BaseGenerator {
       body = `const G1 = ${g1}\nconst G2 = ${g2}\n`
         + `fn check(x :: ${opt}G1) :: ${opt}G2 => x\n`
         + `const a = ${a}\nconst b = ${b}\n=> [a, b]`;
+    } else if (mode === 'resultGuardError') {
+      const badKind = random.pick(['fn', 'int', 'noAssert', 'throw', 'void']);
+      const useFin  = random.chance(0.5);
+      const byRet   = random.chance(0.5);
+      let decl;
+      let fnDef;
+
+      if (badKind === 'fn') {
+        decl  = 'const BadG = fn (x) => x';
+        fnDef = byRet
+          ? 'fn f(x) :: BadG { return x }'
+          : 'fn f(x) :: BadG => x';
+      } else if (badKind === 'int') {
+        decl  = 'const BadG = 42';
+        fnDef = byRet
+          ? 'fn f(x) :: BadG { return x }'
+          : 'fn f(x) :: BadG => x';
+      } else if (badKind === 'noAssert') {
+        decl  = 'class NoAssert {}\nconst BadG = new NoAssert()';
+        fnDef = byRet
+          ? 'fn f(x) :: BadG { return x }'
+          : 'fn f(x) :: BadG => x';
+      } else if (badKind === 'throw') {
+        decl  = 'class ThrowG { public assertAccepts(v) { throw #test.Boom@1(v) } }\n'
+          + 'const BadG = new ThrowG()';
+        fnDef = byRet
+          ? 'fn f(x) :: BadG { return x }'
+          : 'fn f(x) :: BadG => x';
+      } else {
+        decl  = 'const BadG = Int';
+        fnDef = byRet
+          ? 'fn f(?x) :: BadG { return ?x }'
+          : 'fn f(?x) :: BadG => ?x';
+      }
+
+      const callExpr = (badKind === 'void') ? 'f()' : `f(${v1})`;
+
+      if (useFin) {
+        const inner = `=> try { => ${callExpr} } finally { fin = [...fin, @ran] }`;
+        const run   = GuardGenerator.#wrap(inner, uncaught, true);
+
+        body = `${decl}\n${fnDef}\nlet fin = []\nconst r = ${run}\n=> [r, fin]`;
+      } else {
+        const run = GuardGenerator.#wrap(callExpr, uncaught);
+
+        body = `${decl}\n${fnDef}\n=> ${run}`;
+      }
     } else if (mode === 'vars') {
       const a = GuardGenerator.#wrap(
         `const x :: G = ${v1}; => x`, uncaught, true);

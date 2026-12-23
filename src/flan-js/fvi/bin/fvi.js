@@ -23,7 +23,6 @@ async function main() {
     version:         io.versionOf(
       (typeof FVI_VERSION === 'string') ? FVI_VERSION : null,
       new URL('../package.json', import.meta.url)),
-    queryBackground: () => io.queryBackground(),
     terminal:        io.terminal,
     write:           io.write,
     writeBytes:      io.writeBytes,

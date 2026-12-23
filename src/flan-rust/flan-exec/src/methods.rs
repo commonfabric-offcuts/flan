@@ -78,17 +78,6 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
     }
 }
 
-/// Returns `Some(msg)` if `(target, name)` is a real built-in Flan method or
-/// getter that is not implemented yet in this core slice.
-fn unsupported_builtin_method(_target: &RuntimeValue, name: &Wtf8String) -> Option<String> {
-    let s = name.as_str()?;
-    // Universal built-in methods outside this core slice.
-    if s == "hash" {
-        return Some(format!("Method `{s}` is not supported yet."));
-    }
-    None
-}
-
 /// Evaluates a unary prefix operator (`!`, `~`, `-`, `+`), matching
 /// `LanguageParser.#parsePrefixRest` (`(operand)."op <op>"()`).
 pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
@@ -1029,6 +1018,15 @@ pub(crate) fn eval_getter(
         (RuntimeValue::DataFormat(df), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(df.name()).expect("data format name fits MAX_SYMBOL_LENGTH"),
         ))),
+        (RuntimeValue::Debugger(d), Some("format")) => {
+            Ok(Some(RuntimeValue::DebuggerFormat(d.format())))
+        }
+        (RuntimeValue::DebuggerFormat(_), Some("name")) => Ok(Some(RuntimeValue::Data(
+            Value::symbol("debuggerFormat").expect("debuggerFormat fits MAX_SYMBOL_LENGTH"),
+        ))),
+        (RuntimeValue::Terminal(t), Some("isPresent")) => {
+            Ok(Some(RuntimeValue::Data(Value::Boolean(t.is_present()))))
+        }
         (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
         ))),
@@ -1147,9 +1145,6 @@ pub(crate) fn eval_getter(
             let mut full = Wtf8Buf::from("get ");
             full.push_wtf8(name);
             let full_name = full.into_string();
-            if let Some(msg) = unsupported_builtin_method(target, &full_name) {
-                return Err(EvalError::Unsupported(msg));
-            }
             Err(EvalError::Runtime(missing_method_error(target, &full_name)))
         }
     }
@@ -1162,6 +1157,7 @@ pub(crate) fn eval_method_call(
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     next_iota_id: &mut i64,
+    heap: &crate::heap::SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let check_arg_count = |mname: &Wtf8String,
@@ -1236,6 +1232,19 @@ pub(crate) fn eval_method_call(
             };
             return eval_op_as(target, cls).map_err(EvalError::Runtime);
         }
+        Some("hash") => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let RuntimeValue::Data(Value::Symbol(alg)) = &args[0] else {
+                return Err(EvalError::Runtime(arg_wrong_class(
+                    name,
+                    1,
+                    &["Symbol"],
+                    args[0].class_name().as_ref(),
+                )));
+            };
+            let hashed = crate::hash::hash_runtime_value(target, alg.as_wtf8(), interrupt)?;
+            return Ok(Some(RuntimeValue::Data(hashed)));
+        }
         _ => {}
     }
 
@@ -1309,9 +1318,6 @@ pub(crate) fn eval_method_call(
                 interrupt,
             ) {
                 return res;
-            }
-            if let Some(msg) = unsupported_builtin_method(target, name) {
-                return Err(EvalError::Unsupported(msg));
             }
             Err(EvalError::Runtime(missing_method_error(target, name)))
         }
@@ -1444,8 +1450,6 @@ pub(crate) fn eval_method_call(
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
                 eval_binary(op, &args[0], &args[1]).map_err(EvalError::Runtime)
-            } else if let Some(msg) = unsupported_builtin_method(target, name) {
-                Err(EvalError::Unsupported(msg))
             } else {
                 Err(EvalError::Runtime(missing_method_error(target, name)))
             }
@@ -1454,13 +1458,7 @@ pub(crate) fn eval_method_call(
         // OutputStream methods (`stdout`, `stderr`).
         (RuntimeValue::OutputStream(stream), Some("printStr")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
-            if keywords.contains_key(&Wtf8String::from("style")) {
-                return Err(EvalError::Unsupported(
-                    "Keyword argument `style` on `OutputStream.printStr` is not supported yet."
-                        .to_string(),
-                ));
-            }
-            check_no_keywords(name, keywords)?;
+            check_allowed_keywords(name, keywords, &["style"])?;
             stream.check_open()?;
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
@@ -1469,7 +1467,12 @@ pub(crate) fn eval_method_call(
                             Problem::UnpairedSurrogateNotPrintable {},
                         )));
                     };
-                    stream.print_str(utf8.as_bytes())?;
+                    if let Some(style_val) = keywords.get(&Wtf8String::from("style")) {
+                        let rendered = crate::formats::render_styled_print_str(utf8, style_val)?;
+                        stream.print_str(rendered.as_bytes())?;
+                    } else {
+                        stream.print_str(utf8.as_bytes())?;
+                    }
                     Ok(None)
                 }
                 other => Err(EvalError::Runtime(arg_wrong_class(
@@ -1667,6 +1670,27 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::FormatReader(reader), Some("read")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             Ok(reader.read()?.map(RuntimeValue::Data))
+        }
+
+        // Debugger methods (`debugger`).
+        (RuntimeValue::Debugger(_), Some("inspect")) => {
+            crate::formats::eval_debugger_inspect(name, args, keywords, heap, interrupt)
+        }
+        (RuntimeValue::Debugger(_), Some("inspectTo")) => {
+            crate::formats::eval_debugger_inspect_to(name, args, keywords, heap, interrupt)
+        }
+
+        // DebuggerFormat methods (`debugger.format`).
+        (RuntimeValue::DebuggerFormat(_), Some("write")) => {
+            crate::formats::eval_debugger_format_write(name, args, keywords, heap, interrupt)
+        }
+
+        // Terminal methods (`terminal`).
+        (RuntimeValue::Terminal(term), Some("queryBackground")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            Ok(term
+                .query_background()
+                .map(|color| RuntimeValue::Data(Value::string(color))))
         }
 
         // Int methods.
@@ -2289,12 +2313,7 @@ pub(crate) fn eval_method_call(
             Ok(Some(record_overlay(target, args)?))
         }
 
-        _ => {
-            if let Some(msg) = unsupported_builtin_method(target, name) {
-                return Err(EvalError::Unsupported(msg));
-            }
-            Err(EvalError::Runtime(missing_method_error(target, name)))
-        }
+        _ => Err(EvalError::Runtime(missing_method_error(target, name))),
     }
 }
 

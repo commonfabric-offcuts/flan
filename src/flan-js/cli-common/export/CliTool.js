@@ -80,9 +80,9 @@ export class CliTool {
    * Gets the options a `--tty` option gives: `none`, the shorthand for no
    * color and no layout; or its value, a record, or `@<path>`, the file
    * holding one, which is opened as an input source is opened, except that
-   * stdin (`-`) is not accepted. A file that cannot be opened or read, text
-   * that is not one value, or a record that is not as the option takes it,
-   * is a usage error, naming the file if there is one.
+   * stdin (`-`) and an empty path are not accepted. A file that cannot be
+   * opened or read, text that is not one value, or a record that is not as
+   * the option takes it, is a usage error, naming the file if there is one.
    *
    * @param {string} value The option's value.
    * @param {object} io The I/O environment.
@@ -95,7 +95,9 @@ export class CliTool {
 
     const path = value.startsWith('@') ? value.slice(1) : null;
 
-    if (path === '-') {
+    if (path === '') {
+      return this.usageError(io, '`--tty` needs a path after `@`.');
+    } else if (path === '-') {
       return this.usageError(io, 'Cannot read `--tty` from stdin.');
     }
 

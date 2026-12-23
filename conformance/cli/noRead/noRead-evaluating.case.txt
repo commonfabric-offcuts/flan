@@ -95,3 +95,21 @@ stderr:
 program:1:4-10: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
+
+#
+# An error with a stack which the program made up is located by what its first
+# frame's span has that a span can have: here nothing, and then a path.
+#
+$ fvi --no-read 'throw new Error(#my.P@1 {}, stack: [{ span: { start: -5 } }])'
+--
+stderr:
+#my.P@1{}
+--
+exit 1
+
+$ fvi --no-read 'throw new Error(#my.P@1 {}, stack: [{ span: { path: "q", start: 2 ** 70 } }])'
+--
+stderr:
+q: #my.P@1{}
+--
+exit 1

@@ -1,0 +1,24 @@
+import { fval1 } from core:dataFormats
+fval1.write(stdout, [
+  (null).hash(@fid1),
+  (true).hash(@fid1),
+  (false).hash(@fid1),
+  (undefined).hash(@fid1),
+  (0).hash(@fid1),
+  (-1).hash(@fid1),
+  (128).hash(@fid1),
+  (-129).hash(@fid1),
+  (0.0).hash(@fid1),
+  (-0.0).hash(@fid1),
+  (nan).hash(@fid1),
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".hash(@fid1),
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".hash(@fid1),
+  "\u{d800}".hash(@fid1),
+  #quant[epochNsec: 1].hash(@fid1),
+  #quant[epochNsec: 1.0].hash(@fid1),
+  #quant[m: 1].hash(@fid1),
+  [1, hole * 3, 2].hash(@fid1),
+  { b: 2, a: 1 }.hash(@fid1) == { a: 1, b: 2 }.hash(@fid1),
+  #T@1({ a: 1 }).hash(@fid1),
+  #.go(1, k: 2).hash(@fid1)
+])

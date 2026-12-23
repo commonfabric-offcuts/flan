@@ -8,16 +8,13 @@ the library (see "Runtime neutrality" in
 its I/O as arguments, so the tools run in the browser tests too.
 
 
-* The `--tty` option (`TtyOptions`): its parsing, and its resolution, with
-  what the tool finds out about its output, into a format and the options
-  its data format's `write()` takes.
+* The `--tty` option (`TtyOptions`): the check of its record, and its
+  resolution, with what the tool finds out about its output, into a format and
+  the options its data format's `write()` takes. Both are written in system
+  Flan, in the modules `ttyOptions` and `ttyPolicy`, which it calls.
 * The settings a program's `stdout` and `stderr` are printed with where it
   gives none itself (`StreamStyles`): the same resolution, for each stream
   by its own facts, filled in to what the program prints.
-* What the `paletteOverrides` of a `--tty` option give (`PaletteOverride`,
-  one palette or one per color mode). The default palettes and the colors
-  they give, possibly per depth (`DefaultPalette`, `DepthColor`), are
-  `@this/std-tty`'s, where `core:tty` offers them to programs too.
 * The write formats (`WriteFormat`, over `FormatSpec`).
 * Usage errors, located errors, and the files options name (`CliTool`, one
   per tool, by its name); reading text from an input (`TextInput`); the
@@ -30,6 +27,8 @@ its I/O as arguments, so the tools run in the browser tests too.
 * The writes to stdout and stderr, each after the output the tool holds, and
   what a write which fails means (`StandardStreams`): the end of the run, for
   a reader gone, or else a runtime error.
+* Whether what was written to a terminal leaves off partway through a line,
+  which is ended before an error message (`PartialLine`).
 * The terminal background query's replies (`TerminalReply`, which says what
   to send and parses what comes back) and `ColorMode`, which parses the
   reply and judges a background light or dark (by `@this/std-tty`'s

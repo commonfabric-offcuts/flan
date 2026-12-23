@@ -24,8 +24,11 @@ writing it.
 * `fviOptions.flan` -- `fvi`'s command line as data: the description of its
   options which `core:options`' `parse()` takes, which `fvi` parses its
   arguments by.
-* `moduleErrors.flan` -- The quoting of a string in the text of a problem, as
-  a message quotes one, for the problems which the modules in `core/` throw.
+* `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
+  of a message, for the modules in `core/` and `sys:`.
+* `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
+  record, with the messages about what is wrong with it, and the palette which
+  it and the facts about an output come to.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the
@@ -59,9 +62,10 @@ Beside the modules are the system **programs**, in `programs/`, each
 which it runs in vats of their own (see [below](#programs)):
 
 * `programs/fviMain.flan` -- `fvi`'s top level: given the run's options
-  as data, it parses the user's program, makes and initializes its vat,
-  reads the input, runs the program against each value, and reports what
-  goes wrong, with the statuses `fvi` exits with.
+  as data, it parses the user's program, makes its vat, opens the result file
+  and settles how the results are written, initializes the vat, reads the
+  input, runs the program against each value, and reports what goes wrong, with
+  the statuses `fvi` exits with.
 
 In `skeletons/` are files which are written as modules are, but are for the docs
 alone, and never run (see [below](#skeletons)).
@@ -69,11 +73,11 @@ alone, and never run (see [below](#skeletons)).
 ## The module format
 
 A module, internal or in `core/`, is a Flan module, as the manual's
-"Modules" in `runtime/imports.md` describes one: a program whose top-level
-`const`, function, and class statements written with `export` are what it
-exports, and which has no result (no `=>` at its top level). The exports,
-by name, are what a module in `core/` gives its source: what an `import`
-binds, with the source's built-in members, if it has any.
+["Modules"](../../docs/flan/imports.md#modules) describes one: a program whose
+top-level `const`, function, and class statements written with `export` are what
+it exports, and which has no result (no `=>` at its top level). The exports, by
+name, are what a module in `core/` gives its source: what an `import` binds,
+with the source's built-in members, if it has any.
 
 ```scala
 import { tty } from core:

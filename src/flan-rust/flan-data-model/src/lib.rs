@@ -4,14 +4,20 @@
 
 pub mod array;
 pub mod float_fmt;
+pub mod hash;
 pub mod message;
 pub mod pickle;
 pub mod problem;
 pub mod record;
+pub mod sha256;
 pub mod value;
 
 pub use array::{ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder};
 pub use float_fmt::format_float;
+pub use hash::{
+    ByteTarget, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, Fid1Writer, fid1_digest, fid1_stream,
+    flan_digest, flan_stream, hash_value, standard_quant_hash_tag, tags as hash_tags,
+};
 pub use message::FabricMessage;
 pub use pickle::FabricPickle;
 pub use problem::{
@@ -19,4 +25,5 @@ pub use problem::{
     Problem, ProblemError, RuntimeError, is_self_located_tag, render_problem_message,
 };
 pub use record::FabricRecord;
+pub use sha256::Sha256;
 pub use value::{FabricInt, FabricSymbol, IntraCompare, QuantNumber, Value, ValueType};

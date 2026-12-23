@@ -35,6 +35,12 @@ read, with `--no-read`, where there is none.
 const NO_INPUT_HINT = " (there is no input with `--no-read`)"
 
 ---
+The greatest index and length which a span is located by, the greatest which
+`core:errors`' [`locationOf()`](./skeletons/core/errors.flan) takes.
+---
+const MAX_INDEX = 9007199254740991
+
+---
 The location of a span, as a message writes it. A span of the program, as one
 with no path is, is located by the lines and columns of the program's text,
 and a span of another source by code points: the two forms which `core:errors`'
@@ -95,25 +101,43 @@ it is but for the characters which are not graphic.
   * name: The name (`stdin`, a file's path, or `--read-value #<n>`).
 * returns: The name as shown.
 ---
-fn shownName(name :: String) :: String => locationOf({ path: name })
+export fn shownName(name :: String) :: String => locationOf({ path: name })
+
+---
+A span without its `start` or `length` where that is no index or length a span
+can have. A program may give an error a stack of its own, whose spans have any
+`int`s.
+
+* args:
+  * span: The span.
+* returns: The span, with what it can be located by.
+---
+fn locatable(span :: Record) :: Record => span.without(
+  ...[@length, @start].filter(fn (-, key) {
+    const value = span[key] ?? 0
+
+    return (value < 0) || (value > MAX_INDEX)
+  }))
 
 ---
 The text a line gives before its message for where a span is in the
 program (see `programLocationOf()`).
 
 * args:
-  * span: The span.
+  * span: The span, of a frame of an error's stack.
   * program: The program, as the module's doc comment describes it.
-* returns: The location and `: `, or `""` if the span is empty (a frame's
-  which has no span, such as one in code which a desugaring made) or has no
-  location.
+* returns: The location and `: `, or `""` if the span has nothing to locate it
+  by (a frame's which has no span, such as one in code which a desugaring made,
+  or which a program made up) or has no location.
 ---
 fn spanWhere(span :: Record, program :: Record) :: String {
-  if (span.keys().length == 0) {
+  const usable = locatable(span)
+
+  if (usable.keys().length == 0) {
     return ""
   }
 
-  const location = programLocationOf(span, program) ?? ""
+  const location = programLocationOf(usable, program) ?? ""
 
   return (location == "") ? "" : `${location}: `
 }

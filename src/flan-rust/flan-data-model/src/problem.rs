@@ -1122,6 +1122,7 @@ define_problems! {
 
     /// Engine failure (e.g., stack overflow / evaluation depth limit).
     EngineFailure {
+        ends_run: true,
         fields: {
             /// `"stackOverflow"` or `"other"`.
             kind: Symbol = "kind",

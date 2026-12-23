@@ -289,3 +289,46 @@ stderr:
 program:1:1-52: Cannot print a string with an unpaired surrogate.
 --
 exit 1
+
+#
+# The same through `flan`: styled text, multi-line strings, empty styles, and
+# errors.
+#
+
+$ flan --eval 'stdout.printStr("one\n\ntwo\n", style: { background: "black", bold: true, color: "#c00", dim: true })' | cat -v
+^[[1;2;38;2;204;0;0;40mone^[[0m
+
+^[[1;2;38;2;204;0;0;40mtwo^[[0m
+--
+
+$ flan --eval 'stdout.printStr("x", style: {}); stdout.printStr("y", style: { bold: null, color: null }); stdout.printStr("", style: { color: "red" }); stderr.printStr("e\n", style: { color: "xterm28" })' 2>&1 | cat -v
+xy^[[38;5;28me^[[0m
+--
+
+$ flan --eval 'stdout.printStr("x", style: "bold")'
+--
+stderr:
+program:1:1-35: Keyword argument `style` must be a `Record`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("x", style: { color: "reddish" })'
+--
+stderr:
+program:1:1-49: Print option `style` must be a style record: Invalid color: `"reddish"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("x", style: { florp: 1 })'
+--
+stderr:
+program:1:1-41: Print option `style` must be a style record: `style` has unrecognized option `florp`.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
+--
+stderr:
+program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
+--
+exit 1

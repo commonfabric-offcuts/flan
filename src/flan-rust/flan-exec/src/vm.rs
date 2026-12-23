@@ -3428,6 +3428,9 @@ impl<'a> Vm<'a> {
                         self.maybe_collect_gc(None);
                         return Ok(VmAction::Value(None));
                     }
+                    // Keep the callee frame on `call_stack` until `unwind()`
+                    // pops it via `GuardCheckAfter { FnReturnDone }` so the
+                    // captured error stack includes this activation.
                     self.cont_stack.push(Cont::GuardCheckAfter {
                         after: GuardAfter::FnReturnDone { val: None },
                     });
@@ -3436,25 +3439,28 @@ impl<'a> Vm<'a> {
                     ));
                 }
                 Some(v) => {
-                    if matches!(guard_val, RuntimeValue::Class(_)) {
-                        self.cont_stack.push(Cont::GuardCheckAfter {
-                            after: GuardAfter::FnReturnDone { val: None },
-                        });
-                        let action = self.begin_guard_check(
-                            guard_val,
-                            v.clone(),
-                            guard_span,
-                            GuardAfter::FnReturnDone { val: Some(v) },
-                        )?;
-                        let marker = self.cont_stack.pop();
-                        debug_assert!(matches!(
-                            marker,
-                            Some(Cont::GuardCheckAfter {
-                                after: GuardAfter::FnReturnDone { val: None }
-                            })
-                        ));
-                        return Ok(action);
+                    if let RuntimeValue::Class(ref cls) = guard_val {
+                        if !cls.is_instance(&v) {
+                            self.cont_stack.push(Cont::GuardCheckAfter {
+                                after: GuardAfter::FnReturnDone { val: None },
+                            });
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::NotAccepted {
+                                    guard_name: Some(cls.name_wtf8()),
+                                    class_name: v.class_name_wtf8(),
+                                    span: None,
+                                })
+                                .with_span(guard_span),
+                            ));
+                        }
+                        let _ = self.call_stack.pop().expect("callee call frame present");
+                        self.maybe_collect_gc(Some(&v));
+                        return Ok(VmAction::Value(Some(v)));
                     }
+                    // `begin_guard_check` pushes `Cont::GuardCheckAfter { after: FnReturnDone }`
+                    // before invoking `.assertAccepts()`, so whether the call
+                    // succeeds, fails synchronously, or throws later, `unwind()`
+                    // pops the callee frame exactly once.
                     return self.begin_guard_check(
                         guard_val,
                         v.clone(),
@@ -5912,6 +5918,7 @@ impl<'a> Vm<'a> {
                 &pos_args,
                 &keywords,
                 self.next_iota_id,
+                self.heap,
                 self.interrupt,
             )
             .map_err(|e| {
@@ -8507,6 +8514,7 @@ impl<'a> Vm<'a> {
                         &pos_args,
                         &keywords,
                         self.next_iota_id,
+                        self.heap,
                         self.interrupt,
                     )
                     .map_err(|e| {
@@ -8600,6 +8608,7 @@ impl<'a> Vm<'a> {
                         &pos_args,
                         &keywords,
                         self.next_iota_id,
+                        self.heap,
                         self.interrupt,
                     )
                     .map_err(|e| {
@@ -9134,7 +9143,11 @@ fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
 
 fn attach_span_stamped(err: EvalError, fallback: &Span) -> EvalError {
     match err {
-        EvalError::Runtime(e) if e.span().is_none() => {
+        EvalError::Runtime(e)
+            if e.span().is_none()
+                && !(e.ends_run()
+                    && e.problem().tag().as_str() == Some("core.problem.EngineFailure@1")) =>
+        {
             EvalError::Runtime(e.with_span(fallback.clone()))
         }
         other => other,

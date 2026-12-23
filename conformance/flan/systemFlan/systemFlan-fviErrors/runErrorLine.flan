@@ -39,3 +39,9 @@ show(try { json.parse("[1", path: "x") } catch (e) { => e }, "stdin")
 // A source's name with characters which are not graphic: each run of them
 // in an escape, as a location shows its path.
 show(errorOf([{ span: { path: "p", start: 3, length: 3 } }]), "a\tb\e.fval")
+// A first frame of a stack a program made up, with a `start` or a `length`
+// which none has: located by what is left of its span.
+show(errorOf([{ span: { start: -5, length: 3 } }]))
+show(errorOf([{ span: { start: -5 } }]), "stdin")
+show(errorOf([{ span: { path: "q", start: 2 ** 70 } }]))
+show(errorOf([{ span: { start: 3, length: -2 } }]))

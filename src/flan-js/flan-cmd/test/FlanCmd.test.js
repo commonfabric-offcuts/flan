@@ -343,7 +343,8 @@ describe('run()', () => {
       [['--frob', 'p'], 'Unknown option: --frob'],
       [['--debug-ast=1', 'p'], '`--debug-ast` takes no value, or `docs`.'],
       [['--tty', 'p'], '`--tty` needs a record.'],
-      [['--tty=none', '--tty=none', 'p'], 'Cannot repeat `--tty`.']
+      [['--tty=none', '--tty=none', 'p'], 'Cannot repeat `--tty`.'],
+      [['--tty=@', 'p'], '`--tty` needs a path after `@`.']
     ];
 
     for (const [args, message] of cases) {

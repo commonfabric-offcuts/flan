@@ -1449,8 +1449,8 @@ scripts/dev-conformance --rust --flan-only --xfail-update
 ```
 
 A command which passes leaves the list, and so does one which the suite no
-longer has. One which fails by reporting something as not supported yet joins
-it, with that as its reason, and one already there keeps the reason it has. Any
+longer has. One which fails by reporting something as not supported yet is
+written with that as its reason, whether or not it was already in the list. Any
 other failure is reported as ever, and is not added. With
 <code>--only=<i>text</i></code>, the entries of what the run leaves out stay as
 they are. The review is `git diff`.
