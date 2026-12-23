@@ -876,7 +876,7 @@ exit 1
 # declaration of the name.
 #
 
-$ fvi --no-read --write-format=compact --load-from=sideRefForms.flan
+$ flan sideRefForms.flan
 -1
 [12,@hidden]
 --

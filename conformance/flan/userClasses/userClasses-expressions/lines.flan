@@ -18,5 +18,4 @@ const chosen = (true
   : (class { public name() => @no })
 )
 
-classes.map(fn (-, c) => new c().name())
-new chosen().name()
+stdout.printStr(`${classes.map(fn (-, c) => new c().name())}\n${new chosen().name()}\n`)

@@ -26,7 +26,4 @@ const byResult = yes ? (fn () {
   => -4 + b
 }) : 5
 
-byFunction()
-byIf
-inArray
-byResult()
+stdout.printStr(`${byFunction()}\n${byIf}\n${inArray}\n${byResult()}\n`)
