@@ -45,6 +45,221 @@ program:1:19-32: Argument 3 of `.record()` must be a `Symbol` or a `String`; got
 exit 1
 
 #
+# A stretch ends where its last value does, whatever that begins with and however
+# it goes on, and before any comment which follows it.
+#
+
+$ flan --eval 'const r = {}; { ...r, (5): 1 + 2 }'
+--
+stderr:
+program:1:23-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const r = {}; { ...r, (5): r.size, ...r }'
+--
+stderr:
+program:1:23-33: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const r = {}; { ...r, a: 1, (5): { b: [1] }[@b] /* one */ .length /* two */ , ...r }'
+--
+stderr:
+program:1:23-65: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const r = {}; { ...r, (5): "x" as String }'
+--
+stderr:
+program:1:23-40: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --debug-ast --eval '[10, hole, 30?]'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 2,
+            start: 1
+          },
+          value: [
+            10
+          ]
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 4,
+            start: 5
+          },
+          value: [
+            hole
+          ]
+        },
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [],
+                  name: @"op !"
+                },
+                span: {
+                  length: 3,
+                  start: 11
+                },
+                target: #core.flan.ast.IsVoid@1 {
+                  expr: #core.flan.ast.Literal@1 {
+                    span: {
+                      length: 2,
+                      start: 11
+                    },
+                    value: 30
+                  },
+                  span: {
+                    length: 3,
+                    start: 11
+                  }
+                }
+              }
+            ],
+            name: @array
+          },
+          span: {
+            length: 3,
+            start: 11
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        }
+      ],
+      name: @concat
+    },
+    span: {
+      length: 15,
+      start: 0
+    },
+    target: #core.flan.ast.Literal@1 {
+      value: []
+    }
+  },
+  span: {
+    length: 15,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --debug-ast --eval '{ a: delete, b: 1 + 2 /* c */ , c: delete }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 32
+          },
+          value: @c
+        }
+      ],
+      name: @without
+    },
+    span: {
+      length: 43,
+      start: 0
+    },
+    target: #core.flan.ast.Call@1 {
+      message: #core.flan.ast.Message@1 {
+        args: [
+          #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
+              args: [
+                #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 1,
+                    start: 13
+                  },
+                  value: @b
+                },
+                #core.flan.ast.Call@1 {
+                  message: #core.flan.ast.Message@1 {
+                    args: [
+                      #core.flan.ast.Literal@1 {
+                        span: {
+                          length: 1,
+                          start: 16
+                        },
+                        value: 1
+                      },
+                      #core.flan.ast.Literal@1 {
+                        span: {
+                          length: 1,
+                          start: 20
+                        },
+                        value: 2
+                      }
+                    ],
+                    name: @"infix +"
+                  },
+                  span: {
+                    length: 5,
+                    start: 16
+                  },
+                  target: #core.flan.ast.Intrinsics@1(null)
+                }
+              ],
+              name: @record
+            },
+            span: {
+              length: 8,
+              start: 13
+            },
+            target: #core.flan.ast.Intrinsics@1(null)
+          }
+        ],
+        name: @overlay
+      },
+      span: {
+        length: 19,
+        start: 2
+      },
+      target: #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 1,
+                start: 2
+              },
+              value: @a
+            }
+          ],
+          name: @without
+        },
+        span: {
+          length: 9,
+          start: 2
+        },
+        target: #core.flan.ast.Literal@1 {
+          value: {}
+        }
+      }
+    }
+  },
+  span: {
+    length: 43,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+#
 # That of an optional entry is located at the entry, whose call is a piece of its
 # own, or at the literal, if the entry is all there is. The call which an array's
 # indexed entry is, is one on the array so far, and so is located from the start

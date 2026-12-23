@@ -3,7 +3,6 @@
  * expression node (any value, as far as this class is concerned).
  */
 /** @typedef {import('#p/OptItem').OptItem} OptItem */
-/** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /** @typedef {import('#p/WithoutItem').WithoutItem} WithoutItem */
 
 /**
@@ -22,32 +21,22 @@ export class IndexedItem {
   /** @type {FlanExpression|OptItem|WithoutItem} The value. */
   #value;
 
-  /** @type {?TextSpan} The span, from the index, or `null` for none. */
-  #span;
-
   /**
    * Constructs an instance.
    *
    * @param {FlanExpression} index The index's expression.
    * @param {FlanExpression|OptItem|WithoutItem} value The value: an
    *   expression, an optional value, or `hole`.
-   * @param {?TextSpan} span The span, from the index, or `null` for none.
    */
-  constructor(index, value, span) {
+  constructor(index, value) {
     this.#index = index;
     this.#value = value;
-    this.#span  = span;
     Object.freeze(this);
   }
 
   /** @returns {FlanExpression} The index's expression. */
   get index() {
     return this.#index;
-  }
-
-  /** @returns {?TextSpan} The span, from the index, or `null` for none. */
-  get span() {
-    return this.#span;
   }
 
   /**

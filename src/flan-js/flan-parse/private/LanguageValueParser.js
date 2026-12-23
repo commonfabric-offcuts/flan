@@ -551,15 +551,17 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Parses the payload in parentheses of a pickle, after the `(`: an
    * expression, then the `)`. An expression which is a literal by itself is
-   * the value it denotes; any other is the expression. The `)` turns the
-   * tokenizer's line mode back on as a part's does (see
-   * {@link #_impl_parsePart}).
+   * the value it denotes, where the pickle may be a value; any other is the
+   * expression, whose node has its own span. The `)` turns the tokenizer's
+   * line mode back on as a part's does (see {@link #_impl_parsePart}).
    *
    * @override
+   * @param {boolean} isComputed Whether the pickle is a computed value whatever
+   *   its payload is.
    * @returns {BaseFabricValue|NodeBox} The payload: a value, or an
    *   expression in a box.
    */
-  _impl_parseParenthesizedPayload() {
+  _impl_parseParenthesizedPayload(isComputed) {
     // The payload's `(` was just read.
     const start      = this._prot_stream.position - 1;
     const expression = this._impl_parseExpression();
@@ -567,9 +569,9 @@ export class LanguageValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(start);
 
-    if (expression.kind === 'literal') {
+    if (!isComputed && (expression.kind === 'literal')) {
       // The base class takes the literal's value, and builds a pickle
-      // that is a value, if the tag is one too.
+      // that is a value.
       return expression.value;
     }
 
@@ -861,10 +863,8 @@ export class LanguageValueParser extends BaseValueParser {
         LanguageValueParser.#addToPieces(
           pieces, 'spreads', [part.expression], itemSpan);
       } else if (part instanceof IndexedItem) {
-        // The base class's position for the entry covers its index only;
-        // the entry's own span covers it whole.
         LanguageValueParser.#addEntryToPieces(
-          pieces, part.index, part.value, part.span ?? itemSpan);
+          pieces, part.index, part.value, itemSpan);
       } else {
         const node = LanguageValueParser.#nodeOf(part, itemSpan);
         const kind = this.#holeRuns.has(/** @type {*} */ (part).node)
@@ -1105,9 +1105,7 @@ export class LanguageValueParser extends BaseValueParser {
       throw FlanSyntaxError.indexedEntryIndex(location());
     }
 
-    const value = this._impl_parseIndexedValue();
-
-    return new IndexedItem(indexNode, value, this._prot_spanOf(start));
+    return new IndexedItem(indexNode, this._impl_parseIndexedValue());
   }
 
   //
