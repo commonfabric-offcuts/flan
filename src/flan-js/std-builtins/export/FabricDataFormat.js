@@ -169,13 +169,16 @@ export class FabricDataFormat extends FabricObject {
 
   /**
    * Registers the provider that supplies the current vat's `IotaFactory`
-   * during evaluation (called once by `@this/flan-exec`'s `Frames`).
+   * during evaluation, as `@this/flan-exec`'s `Frames` does. It is registered
+   * once.
    *
    * @param {() => ?IotaFactory} provider The provider.
    */
   static registerIotaFactory(provider) {
     if (typeof provider !== 'function') {
       throw FlanArgError.mustBe('provider', 'function');
+    } else if (FabricDataFormat.#iotaFactoryProvider !== null) {
+      throw FlanArgError.mustBe('provider', 'the only one registered');
     }
 
     FabricDataFormat.#iotaFactoryProvider = provider;
@@ -357,6 +360,28 @@ export class FabricDataFormat extends FabricObject {
     return ((keywords === null) || (keywords.size === 0))
       ? null
       : new FabricRecord([...keywords]);
+  }
+
+  /**
+   * Runs a function with the given `IotaFactory` as the current one, for a unit
+   * test of a method which makes a `FormatReader` with no program being
+   * evaluated. Restores the provider when the function returns or throws.
+   *
+   * @param {IotaFactory} iotaFactory The factory in effect while the function
+   *   runs.
+   * @param {() => *} fn The function.
+   * @returns {*} What the function returns.
+   */
+  static _testing_withIotaFactory(iotaFactory, fn) {
+    const saved = FabricDataFormat.#iotaFactoryProvider;
+
+    FabricDataFormat.#iotaFactoryProvider = () => iotaFactory;
+
+    try {
+      return fn();
+    } finally {
+      FabricDataFormat.#iotaFactoryProvider = saved;
+    }
   }
 
   /**

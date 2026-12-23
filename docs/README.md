@@ -162,8 +162,11 @@ manual. They are in [`development`](./development/README.md).
   * [Cheap equality](./future-directions/cheap-equality.md)
   * [Cheaper loops over
     values](./future-directions/cheaper-loops-over-values.md)
+  * [Loading system Flan already
+    parsed](./future-directions/parsed-system-flan.md)
   * [Lazy AST payloads](./future-directions/lazy-ast-payloads.md)
   * [Flat ASTs for long chains](./future-directions/flat-chains.md)
+  * [Shallower ASTs for blocks](./future-directions/shallower-blocks.md)
   * [Nested update](./future-directions/nested-update.md)
   * [Destructuring and `match`](./future-directions/destructuring-and-match.md)
   * [Deterministic per-vat metering](./future-directions/per-vat-metering.md)

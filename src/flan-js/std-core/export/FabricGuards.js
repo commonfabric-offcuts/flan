@@ -63,13 +63,16 @@ export class FabricGuards {
 
   /**
    * Registers the provider that supplies the current vat's `IotaFactory`
-   * during evaluation (called once by `@this/flan-exec`'s `Frames`).
+   * during evaluation, as `@this/flan-exec`'s `Frames` does. It is registered
+   * once.
    *
    * @param {() => ?IotaFactory} provider The provider.
    */
   static registerIotaFactory(provider) {
     if (typeof provider !== 'function') {
       throw FlanArgError.mustBe('provider', 'function');
+    } else if (FabricGuards.#iotaFactoryProvider !== null) {
+      throw FlanArgError.mustBe('provider', 'the only one registered');
     }
 
     FabricGuards.#iotaFactoryProvider = provider;

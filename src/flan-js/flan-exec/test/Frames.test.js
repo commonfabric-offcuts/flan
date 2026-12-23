@@ -2,9 +2,31 @@ import {
   FabricFunction, FabricInt, FabricObject, IotaFactory
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import { FabricDataFormat } from '@this/std-builtins';
+import { FabricGuards } from '@this/std-core';
 
 import { CallSite } from '#p/CallSite';
 import { Frames } from '#p/Frames';
+
+/**
+ * Runs a function with a given factory as that of the vat being evaluated in.
+ *
+ * @param {IotaFactory} iotaFactory The factory.
+ * @param {() => *} fn The function.
+ * @returns {*} What the function returns.
+ */
+const inVatOf = (iotaFactory, fn) => {
+  const state  = Frames.state;
+  const before = state.iotaFactory;
+
+  state.iotaFactory = iotaFactory;
+
+  try {
+    return fn();
+  } finally {
+    state.iotaFactory = before;
+  }
+};
 
 const SITE = new CallSite({ path: 'p', start: 1, length: 2 }, 'map');
 
@@ -57,8 +79,36 @@ describe('Frames', () => {
       .toBe(SITE);
   });
 
-  test('registers the note once and for all', () => {
+  test('has the `IotaFactory` which `FabricDataFormat` makes a reader with', () => {
+    const iotas = new IotaFactory();
+
+    expect(inVatOf(iotas, () => FabricDataFormat.currentIotaFactory()))
+      .toBe(iotas);
+    expect(() => FabricDataFormat.currentIotaFactory()).toThrow(FlanArgError);
+  });
+
+  test('has it back after a `_testing_withIotaFactory()` function returns or throws', () => {
+    const iotas      = new IotaFactory();
+    const testIotas  = new IotaFactory();
+    const isInEffect = () =>
+      (inVatOf(iotas, () => FabricDataFormat.currentIotaFactory()) === iotas);
+
+    expect(FabricDataFormat._testing_withIotaFactory(testIotas,
+      () => FabricDataFormat.currentIotaFactory())).toBe(testIotas);
+    expect(isInEffect()).toBe(true);
+
+    expect(() => FabricDataFormat._testing_withIotaFactory(testIotas, () => {
+      throw new Error('on purpose');
+    })).toThrow('on purpose');
+    expect(isInEffect()).toBe(true);
+  });
+
+  test('registers each of its functions once and for all', () => {
     expect(() => FabricObject.registerCallbackNote(() => { /* None. */ }))
+      .toThrow(FlanArgError);
+    expect(() => FabricDataFormat.registerIotaFactory(() => null))
+      .toThrow(FlanArgError);
+    expect(() => FabricGuards.registerIotaFactory(() => null))
       .toThrow(FlanArgError);
   });
 });
