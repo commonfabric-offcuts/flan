@@ -90,6 +90,18 @@ $ fvi --no-read '`$debug{[[1, 2], { a: 1 }, #T@1(1), [], {}, #.m(1), #.n()], max
 -"""
 --
 
+$ flan --eval '`$debug{[[1, 2], "abcde"], maxDepth: 1, maxLength: 3}`'
+"[[...size 2],\"abc\"(...size 5)]"
+--
+
+$ flan --eval '`$debug{[1, hole * 5, 2], maxItems: 2}`'
+"[1,hole*5,...size 2]"
+--
+
+$ flan --eval '`$debug{[[hole * 5]], maxDepth: 1}`'
+"[[...size 0]]"
+--
+
 #
 # `maxLength`: code points of a string, and bytes of a `blob`.
 #
@@ -150,6 +162,10 @@ $ fvi --no-read '`$debug{{ abcdef: [123456, @abcdef, 1.23456, #abcdef@1(1)], b: 
 #
 
 $ fvi --no-read '`$debug{["ab", 2, 3], maxItems: 1, maxLength: 1, palette: { keyword: { color: "red" } }}`'
+"[\"a\"(\e[31m...size 2\e[0m),\e[31m...size 3\e[0m]"
+--
+
+$ flan --eval '`$debug{["ab", 2, 3], maxItems: 1, maxLength: 1, palette: { keyword: { color: "red" } }}`'
 "[\"a\"(\e[31m...size 2\e[0m),\e[31m...size 3\e[0m]"
 --
 
