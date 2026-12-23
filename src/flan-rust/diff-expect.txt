@@ -10,30 +10,3 @@
 expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
-
-# The Rust writes no labels in the `debug` form (see "Labels" in
-# `docs/formats/debug.md`), which it is to do. So where the JS labels an object,
-# the Rust writes it out each time, and ends the run where objects lead back to
-# one another or hold too much between them.
-expect labels-in-output
-  status: any
-  baseline stdout: /#1=/
-
-expect labels-in-message
-  status: any
-  baseline stderr: /#1=/
-
-expect labels-where-rust-fails
-  status: success to failure
-  tree stderr: /The engine failed: the stack overflowed\.|: its text would be more than /
-
-# Nor does the Rust cut a large value short in the `debug` form, or take the
-# keyword arguments which say where (see "Cutting large values short" there),
-# which it is to do too. So it writes in full what the JS cuts.
-expect cuts-in-output
-  status: any
-  baseline stdout: /\.\.\. ?size \d+|\(\.\.\.\)/
-
-expect cuts-options
-  status: any
-  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length)`/

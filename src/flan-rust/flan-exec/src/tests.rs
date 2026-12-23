@@ -4310,7 +4310,7 @@ fn host_debug_state_rendering_cycles_repl_rollback_and_gc() {
         format!("#Point({seq}) {{x:3,y:4}}")
     );
 
-    // Cyclic user object state overflows host debug cleanly (never native stack).
+    // Cyclic user object state renders cleanly with a `#1=` label.
     let loop_val = s
         .eval(
             "class Loop { unused const self = this }; => new Loop()",
@@ -4319,15 +4319,11 @@ fn host_debug_state_rendering_cycles_repl_rollback_and_gc() {
         )
         .expect("construct Loop")
         .expect("loop value");
-    let err = s
-        .stringify_debug_with_state(&loop_val, Layout::Compact)
-        .unwrap_err();
-    assert!(
-        matches!(
-            err.problem().tag().as_str(),
-            Some("core.problem.EngineFailure@1")
-        ),
-        "expected EngineFailure stackOverflow, got {err:?}"
+    let loop_seq = loop_val.object_iota().expect("Loop has iota").id;
+    assert_eq!(
+        s.stringify_debug_with_state(&loop_val, Layout::Compact)
+            .unwrap(),
+        format!("#1=#Loop({loop_seq}) {{self:#1}}")
     );
 
     // REPL persistence and rollback of mutated instance variables on failed entry.
@@ -6037,47 +6033,34 @@ fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
             class H { let held = null; public set(h) { held = h; => [held].length } }
             const h = new H()
             unused const n = h.set(h)
-            => try { => debugger.inspect(h) } catch (unused e) { => @caught }
+            => debugger.inspect(h, layout: @compact)
             "#,
             Some("obj-cycle.flan"),
             ParseMode::Program,
         )
-        .unwrap_err();
-    let EvalError::Runtime(err) = obj_cycle_err else {
-        panic!("expected Runtime error for cyclic object, got {obj_cycle_err:?}");
-    };
-    assert!(err.ends_run(), "EngineFailure must end the run: {err:?}");
+        .unwrap()
+        .unwrap();
+    let obj_cycle_str = stringify_runtime_debug(&obj_cycle_err, Layout::Compact).unwrap();
     assert!(
-        err.span().is_none(),
-        "EngineFailure stackOverflow must be unlocated: {err:?}"
-    );
-    assert_eq!(
-        err.problem().tag().as_str(),
-        Some("core.problem.EngineFailure@1")
+        obj_cycle_str.starts_with("\"#1=#H(") && obj_cycle_str.ends_with(") {held:#1}\""),
+        "expected labeled cyclic object, got: {obj_cycle_str}"
     );
 
-    let cls_cycle_err = cyc_sess
+    let cls_cycle_val = cyc_sess
         .eval(
             r#"
             class C { static let self = null; static public set(c) { self = c; => [self].length } }
             unused const n = C.set(C)
-            => try { => debugger.inspect(C) } catch (unused e) { => @caught }
+            => debugger.inspect(C, layout: @compact)
             "#,
             Some("cls-cycle.flan"),
             ParseMode::Program,
         )
-        .unwrap_err();
-    let EvalError::Runtime(err) = cls_cycle_err else {
-        panic!("expected Runtime error for cyclic class, got {cls_cycle_err:?}");
-    };
-    assert!(err.ends_run(), "EngineFailure must end the run: {err:?}");
-    assert!(
-        err.span().is_none(),
-        "EngineFailure stackOverflow must be unlocated: {err:?}"
-    );
+        .unwrap()
+        .unwrap();
     assert_eq!(
-        err.problem().tag().as_str(),
-        Some("core.problem.EngineFailure@1")
+        stringify_runtime_debug(&cls_cycle_val, Layout::Compact).unwrap(),
+        "\"#1=#Class(C) {self:#1}\""
     );
 
     let dag_val = cyc_sess
@@ -6096,8 +6079,11 @@ fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
         .unwrap();
     let dag_str = stringify_runtime_debug(&dag_val, Layout::Compact).unwrap();
     assert!(
-        dag_str.matches("{v:9}").count() == 5,
-        "expected shared leaf state at all 5 occurrences, got: {dag_str}"
+        dag_str.matches("{v:9}").count() == 1
+            && dag_str.contains("#1=#Pair(")
+            && dag_str.contains("#2=#Leaf(")
+            && dag_str.contains(",b:#2},#2,{x:#1}]"),
+        "expected labeled DAG with leaf state written once, got: {dag_str}"
     );
 }
 
@@ -6560,5 +6546,144 @@ fn split_surrogate_pairs_in_json_and_fvj1_read_write_and_error_order() {
             "\"Cannot write a string with a split surrogate pair as FVJ1.\"",
             "]"
         )
+    );
+}
+
+#[test]
+fn debug_labels_and_cuts_cover_cycles_dags_options_and_styling() {
+    let (mut s, _) = new_session();
+
+    // Write-order numbering (key order in records, not first-repeat order),
+    // distinct `Iota` vs object, and labels scoped per template hole/element.
+    let v = s
+        .eval(
+            r#"
+            => [
+                `$debug{{ c: [stderr, stdin], b: stdout, a: stdin, d: stdout }}`,
+                `$debug{[Int, stdout.iota, stdout, Int, stdout.iota]}`,
+                `${[stdout, stdout]} $debug{[stderr, stderr]} ${stdout}`,
+                `${[[stdout, stdout], stdout], array: { sep: "," }}`
+            ]
+            "#,
+            Some("labels.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        r#"["{a:#1=#InputStream(stdin),b:#2=#OutputStream(stdout),c:[#OutputStream(stderr),#1],d:#2}","[#1=#Class(Int),#2=#Iota(stdout),#OutputStream(stdout),#1,#2]","[#1=#OutputStream(stdout),#1] [#1=#OutputStream(stderr),#1] #OutputStream(stdout)","[#1=#OutputStream(stdout),#1],#OutputStream(stdout)"]"#
+    );
+
+    // Cut + label interaction: objects cut by depth/items do not get labels;
+    // state cut at first occurrence is still labeled and not expanded at second.
+    let v = s
+        .eval(
+            r#"
+            class Box { unused const a; unused const b; constructor(a, b) {} }
+            const inner = new Box(1, [2])
+            const i = inner.iota.sequence
+            => [
+                `$debug{[[[stdout]], [stdout], stdout, [stdout]], maxDepth: 1}`,
+                `$debug{[[[stdout]], [stdout], stdout, [stdout]], maxDepth: 2}`,
+                `$debug{[stdout, 1, stdout, stderr, 2, stderr], maxItems: 2}`,
+                `$debug{[stdout, 1, stdout, stderr, 2, stderr], maxItems: 3}`,
+                debugger.inspect([[inner], inner], layout: @compact, maxDepth: 2)
+                    == `[[#1=#Box(${i}) {...size 2}],#1]`
+            ]
+            "#,
+            Some("cut-labels.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&v, Layout::Compact).unwrap(),
+        r#"["[[...size 1],[...size 1],#OutputStream(stdout),[...size 1]]","[[[...size 1]],[#1=#OutputStream(stdout)],#1,[#1]]","[#OutputStream(stdout),1,...size 6]","[#1=#OutputStream(stdout),1,#1,...size 6]",true]"#
+    );
+
+    // Exponential 24-deep object DAG finishes quickly with 23 labels.
+    let dag_lines = s
+        .eval(
+            r#"
+            class Pair { unused const a; unused const b; constructor(a, b) {} }
+            let pair = new Pair(@end, @end)
+            let n = 1
+            while (n < 24) {
+                pair = new Pair(pair, pair)
+                n += 1
+            }
+            => debugger.inspect(pair).split("\n").length
+            "#,
+            Some("dag24.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&dag_lines, Layout::Compact).unwrap(),
+        "73"
+    );
+
+    // Option validation, `@none`, huge ints, and rejection on non-`debug` formats.
+    let ok = s
+        .eval(
+            r#"=> [`$debug{[[1, "ab"]], maxDepth: @none, maxItems: @none, maxLength: @none}`, `$debug{[1, 2], maxItems: 1 << 100}`]"#,
+            Some("opts.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&ok, Layout::Compact).unwrap(),
+        r#"["[[1,\"ab\"]]","[1,2]"]"#
+    );
+
+    for (src, expected_sub) in [
+        (
+            "debugger.inspect(1, maxItems: 0)",
+            "Keyword argument `maxItems` must be a positive integer or `@none`; got 0.",
+        ),
+        (
+            "debugger.inspect(1, maxLength: @all)",
+            "Keyword argument `maxLength` must be a positive integer or `@none`; got `@all`.",
+        ),
+        (
+            "debugger.inspect(1, maxDepth: \"5\")",
+            "Keyword argument `maxDepth` must be an `Int` or a `Symbol`; got a value of class `String`.",
+        ),
+        (
+            "import { fval1 } from core:dataFormats; fval1.write(stdout, 1, maxItems: 5)",
+            "Method `.write()` takes no keyword argument `maxItems`.",
+        ),
+        (
+            "`$fval1{1, maxItems: 5}`",
+            "Template hole 1: directive `fval1` takes no keyword argument `maxItems`.",
+        ),
+    ] {
+        let err = s
+            .eval(src, Some("bad.flan"), ParseMode::Program)
+            .unwrap_err();
+        let msg = match err {
+            EvalError::Runtime(r) => {
+                flan_fval1::format_runtime_error(&r, Some(src), Some("bad.flan"))
+            }
+            other => panic!("expected runtime error for {src}, got {other:?}"),
+        };
+        assert!(msg.contains(expected_sub), "{src}: got `{msg}`");
+    }
+
+    // Styling (`palette`) and wrapping (`width`) treat labels and cuts as Keyword spans.
+    let styled = s
+        .eval(
+            r#"=> [`$debug{[stdout, stdout], palette: { keyword: { color: "red" } }}`, `$debug{["ab", 2, 3], maxItems: 1, maxLength: 1, palette: { keyword: { color: "red" } }}`]"#,
+            Some("styled.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&styled, Layout::Compact).unwrap(),
+        r#"["[\e[31m#1=\e[0m#OutputStream(stdout),\e[31m#1\e[0m]","[\"a\"(\e[31m...size 2\e[0m),\e[31m...size 3\e[0m]"]"#
     );
 }

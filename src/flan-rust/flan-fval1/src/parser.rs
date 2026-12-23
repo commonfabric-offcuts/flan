@@ -1553,11 +1553,22 @@ mod tests {
         assert!(merr.ends_run);
         assert_eq!(merr.location.column, Some(515));
 
-        // Writer also rejects 513-level values in FVAL1, while `debug` allows them.
+        // Writer also rejects 513-level values in FVAL1, while `debug` cuts at
+        // default depth 50 and writes full depth with `DebugLimits::NONE`.
         let deep_val = Value::Array(FabricArray::from_values(vec![val]).unwrap());
         let werr = stringify_fval1(&deep_val, Layout::Compact, false).unwrap_err();
         assert!(werr.ends_run());
-        assert!(stringify_debug(&deep_val, Layout::Compact).is_ok());
+        assert_eq!(
+            stringify_debug(&deep_val, Layout::Compact).unwrap(),
+            format!("{}...size 1{}", "[".repeat(51), "]".repeat(51))
+        );
+        let full = crate::writer::stringify_debug_with_limits(
+            &deep_val,
+            Layout::Compact,
+            crate::writer::DebugLimits::NONE,
+        )
+        .unwrap();
+        assert_eq!(full.len(), (MAX_DEPTH + 1) * 2 + 1);
     }
 
     #[test]
