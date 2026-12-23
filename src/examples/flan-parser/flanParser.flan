@@ -4570,7 +4570,8 @@ fn checkBindings(program :: Pickle) :: void {
       ? body.payload[@args][0]
       : void)
     const isTop   = ((body.tag == @core.flan.ast.Block@1)
-      || (first? && (first.payload[@name] == (EMIT_NAME as Symbol))))
+      || (first?
+        && ((first.payload[@name] ?? @"") == (EMIT_NAME as Symbol))))
     let scope     = { intrinsics: true };
 
     (payload[@imports] ?? []).forEach(fn (-, node) {
@@ -6206,6 +6207,15 @@ class Parser {
 
     check(whole)
 
+    if ((form == @expression) && (body.tag == @core.flan.ast.Block@1)) {
+      throw #core.problem.OptionWrongValue@1 {
+        actual:   "`@expression` for statements",
+        expected: "for one expression",
+        key:      @form,
+        subject:  @keyword
+      }
+    }
+
     if (missing?) {
       throw missing
     }
@@ -6299,17 +6309,12 @@ class Parser {
     ]
     const ?span      = spanOfAll(nodes)
 
-    if (form == @program) {
-      return blockNode(parsed, ?span)
-    } else if (form == @expression) {
-      if ((nodes.length != 1) || parsed[@result]? || parsed[@hasSeparator]
-          || (statements[0][@kind] != @other)
-          || (nodes[0].tag == @core.flan.ast.Block@1)
-          || (nodes[0].tag == @core.flan.ast.VarSet@1)) {
-        throw #examples.flanParser.NotExpression@1 {}
-      }
-
+    if ((form == @expression) && (nodes.length == 1) && !parsed[@result]?
+        && !parsed[@hasSeparator] && (statements[0][@kind] == @other)
+        && (nodes[0].tag != @core.flan.ast.VarSet@1)) {
       return nodes[0]
+    } else if (form != @topLevel) {
+      return blockNode(parsed, ?span)
     }
 
     // A program has `exit` from its vat, if it uses it where it is not its own.
