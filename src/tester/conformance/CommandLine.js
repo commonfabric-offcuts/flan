@@ -1,5 +1,4 @@
 /** @typedef {import('./CaseFile.js').CaseFile} CaseFile */
-/** @typedef {import('./NamedFile.js').NamedFile} NamedFile */
 
 /**
  * A case's command line (which the CLI runner hands to a real shell), as the
@@ -18,11 +17,11 @@
  * next line, is dropped wherever the shell drops it: outside quotes and
  * inside double quotes, but not inside single quotes.
  *
- * One expansion is recognized, `"$(cat <name>)"`, as the program which `flan`'s
- * `--eval` takes, with `<name>` one of the case's files: the argument is then
- * that file's text, without the newlines at its end, as the shell has it. Any
- * other shell syntax (any other `$` expansion, backquotes, `;`, `&&`, `>`,
- * globbing) is not recognized.
+ * One expansion is recognized, `"$(cat <name> ...)"`, as the program which
+ * `flan`'s `--eval` takes, with each `<name>` one of the case's files: the
+ * argument is then those files' texts, one after another, without the newlines
+ * at the end, as the shell has it. Any other shell syntax (any other `$`
+ * expansion, backquotes, `;`, `&&`, `>`, globbing) is not recognized.
  */
 export class CommandLine {
   /** @type {Map<string, string>} The environment assignments. */
@@ -101,10 +100,11 @@ export class CommandLine {
   static #ASSIGNMENT_REGEX = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
 
   /**
-   * @type {RegExp} Matcher for a whole word which is a file's text,
-   * `"$(cat <name>)"`, at a position in a command line.
+   * @type {RegExp} Matcher for a whole word which is the text of one or more
+   * files, `"$(cat <name> ...)"`, at a position in a command line.
    */
-  static #CAT_WORD_REGEX = /"\$\(cat ([a-zA-Z0-9][-._a-zA-Z0-9]*)\)"(?=\s|$)/y;
+  static #CAT_WORD_REGEX =
+    /"\$\(cat ([a-zA-Z0-9][-._a-zA-Z0-9]*(?: [a-zA-Z0-9][-._a-zA-Z0-9]*)*)\)"(?=\s|$)/y;
 
   /**
    * @type {RegExp} Matches a command line ending in `| quote`, for a line
@@ -139,7 +139,7 @@ export class CommandLine {
    *
    * @param {string} text The command line.
    * @param {?CaseFile} [file] The case which the command is of, whose files a
-   *   `"$(cat <name>)"` may name. Without it, a command with one is not
+   *   `"$(cat <name> ...)"` may name. Without it, a command with one is not
    *   recognized.
    * @returns {?CommandLine} The recognized command, or `null` if the line is
    *   outside the recognized shape.
@@ -204,9 +204,9 @@ export class CommandLine {
       } else if (!word.quoted
           && CommandLine.#SHELL_CHARS_REGEX.test(word.text)) {
         return null;
-      } else if (word.fileName !== null) {
+      } else if (word.fileNames !== null) {
         const program = ((tool === 'flan') && (args.at(-1) === '--eval'))
-          ? CommandLine.#expansionOf(file?.fileNamed(word.fileName) ?? null)
+          ? CommandLine.#expansionOf(file, word.fileNames)
           : null;
         if (program === null) {
           return null;
@@ -223,22 +223,29 @@ export class CommandLine {
   }
 
   /**
-   * Gets what the shell expands `"$(cat <name>)"` to.
+   * Gets what the shell expands `"$(cat <name> ...)"` to.
    *
-   * @param {?NamedFile} file The file named, or `null` if there is none.
-   * @returns {?string} The file's text, without the newlines at its end, or
-   *   `null` if there is no file, or it is not text which an argument can hold.
+   * @param {?CaseFile} file The case which the command is of, if given.
+   * @param {ReadonlyArray<string>} names The names.
+   * @returns {?string} The texts of the files, one after another, without the
+   *   newlines at the end, or `null` if a name is not one of the case's files,
+   *   or the whole is not text which an argument can hold.
    */
-  static #expansionOf(file) {
-    if (file === null) {
-      return null;
-    }
-
-    let text;
+  static #expansionOf(file, names) {
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    let   text    = '';
 
     try {
-      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-        .decode(file.bytes);
+      for (const name of names) {
+        const named = file?.fileNamed(name) ?? null;
+
+        if (named === null) {
+          return null;
+        }
+
+        text += decoder.decode(named.bytes, { stream: true });
+      }
+      text += decoder.decode();
     } catch {
       return null;
     }
@@ -251,10 +258,11 @@ export class CommandLine {
    * header comment.
    *
    * @param {string} text The command line.
-   * @returns {?Array<{ text: string, quoted: boolean, fileName: ?string }>}
-   *   The words, each flagged as to whether any part of it was quoted, and with
-   *   the name in it if it is a `"$(cat <name>)"`, or `null` if the quoting is
-   *   unbalanced or an unsupported construct appears inside quotes.
+   * @returns {?Array<{
+   *   text: string, quoted: boolean, fileNames: ?Array<string>
+   * }>} The words, each flagged as to whether any part of it was quoted, and
+   *   with the names in it if it is a `"$(cat <name> ...)"`, or `null` if the
+   *   quoting is unbalanced or an unsupported construct appears inside quotes.
    */
   static #words(text) {
     const words = [];
@@ -267,7 +275,7 @@ export class CommandLine {
     };
     const endWord = () => {
       if (current !== null) {
-        words.push({ text: current, quoted, fileName: null });
+        words.push({ text: current, quoted, fileNames: null });
         current = null;
         quoted  = false;
       }
@@ -282,7 +290,11 @@ export class CommandLine {
         : null;
 
       if (cat !== null) {
-        words.push({ text: cat[0], quoted: true, fileName: cat[1] });
+        words.push({
+          text:      cat[0],
+          quoted:    true,
+          fileNames: cat[1].split(' ')
+        });
         i += cat[0].length;
       } else if ((c === ' ') || (c === '\t')) {
         endWord();

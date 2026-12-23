@@ -68,6 +68,7 @@ describe('recognize()', () => {
       'p.flan:', 'const x = "$HOME"', '', '=> x', '', '', '--',
       'bytes.txt: values', '#0x[ff]', '--',
       'nul.txt: values', '#0x[00]', '--',
+      'q.flan:', 'fn f() => 1', '--',
       '$ flan p.flan', '--', ''
     ].join('\n'), (text) => Uint8Array.of(text.includes('ff') ? 0xff : 0x00));
 
@@ -81,11 +82,24 @@ describe('recognize()', () => {
         ['--eval', 'const x = "$HOME"\n\n=> x', ...rest]);
     });
 
+    test('joins the texts of several files', () => {
+      // Only the newlines at the very end go.
+      expect(CommandLine
+        .recognize('flan --eval "$(cat q.flan p.flan q.flan)"', file)?.args)
+        .toStrictEqual(['--eval',
+          'fn f() => 1\nconst x = "$HOME"\n\n=> x\n\n\nfn f() => 1']);
+    });
+
     test.each([
       'flan --eval "$(cat other.flan)"',
       'flan --eval "$(cat bytes.txt)"',
       'flan --eval "$(cat nul.txt)"',
-      'flan --eval "$(cat p.flan p.flan)"',
+      'flan --eval "$(cat p.flan other.flan)"',
+      'flan --eval "$(cat p.flan bytes.txt)"',
+      'flan --eval "$(cat p.flan  q.flan)"',
+      'flan --eval "$(cat p.flan )"',
+      'flan --eval "$(cat)"',
+      'flan --eval "$(cat p.flan; cat q.flan)"',
       'flan --eval "$(cat  p.flan)"',
       'flan --eval "$(cat ./p.flan)"',
       'flan --eval "$(cat p.flan) "',

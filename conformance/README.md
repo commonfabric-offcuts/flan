@@ -536,17 +536,18 @@ with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
 with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
 character outside quotes; a backslash and line break joining a continued command
 dropped, as the shell drops them). The program which `flan`'s `--eval` takes may
-also be given as <code>"$(cat <i>name</i>)"</code>, with _name_ one of the
-case's files: it is that file's text, without the newlines at its end. Nothing
-of the shell beyond that is read: no other expansion, no other command or pipe,
-no other redirect. That run passes a recognized command to the library's own
-`Fvi.run()` (or `FlanCmd.run()`), the same code the CLI runs, with the case's
-files as its inputs. It writes no files: a file named by `--write-to` or
-`--append-to` cannot be opened there, and a case that writes one shows its
-contents with `cat`, which is checked only through the shell. It skips a command
-outside that shape, which is checked only through the shell; the tools which
-generate case files write only recognized commands, so that run covers the whole
-generated suite.
+also be given as <code>"$(cat <i>name</i> ...)"</code>, with each _name_ one of
+the case's files: it is the texts of those files, one after another, without the
+newlines at the end. Nothing of the shell beyond that is read: no other
+expansion, no other command or pipe, no other redirect. That run passes a
+recognized command to the library's own `Fvi.run()` (or `FlanCmd.run()`), the
+same code the CLI runs, with the case's files as its inputs. A file which a
+command writes is held in memory until the command ends, so a program can read
+back what it wrote; a case which shows a file's contents with a `cat` after the
+command is checked only through the shell. It skips a command outside that
+shape, which is checked only through the shell; the tools which generate case
+files write only recognized commands, so that run covers the whole generated
+suite.
 
 ## Running
 

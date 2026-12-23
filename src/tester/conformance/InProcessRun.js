@@ -61,13 +61,44 @@ function inputOver(bytes) {
 }
 
 /**
+ * Makes an output to a file which is held in memory, as `Fvi.run()` opens one.
+ *
+ * @param {Map<string, Uint8Array>} written The files written so far, by name.
+ * @param {string} name The file's name.
+ * @param {Uint8Array} start What the file holds to begin with.
+ * @returns {object} The output, which changes `written` as it is written to.
+ */
+function outputTo(written, name, start) {
+  const encoder    = new TextEncoder();
+  const writeBytes = (bytes) => {
+    const before = written.get(name) ?? new Uint8Array(0);
+    const joined = new Uint8Array(before.length + bytes.length);
+
+    joined.set(before, 0);
+    joined.set(bytes, before.length);
+    written.set(name, joined);
+  };
+
+  written.set(name, start);
+
+  return {
+    write:   (text) => writeBytes(encoder.encode(text)),
+    writeBytes,
+    close:   () => null,
+    isTTY:   false,
+    columns: null
+  };
+}
+
+/**
  * Runner of conformance commands in-process, through the library's `Fvi.run()`
- * (and `FlanCmd.run()`, for a `flan` command), as `conformance/README.md` ("The
- * in-process run") describes: a command line `CommandLine` recognizes, with a
- * case's files (its file sections and any others in its case directory) as its
- * inputs and no file to write, and `| quote` as a second run. Built over the
- * library (whichever copy the caller has), like `QuotedOutput`, so that this
- * tooling does not import the library itself.
+ * (and `FlanCmd.run()`, for a `flan` command), as `conformance/README.md`
+ * ("The in-process run") describes: a command line `CommandLine` recognizes,
+ * with a case's files (its file sections and any others in its case directory)
+ * as its inputs, the files it writes held in memory until it ends, and
+ * `| quote` as a second run. Built over the library (whichever copy the caller
+ * has), like `QuotedOutput`, so that this tooling does not import the library
+ * itself.
  */
 export class InProcessRun {
   //
@@ -89,7 +120,7 @@ export class InProcessRun {
   static forLibrary(library) {
     const { Fvi, FlanCmd = null, Utf8 } = library;
 
-    const runTool = (tool, file, args, stdin, env) => {
+    const runTool = (tool, file, written, args, stdin, env) => {
       const output = new Output();
       const run    = (tool === 'flan') ? FlanCmd : Fvi;
 
@@ -109,17 +140,24 @@ export class InProcessRun {
           if (path === '-') {
             return inputOver(stdin);
           }
-          const section = file.fileNamed(path);
-          if (section === null) {
+          const bytes = written.get(path) ?? file.fileNamed(path)?.bytes;
+          if (!bytes) {
             throw openFailure('ENOENT');
           }
-          return inputOver(section.bytes);
+          return inputOver(bytes);
         },
-        // There are no files to write here: opening one fails as opening
-        // a file that is not there does, or, for the current directory, as
-        // opening a directory to write does.
-        openOutput: (path) => {
-          throw openFailure((path === '.') ? 'EISDIR' : 'ENOENT');
+        // The one directory here is the current one, which has the case's files
+        // and those written so far.
+        openOutput: (path, append) => {
+          if (path === '.') {
+            throw openFailure('EISDIR');
+          } else if ((path === '') || path.includes('/')) {
+            throw openFailure('ENOENT');
+          }
+          const start = append
+            ? written.get(path) ?? file.fileNamed(path)?.bytes
+            : null;
+          return outputTo(written, path, start ?? new Uint8Array(0));
         }
       });
 
@@ -127,17 +165,18 @@ export class InProcessRun {
     };
 
     const runCommand = (file, command, before = []) => {
-      const stdin = (command.stdinFile === null)
+      const stdin   = (command.stdinFile === null)
         ? new Uint8Array(0)
         : file.fileNamed(command.stdinFile)?.bytes ?? new Uint8Array(0);
-      const first = runTool(command.tool, file,
+      const written = new Map();
+      const first   = runTool(command.tool, file, written,
         [...before, ...command.args], stdin, command.env);
 
       if (!command.quoted) {
         return first;
       }
 
-      const second = runTool('fvi', file,
+      const second = runTool('fvi', file, written,
         ['--read-format=string:whole-file', 'it'],
         Utf8.encode(first.stdout), command.env);
 
