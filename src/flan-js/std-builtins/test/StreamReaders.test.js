@@ -18,10 +18,6 @@ import { WholeStreamReader } from '#p/WholeStreamReader';
 
 const TEST_IOTAS = new IotaFactory();
 
-beforeAll(() => {
-  FabricDataFormat.registerIotaFactory(() => TEST_IOTAS);
-});
-
 /**
  * Gets a format from `core:dataFormats` by name.
  *
@@ -29,6 +25,21 @@ beforeAll(() => {
  * @returns {*} The format.
  */
 const format = (name) => FabricDataFormats.RECORD.getElseNull(name);
+
+/**
+ * Makes a format's reader of a stream, as its `reader()` does.
+ *
+ * @param {string} name The format name.
+ * @param {*} stream The stream.
+ * @param {?Map<string, *>} [keywords] The keyword arguments, or `null` for
+ *   none.
+ * @returns {*} The reader.
+ */
+const readerOf = (name, stream, keywords = null) =>
+  FabricDataFormat._testing_withIotaFactory(TEST_IOTAS, () =>
+    ((keywords === null)
+      ? format(name)._model_reader(stream)
+      : format(name)._model_reader(stream, keywords)));
 
 /**
  * Makes a byte source over `input` that yields at most `chunkSize` bytes per
@@ -214,7 +225,7 @@ const locationRecord = (byte = 0, line = 1, column = 1) => new FabricRecord([
  */
 const drainValues = (stream, formatName, usePublic) => {
   const reader = /** @type {FabricFormatReader} */ (
-    format(formatName)._model_reader(stream));
+    readerOf(formatName, stream));
   const values = [];
 
   try {
@@ -293,7 +304,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
       for (const name of ['fval1', 'fvj1', 'json', 'jsonc']) {
         const { stream, reads } = plainStream('123');
 
-        expect(() => format(name)._model_reader(stream)).toThrow(expected);
+        expect(() => readerOf(name, stream)).toThrow(expected);
         expect(reads()).toBe(0);
       }
 
@@ -306,8 +317,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           ? null
           : new Map([['split', new FabricSymbol(split)]]);
 
-        expect(() => format('string')._model_reader(stream, kw))
-          .toThrow(expected);
+        expect(() => readerOf('string', stream, kw)).toThrow(expected);
         expect(reads()).toBe(0);
       }
     });
@@ -333,7 +343,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
     });
 
     test('non-stream arguments get `ArgWrongClass`', () => {
-      expect(() => format('fval1')._model_reader(FabricInt.from(1))).toThrow(
+      expect(() => readerOf('fval1', FabricInt.from(1))).toThrow(
         'Argument 1 of `.reader()` must be a `RewindableInputStream`; '
         + 'got a value of class `Int`.');
       expect(() => format('fval1')._model_readToEnd(FabricInt.from(1))).toThrow(
@@ -418,7 +428,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
       for (const usePublic of [false, true]) {
         const { stream: rVal } = rewindableStream(bad, 1);
-        const reader           = format('fval1')._model_reader(rVal);
+        const reader           = readerOf('fval1', rVal);
         const next             = () =>
           usePublic ? reader.readPublic() : reader._model_read();
 
@@ -443,7 +453,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
       for (const usePublic of [false, true]) {
         const { stream } = rewindableStream(trunc, 1);
-        const reader     = format('fval1')._model_reader(stream);
+        const reader     = readerOf('fval1', stream);
 
         expect(() => (usePublic ? reader.readPublic() : reader._model_read()))
           .toThrow('test:1:3: Invalid UTF-8 byte sequence at byte 2.');
@@ -486,8 +496,8 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
       /** @type {Array<[string, (stream: *) => *]>} */
       const readers = [
-        ['value', (s) => format('fval1')._model_reader(s)._model_read()],
-        ['value (public)', (s) => format('fval1')._model_reader(s).readPublic()],
+        ['value', (s) => readerOf('fval1', s)._model_read()],
+        ['value (public)', (s) => readerOf('fval1', s).readPublic()],
         ['whole', (s) => WholeStreamReader.readWhole(s, format('fval1').parser)],
         ['whole text', (s) => WholeStreamReader.readRestText(s)]
       ];
@@ -576,7 +586,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           const { stream } = rewindableStream('1\r\n]', chunk);
           const fval1      = format('fval1');
 
-          expect(fval1._model_reader(stream)._model_read())
+          expect(readerOf('fval1', stream)._model_read())
             .toStrictEqual(FabricInt.from(1));
           expect(stream._model_readByte()).toStrictEqual(FabricInt.from(0x0d));
           expect(stream.rewindState.location)
@@ -584,12 +594,11 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
           const run = () => {
             if (mode === 'fast') {
-              return fval1._model_reader(stream)._model_read();
+              return readerOf('fval1', stream)._model_read();
             } else if (mode === 'public') {
-              return fval1._model_reader(stream).readPublic();
+              return readerOf('fval1', stream).readPublic();
             } else if (mode === 'forwarder') {
-              return fval1._model_reader(forwardTo(stream, 'test'))
-                ._model_read();
+              return readerOf('fval1', forwardTo(stream, 'test'))._model_read();
             } else if (mode === 'toEnd') {
               return fval1._model_readToEnd(stream);
             }
@@ -606,17 +615,17 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         const { stream } = rewindableStream('1\n\n]', 2);
         const fval1      = format('fval1');
 
-        expect(fval1._model_reader(stream)._model_read())
+        expect(readerOf('fval1', stream)._model_read())
           .toStrictEqual(FabricInt.from(1));
         expect(stream._model_readByte()).toStrictEqual(FabricInt.from(0x0a));
 
         const run = () => {
           if (mode === 'fast') {
-            return fval1._model_reader(stream)._model_read();
+            return readerOf('fval1', stream)._model_read();
           } else if (mode === 'public') {
-            return fval1._model_reader(stream).readPublic();
+            return readerOf('fval1', stream).readPublic();
           } else if (mode === 'forwarder') {
-            return fval1._model_reader(forwardTo(stream, 'test'))._model_read();
+            return readerOf('fval1', forwardTo(stream, 'test'))._model_read();
           } else if (mode === 'toEnd') {
             return fval1._model_readToEnd(stream);
           }
@@ -647,14 +656,14 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           } else if (mode === 'toEndFwd') {
             return strFmt._model_readToEnd(forwardTo(stream, 'test'));
           } else if (mode === 'nullTermFast') {
-            return strFmt._model_reader(stream, nullTerm)._model_read();
+            return readerOf('string', stream, nullTerm)._model_read();
           } else if (mode === 'nullTermPub') {
-            return strFmt._model_reader(stream, nullTerm).readPublic();
+            return readerOf('string', stream, nullTerm).readPublic();
           } else if (mode === 'nullSepFast') {
-            return strFmt._model_reader(stream, nullSep)._model_read();
+            return readerOf('string', stream, nullSep)._model_read();
           }
 
-          return strFmt._model_reader(stream, nullSep).readPublic();
+          return readerOf('string', stream, nullSep).readPublic();
         };
 
         expect(run).toThrow('test:2:1: Invalid UTF-8 byte sequence at byte 3.');
@@ -746,7 +755,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
     ])('value format returns immediately once value ends ($label)', ({ usePublic, wrapFwd }) => {
       const g      = gatedStream();
       const target = wrapFwd ? forwardTo(g.stream, 'pipe') : g.stream;
-      const reader = format('fval1')._model_reader(target);
+      const reader = readerOf('fval1', target);
       const read   = () =>
         usePublic ? reader.readPublic() : reader._model_read();
 
@@ -830,7 +839,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
         stream = created.stream;
 
-        const reader = format('fval1')._model_reader(stream);
+        const reader = readerOf('fval1', stream);
         const value  = usePublic ? reader.readPublic() : reader._model_read();
 
         expect(value).toBeInstanceOf(FabricArray);
@@ -900,7 +909,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
             ? undefined
             : new Map([['maxBytes', FabricInt.from(limit)]]);
           const callerMark     = s1._model_mark(kw);
-          const r1             = format('fval1')._model_reader(s1);
+          const r1             = readerOf('fval1', s1);
 
           expect(() => (usePublic ? r1.readPublic() : r1._model_read()))
             .toThrow();
@@ -915,7 +924,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           // 2. Without caller mark (when limit is null): reader leaves 0 marks.
           if (limit === null) {
             const { stream: s2 } = rewindableStream(bytes, 3);
-            const r2             = format('fval1')._model_reader(s2);
+            const r2             = readerOf('fval1', s2);
 
             expect(() => (usePublic ? r2.readPublic() : r2._model_read()))
               .toThrow();
@@ -933,7 +942,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         const { stream } = rewindableStream('123 456789012345', 64);
         const outer      = stream._model_mark(
           new Map([['maxBytes', FabricInt.from(20)]]));
-        const reader     = format('fval1')._model_reader(stream);
+        const reader     = readerOf('fval1', stream);
         const read       = () =>
           usePublic ? reader.readPublic() : reader._model_read();
 
@@ -964,9 +973,9 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
       for (const usePublic of [false, true]) {
         const { stream } = rewindableStream(
           '1 {"a": 2}\nline\n@sym [3]', 4);
-        const fvalReader = format('fval1')._model_reader(stream);
-        const jsonReader = format('json')._model_reader(stream);
-        const strReader  = format('string')._model_reader(stream);
+        const fvalReader = readerOf('fval1', stream);
+        const jsonReader = readerOf('json', stream);
+        const strReader  = readerOf('string', stream);
         const next       = (/** @type {FabricFormatReader} */ r) =>
           usePublic ? r.readPublic() : r._model_read();
 
@@ -987,7 +996,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
   describe('reads through a `Forwarder` and misbehaving targets', () => {
     test('all readable formats work through a `Forwarder` to a `RewindableInputStream`', () => {
       const { stream: rVal } = rewindableStream('10 20', 2);
-      const valReader        = format('fval1')._model_reader(forwardTo(rVal));
+      const valReader        = readerOf('fval1', forwardTo(rVal));
 
       expect(valReader._model_read()).toStrictEqual(FabricInt.from(10));
       expect(valReader._model_read()).toStrictEqual(FabricInt.from(20));
@@ -1010,8 +1019,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
       const splitKw          = new Map([
         ['split', new FabricSymbol('newlineTerminated')]
       ]);
-      const strReader        = format('string')
-        ._model_reader(forwardTo(rStr), splitKw);
+      const strReader        = readerOf('string', forwardTo(rStr), splitKw);
 
       expect(strReader._model_read()).toStrictEqual(new FabricString('hi\n'));
       expect(strReader._model_read())
@@ -1021,7 +1029,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
     test('`Forwarder` to plain `InputStream` fails `.reader().read()` before reading, succeeds on `.readToEnd()`', () => {
       const { stream: p1, reads } = plainStream('123');
-      const r1                    = format('fval1')._model_reader(forwardTo(p1));
+      const r1                    = readerOf('fval1', forwardTo(p1));
 
       expect(() => r1._model_read()).toThrow(
         'Cannot call `."get location"()` on a value of class `InputStream`.');
@@ -1046,9 +1054,9 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         'get location': () => FabricInt.from(1)
       });
 
-      expect(() => format('fval1')._model_reader(badLoc1)._model_read())
+      expect(() => readerOf('fval1', badLoc1)._model_read())
         .toThrow(FlanRuntimeError);
-      expect(() => format('fval1')._model_reader(badLoc1)._model_read())
+      expect(() => readerOf('fval1', badLoc1)._model_read())
         .toThrow(
           'The result of `."get location"()` must be a `Record` with `byte`, `line`, and `column`; got a value of class `Int`.');
 
@@ -1057,7 +1065,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         'get location': () => locationRecord(-1, 1, 1)
       });
 
-      expect(() => format('fval1')._model_reader(badLoc2)._model_read())
+      expect(() => readerOf('fval1', badLoc2)._model_read())
         .toThrow('a `Record` with out-of-range fields');
 
       // 3. `mark()` returns non-mark (`Int`)
@@ -1066,7 +1074,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         'mark':         () => FabricInt.from(99)
       });
 
-      expect(() => format('fval1')._model_reader(badMark)._model_read())
+      expect(() => readerOf('fval1', badMark)._model_read())
         .toThrow(
           'The result of `.mark()` must be a `StreamMark`; got a value of class `Int`.');
 
@@ -1077,7 +1085,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         'readSome':     () => new FabricString('oops')
       });
 
-      expect(() => format('fval1')._model_reader(badReadSomeType)._model_read())
+      expect(() => readerOf('fval1', badReadSomeType)._model_read())
         .toThrow(
           'The result of `.readSome()` must be a `Blob` or `void`; got a value of class `String`.');
 
@@ -1096,7 +1104,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         'readBytes': () => new FabricBlob(Utf8.encode('1')) // asked 3, got 1
       });
 
-      expect(() => format('fval1')._model_reader(badReadBytes)._model_read())
+      expect(() => readerOf('fval1', badReadBytes)._model_read())
         .toThrow(
           'The result of `.readBytes()` must be a `Blob` of 3 bytes; got a `Blob` of 1 bytes.');
     });
@@ -1115,11 +1123,11 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         }
       });
 
-      expect(() => format('fval1')._model_reader(oversized)._model_read())
+      expect(() => readerOf('fval1', oversized)._model_read())
         .toThrow(
           /The result of `\.readSome\(\)` must be a `Blob` of at most \d+ bytes; got a `Blob` of \d+ bytes\./);
-      expect(() => format('string')._model_reader(
-        oversized, new Map([['split', new FabricSymbol('newlineTerminated')]]))
+      expect(() => readerOf('string', oversized,
+        new Map([['split', new FabricSymbol('newlineTerminated')]]))
         ._model_read()).toThrow(FlanRuntimeError);
     });
 
@@ -1138,14 +1146,13 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         }
       });
 
-      expect(() => format('fval1')._model_reader(emptyForever)._model_read())
+      expect(() => readerOf('fval1', emptyForever)._model_read())
         .toThrow(
           'The result of `.readSome()` must be a non-empty `Blob` or `void`; got an empty `Blob`.');
       expect(calls).toBe(1);
 
       calls = 0;
-      expect(() => format('string')._model_reader(
-        emptyForever,
+      expect(() => readerOf('string', emptyForever,
         new Map([['split', new FabricSymbol('newlineTerminated')]]))
         ._model_read()).toThrow('an empty `Blob`');
       expect(calls).toBe(1);
