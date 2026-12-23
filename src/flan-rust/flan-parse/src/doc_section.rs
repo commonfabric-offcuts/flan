@@ -21,14 +21,17 @@ pub(crate) enum VoidReason {
 struct DocEntry {
     rest: String,
     line: usize,
+    more: Vec<String>,
 }
 
 /// Validated `* args:` and `* returns:` section extracted from a doc comment.
 #[derive(Clone, Debug)]
 pub(crate) struct DocSection {
+    prose: Option<String>,
     args: Option<Vec<DocEntry>>,
     args_line: usize,
     returns_line: Option<usize>,
+    returns: Option<String>,
     line_starts: Vec<usize>,
     fallback_pos: usize,
 }
@@ -65,13 +68,17 @@ impl DocSection {
         let mut args: Option<Vec<DocEntry>> = None;
         let mut args_line = 0usize;
         let mut returns_line: Option<usize> = None;
-        let mut in_part = false;
+        let mut returns_lines: Vec<String> = Vec::new();
+        // `None` = not in a part; `Some(true)` = in `* returns:`; `Some(false)` = in last arg entry.
+        let mut active_part: Option<bool> = None;
         let mut indentation = 0usize;
+        let mut blanks = 0usize;
 
         for (index, &line_text) in lines.iter().enumerate() {
             let line = first + index;
 
             if is_blank(line_text) {
+                blanks += 1;
                 continue;
             }
 
@@ -83,7 +90,8 @@ impl DocSection {
             };
 
             if let Some((word, after)) = part {
-                in_part = false;
+                active_part = None;
+                blanks = 0;
                 if word == "args" {
                     if args.is_some() || returns_line.is_some() {
                         return Err(ParseError::Syntax(Box::new(SyntaxError::new(
@@ -118,7 +126,8 @@ impl DocSection {
                         ))));
                     }
                     returns_line = Some(line);
-                    in_part = true;
+                    returns_lines.push(trimmed(after).to_string());
+                    active_part = Some(true);
                     indentation = 2;
                 }
             } else if let Some(ref mut arg_list) = args
@@ -126,14 +135,36 @@ impl DocSection {
                 && spaces == 2
                 && line_text[2..].starts_with("* ")
             {
-                in_part = true;
+                active_part = Some(false);
+                blanks = 0;
                 indentation = 4;
                 arg_list.push(DocEntry {
                     rest: line_text[4..].to_string(),
                     line,
+                    more: Vec::new(),
                 });
-            } else if in_part && spaces >= indentation {
-                // Continuation line of an entry or `* returns:`.
+            } else if let Some(is_returns) = active_part
+                && spaces >= indentation
+            {
+                let target: &mut Vec<String> = if is_returns {
+                    &mut returns_lines
+                } else {
+                    &mut args
+                        .as_mut()
+                        .expect("args exists")
+                        .last_mut()
+                        .expect("entry exists")
+                        .more
+                };
+                for _ in 0..blanks {
+                    target.push(String::new());
+                }
+                blanks = 0;
+                target.push(
+                    line_text[indentation..]
+                        .trim_end_matches([' ', '\t'])
+                        .to_string(),
+                );
             } else if line_text.as_bytes().get(spaces) == Some(&b'\t') {
                 return Err(ParseError::Syntax(Box::new(SyntaxError::new(
                     "Cannot indent a line of a doc comment's `* args:` or `* returns:` section with a tab; indent it with spaces.",
@@ -150,7 +181,7 @@ impl DocSection {
                     locate(line, 0),
                 ))));
             } else {
-                let more = if in_part {
+                let more = if active_part.is_some() {
                     ", or a line of an entry's text, indented by four"
                 } else {
                     ""
@@ -164,13 +195,31 @@ impl DocSection {
             }
         }
 
+        let prose_raw = strip_trailing_blank_lines(&doc.text[..start]);
+        let prose = if prose_raw.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\n')) {
+            None
+        } else {
+            Some(prose_raw)
+        };
+        let returns = returns_line.map(|_| format!("{}\n", returns_lines.join("\n")));
+
         Ok(Some(Self {
+            prose,
             args,
             args_line,
             returns_line,
+            returns,
             line_starts: doc.line_starts.clone(),
             fallback_pos: doc_pos,
         }))
+    }
+
+    pub(crate) fn prose(&self) -> Option<&str> {
+        self.prose.as_deref()
+    }
+
+    pub(crate) fn returns(&self) -> Option<&str> {
+        self.returns.as_deref()
     }
 
     fn locate(
@@ -187,14 +236,16 @@ impl DocSection {
         loc_at(offset)
     }
 
-    /// Checks `* args:` entries against `params`.
+    /// Checks `* args:` entries against `params` and returns the per-parameter
+    /// doc strings (`None` for placeholders, or `None` overall if there is no
+    /// `* args:` section).
     pub(crate) fn check_args(
         &self,
         params: &[ParamDecl],
         loc_at: &impl Fn(usize) -> SyntaxLocation,
-    ) -> Result<(), ParseError> {
+    ) -> Result<Option<Vec<Option<String>>>, ParseError> {
         let Some(ref entries) = self.args else {
-            return Ok(());
+            return Ok(None);
         };
 
         let named: Vec<&ParamDecl> = params.iter().filter(|p| p.name.is_some()).collect();
@@ -209,6 +260,7 @@ impl DocSection {
             .iter()
             .map(|p| reference_text_of(p.name.as_ref().expect("named param")))
             .collect();
+        let mut texts: Vec<String> = Vec::with_capacity(entries.len());
 
         for (at, entry) in entries.iter().enumerate() {
             let Some(name) = names.get(at) else {
@@ -242,6 +294,14 @@ impl DocSection {
                     self.locate(entry.line, 4 + entry.rest.len(), loc_at),
                 ))));
             }
+
+            let mut full = String::from(first_line);
+            for line in &entry.more {
+                full.push('\n');
+                full.push_str(line);
+            }
+            full.push('\n');
+            texts.push(full);
         }
 
         if entries.len() < names.len() {
@@ -254,7 +314,20 @@ impl DocSection {
             ))));
         }
 
-        Ok(())
+        let mut next = 0usize;
+        let mapped = params
+            .iter()
+            .map(|p| {
+                if p.name.is_none() {
+                    None
+                } else {
+                    let s = std::mem::take(&mut texts[next]);
+                    next += 1;
+                    Some(s)
+                }
+            })
+            .collect();
+        Ok(Some(mapped))
     }
 
     /// Checks `* returns:` against whether the function always produces `void`.
@@ -338,6 +411,25 @@ impl DocSection {
             self.locate(line, 4, loc_at),
         )))
     }
+}
+
+fn strip_trailing_blank_lines(prefix: &str) -> String {
+    // Mirrors JS `text.slice(0, start).replace(/\n(?:[\t ]*\n)*$/, '\n')`.
+    if !prefix.ends_with('\n') {
+        return prefix.to_string();
+    }
+    let mut end = prefix.len();
+    loop {
+        // Check if the line immediately preceding `end` (which ends at `\n`) is blank.
+        let before_nl = end - 1;
+        let line_start = prefix[..before_nl].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        if line_start > 0 && is_blank(&prefix[line_start..before_nl]) {
+            end = line_start;
+        } else {
+            break;
+        }
+    }
+    prefix[..end].to_string()
 }
 
 fn is_blank(s: &str) -> bool {

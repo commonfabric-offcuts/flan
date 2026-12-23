@@ -7,7 +7,10 @@ use std::collections::HashSet;
 use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
 use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
-use flan_util::{EscapeErrorKind, Wtf8String, cook_str_escapes, visible_of, visible_of_wtf8};
+use flan_util::{
+    EscapeErrorKind, Wtf8Buf, Wtf8String, cook_string_escapes, decode_wtf8_next, visible_of,
+    visible_of_wtf8,
+};
 
 /// Metadata produced by scanning a template literal's opening delimiter
 /// (`TemplateTokenizer.readOpener`).
@@ -70,11 +73,24 @@ pub struct TemplateClose {
 #[derive(Clone, Debug)]
 pub struct TemplatePiece {
     /// Raw text before the hole or close (`$`-escapes resolved, `\`-escapes raw).
-    pub text: String,
+    pub text: Wtf8String,
     /// If ended by a hole, its directive name and marker start offset.
     pub hole: Option<TemplateHoleStart>,
     /// If ended by the template close, its closing metadata.
     pub close: Option<TemplateClose>,
+}
+
+fn push_raw_wtf8(buf: &mut Wtf8Buf, bytes: &[u8]) {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        buf.push_str(s);
+        return;
+    }
+    let mut pos = 0usize;
+    while let Some((cp, next)) = decode_wtf8_next(bytes, pos) {
+        buf.push_code_point(cp)
+            .expect("valid WTF-8 code point in source");
+        pos = next;
+    }
 }
 
 /// Decoded doc comment (`--- ... ---`) and gap metadata for attachment checks.
@@ -213,8 +229,38 @@ pub struct StatementLexer<'a> {
 impl<'a> StatementLexer<'a> {
     /// Creates a new statement lexer over `src` with optional `path`.
     pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
+        Self::with_origin(src, path, flan_fval1::StreamOrigin::default())
+    }
+
+    /// Creates a new statement lexer over `src` with optional `path` and a
+    /// starting [`flan_fval1::StreamOrigin`].
+    pub fn with_origin(
+        src: &'a str,
+        path: Option<&'a str>,
+        origin: flan_fval1::StreamOrigin,
+    ) -> Self {
+        Self::from_inner(Lexer::new_with_origin(src, path, origin))
+    }
+
+    /// Creates a new statement lexer over WTF-8 `raw` bytes paired with an
+    /// equal-length UTF-8 `lossy_src`.
+    pub fn with_wtf8_and_origin(
+        raw: &'a Wtf8String,
+        lossy_src: &'a str,
+        path: Option<&'a str>,
+        origin: flan_fval1::StreamOrigin,
+    ) -> Self {
+        Self::from_inner(Lexer::new_wtf8_with_lossy(
+            raw.as_bytes(),
+            lossy_src,
+            path,
+            origin,
+        ))
+    }
+
+    fn from_inner(inner: Lexer<'a>) -> Self {
         Self {
-            inner: Lexer::new(src, path),
+            inner,
             line_mode: false,
             line_mode_opener: None,
             last_ends_operand: false,
@@ -398,8 +444,6 @@ impl<'a> StatementLexer<'a> {
     pub fn peek_token(&mut self) -> FlanToken {
         let saved_mark = self.inner.mark();
         let saved_last_token_end = self.last_token_end;
-        let saved_last_ends_operand = self.last_ends_operand;
-        let saved_last_end = self.last_end;
         let result = self.next_token();
         self.inner.reset(saved_mark);
         let tok = result.unwrap_or_else(|error| {
@@ -417,8 +461,6 @@ impl<'a> StatementLexer<'a> {
             }
         });
         self.last_token_end = saved_last_token_end;
-        self.last_ends_operand = saved_last_ends_operand;
-        self.last_end = saved_last_end;
         tok
     }
 
@@ -729,16 +771,17 @@ impl<'a> StatementLexer<'a> {
     /// a multi-line template's pieces (`TemplateTokenizer.finishMultiLine`).
     pub fn finish_multi_line_template(
         &self,
-        pieces: &mut [String],
+        pieces: &mut [Wtf8String],
         state: &TemplateState,
         close: &TemplateClose,
     ) -> Result<(), SyntaxError> {
         let line_starts = &state.line_starts;
-        let indent = &close.indentation;
+        let indent = close.indentation.as_bytes();
         let mut line_index = 0usize;
 
         for (p, piece) in pieces.iter_mut().enumerate() {
-            let mut segments: Vec<&str> = piece.split('\n').collect();
+            let bytes = piece.as_bytes();
+            let mut segments: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
             let mut changed = false;
             let seg_len = segments.len();
 
@@ -747,13 +790,13 @@ impl<'a> StatementLexer<'a> {
                     continue;
                 }
 
-                if seg.starts_with(indent.as_str()) {
+                if seg.starts_with(indent) {
                     if !indent.is_empty() {
                         *seg = &seg[indent.len()..];
                         changed = true;
                     }
-                } else if s != seg_len - 1 && seg.bytes().all(|b| b == b' ' || b == b'\t') {
-                    *seg = "";
+                } else if s != seg_len - 1 && seg.iter().all(|&b| b == b' ' || b == b'\t') {
+                    *seg = b"";
                     changed = true;
                 } else {
                     return Err(SyntaxError::new(
@@ -765,7 +808,14 @@ impl<'a> StatementLexer<'a> {
             }
 
             if changed {
-                *piece = segments.join("\n");
+                let mut buf = Wtf8Buf::with_capacity(bytes.len());
+                for (idx, seg) in segments.iter().enumerate() {
+                    if idx > 0 {
+                        buf.push_char('\n');
+                    }
+                    push_raw_wtf8(&mut buf, seg);
+                }
+                *piece = buf.into_string();
             }
         }
 
@@ -780,15 +830,17 @@ impl<'a> StatementLexer<'a> {
                 .last_mut()
                 .expect("multi-line template has at least one piece");
             // Check for an odd run of backslashes immediately before the final `\n`.
-            if let Some(before_nl) = last.strip_suffix('\n') {
-                let bs_count = before_nl.bytes().rev().take_while(|&b| b == b'\\').count();
+            if let Some(before_nl) = last.as_bytes().strip_suffix(b"\n") {
+                let bs_count = before_nl.iter().rev().take_while(|&&b| b == b'\\').count();
                 if bs_count % 2 == 1 {
                     return Err(SyntaxError::new(
                         "Cannot use `-` to end a multi-line template whose last line ends with `\\`.",
                         self.location_at(close.at),
                     ));
                 }
-                last.pop();
+                let mut buf = Wtf8Buf::with_capacity(before_nl.len());
+                push_raw_wtf8(&mut buf, before_nl);
+                *last = buf.into_string();
             }
         }
 
@@ -799,7 +851,7 @@ impl<'a> StatementLexer<'a> {
         &mut self,
         state: &TemplateState,
     ) -> Result<TemplatePiece, SyntaxError> {
-        let mut text = String::new();
+        let mut text = Wtf8Buf::new();
         loop {
             let run_start = self.inner.pos();
             while let Some(b) = self.inner.peek_byte() {
@@ -820,13 +872,16 @@ impl<'a> StatementLexer<'a> {
                     );
                 }
             }
-            text.push_str(&self.src()[run_start..self.inner.pos()]);
+            push_raw_wtf8(
+                &mut text,
+                self.inner.slice_raw_bytes(run_start, self.inner.pos()),
+            );
 
             match self.inner.peek_byte() {
                 Some(b'`') => {
                     assert!(self.inner.try_advance(1), "expected closing backtick");
                     return Ok(TemplatePiece {
-                        text,
+                        text: text.into_string(),
                         hole: None,
                         close: Some(TemplateClose {
                             dash: false,
@@ -840,7 +895,7 @@ impl<'a> StatementLexer<'a> {
                     text.push_str(&literal);
                     if let Some(h) = hole {
                         return Ok(TemplatePiece {
-                            text,
+                            text: text.into_string(),
                             hole: Some(h),
                             close: None,
                         });
@@ -848,7 +903,7 @@ impl<'a> StatementLexer<'a> {
                 }
                 Some(b'\\') => {
                     let esc = self.scan_template_escape(false)?;
-                    text.push_str(&esc);
+                    text.push_wtf8(&esc);
                 }
                 None | Some(b'\n' | b'\r') => {
                     return Err(SyntaxError::new(
@@ -871,7 +926,7 @@ impl<'a> StatementLexer<'a> {
         state: &mut TemplateState,
     ) -> Result<TemplatePiece, SyntaxError> {
         let count = state.opener.count;
-        let mut text = String::new();
+        let mut text = Wtf8Buf::new();
         loop {
             if state.at_line_start {
                 let line_start = self.inner.pos();
@@ -894,7 +949,7 @@ impl<'a> StatementLexer<'a> {
                     let ticks_len = self.inner.pos() - ticks_start;
                     if ticks_len == count {
                         return Ok(TemplatePiece {
-                            text,
+                            text: text.into_string(),
                             hole: None,
                             close: Some(TemplateClose {
                                 dash: has_dash,
@@ -917,7 +972,7 @@ impl<'a> StatementLexer<'a> {
                     }
                     text.push_str(&leading);
                     if has_dash {
-                        text.push('-');
+                        text.push_char('-');
                     }
                     text.push_str(&self.src()[ticks_start..self.inner.pos()]);
                 } else {
@@ -947,7 +1002,10 @@ impl<'a> StatementLexer<'a> {
                     );
                 }
             }
-            text.push_str(&self.src()[run_start..self.inner.pos()]);
+            push_raw_wtf8(
+                &mut text,
+                self.inner.slice_raw_bytes(run_start, self.inner.pos()),
+            );
 
             match self.inner.peek_byte() {
                 Some(b'$') => {
@@ -955,7 +1013,7 @@ impl<'a> StatementLexer<'a> {
                     text.push_str(&literal);
                     if let Some(h) = hole {
                         return Ok(TemplatePiece {
-                            text,
+                            text: text.into_string(),
                             hole: Some(h),
                             close: None,
                         });
@@ -963,11 +1021,11 @@ impl<'a> StatementLexer<'a> {
                 }
                 Some(b'\\') => {
                     let esc = self.scan_template_escape(true)?;
-                    text.push_str(&esc);
+                    text.push_wtf8(&esc);
                 }
                 Some(b'\n' | b'\r') => {
                     assert!(self.consume_line_break(), "expected line break");
-                    text.push('\n');
+                    text.push_char('\n');
                     state.at_line_start = true;
                 }
                 None => {
@@ -1059,7 +1117,7 @@ impl<'a> StatementLexer<'a> {
         None
     }
 
-    fn scan_template_escape(&mut self, multi_line: bool) -> Result<String, SyntaxError> {
+    fn scan_template_escape(&mut self, multi_line: bool) -> Result<Wtf8String, SyntaxError> {
         let pos = self.inner.pos();
         let next = self.inner.peek_byte_at(1);
         if matches!(next, None | Some(b'\n' | b'\r')) {
@@ -1070,10 +1128,10 @@ impl<'a> StatementLexer<'a> {
                     self.location_at(self.inner.pos()),
                 ));
             }
-            return Ok("\\".to_string());
+            return Ok(Wtf8String::from("\\"));
         }
 
-        // Consume `\` and the full Unicode scalar following it.
+        // Consume `\` and the full Unicode code point (possibly lone surrogate) following it.
         assert!(self.inner.try_advance(1), "expected backslash");
         let after_bs = self.inner.pos();
         let next_ch = self.src()[after_bs..]
@@ -1085,13 +1143,16 @@ impl<'a> StatementLexer<'a> {
             "expected char after backslash"
         );
 
-        let mut text = String::with_capacity(1 + next_ch.len_utf8());
-        text.push('\\');
-        text.push(next_ch);
+        let mut text = Wtf8Buf::with_capacity(1 + next_ch.len_utf8());
+        text.push_char('\\');
+        push_raw_wtf8(
+            &mut text,
+            self.inner.slice_raw_bytes(after_bs, self.inner.pos()),
+        );
 
         if next_ch == 'u' && self.inner.peek_byte() == Some(b'{') {
             assert!(self.inner.try_advance(1), "expected `{{`");
-            text.push('{');
+            text.push_char('{');
             let body_start = self.inner.pos();
             while let Some(b) = self.inner.peek_byte() {
                 if b.is_ascii_hexdigit() || b == b',' || b == b' ' {
@@ -1103,11 +1164,12 @@ impl<'a> StatementLexer<'a> {
             text.push_str(&self.src()[body_start..self.inner.pos()]);
             if self.inner.peek_byte() == Some(b'}') {
                 assert!(self.inner.try_advance(1), "expected `}}`");
-                text.push('}');
+                text.push_char('}');
             }
         }
 
-        if let Err(err) = cook_str_escapes(&text) {
+        let text = text.into_string();
+        if let Err(err) = cook_string_escapes(&text) {
             let loc = self.location_at(pos);
             let syn = match err.kind {
                 EscapeErrorKind::Brace => SyntaxError::expected("`{` after `\\u`", loc),

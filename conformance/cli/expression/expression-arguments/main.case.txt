@@ -60,6 +60,14 @@ $ fvi 'it.class.name; it.length' < two.fval
 --
 
 #
+# A declaration in the program may shadow `it`.
+#
+
+$ fvi 'let it = 2; it' < value.fval
+2
+--
+
+#
 # A single trailing `;` is allowed.
 #
 $ fvi 'it.class.name;' < two.fval

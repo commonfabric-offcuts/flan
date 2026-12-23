@@ -3703,7 +3703,7 @@ impl<'a> Compiler<'a> {
             Expr::Pickle { tag, payload, span } => {
                 let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
                 let compiled_tag = match tag {
-                    PickleTag::Static(t) => CompiledPickleTag::Static(t.clone()),
+                    PickleTag::Static { tag: t, .. } => CompiledPickleTag::Static(t.clone()),
                     PickleTag::Computed(te) => {
                         let tid = self.reserve_expr();
                         child_exprs.push((te, tid));
@@ -3777,7 +3777,7 @@ impl<'a> Compiler<'a> {
                     is_standalone: true,
                 });
             }
-            Expr::SuperConstruct { args, span } => {
+            Expr::SuperConstruct { args, span, .. } => {
                 let (compiled_args, kw_steps) = self.compile_call_args(args, span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::SuperConstruct {
                     args: compiled_args,

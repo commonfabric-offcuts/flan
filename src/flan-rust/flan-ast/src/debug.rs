@@ -511,7 +511,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Wtf8Slice(&tmpl.pieces));
             }
             AstDebugTask::PickleTag(tag) => match tag {
-                PickleTag::Static(s) => {
+                PickleTag::Static { tag: s, .. } => {
                     f.write_str("Static(")?;
                     stack.push(AstDebugTask::Str(")"));
                     stack.push(AstDebugTask::Wtf8(s));
@@ -833,7 +833,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(")"));
                     stack.push(AstDebugTask::ClassDef(def));
                 }
-                Expr::SuperConstruct { args, span } => {
+                Expr::SuperConstruct { args, span, .. } => {
                     f.write_str("SuperConstruct { args: [")?;
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));

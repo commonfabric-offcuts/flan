@@ -13,7 +13,7 @@ mod terminal;
 mod usage;
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read};
@@ -22,9 +22,16 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use flan::ast::core_ast::core_program_to_value;
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{EmptyByteSource, InterruptSource, StreamWriteError};
-use flan::fval1::{OutputSink, SpanKind};
+use flan::fval1::{
+    FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
+};
+use flan::parse::{
+    ParseOptions, check_syntax_only, command_line_prelude_imports, lower_program,
+    parse_program_with_options, prelude_scope_bindings,
+};
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
@@ -55,6 +62,12 @@ enum CliAction {
     File {
         path: String,
         args: Vec<String>,
+        tty: TtyOptions,
+    },
+    DebugAst {
+        input: String,
+        evaluate: bool,
+        docs: bool,
         tty: TtyOptions,
     },
     UsageError(String),
@@ -100,6 +113,7 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
 fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
     let mut evaluate = false;
     let mut debug_ast = false;
+    let mut docs = false;
     let mut tty: Option<TtyOptions> = None;
     let mut at = 0usize;
 
@@ -136,6 +150,7 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
                     );
                 }
                 debug_ast = true;
+                docs = value == Some("docs");
             }
             "--tty" => {
                 let Some(v) = value.filter(|s| !s.is_empty()) else {
@@ -177,7 +192,12 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
     }
 
     if debug_ast {
-        return CliAction::UsageError("`--debug-ast` is not supported yet.".to_string());
+        return CliAction::DebugAst {
+            input: raw_args[at].clone(),
+            evaluate,
+            docs,
+            tty,
+        };
     }
 
     let first = raw_args[at].clone();
@@ -410,19 +430,179 @@ fn render_runtime_value(
     palette: Option<Palette>,
     width: RenderWidth,
 ) -> Result<String, RuntimeError> {
-    if palette.is_none() && width.is_unlimited() {
+    let rendered = if palette.is_none() && width.is_unlimited() {
         return session.stringify_debug_with_state(val, Layout::Indented);
+    } else {
+        let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width)
+            .expect("StreamStyles strips border when width is unlimited");
+        let mut rendered = String::new();
+        {
+            let mut sink = renderer.start_rendering(|chunk| rendered.push_str(chunk));
+            session.write_debug_with_state(val, Layout::Indented, &mut sink)?;
+            sink.finish();
+        }
+        rendered
+    };
+    Ok(rendered)
+}
+
+fn render_ast_value(
+    val: &flan::Value,
+    palette: Option<Palette>,
+    width: RenderWidth,
+) -> Result<String, RuntimeError> {
+    if palette.is_none() && width.is_unlimited() {
+        return stringify_fval1(val, Layout::Indented, false);
     }
 
     let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width)
-        .expect("StreamStyles strips border when width is unlimited");
+        .expect("check_border already rejected border without width");
     let mut rendered = String::new();
     {
         let mut sink = renderer.start_rendering(|chunk| rendered.push_str(chunk));
-        session.write_debug_with_state(val, Layout::Indented, &mut sink)?;
+        write_value(
+            val,
+            Layout::Indented,
+            FormatMode::Fval1 { prefixed: false },
+            &mut sink,
+        )?;
         sink.finish();
     }
     Ok(rendered)
+}
+
+fn run_debug_ast(
+    input: &str,
+    evaluate: bool,
+    docs: bool,
+    tty: &TtyOptions,
+    stdout_facts: StreamFacts,
+    env_map: &BTreeMap<String, String>,
+    streams: &StandardStreams,
+) -> u8 {
+    let (text, source_path) = if evaluate {
+        (input.to_string(), "program".to_string())
+    } else {
+        match read_program_file(input) {
+            Ok(pair) => pair,
+            Err(msg) => {
+                return match streams.write_stderr_line(&msg) {
+                    Ok(()) => 1,
+                    Err(code) => code,
+                };
+            }
+        }
+    };
+
+    if text
+        .trim_start_matches([' ', '\t', '\n', '\r'])
+        .starts_with("fval1:")
+    {
+        let msg = "Serialized `fval1:` AST programs are not supported yet.";
+        return match streams.write_stderr_line(msg) {
+            Ok(()) => 1,
+            Err(code) => code,
+        };
+    }
+
+    let extra_prelude = if evaluate {
+        command_line_prelude_imports()
+    } else {
+        Vec::new()
+    };
+    let prelude_scope = prelude_scope_bindings(&extra_prelude);
+    let empty_top = HashMap::new();
+    let mode = if evaluate {
+        ParseMode::Eval
+    } else {
+        ParseMode::Program
+    };
+    let opts = ParseOptions {
+        keep_docs: docs,
+        origin: Default::default(),
+        bound_inside: None,
+    };
+
+    let program = match parse_program_with_options(
+        &text,
+        Some(&source_path),
+        mode,
+        &prelude_scope,
+        &empty_top,
+        opts,
+    ) {
+        Ok(p) => p,
+        Err(e) => {
+            let msg = e.format_with_source(Some(&text), Some(&source_path));
+            return match streams.write_stderr_line(&msg) {
+                Ok(()) => 1,
+                Err(code) => code,
+            };
+        }
+    };
+
+    if let Err(e) = check_syntax_only(&program, &text, Some(&source_path), mode) {
+        let msg = e.format_with_source(Some(&text), Some(&source_path));
+        return match streams.write_stderr_line(&msg) {
+            Ok(()) => 1,
+            Err(code) => code,
+        };
+    }
+
+    let core_prog = lower_program(&program, &extra_prelude, None);
+    let ast_value = match core_program_to_value(&core_prog) {
+        Ok(v) => v,
+        Err(e) => {
+            let msg = format_runtime_error(&e, Some(&text), Some(&source_path));
+            return match streams.write_stderr_line(&msg) {
+                Ok(()) => 1,
+                Err(code) => code,
+            };
+        }
+    };
+
+    if let Err(why) = tty.check_border(stdout_facts.is_terminal, stdout_facts.columns, env_map) {
+        let full = format!("flan: --tty: {why}\nTry `flan --help`.");
+        return match streams.write_stderr_line(&full) {
+            Ok(()) => 2,
+            Err(code) => code,
+        };
+    }
+
+    let width = tty.width_for(stdout_facts.is_terminal, stdout_facts.columns);
+    let palette = tty.palette_for(
+        stdout_facts.is_terminal,
+        env_map,
+        terminal::query_background,
+    );
+
+    let status = match render_ast_value(&ast_value, palette, width) {
+        Ok(rendered) => {
+            let mut line = rendered.into_bytes();
+            line.push(b'\n');
+            match streams.write_stdout_text(&line) {
+                Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
+                Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
+                Err(StreamWriteError::Failed { why, .. }) => {
+                    let msg = format!("Cannot write to `stdout`: {why}.");
+                    match streams.write_stderr_line(&msg) {
+                        Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                        Err(code) => RunStatus::Exit(code),
+                    }
+                }
+            }
+        }
+        Err(e) => {
+            let msg = format_runtime_error(&e, Some(&text), Some(&source_path));
+            match streams.write_stderr_line(&msg) {
+                Ok(()) => RunStatus::Exit(1),
+                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                Err(code) => RunStatus::Exit(code),
+            }
+        }
+    };
+    streams.finish_run(status)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1307,6 +1487,23 @@ fn main() -> ExitCode {
                 Err(code) => code,
             }
         }
+        CliAction::DebugAst {
+            input,
+            evaluate,
+            docs,
+            tty,
+        } => {
+            let streams = StandardStreams::process(true, None);
+            run_debug_ast(
+                &input,
+                evaluate,
+                docs,
+                &tty,
+                stdout_facts,
+                &env_map,
+                &streams,
+            )
+        }
         CliAction::Eval { program, args, tty } => {
             let streams = StandardStreams::process(true, None).with_batch_partial(
                 stdout_facts.is_terminal,
@@ -1589,7 +1786,29 @@ mod tests {
         ));
         assert!(matches!(
             parse_cli(&s(&["--tty=none", "--debug-ast", "--eval", "1"]), false),
-            CliAction::UsageError(m) if m == "`--debug-ast` is not supported yet."
+            CliAction::DebugAst {
+                ref input,
+                evaluate: true,
+                docs: false,
+                ..
+            } if input == "1"
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--debug-ast=docs", "prog.flan"]), false),
+            CliAction::DebugAst {
+                ref input,
+                evaluate: false,
+                docs: true,
+                ..
+            } if input == "prog.flan"
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--debug-ast=docs", "--debug-ast", "prog.flan"]), false),
+            CliAction::DebugAst {
+                evaluate: false,
+                docs: false,
+                ..
+            }
         ));
         assert!(matches!(
             parse_cli(&s(&["--eval"]), false),
