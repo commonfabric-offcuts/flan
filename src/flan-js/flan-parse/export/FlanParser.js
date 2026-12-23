@@ -156,10 +156,10 @@ export class FlanParser {
 
     if (FlanParser.#usesExit(body, [...whole, ...imports])) {
       // The top-level form's prelude: `exit`, the vat's own exit breaker,
-      // for a program which uses the name without binding it.
+      // for a program which uses the name where it does not bind it.
       body = parser.topLevelProgramOf(
-        /** @type {*} */ ([FlanParser.#EXIT_DECLARATION, ...statements]),
-        bodySpan, itemName);
+        /** @type {*} */ (statements), bodySpan, itemName,
+        FlanParser.#EXIT_DECLARATION);
     }
 
     return FlanParser.#rooted(parser,

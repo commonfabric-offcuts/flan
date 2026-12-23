@@ -51,8 +51,10 @@ shape is known as written has it, and a call written
   (and imports no `exit`), the `Block` begins with the top-level form's
   [`exit`](../programs.md#top-level-programs): a `VarDef` of `exit`, with no
   span, whose `expr` is the `Call` of `get exit` on the `VarRef` of
-  `intrinsics`. An expression parsed by itself, not as a statement, is that
-  expression's node.
+  `intrinsics`. If the `Block` has a definition of `exit` of its own, among its
+  `vars` or `funcs`, it is instead the one statement of another `Block`, with the
+  same span, whose `vars` are just the prelude's `VarDef`. An expression parsed
+  by itself, not as a statement, is that expression's node.
 * A program's [imports](../imports.md#imports) are its `Program`'s
   `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
   <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`

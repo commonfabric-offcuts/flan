@@ -189,6 +189,24 @@ describe('FlanParser', () => {
         expect(varsOf('import { x: exit } from cap:; exit')).toStrictEqual([]);
       });
 
+    test.each`
+      text                                              | inside
+      ${'const f = exit; const exit = 3; [f, exit]'}    | ${['f', 'exit']}
+      ${'const f = exit; fn exit() => 1; [f, exit()]'}  | ${['f', 'exit']}
+      ${'const f = exit; class exit { }; [f, exit]'}    | ${['f', 'exit']}
+    `('binds `exit` around a block which declares it after a use: $text', ({ text, inside }) => {
+      const { body } = FlanParser.parseTopLevelProgram(text);
+      const outer    = /** @type {*} */ (body).expr;
+      const [inner]  = outer.statements;
+
+      expect(outer.vars.map((/** @type {*} */ v) => v.name))
+        .toStrictEqual(['exit']);
+      expect(outer.statements).toHaveLength(1);
+      expect([...inner.vars, ...inner.funcs].map((d) => d.name))
+        .toStrictEqual(inside);
+      expect(inner.span).toStrictEqual(outer.span);
+    });
+
     test('locates an error in the given path', () => {
       expect(() => FlanParser.parseTopLevelProgram('1;;', 'some/file'))
         .toThrow(/^some\/file:1:3: /);
