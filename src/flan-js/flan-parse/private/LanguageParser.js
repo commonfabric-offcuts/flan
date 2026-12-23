@@ -5036,16 +5036,17 @@ export class LanguageParser extends LanguageValueParser {
 
     entry.used = true;
 
-    const value = this.#breakValueAfter(word, inList, closer, commaEnds,
+    const targetSpan = this.#spanOf(keyword.position);
+    const value      = this.#breakValueAfter(word, inList, closer, commaEnds,
       (entry.resultKind === 'voidGuard') ? keyword : null);
 
     if ((value === null) && (entry.resultKind === 'varRef')) {
       throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
     }
 
-    const node  = this.#breakerInvocation(
-      VarRef.of(Block.breakerNameOf(word), this.#spanOf(keyword.position)),
-      value, this.#spanOf(keyword.position));
+    const node = this.#breakerInvocation(
+      VarRef.of(Block.breakerNameOf(word), targetSpan), value,
+      this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
 
