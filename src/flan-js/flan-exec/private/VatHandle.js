@@ -164,6 +164,17 @@ export class VatHandle {
   }
 
   /**
+   * Marks the vat as ended by an interrupt, if it has not ended, leaving what
+   * it holds for {@link #end} to release. So several vats may be marked before
+   * any ends the vats which it made.
+   */
+  markInterrupted() {
+    if (this.#ending === null) {
+      this.#ending = { name: 'EndedByInterrupt', facts: {} };
+    }
+  }
+
+  /**
    * Ends the vat for what its code threw, if that ends it: its `exit`, an error
    * which ends the run, or a failure of the engine. If the vat has ended, this
    * does what is left of ending it, if anything is.

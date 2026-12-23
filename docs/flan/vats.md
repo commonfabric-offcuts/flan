@@ -291,6 +291,9 @@ Once there is a vat:
 * Its controller can end it, with
   [`.end()`](../../src/flan-system/skeletons/core/base/Vat.flan#end) (the
   problem `EndedByController`).
+* In an [interactive session](../tools/flan.md#checkpoints), and there alone,
+  `Ctrl-C` ends a vat which it stops in the middle of a call (the problem
+  [`EndedByInterrupt`](./errors.md#endedbyinterrupt)).
 
 What is uncatchable in a vat is catchable in the vat which called it: the
 erroring vat ends, and its caller observes that.

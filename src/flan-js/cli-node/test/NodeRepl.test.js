@@ -551,10 +551,11 @@ describe('NodeRepl (real PTY end-to-end)', () => {
 
   describe('Ctrl-C with a child vat in the middle of a call', () => {
     /**
-     * Runs a session which makes vats, interrupts an entry, and then says which
-     * of the vats have ended, and why. The vats are `one` and `two`, whose faces
-     * `f1` and `f2` call the function they are given; `sub`, which `one` made,
-     * and whose face is `f3`; and `fresh`, which is yet to be initialized.
+     * Runs a session which makes vats, interrupts an entry, and then says
+     * which of the vats have ended, and why. The vats are `one` and `two`,
+     * whose faces `f1` and `f2` call the function they are given; `sub`, which
+     * `one` made, and whose face is `f3`; and `fresh`, which is yet to be
+     * initialized.
      *
      * @param {string} entry The entry to interrupt.
      * @returns {string} The session's output from the interrupted entry on.
@@ -583,6 +584,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
         { send: '\x03', wait: 0.35 },
         { send: `${ended}\r`, wait: 0.35 },
         { send: 'f2(fn () => 60 * 70)\r', wait: 0.35 },
+        { send: 'f1(fn () => 60 * 80)\r', wait: 0.35 },
         { send: '\x04' }
       ]);
 
@@ -590,7 +592,8 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       return res.output.slice(res.output.indexOf('Interrupted.'));
     };
 
-    const ENDED = '@core.problem.EndedByController@1';
+    const INTERRUPTED = '@core.problem.EndedByInterrupt@1';
+    const WITH_MAKER  = '@core.problem.EndedByController@1';
 
     /**
      * Makes the pattern of the array of what became of the vats.
@@ -604,23 +607,34 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     test('ends the child, and the vats beneath it, and no other', () => {
       const output = outputAfter('f1(spin)');
 
-      expect(output).toMatch(fatesOf(ENDED, '@live', ENDED, '@live'));
+      expect(output).toMatch(fatesOf(INTERRUPTED, '@live', WITH_MAKER, '@live'));
       expect(output).toContain('4200\r\n');
+      expect(output).toContain(
+        'The vat has ended: The vat was ended by an interrupt.');
     });
 
     test('ends the child\'s child, at the second level, and not the child', () => {
       expect(outputAfter('f3(spin)'))
-        .toMatch(fatesOf('@live', '@live', ENDED, '@live'));
+        .toMatch(fatesOf('@live', '@live', INTERRUPTED, '@live'));
     });
 
     test('ends each of two children, one in the other\'s call', () => {
       expect(outputAfter('f1(fn () => f2(spin))'))
-        .toMatch(fatesOf(ENDED, ENDED, ENDED, '@live'));
+        .toMatch(fatesOf(INTERRUPTED, INTERRUPTED, WITH_MAKER, '@live'));
+    });
+
+    test('tells a child and its child each in a call apart from one which ends with its maker', () => {
+      for (const entry of [
+        'f1(fn () => f3(spin))', 'f3(fn () => f1(spin))'
+      ]) {
+        expect(outputAfter(entry))
+          .toMatch(fatesOf(INTERRUPTED, '@live', INTERRUPTED, '@live'));
+      }
     });
 
     test('ends one which it stops in its `init`', () => {
       expect(outputAfter('fresh.init(spin)'))
-        .toMatch(fatesOf('@live', '@live', '@live', ENDED));
+        .toMatch(fatesOf('@live', '@live', '@live', INTERRUPTED));
     });
   });
 
