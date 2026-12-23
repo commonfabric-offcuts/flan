@@ -26,6 +26,14 @@ export class LineReader {
   //
 
   /**
+   * @returns {boolean} Whether what is held is surely the start of a reply of
+   *   the terminal's, whose rest may yet be a while in coming.
+   */
+  get isReplying() {
+    return LateReply.isSureStart(this.#held);
+  }
+
+  /**
    * @returns {boolean} Whether to call {@link #flush} if nothing more is read
    *   soon.
    */

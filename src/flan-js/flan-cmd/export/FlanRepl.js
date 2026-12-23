@@ -33,6 +33,13 @@ export class FlanRepl {
   /** @type {StreamStyles} The stdout and stderr stream styles. */
   #styles;
 
+  /**
+   * @type {?{ r: number, g: number, b: number }|undefined} The terminal's
+   * background color, `null` for no answer, if {@link #warmStyles} was given
+   * it; otherwise `undefined`.
+   */
+  #background = undefined;
+
   /** @type {import('@this/flan-exec').ImportSources} Host import resolution. */
   #imports;
 
@@ -110,7 +117,9 @@ export class FlanRepl {
 
     this.#io = Object.freeze({ ...hostIo, write: trackedWrite, writeBytes });
 
-    const queryBackground = StreamStyles.backgroundQueryOf(this.#io);
+    const askTerminal     = StreamStyles.backgroundQueryOf(this.#io);
+    const queryBackground = () => (
+      (this.#background === undefined) ? askTerminal() : this.#background);
     const noopFlush       = () => { /* Interactive writes are unbuffered. */ };
 
     this.#styles  = StreamStyles.forIo(tty, this.#io, queryBackground);
@@ -140,6 +149,14 @@ export class FlanRepl {
   /** @returns {boolean} Whether the session has been closed. */
   get closed() {
     return this.#vat === null;
+  }
+
+  /**
+   * @returns {boolean} Whether {@link #warmStyles} needs the terminal's
+   * background color.
+   */
+  get needsBackground() {
+    return this.#styles.needsBackground;
   }
 
   /**
@@ -183,8 +200,14 @@ export class FlanRepl {
   /**
    * Resolves stream styles once up front so any terminal background query runs
    * before the line editor reads the terminal.
+   *
+   * @param {?{ r: number, g: number, b: number }} [background] The terminal's
+   *   background color, or `null` for no answer, where the caller has asked for
+   *   it. Where it is not given, and is needed, the host's
+   *   `queryBackground()` is asked.
    */
-  warmStyles() {
+  warmStyles(background = undefined) {
+    this.#background = background;
     this.#styles.formatFor(1, FlanRepl.#RESULT_FORMAT);
     this.#styles.formatFor(2, FlanRepl.#RESULT_FORMAT);
   }

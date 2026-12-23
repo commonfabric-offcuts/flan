@@ -7,12 +7,17 @@ import {
   EntryEditor, KeyReader, LineEntry, LineReader
 } from '@this/session-editor';
 
+import { TerminalQuery } from '#x/TerminalQuery';
+
 /** @typedef {ReturnType<KeyReader['read']>[number]} KeyEvent */
 /**
  * @typedef {object} ReplSessionDriver The runtime-neutral REPL session driven
  *   by {@link NodeRepl} (such as `FlanRepl`).
- * @property {() => void} warmStyles Resolves terminal styling before the
- *   line editor reads the terminal.
+ * @property {boolean} [needsBackground] Whether `warmStyles()` needs the
+ *   terminal's background color (absent meaning not).
+ * @property {(background?: ?{ r: number, g: number, b: number }) => void}
+ *   warmStyles Resolves terminal styling before the line editor reads the
+ *   terminal, given the background color (`null` for no answer) if we asked.
  * @property {(text: string, options?: { run?: (fn: () => *) => * }) => {
  *   exitStatus: ?number, wrotePartialLine: boolean }} evaluate Evaluates one
  *   entry.
@@ -78,6 +83,12 @@ export class NodeRepl {
   static #ESC_TIMEOUT_MSEC = 25;
 
   /**
+   * @type {number} How long to wait for the rest of what is surely the start of
+   * a reply of the terminal's, in milliseconds.
+   */
+  static #REPLY_TIMEOUT_MSEC = 1000;
+
+  /**
    * @type {number} How long after stopping the process for `Ctrl-Z` to go on
    * with the session, in milliseconds, if it was not stopped after all.
    */
@@ -121,24 +132,6 @@ export class NodeRepl {
     const takeTerminalInput =
       options.takeTerminalInput ?? (() => new Uint8Array(0));
 
-    // The terminal is in raw mode from before the session's question to it
-    // (in `warmStyles()`) to the prompt, so that what the user types once the
-    // terminal has answered is neither echoed nor edited by the terminal's
-    // line discipline, but waits for the line editor, which shows it once,
-    // at the prompt. The question's own switch to raw mode and back leaves
-    // the terminal as it finds it.
-    if (canEdit) {
-      input.setRawMode?.(true);
-    }
-
-    session.warmStyles();
-
-    if (version !== null) {
-      const newLineHint = canEdit ? 'Opt-Enter for a new line, ' : '';
-
-      output.write(`flan ${version} (${newLineHint}/exit to exit)\n`);
-    }
-
     const realStdio = isTTY && (input === process.stdin)
       && (output === process.stdout);
     const decoder   = new StringDecoder('utf-8');
@@ -152,6 +145,9 @@ export class NodeRepl {
     let inPromptMode = false;
     let closed       = false;
 
+    /** @type {boolean} Whether we are asking for the background color. */
+    let isAsking = false;
+
     /** @type {boolean} Whether the last thing done was a hinted `Ctrl-C`. */
     let sawInterrupt = false;
 
@@ -163,6 +159,11 @@ export class NodeRepl {
 
     /** @type {(exitStatus: number) => void} Resolves the promise returned. */
     let resolveStatus;
+
+    /** @type {Promise<number>} The promise returned. */
+    const status = new Promise((resolve) => {
+      resolveStatus = resolve;
+    });
 
     /**
      * Synchronously disables terminal escape modes and raw mode if active.
@@ -389,7 +390,10 @@ export class NodeRepl {
 
       if (reader.isWaiting && !closed) {
         flushTimer = setTimeout(
-          () => onKeys(reader.flush()), NodeRepl.#ESC_TIMEOUT_MSEC);
+          () => onKeys(reader.flush()),
+          reader.isReplying
+            ? NodeRepl.#REPLY_TIMEOUT_MSEC
+            : NodeRepl.#ESC_TIMEOUT_MSEC);
       }
     };
 
@@ -448,12 +452,19 @@ export class NodeRepl {
 
     /**
      * Restores terminal state, closes the session, and re-raises a fatal
-     * termination signal (`SIGTERM` or `SIGHUP`).
+     * termination signal (`SIGTERM` or `SIGHUP`, or `SIGINT` while we ask for
+     * the background color).
      *
      * @param {string} signal The received signal.
      */
     const onFatalSignal = (signal) => {
       unregisterCrashHandlers();
+
+      if (isAsking) {
+        input.setRawMode?.(false);
+        TerminalQuery.settle();
+      }
+
       restoreTerminal();
       session.close();
       process.kill(process.pid, signal);
@@ -461,13 +472,16 @@ export class NodeRepl {
 
     /**
      * Handles POSIX `SIGINT` arriving outside `vm.Script`'s `breakOnSigint`
-     * boundary, so Ctrl-C never kills the session. At the prompt of a terminal
-     * in cooked mode, it is a Ctrl-C, which is input only in raw mode.
-     * Any other we ignore, such as one of a rapid burst of Ctrl-C, or one which
-     * arrives while we switch between raw and cooked mode.
+     * boundary, so Ctrl-C never kills the session, but for one which arrives
+     * while we ask for the background color, before the session starts. At the
+     * prompt of a terminal in cooked mode, it is a Ctrl-C, which is input only
+     * in raw mode. Any other we ignore, such as one of a rapid burst of Ctrl-C,
+     * or one which arrives while we switch between raw and cooked mode.
      */
     const onSigint = () => {
-      if (isDumb && inPromptMode && !closed) {
+      if (isAsking) {
+        onFatalSignal('SIGINT');
+      } else if (isDumb && inPromptMode && !closed) {
         interruptEntry();
         onKeys([]);
       }
@@ -486,27 +500,81 @@ export class NodeRepl {
       }
     };
 
-    if (realStdio) {
-      process.on('exit', onProcessExit);
-      process.on('uncaughtExceptionMonitor', onProcessExit);
-      process.on('SIGTERM', onFatalSignal);
-      process.on('SIGHUP', onFatalSignal);
-      process.on('SIGINT', onSigint);
+    /**
+     * Adds process-level cleanup handlers.
+     */
+    const registerCrashHandlers = () => {
+      if (realStdio) {
+        process.on('exit', onProcessExit);
+        process.on('uncaughtExceptionMonitor', onProcessExit);
+        process.on('SIGTERM', onFatalSignal);
+        process.on('SIGHUP', onFatalSignal);
+        process.on('SIGINT', onSigint);
+      }
+    };
+
+    /**
+     * Starts the session, up to its first prompt.
+     *
+     * @param {?{ r: number, g: number, b: number }} [background] The terminal's
+     *   background color, or `null` for no answer, if we asked for it.
+     * @param {Uint8Array} [typed] What was typed as we asked.
+     */
+    const start = (background = undefined, typed = new Uint8Array(0)) => {
+      session.warmStyles(background);
+
+      if (version !== null) {
+        const newLineHint = canEdit ? 'Opt-Enter for a new line, ' : '';
+
+        output.write(`flan ${version} (${newLineHint}/exit to exit)\n`);
+      }
+
+      // We enter raw mode before we write the first prompt, so that early input
+      // is never echoed by cooked mode as well.
+      enterPromptMode();
+      entry.draw();
+
+      input.on('data', onInputData);
+      input.on('end', onInputEnd);
+      output.on('resize', onResize);
+      restoreTerminalInput();
+
+      if (typed.length !== 0) {
+        onInputData(typed);
+      }
+
+      if (input.readableEnded && !closed) {
+        onInputEnd();
+      }
+    };
+
+    // The terminal is in raw mode from before the question to it to the prompt,
+    // so that what the user types in the meantime is neither echoed nor edited
+    // by the terminal's line discipline, but waits for the line editor, which
+    // shows it once, at the prompt. We listen for signals from before that, to
+    // put the terminal back as it was.
+    registerCrashHandlers();
+    isAsking = isTTY && Boolean(session.needsBackground);
+
+    if (canEdit || isAsking) {
+      input.setRawMode?.(true);
     }
 
-    // We enter raw mode before we write the first prompt, so that early input
-    // is never echoed by cooked mode as well.
-    enterPromptMode();
-    entry.draw();
+    if (isAsking) {
+      TerminalQuery.queryThrough(input, output).then((answer) => {
+        isAsking = false;
 
-    input.on('data', onInputData);
-    input.on('end', onInputEnd);
-    output.on('resize', onResize);
-    restoreTerminalInput();
+        if (!canEdit) {
+          input.setRawMode?.(false);
+        }
 
-    return new Promise((resolve) => {
-      resolveStatus = resolve;
-    });
+        start(answer.color, answer.input);
+      });
+    } else {
+      start();
+    }
+
+    return status;
   }
 
   /**

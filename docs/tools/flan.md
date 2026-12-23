@@ -261,7 +261,10 @@ These keys edit it:
 * `Ctrl-D`: on an empty entry, exits the session with status 0. In an entry
   with anything in it, a line break or a space included, it deletes the
   character after the cursor, as Delete does, or does nothing with the cursor
-  at the end of the entry.
+  at the end of the entry. One typed while an entry runs, which the entry does
+  not read, depends on the system: on macOS, it is one at the next prompt, and
+  on Linux it does nothing, since the terminal, which is in line mode then, does
+  not deliver it to the prompt as `Ctrl-D`.
 * `Ctrl-Z`: stops `flan`, as it does other programs, with the terminal as it was
   before the session. Once the shell starts `flan` again (with `fg`, say), the
   session goes on with the entry as it was.
@@ -351,14 +354,13 @@ and the session drops it at the prompt: what the prompt reads has each such
 reply taken out of it whole, wherever it falls, so that what is typed before and
 after it reaches the entry as it was typed. A reply is either of the two which
 the asking waits for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it,
-or `ESC [ ?`, digits and `;`, and then `c`. These are not dropped, and are read
-as typed:
+or `ESC [ ?`, digits and `;`, and then `c`. A reply inside a bracketed paste is
+pasted text, and is not dropped. These may not be dropped either, and are then
+read as typed:
 
-* A reply inside a bracketed paste, which is pasted text.
 * A reply longer than 64 characters, or which comes in pieces more than 25
   milliseconds apart.
-* The rest of a reply whose start came while the asking still waited (the
-  asking leaves that start out of what it keeps for stdin).
+* The rest of a reply whose start came while the asking still waited.
 
 A reply which comes while an entry runs, when the terminal is in line mode, is
 echoed by the terminal, and a read of `stdin` in the entry may read it; one
@@ -452,12 +454,11 @@ Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
   of `stdin` met, the session goes on.
 
 Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
-but for a signal which arrives while the session asks the terminal for its
-background color, as it starts, which leaves the terminal as [asking the
-terminal](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)
-states. On macOS, the terminal a session leaves behind can also have its
-`PENDIN` flag set, depending on timing, as where input was typed ahead; the
-shell's next read of the terminal clears it.
+and on a `SIGINT` which arrives while the session asks the terminal for its
+background color, as it starts. Each of these signals then ends `flan`, as it
+does other programs. On macOS, the terminal a session leaves behind can also
+have its `PENDIN` flag set, depending on timing, as where input was typed ahead;
+the shell's next read of the terminal clears it.
 
 ### Checkpoints
 
