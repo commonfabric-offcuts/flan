@@ -79,7 +79,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("")'
 
 #
 # A program has the imports of its `prelude` which it uses. Their spans are in
-# the prelude's own text, whose path is `prelude`.
+# the prelude's own text, whose path is `(prelude)`.
 #
 
 $ flan --eval 'import { flanCode } from core:dataFormats; => flanCode.parse("[json, tty.modeOf]", prelude: "import { fvj1, json } from core:dataFormats; import tty from core:tty").payload[@imports]'
@@ -94,7 +94,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; => flanCode.parse("[js
     source: "core:dataFormats",
     span: {
       length: 43,
-      path: "prelude",
+      path: "(prelude)",
       start: 0
     }
   },
@@ -109,7 +109,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; => flanCode.parse("[js
     source: "core:tty",
     span: {
       length: 24,
-      path: "prelude",
+      path: "(prelude)",
       start: 45
     }
   }
@@ -294,7 +294,7 @@ exit 1
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: "+", itemName: @x)'
 --
 stderr:
-prelude:1:2: Expected an expression.
+(prelude):1:2: Expected an expression.
 --
 exit 1
 

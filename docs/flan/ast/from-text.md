@@ -75,7 +75,7 @@ shape is known as written has it, and a call written
   [`flanCode.parse()`](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan)
   is given, are the first of the `imports`: those of them the program refers to.
   They have no span, but that those of a `prelude` which `flanCode.parse()` is
-  given have spans in its own text, whose `path` is `"prelude"`.
+  given have spans in its own text, whose `path` is `"(prelude)"`.
   Reading a `Program` from data supplies the universal prelude's imports its
   body uses free and its own imports do not declare, and a declaration at its
   top of one of the names an import binds (its own or the universal prelude's)
