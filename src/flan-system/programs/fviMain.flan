@@ -67,7 +67,7 @@ const ITEM_NAME = @it
 ---
 The path which the spans of a program given on the command line name.
 ---
-const PROGRAM_PATH = "program"
+const PROGRAM_PATH = "(program)"
 
 ---
 The tag of the problem with which `sys:fviOptions` says what is wrong with the
@@ -298,7 +298,7 @@ fn main(grant :: Record) :: Object {
     }
 
     return options[@args].map(fn (index, arg) {
-      const path = `argument #${index + 1}`
+      const path = `(argument #${index + 1})`
 
       grant[@noteContext](path, 2)
 

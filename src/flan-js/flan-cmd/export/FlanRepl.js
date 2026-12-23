@@ -52,9 +52,9 @@ export class FlanRepl {
   #session = null;
 
   /**
-   * @type {Map<string, string>} Entry source texts by entry path (`entry1`,
-   * `entry2`, ...), so runtime errors arising in functions defined by earlier
-   * entries locate cleanly.
+   * @type {Map<string, string>} Entry source texts by entry path
+   * (`(entry #1)`, `(entry #2)`, ...), so runtime errors arising in functions
+   * defined by earlier entries locate cleanly.
    */
   #sources = new Map();
 

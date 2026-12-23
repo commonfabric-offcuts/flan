@@ -126,9 +126,9 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
       ['line', FabricInt.from(1)]
     ]));
     expect(/** @type {FabricString} */ (out.getElseNull(2)).value)
-      .toBe('stdin:1:1: Invalid UTF-8 byte sequence at byte 0.');
+      .toBe('(stdin):1:1: Invalid UTF-8 byte sequence at byte 0.');
     expect(/** @type {FabricString} */ (out.getElseNull(3)).value)
-      .toBe('stdin:1:1: Invalid UTF-8 byte sequence at byte 0.');
+      .toBe('(stdin):1:1: Invalid UTF-8 byte sequence at byte 0.');
     const raw = /** @type {FabricBlob} */ (out.getElseNull(4));
 
     expect([...raw.value]).toStrictEqual([0xff]);

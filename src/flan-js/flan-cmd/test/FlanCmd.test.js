@@ -128,7 +128,7 @@ describe('run()', () => {
       + 'const r = fval1.reader(new RewindableInputStream(stdin)); '
       + '=> [r.read(), r.read()]'],
     { stdin: '1\n ]' }))
-      .toEqual({ status: 1, stdout: '', stderr: 'stdin:2:2: Unmatched `]`.\n' });
+      .toEqual({ status: 1, stdout: '', stderr: '(stdin):2:2: Unmatched `]`.\n' });
   });
 
   test('reports a failed read of `stdin` as a runtime error, located at the read', () => {
@@ -138,13 +138,13 @@ describe('run()', () => {
       .toEqual({
         status: 1,
         stdout: '',
-        stderr: 'program:1:4-18: Cannot read from `stdin`: EIO.\n'
+        stderr: '(program):1:4-18: Cannot read from `stdin`: EIO.\n'
       });
   });
 
   test('reports a failed read of the program at the program, by its code', () => {
     expect(run(['-'], { stdin: '1', stdinError: new Error('EIO') }))
-      .toEqual({ status: 1, stdout: '', stderr: 'stdin: Cannot read: EIO.\n' });
+      .toEqual({ status: 1, stdout: '', stderr: '(stdin): Cannot read: EIO.\n' });
   });
 
   test('has `stdin` closed for a program read from stdin', () => {
@@ -153,7 +153,7 @@ describe('run()', () => {
     })).toEqual({
       status: 1,
       stdout: '',
-      stderr: 'stdin:1:61-75: Cannot read from `stdin`: it is closed.\n'
+      stderr: '(stdin):1:61-75: Cannot read from `stdin`: it is closed.\n'
     });
   });
 
@@ -161,7 +161,7 @@ describe('run()', () => {
     expect(run(['--eval', 'import { debug } from core:dataFormats; debug.write(stdout, [1, 2].length)']))
       .toEqual({ status: 0, stdout: '2\n', stderr: '' });
     expect(run(['--eval', '-']).stderr)
-      .toBe('program:1:2: Expected an expression.\n');
+      .toBe('(program):1:2: Expected an expression.\n');
   });
 
   test('discards the values of a program file\'s expression statements', () => {
@@ -233,7 +233,7 @@ describe('run()', () => {
     expect(run(['--eval', 'stdout.printStr("x\\n"); [1][@x]'])).toEqual({
       status: 1,
       stdout: 'x\n',
-      stderr: 'program:1:25-31: Index must be an `Int`; got a value of class `Symbol`.\n'
+      stderr: '(program):1:25-31: Index must be an `Int`; got a value of class `Symbol`.\n'
     });
   });
 
@@ -308,7 +308,7 @@ describe('run()', () => {
     expect(run(['--eval', 'intrinsics.exit.break(300)'])).toEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:1-26: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
+      stderr: '(program):1:1-26: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
     });
   });
 
@@ -320,7 +320,7 @@ describe('run()', () => {
 
   test('locates an unbound variable before running anything', () => {
     expect(run(['--eval', 'stdout.printStr("x"); zz'])).toEqual({
-      status: 1, stdout: '', stderr: 'program:1:23-24: Unbound variable: `zz`.\n'
+      status: 1, stdout: '', stderr: '(program):1:23-24: Unbound variable: `zz`.\n'
     });
   });
 
@@ -372,7 +372,7 @@ describe('run()', () => {
     expect(result.stderr).toBe('');
     expect(result.stdout).toMatch(
       /^#core\.flan\.ast\.Program@1 \{\n  body: #core\.flan\.ast\.Call@1 \{\n/);
-    expect(result.stdout).toContain('path: "program"');
+    expect(result.stdout).toContain('path: "(program)"');
     expect(result.stdout).not.toMatch(/^x/);
   });
 
@@ -443,7 +443,7 @@ describe('run()', () => {
 
     test('reports text which is not FVAL1 as a syntax error in it', () => {
       expect(run(['--eval', 'fval1: [1,'])).toEqual({
-        status: 1, stdout: '', stderr: 'program:1:11: Expected a value.\n'
+        status: 1, stdout: '', stderr: '(program):1:11: Expected a value.\n'
       });
     });
 
@@ -455,12 +455,12 @@ describe('run()', () => {
       expect(run(['--eval', 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: '
         + '#core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({
         status: 1, stdout: '',
-        stderr: 'program: At the root: Expected a `Program`; got a `VarSet`.\n'
+        stderr: '(program): At the root: Expected a `Program`; got a `VarSet`.\n'
       });
       expect(run(['--eval', 'fval1: #core.flan.ast.Block@1 { statements: [], '
         + 'result: #core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({
         status: 1, stdout: '',
-        stderr: 'program: At the root: Expected a `Program`; got a `Block`.\n'
+        stderr: '(program): At the root: Expected a `Program`; got a `Block`.\n'
       });
     });
   });
@@ -782,7 +782,7 @@ describe('FlanCmd: writes which fail', () => {
       .toStrictEqual({
         status: 141,
         events: [
-          '2: program:1:25-31: Index must be an `Int`; got a value of class'
+          '2: (program):1:25-31: Index must be an `Int`; got a value of class'
             + ' `Symbol`.\n',
           'exit 141'
         ]
@@ -807,7 +807,7 @@ describe('FlanCmd: writes which fail', () => {
       { 1: 'EBADF' }))
       .toStrictEqual({
         status: 1,
-        events: ['2: program:1:1-26: Cannot write to `stdout`: EBADF.\n']
+        events: ['2: (program):1:1-26: Cannot write to `stdout`: EBADF.\n']
       });
     expect(runFailing(['--eval', '[1][@x]'], { 2: 'EBADF' }))
       .toStrictEqual({ status: 1, events: [] });

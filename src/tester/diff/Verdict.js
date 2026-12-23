@@ -56,7 +56,7 @@ export class Verdict {
 
   /**
    * @type {RegExp} Matcher for a location in an error message:
-   * `:<line>:<column>:`, as in `stdin:1:3: Expected ...`.
+   * `:<line>:<column>:`, as in `(stdin):1:3: Expected ...`.
    */
   static #LOCATION_REGEX = /:(\d+):(\d+):/g;
 

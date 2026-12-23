@@ -36,7 +36,7 @@ const FLAN =
 const DEEP = `${'['.repeat(512)}${']'.repeat(512)}`;
 
 /** @type {string} The error for a value one level too deep. */
-const TOO_DEEP = '--read-value #1: Cannot write the value: nesting too deep: more than 512 levels.\n';
+const TOO_DEEP = '(value #1): Cannot write the value: nesting too deep: more than 512 levels.\n';
 
 /**
  * Quotes a word for a POSIX shell.
@@ -183,7 +183,7 @@ describe('stdout a terminal or a pipe', () => {
 
     expect(result.status).toBe(1);
     expect(result.output).toBe('[\n  \x1b[38;5;4m1.5\x1b[0m,\n'
-      + '--read-value #1: Cannot write a value of class `Int` as JSON.\n');
+      + '(value #1): Cannot write a value of class `Int` as JSON.\n');
   });
 
   test('lays out plain results at the terminal\'s width, and not with `--tty=none`', () => {
@@ -232,19 +232,19 @@ describe('stdout a terminal or a pipe', () => {
     test.each([
       ['after a printed string', PLAIN,
         'stdout.printStr("a"); [1][@x]',
-        `a\nprogram:1:23-29: ${wrongIndex}`],
+        `a\n(program):1:23-29: ${wrongIndex}`],
       ['after text on stderr', PLAIN,
         'stdout.printStr("a\\n"); stderr.printStr("b"); [1][@x]',
-        `a\nb\nprogram:1:47-53: ${wrongIndex}`],
+        `a\nb\n(program):1:47-53: ${wrongIndex}`],
       ['after bytes', PLAIN,
         'stdout.writeBytes(#0x[41]); [1][@x]',
-        `A\nprogram:1:29-35: ${wrongIndex}`],
+        `A\n(program):1:29-35: ${wrongIndex}`],
       ['after a value which cannot be written', PLAIN,
         'dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)',
-        '[1.5,\nprogram:1:1-83: Cannot write a value of class `Int` as JSON.\n'],
+        '[1.5,\n(program):1:1-83: Cannot write a value of class `Int` as JSON.\n'],
       ['with no newline after a whole line', PLAIN,
         'stdout.printStr("a\\n"); [1][@x]',
-        `a\nprogram:1:25-31: ${wrongIndex}`]
+        `a\n(program):1:25-31: ${wrongIndex}`]
     ])('starts a line at a terminal, %s', (label_unused, tty, program, expected) => {
       const result = runOnTerminal([node, cli, tty, option, program]);
 
@@ -256,7 +256,7 @@ describe('stdout a terminal or a pipe', () => {
       const result = runOnTerminal([node, cli, '--tty=none', option,
         'stdout.printStr("a"); [1][@x]']);
 
-      expect(result.output).toBe(`aprogram:1:23-29: ${wrongIndex}`);
+      expect(result.output).toBe(`a(program):1:23-29: ${wrongIndex}`);
     });
 
     test('is not written, nor a newline for it, once the program has closed `stderr`', () => {

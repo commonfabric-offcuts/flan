@@ -237,7 +237,7 @@ describe('evaluation', () => {
       .toEqual(new FabricSymbol('fval1'));
     expect(payload.getElseNull('line').value).toBe(2n);
     expect(payload.getElseNull('column').value).toBe(1n);
-    expect(payload.getElseNull('path').value).toBe('text');
+    expect(payload.getElseNull('path').value).toBe('(text)');
     expect(payload.getElseNull('message').value)
       .toBe('Unexpected token `[` after the value.');
   });
@@ -261,7 +261,7 @@ describe('evaluation', () => {
       expect(error).toBeInstanceOf(FlanRuntimeError);
       expect(error.value).toBeInstanceOf(FabricError);
       expect(error.span).toBeNull();
-      expect(error.message).toBe('text:1:2: Expected a value.');
+      expect(error.message).toBe('(text):1:2: Expected a value.');
     });
 
   test('a syntax error not in a function or a `try` stays as it was', () => {

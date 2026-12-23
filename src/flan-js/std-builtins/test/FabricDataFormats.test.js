@@ -152,11 +152,11 @@ describe('FabricDataFormats', () => {
 
     test.each`
       name       | text           | path          | message
-      ${'fval1'} | ${''}          | ${null}       | ${'text:1:1: Expected a value; found none.'}
-      ${'fval1'} | ${'1 2'}       | ${null}       | ${'text:1:3: Unexpected token `2` after the value.'}
+      ${'fval1'} | ${''}          | ${null}       | ${'(text):1:1: Expected a value; found none.'}
+      ${'fval1'} | ${'1 2'}       | ${null}       | ${'(text):1:3: Unexpected token `2` after the value.'}
       ${'fval1'} | ${'[1'}        | ${'conf'}     | ${'conf:1:3: Expected `,` or `]`.'}
-      ${'json'}  | ${'[1,'}       | ${null}       | ${'text:1:4: Expected a value.'}
-      ${'flanCode'} | ${'x + ]'}  | ${null}       | ${'text:1:5: Unmatched `]`.'}
+      ${'json'}  | ${'[1,'}       | ${null}       | ${'(text):1:4: Expected a value.'}
+      ${'flanCode'} | ${'x + ]'}  | ${null}       | ${'(text):1:5: Unmatched `]`.'}
     `('a malformed text in `$name` is a syntax error located in it: $message', ({ name, text, path, message }) => {
       expect(() => parse(name, new FabricString(text), path))
         .toThrow(FlanSyntaxError);

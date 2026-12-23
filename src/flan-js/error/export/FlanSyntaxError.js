@@ -91,7 +91,7 @@ export class FlanSyntaxError extends FlanError {
    * @param {{ path?: ?string, line: ?number, column: ?number,
    *   valueIndex?: ?number }} location Where the problem was detected.
    *   `path` is the file path or other designation of the source (such as
-   *   `stdin`), or `null` if the source has no name; when present it
+   *   `(stdin)`), or `null` if the source has no name; when present it
    *   prefixes a located message, as it is but for the characters which are
    *   not graphic (see `MessageText.visibleOf()`). `line` and `column` are
    *   both `null` for an error that is not located. `valueIndex` is the

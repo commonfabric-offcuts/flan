@@ -234,7 +234,7 @@ export class FabricDataFormat extends FabricObject {
    * source, from the method's arguments: the text is a `string` as it is,
    * or a `blob` decoded as UTF-8 (an invalid sequence being a syntax error
    * located in it, as a stream's is); the designation is the keyword
-   * argument `path`, a `string`, or with no such keyword, `text`. A syntax
+   * argument `path`, a `string`, or with no such keyword, `(text)`. A syntax
    * error in the text is located in it, under that designation, as one in a
    * stream's input is under the stream's name.
    *

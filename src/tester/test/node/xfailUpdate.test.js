@@ -24,7 +24,7 @@ const FLAN = `#!/bin/bash
 case "$1" in
     pass*)  echo ok ;;
     wrong*) echo no ;;
-    lacks*) echo 'program:1:2-3: Classes are not supported yet.' 1>&2; exit 1 ;;
+    lacks*) echo '(program):1:2-3: Classes are not supported yet.' 1>&2; exit 1 ;;
 esac
 `;
 

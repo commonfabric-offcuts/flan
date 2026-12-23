@@ -149,7 +149,7 @@ export class SyntaxInputs {
       const name    = isStdin ? line.stdinFile : path;
 
       if (name !== null) {
-        result.push({ name, path: isStdin ? 'stdin' : name, syntax });
+        result.push({ name, path: isStdin ? '(stdin)' : name, syntax });
       }
     };
 

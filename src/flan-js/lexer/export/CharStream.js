@@ -143,7 +143,7 @@ export class CharStream {
    *   chunks of text, each a non-empty string, and whose completion is the end
    *   of the text. An iterable is not accepted as such; pass its iterator.
    * @param {?string} [path] The file path or other designation of the source
-   *   (such as `stdin`), carried into syntax errors' locations; `null` if the
+   *   (such as `(stdin)`), carried into syntax errors' locations; `null` if the
    *   source has no name.
    * @param {{ errors?: string, origin?: object }} [options] The read
    *   options; see {@link CharStream.optionsFrom}.

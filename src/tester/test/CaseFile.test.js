@@ -160,7 +160,7 @@ describe('parse()', () => {
       '$ fvi --read=one-value < raw.txt',
       '--',
       'stderr:',
-      'fvi: stdin:1:1: Boom.',
+      'fvi: (stdin):1:1: Boom.',
       '--',
       'exit 1',
       '$ cat in.txt',
@@ -197,7 +197,7 @@ describe('parse()', () => {
 
     expect(c2.text).toBe('fvi --read=one-value < raw.txt');
     expect(text(c2.stdout)).toBe('');
-    expect(text(c2.stderr)).toBe('fvi: stdin:1:1: Boom.\n');
+    expect(text(c2.stderr)).toBe('fvi: (stdin):1:1: Boom.\n');
     expect(c2.status).toBe(1);
 
     expect(c3.text).toBe('cat in.txt');

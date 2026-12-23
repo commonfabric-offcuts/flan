@@ -113,7 +113,7 @@ export class Difference {
     ];
 
     return parts.map((p) => p
-      .replace(/^[\w.]+(?=:\d+:\d+)/, '_')
+      .replace(/^(?:\([^)]*\)|[\w.]+)(?=:\d+:\d+)/, '_')
       .replace(/`[^`]*`/g, '`_`')
       .replace(/-?\d+/g, '0')
       .slice(0, 200)).join('\n');

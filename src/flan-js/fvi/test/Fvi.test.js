@@ -164,8 +164,8 @@ describe('variables', () => {
       // A one-character name is located by its start alone.
       const endColumn = column + name.length - 1;
       const location  = (endColumn === column)
-        ? `program:1:${column}`
-        : `program:1:${column}-${endColumn}`;
+        ? `(program):1:${column}`
+        : `(program):1:${column}-${endColumn}`;
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
@@ -210,7 +210,7 @@ describe('variables', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr)
-      .toBe('--read-value #2: The engine failed: the stack overflowed.\n');
+      .toBe('(value #2): The engine failed: the stack overflowed.\n');
   });
 
   test('reports a result which is not data as the output format does', () => {
@@ -248,7 +248,7 @@ describe('--no-read', () => {
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(`program:1:${column}-${column + 1}: `
+      expect(result.stderr).toBe(`(program):1:${column}-${column + 1}: `
         + 'Unbound variable: `it` (there is no input with `--no-read`).\n');
     }
   });
@@ -258,7 +258,7 @@ describe('--no-read', () => {
 
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('program:1:13-15: Unbound variable: `foo`.\n');
+    expect(result.stderr).toBe('(program):1:13-15: Unbound variable: `foo`.\n');
   });
 
   test('is a usage error without an expression', () => {
@@ -317,7 +317,7 @@ describe('--no-read', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'program:1:4-10: Index must be an `Int`; got a value of class `Symbol`.\n');
+      '(program):1:4-10: Index must be an `Int`; got a value of class `Symbol`.\n');
   });
 });
 
@@ -490,7 +490,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: program:1:7-13: Index must be an `Int`; got a value of class `Symbol`.\n'
+          '2: (program):1:7-13: Index must be an `Int`; got a value of class `Symbol`.\n'
         ]
       });
   });
@@ -1419,7 +1419,7 @@ describe('`args`, `argv`, and `env`', () => {
     const result = run(['--no-read', 'globals']);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toBe('program:1:1-7: Unbound variable: `globals`;'
+    expect(result.stderr).toBe('(program):1:1-7: Unbound variable: `globals`;'
       + ' use `args`, `argv`, or `env`, as the vat grants them.\n');
   });
 
@@ -1471,10 +1471,10 @@ describe('`args`, `argv`, and `env`', () => {
 
   test('is a usage error for an argument that does not parse, naming its position', () => {
     for (const [args, message] of [
-      [['--arg-format=fval1', 'args', '1', 'x'], 'argument #2:1:1: Unexpected word: `x`.'],
-      [['--arg-format=fval1', 'args', '1 2'], 'argument #1:1:3: Unexpected token `2` after the value.'],
-      [['--arg-format=json', 'args', '[1,]'], 'argument #1:1:4: Unexpected token `]`; expected a value.'],
-      [['--arg-format=json', 'args', '1 // c'], 'argument #1:1:3: Unexpected character: `/`.']
+      [['--arg-format=fval1', 'args', '1', 'x'], '(argument #2):1:1: Unexpected word: `x`.'],
+      [['--arg-format=fval1', 'args', '1 2'], '(argument #1):1:3: Unexpected token `2` after the value.'],
+      [['--arg-format=json', 'args', '[1,]'], '(argument #1):1:4: Unexpected token `]`; expected a value.'],
+      [['--arg-format=json', 'args', '1 // c'], '(argument #1):1:3: Unexpected character: `/`.']
     ]) {
       const result = run(['--no-read', ...args]);
       expect(result.status).toBe(2);
@@ -1491,7 +1491,7 @@ describe('`args`, `argv`, and `env`', () => {
       .toStrictEqual({
         status: 2,
         stdout: '',
-        stderr: 'argument #2: The engine failed: the stack overflowed.\n'
+        stderr: '(argument #2): The engine failed: the stack overflowed.\n'
       });
   });
 
@@ -1563,7 +1563,7 @@ describe('an input whose read fails', () => {
 
   test('reports a failed read of the input at its source, by its code', () => {
     expect(run(['--write-format=compact', 'it'], { '-': { text: '1 2', error: eio } }))
-      .toStrictEqual({ status: 1, stdout: '1\n', stderr: 'stdin: Cannot read: EIO.\n' });
+      .toStrictEqual({ status: 1, stdout: '1\n', stderr: '(stdin): Cannot read: EIO.\n' });
     expect(run(['--read-from=in.fval', 'it'], { 'in.fval': { text: '', error: eio } }))
       .toStrictEqual(
         { status: 1, stdout: '', stderr: 'in.fval: Cannot read: EIO.\n' });
@@ -2360,7 +2360,7 @@ describe('`exit`', () => {
     expect(run(['--no-read', 'exit.break(-2)'])).toStrictEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:1-14: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
+      stderr: '(program):1:1-14: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
     });
   });
 });
@@ -2400,7 +2400,7 @@ describe('the command-line prelude', () => {
     const result = run(['--no-read', 'const base = 1; base']);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toBe('program:1:7: Cannot declare `base` twice.\n');
+    expect(result.stderr).toBe('(program):1:7: Cannot declare `base` twice.\n');
   });
 
   test('leaves a granted name the program\'s to declare', () => {
@@ -2545,7 +2545,7 @@ describe('writes which fail', () => {
       { failing: { 1: 'EBADF' } }))
       .toStrictEqual({
         status: 1,
-        events: ['2: program:1:1-26: Cannot write to `stdout`: EBADF.\n']
+        events: ['2: (program):1:1-26: Cannot write to `stdout`: EBADF.\n']
       });
   });
 

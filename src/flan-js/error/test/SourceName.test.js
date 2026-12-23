@@ -2,8 +2,7 @@ import { SourceName } from '@this/error';
 
 describe('ofEntry()', () => {
   test('has the number of the entry', () => {
-    expect(SourceName.ofEntry(5)).toMatch(/\b5\b|[a-z]5$/);
-    expect(SourceName.ofEntry(5)).not.toBe(SourceName.ofEntry(15));
+    expect(SourceName.ofEntry(5)).toBe('(entry #5)');
   });
 
   test.each([0, -1, 1.5, NaN, '1', null])('does not take `%s`', (number) => {

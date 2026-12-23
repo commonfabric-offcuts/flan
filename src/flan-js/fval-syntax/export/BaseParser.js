@@ -40,7 +40,7 @@ export class BaseParser {
    * @param {string|Iterator<string>} source The text to parse, or an iterator
    *   of chunks delivering it; see {@link CharStream}.
    * @param {?string} [path] The file path or other designation of the source
-   *   (such as `stdin`), carried into syntax errors' locations; `null` if the
+   *   (such as `(stdin)`), carried into syntax errors' locations; `null` if the
    *   source has no name.
    * @param {{ errors?: string, origin?: object }} [options] The read
    *   options, per `CharStream.optionsFrom()`: `errors` is `located` (the
