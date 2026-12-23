@@ -13,7 +13,8 @@ out its tests.
   terminal facts of both outputs, the background query with stdin's share of
   the typing kept, and the version.
 * `TerminalQuery`: the conversation with the controlling terminal, through
-  `/dev/tty`, that asks for its background color. What it sends and how it
+  `/dev/tty` or an interactive session's own streams, that asks for its
+  background color. What it sends and how it
   reads the replies is `@this/cli-common`'s `TerminalReply`.
 * `NodeRepl`: an interactive `flan` session's side of the terminal: its input,
   output, modes, and signals. `@this/session-editor` edits and draws the entry.

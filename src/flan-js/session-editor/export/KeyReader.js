@@ -22,8 +22,8 @@ import { LateReply } from '#p/LateReply';
  * Input can end partway into an escape sequence, which is then held until the
  * rest of it is read. The start of a reply, or an Escape by itself, may have no
  * rest, though, so the owner is to call {@link #flush} when nothing more has
- * come for a short while, where {@link #isWaiting} says so. What was held is
- * then taken as typed.
+ * come for a short while, where {@link #isWaiting} says so, or for a longer one
+ * where {@link #isReplying} does too. What was held is then taken as typed.
  *
  * An instance is stateful, holding that text, and whether a paste is going on.
  */
@@ -48,6 +48,14 @@ export class KeyReader {
   //
   // Instance members
   //
+
+  /**
+   * @returns {boolean} Whether what is held is surely the start of a reply of
+   *   the terminal's, whose rest may yet be a while in coming.
+   */
+  get isReplying() {
+    return LateReply.isSureStart(this.#held);
+  }
 
   /**
    * @returns {boolean} Whether to call {@link #flush} if nothing more is read

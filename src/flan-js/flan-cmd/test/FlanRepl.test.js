@@ -24,6 +24,9 @@ beforeAll(async () => {
  * @param {string} [opts.stdin] Text available on `stdin`.
  * @param {boolean} [opts.isTTY] Whether stdout is a terminal.
  * @param {TtyOptions} [opts.tty] Parsed `--tty` options.
+ * @param {object} [opts.env] The environment variables.
+ * @param {() => ?object} [opts.queryBackground] Asks for the terminal's
+ *   background color.
  * @returns {{
  *   repl: FlanRepl,
  *   take: () => { stdout: string, stderr: string },
@@ -31,7 +34,10 @@ beforeAll(async () => {
  * }} The session and output helpers.
  */
 function makeRepl(opts = {}) {
-  const { stdin = '', isTTY = false, tty = TtyOptions.DEFAULT } = opts;
+  const {
+    stdin = '', isTTY = false, tty = TtyOptions.DEFAULT, env = {},
+    queryBackground = () => null
+  } = opts;
   let   stdout = '';
   let   stderr = '';
   const events = [];
@@ -46,8 +52,8 @@ function makeRepl(opts = {}) {
     stderrIsTTY:     false,
     stderrColumns:   null,
     stdinIsTTY:      isTTY,
-    env:             {},
-    queryBackground: () => null,
+    env,
+    queryBackground,
     write:           (fd, text) => {
       if (fd === 1) {
         stdout += text;
@@ -200,6 +206,43 @@ describe('FlanRepl', () => {
 
     repl.evaluate('dataFormats.fval1.parse("42")');
     expect(take()).toEqual({ stdout: '\u001b[34m42\u001b[0m\n', stderr: '' });
+    repl.close();
+  });
+
+  test('styles by the background color it is given, or else asks for it, if it needs it', () => {
+    const outputFor = (/** @type {Array<*>} */ ...args) => {
+      let   asked          = 0;
+      const { repl, take } = makeRepl({
+        isTTY:           true,
+        env:             { TERM: 'xterm-256color' },
+        queryBackground: () => {
+          asked++;
+          return { r: 0, g: 0, b: 0 };
+        }
+      });
+
+      expect(repl.needsBackground).toBe(true);
+      expect(asked).toBe(0);
+      repl.warmStyles(...args);
+      repl.evaluate('123');
+      repl.close();
+
+      return { asked, stdout: take().stdout };
+    };
+
+    const asked = outputFor();
+    const dark  = outputFor({ r: 0, g: 0, b: 0 });
+    const light = outputFor({ r: 255, g: 255, b: 255 });
+
+    expect(asked).toEqual({ asked: 1, stdout: dark.stdout });
+    expect(dark.asked).toBe(0);
+    expect(light.asked).toBe(0);
+    expect(light.stdout).not.toBe(dark.stdout);
+    expect(outputFor(null)).toEqual(light);
+
+    const { repl } = makeRepl();
+
+    expect(repl.needsBackground).toBe(false);
     repl.close();
   });
 

@@ -1,0 +1,38 @@
+#
+# An interactive session where `TERM` is `dumb`: the terminal echoes and edits
+# what is typed, a line at a time.
+#
+
+$ TERM=dumb session flan --tty=none -- '1 + 2' Enter '_ + 1' Enter '/exit' Enter
+> 1 + 2
+3
+> _ + 1
+4
+> /exit
+--
+
+$ TERM=dumb session flan --tty=none -- 19 Backspace 2 Enter '/exit' Enter
+> 12
+12
+> /exit
+--
+
+# `Ctrl-C` at the prompt counts as one at an empty line, whatever is typed.
+
+$ TERM=dumb session flan --tty=none -- nope 'At:> nope' Ctrl-C Ctrl-C
+> nope^C
+(To exit, press Ctrl+C again or Ctrl+D or type /exit)
+> ^C
+--
+
+$ TERM=dumb session flan --tty=none -- \
+  'stdout.printStr("on\n"); while (true) { }' Enter Line:on Ctrl-C 1 Enter \
+  '/exit' Enter
+> stdout.printStr("on\n"); while (true) { }
+on
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+> 1
+1
+> /exit
+--

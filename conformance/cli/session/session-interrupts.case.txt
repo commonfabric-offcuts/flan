@@ -1,0 +1,59 @@
+#
+# `Ctrl-C` in an interactive session.
+#
+
+# At the prompt, it drops the entry.
+
+$ session flan --tty=none -- nope Ctrl-C 1 Enter Ctrl-D
+> nope
+> 1
+1
+>
+--
+
+# Twice at an empty one, it leaves. Anything typed between starts it over.
+
+$ session flan --tty=none -- Ctrl-C Ctrl-C
+>
+(To exit, press Ctrl+C again or Ctrl+D or type /exit)
+>
+--
+
+$ session flan --tty=none -- Ctrl-C 1 Enter Ctrl-C Ctrl-C
+>
+(To exit, press Ctrl+C again or Ctrl+D or type /exit)
+> 1
+1
+>
+(To exit, press Ctrl+C again or Ctrl+D or type /exit)
+>
+--
+
+# In an entry which is running, it stops the entry, and what the entry assigned
+# is as it was.
+
+$ session flan --tty=none -- 'let a = 1' Enter \
+  'a = 2; stdout.printStr("on\n"); while (true) { }' Enter Line:on Ctrl-C a \
+  Enter Ctrl-D
+> let a = 1
+> a = 2; stdout.printStr("on\n"); while (true) { }
+on
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+> a
+1
+>
+--
+
+# No `catch` and no `finally` runs.
+
+$ session flan --tty=none -- \
+  'try { stdout.printStr("on\n"); while (true) { } } catch { } finally { stdout.printStr("no\n") }' \
+  Enter Line:on Ctrl-C Ctrl-D
+> try { stdout.printStr("on\n"); while (true) { } } catch { } finally { stdout.p
+rintStr("no\n") }
+on
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+>
+--

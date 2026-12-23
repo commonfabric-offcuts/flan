@@ -48,11 +48,13 @@ but for a signal which ends the process during the exchange, which the exchange
 cannot act on: `SIGINT` or `SIGTERM` leaves the terminal in line mode, but on
 macOS with its `PENDIN` flag set (its input marked as still to be processed as
 lines, until something reads it), and `SIGHUP` leaves it in raw mode. An
-interactive `flan` session handles these signals itself from the point where it
-has asked for its own palette, as it starts, and so handles one which arrives
-during a later exchange once the exchange is over. Nothing is printed, and
-nothing is reported: a terminal which does not answer, or whose answer is not
-understood, has given no color.
+interactive `flan` session, where stdout is a terminal, handles these signals
+itself, and [restores the
+terminal](../../../../../docs/tools/flan.md#printing-errors-and-leaving): one
+which arrives as it asks for its own palette, as it starts, at once, and one
+which arrives during a later exchange once the exchange is over. Nothing is
+printed, and nothing is reported: a terminal which does not answer, or whose
+answer is not understood, has given no color.
 
 * **What is sent.** The xterm query for the background color, OSC 11
   (`ESC ] 11 ; ? BEL`), and right after it a request for the terminal's

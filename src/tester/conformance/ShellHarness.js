@@ -3,12 +3,13 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { env, execPath, kill } from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The shell side of the conformance harness, as `conformance/README.md`
  * ("The harness") specifies it: a directory of wrappers (`fvi`, which runs
  * the implementation under test, `flan`, which runs its `flan` if it has one,
- * and `quote`) put first on the `PATH`, and
+ * `quote`, and `session`) put first on the `PATH`, and
  * the running of command lines by `bash -c` in an environment of just that
  * `PATH` and `HOME`. Node-only. The conformance runner (`run-cli.js`) and the
  * manual's example check (`../lint/check-examples.js`) both run their command
@@ -125,6 +126,12 @@ export class ShellHarness {
    * accepts without overflowing a signed 32-bit integer (`2^31 - 1` ms).
    */
   static MAX_TIMEOUT_MS = 2_147_483_647;
+
+  /**
+   * @type {string} The path of the script which runs a command in a
+   * pseudo-terminal. It is in Python, as Node has no way to make one by itself.
+   */
+  static #SESSION = fileURLToPath(new URL('./session.py', import.meta.url));
 
   /**
    * @type {RegExp} Matcher for a diagnostic of something not supported yet: its
@@ -322,7 +329,10 @@ export class ShellHarness {
       return `#!/bin/bash\nexec ${words.map(ShellHarness.shellQuote).join(' ')} "$@"\n`;
     };
     const quote    = '#!/bin/bash\nexec fvi --read-format=string:whole-file it "$@"\n';
-    const wrappers = [['fvi', wrapperOf(command)], ['quote', quote]];
+    const session  = wrapperOf(['python3', ShellHarness.#SESSION]);
+    const wrappers = [
+      ['fvi', wrapperOf(command)], ['quote', quote], ['session', session]
+    ];
 
     if (flanCommand !== null) {
       wrappers.push(['flan', wrapperOf(flanCommand)]);

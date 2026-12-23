@@ -141,4 +141,25 @@ describe('KeyReader', () => {
       }
     }
   });
+
+  test('says when what is held is surely the start of a reply', () => {
+    for (const [text, isReplying] of /** @type {Array<*>} */ ([
+      ['a',           false],
+      ['\x1b',        false],
+      ['\x1b[',       false],
+      ['\x1b]11',     false],
+      ['\x1b]11;',    true],
+      ['\x1b]11;rgb', true],
+      ['\x1b[?',      true],
+      ['\x1b[?62;1',  true],
+      ['\x1b[?62;1c', false]
+    ])) {
+      const reader = new KeyReader();
+
+      reader.read(text);
+      expect(reader.isReplying).toBe(isReplying);
+      reader.flush();
+      expect(reader.isReplying).toBe(false);
+    }
+  });
 });

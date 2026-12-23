@@ -72,7 +72,8 @@ The top level groups the areas by what their cases are mostly about:
   terminal as a device (`cli/tty/`: the `--tty` option, so color at each depth
   and mode, palettes, width, the right margin, the border, and wrapping, with
   color and without). For `flan`, `cli/flan/`: running a program from a file,
-  stdin, or `--eval`, its errors, writes which fail, and `--debug-ast`.
+  stdin, or `--eval`, its errors, writes which fail, and `--debug-ast`; and
+  `cli/session/`: its interactive session, at a terminal.
 * `labs/` holds everything imported from the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project: the generated areas
   `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies
@@ -420,12 +421,14 @@ language must implement alike:
 * The command line runs as `bash -c`, with `set -o pipefail` in effect, so
   that a pipeline such as `fvi ... | quote` reports `fvi`'s failure rather
   than `quote`'s success.
-* `fvi`, `flan`, and `quote` are found through `PATH`, which begins with a
+* `fvi`, `flan`, `quote`, and `session` are found through `PATH`, which begins
+  with a
   directory the harness makes, holding `fvi`, a wrapper which runs the
   implementation under test; `flan`, a wrapper which runs that
   implementation's `flan`, if it has one (a run of an implementation without
-  one skips the commands which run `flan`, and says how many); and `quote`, a
-  wrapper for exactly
+  one skips the commands which run `flan`, and says how many); `session`, which
+  runs a command at a terminal (see "Interactive sessions", below); and `quote`,
+  a wrapper for exactly
   `fvi --read-format=string:whole-file it`: `quote` writes its whole stdin as
   one string value, which is how a case pins colored or otherwise unprintable
   output in FVAL1's own string form (`\e` for an escape
@@ -442,11 +445,79 @@ language must implement alike:
 * The command line runs in a session of its own (`setsid()`), so with no
   controlling terminal, and with stdin empty: so a program's `terminal` is
   never present (`terminal.isPresent` is `false`), wherever the suite is
-  run from.
+  run from, but for what `session` runs.
 * Stdout and stderr are compared bytewise with the expectations (stdout as
   a string value after `| quote`, as described above), and the status with
   the `exit` line (0 when there is none). A case is identified in a report
   by its file and the line of its `$`.
+
+### Interactive sessions
+
+`flan` starts an [interactive session](../docs/tools/flan.md#interactive-session)
+only at a terminal. `session` gives it one:
+
+<pre>
+session <i>command</i> [<i>argument</i> ...] -- <i>step</i> ...
+</pre>
+
+It runs the command at a pseudo-terminal of its own, 80 columns by 24 rows, does
+the steps, and waits for the command to end. Then it writes what the terminal
+shows, from the first prompt on, and exits with the command's status, or for one
+which a signal ended, with 128 and the signal's number, as a shell does.
+
+<!-- examples: skip: case-file syntax, not a terminal session -->
+```console
+$ session flan --tty=none -- 13 Left 2 Enter '_ + 1' Enter Ctrl-D
+> 123
+123
+> _ + 1
+124
+>
+--
+```
+
+Each step is one argument:
+
+* The name of a key presses it: `Enter`, `Opt-Enter`, `Backspace`, `Delete`,
+  `Left`, `Right`, `Up`, `Down`, `Home`, `End`, <code>Ctrl-<i>X</i></code>, or
+  <code>Opt-<i>X</i></code>, with _X_ an uppercase ASCII letter.
+* The name of a signal, such as `SIGTERM`, sends it to the command. It must come
+  at a new prompt, or after one of the next two.
+* <code>Line:<i>text</i></code> waits until a line which the entry has written,
+  and ended, is exactly the text.
+* <code>At:<i>text</i></code> waits until the cursor is at the end of a line which
+  is exactly the text, its prompt included.
+* Anything else is typed as it is. (A text which is one of the above is typed in
+  two steps.)
+
+After `Enter`, `Ctrl-C`, or a signal, the next step waits for a new prompt, `> `
+with nothing after it, unless it is a `Line:`. Nothing else is waited for, and
+nothing ever waits for a length of time, which would fail now and then on a slow
+machine. So a case says itself what else it depends on:
+
+* Before a `Ctrl-C` in an entry which is running, the entry writes a line, and a
+  `Line:` waits for it. Otherwise, the `Ctrl-C` could come before the entry
+  runs.
+* What is typed is drawn in the session's own time. That matters only to a key
+  which leaves what is drawn behind (`Ctrl-L`, or with `TERM=dumb`, `Ctrl-C`), so
+  an `At:` comes before one, and after a `Ctrl-L`.
+* The steps end the session.
+
+What the terminal shows is its text alone, as someone would read it: the rows,
+those which have scrolled off or been cleared included, without color, and
+without the spaces at the end of each. So a case does not depend on how an
+implementation draws. `session` knows the few control sequences which the
+sessions here write, and only ASCII characters.
+
+If something else goes wrong, `session` says what on stderr, and exits with
+status 125: a step waits for what does not come within 50 seconds in all, the
+command ends before the steps do or writes what `session` cannot show, or the
+command leaves the terminal in another mode than it found it in.
+
+`TERM` is `xterm-256color` unless the command line sets it. A case gives `flan`
+the option `--tty=none`, since the session otherwise asks the terminal for its
+background color, and nothing answers. It avoids typing `Ctrl-D` with
+`TERM=dumb`, which some systems' terminals echo and others' do not.
 
 ### The in-process run
 

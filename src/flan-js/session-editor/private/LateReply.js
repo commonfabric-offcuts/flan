@@ -37,6 +37,10 @@ export class LateReply {
     + '|\\[(?:\\?[0-9;]*)?'
     + ')?$');
 
+  /** @type {RegExp} Matches a text whose beginning no key sends. */
+  static #SURE_START_REGEX = new RegExp(
+    `^${LateReply.#ESC}(?:\\]11;|\\[\\?)`);
+
   /**
    * Indicates whether a text is the start of a reply, short of all of it, so
    * that the rest may come. It may also be all there is, as an Escape by itself
@@ -48,6 +52,17 @@ export class LateReply {
   static isStart(text) {
     return (text.length < LateReply.#MAX_LENGTH)
       && LateReply.#START_REGEX.test(text);
+  }
+
+  /**
+   * Indicates whether the start of a reply ({@link LateReply.isStart}) has gone
+   * far enough that it can be nothing else, so that the rest is sure to come.
+   *
+   * @param {string} text The start of a reply.
+   * @returns {boolean} `true` iff it has.
+   */
+  static isSureStart(text) {
+    return LateReply.#SURE_START_REGEX.test(text);
   }
 
   /**

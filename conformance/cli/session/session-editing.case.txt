@@ -1,0 +1,84 @@
+#
+# The keys which edit an entry in an interactive session.
+#
+
+# The cursor moves within the line, and what is typed goes in there.
+
+$ session flan --tty=none -- 13 Left 2 Enter Ctrl-D
+> 123
+123
+>
+--
+
+$ session flan --tty=none -- '2 + 3' Home 1 End 4 Enter Ctrl-D
+> 12 + 34
+46
+>
+--
+
+$ session flan --tty=none -- '2 + 3' Ctrl-A 1 Ctrl-E 4 Enter Ctrl-D
+> 12 + 34
+46
+>
+--
+
+# By words, whose characters are ASCII letters and digits, and `_`.
+
+$ session flan --tty=none -- '[a_1, 22]' Opt-B Opt-B Ctrl-K '1, 22]' Enter \
+  Ctrl-D
+> [1, 22]
+[
+  1,
+  22
+]
+>
+--
+
+# Deleting: a character either way, a word, and either part of the line.
+
+$ session flan --tty=none -- 1234 Backspace Left Delete Enter Ctrl-D
+> 12
+12
+>
+--
+
+$ session flan --tty=none -- 123 Left Ctrl-D Enter Ctrl-D
+> 12
+12
+>
+--
+
+$ session flan --tty=none -- '10 + 200' Ctrl-W 3 Enter Ctrl-D
+> 10 + 3
+13
+>
+--
+
+$ session flan --tty=none -- 'nope 7' Left Ctrl-U Enter Ctrl-D
+> 7
+7
+>
+--
+
+# A line wider than the terminal goes on in the next row, and is edited there.
+
+$ session flan --tty=none -- \
+  '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabcde".length' \
+  Home Delete '"--' Enter Ctrl-D
+> "--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abcde".length
+82
+>
+--
+
+# `Ctrl-L` clears the screen, but for the entry.
+
+$ session flan --tty=none -- 1 Enter '2 +' 'At:> 2 +' Ctrl-L \
+  'At:> 2 +' 3 Enter Ctrl-D
+> 1
+1
+> 2 +
+> 2 +3
+5
+>
+--
