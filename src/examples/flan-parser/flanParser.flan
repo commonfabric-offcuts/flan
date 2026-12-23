@@ -3773,11 +3773,22 @@ class Parser {
   let namespaces = {}
 
   // What is bound here: a record of the `names` of the innermost block, or what
-  // else binds names as one does, and what is `around` it, likewise. Each name
-  // has a record of what `kind` of thing binds it, and, for a class where this
-  // is in its code, its `members`, as `membersAhead()` gives them. One which
-  // `isAhead` is bound by a function or the like which is not parsed yet.
-  let scope = { names: {} }
+  // else binds names as one does, what is `around` it, likewise, and how many
+  // scopes are, its `depth`. Each name has a record of what `kind` of thing
+  // binds it, and at what `depth`; and, for a class where this is in its code,
+  // its `members`, as `membersAhead()` gives them. If what binds it is a
+  // function or the like which is not parsed yet, it has where the code starts
+  // which it is in scope in, `since`.
+  let scope = { depth: 0, names: {} }
+
+  // Where the last reference to each namespace starts, by its name.
+  let namespaceUses = {}
+
+  // The scope of the members of the class which this is in the body of, if it
+  // is in one: its `depth`; what is `around` it, likewise; and the
+  // `assignments` in the body which wait for its end, a `ListBuilder` of what
+  // `checkAssigned()` takes, each with the `name` which it assigns.
+  let ?classScope = void
 
   // The name of the value which a top-level program is run against, if it is.
   let ?boundName = void
@@ -3790,6 +3801,9 @@ class Parser {
   // constructor which it is in has called the superclass's so far.
   let isInMember = false
   let callsSuper = false
+
+  // Whether the text is a prelude's, which has imports and nothing else.
+  let isPrelude = false
 
   // The problem to stop with in place of any other which is found from here on.
   let ?override = void
@@ -3826,11 +3840,13 @@ class Parser {
 
       if (namespace?) {
         namespaces = { ...namespaces, (namespace): [] }
-        names      = { ...names, (namespace): { kind: @namespace } }
+        names      = { ...names, (namespace): { depth: 0, kind: @namespace } }
       } else {
         node.payload[@bindings].forEach(fn (-, binding) {
-          names        = { ...names, (binding[@name]): { kind: @import } }
-          preludeNames = { ...preludeNames, (binding[@name]): true }
+          const name = binding[@name]
+
+          names        = { ...names, (name): { depth: 0, kind: @import } }
+          preludeNames = { ...preludeNames, (name): true }
         })
       }
     })
@@ -3844,7 +3860,7 @@ class Parser {
       hidesPrelude = preludeNames[itemName]?
     }
 
-    scope = { :names }
+    scope = { depth: 0, :names }
     parseStatements("", form == @topLevel, fn (all) { parsed = all })
     run()
 
@@ -3875,11 +3891,9 @@ class Parser {
   * returns: Their nodes.
   ---
   public imports(path :: String) :: Array {
-    const whole = this.program(path, @program, prelude: [UNIVERSAL_PRELUDE])
+    isPrelude = true
 
-    if (whole.payload[@body].payload[@span]?) {
-      stop("A prelude has import statements only.")
-    }
+    const whole = this.program(path, @program, prelude: [UNIVERSAL_PRELUDE])
 
     return (whole.payload[@imports] ?? []).map(
       fn (-, node) => #core.flan.ast.Import@1 {
@@ -4250,17 +4264,33 @@ class Parser {
   }
 
   ---
-  Stops at a name which is declared already in the innermost block.
+  Stops at a name which is declared already in the innermost block, or which the
+  code before it uses as a namespace where the declared name is in scope.
 
   * args:
     * name: The name.
-    * start: Where it is.
+    * nameStart: Where it is.
+    * start: Where to stop if it is declared already. By default, that is where
+      the name is.
   ---
-  fn checkNew(name :: Symbol, start :: Int) :: void {
+  fn checkNew(name :: Symbol, nameStart :: Int, start :: ?Int) :: void {
     const ?found = scope[@names][name]
 
-    if (found? && !(found[@isAhead] ?? false)) {
-      failTwice(name, start)
+    if (!found?) {
+      return
+    } else if (!found[@since]?) {
+      failTwice(name, start ?? nameStart)
+    }
+
+    const ?use = namespaceUses[name]
+
+    if (use? && (use >= found[@since])) {
+      stop(
+        ```
+          Cannot declare `${shownName(name.string)}`: it is used above as a \
+          namespace.
+          -```,
+        nameStart)
     }
   }
 
@@ -4282,23 +4312,24 @@ class Parser {
     * name: The name.
     * kind: What kind of thing binds it: a key of `BOUND_KINDS`, or `@let` or
       `@optLet`.
-    * isAhead: Whether what binds it is yet to be parsed. By default, it is not.
+    * since: Where the code starts which it is in scope in, if what binds it is
+      yet to be parsed.
     * members: The class's members, for the name of one in its own code.
   ---
   fn declare(
     name     :: Symbol,
     kind     :: Symbol,
-    :isAhead :: ?Boolean,
+    :since   :: ?Int,
     :members :: ?Record
   ) :: void {
     if (preludeNames[name]?) {
       hidesPrelude = true
     }
 
-    scope = {
-      ...scope,
-      names: { ...scope[@names], (name): { :?isAhead, :kind, :?members } }
-    }
+    const depth = scope[@depth]
+    const entry = { :depth, :kind, :?members, :?since }
+
+    scope = { ...scope, names: { ...scope[@names], (name): entry } }
   }
 
   ---
@@ -4306,7 +4337,7 @@ class Parser {
   after it.
   ---
   fn enterScope() :: void {
-    scope = { around: scope, names: {} }
+    scope = { around: scope, depth: scope[@depth] + 1, names: {} }
   }
 
   ---
@@ -4323,7 +4354,7 @@ class Parser {
     while (here?) {
       const ?found = here[@names][name]
 
-      if (found? && !(isParsed && (found[@isAhead] ?? false))) {
+      if (found? && !(isParsed && found[@since]?)) {
         return found
       }
 
@@ -4379,7 +4410,7 @@ class Parser {
       return false
     }
 
-    const ?found = lookUp(name, false)
+    const ?found = lookUp(name, true)
 
     return found? && (found[@kind] == @namespace)
   }
@@ -4400,7 +4431,8 @@ class Parser {
       return referenceTo(name, start)
     }
 
-    at += 1
+    at           += 1
+    namespaceUses = { ...namespaceUses, (name): start }
 
     // What a reference binds is noted once, at the first one.
     const key      = readMemberName(place)
@@ -4702,7 +4734,9 @@ class Parser {
 
       isAtTop = false
 
-      if (tokens[at][@text] == "export") {
+      if (isPrelude) {
+        stop("A prelude has import statements only.", start)
+      } else if (tokens[at][@text] == "export") {
         stop("Cannot use `export` except at the top level of a module.", start)
       } else if (isUnused) {
         at += 1
@@ -5020,6 +5054,7 @@ class Parser {
   bind, which are in scope in all of them.
   ---
   fn declareRun() :: void {
+    const since = tokens[at][@start]
     let i = at
 
     while (true) {
@@ -5029,7 +5064,7 @@ class Parser {
       if (!name?) {
         return
       } else if (!scope[@names][name]?) {
-        declare(name as Symbol, @function, isAhead: true)
+        declare(name as Symbol, @function, :since)
       }
 
       i = skipBetween(statementEnd(i))
@@ -5189,7 +5224,13 @@ class Parser {
     const isWhole  = name.string.locate(".")? && !found?
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
     const shown    = isWhole ? name.string : shownName(name.string)
+    const depth    = found? ? found[@depth] : -1
     const operator = tokens[at][@text]
+    const assigned = { :depth, :kind, :name, :shown, :start }
+
+    // A member of the class may yet have the name.
+    const mayWait = (classScope? && !isWhole
+      && (depth < classScope[@depth]))
 
     fn finish(expr :: Pickle, ?isOpt) :: void {
       go(then, {
@@ -5200,15 +5241,20 @@ class Parser {
       })
     }
 
-    if (kind == @unbound) {
-      stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
-    } else if (kind == @const) {
-      stop(`Cannot bind $`const ${shown}$`.`, start)
-    } else if (BOUND_KINDS[kind]?) {
-      stop(`Cannot bind ${BOUND_KINDS[kind]} $`${shown}$`.`, start)
+    if (!mayWait) {
+      checkAssigned(assigned)
     }
 
     at += 1
+
+    const ?mark = (operator == "=") ? readMark(line) : void
+    const whole = { ...assigned, mark: ?mark }
+
+    if (mayWait) {
+      classScope[@assignments].add(whole)
+    } else {
+      checkAssigned(whole)
+    }
 
     if (operator != "=") {
       // The operator is what is before the `=`.
@@ -5220,18 +5266,63 @@ class Parser {
       return
     }
 
-    const ?mark = readMark(line)
-
-    if (!mark?) {
-      parseExpression(line, fn (expr) { finish(expr) })
-    } else if (kind == @optLet) {
+    if (mark?) {
       parseMarkedResult(line, fn (expr) { finish(expr, true) })
     } else {
+      parseExpression(line, fn (expr) { finish(expr) })
+    }
+  }
+
+  ---
+  Stops at an assignment to what may not be assigned, or not what it is
+  assigned.
+
+  * args:
+    * assigned: A record of the `kind` of thing which the assignment's name is
+      bound by, or `@unbound`; how the name is `shown`; where the assignment is,
+      its `start`; and the token of the `mark` after its `=`, if it has one.
+  ---
+  fn checkAssigned(assigned :: Record) :: void {
+    const kind  = assigned[@kind]
+    const shown = assigned[@shown]
+    const start = assigned[@start]
+    const ?mark = assigned[@mark]
+
+    if (kind == @unbound) {
+      stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
+    } else if (kind == @const) {
+      stop(`Cannot bind $`const ${shown}$`.`, start)
+    } else if (BOUND_KINDS[kind]?) {
+      stop(`Cannot bind ${BOUND_KINDS[kind]} $`${shown}$`.`, start)
+    } else if (mark? && (kind != @optLet)) {
       stop(
         `Cannot assign with $`?$` to $`${
           shown}$`: it is declared without $`?$`, so it may not hold $`void$`.`,
         mark[@start])
     }
+  }
+
+  ---
+  Checks the assignments which waited for the end of the body of the class which
+  this is in. One whose name a member has is of that member. Another may be of a
+  member of the class around this one, and so waits for the end of that; or else
+  it is of what was bound where it is.
+  ---
+  fn settleAssignments() :: void {
+    const members = scope[@names]
+    const ?around = classScope[@around]
+
+    classScope[@assignments].build().forEach(fn (-, assigned) {
+      const ?member = members[assigned[@name]]
+
+      if (member?) {
+        checkAssigned({ ...assigned, kind: member[@kind] })
+      } else if (around? && (assigned[@depth] < around[@depth])) {
+        around[@assignments].add(assigned)
+      } else {
+        checkAssigned(assigned)
+      }
+    })
   }
 
   ---
@@ -6407,7 +6498,7 @@ class Parser {
     const ?name = isNamed ? readBoundName(line) : void
 
     if (isDefining && isNamed) {
-      checkNew(name, defining[@memberStart] ?? nameStart)
+      checkNew(name, nameStart, ?defining[@memberStart])
     }
 
     fn parseBody(superclass :: Pickle) :: void {
@@ -6449,6 +6540,7 @@ class Parser {
   fn parseMembers(then :: Function, name :: Symbol) :: void {
     const outerLine    = line
     const outerScope   = scope
+    const ?outerClass  = classScope
     const wasInMember  = isInMember
     const didCallSuper = callsSuper
     const members      = membersAhead(at)
@@ -6462,7 +6554,9 @@ class Parser {
       if (doc?) {
         readDocComment()
       } else if (tokens[at][@text] == "}") {
+        settleAssignments()
         at        += 1
+        classScope = ?outerClass
         line       = outerLine
         scope      = outerScope
         isInMember = wasInMember
@@ -6483,8 +6577,11 @@ class Parser {
     declare(name, @class, :members)
     declare(@class, @class, :members)
     enterScope()
+    classScope = {
+      around: ?outerClass, assignments: new ListBuilder(), depth: scope[@depth]
+    }
     members[@names].forEach(fn (member, -) {
-      declare(member, @function, isAhead: true)
+      declare(member, @function, since: tokens[at][@start])
     })
     isInMember = true
     line       = IN_BLOCK
@@ -6558,7 +6655,7 @@ class Parser {
       const nameStart = isFinal ? tokens[at - 2][@start] : own
 
       if (isFunction) {
-        checkNew(name, own)
+        checkNew(name, token[@start], own)
       }
 
       parseFunctionRest(line, fn (node) {
