@@ -1299,15 +1299,10 @@ impl<'a> Parser<'a> {
             }
         };
         let span = self.span_from(kw_pos);
-        let var_span = if kw_word == "return" {
-            span.clone()
-        } else {
-            target_span
-        };
         let call = Expr::MethodCall {
             target: Box::new(Expr::Var {
                 name: target_name,
-                span: var_span,
+                span: target_span,
             }),
             name: Wtf8String::from("break"),
             name_span: Span::default(),

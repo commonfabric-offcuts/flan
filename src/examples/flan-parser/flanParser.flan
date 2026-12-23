@@ -5,8 +5,7 @@ manual's `docs/flan/grammar.md` has the syntax, and its `docs/flan/ast/` the
 nodes, their spans, and what each form is made into.
 
 It is an example of a program of some size, and nothing depends on it. It parses
-a part of Flan: programs of the forms `@program` and `@expression`, with no
-imports and no classes. What it finds beyond that is the problem
+all of Flan but classes. What it finds of those is the problem
 `examples.flanParser.NotYet@1 { start, what }`. Text which is not well-formed is
 `examples.flanParser.SyntaxError@1 { start, what }`, which has not the built-in
 parser's message. In both, `start` counts the code points before the problem.
@@ -236,11 +235,7 @@ The reserved words which begin what the parser does not parse yet, each with
 what that is.
 ---
 const LATER_WORDS = {
-  class:  "a class",
-  final:  "a class",
-  import: "an import",
-  super:  "a `super`",
-  this:   "a `this`"
+  class: "a class", final: "a class", super: "a `super`", this: "a `this`"
 }
 
 ---
@@ -257,8 +252,9 @@ The other reserved words, as the keys of a record.
 ---
 const OTHER_WORDS = {
   as: true, breaker: true, catch: true, const: true, delete: true, else: true,
-  export: true, extends: true, finally: true, hole: true, instanceof: true,
-  let: true, new: true, public: true, static: true, unused: true, void: true
+  export: true, extends: true, finally: true, hole: true, import: true,
+  instanceof: true, let: true, new: true, public: true, static: true,
+  unused: true, void: true
 }
 
 ---
@@ -271,14 +267,23 @@ const VALUE_ENDS = {
 }
 
 ---
-The classes which every program has without importing them, in the order in
-which its AST has their import's bindings.
+The import which every program has without writing it, of the classes which it
+may use. A program's AST has it with the bindings which the program uses.
 ---
-const PRELUDE_CLASSES = [
-  @Any, @Value, @Object, @Array, @Blob, @Boolean, @Float, @Hash, @Int,
-  @Message, @Null, @Pickle, @Quant, @Record, @String, @Symbol, @Undefined,
-  @Error, @Function
-]
+const UNIVERSAL_PRELUDE = #core.flan.ast.Import@1 {
+  bindings: [
+    @Any, @Value, @Object, @Array, @Blob, @Boolean, @Float, @Hash, @Int,
+    @Message, @Null, @Pickle, @Quant, @Record, @String, @Symbol, @Undefined,
+    @Error, @Function
+  ].map(fn (-, name) => { key: name, :name }),
+  source:   "core:base"
+}
+
+---
+The name of the argument which a top-level program is given the function which
+writes a result as. The text cannot write it.
+---
+const EMIT_NAME = "emit result"
 
 ---
 The most components which an unquoted tag may have.
@@ -1822,6 +1827,82 @@ fn blockNode(
 }
 
 ---
+Gives an import its bindings.
+
+* args:
+  * node: The import's node.
+  * bindings: The bindings, which there may be none of.
+* returns: The node with them.
+---
+fn withBindings(node :: Pickle, bindings :: Array) :: Pickle {
+  const payload = node.payload.without(@bindings)
+
+  return #core.flan.ast.Import@1 {
+    ...payload, bindings: ?((bindings.length == 0) ? void : bindings)
+  }
+}
+
+---
+Makes the body of a top-level program: a function which is given what writes a
+result, and the value it is run against if there is one, and calls the first
+with what each of the program's expressions gives.
+
+* args:
+  * statements: The statements, as `Parser`'s `parseStatement()` gives them.
+  * optName: The name to bind an expression's value to.
+  * span: The span of them all, if there are any.
+  * itemName: The name of the value it is run against, if it has one.
+* returns: The function's node.
+---
+fn topLevelNode(
+  statements :: Records,
+  optName    :: String,
+  :span      :: ?Record,
+  :itemName  :: ?Symbol
+) :: Pickle {
+  const emitting = statements.map(fn (-, statement) {
+    const node = statement[@node]
+
+    if ((statement[@kind] != @other)
+        || (node.tag == @core.flan.ast.VarSet@1)) {
+      return statement
+    }
+
+    // An expression may produce no value, which writes nothing.
+    const ownSpan = node.payload[@span]
+    const item    = optItem(node, ownSpan, optName)
+
+    return {
+      kind: @other,
+      node: madeCallNode(
+        varRefNode(EMIT_NAME, ownSpan), @"op ()", item[@args], ownSpan)
+    }
+  })
+
+  return #core.flan.ast.Function@1 {
+    args:      [symbolOf(EMIT_NAME), ?itemName].map(fn (-, name) => (
+      #core.flan.ast.Arg@1 { kind: @required, :name })),
+    expr:      blockNode({ isOpt: false, statements: emitting }, ?span),
+    resultOpt: true,
+    :?span
+  }
+}
+
+---
+Gets the span of a list of nodes.
+
+* args:
+  * nodes: The nodes, in the order of the text.
+* returns: The span, or `void` if there are none.
+---
+fn spanOfAll(nodes :: Array) :: ?Record {
+  if (nodes.length != 0) {
+    return cover(
+      nodes[0].payload[@span], nodes[nodes.length - 1].payload[@span])
+  }
+}
+
+---
 Makes the item which an optional argument or element is: the spread of an array
 of its operand's value, or of an empty one where the operand produces none.
 
@@ -2166,18 +2247,19 @@ fn unspanned(node :: Pickle) :: Pickle {
 }
 
 ---
-Finds which of the prelude's classes a program's body refers to, and does not
-bind itself where it does.
+Finds which of some names a program's body refers to, and does not bind itself
+where it does.
 
 * args:
   * body: The body's node.
-* returns: The classes' names, as the keys of a record.
+  * names: The names, as the keys of a record.
+* returns: Those which it refers to, likewise.
 ---
-fn freeClassesOf(body :: Pickle) :: Record {
+fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
   let found    = {}
   let ?waiting = { node: body, scope: {} }
 
-  // Adds nodes to visit, each with the names in scope there which hide a class.
+  // Adds nodes to visit, each with the names which are bound there.
   fn visitAll(nodes :: Array, scope :: Record) :: void {
     nodes.forEach(fn (-, node) { waiting = { after: ?waiting, :node, :scope } })
   }
@@ -2193,7 +2275,7 @@ fn freeClassesOf(body :: Pickle) :: Record {
     if (tag == @core.flan.ast.VarRef@1) {
       const name = payload[@name]
 
-      if (PRELUDE_CLASSES.locate(name)? && !scope[name]?) {
+      if (names[name]? && !scope[name]?) {
         found = { ...found, (name): true }
       }
     } else if (tag == @core.flan.ast.Block@1) {
@@ -2280,10 +2362,18 @@ class Parser {
   // record.
   let identNames = {}
 
-  // The prelude's classes which the text refers to, likewise; and whether it
-  // also binds the name of one, so that some of those may be to what it binds.
-  let classNames = {}
-  let hidesClass = false
+  // The names which a prelude binds, likewise; those of them which the text
+  // refers to; and whether the text also binds one, so that some of those may
+  // be to what it binds.
+  let preludeNames = {}
+  let usedNames = {}
+  let hidesPrelude = false
+
+  // The namespaces which the text may refer to the names of, each with the
+  // bindings of its import so far; and those which a declaration around what is
+  // being parsed hides, as the keys of a record.
+  let namespaces = {}
+  let hiddenNames = {}
 
   constructor(tokens :: Records) {}
 
@@ -2292,44 +2382,165 @@ class Parser {
 
   * args:
     * path: The path for the program's span.
-    * isExpression: Whether the program is to be just one expression, and not
-      the statements of a block.
+    * form: The form of program which it is.
+    * itemName: The name of the value which a top-level program is run against,
+      if it is.
+    * prelude: The nodes of the imports which the program has without writing
+      them.
   * returns: The program's node.
   ---
-  public program(path :: String, isExpression :: Boolean) :: Pickle {
+  public program(
+    path      :: String,
+    form      :: Form,
+    :itemName :: ?Symbol,
+    :prelude  :: Array
+  ) :: Pickle {
     let ?parsed
+
+    prelude.forEach(fn (-, node) {
+      const ?namespace = node.payload[@namespace]
+
+      if (namespace?) {
+        namespaces = { ...namespaces, (namespace): [] }
+      } else {
+        node.payload[@bindings].forEach(fn (-, binding) {
+          preludeNames = { ...preludeNames, (binding[@name]): true }
+        })
+      }
+    })
+
+    if (form == @topLevel) {
+      preludeNames = { ...preludeNames, exit: true }
+    }
+
+    const written = readImports()
+
+    if (itemName?) {
+      declare(itemName)
+    }
 
     parseStatements("", fn (all) { parsed = all })
     run()
 
+    const body = bodyOf(parsed, form, ?itemName)
+
+    return #core.flan.ast.Program@1 {
+      :body,
+      imports: ?importsOf(prelude, written, usedIn(body)),
+      span:    {
+        ...(spanOfAll([
+          ...written, ?(body.payload[@span]? ? body : void)
+        ]) ?? {}),
+        :path
+      }
+    }
+  }
+
+  ---
+  Parses the text as imports and nothing else.
+
+  * returns: Their nodes.
+  ---
+  public imports() :: Array {
+    const nodes = readImports()
+
+    if (tokens[at][@kind] != @end) {
+      fail(tokens[at])
+    }
+
+    return nodes
+  }
+
+  ---
+  Makes the body of a program.
+
+  * args:
+    * parsed: Its statements, as `parseStatements()` gives them.
+    * form: The form of program which it is.
+    * itemName: The name of the value which it is run against, if it is.
+  * returns: The body's node.
+  ---
+  fn bodyOf(
+    parsed   :: Record,
+    form     :: Form,
+    itemName :: ?Symbol
+  ) :: Pickle {
     const statements = parsed[@statements]
     const nodes      = [
       ...statements.map(fn (-, x) => x[@node]), ?parsed[@result]
     ]
-    const ?span      = (nodes.length == 0) ? void : cover(
-      nodes[0].payload[@span], nodes[nodes.length - 1].payload[@span])
+    const ?span      = spanOfAll(nodes)
 
-    if (isExpression && ((nodes.length != 1) || parsed[@result]?
-        || parsed[@hasSeparator] || (statements[0][@kind] != @other)
-        || (nodes[0].tag == @core.flan.ast.Block@1)
-        || (nodes[0].tag == @core.flan.ast.VarSet@1))) {
-      malformed("statements where one expression is wanted", 0)
-    }
-
-    const body     = isExpression ? nodes[0] : blockNode(parsed, ?span)
-
-    const found    = hidesClass ? freeClassesOf(body) : classNames
-    const names    = PRELUDE_CLASSES.filter(fn (-, name) => found[name]?)
-    const ?imports = (names.length == 0) ? void : [
-      #core.flan.ast.Import@1 {
-        bindings: names.map(fn (-, name) => { key: name, :name }),
-        source:   "core:base"
+    if (form == @program) {
+      return blockNode(parsed, ?span)
+    } else if (form == @expression) {
+      if ((nodes.length != 1) || parsed[@result]? || parsed[@hasSeparator]
+          || (statements[0][@kind] != @other)
+          || (nodes[0].tag == @core.flan.ast.Block@1)
+          || (nodes[0].tag == @core.flan.ast.VarSet@1)) {
+        malformed("statements where one expression is wanted", 0)
       }
-    ]
 
-    return #core.flan.ast.Program@1 {
-      :body, :?imports, span: { ...(span ?? {}), :path }
+      return nodes[0]
+    } else if (parsed[@result]?) {
+      malformed("a `=>` in a top-level program",
+        parsed[@result].payload[@span][@start])
     }
+
+    const body = topLevelNode(statements, optName(), :?span, :?itemName)
+
+    if (!usedIn(body)[@exit]?) {
+      return body
+    }
+
+    // A program which uses `exit`, and does not bind it, has it from its vat.
+    const exit = #core.flan.ast.VarDef@1 {
+      expr: callNode(
+        #core.flan.ast.VarRef@1 { name: @intrinsics }, @"get exit", []),
+      name: @exit
+    }
+
+    return topLevelNode(
+      [{ kind: @var, node: exit }, ...statements], optName(), :?span,
+      :?itemName)
+  }
+
+  ---
+  Gets the names of the prelude which a program's body uses.
+
+  * args:
+    * body: The body's node.
+  * returns: The names, as the keys of a record.
+  ---
+  fn usedIn(body :: Pickle) :: Record => (
+    hidesPrelude ? freeNamesOf(body, preludeNames) : usedNames)
+
+  ---
+  Gets the imports which a program's AST has.
+
+  * args:
+    * prelude: The nodes of those which it does not write. It has of these only
+      the bindings which it uses.
+    * written: The nodes of those which it writes.
+    * used: The names of the prelude which it uses, as the keys of a record.
+  * returns: The nodes, or `void` if there are none.
+  ---
+  fn importsOf(prelude :: Array, written :: Array, used :: Record) :: ?Array {
+    // Gets the bindings of the references to a namespace.
+    fn finish(node :: Pickle) :: Pickle {
+      const ?namespace = node.payload[@namespace]
+
+      return namespace? ? withBindings(node, namespaces[namespace]) : node
+    }
+
+    const own = prelude.map(fn (-, node) => (node.payload[@namespace]?
+      ? finish(node)
+      : withBindings(node, node.payload[@bindings].filter(
+        fn (-, binding) => used[binding[@name]]?)))
+    ).filter(fn (-, node) => node.payload[@bindings]?)
+    const all = [...own, ...written.map(fn (-, node) => finish(node))]
+
+    return ?((all.length == 0) ? void : all)
   }
 
   ---
@@ -2542,18 +2753,28 @@ class Parser {
   }
 
   ---
-  Reads the name of something which is declared.
+  Reads the name of something which is declared. Once it is in scope, it is for
+  `declare()` to note.
 
   * returns: The name.
   ---
-  fn readBoundName() :: Symbol {
-    const name = symbolOf(readName())
+  fn readBoundName() :: Symbol => symbolOf(readName())
 
-    if (PRELUDE_CLASSES.locate(name)?) {
-      hidesClass = true
+  ---
+  Notes that a name is bound from here on, up to the end of what is around it,
+  which puts `hiddenNames` back.
+
+  * args:
+    * name: The name.
+  ---
+  fn declare(name :: Symbol) :: void {
+    if (preludeNames[name]?) {
+      hidesPrelude = true
     }
 
-    return name
+    if (namespaces[name]?) {
+      hiddenNames = { ...hiddenNames, (name): true }
+    }
   }
 
   ---
@@ -2565,11 +2786,194 @@ class Parser {
   * returns: The node.
   ---
   fn referenceTo(name :: String, start :: Int) :: Pickle {
-    if (PRELUDE_CLASSES.locate(symbolOf(name))?) {
-      classNames = { ...classNames, (name): true }
+    if (isNamespace(name)) {
+      malformed("a namespace with no name after it", start)
+    } else if (preludeNames[name]?) {
+      usedNames = { ...usedNames, (name): true }
     }
 
     return varRefNode(name, spanFrom(start))
+  }
+
+  ---
+  Tells whether a name is that of a namespace, where it is next.
+
+  * args:
+    * name: The name.
+  * returns: Whether it is.
+  ---
+  fn isNamespace(name :: String) :: Boolean => (
+    namespaces[name]? && !hiddenNames[name]?)
+
+  ---
+  Reads a reference to a variable, or to one of the names of a namespace,
+  through that name.
+
+  * args:
+    * place: Where it stands.
+  * returns: The node.
+  ---
+  fn readReference(place :: Record) :: Pickle {
+    const start = tokens[at][@start]
+    const name  = readName()
+
+    if (!isNamespace(name) || (peek(place)[@text] != ".")) {
+      return referenceTo(name, start)
+    }
+
+    at += 1
+
+    if (peek(place)[@kind] == @end) {
+      fail(peek(place))
+    }
+
+    // What a reference binds is noted once, at the first one.
+    const key      = readMemberName()
+    const whole    = `${name}.${key.string}`
+    const bindings = namespaces[name]
+
+    if (!bindings.filter(fn (-, binding) => binding[@key] == key)[0]?) {
+      namespaces = {
+        ...namespaces,
+        (name): [...bindings, { :key, name: symbolOf(whole) }]
+      }
+    }
+
+    return varRefNode(whole, spanFrom(start))
+  }
+
+  // Imports.
+
+  ---
+  Reads the imports which a program begins with.
+
+  * returns: Their nodes. One of a namespace has no bindings yet.
+  ---
+  fn readImports() :: Array {
+    const nodes = new ListBuilder()
+
+    while (true) {
+      // The AST has no text of a doc comment.
+      while (tokens[at][@kind] == @docComment) {
+        at += 1
+      }
+
+      if (tokens[at][@text] != "import") {
+        return nodes.build()
+      }
+
+      lineStart = at
+      nodes.add(readImport())
+
+      const after = peek(IN_STATEMENT)
+
+      if (after[@text] == ";") {
+        at += 1
+      } else if (after[@kind] != @end) {
+        fail(after)
+      }
+    }
+  }
+
+  ---
+  Reads an import, whose word is next.
+
+  * returns: Its node.
+  ---
+  fn readImport() :: Pickle {
+    const start = tokens[at][@start]
+    let ?namespace
+    let ?bindings
+
+    at += 1
+
+    if (peek(IN_STATEMENT)[@text] == "{") {
+      at += 1
+      bindings = readImportBindings()
+    } else if (peek(IN_STATEMENT)[@kind] == @end) {
+      fail(peek(IN_STATEMENT))
+    } else {
+      namespace  = readBoundName()
+      namespaces = { ...namespaces, (namespace): [] }
+    }
+
+    expect("from", IN_STATEMENT)
+
+    const source = readImportSource()
+
+    return #core.flan.ast.Import@1 {
+      :?bindings, :?namespace, :source, span: spanFrom(start)
+    }
+  }
+
+  ---
+  Reads the bindings of an import, after its `{`, through its `}`.
+
+  * returns: The bindings, each a record of its `key` and `name`.
+  ---
+  fn readImportBindings() :: Array {
+    const bindings = new ListBuilder()
+
+    fn readBinding() :: void {
+      const isKey = ((tokens[at][@kind] == @string)
+        || (tokens[at + 1][@text] == ":"))
+      const ?key  = isKey ? readMemberName() : void
+
+      if (isKey) {
+        expect(":")
+      }
+
+      const name = readBoundName()
+
+      bindings.add({ key: key ?? name, :name })
+      // One which has the name of a prelude's takes its place.
+      preludeNames = preludeNames.without(name)
+    }
+
+    readBinding()
+
+    while (readSeparator("}")) {
+      readBinding()
+    }
+
+    return bindings.build()
+  }
+
+  ---
+  Reads the source of an import: a scheme, a `:`, and a path if there is one,
+  with nothing between them.
+
+  * returns: The source.
+  ---
+  fn readImportSource() :: String {
+    const scheme = peek(IN_STATEMENT)
+
+    if (scheme[@kind] != @word) {
+      fail(scheme)
+    }
+
+    at += 1
+
+    const colon = tokens[at]
+
+    if ((colon[@text] != ":") || (colon[@start] != scheme[@end])) {
+      fail(colon)
+    }
+
+    at += 1
+
+    const path    = tokens[at]
+    const hasPath = ((path[@start] == colon[@end])
+      && ((path[@kind] == @word) || (path[@kind] == @oddWord)))
+
+    if (!hasPath) {
+      return `${scheme[@text]}:`
+    } else if (path[@kind] == @oddWord) {
+      fail(path)
+    }
+
+    at += 1
+    return `${scheme[@text]}:${path[@text]}`
   }
 
   ---
@@ -2646,6 +3050,7 @@ class Parser {
   ---
   fn parseStatements(closer :: String, then :: Function) :: void {
     const statements = new ListBuilder()
+    const outerNames = hiddenNames
     let hasSeparator = false
 
     fn isEnd() :: Boolean {
@@ -2660,6 +3065,7 @@ class Parser {
         fail(tokens[at])
       }
 
+      hiddenNames = outerNames
       go(then, {
         :hasSeparator, :isOpt, :?result, statements: statements.build()
       })
@@ -2784,6 +3190,10 @@ class Parser {
       const isFunction = (text == "fn") && isNameAt(at + 1)
 
       parseExpression(IN_STATEMENT, fn (node) {
+        if (isFunction) {
+          declare(node.payload[@name])
+        }
+
         go(then, { kind: isFunction ? @func : @other, :node })
       })
     }
@@ -2838,6 +3248,7 @@ class Parser {
     const ?isOpt = guard[@isOpt] ? true : void
 
     fn finish(expr :: Pickle) :: void {
+      declare(name)
       go(then, {
         kind: @var,
         node: #core.flan.ast.VarDef@1 {
@@ -3132,10 +3543,9 @@ class Parser {
     const token    = peek(place)
     const text     = token[@text]
 
-    // The reference to the breaker has the span of the words, but for that of a
-    // `return`, which has the span of its value too.
-    fn target() :: Pickle => varRefNode(
-      `break ${name}`, (word == "return") ? spanFrom(start) : wordSpan)
+    // The reference to the breaker has the span of the words which say which one
+    // it is, and not of the value.
+    fn target() :: Pickle => varRefNode(`break ${name}`, wordSpan)
 
     fn finish(args :: Array) :: void {
       go(then, callNode(target(), @break, args, spanFrom(start)))
@@ -3247,9 +3657,15 @@ class Parser {
 
       at += 1
 
-      const ?catchArg = (peek(place)[@text] == "(") ? readCatchArg() : void
+      const ?catchArg  = (peek(place)[@text] == "(") ? readCatchArg() : void
+      const outerNames = hiddenNames
+
+      if (catchArg?) {
+        declare(catchArg.payload[@name])
+      }
 
       parseBlock(place, fn (handler) {
+        hiddenNames = outerNames
         parseFinally(body, handler, ?catchArg)
       })
     })
@@ -3301,6 +3717,7 @@ class Parser {
     const start         = tokens[at][@start]
     const wasInFunction = isInFunction
     const outerReturn   = hasReturn
+    const outerNames    = hiddenNames
 
     at += 1
 
@@ -3328,6 +3745,7 @@ class Parser {
 
       isInFunction = wasInFunction
       hasReturn    = outerReturn
+      hiddenNames  = outerNames
       go(then, #core.flan.ast.Function@1 {
         :args,
         :expr,
@@ -3338,6 +3756,9 @@ class Parser {
       })
     }
 
+    // The names are bound in the body, and not in the guards.
+    [?name, ...args.map(fn (-, arg) => ?arg.payload[@name])].forEach(
+      fn (-, bound) { declare(bound) })
     isInFunction = true
     hasReturn    = false
 
@@ -3947,7 +4368,7 @@ class Parser {
     } else if (text == "{") {
       parseRecord(then)
     } else if (isIdentForm(at)) {
-      go(then, referenceTo(readName(), start))
+      go(then, readReference(place))
     } else if (text == "#") {
       parseHashForm(place, then)
     } else {
@@ -4005,7 +4426,7 @@ class Parser {
 
       go(then, varRefNode(`break ${name}`, spanFrom(start)))
     } else {
-      go(then, referenceTo(readName(), start))
+      go(then, readReference(place))
     }
   }
 
@@ -4036,8 +4457,10 @@ class Parser {
 
     if (token[@text] == "(") {
       parseParentheses(parseRest)
+    } else if (token[@kind] == @end) {
+      fail(token)
     } else {
-      go(parseRest, referenceTo(readName(), token[@start]))
+      go(parseRest, readReference(place))
     }
   }
 
@@ -4659,10 +5082,13 @@ class Parser {
     } else if (kind == @string) {
       return tokens[at + 2][@text] == ":"
     } else if ((kind == @number) || (kind == @word) || (kind == @oddWord)) {
-      const after = tokens[keyEnd(at + 1)][@text]
+      const end   = keyEnd(at + 1)
+      const after = tokens[end][@text]
 
-      return ((after == ":") || ((kind == @word) && !isReserved(text)
-        && ((after == ",") || (after == "}"))))
+      // `{ x }` is taken as a record with a bad entry; `{ x.y }` is a block.
+      return ((after == ":")
+        || ((kind == @word) && !isReserved(text) && (end == (at + 2))
+          && ((after == ",") || (after == "}"))))
     } else if (text != "(") {
       return false
     }
@@ -4861,28 +5287,27 @@ class FlanParser {
     * path: What to call the text, which the AST's span has as its `path`. By
       default, it is `"text"`.
     * form: The form of program which the text is of, as `flanCode.parse()` has
-      it. By default, it is `@program`. `@topLevel` is not parsed yet.
+      it. By default, it is `@program`.
     * itemName: The name of the value which a program of the form `@topLevel`
-      is run against.
-    * prelude: Imports to parse the text after. None are parsed yet.
+      is run against, if it is. No other form uses it.
+    * prelude: The text of imports which the program is parsed after, as if it
+      began with them. The AST has those which the program uses.
   * returns: The program's AST, a `core.flan.ast.Program@1`.
   ---
   public parse(
-    text             :: String,
-    :path            :: ?String,
-    :form            :: ?Form,
-    unused :itemName :: ?Symbol,
-    :prelude         :: ?String
+    text      :: String,
+    :path     :: ?String,
+    :form     :: ?Form,
+    :itemName :: ?Symbol,
+    :prelude  :: ?String
   ) :: Pickle {
-    if ((form ?? @program) == @topLevel) {
-      notYet("a program of the form `@topLevel`", 0)
-    } else if (prelude?) {
-      notYet("a prelude", 0)
-    }
+    const given = (prelude?
+      ? new Parser(this.tokens(prelude)).imports()
+      : [])
 
-    const parser = new Parser(new Tokenizer(text).read())
-
-    return parser.program(path ?? "text", (form ?? @program) == @expression)
+    return new Parser(this.tokens(text)).program(
+      path ?? "text", form ?? @program, :?itemName,
+      prelude: [UNIVERSAL_PRELUDE, ...given])
   }
 
   ---

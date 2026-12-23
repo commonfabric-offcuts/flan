@@ -1,21 +1,35 @@
 fn intPayload(n) {
   let bytes = []
   let v = n
+
   while (true) {
     const b = v & 0xff
     bytes = [b, ...bytes]
     v = v >> 8
+
     const done = (v == 0) ? ((b & 0x80) == 0) : ((v == -1) && ((b & 0x80) != 0))
     if (done) { break }
   }
+
   => [bytes.length, ...bytes]
 }
 
 const prefix = [0x66, 0x6c, 0x61, 0x6e, 0x3a]
 const i = intrinsics.iota()
+
 const iotaStream = [...prefix, 0x80, ...intPayload(i.sequence)] as Blob
-const outIotaStream = [...prefix, 0x80, ...intPayload(stdout.iota.sequence)] as Blob
-const outObjStream = [...prefix, 0x81, 0x80, ...intPayload(stdout.iota.sequence)] as Blob
+const outIotaStream = [
+  ...prefix,
+  0x80,
+  ...intPayload(stdout.iota.sequence)
+] as Blob
+const outObjStream = [
+  ...prefix,
+  0x81,
+  0x80,
+  ...intPayload(stdout.iota.sequence)
+] as Blob
+
 [
   i.hash(@flan).blob == iotaStream.hash(@sha256).blob,
   stdout.iota.hash(@flan).blob == outIotaStream.hash(@sha256).blob,

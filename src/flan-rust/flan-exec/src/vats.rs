@@ -217,6 +217,22 @@ impl VatObjHandle {
             .expect("vat children_cache mutex not poisoned")
             .remove(&child_vat);
     }
+
+    /// Returns a stable pointer identity for this handle's `children_cache`
+    /// (used by GC to deduplicate traversal).
+    #[inline]
+    pub(crate) fn cache_ptr(&self) -> usize {
+        Arc::as_ptr(&self.children_cache) as usize
+    }
+
+    /// Snapshots all currently cached child `VatObjHandle`s for GC marking.
+    pub(crate) fn cached_children(&self) -> Vec<VatObjHandle> {
+        let cache = self
+            .children_cache
+            .lock()
+            .expect("vat children_cache mutex not poisoned");
+        cache.values().cloned().collect()
+    }
 }
 
 /// A `Forwarder` object standing in `vat_id` for an object owned by
@@ -583,12 +599,12 @@ impl VatState {
         }
         self.ended_vats = all_vats;
         self.file_system = None;
-        self.extra_file_systems.clear();
+        self.extra_file_systems = Vec::new();
         self.init_state = VatInitState::Started;
-        self.locals.clear();
-        self.origins.clear();
-        self.iota_locals.clear();
-        self.module_records.clear();
+        self.locals = HashMap::new();
+        self.origins = HashMap::new();
+        self.iota_locals = HashMap::new();
+        self.module_records = HashMap::new();
         children
     }
 }
@@ -648,6 +664,37 @@ impl KeyBloom {
     }
 }
 
+enum EphemeronTargets<'v> {
+    One(&'v RuntimeValue),
+    Many(Vec<&'v RuntimeValue>),
+}
+
+impl<'v> EphemeronTargets<'v> {
+    fn push(&mut self, val: &'v RuntimeValue) {
+        match self {
+            Self::One(first) => {
+                let first = *first;
+                *self = Self::Many(vec![first, val]);
+            }
+            Self::Many(vec) => vec.push(val),
+        }
+    }
+
+    fn extend_into(self, out: &mut Vec<&'v RuntimeValue>) -> usize {
+        match self {
+            Self::One(v) => {
+                out.push(v);
+                1
+            }
+            Self::Many(vec) => {
+                let n = vec.len();
+                out.extend(vec);
+                n
+            }
+        }
+    }
+}
+
 /// Per-GC weak-table index and fast-path filters built once from [`VatTable`]
 /// at the start of a collection.
 ///
@@ -663,7 +710,7 @@ pub(crate) struct GcWeakState<'v> {
     /// needs to visit the weak tables).
     pub(crate) had_entries: bool,
     /// Ephemeron activations keyed by `locals` / `origins` key.
-    ephemerons: HashMap<IdentityKey, Vec<&'v RuntimeValue>>,
+    ephemerons: HashMap<IdentityKey, EphemeronTargets<'v>>,
     /// Non-arena weak keys not yet proved live (only shrinks during mark).
     pub(crate) pending_non_arena: HashSet<IdentityKey>,
     func_eph_bits: IdBitset,
@@ -743,8 +790,7 @@ impl<'v> GcWeakState<'v> {
     fn fire_arena_key(&mut self, key: IdentityKey, ephemeron_stack: &mut Vec<&'v RuntimeValue>) {
         self.ephemeron_ops += 1;
         if let Some(vals) = self.ephemerons.remove(&key) {
-            self.ephemeron_ops += vals.len();
-            ephemeron_stack.extend(vals);
+            self.ephemeron_ops += vals.extend_into(ephemeron_stack);
             if self.ephemerons.is_empty() && self.pending_non_arena.is_empty() {
                 self.active = false;
             }
@@ -760,8 +806,7 @@ impl<'v> GcWeakState<'v> {
         self.ephemeron_ops += 1;
         if self.pending_non_arena.remove(&key) {
             if let Some(vals) = self.ephemerons.remove(&key) {
-                self.ephemeron_ops += vals.len();
-                ephemeron_stack.extend(vals);
+                self.ephemeron_ops += vals.extend_into(ephemeron_stack);
             }
             if self.pending_non_arena.is_empty() {
                 self.has_iota_keys = false;
@@ -888,6 +933,9 @@ pub(crate) struct VatTable {
     /// Maps each remade object (built-in capability or `Error`) to the vat its
     /// original belongs to (cleared at sweep when the remade object dies).
     remade_origin: HashMap<IdentityKey, VatId>,
+    /// Number of ended vats currently still in `vats` (used for O(1) skip of
+    /// ended-vat reachability tracking when no vats have ended).
+    ended_vat_count: usize,
 }
 
 impl VatTable {
@@ -927,7 +975,26 @@ impl VatTable {
             vats,
             module_library: ModuleLibrary::embedded(),
             remade_origin: HashMap::new(),
+            ended_vat_count: 0,
         }
+    }
+
+    /// Number of ended vats currently retained in the table.
+    #[inline]
+    pub(crate) fn ended_vat_count(&self) -> usize {
+        self.ended_vat_count
+    }
+
+    /// Total number of vats currently retained in the table (including root).
+    #[cfg(test)]
+    pub(crate) fn vat_count(&self) -> usize {
+        self.vats.len()
+    }
+
+    /// Notes a vat-table mutation (such as reaping a child vat) toward the GC
+    /// allocation threshold so tight make/end/reap loops collect promptly.
+    pub(crate) fn note_weak_alloc(&mut self) {
+        self.weak_allocs_since_gc = self.weak_allocs_since_gc.saturating_add(1);
     }
 
     /// Allocates a fresh non-zero handle UID within this session (for
@@ -1012,6 +1079,7 @@ impl VatTable {
                 iota_locals: HashMap::new(),
             },
         );
+        self.weak_allocs_since_gc = self.weak_allocs_since_gc.saturating_add(1);
         id
     }
 
@@ -1061,6 +1129,7 @@ impl VatTable {
             && vat.ending.is_none()
         {
             vat.ending = Some(VatEnding::new(Problem::EndedByInterrupt {}, Vec::new()));
+            self.ended_vat_count += 1;
         }
     }
 
@@ -1085,6 +1154,7 @@ impl VatTable {
         if let Some(vat) = self.vats.get_mut(&id) {
             if vat.ending.is_none() {
                 vat.ending = Some(ending);
+                self.ended_vat_count += 1;
             }
             vat.release_on_end()
         } else {
@@ -1102,7 +1172,57 @@ impl VatTable {
     #[allow(dead_code)]
     pub(crate) fn remove_vat(&mut self, id: VatId) {
         debug_assert_ne!(id, VatId::ROOT, "root vat is never removed");
-        self.vats.remove(&id);
+        if let Some(removed) = self.vats.remove(&id)
+            && removed.is_ended()
+        {
+            self.ended_vat_count = self.ended_vat_count.saturating_sub(1);
+        }
+    }
+
+    /// Removes every ended vat that is no longer reachable from `VatId::ROOT`,
+    /// any live vat handle (`VatObjHandle`), `Forwarder`, `VatsHandle`, active
+    /// call frame, or their unreaped `.children` trees.
+    pub(crate) fn sweep_unreachable_ended_vats(&mut self, root_live_vats: &HashSet<VatId>) {
+        if self.ended_vat_count == 0 {
+            return;
+        }
+        let mut reachable: HashSet<VatId> = HashSet::with_capacity(root_live_vats.len() + 2);
+        let mut queue: Vec<VatId> = Vec::with_capacity(root_live_vats.len() + 2);
+        queue.push(VatId::ROOT);
+        for &vid in root_live_vats {
+            queue.push(vid);
+        }
+        // Any non-ended vat and its children are always reachable.
+        for (&vid, state) in &self.vats {
+            if !state.is_ended() {
+                queue.push(vid);
+            }
+        }
+        while let Some(vid) = queue.pop() {
+            if !reachable.insert(vid) {
+                continue;
+            }
+            if let Some(state) = self.vats.get(&vid) {
+                for cid in state.children_ids() {
+                    if !reachable.contains(&cid) {
+                        queue.push(cid);
+                    }
+                }
+            }
+        }
+        let dead: Vec<VatId> = self
+            .vats
+            .iter()
+            .filter_map(|(&vid, state)| {
+                (vid != VatId::ROOT && state.is_ended() && !reachable.contains(&vid)).then_some(vid)
+            })
+            .collect();
+        for vid in dead {
+            self.remove_vat(vid);
+        }
+        if self.vats.capacity() > 64 && self.vats.len() * 4 < self.vats.capacity() {
+            self.vats.shrink_to_fit();
+        }
     }
 
     /// Records `origin -> local` in `vat`'s weak `locals` map.
@@ -1250,18 +1370,35 @@ impl VatTable {
         }
         let mut state = GcWeakState::empty();
         state.had_entries = true;
+        let total_eph: usize = self
+            .vats
+            .values()
+            .filter(|v| !v.is_ended())
+            .map(|v| v.locals.len() + v.origins.len())
+            .sum();
+        if total_eph > 0 {
+            state.ephemerons.reserve(total_eph);
+        }
         for vat in self.vats.values() {
             if vat.is_ended() {
                 continue;
             }
             for (&key, entry) in &vat.locals {
                 state.ephemeron_ops += 1;
-                state.ephemerons.entry(key).or_default().push(&entry.value);
+                state
+                    .ephemerons
+                    .entry(key)
+                    .and_modify(|t| t.push(&entry.value))
+                    .or_insert(EphemeronTargets::One(&entry.value));
                 state.register_ephemeron_key(key);
             }
             for (&key, entry) in &vat.origins {
                 state.ephemeron_ops += 1;
-                state.ephemerons.entry(key).or_default().push(&entry.value);
+                state
+                    .ephemerons
+                    .entry(key)
+                    .and_modify(|t| t.push(&entry.value))
+                    .or_insert(EphemeronTargets::One(&entry.value));
                 state.register_ephemeron_key(key);
             }
             for &(ov, oid) in vat.iota_locals.keys() {
@@ -1630,11 +1767,27 @@ mod tests {
             (trace_steps, eph_ops, elapsed_us)
         };
 
-        let (steps_10k, ops_10k, _us_10k) = run_chain(10_000);
-        let (steps_40k, ops_40k, _us_40k) = run_chain(40_000);
+        // Interleave 5 paired trials at 10k and 40k and take the fastest of
+        // each size to filter out parallel test-runner CPU contention while
+        // still catching any O(N^2) rescan (~16x) regardless of counter
+        // instrumentation.
+        let mut best_10k = run_chain(10_000);
+        let mut best_40k = run_chain(40_000);
+        for _ in 0..4 {
+            let cur_10k = run_chain(10_000);
+            if cur_10k.2 < best_10k.2 {
+                best_10k = cur_10k;
+            }
+            let cur_40k = run_chain(40_000);
+            if cur_40k.2 < best_40k.2 {
+                best_40k = cur_40k;
+            }
+        }
+        let (steps_10k, ops_10k, us_10k) = best_10k;
+        let (steps_40k, ops_40k, us_40k) = best_40k;
 
-        // 4x chain length must produce ~4x trace steps AND ~4x ephemeron ops
-        // (strictly linear; a quadratic scanner produces ~16x ephemeron ops).
+        // 4x chain length must produce ~4x trace steps, ~4x ephemeron ops, and
+        // <= 8x wall-clock time (strictly linear; a quadratic scanner takes ~16x).
         assert!(
             steps_40k <= steps_10k * 5,
             "expected linear trace scaling (~4x): 10k={steps_10k}, 40k={steps_40k}"
@@ -1650,6 +1803,10 @@ mod tests {
         assert!(
             ops_40k >= ops_10k * 3,
             "expected proportional ephemeron ops: 10k={ops_10k}, 40k={ops_40k}"
+        );
+        assert!(
+            us_40k <= us_10k.max(2_000) * 8,
+            "expected sub-8x wall-clock scaling at 4x size (linear ~4x, quadratic ~16x): 10k={us_10k}us, 40k={us_40k}us"
         );
     }
 
@@ -2206,7 +2363,10 @@ const vatH = vatG.children[0]
             .eval(setup, Some("entry1"), ParseMode::Repl)
             .expect("setup");
 
-        // Trigger interrupt shortly after entering `faceM[@call](faceG[@spin])`.
+        // Trigger interrupt shortly after entering `faceM[@call](fn () => faceG[@call](faceM[@spin]))`
+        // so `vatM` (the parent) is innermost on `cont_stack` above its child `vatG`.
+        // Without Pass 1 (`mark_interrupted`), ending `vatM` first would overwrite
+        // `vatG` with `EndedByController` instead of `EndedByInterrupt`.
         let flag_thread = Arc::clone(&flag);
         let handle = std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(20));
@@ -2214,7 +2374,7 @@ const vatH = vatG.children[0]
         });
         let err = session
             .eval(
-                "faceM[@call](faceG[@spin])",
+                "faceM[@call](fn () => faceG[@call](faceM[@spin]))",
                 Some("entry2"),
                 ParseMode::Repl,
             )
@@ -2255,7 +2415,7 @@ const vatH = vatG.children[0]
                     None,
                 );
                 let src = r#"
-const childProg = dataFormats.flanCode.parse("fn main() { fn ping(n, pong) => n == 0 ? 0 : pong(n - 1, ping); fn solo(n) => n == 0 ? 0 : 1 + solo(n - 1); return { :ping, :solo } }")
+const childProg = dataFormats.flanCode.parse("fn main() { fn ping(n, pong) => n == 0 ? 0 : pong(n - 1, ping); fn solo(n) => n == 0 ? 0 : 1 + solo(n - 1); fn ring(n, next) => n == 0 ? 0 : 1 + next(n - 1); return { :ping, :solo, :ring } }")
 const v1 = vats.make(childProg)
 const f1 = v1.init()
 const v2 = vats.make(childProg)
@@ -2265,7 +2425,25 @@ const soloOverflow = try { f1[@solo](600) } catch (e) { => [e.problem.tag, e.cau
 const v3 = vats.make(childProg)
 const f3 = v3.init()
 const pingOverflow = try { f3[@ping](5000, f2[@ping]) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
-=> [soloOk, soloOverflow, pingOverflow]
+
+// Ring of 10 vats so total depth reaches > 4096 while each single vat stays
+// under 450 frames (< MAX_CALL_DEPTH = 512), specifically testing MAX_TOTAL_CALL_DEPTH.
+const ringProg = dataFormats.flanCode.parse("fn main() { let next = null; fn setNext(f) { next = f }; fn step(n) => n == 0 ? 0 : 1 + next(n - 1); return { :setNext, :step } }")
+let ringFaces = []
+let ri = 0
+while (ri < 10) {
+  ringFaces = [...ringFaces, vats.make(ringProg).init()]
+  ri += 1
+}
+ri = 0
+while (ri < 10) {
+  ringFaces[ri][@setNext](ringFaces[(ri + 1) % 10][@step])
+  ri += 1
+}
+const ringOk = ringFaces[0][@step](3000)
+const ringOverflow = try { ringFaces[0][@step](4500) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
+
+=> [soloOk, soloOverflow, pingOverflow, ringOk, ringOverflow]
 "#;
                 let val = session
                     .eval(src, None, ParseMode::Eval)
@@ -2276,7 +2454,7 @@ const pingOverflow = try { f3[@ping](5000, f2[@ping]) } catch (e) { => [e.proble
                     .expect("stringify");
                 assert_eq!(
                     rendered,
-                    "[450,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+                    "[450,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],3000,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
                 );
             })
             .expect("spawn 1 MiB thread");
@@ -2309,7 +2487,24 @@ const vTop = vats.make(topProg)
 const face = vTop.init(resultFile: stdout, format: dataFormats.fval1)
 const topNames = try { face.run() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? "<none>") }
 
-=> [mainNames, guardNames, topNames]
+// A spanless AST for `const main = fn () { throw #a.b {} }; => main()` is a
+// plain program (not `fn main`), so its outer top-level frame must NOT be
+// dropped.
+fn stripSpans(v) {
+  if (v instanceof Array) { return v.map(fn (-, x) => stripSpans(x)) }
+  if (v instanceof Record) {
+    let out = {}
+    v.forEach(fn (k, x) { if (k != @span) { out = { ...out, (k): stripSpans(x) } } })
+    return out
+  }
+  if (v instanceof Pickle) { return intrinsics.pickle(v.tag, stripSpans(v.payload)) }
+  return v
+}
+const spanlessConstMain = stripSpans(dataFormats.flanCode.parse("const main = fn () { throw #a.b {} }; => main()"))
+const vConstMain = vats.make(spanlessConstMain)
+const constMainNames = try { vConstMain.init() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? "<none>") }
+
+=> [mainNames, guardNames, topNames, constMainNames]
 "#;
         let val = session
             .eval(src, None, ParseMode::Eval)
@@ -2318,9 +2513,12 @@ const topNames = try { face.run() } catch (e) { => e.stack.map(fn (unused i, f) 
         let rendered = session
             .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
             .expect("stringify");
-        // Each stack ends at the program's outermost frame (`main`, `check`,
-        // or the top-level body) and omits the desugaring's `init` / `VatFace.run`.
-        assert_eq!(rendered, r#"[[@helper,@main],[@check],[@helper,"<none>"]]"#);
+        // Each desugared outermost call (`main`, `check`, top-level body) ends
+        // the stack; the spanless plain `const main` keeps its outer frame.
+        assert_eq!(
+            rendered,
+            r#"[[@helper,@main],[@check],[@helper,"<none>"],["<none>","<none>"]]"#
+        );
     }
 
     #[test]
@@ -2409,7 +2607,7 @@ const child = vats.make(flanCode.parse("""
   fn main() {
     let brk = null
     block b { brk = breaker b }
-    return [f, new K(), brk, one, twoInt]
+    return [f, new K(), brk, one, twoInt, intrinsics]
   }
 """, path: "kid"))
 const face = child.init()
@@ -2420,6 +2618,7 @@ const localOp = caller(fn () => f."op instanceof from"(1))
 const localInfix = caller(fn () => 1 instanceof f)
 const fwdMissing = caller(fn () => face[0][0])
 const fwdInfix = caller(fn () => 1 instanceof face[0])
+const fwdIntrinsicsInfix = caller(fn () => 1 instanceof face[5])
 const fwdDirectOp = caller(fn () => face[0]."op instanceof from"(1))
 const fwdArity = caller(fn () => face[0](1))
 const fwdGuard = caller(fn () => face[1].m("bad"))
@@ -2428,6 +2627,14 @@ const fwdMapGuard = caller(fn () => ["bad"].map(face[4]))
 const fwdBreaker = caller(fn () => face[2].break(1))
 const fwdBoom = caller(fn () => face[1].boom())
 
+// Boundary errors allocate an Error iota only in the calling vat, not in the
+// object's vat (`[1, 2]`).
+const iotaVat = vats.make(flanCode.parse("fn main() => [fn (x) => x, fn () => intrinsics.iota().sequence]")).init()
+const before = [iotaVat[1](), intrinsics.iota().sequence]
+unused const boundaryErr = try { => iotaVat[0]() } catch (e) { => e }
+const after = [iotaVat[1](), intrinsics.iota().sequence]
+const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) == 2)
+
 => [
   // Local direct `op instanceof from` has no built-in frame; `instanceof` has `infix instanceof`.
   localOp.length == 3 && !((localOp[0][@builtIn]?) ?? false),
@@ -2435,6 +2642,7 @@ const fwdBoom = caller(fn () => face[1].boom())
   // Forwarder boundary errors carry the caller's stack with non-empty call span.
   fwdMissing.length == 3 && !((fwdMissing[0][@builtIn]?) ?? false) && hasStart(fwdMissing[0]) && fwdMissing[1][@name] == @caller,
   fwdInfix.length == 4 && fwdInfix[0][@builtIn]? == true && fwdInfix[0][@name] == @"infix instanceof" && hasStart(fwdInfix[1]) && fwdInfix[2][@name] == @caller,
+  fwdIntrinsicsInfix.length == 4 && fwdIntrinsicsInfix[0][@builtIn]? == true && fwdIntrinsicsInfix[0][@name] == @"infix instanceof" && hasStart(fwdIntrinsicsInfix[1]) && fwdIntrinsicsInfix[2][@name] == @caller,
   fwdDirectOp.length == 3 && !((fwdDirectOp[0][@builtIn]?) ?? false) && hasStart(fwdDirectOp[0]) && fwdDirectOp[1][@name] == @caller,
   fwdArity.length == 3 && !((fwdArity[0][@builtIn]?) ?? false) && hasStart(fwdArity[0]) && fwdArity[1][@name] == @caller,
   fwdGuard.length == 3 && !((fwdGuard[0][@builtIn]?) ?? false) && hasStart(fwdGuard[0]) && fwdGuard[1][@name] == @caller,
@@ -2443,7 +2651,8 @@ const fwdBoom = caller(fn () => face[1].boom())
   // Built-in method on target object behind forwarder: built-in frame then caller's stack with call span.
   fwdBreaker.length == 4 && fwdBreaker[0][@builtIn]? == true && fwdBreaker[0][@name] == @break && hasStart(fwdBreaker[1]) && fwdBreaker[2][@name] == @caller,
   // Error raised inside callee Flan code keeps callee's stack with none of the caller's frames.
-  fwdBoom.length == 1 && fwdBoom[0][@name] == @boom && fwdBoom[0][@span][@path] == "kid"
+  fwdBoom.length == 1 && fwdBoom[0][@name] == @boom && fwdBoom[0][@span][@path] == "kid",
+  iotaDeltasOk
 ]
 "#;
         let val = session
@@ -2455,7 +2664,370 @@ const fwdBoom = caller(fn () => face[1].boom())
             .expect("stringify");
         assert_eq!(
             rendered,
-            "[true,true,true,true,true,true,true,true,true,true,true]"
+            "[true,true,true,true,true,true,true,true,true,true,true,true,true]"
         );
+    }
+
+    #[test]
+    fn outermost_desugaring_call_ends_stack_in_main_and_top_level() {
+        let compile_and_get_init =
+            |src: &str, mode: ParseMode, heap: &mut SessionHeap, vats: &mut VatTable| {
+                let prelude_scope = prelude_scope_bindings(&[]);
+                let empty_scope = HashMap::new();
+                let surface =
+                    parse_program(src, Some("p.flan"), mode, &prelude_scope, &empty_scope)
+                        .expect("parse");
+                let core_program = lower_program(
+                    &surface,
+                    &[],
+                    if mode == ParseMode::TopLevel {
+                        Some(None)
+                    } else {
+                        None
+                    },
+                );
+                check_core_program(
+                    &core_program,
+                    src,
+                    Some("p.flan"),
+                    CoreCheckOptions::default(),
+                    &prelude_scope,
+                    &empty_scope,
+                    &empty_scope,
+                )
+                .expect("check");
+                let vat_prog = vat_program_of(core_program).expect("vat_program_of");
+                let plan = IotaPlan::for_desugaring(&vat_prog);
+                let mut prelude_vals = HashMap::new();
+                for &cls in BuiltinClass::PRELUDE {
+                    prelude_vals.insert(
+                        Wtf8String::from(cls.name()),
+                        RuntimeValue::Class(ClassObject::Class(cls)),
+                    );
+                }
+                let mut resolved_imports = HashMap::new();
+                for imp in &vat_prog.program.imports {
+                    for b in &imp.bindings {
+                        if let Some(v) = prelude_vals.get(&b.key) {
+                            resolved_imports.insert(b.name.clone(), v.clone());
+                        }
+                    }
+                }
+                let empty_grants = HashMap::new();
+                let empty_top = HashMap::new();
+                let env = CompileEnv {
+                    imports: &resolved_imports,
+                    prelude: &prelude_vals,
+                    grants: &empty_grants,
+                    top_level: &empty_top,
+                    auto_last_value: false,
+                    last_value: None,
+                    is_repl: false,
+                    top_block_depth: 0,
+                    module_iota_source: None,
+                    module_exports: None,
+                    iota_plan: Some(&plan),
+                };
+                let code = compile_core_program(
+                    &vat_prog.program,
+                    Rc::new(SourceEntry {
+                        path: Some("p.flan".to_string()),
+                        text: Some(src.to_string()),
+                    }),
+                    &env,
+                );
+                Vm::run_root(
+                    code,
+                    heap,
+                    vats,
+                    VatId::ROOT,
+                    false,
+                    &empty_top,
+                    &None,
+                    &[],
+                    None,
+                    None,
+                )
+                .expect("eval init")
+                .value
+                .expect("init fn")
+            };
+
+        let run_driver = |driver_src: &str,
+                          grants: HashMap<Wtf8String, RuntimeValue>,
+                          heap: &mut SessionHeap,
+                          vats: &mut VatTable| {
+            let prelude_scope = prelude_scope_bindings(&[]);
+            let grant_scope: HashMap<Wtf8String, flan_parse::BindingInfo> = grants
+                .keys()
+                .map(|k| {
+                    (
+                        k.clone(),
+                        flan_parse::BindingInfo {
+                            kind: flan_parse::BindingKind::Prelude,
+                        },
+                    )
+                })
+                .collect();
+            let surface = parse_program(
+                driver_src,
+                Some("driver.flan"),
+                ParseMode::Program,
+                &prelude_scope,
+                &grant_scope,
+            )
+            .expect("parse driver");
+            let core_program = lower_program(&surface, &[], None);
+            let empty_top = HashMap::new();
+            let empty_vals = HashMap::new();
+            let env = CompileEnv {
+                imports: &empty_vals,
+                prelude: &empty_vals,
+                grants: &grants,
+                top_level: &empty_top,
+                auto_last_value: false,
+                last_value: None,
+                is_repl: false,
+                top_block_depth: 0,
+                module_iota_source: None,
+                module_exports: None,
+                iota_plan: None,
+            };
+            let code = compile_core_program(
+                &core_program,
+                Rc::new(SourceEntry {
+                    path: Some("driver.flan".to_string()),
+                    text: Some(driver_src.to_string()),
+                }),
+                &env,
+            );
+            Vm::run_root(
+                code,
+                heap,
+                vats,
+                VatId::ROOT,
+                false,
+                &empty_top,
+                &None,
+                &[],
+                None,
+                None,
+            )
+            .expect("eval driver")
+            .value
+            .expect("driver value")
+        };
+
+        let (mut heap, mut vats) = make_heap_and_vats();
+
+        // 1. `fn main`: stack captured inside `helper` called from `main` ends
+        //    at `main`, omitting both the desugared `init` frame and `driver`.
+        let main_init = compile_and_get_init(
+            "fn helper() { throw #my.e@1 {} }\nfn main() => try { helper() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? \"<none>\") }",
+            ParseMode::Program,
+            &mut heap,
+            &mut vats,
+        );
+        let mut g1 = HashMap::new();
+        g1.insert(Wtf8String::from("initFn"), main_init);
+        let main_val = run_driver(
+            "fn outer() => initFn()\n=> outer()",
+            g1,
+            &mut heap,
+            &mut vats,
+        );
+        let RuntimeValue::Data(ref main_data) = main_val else {
+            panic!("expected Data array, got {main_val:?}");
+        };
+        assert_eq!(
+            flan_fval1::stringify_fval1(main_data, flan_fval1::Layout::Compact, false)
+                .expect("stringify"),
+            "[@helper,@main]"
+        );
+
+        // 2. `@topLevel`: stack captured inside `helper` called from the
+        //    top-level body ends at the anonymous body, omitting `VatFace.run`
+        //    and `outer`.
+        let top_init_throw = compile_and_get_init(
+            "fn helper() { throw #my.e@1 {} }; helper()",
+            ParseMode::TopLevel,
+            &mut heap,
+            &mut vats,
+        );
+        let out_stream = RuntimeValue::OutputStream(OutputStreamHandle::with_stream_writer_in_vat(
+            50,
+            VatId::ROOT,
+            "stdout",
+            IoStreamWriter::boxed(Box::new(Vec::new())),
+            false,
+            None,
+        ));
+        let mut g2 = HashMap::new();
+        g2.insert(Wtf8String::from("initFn"), top_init_throw);
+        g2.insert(Wtf8String::from("out"), out_stream);
+        g2.insert(
+            Wtf8String::from("fmt"),
+            RuntimeValue::DataFormat(crate::DataFormatKind::Fval1),
+        );
+        let top_val = run_driver(
+            "fn outer() { const face = initFn(resultFile: out, format: fmt); return try { face.run() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? \"<none>\") } }\n=> outer()",
+            g2,
+            &mut heap,
+            &mut vats,
+        );
+        let RuntimeValue::Data(ref top_data) = top_val else {
+            panic!("expected Data array, got {top_val:?}");
+        };
+        assert_eq!(
+            flan_fval1::stringify_fval1(top_data, flan_fval1::Layout::Compact, false)
+                .expect("stringify"),
+            r#"[@helper,"<none>"]"#
+        );
+    }
+
+    #[test]
+    fn vats_make_loading_system_module_preserves_caller_gc_roots() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+const p = flanCode.parse("import { parse } from core:options\n=> parse")
+fn go(n) {
+  const mine = fn () => n
+  vats.make(p)
+  return mine()
+}
+let i = 0
+while (i < 200 && go(i) == i) { i += 1 }
+=> i
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(rendered, "200", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn vat_children_cache_traced_as_gc_root() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+fn pad(n) { let i = 0; while (i < n) { i = (fn (x) => x + 1)(i) } }
+const seqOf = vats.make(flanCode.parse("fn main() => fn (s) => s.iota.sequence")).init()
+const v = vats.make(flanCode.parse("=> vats.make(p)"), grant: { :vats, p: flanCode.parse("=> 1") })
+v.init()
+const a = seqOf(v.children[0])
+pad(200)
+const b = seqOf(v.children[0])
+=> [a, b]
+"#;
+        for mode in [
+            TestGcMode::Disabled,
+            TestGcMode::Normal,
+            TestGcMode::ForceEveryAlloc,
+        ] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(rendered, "[4,4]", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn reaped_vats_freed_by_gc_while_held_handles_keep_end_reason() {
+        let (mut heap, mut vats) = make_heap_and_vats();
+
+        // Create, end, and reap 50 child vats without holding handles; GC must
+        // reclaim every single one from `VatTable`.
+        let root_vh = VatsHandle::new_in_vat(9, VatId::ROOT, false);
+        vats.root_mut().vats_handle = Some(root_vh.clone());
+        for _ in 0..50 {
+            let cid = vats.peek_next_vat_id();
+            let exit = heap.alloc_exit_breaker(1, cid);
+            vats.create_child(exit.id, false);
+            root_vh.push_child(cid);
+            vats.end_vat(
+                cid,
+                VatEnding::new(Problem::EndedByController {}, Vec::new()),
+            );
+            vats.root().reap_child(cid);
+        }
+        assert_eq!(vats.vat_count(), 51);
+        heap.collect_garbage_with_vats(&mut vats, |_| {});
+        assert_eq!(
+            vats.vat_count(),
+            1,
+            "unreachable reaped vats must be swept from VatTable"
+        );
+
+        // Now create a vat whose `VatObjHandle` AND a `Forwarder` are still
+        // held after reaping: GC must keep its VatState alive so `.endReason`
+        // and `VatEnded` cause remain intact, then sweep it once both handles
+        // are dropped.
+        let kept_id = vats.peek_next_vat_id();
+        let exit = heap.alloc_exit_breaker(1, kept_id);
+        vats.create_child(exit.id, false);
+        root_vh.push_child(kept_id);
+        vats.end_vat(
+            kept_id,
+            VatEnding::new(
+                Problem::Exited {
+                    status: num_bigint::BigInt::from(7),
+                },
+                Vec::new(),
+            ),
+        );
+        vats.root().reap_child(kept_id);
+        let held_vat = RuntimeValue::Vat(VatObjHandle::new(10, VatId::ROOT, kept_id));
+        let held_fwd =
+            RuntimeValue::Forwarder(ForwarderHandle::new(11, 99, VatId::ROOT, None, kept_id));
+
+        // Root only `held_vat`: kept_id survives GC with its Exited(7) endReason.
+        heap.collect_garbage_with_vats(&mut vats, |m| {
+            m.mark_value(&held_vat);
+        });
+        assert_eq!(vats.vat_count(), 2);
+        assert_eq!(
+            vats.get(kept_id)
+                .and_then(|v| v.ending.as_ref())
+                .map(|e| e.end_reason().tag().as_str()),
+            Some(Some("core.problem.Exited@1"))
+        );
+
+        // Root only `held_fwd`: kept_id still survives GC so calling `held_fwd`
+        // still reports Exited(7).
+        heap.collect_garbage_with_vats(&mut vats, |m| {
+            m.mark_value(&held_fwd);
+        });
+        assert_eq!(vats.vat_count(), 2);
+
+        // Root neither: kept_id is swept cleanly.
+        heap.collect_garbage_with_vats(&mut vats, |_| {});
+        assert_eq!(vats.vat_count(), 1);
     }
 }

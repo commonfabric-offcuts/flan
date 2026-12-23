@@ -114,19 +114,29 @@ export class ValueTokenizer extends BaseTokenizer {
   //
 
   /**
-   * Forgets what reading ahead noted, for a parser which has read ahead and
-   * rewound, to read the same text as something else. That puts no token in a
-   * tag's place, whether {@link #expectTag} or a pickle opener put one there.
-   * A place is kept by its token's position, so that a peek and then a read
-   * scan the token alike; and not every token read after it ends the place
-   * (the end of the text does not, nor does a token a subclass scans
-   * itself), while a pickle opener read after it makes another, for the
-   * token right after it. So after such a rewind, the token would otherwise
-   * be scanned as a tag again.
+   * Gets what this instance has noted of the tokens before the stream's
+   * position, for {@link #restoreState}. That is which token is in a tag's
+   * place, which is kept by the token's position, so that a peek and then a
+   * read scan the token alike. If a parser which had read further only rewound
+   * the stream, a token could be scanned by what was noted as it was read
+   * ahead.
+   *
+   * @returns {object} The state, which means nothing to any other class. A
+   *   subclass which notes more adds to it.
    */
-  forgetAhead() {
-    this.#tagExpected = false;
-    this.#tagPosition = null;
+  saveState() {
+    return { tagExpected: this.#tagExpected, tagPosition: this.#tagPosition };
+  }
+
+  /**
+   * Restores what {@link #saveState} gave, once the stream is rewound to where
+   * it was then.
+   *
+   * @param {*} state The state.
+   */
+  restoreState(state) {
+    this.#tagExpected = state.tagExpected;
+    this.#tagPosition = state.tagPosition;
   }
 
   /**

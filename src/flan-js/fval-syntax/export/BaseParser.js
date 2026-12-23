@@ -166,9 +166,35 @@ export class BaseParser {
   }
 
   /**
+   * Reads ahead: calls a function which may read any number of tokens, and
+   * then rewinds the stream to where it was, and the tokenizer to what it had
+   * noted there (see `ValueTokenizer.saveState()`). So the text is read next
+   * as if nothing had read it before, even as something else. Every reading
+   * ahead of more than one token is by this method; the tokenizer's `peek()`
+   * is for one.
+   *
+   * @template T
+   * @param {() => T} read The function.
+   * @returns {T} What it returns.
+   */
+  _prot_lookAhead(read) {
+    const tokenizer = this.#tokenizer;
+    const state     = tokenizer.saveState();
+    const mark      = this.#stream.mark();
+
+    try {
+      return read();
+    } finally {
+      mark.reset();
+      tokenizer.restoreState(state);
+    }
+  }
+
+  /**
    * Takes a mark at the stream's current position, for reading back the
    * source text of what gets parsed next (`mark.textSince()`), or to be
-   * released unused (`mark.release()`).
+   * released unused (`mark.release()`). To read ahead and rewind is for
+   * {@link #_prot_lookAhead}, as a mark does not rewind the tokenizer.
    *
    * @returns {Mark} The mark.
    */

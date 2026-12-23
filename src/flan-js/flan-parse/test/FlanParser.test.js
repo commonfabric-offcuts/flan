@@ -1,3 +1,4 @@
+import { Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricInt, FabricPickle, FabricRecord, FabricString
 } from '@this/data-model';
@@ -348,6 +349,33 @@ describe('FlanParser', () => {
     });
   });
 
+  describe('a line which begins with a sign', () => {
+    // Each has a `~` where one statement ends, and the next begins with a sign.
+    // Each is read ahead of before it is parsed: for a conditional's `:`, for
+    // what a `{` begins, for whether an array's item is an indexed entry, for
+    // whether a `?` is a presence test, or for a function's name.
+    test.each`
+      source
+      ${'x ? (fn () { a~-1 as Float }) : 5'}
+      ${'x ? (fn () { a~+1 }) : 5'}
+      ${'x ? (if (x) { a?~-1 as Float }) : 5'}
+      ${'x ? [(while (x) { a~-1 as Float })] : 5'}
+      ${'x ? (try { a() } catch { `${a}`~-1 as Float }) : 5'}
+      ${'x ? (y ? (fn () { a~-1 as Float }) : 6) : 5'}
+      ${'x ? ({ a~-1 as Float }) : 5'}
+      ${'[1: x, 2: { a~-1 as Float }]'}
+      ${'(fn f() { (a)~-1 as Float; => { a~-1 as Float } })'}
+      ${'{ a~-1 as Float; => x ? (fn () { a~-1 as Float }) : 5 }'}
+    `('begins a statement: $source', ({ source }) => {
+      // The nodes keep what they hold private, so their text is compared.
+      const parsed = (/** @type {string} */ separator) =>
+        Fval1Stringifier.stringify(
+          FlanParser.parseEvalProgram(source.replaceAll('~', separator)));
+
+      expect(parsed('\n')).toBe(parsed(';'));
+    });
+  });
+
   describe('a template', () => {
     /**
      * Parses an expression which is a template, checking that it is a call
@@ -468,6 +496,49 @@ describe('FlanParser', () => {
         .toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseExpression('x.`a`()'))
         .toThrow(FlanSyntaxError);
+    });
+  });
+
+  describe('a class', () => {
+    test.each`
+      source
+      ${'[class { }~, 1]'}
+      ${'[class C extends D { unused const x = 1 }~, 1]'}
+      ${'f(class { public m() => 1 }~)'}
+      ${'(a ? (class { static { b() } })~ : (final class C { })~)'}
+      ${'((class { constructor() { } })~.x~+ 1)'}
+      ${'{ a: class { unused fn f() { } }~, b: 1 }'}
+    `('is followed by a line break as whitespace inside a delimiter: $source', ({ source }) => {
+      // The nodes keep what they hold private, so their text is compared.
+      const parsed = (/** @type {string} */ whitespace) =>
+        Fval1Stringifier.stringify(FlanParser.parseExpression(
+          source.replaceAll('~', whitespace), null));
+
+      expect(parsed('\n')).toBe(parsed(' '));
+    });
+
+    test('ends its statement at a line break', () => {
+      const { body } = FlanParser.parseProgram(
+        'unused class C { }\n1 as Int');
+
+      expect(/** @type {*} */ (body).funcs).toHaveLength(1);
+      expect(/** @type {*} */ (body).statements).toHaveLength(1);
+    });
+
+    test.each`
+      code
+      ${'=> class(*#.m())'}
+      ${'=> 1 + class(*#.m())'}
+      ${'=> !class(*#.m()).x'}
+      ${'class(*#.m())'}
+    `('has a message applied to it in its code: $code', ({ code }) => {
+      const source  = `class C { public p() { ${code} } }`;
+      const [cls]   = /** @type {*} */ (
+        FlanParser.parseProgram(`unused ${source}`).body).funcs;
+      const applied = Fval1Stringifier.stringify(cls);
+
+      expect(applied).toContain('name: @class');
+      expect(applied).toContain('name: @m');
     });
   });
 

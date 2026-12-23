@@ -42,16 +42,21 @@ use crate::runtime_value::{
 use crate::session::{EvalError, InterruptSource};
 use crate::source::{SourceEntry, stamp_span};
 use crate::system_iotas;
+use crate::system_modules::{
+    PendingModuleEval, finish_system_module_eval, format_module_eval_error,
+};
 use crate::templates::{
     MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements,
     parse_hole, push_checked_utf16, render_value_by_directive, sep_before, utf16_len,
 };
 use crate::vat_crossing::{
-    InternalCrossing, cross_args, cross_value, end_all_children_of, end_vat_tree,
-    make_vat_ended_error, make_vat_from_value,
+    InternalCrossing, PendingVatMake, VatMakeStep, abort_vat_make, advance_vat_make,
+    begin_vat_make, cross_args, cross_value, end_all_children_of, end_vat_tree,
+    finish_vat_make_init, make_vat_ended_error,
 };
 use crate::vats::{
     ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
+    VatsHandle,
 };
 
 /// Maximum nested function call depth within a single vat
@@ -666,6 +671,20 @@ impl GuardEvalCont {
 }
 
 /// Explicit heap-allocated continuation frames.
+struct VatMakeModuleCont {
+    state: PendingVatMake,
+    pending: PendingModuleEval,
+    saved_call_base: usize,
+    call_span: Span,
+    call_built_ins: CallBuiltIns,
+}
+
+struct VatMakeInitCont {
+    state: PendingVatMake,
+    extra_roots: Vec<RuntimeValue>,
+    saved_call_base: usize,
+}
+
 enum Cont {
     /// Executing a statement slice inside a block.
     Block {
@@ -798,6 +817,12 @@ enum Cont {
         /// any Flan code of `callee_vat` runs.
         caller_for_call_built_ins: Vec<RawStackFrame>,
     },
+    /// Continuation after evaluating an uncached system Flan module during
+    /// `vats.make()` on the active VM.
+    VatMakeModule(Box<VatMakeModuleCont>),
+    /// Continuation after evaluating a desugared vat program to its `init`
+    /// closure during `vats.make()` on the active VM.
+    VatMakeInit(Box<VatMakeInitCont>),
     /// Continuation after evaluating a class's superclass expression.
     MakeClassSuper {
         class_code_id: ClassCodeId,
@@ -1074,7 +1099,26 @@ impl Cont {
             Self::CoercionVerifyInstanceOf { ans, .. } => {
                 marker.mark_value(ans);
             }
-            Self::VatCall { .. } => {}
+            Self::VatCall {
+                caller_vat,
+                callee_vat,
+                ..
+            } => {
+                marker.mark_vat_id(*caller_vat);
+                marker.mark_vat_id(*callee_vat);
+            }
+            Self::VatMakeModule(st) => {
+                st.state.trace_gc(marker);
+                for r in &st.pending.extra_roots {
+                    marker.mark_value(r);
+                }
+            }
+            Self::VatMakeInit(st) => {
+                st.state.trace_gc(marker);
+                for r in &st.extra_roots {
+                    marker.mark_value(r);
+                }
+            }
             Self::MakeClassSuper { after, .. } => {
                 if let MakeClassAfter::DefRun(st) = after {
                     st.trace_gc(marker);
@@ -1304,7 +1348,7 @@ impl<'a> Vm<'a> {
         let err = attach_span_stamped(err, span);
         if let EvalError::Runtime(ref re) = err {
             if re.is_of_call()
-                || is_missing_method_problem(re, is_intrinsics)
+                || is_missing_method_problem(re, is_intrinsics, name.as_str())
                 || built_ins.is_callback
             {
                 self.settle_err_built_ins(built_ins.for_call.clone());
@@ -1319,11 +1363,13 @@ impl<'a> Vm<'a> {
     /// (`0` when running at the root).
     fn active_vat_call_base(&self) -> usize {
         for cont in self.cont_stack.iter().rev() {
-            if let Cont::VatCall {
-                callee_call_base, ..
-            } = cont
-            {
-                return *callee_call_base;
+            match cont {
+                Cont::VatCall {
+                    callee_call_base, ..
+                } => return *callee_call_base,
+                Cont::VatMakeModule(st) => return st.saved_call_base,
+                Cont::VatMakeInit(st) => return st.saved_call_base,
+                _ => {}
             }
         }
         0
@@ -1439,8 +1485,10 @@ impl<'a> Vm<'a> {
         let call_stack = &self.call_stack;
         let cont_stack = &self.cont_stack;
         let checkpoint = self.checkpoint.as_deref();
+        let current_vat = self.current_vat;
 
         self.heap.collect_garbage_with_vats(self.vats, |marker| {
+            marker.mark_vat_id(current_vat);
             for entry in top_level.values() {
                 match &entry.slot {
                     TopLevelSlot::Val(v) => marker.mark_opt_value(v),
@@ -1452,6 +1500,7 @@ impl<'a> Vm<'a> {
                 marker.mark_value(root);
             }
             for frame in call_stack {
+                marker.mark_vat_id(frame.vat_id);
                 marker.mark_code_unit(&frame.code);
                 if let Some(fid) = frame.func_id {
                     marker.mark_func(fid);
@@ -2312,7 +2361,11 @@ impl<'a> Vm<'a> {
         self.cont_stack.iter().any(|c| {
             matches!(
                 c,
-                Cont::TryCatch { .. } | Cont::TryFinally { .. } | Cont::VatCall { .. }
+                Cont::TryCatch { .. }
+                    | Cont::TryFinally { .. }
+                    | Cont::VatCall { .. }
+                    | Cont::VatMakeModule(_)
+                    | Cont::VatMakeInit(_)
             )
         })
     }
@@ -2393,6 +2446,12 @@ impl<'a> Vm<'a> {
                         self.heap.settle_cell(cid);
                     }
                 }
+                Cont::VatMakeModule(st) => {
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                }
+                Cont::VatMakeInit(st) => {
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                }
                 _ => {}
             }
         }
@@ -2423,11 +2482,12 @@ impl<'a> Vm<'a> {
             return;
         }
         loop {
-            let Some(vat_pos) = self
-                .cont_stack
-                .iter()
-                .rposition(|c| matches!(c, Cont::VatCall { .. }))
-            else {
+            let Some(vat_pos) = self.cont_stack.iter().rposition(|c| {
+                matches!(
+                    c,
+                    Cont::VatCall { .. } | Cont::VatMakeModule(_) | Cont::VatMakeInit(_)
+                )
+            }) else {
                 return;
             };
             let Cont::VatCall {
@@ -2438,7 +2498,7 @@ impl<'a> Vm<'a> {
                 ..
             } = self.cont_stack[vat_pos]
             else {
-                unreachable!();
+                return;
             };
             if is_init || self.call_stack.len() != callee_call_base {
                 return;
@@ -3436,6 +3496,23 @@ impl<'a> Vm<'a> {
                         other => reason = other,
                     }
                 }
+                Cont::VatMakeModule(st) => {
+                    self.call_stack.truncate(st.saved_call_base);
+                    self.current_vat = st.state.caller_vat;
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                    if let UnwindReason::Error(err_obj) = reason {
+                        let inner_err = match err_obj.to_runtime_error() {
+                            Some(re) => EvalError::Runtime(re),
+                            None => EvalError::Thrown(err_obj),
+                        };
+                        return Err(format_module_eval_error(&st.pending, inner_err));
+                    }
+                }
+                Cont::VatMakeInit(st) => {
+                    self.call_stack.truncate(st.saved_call_base);
+                    self.current_vat = st.state.caller_vat;
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                }
                 _ => {}
             }
         }
@@ -4249,6 +4326,39 @@ impl<'a> Vm<'a> {
                 let crossed = val.map(|v| cross_value(&v, callee_vat, caller_vat, self.vats, None));
                 Ok(VmAction::Value(crossed))
             }
+            Cont::VatMakeModule(st) => {
+                self.call_stack.truncate(st.saved_call_base);
+                let rec = val.expect("module exports record result is never void");
+                if let Err(err) =
+                    finish_system_module_eval(&st.pending, rec, self.vats, st.state.child_id)
+                {
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                    self.current_vat = st.state.caller_vat;
+                    let make_name = Wtf8String::from("make");
+                    return Err(self.finish_builtin_call_err(
+                        err,
+                        &st.call_span,
+                        &make_name,
+                        "core:base",
+                        false,
+                        &st.call_built_ins,
+                    ));
+                }
+                self.continue_vat_make(
+                    st.state,
+                    st.saved_call_base,
+                    st.call_span,
+                    st.call_built_ins,
+                )
+            }
+            Cont::VatMakeInit(st) => {
+                self.call_stack.truncate(st.saved_call_base);
+                self.current_vat = st.state.caller_vat;
+                let init_fn =
+                    val.expect("desugared VatProgram body always evaluates to init Function");
+                let vat_obj = finish_vat_make_init(st.state, init_fn, self.vats);
+                Ok(VmAction::Value(Some(RuntimeValue::Vat(vat_obj))))
+            }
             Cont::MakeClassSuper {
                 class_code_id,
                 super_span,
@@ -4290,7 +4400,7 @@ impl<'a> Vm<'a> {
                     );
                 }
                 let out = eval_unary(op, &v).map_err(|e| {
-                    let is_missing = is_missing_method_problem(&e, false);
+                    let is_missing = is_missing_method_problem(&e, false, Some(op_name));
                     let err = EvalError::Runtime(e.with_span(span));
                     if is_missing {
                         err
@@ -4799,7 +4909,7 @@ impl<'a> Vm<'a> {
                     );
                 }
                 let out = eval_index(&receiver, &kv).map_err(|e| {
-                    let is_missing = is_missing_method_problem(&e, false);
+                    let is_missing = is_missing_method_problem(&e, false, Some("op []"));
                     let err = EvalError::Runtime(e.with_span(span));
                     if is_missing {
                         err
@@ -5453,22 +5563,7 @@ impl<'a> Vm<'a> {
                 EvalError::Runtime(e.with_span(span.clone()))
             })?;
             let grant_val = keywords.get(&Wtf8String::from("grant"));
-            let vat_obj = make_vat_from_value(
-                vh,
-                &pos_args[0],
-                grant_val,
-                self.current_vat,
-                false,
-                self.heap,
-                self.vats,
-                self.top_level,
-                self.last_value,
-                self.interrupt,
-            )
-            .map_err(|e| {
-                self.finish_builtin_call_err(e, &span, &make_name, "core:base", false, &built_ins)
-            })?;
-            return Ok(VmAction::Value(Some(RuntimeValue::Vat(vat_obj))));
+            return self.start_vat_make(vh.clone(), &pos_args[0], grant_val, span, built_ins);
         }
 
         if let RuntimeValue::Vat(ref vh) = recv
@@ -6680,7 +6775,118 @@ impl<'a> Vm<'a> {
             pv.reap_child(child_vat);
         }
         parent_vh.drop_cached_child(child_vat);
+        self.vats.note_weak_alloc();
         Ok(())
+    }
+
+    fn start_vat_make(
+        &mut self,
+        vats_handle: VatsHandle,
+        program_val: &RuntimeValue,
+        grant_val: Option<&RuntimeValue>,
+        call_span: Span,
+        call_built_ins: CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let make_name = Wtf8String::from("make");
+        let state = begin_vat_make(
+            &vats_handle,
+            program_val,
+            grant_val,
+            self.current_vat,
+            false,
+            self.heap,
+            self.vats,
+        )
+        .map_err(|e| {
+            self.finish_builtin_call_err(
+                e,
+                &call_span,
+                &make_name,
+                "core:base",
+                false,
+                &call_built_ins,
+            )
+        })?;
+        let saved_call_base = self.call_stack.len();
+        self.continue_vat_make(state, saved_call_base, call_span, call_built_ins)
+    }
+
+    fn continue_vat_make(
+        &mut self,
+        mut state: PendingVatMake,
+        saved_call_base: usize,
+        call_span: Span,
+        call_built_ins: CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let make_name = Wtf8String::from("make");
+        let step = match advance_vat_make(&mut state, self.vats, self.heap) {
+            Ok(step) => step,
+            Err(err) => {
+                self.current_vat = state.caller_vat;
+                return Err(self.finish_builtin_call_err(
+                    err,
+                    &call_span,
+                    &make_name,
+                    "core:base",
+                    false,
+                    &call_built_ins,
+                ));
+            }
+        };
+        let child_id = state.child_id;
+        match step {
+            VatMakeStep::EvalModule(pending) => {
+                let code = Rc::clone(&pending.code);
+                let root_expr = code.root_expr;
+                let frame_size = code.root_frame_size as usize;
+                self.cont_stack
+                    .push(Cont::VatMakeModule(Box::new(VatMakeModuleCont {
+                        state,
+                        pending,
+                        saved_call_base,
+                        call_span,
+                        call_built_ins,
+                    })));
+                self.call_stack.push(CallFrame {
+                    vat_id: child_id,
+                    code,
+                    func_id: None,
+                    class_env: None,
+                    method_name: None,
+                    call_site: None,
+                    is_outermost: false,
+                    built_ins: Vec::new(),
+                    ctor_call_span: None,
+                    locals: vec![LocalSlot::Val(None); frame_size],
+                });
+                self.current_vat = child_id;
+                Ok(VmAction::Eval(root_expr))
+            }
+            VatMakeStep::EvalInit { code, extra_roots } => {
+                let root_expr = code.root_expr;
+                let frame_size = code.root_frame_size as usize;
+                self.cont_stack
+                    .push(Cont::VatMakeInit(Box::new(VatMakeInitCont {
+                        state,
+                        extra_roots,
+                        saved_call_base,
+                    })));
+                self.call_stack.push(CallFrame {
+                    vat_id: child_id,
+                    code,
+                    func_id: None,
+                    class_env: None,
+                    method_name: None,
+                    call_site: None,
+                    is_outermost: false,
+                    built_ins: Vec::new(),
+                    ctor_call_span: None,
+                    locals: vec![LocalSlot::Val(None); frame_size],
+                });
+                self.current_vat = child_id;
+                Ok(VmAction::Eval(root_expr))
+            }
+        }
     }
 
     fn start_vat_init(
@@ -7918,6 +8124,8 @@ impl<'a> Vm<'a> {
             }
             Cont::FnReturn { .. }
             | Cont::VatCall { .. }
+            | Cont::VatMakeModule(_)
+            | Cont::VatMakeInit(_)
             | Cont::GuardCheckAfter { .. }
             | Cont::GuardEval(_)
             | Cont::CoercionAfterTargetInstanceOf { .. }
@@ -7942,7 +8150,9 @@ impl<'a> Vm<'a> {
         }
         for cont in self.cont_stack.iter().rev() {
             match cont {
-                Cont::VatCall { .. } => return None,
+                Cont::VatCall { .. } | Cont::VatMakeModule(_) | Cont::VatMakeInit(_) => {
+                    return None;
+                }
                 Cont::FnReturn { func_code_id, .. }
                 | Cont::GuardCheckAfter {
                     after: GuardAfter::FnReturnDone { func_code_id, .. },
@@ -8846,7 +9056,11 @@ fn binary_op_infix_name(op: BinaryOp) -> &'static str {
 /// missing method). On `intrinsics`, `ClassLacksMethod` and
 /// `NotAClass(instanceof)` arise *inside* an `infix ...` method rather than
 /// before it.
-fn is_missing_method_problem(re: &RuntimeError, is_intrinsics: bool) -> bool {
+fn is_missing_method_problem(
+    re: &RuntimeError,
+    is_intrinsics: bool,
+    method_name: Option<&str>,
+) -> bool {
     let tag = re.problem().tag().as_str();
     match tag {
         Some(
@@ -8861,7 +9075,9 @@ fn is_missing_method_problem(re: &RuntimeError, is_intrinsics: bool) -> bool {
             if let Value::Record(rec) = re.problem().payload()
                 && let Some(Value::Symbol(op)) = rec.get(&Wtf8String::from("operator"))
             {
-                op.as_str() == Some("new") || (!is_intrinsics && op.as_str() == Some("instanceof"))
+                op.as_str() == Some("new")
+                    || (op.as_str() == Some("instanceof")
+                        && !(is_intrinsics && method_name == Some("infix instanceof")))
             } else {
                 false
             }
