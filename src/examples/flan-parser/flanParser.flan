@@ -6281,7 +6281,7 @@ class FlanParser {
       is run against, if it is. No other form uses it.
     * prelude: The text of imports which the program is parsed after, as if it
       began with them. The AST has those which the program uses, each with
-      `"prelude"` as the `path` of its span.
+      `"(prelude)"` as the `path` of its span.
   * returns: The program's AST, a `core.flan.ast.Program@1`.
   ---
   public parse(
@@ -6292,7 +6292,7 @@ class FlanParser {
     :prelude  :: ?String
   ) :: Pickle {
     const given = (prelude?
-      ? new Parser(this.tokens(prelude)).imports("prelude")
+      ? new Parser(this.tokens(prelude)).imports("(prelude)")
       : [])
 
     return new Parser(this.tokens(text)).program(
