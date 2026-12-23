@@ -68,17 +68,3 @@ stderr:
 Cannot write to `stdout`: EBADF.
 --
 exit 1
-
-#
-# The program has closed `stderr`, so the message of its error has nowhere to
-# go. The status is that of the error.
-#
-$ fvi --no-read '1; stderr.close(); [1][@x]'
-1
---
-exit 1
-
-$ printf '1 2' | fvi 'it; stderr.close(); [1][@x]'
-1
---
-exit 1

@@ -240,8 +240,10 @@ The stream:
   they are `false` and `void`.
 * In messages, it is named `stdout` for `-`, and otherwise the path, as given:
   ``Cannot write to `out.txt`: ENOSPC.``
-* For `-`, it is another stream than `stdout`. Closing either leaves the other
-  open, and what is written to the two comes out in the order it was written.
+* For `-`, it is another stream than `stdout`, and what is written to the two
+  comes out in the order it was written. Closing it leaves `stdout` open. But
+  once `stdout` is closed, it is closed too (see [a standard stream which the
+  program closes](#a-standard-stream-which-the-program-closes)).
 * It has no style of its own: a value written with no `palette:` is plain, and
   one with no `width:` is not laid out. (`fviMain` always gives a `width:`.)
 
@@ -297,7 +299,8 @@ nothing (`""`) does not count. Nor does writing to an output which is not a
 terminal, or to a file which `fileSystem` opened. If what it remembers does not
 end with a newline (`U+000A`), this writes one where that went, and otherwise
 nothing. If `openResultFile` was given `true` for `notTerminal`, or has not been
-called, this does nothing.
+called, or if the program has closed `stderr`, so that there is to be no
+message, this does nothing.
 
 ### The output
 
@@ -355,6 +358,23 @@ written first, as far as it can be.
 
 For a result file, or a file which `fileSystem` opened, a reader's going away is
 a failure like any other.
+
+#### A standard stream which the program closes
+
+`stdout.close()` and `stderr.close()`, in whatever vat, close the stream for the
+host too. Closing one writes nothing and drops nothing: what was held is written
+out when it would have been.
+
+* **`stdout`.** A result file which is the standard output is closed from then
+  on. A write to it is the error `StreamClosed`, as a write to `stdout` is, and
+  is named `stdout` in the message: ``Cannot write to `stdout`: it is closed.``
+  A result file which is another file is not affected, though its path be
+  `/dev/stdout`.
+* **`stderr`.** The host writes nothing to the standard error from then on: not
+  the message of an error which `fviMain` cannot report, and not that of a
+  failure to write out what is held at the end. The status is what it would have
+  been. (`fviMain`, whose `stderr` is the same stream, does the same with its
+  messages.)
 
 ### The end of the run
 

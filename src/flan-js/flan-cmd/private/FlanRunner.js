@@ -11,7 +11,9 @@ import {
 import { FlanAst } from '@this/flan-ast';
 import { StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricFileSystem, FabricVats } from '@this/std-core';
+import {
+  FabricFileSystem, FabricOutputStream, FabricVats
+} from '@this/std-core';
 import { PrintFormat, TextPrintSink, ValuePrinter } from '@this/std-print';
 import { MessageText } from '@this/text-syntax';
 
@@ -131,7 +133,8 @@ export class FlanRunner {
     };
 
     return streams.run(
-      () => FlanRunner.#run(args, Object.freeze({ ...runIo, write }), flush),
+      () => FlanRunner.#run(
+        args, Object.freeze({ ...runIo, write }), flush, streams),
       flush);
   }
 
@@ -411,11 +414,13 @@ went away.`;
    * @param {() => void} flush Function that writes out what the buffer
    *   holds, which the program's `stdin` and the files its `fileSystem`
    *   opens call before each read.
+   * @param {StandardStreams} streams The run's writes to stdout and stderr,
+   *   which are told when the program closes `stderr`.
    * @returns {number} The exit status: `0`, or what the program gave
    *   `exit.break(...)`.
    * @throws {Exit} Thrown to end the run with any other status.
    */
-  static #run(args, io, flush) {
+  static #run(args, io, flush, streams) {
     const { debugAst, docs, evaluate, tty, rest } =
       FlanRunner.#parseArgs(args, io);
 
@@ -437,10 +442,12 @@ went away.`;
     // closed from the start for that program.
     const styles      = /** @type {StreamStyles} */ (streamStyles);
     const partialLine = new PartialLine();
-    const stdout      = FlanRunner.#sinkFor(1, io, styles, partialLine);
     const imports     = StandardImports.of({
-      stdout,
-      stderr:     FlanRunner.#sinkFor(2, io, styles, partialLine),
+      stdout:     FlanRunner.#sinkFor(1, io, styles, partialLine),
+      stderr:     Object.freeze({
+        ...FlanRunner.#sinkFor(2, io, styles, partialLine),
+        close: () => streams.closeStderr()
+      }),
       stdin,
       fileSystem: HostGrants.fileOpenerOf(io, flush),
       vats:       VatMaker.STANDARD,
@@ -530,10 +537,14 @@ went away.`;
       // `stdout` as the program's own `core.dataFormats.debug.write(stdout,
       // v)` would with no options, except that an object of a user-defined
       // class shows its state (the host's own rendering, as tooling, may): the
-      // expression's, or the block's (its `=>` result). A program run from a
-      // file prints only what it prints itself.
+      // expression's, or the block's (its `=>` result). So it is an error if
+      // the program has closed `stdout`. A program run from a file prints only
+      // what it prints itself.
       if (evaluate && (value !== null)) {
-        stdout.printValue(value, FlanRunner.#RESULT_FORMAT);
+        const stdout = /** @type {FabricOutputStream} */
+          (vat.capabilityElseNull('stdout'));
+
+        stdout.writeValue(value, FlanRunner.#RESULT_FORMAT);
       }
     } catch (e) {
       const status = vat.exitStatusOf(e);
@@ -542,9 +553,9 @@ went away.`;
         return status;
       }
 
-      // The message starts on a line of its own, whatever the program left
-      // on the terminal.
-      if (tty.isTerminal({ isTTY: true })) {
+      // The message, if there is a stderr for it, starts on a line of its own,
+      // whatever the program left on the terminal.
+      if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
         partialLine.end();
       }
 

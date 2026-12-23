@@ -1,0 +1,85 @@
+#
+# A program which closes `stdout` or `stderr` closes the standard output or the
+# standard error for `fvi` too.
+#
+
+#
+# After `stdout.close()`, a result is the error of a closed stream, as any
+# write to `stdout` is. What was written before then is still written.
+#
+
+$ fvi --no-read '1; stdout.close(); 2; 3'
+1
+--
+stderr:
+Cannot write to `stdout`: it is closed.
+--
+exit 1
+
+$ fvi --read-value=1 --read-value=2 --write-to=- 'it; stdout.close()'
+1
+--
+stderr:
+--read-value #2: Cannot write to `stdout`: it is closed.
+--
+exit 1
+
+$ fvi --no-read --incremental-writes=on 'stdout.close(); [1]'
+--
+stderr:
+Cannot write to `stdout`: it is closed.
+--
+exit 1
+
+#
+# With no result to write, there is no error.
+#
+
+$ fvi --no-read 'stdout.printStr("a\n"); stdout.close(); { a: 1 }[@b]'
+a
+--
+
+#
+# Results which go to a file are not affected.
+#
+
+$ fvi --no-read --write-to=out.txt 'stdout.close(); 5' && cat out.txt
+5
+--
+
+#
+# After `stderr.close()`, no message of `fvi`'s is written, and the status is
+# what it would have been: for an error of the program, one in reading the
+# input, one which ends the program's vat, and a failure to write out the
+# results held at the end.
+#
+
+$ fvi --no-read '1; stderr.close(); [1][@x]'
+1
+--
+exit 1
+
+$ printf '1 ]' | fvi 'it; stderr.close()'
+1
+--
+exit 1
+
+$ fvi --no-read 'stderr.close(); (fn f(n) => f(n + 1) + 1)(0)'
+--
+exit 1
+
+$ fvi --no-read 'stderr.close(); 1' 1< /dev/null
+--
+exit 1
+
+$ fvi --no-read 'stderr.close(); exit.break(4)'
+--
+exit 4
+
+#
+# After both, there is nothing but the status.
+#
+
+$ fvi --no-read 'stdout.close(); stderr.close(); 5'
+--
+exit 1
