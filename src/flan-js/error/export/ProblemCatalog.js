@@ -373,6 +373,9 @@ export class ProblemCatalog {
     const optNoun  = (f) => ProblemCatalog.#optionNoun(f.subject);
     const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
 
+    // Which of a template's holes a message is about, as its start.
+    const hole = (f) => `Template hole ${f.templateHole}:`;
+
     // A data format's name as a message writes it (`FVAL1`, `JSON`).
     const fmt = (f) => text(upper(f.formatName));
 
@@ -927,42 +930,43 @@ export class ProblemCatalog {
         (f) => 'Method `.interpolate()` needs one more piece than holes; got'
           + ` ${f.pieces} and ${f.holes}.`],
 
-      ['TemplateArrayHasHole', 'hole:int',
-        (f) => 'Template keyword `array` needs an `array` with no holes;'
+      ['TemplateArrayHasHole', 'templateHole:int hole:int',
+        (f) => `${hole(f)} keyword \`array\` needs an \`array\` with no holes;`
           + ` index ${f.hole} is a hole.`],
 
-      ['TemplateArrayMapVoid', 'index:int',
-        (f) => 'Template keyword `array`\'s `map` must give a value; got'
+      ['TemplateArrayMapVoid', 'templateHole:int index:int',
+        (f) => `${hole(f)} keyword \`array\`'s \`map\` must give a value; got`
           + ` \`void\` for index ${f.index}.`],
 
-      ['TemplateArrayNotArray', 'className:symbol',
-        (f) => 'Template keyword `array` needs an `Array`; got'
+      ['TemplateArrayNotArray', 'templateHole:int className:symbol',
+        (f) => `${hole(f)} keyword \`array\` needs an \`Array\`; got`
           + ` ${value(f)}.`],
 
       ['TemplateEscapeNotWellFormed', 'piece:int why:string+',
         (f) => `Template piece ${f.piece} has an invalid escape:`
           + ` ${shown(f.why)}`],
 
-      ['TemplateKeywordUnknown', 'directive?:symbol keys:symbols+',
+      ['TemplateKeywordUnknown',
+        'templateHole:int directive?:symbol keys:symbols+',
         (f) => {
           const what = (f.directive === null)
-            ? 'A template hole without a directive'
-            : `Template directive \`${text(f.directive)}\``;
+            ? 'a hole without a directive'
+            : `directive \`${text(f.directive)}\``;
 
-          return `${what} takes no ${plural('keyword argument', f.keys)}`
+          return `${hole(f)} ${what} takes no ${plural('keyword argument', f.keys)}`
             + ` ${wordList(f.keys, 'and')}.`;
         }],
 
-      ['TemplateMaxBelowMin', 'min:int max:int',
-        (f) => 'Keyword argument `maxWidth` must not be less than `minWidth`'
-          + ` (\`${f.min}\`); got \`${f.max}\`.`],
+      ['TemplateMaxBelowMin', 'templateHole:int min:int max:int',
+        (f) => `${hole(f)} keyword argument \`maxWidth\` must not be less than`
+          + ` \`minWidth\` (\`${f.min}\`); got \`${f.max}\`.`],
 
-      ['TemplateQuoteNotString', 'className:symbol',
-        (f) => `Template directive \`quote\` needs a \`String\`; got`
+      ['TemplateQuoteNotString', 'templateHole:int className:symbol',
+        (f) => `${hole(f)} directive \`quote\` needs a \`String\`; got`
           + ` ${value(f)}.`],
 
-      ['TemplateUnknownDirective', 'directive:symbol',
-        (f) => `Unknown template directive: \`${text(f.directive)}\`.`],
+      ['TemplateUnknownDirective', 'templateHole:int directive:symbol',
+        (f) => `${hole(f)} unknown directive \`${text(f.directive)}\`.`],
 
       ['TextTooLong', 'max:int',
         (f) => `Text too long: more than ${f.max} UTF-16 code units.`],

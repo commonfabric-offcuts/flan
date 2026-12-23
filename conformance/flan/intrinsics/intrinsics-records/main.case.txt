@@ -21,6 +21,6 @@ exit 1
 $ fvi --no-read 'intrinsics.record(@a, 1, 2, 3)'
 --
 stderr:
-program:1:26: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:1-30: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1

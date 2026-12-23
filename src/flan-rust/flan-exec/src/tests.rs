@@ -1032,7 +1032,7 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
     );
     assert_eq!(
         eval_err_msg("1 instanceof 5", ParseMode::Eval),
-        "e:1:14: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+        "e:1:1-14: Cannot use `instanceof` with a value of class `Int`: it is not a class."
     );
     assert_eq!(
         eval_err_msg("Int.assertAccepts(\"a\")", ParseMode::Eval),
@@ -1522,7 +1522,7 @@ fn return_breaker_is_a_breaker_and_stack_overflow_is_unlocated() {
 }
 
 #[test]
-fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style() {
+fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
     let (mut s, _) = new_session();
 
     for (src, expected) in [
@@ -1596,15 +1596,15 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
         ),
         (
             "5 as 7",
-            "program:1:6: The target of an `as` must be a class; got a value of class `Int`.",
+            "program:1:1-6: The target of an `as` must be a class; got a value of class `Int`.",
         ),
         (
             "=> intrinsics.\"infix instanceof\"(1, 2)",
-            "program:1:37: Cannot use `instanceof` with a value of class `Int`: it is not a class.",
+            "program:1:4-38: Cannot use `instanceof` with a value of class `Int`: it is not a class.",
         ),
         (
             "=> intrinsics.\"infix as\"(1, 2)",
-            "program:1:29: The target of an `as` must be a class; got a value of class `Int`.",
+            "program:1:4-30: The target of an `as` must be a class; got a value of class `Int`.",
         ),
         (
             "\"a\" as Int",
@@ -1677,18 +1677,13 @@ fn reports_void_used_descriptions_error_extents_and_unsupported_print_str_style(
         );
     }
 
-    // `printStr(..., style:)` reports unsupported rather than `KeywordUnknown`.
-    let err = s
-        .eval(
-            "stdout.printStr(\"hi\", style: {})",
-            Some("program"),
-            ParseMode::Eval,
-        )
-        .unwrap_err();
-    assert!(
-        matches!(err, EvalError::Unsupported(_)),
-        "expected Unsupported for printStr style:, got {err:?}"
+    // `printStr(..., style:)` writes plain text for `{}` and SGR sequences for styled text.
+    let (res, out) = eval_debug(
+        "stdout.printStr(\"hi\", style: {}); stdout.printStr(\"!\", style: { bold: true })",
+        ParseMode::Eval,
     );
+    assert_eq!(res, None);
+    assert_eq!(out, "hi\x1b[1m!\x1b[0m");
 }
 
 #[test]
@@ -1966,13 +1961,25 @@ fn data_format_incremental_writes_messages_core_guards_and_string_limit() {
         );
     }
 
-    // `.hash()` on a data format reports unsupported rather than `ObjectLacksMethod`.
+    // `.hash()` on a data format checks arity, works with `@flan`, and rejects `@fid1`.
     let err = s
         .eval("dataFormats.debug.hash()", Some("program"), ParseMode::Eval)
         .unwrap_err();
-    assert!(
-        matches!(err, EvalError::Unsupported(_)),
-        "expected Unsupported for dataFormats.debug.hash(), got {err:?}"
+    assert_eq!(
+        s.format_error(&err, Some("dataFormats.debug.hash()"), Some("program")),
+        "program:1:1-24: Method `.hash()` takes 1 argument; got 0."
+    );
+    let df_hash = s
+        .eval(
+            "dataFormats.debug.hash(@flan).tag",
+            Some("program"),
+            ParseMode::Eval,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&df_hash, Layout::Compact).unwrap(),
+        "@flan"
     );
 
     // Exact messages and check ordering.
@@ -2244,19 +2251,19 @@ fn array_string_and_blob_slices_and_bound_errors() {
     let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e1, Some(s1), Some("program")),
-        "program:1:8-10: Slice start must be an `Int`; got a value of class `String`."
+        "program:1:1-14: Slice start must be an `Int`; got a value of class `String`."
     );
     let s2 = "[1, 2][-1..1]";
     let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e2, Some(s2), Some("program")),
-        "program:1:8-9: Slice start must not be negative; got `-1`."
+        "program:1:1-13: Slice start must not be negative; got `-1`."
     );
     let s3 = "[1, 2][2..1]";
     let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e3, Some(s3), Some("program")),
-        "program:1:11: Slice end must not be less than its start (`2`); got `1`."
+        "program:1:1-12: Slice end must not be less than its start (`2`); got `1`."
     );
 }
 
@@ -2527,7 +2534,7 @@ fn collection_callback_validation_errors() {
     let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e1, Some(s1), Some("program")),
-        "program:1:9: Cannot call a value of class `Int`."
+        "program:1:1-10: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`."
     );
 
     let s2 = "[1].filter(fn (-, -) => 1)";
@@ -2728,35 +2735,35 @@ fn template_directive_and_print_option_errors() {
     let e1 = s.eval(s1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e1, Some(s1), Some("program")),
-        "program:1:2-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."
+        "program:1:1-34: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."
     );
 
     let s2 = "`$bogus{1}`";
     let e2 = s.eval(s2, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e2, Some(s2), Some("program")),
-        "program:1:2-10: Unknown template directive: `bogus`."
+        "program:1:1-11: Template hole 1: unknown directive `bogus`."
     );
 
     let s3 = "`${1, nope: 2}`";
     let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e3, Some(s3), Some("program")),
-        "program:1:2-14: A template hole without a directive takes no keyword argument `nope`."
+        "program:1:1-15: Template hole 1: a hole without a directive takes no keyword argument `nope`."
     );
 
     let s4 = "`$quote{1}`";
     let e4 = s.eval(s4, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e4, Some(s4), Some("program")),
-        "program:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`."
+        "program:1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`."
     );
 
     let s5 = "`a $fval1{1, width: 4} b`";
     let e5 = s.eval(s5, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e5, Some(s5), Some("program")),
-        "program:1:4-22: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4."
+        "program:1:1-25: Print option `width` must be an integer from 50 through 10000, or `@none`; got 4."
     );
 }
 
@@ -2806,13 +2813,75 @@ fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack
 }
 
 #[test]
-fn call_spread_arg_errors_locate_operand_span() {
+fn call_spread_arg_errors_locate_at_call_span() {
     let (mut s, _) = new_session();
     let src = "intrinsics.\"infix instanceof\"(...[1, 2])";
     let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err, Some(src), Some("program")),
-        "program:1:34-39: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+        "program:1:1-40: Cannot use `instanceof` with a value of class `Int`: it is not a class."
+    );
+
+    // Built-in error locations on literal stretches, template hole keywords,
+    // non-callable callbacks/guards, and missing `templateHole` in `messageOf`.
+    for (src, expected) in [
+        (
+            "const r = {}; => { ...r, a: 1, (1): 2, ...r }",
+            "program:1:26-37: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "const r = {}; => { ...r, (1): ?2, ...r }",
+            "program:1:26-32: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "const r = {}; => { ...r, (1): delete, ...r }",
+            "program:1:20-36: Argument 1 of `.without()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "const r = []; => [...r, hole * \"a\", ...r]",
+            "program:1:25-34: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.",
+        ),
+        (
+            "const r = []; => [...r, 0: 1, (@x): 1, 2: hole]",
+            "program:1:19-37: Argument 3 of `.with()` must be an `Int`; got a value of class `Symbol`.",
+        ),
+        (
+            "`${1, a: 2, (3): 4}`",
+            "program:1:2-19: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "`${1, ...: {}, (3): 4}`",
+            "program:1:16-21: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "`${1, (3): ?4}`",
+            "program:1:2-14: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+        ),
+        (
+            "class Inert {}; => [].map(Inert)",
+            "program:1:20-32: Argument 1 of `.map()` must be a value which can be called; got a value of class `metaclass Inert`.",
+        ),
+        (
+            "import { from } from core:guards; class Inert {}; => from(Inert)",
+            "program:1:54-64: Argument 1 of `from()` must be a value which can be called; got a value of class `metaclass Inert`.",
+        ),
+    ] {
+        let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some(src), Some("program")),
+            expected,
+            "for source {src:?}"
+        );
+    }
+
+    assert_eq!(
+        eval_debug(
+            "import { messageOf } from core:errors; => messageOf(#core.problem.TemplateQuoteNotString@1 { className: @Int })",
+            ParseMode::Eval,
+        )
+        .0
+        .as_deref(),
+        Some("\"#core.problem.TemplateQuoteNotString@1{className:@Int}\"")
     );
 }
 
@@ -3528,7 +3597,7 @@ fn codex_review_2_pr212_regressions() {
     );
     assert_eq!(
         sparse_err,
-        "e:1:24-56: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
+        "e:1:1-61: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
     );
 
     // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_wtf8`
@@ -3616,11 +3685,11 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     // 1,025-code-point computed key spans, and `?void` omitting length check).
     assert_eq!(
         eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
-        "e:1:15: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:4-20: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
-        "e:1:12: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:4-17: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
@@ -3650,68 +3719,62 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         Some("#.m()")
     );
 
-    // review-verify-11 item 5 (#215 rulings): rejected optional arguments
-    // include their `?`, and adjacent literal positional arguments in dynamic
-    // calls share one literal piece span (or `args_span` when all positional
-    // arguments are literals).
+    // Built-in method argument errors locate at the whole call, including with
+    // optional arguments, spreads, keyword spreads, and parenthesized args.
     assert_eq!(
         eval_err_msg("{a: 1}.with(?1)", ParseMode::Eval),
-        "e:1:13-14: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, 42, 2)", ParseMode::Eval),
-        "e:1:20-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, 42)", ParseMode::Eval),
-        "e:1:20-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(42, 2, ...: {})", ParseMode::Eval),
-        "e:1:12-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg(
             "const r = { n: 1 }; => {a: 1}.with(?r[@n], 2)",
             ParseMode::Eval
         ),
-        "e:1:36-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:24-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
-
-    // review-verify-12 item 1: parenthesized literal positional arguments in
-    // dynamic calls keep their outer parentheses in the literal piece span,
-    // while static calls and non-literal arguments locate inside parentheses.
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, (42), 2)", ParseMode::Eval),
-        "e:1:20-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with((1), 2, ?void)", ParseMode::Eval),
-        "e:1:13-18: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(?void, 42, (2))", ParseMode::Eval),
-        "e:1:20-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("[1].concat((1), ?void)", ParseMode::Eval),
-        "e:1:12-14: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
+        "e:1:1-22: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(((42)), 2, ?void)", ParseMode::Eval),
-        "e:1:13-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with(( 1 ), 2, ?void)", ParseMode::Eval),
-        "e:1:13-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-28: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("intrinsics.record((1), 2, ...[])", ParseMode::Eval),
-        "e:1:19-24: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("{a: 1}.with((42), 2)", ParseMode::Eval),
-        "e:1:14-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        "e:1:1-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
     );
 
     // js-rulings-7 (#218): every unknown keyword is reported, in code-point
@@ -3752,35 +3815,35 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
     );
     assert_eq!(
         eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
-        "e:1:2-32: A template hole without a directive takes no keyword arguments `aa` and `zz`."
+        "e:1:1-33: Template hole 1: a hole without a directive takes no keyword arguments `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
             ParseMode::Eval
         ),
-        "e:1:2-42: Template directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
+        "e:1:1-43: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
             ParseMode::Eval
         ),
-        "e:1:2-41: Template directive `json` takes no keyword arguments `aa` and `zz`."
+        "e:1:1-42: Template hole 1: directive `json` takes no keyword arguments `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
             ParseMode::Eval,
         ),
-        "e:1:2-43: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
+        "e:1:1-44: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg(
             r#"intrinsics.interpolate(["", ""], {value: 1, zz: 2, aa: 3})"#,
             ParseMode::Eval,
         ),
-        "e:1:34-57: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
+        "e:1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
     );
 
     // review-verify-11 item 1: many keyword arguments build in O(N log N)
@@ -3926,7 +3989,7 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
     );
     assert_eq!(
         eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
-        "e:1:14: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
+        "e:1:1-28: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("intrinsics.interpolate(zz: 1, aa: 2)", ParseMode::Eval),
@@ -3984,7 +4047,7 @@ fn new_expression_and_error_construction() {
     );
     assert_eq!(
         eval_err_msg("new Error(1)", ParseMode::Eval),
-        "e:1:11: Argument 1 of `.\"op new\"()` must be a `Pickle`; got a value of class `Int`."
+        "e:1:1-12: Argument 1 of `.\"op new\"()` must be a `Pickle`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("new Error(#a@1(1), cause: 1)", ParseMode::Eval),
@@ -4941,6 +5004,7 @@ fn session_with_stdin(
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5210,6 +5274,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5326,6 +5391,7 @@ fn interrupt_source_stops_infinite_loop_bypasses_try_finally_and_restores_checkp
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5419,6 +5485,7 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
         stderr_is_tty: false,
         stderr_cols: None,
+        terminal: None,
         args: Vec::new(),
         argv: Vec::new(),
         env: std::collections::BTreeMap::new(),
@@ -5520,4 +5587,381 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         .unwrap()
         .unwrap();
     assert_eq!(stringify_runtime_debug(&z, Layout::Compact).unwrap(), "122");
+}
+
+#[test]
+fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct MockTerminal {
+        present: bool,
+        present_calls: Arc<AtomicUsize>,
+        query_calls: Arc<AtomicUsize>,
+        colors: std::sync::Mutex<std::collections::VecDeque<Option<(u8, u8, u8)>>>,
+    }
+
+    impl crate::TerminalFacility for MockTerminal {
+        fn is_present(&self) -> bool {
+            self.present_calls.fetch_add(1, Ordering::SeqCst);
+            self.present
+        }
+
+        fn query_background(&self) -> Option<(u8, u8, u8)> {
+            self.query_calls.fetch_add(1, Ordering::SeqCst);
+            self.colors.lock().unwrap().pop_front().flatten()
+        }
+    }
+
+    let present_calls = Arc::new(AtomicUsize::new(0));
+    let query_calls = Arc::new(AtomicUsize::new(0));
+    let term = Arc::new(MockTerminal {
+        present: true,
+        present_calls: Arc::clone(&present_calls),
+        query_calls: Arc::clone(&query_calls),
+        colors: std::sync::Mutex::new(std::collections::VecDeque::from([
+            Some((0x01, 0x0a, 0xff)),
+            None,
+        ])),
+    });
+    let stdout_buf = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+    struct SharedBuf(Arc<std::sync::Mutex<Vec<u8>>>);
+    impl crate::StreamWriter for SharedBuf {
+        fn write_text(&mut self, bytes: &[u8]) -> Result<(), crate::StreamWriteError> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(())
+        }
+        fn flush(&mut self) -> Result<(), crate::StreamWriteError> {
+            Ok(())
+        }
+    }
+
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: Box::new(SharedBuf(Arc::clone(&stdout_buf))),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        terminal: Some(term),
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+
+    // Terminal presence is cached; each queryBackground() asks anew and formats hex.
+    let term_res = sess
+        .eval(
+            "=> [terminal.isPresent, terminal.isPresent, terminal.queryBackground(), terminal.queryBackground() ?? @none, terminal.iota.sequence, debugger.iota.sequence, debugger.format.iota.sequence, debugger.format.name]",
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&term_res, Layout::Compact).unwrap(),
+        "[true,true,\"#010aff\",@none,8,2,3,@debuggerFormat]"
+    );
+    assert_eq!(present_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(query_calls.load(Ordering::SeqCst), 2);
+
+    // Absent terminal never calls query_background().
+    let absent_present = Arc::new(AtomicUsize::new(0));
+    let absent_query = Arc::new(AtomicUsize::new(0));
+    let mut absent_sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        terminal: Some(Arc::new(MockTerminal {
+            present: false,
+            present_calls: Arc::clone(&absent_present),
+            query_calls: Arc::clone(&absent_query),
+            colors: std::sync::Mutex::new(std::collections::VecDeque::from([Some((1, 2, 3))])),
+        })),
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+    let absent_res = absent_sess
+        .eval(
+            "=> [terminal.queryBackground() ?? @none, terminal.isPresent]",
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&absent_res, Layout::Compact).unwrap(),
+        "[@none,false]"
+    );
+    assert_eq!(absent_present.load(Ordering::SeqCst), 1);
+    assert_eq!(absent_query.load(Ordering::SeqCst), 0);
+
+    // Debugger shows user-defined object state while dataFormats.debug omits it.
+    let dbg_res = sess
+        .eval(
+            r#"
+            import { debug } from core:dataFormats
+            class Box {
+              unused const v
+              constructor(v) {}
+            }
+            const b = new Box(42)
+            const s = debugger.inspect(b, layout: @compact)
+            debugger.inspectTo(b, stdout, layout: @compact)
+            debugger.format.write(stdout, b, layout: @compact, incrementalWrites: true)
+            debug.write(stdout, b, layout: @compact)
+            => [s, b.iota.sequence]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    let dbg_str = stringify_runtime_debug(&dbg_res, Layout::Compact).unwrap();
+    assert!(dbg_str.contains("#Box(") && dbg_str.contains("{v:42}"));
+    let out_str = String::from_utf8(stdout_buf.lock().unwrap().clone()).unwrap();
+    let lines: Vec<&str> = out_str.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0], lines[1]);
+    assert!(lines[0].contains("{v:42}"));
+    assert!(!lines[2].contains("{v:42}"));
+
+    // printStr(style:) handles RuntimeRecord errors and closed-stream precedence.
+    let style_err = sess
+        .eval(
+            r#"
+            import { messageOf } from core:errors
+            const r1 = try { stdout.printStr("x", style: { florp: stdout }); => @ok } catch (e) { => messageOf(e) }
+            const r2 = try { stdout.printStr("x", style: { color: stdout }); => @ok } catch (e) { => messageOf(e) }
+            const r3 = try { stdout.printStr("x", style: { bold: stdout }); => @ok } catch (e) { => messageOf(e) }
+            stdout.close()
+            const r4 = try { stdout.printStr("x", style: { florp: 1 }); => @ok } catch (e) { => messageOf(e) }
+            const r5 = try { debugger.inspectTo(1, stdout, width: 10); => @ok } catch (e) { => messageOf(e) }
+            const r6 = try { debugger.format.write(stdout, 1, layout: @compact, indent: 4); => @ok } catch (e) { => messageOf(e) }
+            => [r1, r2, r3, r4, r5, r6]
+            "#,
+            Some("t"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&style_err, Layout::Compact).unwrap(),
+        concat!(
+            "[",
+            "\"Print option `style` must be a style record: `style` has unrecognized option `florp`.\",",
+            "\"Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of class `OutputStream`.\",",
+            "\"Print option `style` must be a style record: `bold` must be a `Boolean` or a `Null`.\",",
+            "\"Cannot write to `stdout`: it is closed.\",",
+            "\"Cannot write to `stdout`: it is closed.\",",
+            "\"Cannot use the keyword argument `indent` with `layout: @compact`.\"",
+            "]"
+        )
+    );
+
+    // Cyclic object and class state in `debugger` raises an uncatchable
+    // `EngineFailure` (`ends_run`), while shared non-cyclic objects succeed.
+    let (mut cyc_sess, _) = new_session();
+    let obj_cycle_err = cyc_sess
+        .eval(
+            r#"
+            class H { let held = null; public set(h) { held = h; => [held].length } }
+            const h = new H()
+            unused const n = h.set(h)
+            => try { => debugger.inspect(h) } catch (unused e) { => @caught }
+            "#,
+            Some("obj-cycle.flan"),
+            ParseMode::Program,
+        )
+        .unwrap_err();
+    let EvalError::Runtime(err) = obj_cycle_err else {
+        panic!("expected Runtime error for cyclic object, got {obj_cycle_err:?}");
+    };
+    assert!(err.ends_run(), "EngineFailure must end the run: {err:?}");
+    assert!(
+        err.span().is_none(),
+        "EngineFailure stackOverflow must be unlocated: {err:?}"
+    );
+    assert_eq!(
+        err.problem().tag().as_str(),
+        Some("core.problem.EngineFailure@1")
+    );
+
+    let cls_cycle_err = cyc_sess
+        .eval(
+            r#"
+            class C { static let self = null; static public set(c) { self = c; => [self].length } }
+            unused const n = C.set(C)
+            => try { => debugger.inspect(C) } catch (unused e) { => @caught }
+            "#,
+            Some("cls-cycle.flan"),
+            ParseMode::Program,
+        )
+        .unwrap_err();
+    let EvalError::Runtime(err) = cls_cycle_err else {
+        panic!("expected Runtime error for cyclic class, got {cls_cycle_err:?}");
+    };
+    assert!(err.ends_run(), "EngineFailure must end the run: {err:?}");
+    assert!(
+        err.span().is_none(),
+        "EngineFailure stackOverflow must be unlocated: {err:?}"
+    );
+    assert_eq!(
+        err.problem().tag().as_str(),
+        Some("core.problem.EngineFailure@1")
+    );
+
+    let dag_val = cyc_sess
+        .eval(
+            r#"
+            class Leaf { unused const v; constructor(v) {} }
+            class Pair { unused const a; unused const b; constructor(a, b) {} }
+            const leaf = new Leaf(9)
+            const pair = new Pair(leaf, leaf)
+            => debugger.inspect([pair, leaf, { x: pair }], layout: @compact)
+            "#,
+            Some("dag.flan"),
+            ParseMode::Program,
+        )
+        .unwrap()
+        .unwrap();
+    let dag_str = stringify_runtime_debug(&dag_val, Layout::Compact).unwrap();
+    assert!(
+        dag_str.matches("{v:9}").count() == 5,
+        "expected shared leaf state at all 5 occurrences, got: {dag_str}"
+    );
+}
+
+#[test]
+fn result_guard_and_frame_exit_errors_unwind_cleanly_across_catch_and_finally() {
+    let (mut s, _) = new_session();
+
+    // Exact reproducer: non-guard result guard caught across call frames must
+    // not double-pop `call_stack`, and works across `catch`, `finally`, `return`,
+    // `return_breaker`, `void` results, throwing guards, and nested depths.
+    let val = s
+        .eval(
+            r#"
+            const FnG = fn (x) => x
+            const IntG = 42
+            class NoAssert {}
+            const ObjG = new NoAssert()
+            class ThrowG { public assertAccepts(v) { throw #test.GuardBoom@1(v) } }
+            const BoomG = new ThrowG()
+
+            let log = []
+            fn runDepth(depth, f) {
+              => try {
+                => if (depth <= 0) {
+                  => f()
+                } else {
+                  => runDepth(depth - 1, f)
+                }
+              } finally {
+                log = [...log, depth]
+              }
+            }
+            fn show(depth, f) {
+              log = []
+              => try {
+                => [@ok, runDepth(depth, f), log]
+              } catch (e) {
+                => [@err, e.problem, e.stack.length, log]
+              }
+            }
+
+            fn retVoid(?x) :: Int => ?x
+            fn retVoidNoGuard(?x) => ?x
+            fn retByReturn(x) :: FnG { return x }
+            fn retByBreaker(x) :: FnG {
+              if (false) { return x }
+              const b = #ident("break return")
+              b.break(x)
+              => x
+            }
+            fn retWithFinally(x) :: FnG {
+              try { return x } finally { log = [...log, @calleeFin] }
+            }
+
+            => [
+              show(0, fn () => (fn (x) :: FnG => x)(2)),
+              show(2, fn () => (fn (x) :: IntG => x)(2)),
+              show(2, fn () => (fn (x) :: ObjG => x)(2)),
+              show(2, fn () => (fn (x) :: BoomG => x)(9)),
+              show(2, fn () => (fn (x) :: Int => x)("bad")),
+              show(2, fn () => retVoid()),
+              show(2, fn () => retVoidNoGuard()),
+              show(1, fn () => retByReturn(2)),
+              show(1, fn () => retByBreaker(2)),
+              show(1, fn () => retWithFinally(2))
+            ]
+            "#,
+            Some("result-guard-unwind.flan"),
+            ParseMode::Program,
+        )
+        .expect("all caught result-guard unwind cases succeed")
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+        concat!(
+            "[",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},5,[0]],",
+            "[@err,#core.problem.ClassLacksMethod@1{className:@Int,name:@assertAccepts},7,[0,1,2]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts,objectName:@NoAssert},7,[0,1,2]],",
+            "[@err,#test.GuardBoom@1(9),8,[0,1,2]],",
+            "[@err,#core.problem.NotAccepted@1{className:@String,guardName:@Int},7,[0,1,2]],",
+            "[@err,#core.problem.VoidResult@1{},7,[0,1,2]],",
+            "[@err,#core.problem.VoidUsed@1{use:\"the result of this function\"},6,[0,1,2]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[0,1]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[0,1]],",
+            "[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[@calleeFin,0,1]]",
+            "]"
+        )
+    );
+
+    // Stack overflow inside a result guard ends the run without catching or
+    // running `finally`, and without panicking.
+    let ovf_err = s
+        .eval(
+            r#"
+            class InfG { public assertAccepts(v) => this.assertAccepts(v) }
+            const G = new InfG()
+            fn f(x) :: G => x
+            => try {
+              => try {
+                => f(1)
+              } finally {
+                throw #test.ShouldNotRun@1 {}
+              }
+            } catch (unused e) {
+              => @caught
+            }
+            "#,
+            Some("result-guard-overflow.flan"),
+            ParseMode::Program,
+        )
+        .unwrap_err();
+    let EvalError::Runtime(re) = ovf_err else {
+        panic!("expected Runtime EngineFailure, got {ovf_err:?}");
+    };
+    assert!(re.ends_run(), "stack overflow must end the run: {re:?}");
+    assert!(
+        re.span().is_none(),
+        "stack overflow must be unlocated: {re:?}"
+    );
+    assert_eq!(
+        re.problem().tag().as_str(),
+        Some("core.problem.EngineFailure@1")
+    );
 }

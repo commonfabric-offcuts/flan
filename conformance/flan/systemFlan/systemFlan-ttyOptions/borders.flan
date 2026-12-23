@@ -1,0 +1,20 @@
+import { fval1 } from core:dataFormats
+const options = ttyOptions()
+fn show(value, facts) :: void {
+  const problem = try {
+    options[@checkBorder](options[@optionsOf](value), facts)
+    => @drawn
+  } catch (e) {
+    => e.problem
+  }
+
+  fval1.write(stdout, problem, layout: @compact)
+}
+const border = { paletteOverrides: { border: {} } }
+// At a terminal, there is a width.
+show(border, { isTerminal: true })
+// Elsewhere there is none, which is no matter where nothing is colored.
+show(border, { isTerminal: false })
+show({ ...border, color: @rgb }, { isTerminal: false })
+show({ ...border, color: @rgb, width: 60 }, { isTerminal: false })
+show({ color: @rgb }, { isTerminal: false })

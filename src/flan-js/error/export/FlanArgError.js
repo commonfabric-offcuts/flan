@@ -397,28 +397,6 @@ export class FlanArgError extends FlanError {
   }
 
   /**
-   * A palette option record mixing a color-mode key (`light` or `dark`) with
-   * other keys.
-   *
-   * @param {string} key The stray key.
-   * @returns {FlanArgError} The error.
-   */
-  static mixedPaletteRecord(key) {
-    return new FlanArgError(`A per-mode palette record may only have the keys \`light\` and \`dark\`; got \`${MessageText.contentOf(key)}\`.`);
-  }
-
-  /**
-   * A problem within one mode's palette of a per-mode palette record.
-   *
-   * @param {string} mode The mode key, `light` or `dark`.
-   * @param {Error} cause The problem.
-   * @returns {FlanArgError} The error.
-   */
-  static inPaletteMode(mode, cause) {
-    return new FlanArgError(`In \`${mode}\`: ${cause.message}`, { cause });
-  }
-
-  /**
    * A hash algorithm registration under a name already registered to a
    * different class.
    *

@@ -1,0 +1,9 @@
+import { fval1 } from core:dataFormats
+fval1.write(stdout, [
+  #0x[].hash(@sha256),
+  #0x[616263].hash(@sha256),
+  #0x[000102ff].hash(@sha256),
+  (null).hash(@flan),
+  (1).hash(@flan).hash(@fid1),
+  (1).hash(@flan).hash(@flan)
+])

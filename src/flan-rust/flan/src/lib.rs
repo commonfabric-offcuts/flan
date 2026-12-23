@@ -11,8 +11,8 @@ pub use flan_data_model::{
 };
 pub use flan_exec::{
     self as exec, BuiltinClass, ClassObject, EvalError, FuncHandle, HostGrants, IotaObject,
-    OutputStreamHandle, RuntimeMessageObject, RuntimeValue, Session, stringify_runtime_debug,
-    stringify_runtime_fval1, write_runtime_debug,
+    NoTerminalFacility, OutputStreamHandle, RuntimeMessageObject, RuntimeValue, Session,
+    TerminalFacility, stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
 };
 /// FVAL1 reader, canonical writer, and `debug` writer.
 pub mod fval1 {

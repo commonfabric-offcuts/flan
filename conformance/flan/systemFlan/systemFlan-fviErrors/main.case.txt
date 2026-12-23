@@ -12,7 +12,7 @@
 #
 
 $ flan --eval "$(sh compose.txt exports.flan)"
-[@inputErrorLine,@programLocationOf,@runErrorLine,@unboundHintOf]
+[@inputErrorLine,@programLocationOf,@runErrorLine,@shownName,@unboundHintOf]
 --
 
 $ flan --eval "$(sh compose.txt programLocationOf.flan)"
@@ -31,6 +31,10 @@ $ flan --eval "$(sh compose.txt runErrorLine.flan)"
 "stdin: #my.Oops@1(1)"
 "stdin: x:1:3: Expected `,` or `]`."
 "a\\u{9}b\\u{1b}.fval: p:2:1-3: #my.Oops@1(1)"
+"p: #my.Oops@1(1)"
+"stdin: #my.Oops@1(1)"
+"q: #my.Oops@1(1)"
+"p:2:1: #my.Oops@1(1)"
 --
 
 $ flan --eval "$(sh compose.txt inputErrorLine.flan)"

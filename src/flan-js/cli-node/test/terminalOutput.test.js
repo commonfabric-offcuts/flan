@@ -1,5 +1,6 @@
 /**
- * Runs the `fvi` CLI (`bin/fvi.js`) as a program with its output attached to a
+ * Runs the `fvi` CLI (`bin/fvi.js`), and for what they share, the `flan` CLI
+ * (`bin/flan.js`), as a program with its output attached to a
  * pseudo-terminal, and with it attached to a pipe or a file, to check what it
  * decides by whether the output is a terminal, from the real descriptor rather
  * than a stand-in: that `--incremental-writes=auto` writes a value as it is
@@ -8,7 +9,8 @@
  * terminal's width and not with `--tty=none`, and that color follows the
  * output, whether
  * the output is stdout or the file `--write-to` names (`/dev/tty`, with stdout
- * redirected; or a file, with stdout the terminal). The pseudo-terminal comes
+ * redirected; or a file, with stdout the terminal); and that an error message
+ * starts on a line of its own at a terminal. The pseudo-terminal comes
  * from `script(1)`, which runs a command under one on macOS and on Linux (the
  * two take different arguments). Where there is no `script`, the tests are
  * skipped, and one test, named for the reason, stands in for them. This
@@ -22,6 +24,10 @@ import { URL, fileURLToPath } from 'node:url';
 
 /** @type {string} The path of the `fvi` CLI, in its package's `bin/`. */
 const FVI = fileURLToPath(new URL('../../fvi/bin/fvi.js', import.meta.url));
+
+/** @type {string} The path of the `flan` CLI, in its package's `bin/`. */
+const FLAN =
+  fileURLToPath(new URL('../../flan-cmd/bin/flan.js', import.meta.url));
 
 /**
  * @type {string} A value nested as deep as FVAL1 writes; `[(it)]` makes it
@@ -217,6 +223,49 @@ describe('stdout a terminal or a pipe', () => {
 
     expect(result.status).toBe(1);
     expect(result.output).toBe(`${'['.repeat(512)}\n${TOO_DEEP}`);
+  });
+
+  describe.each([['fvi', [FVI, '--no-read']], ['flan', [FLAN, '--eval']]])('an error message of `%s`', (name_unused, [cli, option]) => {
+    const wrongIndex =
+      'Index must be an `Int`; got a value of class `Symbol`.\n';
+
+    test.each([
+      ['after a printed string', PLAIN,
+        'stdout.printStr("a"); [1][@x]',
+        `a\nprogram:1:23-29: ${wrongIndex}`],
+      ['after text on stderr', PLAIN,
+        'stdout.printStr("a\\n"); stderr.printStr("b"); [1][@x]',
+        `a\nb\nprogram:1:47-53: ${wrongIndex}`],
+      ['after bytes', PLAIN,
+        'stdout.writeBytes(#0x[41]); [1][@x]',
+        `A\nprogram:1:29-35: ${wrongIndex}`],
+      ['after a value which cannot be written', PLAIN,
+        'dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)',
+        '[1.5,\nprogram:1:1-83: Cannot write a value of class `Int` as JSON.\n'],
+      ['with no newline after a whole line', PLAIN,
+        'stdout.printStr("a\\n"); [1][@x]',
+        `a\nprogram:1:25-31: ${wrongIndex}`]
+    ])('starts a line at a terminal, %s', (label_unused, tty, program, expected) => {
+      const result = runOnTerminal([node, cli, tty, option, program]);
+
+      expect(result).toStrictEqual(
+        { status: 1, output: expected, error: null });
+    });
+
+    test('is written where the output leaves off, with `--tty=none`', () => {
+      const result = runOnTerminal([node, cli, '--tty=none', option,
+        'stdout.printStr("a"); [1][@x]']);
+
+      expect(result.output).toBe(`aprogram:1:23-29: ${wrongIndex}`);
+    });
+
+    test('has nothing before it if the program caught the error', () => {
+      const result = runOnTerminal([node, cli, PLAIN, option,
+        'try { dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true) } catch { stdout.printStr(" caught") }']);
+
+      expect(result).toStrictEqual(
+        { status: 0, output: '[1.5, caught', error: null });
+    });
   });
 
   test('with `--write-to` a file and stdout a terminal, writes whole and without color', () => {

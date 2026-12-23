@@ -508,7 +508,7 @@ impl RecordBuilder {
         let resolved = pairs
             .drain(..)
             .enumerate()
-            .map(|(i, (key, val))| Ok((key.resolve("record", 2 * i + 1)?, val)))
+            .map(|(i, (key, val))| Ok((key.resolve("record", 2 * i + 1, call_span)?, val)))
             .collect::<Result<Vec<_>, EvalError>>()?;
         for (k, v) in resolved {
             self.insert(k, v, call_span)?;
@@ -524,7 +524,7 @@ impl RecordBuilder {
         val: Option<RuntimeValue>,
         call_span: &Span,
     ) -> Result<(), EvalError> {
-        let k = key.resolve("with", 1)?;
+        let k = key.resolve("with", 1, call_span)?;
         match val {
             Some(v) => self.insert(k, v, call_span),
             None => Ok(()),
@@ -533,11 +533,15 @@ impl RecordBuilder {
 
     /// Removes the entries of the given keys, which are drained, as `without`
     /// does.
-    fn remove_keys(&mut self, keys: &mut Vec<PendingRecordKey>) -> Result<(), EvalError> {
+    fn remove_keys(
+        &mut self,
+        keys: &mut Vec<PendingRecordKey>,
+        call_span: &Span,
+    ) -> Result<(), EvalError> {
         let resolved = keys
             .drain(..)
             .enumerate()
-            .map(|(i, key)| key.resolve("without", i + 1))
+            .map(|(i, key)| key.resolve("without", i + 1, call_span))
             .collect::<Result<Vec<_>, EvalError>>()?;
         if let Some(rec) = &self.passthrough
             && !resolved.iter().any(|k| record_contains_key(rec, k))
@@ -612,9 +616,6 @@ struct CallArgsAcc {
     pos_spread: Option<(RuntimeValue, Span)>,
     /// Positional argument builder for general argument lists (sparse-safe).
     pos_builder: RuntimeArrayBuilder,
-    /// Lazily allocated mapping from evaluated positional arg index -> AST arg
-    /// index for error span lookup on method calls.
-    pos_origins: Option<Vec<u32>>,
     /// True when the AST has any keyword arguments at all.
     has_keywords: bool,
     /// True when the AST has exactly one keyword item and it is a
@@ -677,7 +678,6 @@ impl CallArgsAcc {
             single_pos_spread: pos_items == 1 && pos_spreads == 1,
             pos_spread: None,
             pos_builder: RuntimeArrayBuilder::new(),
-            pos_origins: None,
             has_keywords,
             single_kw_spread,
             kw_step_idx: 0,
@@ -707,16 +707,13 @@ enum ArrayPendingPart {
     Spread(RuntimeValue),
     IndexedPair {
         index: RuntimeValue,
-        index_span: Span,
         val: RuntimeValue,
     },
     IndexedHole {
         index: RuntimeValue,
-        index_span: Span,
     },
     IndexedOpt {
         index: RuntimeValue,
-        index_span: Span,
         val: Option<RuntimeValue>,
     },
 }
@@ -738,7 +735,6 @@ enum ArrayCurKind {
     },
     IndexedPairVal {
         index: RuntimeValue,
-        index_span: Span,
         val_span: Span,
     },
     IndexedOptIdx {
@@ -747,7 +743,6 @@ enum ArrayCurKind {
     },
     IndexedOptVal {
         index: RuntimeValue,
-        index_span: Span,
     },
     IndexedHoleIdx {
         index_span: Span,
@@ -756,23 +751,26 @@ enum ArrayCurKind {
 
 enum PendingRecordKey {
     Static(Wtf8String),
-    Computed { val: RuntimeValue, key_span: Span },
+    Computed(RuntimeValue),
 }
 
 impl PendingRecordKey {
     /// Gets the key, checking the class of a computed one, which is the
     /// argument at `index` (from 1) of a call of the method `method_name`.
-    fn resolve(self, method_name: &str, index: usize) -> Result<Wtf8String, EvalError> {
+    fn resolve(
+        self,
+        method_name: &str,
+        index: usize,
+        call_span: &Span,
+    ) -> Result<Wtf8String, EvalError> {
         match self {
             Self::Static(s) => Ok(s),
-            Self::Computed { val, key_span } => {
-                expect_record_key_val(&val, method_name, index, &key_span)
-            }
+            Self::Computed(val) => expect_record_key_val(&val, method_name, index, call_span),
         }
     }
 
     fn trace_gc(&self, marker: &mut GcMarker<'_>) {
-        if let Self::Computed { val, .. } = self {
+        if let Self::Computed(val) = self {
             marker.mark_value(val);
         }
     }
@@ -1167,7 +1165,6 @@ struct EvaluatedTemplateHole {
     value: Option<RuntimeValue>,
     name: Option<Wtf8String>,
     keywords: BTreeMap<Wtf8String, RuntimeValue>,
-    span: Span,
 }
 
 enum TemplateEvalWait {
@@ -1180,13 +1177,11 @@ enum TemplateEvalWait {
         val_expr: ExprId,
         val_span: Span,
         optional: bool,
-        kw_span: Span,
     },
     KeywordVal {
         key: PendingRecordKey,
         val_span: Span,
         optional: bool,
-        kw_span: Span,
     },
     KeywordSpread {
         expr_span: Span,
@@ -1196,9 +1191,11 @@ enum TemplateEvalWait {
 struct TemplateEvalState {
     expr_id: ExprId,
     hole_idx: usize,
+    kw_step_idx: usize,
     kw_idx: usize,
     cur_value: Option<RuntimeValue>,
-    cur_keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    kw_pending_pairs: Vec<(PendingRecordKey, RuntimeValue)>,
+    kw_builder: RecordBuilder,
     wait: TemplateEvalWait,
     evaluated: Vec<EvaluatedTemplateHole>,
     span: Span,
@@ -1206,12 +1203,11 @@ struct TemplateEvalState {
 
 enum InterpolateHoles {
     FromTemplate(Vec<EvaluatedTemplateHole>),
-    FromCall(Vec<(RuntimeValue, Span)>),
+    FromCall(Vec<RuntimeValue>),
 }
 
 struct ActiveArrayMap {
     parsed: ParsedHole,
-    hole_span: Span,
     elements: Vec<RuntimeValue>,
     elem_idx: usize,
     buf: Wtf8Buf,
@@ -1306,12 +1302,8 @@ impl Cont {
                     }
                     _ => {}
                 }
-                if let CallArgWait::KeywordVal {
-                    key: PendingRecordKey::Computed { val, .. },
-                    ..
-                } = wait
-                {
-                    marker.mark_value(val);
+                if let CallArgWait::KeywordVal { key, .. } = wait {
+                    key.trace_gc(marker);
                 }
                 acc.trace_gc(marker);
             }
@@ -1396,15 +1388,13 @@ impl Cont {
             Self::CollectionIter(state) => state.mark_gc(marker),
             Self::TemplateEval(state) => {
                 marker.mark_opt_value(&state.cur_value);
-                for v in state.cur_keywords.values() {
+                for (k, v) in &state.kw_pending_pairs {
+                    k.trace_gc(marker);
                     marker.mark_value(v);
                 }
-                if let TemplateEvalWait::KeywordVal {
-                    key: PendingRecordKey::Computed { val, .. },
-                    ..
-                } = &state.wait
-                {
-                    marker.mark_value(val);
+                state.kw_builder.trace_gc(marker);
+                if let TemplateEvalWait::KeywordVal { key, .. } = &state.wait {
+                    key.trace_gc(marker);
                 }
                 for hole in &state.evaluated {
                     marker.mark_opt_value(&hole.value);
@@ -1424,7 +1414,7 @@ impl Cont {
                         }
                     }
                     InterpolateHoles::FromCall(holes) => {
-                        for (v, _) in holes {
+                        for v in holes {
                             marker.mark_value(v);
                         }
                     }
@@ -1932,8 +1922,6 @@ impl<'a> Vm<'a> {
             Some(Wtf8String::from("assertAccepts")),
             vec![value],
             BTreeMap::new(),
-            None,
-            None,
             check_span,
         )
     }
@@ -2080,15 +2068,7 @@ impl<'a> Vm<'a> {
                         .push(Cont::GuardEval(Box::new(GuardEvalCont::FromResult {
                             call_span: call_span.clone(),
                         })));
-                    return self.dispatch_call(
-                        pred,
-                        None,
-                        vec![item],
-                        BTreeMap::new(),
-                        None,
-                        None,
-                        call_span,
-                    );
+                    return self.dispatch_call(pred, None, vec![item], BTreeMap::new(), call_span);
                 }
                 RuntimeValue::UserObject(_) => {
                     self.cont_stack.push(Cont::GuardEval(Box::new(
@@ -2101,8 +2081,6 @@ impl<'a> Vm<'a> {
                         Some(Wtf8String::from("accepts")),
                         vec![item],
                         BTreeMap::new(),
-                        None,
-                        None,
                         call_span,
                     );
                 }
@@ -2803,8 +2781,6 @@ impl<'a> Vm<'a> {
                     get_name,
                     Vec::new(),
                     BTreeMap::new(),
-                    None,
-                    None,
                     stamped,
                 )
             }
@@ -3199,52 +3175,62 @@ impl<'a> Vm<'a> {
                         self.maybe_collect_gc(None);
                         return Ok(VmAction::Value(None));
                     }
-                    let err = EvalError::Runtime(
+                    // Keep the callee frame on `call_stack` until `unwind()`
+                    // pops it via `GuardCheckAfter { FnReturnDone }` so the
+                    // captured error stack includes this activation.
+                    self.cont_stack.push(Cont::GuardCheckAfter {
+                        after: GuardAfter::FnReturnDone { val: None },
+                    });
+                    return Err(EvalError::Runtime(
                         problem_err(Problem::VoidResult {}).with_span(guard_span),
-                    );
-                    return self.handle_fn_return_error(err);
+                    ));
                 }
                 Some(v) => {
-                    return match self.begin_guard_check(
+                    if let RuntimeValue::Class(ref cls) = guard_val {
+                        if !cls.is_instance(&v) {
+                            self.cont_stack.push(Cont::GuardCheckAfter {
+                                after: GuardAfter::FnReturnDone { val: None },
+                            });
+                            return Err(EvalError::Runtime(
+                                problem_err(Problem::NotAccepted {
+                                    guard_name: Some(cls.name_wtf8()),
+                                    class_name: v.class_name_wtf8(),
+                                    span: None,
+                                })
+                                .with_span(guard_span),
+                            ));
+                        }
+                        let _ = self.call_stack.pop().expect("callee call frame present");
+                        self.maybe_collect_gc(Some(&v));
+                        return Ok(VmAction::Value(Some(v)));
+                    }
+                    // `begin_guard_check` pushes `Cont::GuardCheckAfter { after: FnReturnDone }`
+                    // before invoking `.assertAccepts()`, so whether the call
+                    // succeeds, fails synchronously, or throws later, `unwind()`
+                    // pops the callee frame exactly once.
+                    return self.begin_guard_check(
                         guard_val,
                         v.clone(),
                         guard_span,
                         GuardAfter::FnReturnDone { val: Some(v) },
-                    ) {
-                        Ok(action) => Ok(action),
-                        Err(e) => self.handle_fn_return_error(e),
-                    };
+                    );
                 }
             }
         } else if val.is_none() && !result_opt {
-            let err = EvalError::Runtime(
+            self.cont_stack.push(Cont::GuardCheckAfter {
+                after: GuardAfter::FnReturnDone { val: None },
+            });
+            return Err(EvalError::Runtime(
                 problem_err(Problem::VoidUsed {
                     use_desc: Wtf8String::from("the result of this function"),
                 })
                 .with_span(body_span),
-            );
-            return self.handle_fn_return_error(err);
+            ));
         }
 
         let _ = self.call_stack.pop().expect("callee call frame present");
         self.maybe_collect_gc(val.as_ref());
         Ok(VmAction::Value(val))
-    }
-
-    fn handle_fn_return_error(&mut self, err: EvalError) -> Result<VmAction, EvalError> {
-        match err {
-            EvalError::Runtime(re) if !re.ends_run() && self.has_try_handler() => {
-                let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned()));
-                let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                let err_obj = self.make_error_object(problem, None, stack);
-                let _ = self.call_stack.pop().expect("callee call frame present");
-                self.unwind(UnwindReason::Error(err_obj))
-            }
-            other => {
-                let _ = self.call_stack.pop().expect("callee call frame present");
-                Err(other)
-            }
-        }
     }
 
     fn step_cont(&mut self, cont: Cont, val: Option<RuntimeValue>) -> Result<VmAction, EvalError> {
@@ -4050,7 +4036,7 @@ impl<'a> Vm<'a> {
                 if op == BinaryOp::As {
                     let RuntimeValue::Class(ref target_cls) = rv else {
                         let out = eval_as(&left_val, &rv)
-                            .map_err(|e| EvalError::Runtime(e.with_span(right_span)))?;
+                            .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                         return Ok(VmAction::Value(Some(out)));
                     };
                     return self.start_coercion(
@@ -4070,13 +4056,8 @@ impl<'a> Vm<'a> {
                 {
                     return self.dispatch_user_class_binary_op(uh.clone(), op_name, rv, span);
                 }
-                let err_span = if op == BinaryOp::InstanceOf {
-                    right_span
-                } else {
-                    span
-                };
                 let out = eval_binary(op, &left_val, &rv)
-                    .map_err(|e| EvalError::Runtime(e.with_span(err_span)))?;
+                    .map_err(|e| EvalError::Runtime(e.with_span(span)))?;
                 Ok(VmAction::Value(out))
             }
             Cont::LogicalLeft {
@@ -4246,23 +4227,15 @@ impl<'a> Vm<'a> {
                 match wait {
                     CallArgWait::Positional(arg_span) => {
                         let v = require_val(val, arg_use, &arg_span)?;
-                        if let Some(ref mut origins) = acc.pos_origins {
-                            origins.push((next_arg - 1) as u32);
-                        }
                         acc.pos_builder
                             .push(v)
                             .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
                     }
                     CallArgWait::OptionalPositional => {
                         if let Some(v) = val {
-                            if let Some(ref mut origins) = acc.pos_origins {
-                                origins.push((next_arg - 1) as u32);
-                            }
                             acc.pos_builder
                                 .push(v)
                                 .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
-                        } else if acc.pos_origins.is_none() {
-                            acc.pos_origins = Some((0..acc.pos_builder.len() as u32).collect());
                         }
                     }
                     CallArgWait::Spread { expr_span } => {
@@ -4295,7 +4268,7 @@ impl<'a> Vm<'a> {
                             kind,
                             next_arg,
                             wait: CallArgWait::KeywordVal {
-                                key: PendingRecordKey::Computed { val: kv, key_span },
+                                key: PendingRecordKey::Computed(kv),
                                 val_span,
                                 optional,
                             },
@@ -4391,15 +4364,7 @@ impl<'a> Vm<'a> {
                         ));
                     }
                 };
-                self.dispatch_call(
-                    receiver,
-                    Some(msg_name),
-                    pos_args,
-                    keywords,
-                    None,
-                    None,
-                    span,
-                )
+                self.dispatch_call(receiver, Some(msg_name), pos_args, keywords, span)
             }
             Cont::IndexTarget {
                 key,
@@ -4464,7 +4429,7 @@ impl<'a> Vm<'a> {
                                             index: BigInt::from(1),
                                             value: k.as_bigint().clone(),
                                         })
-                                        .with_span(count_span),
+                                        .with_span(hole_span),
                                     ));
                                 }
                                 let max_len = BigInt::from(flan_data_model::MAX_ARRAY_LENGTH);
@@ -4484,7 +4449,7 @@ impl<'a> Vm<'a> {
                                         expected: vec![Wtf8String::from("Int")],
                                         class_name: Wtf8String::from(other.class_name().as_ref()),
                                     })
-                                    .with_span(count_span),
+                                    .with_span(hole_span),
                                 ));
                             }
                         };
@@ -4518,7 +4483,6 @@ impl<'a> Vm<'a> {
                             item_idx,
                             cur_kind: ArrayCurKind::IndexedPairVal {
                                 index: iv,
-                                index_span,
                                 val_span,
                             },
                             pending,
@@ -4527,17 +4491,9 @@ impl<'a> Vm<'a> {
                         });
                         return Ok(VmAction::Eval(val_expr));
                     }
-                    ArrayCurKind::IndexedPairVal {
-                        index,
-                        index_span,
-                        val_span,
-                    } => {
+                    ArrayCurKind::IndexedPairVal { index, val_span } => {
                         let v = require_val(val, "a method argument", &val_span)?;
-                        pending.push(ArrayPendingPart::IndexedPair {
-                            index,
-                            index_span,
-                            val: v,
-                        });
+                        pending.push(ArrayPendingPart::IndexedPair { index, val: v });
                     }
                     ArrayCurKind::IndexedOptIdx {
                         index_span,
@@ -4548,29 +4504,19 @@ impl<'a> Vm<'a> {
                             expr_id,
                             step_idx,
                             item_idx,
-                            cur_kind: ArrayCurKind::IndexedOptVal {
-                                index: iv,
-                                index_span,
-                            },
+                            cur_kind: ArrayCurKind::IndexedOptVal { index: iv },
                             pending,
                             builder,
                             span,
                         });
                         return Ok(VmAction::Eval(val_expr));
                     }
-                    ArrayCurKind::IndexedOptVal { index, index_span } => {
-                        pending.push(ArrayPendingPart::IndexedOpt {
-                            index,
-                            index_span,
-                            val,
-                        });
+                    ArrayCurKind::IndexedOptVal { index } => {
+                        pending.push(ArrayPendingPart::IndexedOpt { index, val });
                     }
                     ArrayCurKind::IndexedHoleIdx { index_span } => {
                         let iv = require_val(val, "a method argument", &index_span)?;
-                        pending.push(ArrayPendingPart::IndexedHole {
-                            index: iv,
-                            index_span,
-                        });
+                        pending.push(ArrayPendingPart::IndexedHole { index: iv });
                     }
                 }
                 self.advance_array(expr_id, step_idx, item_idx, pending, builder, span)
@@ -4590,7 +4536,7 @@ impl<'a> Vm<'a> {
                     self.cont_stack.push(Cont::Record {
                         expr_id,
                         state: RecordCurState::PairVal {
-                            key: PendingRecordKey::Computed { val: kv, key_span },
+                            key: PendingRecordKey::Computed(kv),
                             val_span,
                         },
                         acc,
@@ -4605,8 +4551,7 @@ impl<'a> Vm<'a> {
                 }
                 RecordCurState::RemovalKey { key_span } => {
                     let kv = require_val(val, "a method argument", &key_span)?;
-                    acc.pending_keys
-                        .push(PendingRecordKey::Computed { val: kv, key_span });
+                    acc.pending_keys.push(PendingRecordKey::Computed(kv));
                     self.advance_record(expr_id, acc, span)
                 }
                 RecordCurState::OptKey { key_span, val_expr } => {
@@ -4614,7 +4559,7 @@ impl<'a> Vm<'a> {
                     self.cont_stack.push(Cont::Record {
                         expr_id,
                         state: RecordCurState::OptVal {
-                            key: PendingRecordKey::Computed { val: kv, key_span },
+                            key: PendingRecordKey::Computed(kv),
                         },
                         acc,
                         span,
@@ -5043,7 +4988,6 @@ impl<'a> Vm<'a> {
             single_pos_spread,
             pos_spread,
             pos_builder,
-            mut pos_origins,
             has_keywords,
             kw_builder,
             ..
@@ -5117,14 +5061,8 @@ impl<'a> Vm<'a> {
             | CallKind::SuperMethod { .. } => {
                 let pos_args = if single_pos_spread {
                     let (arr, expr_span) = pos_spread.expect("single positional spread evaluated");
-                    let elems = extract_dense_array_args(&arr)
-                        .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?;
-                    let spread_arg_idx =
-                        args.iter()
-                            .position(|a| matches!(a, CompiledCallArg::Spread { .. }))
-                            .expect("single spread exists") as u32;
-                    pos_origins = Some(vec![spread_arg_idx; elems.len()]);
-                    elems
+                    extract_dense_array_args(&arr)
+                        .map_err(|e| EvalError::Runtime(e.with_span(expr_span)))?
                 } else {
                     let arr = pos_builder
                         .finish()
@@ -5147,8 +5085,6 @@ impl<'a> Vm<'a> {
                         name,
                         pos_args,
                         keywords,
-                        Some(expr_id),
-                        pos_origins.as_deref(),
                         span,
                     );
                 }
@@ -5162,23 +5098,18 @@ impl<'a> Vm<'a> {
                     method_name,
                     pos_args,
                     keywords,
-                    Some(expr_id),
-                    pos_origins.as_deref(),
                     span,
                 )
             }
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn dispatch_call(
         &mut self,
         recv: RuntimeValue,
         method_name: Option<Wtf8String>,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
-        span_expr_id: Option<ExprId>,
-        pos_origins: Option<&[u32]>,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         let is_function_call = match &method_name {
@@ -5269,10 +5200,6 @@ impl<'a> Vm<'a> {
             }
             if entry.is_exit {
                 let code: u8 = if let Some(arg) = pos_args.first() {
-                    let caller_code = Rc::clone(&self.frame().code);
-                    let arg_span =
-                        resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, 1)
-                            .unwrap_or_else(|| span.clone());
                     match arg {
                         RuntimeValue::Data(Value::Int(n)) => {
                             let v = n.as_bigint();
@@ -5286,7 +5213,7 @@ impl<'a> Vm<'a> {
                                         max: BigInt::from(255),
                                         value: v.clone(),
                                     })
-                                    .with_span(arg_span),
+                                    .with_span(span),
                                 ));
                             }
                             u8::try_from(v).expect("exit status 0..=255 fits in u8")
@@ -5300,7 +5227,7 @@ impl<'a> Vm<'a> {
                                     expected: vec![Wtf8String::from("Int")],
                                     class_name: Wtf8String::from(other.class_name().as_ref()),
                                 })
-                                .with_span(arg_span),
+                                .with_span(span),
                             ));
                         }
                     }
@@ -5314,20 +5241,9 @@ impl<'a> Vm<'a> {
         }
 
         if let Some(name) = method_name {
-            let caller_code = Rc::clone(&self.frame().code);
-            let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
-                resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
-            };
-
             // Iterative higher-order collection methods on the VM stack.
             if let Some(step) = CollectionIterState::try_start(
-                &recv,
-                &name,
-                &pos_args,
-                &keywords,
-                &resolve_arg_span,
-                &span,
-                self.heap,
+                &recv, &name, &pos_args, &keywords, &span, self.heap,
             )? {
                 return self.run_collection_iter_step(step);
             }
@@ -5447,7 +5363,7 @@ impl<'a> Vm<'a> {
             ) && name.as_str() == Some("op new")
             {
                 let err_obj = self
-                    .construct_error(pos_args, &keywords, &resolve_arg_span, &span)
+                    .construct_error(pos_args, &keywords, &span)
                     .map_err(|e| attach_span_stamped(e, &span))?;
                 return Ok(VmAction::Value(Some(RuntimeValue::Error(err_obj))));
             }
@@ -5510,13 +5426,7 @@ impl<'a> Vm<'a> {
             if matches!(recv, RuntimeValue::Intrinsics { .. })
                 && name.as_str() == Some("interpolate")
             {
-                return self.start_interpolate_call(
-                    &name,
-                    pos_args,
-                    &keywords,
-                    &resolve_arg_span,
-                    span,
-                );
+                return self.start_interpolate_call(&name, pos_args, &keywords, span);
             }
 
             let out = eval_method_call(
@@ -5524,8 +5434,8 @@ impl<'a> Vm<'a> {
                 &name,
                 &pos_args,
                 &keywords,
-                &resolve_arg_span,
                 self.next_iota_id,
+                self.heap,
                 self.interrupt,
             )
             .map_err(|e| attach_span_stamped(e, &span))?;
@@ -5543,7 +5453,6 @@ impl<'a> Vm<'a> {
         &mut self,
         pos_args: Vec<RuntimeValue>,
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-        resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
         call_span: &Span,
     ) -> Result<Arc<ErrorObject>, EvalError> {
         let method = Wtf8String::from("op new");
@@ -5554,17 +5463,13 @@ impl<'a> Vm<'a> {
             problem,
             RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_)
         ) {
-            let mut err = problem_err(Problem::ArgWrongClass {
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
                 callee: Wtf8String::from("method"),
                 name: method,
                 index: BigInt::from(1),
                 expected: vec![Wtf8String::from("Pickle")],
                 class_name: Wtf8String::from(problem.class_name().as_ref()),
-            });
-            if let Some(arg_sp) = resolve_arg_span(1) {
-                err = err.with_span(arg_sp);
-            }
-            return Err(EvalError::Runtime(err));
+            })));
         }
 
         check_allowed_keywords(&method, keywords, &["cause", "stack"])
@@ -5639,7 +5544,7 @@ impl<'a> Vm<'a> {
                 state,
             } => {
                 self.cont_stack.push(Cont::CollectionIter(state));
-                self.dispatch_call(callback, None, args, BTreeMap::new(), None, None, call_span)
+                self.dispatch_call(callback, None, args, BTreeMap::new(), call_span)
             }
         }
     }
@@ -5671,9 +5576,11 @@ impl<'a> Vm<'a> {
             .push(Cont::TemplateEval(Box::new(TemplateEvalState {
                 expr_id,
                 hole_idx,
+                kw_step_idx: 0,
                 kw_idx: 0,
                 cur_value: None,
-                cur_keywords: BTreeMap::new(),
+                kw_pending_pairs: Vec::new(),
+                kw_builder: RecordBuilder::new(),
                 wait: TemplateEvalWait::HoleValue { optional, val_span },
                 evaluated,
                 span,
@@ -5690,72 +5597,111 @@ impl<'a> Vm<'a> {
             unreachable!();
         };
         let hole = &holes[state.hole_idx];
-        if state.kw_idx >= hole.keywords.len() {
-            let hole_span = self.stamp(&hole.span);
-            let hole_name = hole.name.clone();
-            let next_hole = state.hole_idx + 1;
-            let mut evaluated = state.evaluated;
-            evaluated.push(EvaluatedTemplateHole {
-                value: state.cur_value,
-                name: hole_name,
-                keywords: state.cur_keywords,
-                span: hole_span,
-            });
-            return self.advance_template_eval(state.expr_id, next_hole, evaluated, state.span);
-        }
-
-        let arg = &hole.keywords[state.kw_idx];
-        state.kw_idx += 1;
-        match arg {
-            CompiledCallArg::Keyword {
-                key,
-                value_expr,
-                value_span,
-                optional,
-                span: kw_raw_span,
-            } => {
-                let vsp = self.stamp(value_span);
-                let kwsp = self.stamp(kw_raw_span);
-                let ve = *value_expr;
-                let opt = *optional;
-                match key {
-                    CompiledRecordKey::Static(k) => {
-                        state.wait = TemplateEvalWait::KeywordVal {
-                            key: PendingRecordKey::Static(k.clone()),
-                            val_span: vsp,
-                            optional: opt,
-                            kw_span: kwsp,
+        while state.kw_step_idx < hole.kw_steps.len() {
+            let step = &hole.kw_steps[state.kw_step_idx];
+            match step.kind {
+                RecordStepKind::Pairs => {
+                    if state.kw_idx < step.end {
+                        let CompiledCallArg::Keyword {
+                            key,
+                            value_expr,
+                            value_span,
+                            ..
+                        } = &hole.keywords[state.kw_idx]
+                        else {
+                            unreachable!("a `Pairs` step has keyword arguments");
+                        };
+                        state.kw_idx += 1;
+                        let first = match key {
+                            CompiledRecordKey::Static(k) => {
+                                state.wait = TemplateEvalWait::KeywordVal {
+                                    key: PendingRecordKey::Static(k.clone()),
+                                    val_span: self.stamp(value_span),
+                                    optional: false,
+                                };
+                                *value_expr
+                            }
+                            CompiledRecordKey::Computed { expr, span: ksp } => {
+                                state.wait = TemplateEvalWait::KeywordComputedKey {
+                                    key_span: self.stamp(ksp),
+                                    val_expr: *value_expr,
+                                    val_span: self.stamp(value_span),
+                                    optional: false,
+                                };
+                                *expr
+                            }
                         };
                         self.cont_stack.push(Cont::TemplateEval(state));
-                        Ok(VmAction::Eval(ve))
+                        return Ok(VmAction::Eval(first));
                     }
-                    CompiledRecordKey::Computed {
-                        expr: ke,
-                        span: kspan,
-                    } => {
-                        let ksp = self.stamp(kspan);
-                        let ke = *ke;
-                        state.wait = TemplateEvalWait::KeywordComputedKey {
-                            key_span: ksp,
-                            val_expr: ve,
-                            val_span: vsp,
-                            optional: opt,
-                            kw_span: kwsp,
-                        };
-                        self.cont_stack.push(Cont::TemplateEval(state));
-                        Ok(VmAction::Eval(ke))
-                    }
+                    let call_span = self.stamp(&step.call_span);
+                    state
+                        .kw_builder
+                        .add_pairs(&mut state.kw_pending_pairs, &call_span)?;
+                    state.kw_step_idx += 1;
+                }
+                RecordStepKind::Opt => {
+                    let CompiledCallArg::Keyword {
+                        key,
+                        value_expr,
+                        value_span,
+                        ..
+                    } = &hole.keywords[step.start]
+                    else {
+                        unreachable!("an `Opt` step has a keyword argument");
+                    };
+                    state.kw_idx = step.end;
+                    let val_span = self.stamp(value_span);
+                    let first = match key {
+                        CompiledRecordKey::Static(k) => {
+                            state.wait = TemplateEvalWait::KeywordVal {
+                                key: PendingRecordKey::Static(k.clone()),
+                                val_span,
+                                optional: true,
+                            };
+                            *value_expr
+                        }
+                        CompiledRecordKey::Computed { expr, span: ksp } => {
+                            state.wait = TemplateEvalWait::KeywordComputedKey {
+                                key_span: self.stamp(ksp),
+                                val_expr: *value_expr,
+                                val_span,
+                                optional: true,
+                            };
+                            *expr
+                        }
+                    };
+                    self.cont_stack.push(Cont::TemplateEval(state));
+                    return Ok(VmAction::Eval(first));
+                }
+                RecordStepKind::Spread => {
+                    let CompiledCallArg::KeywordSpread { expr, expr_span } =
+                        &hole.keywords[step.start]
+                    else {
+                        unreachable!("a `Spread` step has a keyword spread");
+                    };
+                    state.kw_idx = step.end;
+                    let esp = self.stamp(expr_span);
+                    let eid = *expr;
+                    state.wait = TemplateEvalWait::KeywordSpread { expr_span: esp };
+                    self.cont_stack.push(Cont::TemplateEval(state));
+                    return Ok(VmAction::Eval(eid));
+                }
+                RecordStepKind::Removals => {
+                    unreachable!("template hole keywords have no `delete`");
                 }
             }
-            CompiledCallArg::KeywordSpread { expr, expr_span } => {
-                let esp = self.stamp(expr_span);
-                let eid = *expr;
-                state.wait = TemplateEvalWait::KeywordSpread { expr_span: esp };
-                self.cont_stack.push(Cont::TemplateEval(state));
-                Ok(VmAction::Eval(eid))
-            }
-            _ => unreachable!("template hole keywords only hold Keyword / KeywordSpread"),
         }
+
+        let hole_name = hole.name.clone();
+        let next_hole = state.hole_idx + 1;
+        let mut evaluated = state.evaluated;
+        evaluated.push(EvaluatedTemplateHole {
+            value: state.cur_value,
+            name: hole_name,
+            keywords: state.kw_builder.finish_map(),
+        });
+        self.advance_template_eval(state.expr_id, next_hole, evaluated, state.span)
     }
 
     fn resume_template_eval(
@@ -5783,14 +5729,12 @@ impl<'a> Vm<'a> {
                 val_expr,
                 val_span,
                 optional,
-                kw_span,
             } => {
                 let kv = require_val(val, "a method argument", &key_span)?;
                 state.wait = TemplateEvalWait::KeywordVal {
-                    key: PendingRecordKey::Computed { val: kv, key_span },
+                    key: PendingRecordKey::Computed(kv),
                     val_span,
                     optional,
-                    kw_span,
                 };
                 self.cont_stack.push(Cont::TemplateEval(state));
                 return Ok(VmAction::Eval(val_expr));
@@ -5799,27 +5743,21 @@ impl<'a> Vm<'a> {
                 key,
                 val_span,
                 optional,
-                kw_span,
             } => {
-                let k = match key {
-                    PendingRecordKey::Static(s) => s,
-                    PendingRecordKey::Computed { val: kv, key_span } => {
-                        let k = expect_record_key_val(&kv, "record", 1, &key_span)?;
-                        if k.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
-                            return Err(EvalError::Runtime(
-                                RuntimeError::symbol_too_long().with_span(kw_span),
-                            ));
-                        }
-                        k
-                    }
-                };
                 if optional {
-                    if let Some(v) = val {
-                        state.cur_keywords.insert(k, v);
-                    }
+                    let code = Rc::clone(&self.frame().code);
+                    let CompiledExpr::Template { holes, .. } =
+                        &code.exprs[state.expr_id.0 as usize]
+                    else {
+                        unreachable!();
+                    };
+                    let call_span =
+                        self.stamp(&holes[state.hole_idx].kw_steps[state.kw_step_idx].call_span);
+                    state.kw_builder.add_optional(key, val, &call_span)?;
+                    state.kw_step_idx += 1;
                 } else {
                     let v = require_val(val, "a method argument", &val_span)?;
-                    state.cur_keywords.insert(k, v);
+                    state.kw_pending_pairs.push((key, v));
                 }
             }
             TemplateEvalWait::KeywordSpread { expr_span } => {
@@ -5840,7 +5778,6 @@ impl<'a> Vm<'a> {
         name: &Wtf8String,
         pos_args: Vec<RuntimeValue>,
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-        resolve_arg_span: &dyn Fn(usize) -> Option<Span>,
         call_span: Span,
     ) -> Result<VmAction, EvalError> {
         check_no_keywords(name, keywords)
@@ -5848,16 +5785,10 @@ impl<'a> Vm<'a> {
         check_positional_count(name, 1, None, pos_args.len())
             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
 
-        let arg1_span = resolve_arg_span(1).unwrap_or_else(|| call_span.clone());
         let mut iter = pos_args.into_iter();
         let pieces_val = iter.next().expect("checked min 1 arg");
-        let cooked = cook_pieces(&pieces_val, &arg1_span)?;
-
-        let mut holes = Vec::with_capacity(iter.len());
-        for (i, hv) in iter.enumerate() {
-            let hspan = resolve_arg_span(i + 2).unwrap_or_else(|| call_span.clone());
-            holes.push((hv, hspan));
-        }
+        let cooked = cook_pieces(&pieces_val, &call_span)?;
+        let holes: Vec<RuntimeValue> = iter.collect();
 
         if cooked.len() != holes.len() + 1 {
             return Err(EvalError::Runtime(
@@ -5865,7 +5796,7 @@ impl<'a> Vm<'a> {
                     pieces: BigInt::from(cooked.len()),
                     holes: BigInt::from(holes.len()),
                 })
-                .with_span(arg1_span),
+                .with_span(call_span),
             ));
         }
 
@@ -5920,8 +5851,6 @@ impl<'a> Vm<'a> {
                         None,
                         vec![RuntimeValue::Data(Value::int(idx)), elem],
                         BTreeMap::new(),
-                        None,
-                        None,
                         call_span,
                     );
                 }
@@ -5933,16 +5862,16 @@ impl<'a> Vm<'a> {
                     .array_spec
                     .as_ref()
                     .expect("active_array has array_spec");
+                let call_span = state.call_span.clone();
                 let mut buf = arr.buf;
                 let mut buf_u16_len = arr.buf_u16_len;
-                push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close, &arr.hole_span)?;
+                push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close, &call_span)?;
                 let rendered = apply_widths(
                     buf.into_string(),
                     arr.parsed.min_width.as_ref(),
                     arr.parsed.max_width.as_ref(),
-                    &arr.hole_span,
+                    &call_span,
                 )?;
-                let call_span = state.call_span.clone();
                 push_checked_utf16(
                     &mut state.result,
                     &mut state.result_u16_len,
@@ -5970,22 +5899,23 @@ impl<'a> Vm<'a> {
                 )))));
             }
 
-            let (parsed, hole_span) = match &state.holes {
+            let hole_number = state.hole_idx + 1;
+            let call_span = state.call_span.clone();
+            let parsed = match &state.holes {
                 InterpolateHoles::FromTemplate(holes) => {
                     let h = &holes[state.hole_idx];
-                    let parsed = validate_hole_parts(
+                    validate_hole_parts(
                         h.value.clone(),
                         h.name.clone(),
                         h.keywords.clone(),
-                        &h.span,
+                        hole_number,
+                        &call_span,
                         self.heap,
-                    )?;
-                    (parsed, h.span.clone())
+                    )?
                 }
                 InterpolateHoles::FromCall(holes) => {
-                    let (hv, hspan) = &holes[state.hole_idx];
-                    let parsed = parse_hole(hv, state.hole_idx + 2, hspan, self.heap)?;
-                    (parsed, hspan.clone())
+                    let hv = &holes[state.hole_idx];
+                    parse_hole(hv, hole_number, &call_span, self.heap)?
                 }
             };
 
@@ -5993,16 +5923,16 @@ impl<'a> Vm<'a> {
                 match &parsed.value {
                     None => Wtf8String::empty(),
                     Some(val) => {
-                        let elements = extract_template_array_elements(val, &hole_span)?;
+                        let elements =
+                            extract_template_array_elements(val, hole_number, &call_span)?;
                         if elements.is_empty() {
                             spec.empty.clone()
                         } else if spec.map.is_some() {
                             let mut buf = Wtf8Buf::new();
                             let mut buf_u16_len = 0usize;
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &hole_span)?;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &call_span)?;
                             state.active_array = Some(ActiveArrayMap {
                                 parsed,
-                                hole_span,
                                 elements,
                                 elem_idx: 0,
                                 buf,
@@ -6012,7 +5942,7 @@ impl<'a> Vm<'a> {
                         } else {
                             let mut buf = Wtf8Buf::new();
                             let mut buf_u16_len = 0usize;
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &hole_span)?;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &call_span)?;
                             let count = elements.len();
                             for (i, elem) in elements.iter().enumerate() {
                                 let sep = sep_before(i, count, spec);
@@ -6020,21 +5950,22 @@ impl<'a> Vm<'a> {
                                     Some(elem),
                                     parsed.directive.as_ref(),
                                     &parsed.format_options,
-                                    &hole_span,
+                                    hole_number,
+                                    &call_span,
                                 )?;
-                                push_checked_utf16(&mut buf, &mut buf_u16_len, sep, &hole_span)?;
+                                push_checked_utf16(&mut buf, &mut buf_u16_len, sep, &call_span)?;
                                 push_checked_utf16(
                                     &mut buf,
                                     &mut buf_u16_len,
                                     &item_text,
-                                    &hole_span,
+                                    &call_span,
                                 )?;
                             }
                             push_checked_utf16(
                                 &mut buf,
                                 &mut buf_u16_len,
                                 &spec.close,
-                                &hole_span,
+                                &call_span,
                             )?;
                             buf.into_string()
                         }
@@ -6045,7 +5976,8 @@ impl<'a> Vm<'a> {
                     parsed.value.as_ref(),
                     parsed.directive.as_ref(),
                     &parsed.format_options,
-                    &hole_span,
+                    hole_number,
+                    &call_span,
                 )?
             };
 
@@ -6053,9 +5985,8 @@ impl<'a> Vm<'a> {
                 raw_text,
                 parsed.min_width.as_ref(),
                 parsed.max_width.as_ref(),
-                &hole_span,
+                &call_span,
             )?;
-            let call_span = state.call_span.clone();
             push_checked_utf16(
                 &mut state.result,
                 &mut state.result_u16_len,
@@ -6078,6 +6009,8 @@ impl<'a> Vm<'a> {
         mut state: Box<InterpolateState>,
         val: Option<RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
+        let hole_number = state.hole_idx + 1;
+        let call_span = state.call_span.clone();
         let arr = state
             .active_array
             .as_mut()
@@ -6086,9 +6019,10 @@ impl<'a> Vm<'a> {
         let Some(mapped) = val else {
             return Err(EvalError::Runtime(
                 problem_err(Problem::TemplateArrayMapVoid {
+                    template_hole: BigInt::from(hole_number),
                     index: BigInt::from(idx),
                 })
-                .with_span(arr.hole_span.clone()),
+                .with_span(call_span),
             ));
         };
         let count = arr.elements.len();
@@ -6102,9 +6036,9 @@ impl<'a> Vm<'a> {
             Some(&mapped),
             arr.parsed.directive.as_ref(),
             &arr.parsed.format_options,
-            &arr.hole_span,
+            hole_number,
+            &call_span,
         )?;
-        let hole_span = arr.hole_span.clone();
         if arr
             .buf_u16_len
             .saturating_add(utf16_len(sep))
@@ -6116,11 +6050,11 @@ impl<'a> Vm<'a> {
                     max: BigInt::from(MAX_STRING_UTF16_LEN),
                 })
                 .ending_run()
-                .with_span(hole_span),
+                .with_span(call_span),
             ));
         }
-        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep, &hole_span)?;
-        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text, &hole_span)?;
+        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep, &call_span)?;
+        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text, &call_span)?;
         arr.elem_idx += 1;
         self.advance_interpolate(state)
     }
@@ -6498,18 +6432,6 @@ impl<'a> Vm<'a> {
                 if acc.single_pos_spread {
                     acc.pos_spread = Some((converted, expr_span));
                 } else {
-                    let (arr_len, arr_size) = match &converted {
-                        RuntimeValue::Data(Value::Array(a)) => (a.len(), a.size()),
-                        RuntimeValue::RuntimeArray(a) => (a.len(), a.size()),
-                        _ => unreachable!("Array coercion produces Array"),
-                    };
-                    if arr_len == arr_size {
-                        let cur_len = acc.pos_builder.len();
-                        let origins = acc
-                            .pos_origins
-                            .get_or_insert_with(|| (0..cur_len as u32).collect());
-                        origins.extend(std::iter::repeat_n((next_arg - 1) as u32, arr_len));
-                    }
                     acc.pos_builder
                         .extend_from_runtime(&converted)
                         .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
@@ -6550,7 +6472,8 @@ impl<'a> Vm<'a> {
                 self.advance_record(expr_id, acc, span)
             }
             CoercionAfter::TemplateKwSpread { mut state } => {
-                state.cur_keywords.extend(record_map(&converted));
+                state.kw_builder.overlay_record(converted, false);
+                state.kw_step_idx += 1;
                 self.advance_template_hole_keywords(state)
             }
         }
@@ -7800,7 +7723,6 @@ impl<'a> Vm<'a> {
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn dispatch_super_method(
         &mut self,
         recv: RuntimeValue,
@@ -7808,8 +7730,6 @@ impl<'a> Vm<'a> {
         method_name: Wtf8String,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
-        span_expr_id: Option<ExprId>,
-        pos_origins: Option<&[u32]>,
         call_span: Span,
     ) -> Result<VmAction, EvalError> {
         match &recv {
@@ -7886,18 +7806,14 @@ impl<'a> Vm<'a> {
                             | "op as"
                     )
                 ) {
-                    let caller_code = Rc::clone(&self.frame().code);
-                    let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
-                        resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
-                    };
                     let recv = RuntimeValue::UserObject(oh);
                     let out = eval_method_call(
                         &recv,
                         &method_name,
                         &pos_args,
                         &keywords,
-                        &resolve_arg_span,
                         self.next_iota_id,
+                        self.heap,
                         self.interrupt,
                     )
                     .map_err(|e| attach_span_stamped(e, &call_span))?;
@@ -7975,18 +7891,14 @@ impl<'a> Vm<'a> {
                 if is_universal_class_method(&method_name)
                     || matches!(method_name.as_str(), Some("op as" | "op as from"))
                 {
-                    let caller_code = Rc::clone(&self.frame().code);
-                    let resolve_arg_span = |idx_1based: usize| -> Option<Span> {
-                        resolve_call_arg_span(&caller_code, span_expr_id, pos_origins, idx_1based)
-                    };
                     let recv = RuntimeValue::Class(ClassObject::UserClass(receiver_uh));
                     let out = eval_method_call(
                         &recv,
                         &method_name,
                         &pos_args,
                         &keywords,
-                        &resolve_arg_span,
                         self.next_iota_id,
+                        self.heap,
                         self.interrupt,
                     )
                     .map_err(|e| attach_span_stamped(e, &call_span))?;
@@ -8182,39 +8094,24 @@ impl<'a> Vm<'a> {
                             .extend_from_runtime(&arr)
                             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
                     }
-                    ArrayPendingPart::IndexedPair {
-                        index,
-                        index_span,
-                        val,
-                    } => {
+                    ArrayPendingPart::IndexedPair { index, val } => {
                         let pos = pair_idx * 2 + 1;
                         pair_idx += 1;
-                        let i =
-                            expect_array_index_val("with", pos, &index, &index_span, &call_span)?;
+                        let i = expect_array_index_val("with", pos, &index, &call_span)?;
                         builder
                             .set_at(i, Some(val))
                             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
                     }
-                    ArrayPendingPart::IndexedHole { index, index_span } => {
+                    ArrayPendingPart::IndexedHole { index } => {
                         let pos = hole_idx + 1;
                         hole_idx += 1;
-                        let i = expect_array_index_val(
-                            "without",
-                            pos,
-                            &index,
-                            &index_span,
-                            &call_span,
-                        )?;
+                        let i = expect_array_index_val("without", pos, &index, &call_span)?;
                         builder
                             .set_at(i, None)
                             .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
                     }
-                    ArrayPendingPart::IndexedOpt {
-                        index,
-                        index_span,
-                        val,
-                    } => {
-                        let i = expect_array_index_val("with", 1, &index, &index_span, &call_span)?;
+                    ArrayPendingPart::IndexedOpt { index, val } => {
+                        let i = expect_array_index_val("with", 1, &index, &call_span)?;
                         if let Some(v) = val {
                             builder
                                 .set_at(i, Some(v))
@@ -8344,7 +8241,9 @@ impl<'a> Vm<'a> {
                 RecordStepKind::Pairs => {
                     builder.add_pairs(pending_pairs, &self.stamp(&step.call_span))?;
                 }
-                RecordStepKind::Removals => builder.remove_keys(pending_keys)?,
+                RecordStepKind::Removals => {
+                    builder.remove_keys(pending_keys, &self.stamp(&step.call_span))?;
+                }
                 RecordStepKind::Opt | RecordStepKind::Spread => {
                     unreachable!("an entry of its own ends its step as its value is added");
                 }
@@ -8410,29 +8309,6 @@ fn call_args_span_of(code: &CodeUnit, expr_id: ExprId) -> &Span {
     }
 }
 
-fn resolve_call_arg_span(
-    caller_code: &CodeUnit,
-    span_expr_id: Option<ExprId>,
-    pos_origins: Option<&[u32]>,
-    idx_1based: usize,
-) -> Option<Span> {
-    let eid = span_expr_id?;
-    let args = call_args_of(caller_code, eid);
-    let pos_idx = idx_1based.checked_sub(1)?;
-    let arg_idx = match pos_origins {
-        Some(origins) => *origins.get(pos_idx)? as usize,
-        None => pos_idx,
-    };
-    let raw = match args.get(arg_idx)? {
-        CompiledCallArg::Positional { span, .. }
-        | CompiledCallArg::OptionalPositional { span, .. }
-        | CompiledCallArg::Keyword { span, .. } => span,
-        CompiledCallArg::Spread { expr_span, .. }
-        | CompiledCallArg::KeywordSpread { expr_span, .. } => expr_span,
-    };
-    Some(stamp_span(raw, &caller_code.source))
-}
-
 fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
     match method_name.and_then(|n| n.as_str()) {
         None | Some("op ()") => "the receiver of a call",
@@ -8454,7 +8330,11 @@ fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
 
 fn attach_span_stamped(err: EvalError, fallback: &Span) -> EvalError {
     match err {
-        EvalError::Runtime(e) if e.span().is_none() => {
+        EvalError::Runtime(e)
+            if e.span().is_none()
+                && !(e.ends_run()
+                    && e.problem().tag().as_str() == Some("core.problem.EngineFailure@1")) =>
+        {
             EvalError::Runtime(e.with_span(fallback.clone()))
         }
         other => other,
@@ -8500,7 +8380,6 @@ fn expect_array_index_val(
     method_name: &str,
     pos: usize,
     iv: &RuntimeValue,
-    index_span: &Span,
     call_span: &Span,
 ) -> Result<usize, EvalError> {
     match iv {
@@ -8513,7 +8392,7 @@ fn expect_array_index_val(
                         index: BigInt::from(pos),
                         value: n.as_bigint().clone(),
                     })
-                    .with_span(index_span.clone()),
+                    .with_span(call_span.clone()),
                 ));
             }
             let max_len = BigInt::from(flan_data_model::MAX_ARRAY_LENGTH);
@@ -8532,7 +8411,7 @@ fn expect_array_index_val(
                 expected: vec![Wtf8String::from("Int")],
                 class_name: Wtf8String::from(other.class_name().as_ref()),
             })
-            .with_span(index_span.clone()),
+            .with_span(call_span.clone()),
         )),
     }
 }
@@ -8541,7 +8420,7 @@ fn expect_record_key_val(
     kv: &RuntimeValue,
     method_name: &str,
     index: usize,
-    key_span: &Span,
+    call_span: &Span,
 ) -> Result<Wtf8String, EvalError> {
     match kv {
         RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
@@ -8554,7 +8433,7 @@ fn expect_record_key_val(
                 expected: vec![Wtf8String::from("Symbol"), Wtf8String::from("String")],
                 class_name: Wtf8String::from(other.class_name().as_ref()),
             })
-            .with_span(key_span.clone()),
+            .with_span(call_span.clone()),
         )),
     }
 }
@@ -8640,9 +8519,11 @@ fn trace_coercion_after(after: &CoercionAfter, marker: &mut GcMarker<'_>) {
         CoercionAfter::RecordSpread { acc, .. } => acc.trace_gc(marker),
         CoercionAfter::TemplateKwSpread { state } => {
             marker.mark_opt_value(&state.cur_value);
-            for v in state.cur_keywords.values() {
+            for (k, v) in &state.kw_pending_pairs {
+                k.trace_gc(marker);
                 marker.mark_value(v);
             }
+            state.kw_builder.trace_gc(marker);
             for hole in &state.evaluated {
                 marker.mark_opt_value(&hole.value);
                 for v in hole.keywords.values() {

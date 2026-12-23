@@ -272,7 +272,8 @@ describe('the model methods `keys` and `forEach`', () => {
     const blob = new FabricBlob(new Uint8Array([1]));
 
     expect(() => blob._model_forEach(new FabricSymbol('f'))).toThrow(
-      'Cannot call a value of class `Symbol`.');
+      'Argument 1 of `.forEach()` must be a value which can be called; got a'
+        + ' value of class `Symbol`.');
   });
 
   test('`forEach` throws the function\'s count error for one not taking two',

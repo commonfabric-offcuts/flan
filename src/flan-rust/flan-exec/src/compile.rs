@@ -506,7 +506,7 @@ pub(crate) struct CompiledTemplateHole {
     pub(crate) optional: bool,
     pub(crate) value_span: Span,
     pub(crate) keywords: Vec<CompiledCallArg>,
-    pub(crate) span: Span,
+    pub(crate) kw_steps: Vec<RecordStep>,
 }
 
 /// One stretch of a compiled record literal's entries, or of a call's keyword
@@ -543,7 +543,6 @@ pub(crate) enum CompiledCallArg {
     },
     OptionalPositional {
         expr: ExprId,
-        span: Span,
     },
     Spread {
         expr: ExprId,
@@ -554,7 +553,6 @@ pub(crate) enum CompiledCallArg {
         value_expr: ExprId,
         value_span: Span,
         optional: bool,
-        span: Span,
     },
     KeywordSpread {
         expr: ExprId,
@@ -1799,15 +1797,6 @@ impl<'a> Compiler<'a> {
         args_span: &Span,
         stack: &mut Vec<CompileWork<'a>>,
     ) -> (Vec<CompiledCallArg>, Vec<RecordStep>) {
-        let has_dynamic = args.iter().any(|arg| match arg {
-            CallArg::Positional { .. } => false,
-            CallArg::Keyword(kw) => {
-                !(matches!(kw.key, RecordKey::Static(_))
-                    && matches!(kw.value, KeywordArgValue::Expr(_)))
-            }
-            _ => true,
-        });
-
         let mut out = Vec::with_capacity(args.len());
         let mut child_exprs: Vec<(&'a Expr, ExprId)> = Vec::new();
         for arg in args {
@@ -1820,12 +1809,9 @@ impl<'a> Compiler<'a> {
                     });
                     child_exprs.push((e, eid));
                 }
-                CallArg::OptionalPositional { expr: e, span } => {
+                CallArg::OptionalPositional { expr: e, .. } => {
                     let eid = self.reserve_expr();
-                    out.push(CompiledCallArg::OptionalPositional {
-                        expr: eid,
-                        span: span.clone(),
-                    });
+                    out.push(CompiledCallArg::OptionalPositional { expr: eid });
                     child_exprs.push((e, eid));
                 }
                 CallArg::Spread { expr: e, .. } => {
@@ -1859,7 +1845,6 @@ impl<'a> Compiler<'a> {
                         value_expr: vid,
                         value_span: exec_span(val_expr).clone(),
                         optional,
-                        span: kw.span.clone(),
                     });
                 }
                 CallArg::KeywordSpread { expr: e, .. } => {
@@ -1870,38 +1855,6 @@ impl<'a> Compiler<'a> {
                     });
                     child_exprs.push((e, eid));
                 }
-            }
-        }
-
-        // The positional arguments of a dynamic call desugar as an array
-        // literal's items do, so a stretch of plain ones which are all literals
-        // is one `Literal`, whose span each shares (or `args_span`, when it is
-        // all of the positional arguments).
-        if has_dynamic {
-            let is_plain = |arg: &CallArg| matches!(arg, CallArg::Positional { .. });
-            let pos_end = args
-                .iter()
-                .position(|a| matches!(a, CallArg::Keyword(_) | CallArg::KeywordSpread { .. }))
-                .unwrap_or(args.len());
-            let mut start = 0usize;
-            for stretch in args[..pos_end].chunk_by(|a, b| is_plain(a) && is_plain(b)) {
-                let end = start + stretch.len();
-                if stretch.iter().all(|arg| {
-                    matches!(arg, CallArg::Positional { expr, .. }
-                        if matches!(expr.as_ref(), Expr::Literal { .. }))
-                }) {
-                    let shared = if stretch.len() == pos_end {
-                        args_span.clone()
-                    } else {
-                        span_over(stretch[0].span(), stretch[stretch.len() - 1].span())
-                    };
-                    for item in &mut out[start..end] {
-                        if let CompiledCallArg::Positional { span, .. } = item {
-                            *span = shared.clone();
-                        }
-                    }
-                }
-                start = end;
             }
         }
 
@@ -3724,14 +3677,15 @@ impl<'a> Compiler<'a> {
                 for hole in &tmpl.holes {
                     let vid = self.reserve_expr();
                     child_exprs.push((&hole.value, vid));
-                    let (keywords, _) = self.compile_call_args(&hole.keywords, &hole.span, stack);
+                    let (keywords, kw_steps) =
+                        self.compile_call_args(&hole.keywords, &hole.span, stack);
                     compiled_holes.push(CompiledTemplateHole {
                         name: hole.name.clone(),
                         value: vid,
                         optional: hole.optional,
                         value_span: exec_span(&hole.value).clone(),
                         keywords,
-                        span: hole.span.clone(),
+                        kw_steps,
                     });
                 }
                 self.exprs[target_id.0 as usize] = CompiledExpr::Template {
@@ -4471,8 +4425,10 @@ fn plan_kw_steps(args: &[CallArg], args_span: &Span) -> Vec<RecordStep> {
 
 /// Plans the steps for entries of the given kinds and spans, the first at the
 /// index `base`: one for each stretch of entries with values or of `delete`
-/// ones, and one for each other entry. Each has the span of its stretch, but
-/// for the only one, which has the whole's.
+/// ones, and one for each other entry. A `delete` stretch is a `without` call
+/// on the record so far (spanning from the first entry through its own end, or
+/// the whole when it ends the entries); each other step is a piece inside
+/// `overlay` (spanning itself, or the whole when it is the only one).
 fn plan_steps(entries: &[(RecordStepKind, &Span)], base: usize, whole: &Span) -> Vec<RecordStep> {
     let mut steps = Vec::new();
     let mut start = 0usize;
@@ -4480,15 +4436,23 @@ fn plan_steps(entries: &[(RecordStepKind, &Span)], base: usize, whole: &Span) ->
         a.0 == b.0 && matches!(a.0, RecordStepKind::Pairs | RecordStepKind::Removals)
     }) {
         let end = start + stretch.len();
-        steps.push(RecordStep {
-            kind: stretch[0].0,
-            start: base + start,
-            end: base + end,
-            call_span: if stretch.len() == entries.len() {
+        let kind = stretch[0].0;
+        let call_span = if kind == RecordStepKind::Removals {
+            if end == entries.len() {
                 whole.clone()
             } else {
-                span_over(stretch[0].1, stretch[stretch.len() - 1].1)
-            },
+                span_over(entries[0].1, stretch[stretch.len() - 1].1)
+            }
+        } else if stretch.len() == entries.len() {
+            whole.clone()
+        } else {
+            span_over(stretch[0].1, stretch[stretch.len() - 1].1)
+        };
+        steps.push(RecordStep {
+            kind,
+            start: base + start,
+            end: base + end,
+            call_span,
         });
         start = end;
     }

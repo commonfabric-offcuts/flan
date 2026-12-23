@@ -589,7 +589,7 @@ Value`, and `1 instanceof Any` are `true`, and `1 instanceof Object` is `false`.
 class by its own, and a [forwarder](./vats.md#what-crosses) for
 a class of another vat by a cross-vat call to it. A `C` which does not answer is
 a runtime error (``Cannot use `instanceof` with a value of class `Int`: it is
-not a class.``), located at `C`.
+not a class.``).
 
 `instanceof` is a [comparison operator](#comparison-operators), for the
 syntax, and is written as one is: it does not chain, so

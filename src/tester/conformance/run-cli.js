@@ -52,10 +52,10 @@
  *
  * With `--xfail-update`, the runner writes the `--xfail-file` again from what
  * it observed: a command which passes leaves the list, and one which fails with
- * a diagnostic that something is not supported yet joins it, with that as its
- * reason. What is listed already keeps its reason, and what the run leaves out
- * keeps its entry. Any other failure is reported, and is not added. The file
- * may have conflicts in it, as `git merge` leaves them.
+ * a diagnostic that something is not supported yet is written with that
+ * diagnostic as its reason, whether or not it was listed before. What the run
+ * leaves out keeps its entry. Any other failure is reported, and is not added.
+ * The file may have conflicts in it, as `git merge` leaves them.
  *
  * Exits 0 if every case passes (or, with `--update`, once the files are
  * written, if it kept no command for review), 1 if any fails (or, with
@@ -412,8 +412,7 @@ async function main() {
 
     try {
       expectedFailures =
-        ExpectedFailures.parse(text,
-          { withConflicts: xfailWrite, withoutReason: xfailWithout });
+        ExpectedFailures.parse(text, { withConflicts: xfailWrite });
     } catch (e) {
       const message = /** @type {Error} */ (e).message;
 
@@ -557,9 +556,15 @@ async function main() {
       for (const { file, cmd, problem, result } of results) {
         const id          = /** @type {string} */ (ids.get(cmd));
         const name        = `${file.path} ${id}`;
-        const listed      = expectedFailures?.reasonFor(file.path, id) ?? null;
+        const rawListed   = expectedFailures?.reasonFor(file.path, id) ?? null;
+        const omitted     = (xfailWithout !== null)
+          && (rawListed === xfailWithout);
+        const listed      = omitted ? null : rawListed;
+        const observed    = (problem !== null)
+          ? ShellHarness.unsupportedReasonOf(cmd, result)
+          : null;
         const xfailReason = (xfailWrite && (problem !== null))
-          ? (listed ?? ShellHarness.unsupportedReasonOf(cmd, result))
+          ? (observed ?? listed)
           : listed;
 
         newReasons.set(name, (problem === null) ? null : listed);
@@ -570,6 +575,13 @@ async function main() {
             && ShellHarness.isExpectedUnsupportedFailure(cmd, result)) {
             xfailed++;
             newReasons.set(name, xfailReason);
+          } else if (omitted
+            && !problem.unexpected
+            && (observed !== null)
+            && (observed !== xfailWithout)) {
+            // Unblocking `xfailWithout` (such as `fvi` in `flan < <(fvi ...)`)
+            // let the command reach another unsupported feature of its own.
+            xfailed++;
           } else {
             failed++;
             const label = (xfailReason !== null)

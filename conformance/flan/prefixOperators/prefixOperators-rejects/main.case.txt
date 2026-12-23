@@ -362,7 +362,7 @@ exit 1
 $ fvi --no-read '{ (!true): 1 }'
 --
 stderr:
-program:1:4-8: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Boolean`.
+program:1:1-14: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Boolean`.
 --
 exit 1
 

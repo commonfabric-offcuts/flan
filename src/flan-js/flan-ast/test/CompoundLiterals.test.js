@@ -340,7 +340,7 @@ describe('evaluation', () => {
       expect(() => run('{ (q): delete, a: (r) }'))
         .toThrow('`q`: Unbound variable: `q`.');
       expect(() => run('{ (1): delete }'))
-        .toThrow('`1`: Argument 1 of `.without()` must be a `Symbol` or a `String`; got a value of class `Int`.');
+        .toThrow('`{ (1): delete }`: Argument 1 of `.without()` must be a `Symbol` or a `String`; got a value of class `Int`.');
     });
   });
 });
@@ -348,13 +348,13 @@ describe('evaluation', () => {
 describe('runtime errors', () => {
   test.each`
     text                               | message
-    ${'{ (1): 1 }'}                    | ${'`1`: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.'}
-    ${'{ (k): 1 }'}                    | ${'`k`: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.'}
+    ${'{ (1): 1 }'}                    | ${'`{ (1): 1 }`: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.'}
+    ${'{ (k): 1 }'}                    | ${'`{ (k): 1 }`: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.'}
     ${'#(1)(1)'}                       | ${'`#(1)(1)`: Pickle tag must be a `Symbol`; got a value of class `Int`.'}
     ${'#("Abc@1")(1)'}                 | ${'`#("Abc@1")(1)`: Pickle tag must be a `Symbol`; got a value of class `String`.'}
-    ${'[hole * ("2")]'}                | ${'`"2"`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
-    ${'[hole * (2.0)]'}                | ${'`2.0`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.'}
-    ${'[hole * (-1)]'}                 | ${'`-1`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
+    ${'[hole * ("2")]'}                | ${'`[hole * ("2")]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
+    ${'[hole * (2.0)]'}                | ${'`[hole * (2.0)]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.'}
+    ${'[hole * (-1)]'}                 | ${'`[hole * (-1)]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
     ${'[hole * (4294967296)]'}         | ${'`[hole * (4294967296)]`: Array too long: more than 4294967295 elements.'}
     ${'[(k), hole * (4294967295)]'}    | ${'`[(k), hole * (4294967295)]`: Array too long: more than 4294967295 elements.'}
     ${'[(k[5])]'}                      | ${'`k[5]`: Cannot index a value of class `Int`.'}
@@ -543,9 +543,9 @@ describe('expressions written as they stand at value positions', () => {
     ${'[[1, 2][@x]]'}        | ${'`[1, 2][@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
     ${'{ a: s.payload }'}   | ${'`s.payload`: Cannot get `.payload` of a value of class `String`.'}
     ${'{ a: 1 .x }'}        | ${'`1 .x`: Cannot get `.x` of a value of class `Int`.'}
-    ${'[hole * s]'}         | ${'`s`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
-    ${'[hole * "x"]'}       | ${'`"x"`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
-    ${'[hole * x[0].class.name]'} | ${'`x[0].class.name`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Symbol`.'}
+    ${'[hole * s]'}         | ${'`[hole * s]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
+    ${'[hole * "x"]'}       | ${'`[hole * "x"]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
+    ${'[hole * x[0].class.name]'} | ${'`[hole * x[0].class.name]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Symbol`.'}
     ${'[hole * (n *)]'}    | ${null}
     ${'[[x[@x]]]'}           | ${'`x[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
   `('$text fails with: $message', ({ text, message }) => {

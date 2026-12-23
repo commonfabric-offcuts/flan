@@ -165,4 +165,15 @@ describe('the edge cases', () => {
       expect(texts).toContain(fnName);
     }
   });
+
+  test('`grant-output` covers `debugger`, `terminal`, and `printStr(style:)`', () => {
+    const texts = textsNamed('grant-output').join('\n');
+
+    for (const snippet of [
+      'debugger.inspect(', 'debugger.inspectTo(', 'debugger.format.write(',
+      'terminal.isPresent', 'terminal.queryBackground()', 'style:'
+    ]) {
+      expect(texts).toContain(snippet);
+    }
+  });
 });

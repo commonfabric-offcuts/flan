@@ -342,3 +342,22 @@ $ flan --debug-ast --eval 'throw { #a@1(1), stack: [] }'
   }
 }
 --
+
+#
+# A stack a program made up, whose first frame's span has an empty path and
+# nothing else: there is no location to give.
+#
+
+$ fvi --no-read 'throw { #a@1(1), stack: [{ span: { path: "" } }] }'
+--
+stderr:
+#a@1(1)
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), stack: [{ span: { path: "" } }] }'
+--
+stderr:
+#a@1(1)
+--
+exit 1

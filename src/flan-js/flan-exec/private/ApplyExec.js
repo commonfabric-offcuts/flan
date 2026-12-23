@@ -36,9 +36,9 @@ const FRAMES = Frames.state;
  * parser's desugaring of plain arguments, optional ones, and spreads
  * (`f(a, ?x, ...ys)`), `Translator` gives the arguments as an
  * {@link ArgListExec} instead, which evaluates them directly, to the same
- * effect, without building the array, and says which of them gave an
- * argument; and likewise, where the keyword arguments' expression is the
- * desugaring of plain and optional keyword arguments only
+ * effect, without building the array; and likewise, where the keyword
+ * arguments' expression is the desugaring of plain and optional keyword
+ * arguments only
  * (`f(k: a, j: ?b)`), a {@link KeywordListExec}, without building the
  * record. One of the internal objects that `Translator` makes from a parsed
  * program or expression.
@@ -103,8 +103,8 @@ export class ApplyExec {
    * span of the innermost node which has one (see
    * `FlanRuntimeError.withSpan()`): of the target or the arguments'
    * expression if one of those failed, or the arguments were not an array
-   * with no holes; of the argument the method rejected, if it did (which the
-   * method's error says, `FlanRuntimeError#arg`); and otherwise this call's.
+   * with no holes; and otherwise this call's, an argument which the method
+   * does not take included.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
@@ -116,24 +116,15 @@ export class ApplyExec {
    */
   evaluateElseNull(frame) {
     const caller = this.#caller;
-    /** @type {?Array<BaseFabricValue>} The arguments, once evaluated. */
-    let   args   = null;
-    /** @type {?Array<number>} The ends of their pieces' values, if kept. */
-    let   ends   = null;
 
     try {
       const receiver = caller.receiverOf(this.#target.evaluateElseNull(frame));
       const argsExec = this.#args;
       const kwExec   = this.#keywords;
-      let   argsPart;
+      const argsPart = (argsExec instanceof ArgListExec)
+        ? argsExec.valuesOf(frame)
+        : this.#partValue(argsExec, frame, false);
       let   keywords = null;
-
-      if (argsExec instanceof ArgListExec) {
-        ends     = argsExec.tracksEnds ? [] : null;
-        argsPart = argsExec.valuesOf(frame, ends);
-      } else {
-        argsPart = this.#partValue(argsExec, frame, false);
-      }
 
       if (kwExec instanceof KeywordListExec) {
         keywords = kwExec.mapOf(frame);
@@ -147,7 +138,7 @@ export class ApplyExec {
           FlanRuntimeError.argsHaveHole(argsPart), argsExec.span);
       }
 
-      args = Array.isArray(argsPart)
+      const args = Array.isArray(argsPart)
         ? argsPart
         : this.#argsList(argsPart, /** @type {ExpressionExec} */ (argsExec));
 
@@ -161,7 +152,7 @@ export class ApplyExec {
       FRAMES.callSite = this.#span;
       return method.apply(receiver, args);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#spanFor(e, args, ends));
+      throw FlanRuntimeError.withSpan(e, this.#span);
     }
   }
 
@@ -242,38 +233,6 @@ export class ApplyExec {
     }
 
     return value;
-  }
-
-  /**
-   * Gets the span an error which arose in this call is to carry, if it has
-   * none yet: if the error is about one of this call's arguments, the span
-   * of the piece of the arguments which gave it (see
-   * {@link ArgListExec#spanOfArg}), or of the arguments' expression where
-   * that is not a list of pieces; and otherwise, or where that has no span,
-   * this call's.
-   *
-   * @param {*} error The error.
-   * @param {?Array<BaseFabricValue>} args The arguments, or `null` if the
-   *   error arose before they were all evaluated.
-   * @param {?Array<number>} ends The ends of their pieces' values, as the
-   *   arguments' list recorded them, or `null` if it did not.
-   * @returns {?FlanSpan} The span.
-   */
-  #spanFor(error, args, ends) {
-    const errorArg = (error instanceof FlanRuntimeError)
-      ? error.arg
-      : null;
-
-    if ((errorArg === null) || (errorArg.method !== this.#caller.name)) {
-      return this.#span;
-    }
-
-    const argsExec = this.#args;
-    const span     = ((argsExec instanceof ArgListExec) && (args !== null))
-      ? argsExec.spanOfArg(errorArg.index, args.length, ends)
-      : argsExec.span;
-
-    return span ?? this.#span;
   }
 
   static {

@@ -47,6 +47,14 @@ Try `fvi --help`.
 --
 exit 2
 
+$ fvi --write-format=compact --tty=@ < one.fval
+--
+stderr:
+fvi: `--tty` needs a path after `@`.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi --write-format=compact --tty=@missing.fval < one.fval
 --
 stderr:

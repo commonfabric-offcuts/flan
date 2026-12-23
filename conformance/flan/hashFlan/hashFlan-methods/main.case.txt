@@ -1,0 +1,125 @@
+#
+# `.hash()` in `flan`: `@fid1`, `@flan`, and `@sha256` across data values,
+# identity-bearing objects, nested runtime containers, user classes, and error
+# precedence.
+#
+
+#
+# Data values under `@fid1`, including NaN canonicalization, signed zero,
+# 64/65-byte strings, lone surrogates, standard and non-standard quants, sparse
+# holes, records out of key order, pickles, and messages.
+#
+
+$ flan data.flan
+[
+  #base64[fid1: Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg],
+  #base64[fid1: VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c],
+  #base64[fid1: N6o5cLaAHJ0oZGT32G5Qv0HIjlTHtNCPP_YZNbP1nDw],
+  #base64[fid1: u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I],
+  #base64[fid1: 65kTIIqLrHn4lKtq8yH3N60m92OteSelHgOmwXLJ1jI],
+  #base64[fid1: q7JYAaSFIULBmNCCl6LUXDc3MDAQejfhvukZ5PEhIEo],
+  #base64[fid1: wf-1Db8FW3ddNWpcLW11bj_0y7jem6mL19rBPF7QCMk],
+  #base64[fid1: SyTfKdmT7LhDeCc4Dx0SprgOKzpiItS8pxCBlLP-Hhs],
+  #base64[fid1: lSl7alwB4k-4emXSlg3kvRKZQcBCb6vC68uishbR-UE],
+  #base64[fid1: 1APY4JuZDLp-E12EE0sJ1pHVEm37xogsBjuq5dTm0xY],
+  #base64[fid1: MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY],
+  #base64[fid1: JZeaQGRXKwa3_w2mKP63BCs_--2ecgrFo7utii7T5h8],
+  #base64[fid1: N8RvrEwQ_th08ISiiBvD1Q5rbfKiBstGTiOM5m2rHHU],
+  #base64[fid1: 2kWXHdZyQbSxKMLhBgJxgnwTUHlu1Tn-qFQpztn1ngE],
+  #base64[fid1: 2N_UmewGiU4jXeiT-5XnsuyyOjULY1tA-00y-2QfHiQ],
+  #base64[fid1: 5BWSE_zfDPLYrVD0pKngDk9X5N2ILA8Q-7m8cfMe8Uo],
+  #base64[fid1: ifBxCfn4m21pNDFCnc436Mei9d2llCKBRwInHsiETew],
+  #base64[fid1: giKzo23neMpInjSc0Nfw8KaBnep__gdDTfQ2JLGm3Ec],
+  true,
+  #base64[fid1: ymWQ82OSpP154Ii7fTqDFskRURVPNoLF_aCJ-AeMgow],
+  #base64[fid1: YF4JWFLeiP2KmHQp60Kl8Aw-fM3PZblNVQ_d6YKf8wk]
+]
+--
+
+#
+# `@sha256` on blobs (empty, ASCII, binary) and `@flan` on data.
+#
+
+$ flan sha256.flan
+[
+  #base64[sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU],
+  #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0],
+  #base64[sha256: PR9XyYSXjvmKGDeMgWbBy47eAsA-62rufi8SHf7uPlY],
+  #base64[flan: _0lzX4ZApckNmUs1YJRVFYLLwKJlRujeWyXer-Go_xQ],
+  #base64[fid1: fYAeN2KqLCE7vRFIcfT04cASJBlH7GHozbMhfTB-ypY],
+  #base64[flan: zDT1as1T5dcP1SDXPIUCwjii49dHp3PldoU2wdQZglc]
+]
+--
+
+#
+# Identity-bearing objects, user classes, `super.hash()`, and exact `flan:`
+# byte-stream contract.
+#
+
+$ flan identity.flan
+[
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true
+]
+--
+
+#
+# Error precedence: arity, unknown keywords, arg class, unknown algorithm, and
+# class refusal (including nested non-data values under `@fid1`).
+#
+
+$ flan errors.flan
+[
+  [
+    @core.problem.ArgCount@1,
+    "Method `.hash()` takes 1 argument; got 0."
+  ],
+  [
+    @core.problem.KeywordUnknown@1,
+    "Method `.hash()` takes no keyword argument `extra`."
+  ],
+  [
+    @core.problem.ArgWrongClass@1,
+    "Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`."
+  ],
+  [
+    @core.problem.HashAlgorithmUnknown@1,
+    "Unknown hash algorithm: `md5`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `OutputStream` with `fid1`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `OutputStream` with `fid1`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `Iota` with `fid1`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `Box` with `fid1`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `Box` with `fid1`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `String` with `sha256`."
+  ],
+  [
+    @core.problem.NotHashable@1,
+    "Cannot hash a value of class `Array` with `sha256`."
+  ]
+]
+--

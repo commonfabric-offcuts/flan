@@ -205,8 +205,9 @@ exit 1
 # hole is never made one; the hole named is the first among all the
 # arguments, even in a long run),
 # and the count of arguments is that array's length, checked by the method as
-# for any call. Errors are located at the arguments: the spread's operand,
-# when it is the only argument, and otherwise the argument list.
+# for any call. An error about the array is located at the arguments: the
+# spread's operand, when it is the only argument, and otherwise the argument
+# list.
 #
 
 $ fvi 'it[@items]."op []"(...it)' < value.fval
@@ -275,7 +276,7 @@ exit 1
 $ fvi 'it[@items].hash(...[1])' < value.fval
 --
 stderr:
-stdin: program:1:20-22: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
+stdin: program:1:1-23: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
@@ -321,78 +322,71 @@ stdin: program:1:1-19: Cannot call `.f()` on a value of class `Record`.
 exit 1
 
 #
-# An argument the method rejects is located at the argument, or, for an
-# element of a spread, at the spread's operand, wherever it is among the
-# arguments: beside an optional argument (which may give none), after a
-# spread, or with keyword arguments made as the call runs.
+# An error about an argument which the method does not take is located at the
+# call, whatever the arguments are made of. Its message gives the argument's
+# number among those which the method was given, so an optional argument which
+# produced `void` does not count, and each element of a spread does.
 #
 
 $ fvi '{a: 1}.with(?void, it[@n], 2)' < value.fval
 --
 stderr:
-stdin: program:1:20-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?void, 42)' < value.fval
 --
 stderr:
-stdin: program:1:20-21: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(...it[@items][3..], it[@n], 2)' < value.fval
 --
 stderr:
-stdin: program:1:33-38: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-42: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(@b, 2, ...it[@items], 2)' < value.fval
 --
 stderr:
-stdin: program:1:23-32: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-36: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?it[@nope], ...it[@items], 2)' < value.fval
 --
 stderr:
-stdin: program:1:28-37: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(@b, 2, it[@n], 2, ...: {})' < value.fval
 --
 stderr:
-stdin: program:1:20-25: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-38: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
-
-#
-# Literal arguments written next to each other are one literal of the
-# arguments' expression, so one of them which is rejected is located at all
-# of them: at the argument list, where every positional argument is a
-# literal. An optional argument is located with its `?`.
-#
 
 $ fvi '{a: 1}.with(?void, 42, 2)' < value.fval
 --
 stderr:
-stdin: program:1:20-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(42, 2, ...: {})' < value.fval
 --
 stderr:
-stdin: program:1:12-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?it[@n], 2)' < value.fval
 --
 stderr:
-stdin: program:1:13-19: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+stdin: program:1:1-23: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1

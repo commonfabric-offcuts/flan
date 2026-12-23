@@ -9,7 +9,7 @@ use flan_util::{Span, Wtf8String, content_of_wtf8, format_span_location, list_of
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GuardHandle, GuardKind, SessionHeap};
-use crate::methods::{missing_method_error, record_map};
+use crate::methods::record_map;
 use crate::problem_err;
 use crate::runtime_value::{BuiltinFn, ClassObject, RuntimeValue};
 use crate::session::EvalError;
@@ -113,6 +113,18 @@ pub(crate) fn is_guard(value: &RuntimeValue, heap: &SessionHeap) -> bool {
 
 fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalError> {
     let op_call = Wtf8String::from("op ()");
+    let not_callable_err = || -> EvalError {
+        EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+            callee: Wtf8String::from("function"),
+            name: Wtf8String::from("from"),
+            index: BigInt::from(1),
+            expected: Wtf8String::from("a value which can be called"),
+            actual: Wtf8String::from(format!(
+                "a value of class `{}`",
+                content_of_wtf8(&value.class_name_wtf8())
+            )),
+        }))
+    };
     match value {
         RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => Ok(()),
         RuntimeValue::UserObject(oh) => {
@@ -133,7 +145,7 @@ fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalEr
             {
                 Ok(())
             } else {
-                Err(EvalError::Runtime(missing_method_error(value, &op_call)))
+                Err(not_callable_err())
             }
         }
         RuntimeValue::Class(ClassObject::UserClass(uh)) => {
@@ -150,10 +162,10 @@ fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalEr
             if cls.static_method_table.contains_key(&op_call) {
                 Ok(())
             } else {
-                Err(EvalError::Runtime(missing_method_error(value, &op_call)))
+                Err(not_callable_err())
             }
         }
-        _ => Err(EvalError::Runtime(missing_method_error(value, &op_call))),
+        _ => Err(not_callable_err()),
     }
 }
 

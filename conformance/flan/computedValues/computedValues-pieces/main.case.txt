@@ -3,7 +3,7 @@
 # or of entries with values, is one call of `intrinsics.array()` or
 # `intrinsics.record()`, whether they are literals or not, and an optional entry
 # is one of `.with()`. An error of one of those calls names its method, and is
-# located at the argument at fault.
+# located at the text which the call stands for.
 #
 
 #
@@ -26,54 +26,56 @@ $ flan --eval '{ a: 1, (2): stdout.printStr("x") ?? 3, b: stdout.printStr("y") ?
 xy
 -- no-newline
 stderr:
-program:1:10: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:1-70: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '{ a: 1, ...{ b: 2 }, (3): 4 }'
 --
 stderr:
-program:1:23: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:22-27: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '(fn (...: k) => k)(a: 1, (2): 3)'
 --
 stderr:
-program:1:27: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:19-32: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 #
-# That of an optional entry is located at the key too, wherever the entry is,
-# as an array's index is.
+# That of an optional entry is located at the entry, whose call is a piece of its
+# own, or at the literal, if the entry is all there is. The call which an array's
+# indexed entry is, is one on the array so far, and so is located from the start
+# of the literal.
 #
 
 $ flan --eval 'const n = 1; { (n): ?2 }'
 --
 stderr:
-program:1:17: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:14-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const n = 1; { a: 1, ...{ b: 2 }, (n): ?void, c: 3 }'
 --
 stderr:
-program:1:36: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:35-44: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const n = 1; (fn (...: k) => k)(a: 1, (n): ?2)'
 --
 stderr:
-program:1:40: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:39-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const n = @a; [1, (n): ?2]'
 --
 stderr:
-program:1:20: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
+program:1:15-26: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

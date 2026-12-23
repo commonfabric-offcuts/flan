@@ -205,6 +205,14 @@ Try `fvi --help`.
 --
 exit 2
 
+$ fvi --no-read --arg-format=$'fval1:\e[31m' 'args' 1
+--
+stderr:
+fvi: `--arg-format` takes no variants: `fval1:\e[31m`.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi --no-read --arg-format=bogus 'args' 1
 --
 stderr:

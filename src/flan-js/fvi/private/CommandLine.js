@@ -12,7 +12,6 @@ import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
-import { RunEnvironment } from '#p/RunEnvironment';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
@@ -36,6 +35,13 @@ export class CommandLine {
    * opening the files options name, and reading `--tty`.
    */
   static TOOL = new CliTool('fvi');
+
+  /**
+   * @type {string} The name of the variable bound to each value read (the
+   * program's argument for it), which is also the program when none is
+   * given.
+   */
+  static ITEM_VARIABLE = 'it';
 
   /**
    * @type {string} The system Flan module of `fvi`'s command line as data:
@@ -233,7 +239,7 @@ away.`;
 
     // Every option has now been checked; read the program file.
     const program = (loadFrom === null)
-      ? (expression ?? RunEnvironment.ITEM_VARIABLE)
+      ? (expression ?? CommandLine.ITEM_VARIABLE)
       : CommandLine.#loadProgram(loadFrom, io);
 
     return new Options({
@@ -276,7 +282,7 @@ away.`;
    * Reads the file named by a `--load-from=<path>` option: the program. Opens
    * the file as an input source is opened (stdin, `-`, is already a usage error
    * before this); a file that cannot be opened is a usage error naming the
-   * option and the file, and text that is not valid UTF-8 is the usage error a
+   * option and the file, and text that is not valid UTF-8 is reported as a
    * program that does not parse is, located in the file.
    *
    * @param {string} path The path.
@@ -289,11 +295,11 @@ away.`;
     try {
       return TextInput.readText(input, path);
     } catch (e) {
-      if (e instanceof FlanRuntimeError) {
+      if (e instanceof FlanSyntaxError) {
+        return CommandLine.TOOL.locatedError(io, e.message);
+      } else if (e instanceof FlanError) {
         return CommandLine.TOOL.usageError(io,
           `--load-from: ${MessageText.visibleOf(path)}: ${e.message}`);
-      } else if (e instanceof FlanError) {
-        return CommandLine.TOOL.usageError(io, e.message);
       }
       throw e;
     }

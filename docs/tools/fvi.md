@@ -34,13 +34,14 @@ Input:
 * <code>--read-format=<i>format</i>&#91;:<i>variants</i>&#93;</code>: How the
   input is written, and how it is read. The formats are `fval1` (the default;
   FVAL, the value syntax, at its current version), `fvj1` (the FVJ1 encoding),
-  `json` and `jsonc` (JSON, without and with comments), and `string` (the input
-  as text, each item one string value). The variants, comma-separated, are
-  `multi` (the default: a series of items) or `whole-file` (the whole input as
-  exactly one item), and for `string` with `multi` one of `newline-separated`
-  (the default), `newline-terminated`, `null-separated`, and `null-terminated`,
-  saying how the text splits into strings. A variant never stands alone here:
-  a format is always named. See [Input](#input).
+  `json` and `jsonc` (JSON, without and with comments), `string` (the input as
+  text, each item one string value), and `flan-code` (the whole input as a Flan
+  program, whose AST is the value). The variants, comma-separated, are `multi`
+  (the default: a series of items) or `whole-file` (the whole input as exactly
+  one item, as `flan-code` always reads it), and for `string` with `multi` one
+  of `newline-separated` (the default), `newline-terminated`, `null-separated`,
+  and `null-terminated`, saying how the text splits into strings. A variant
+  never stands alone here: a format is always named. See [Input](#input).
 * <code>--read-from=<i>path</i></code>: Read from this file instead of stdin;
   `-` means stdin. May be repeated, but only with the `multi` variant (whether
   explicit or implied). Cannot be combined with `--no-read`.
@@ -650,9 +651,10 @@ $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
 Stdin is for values, so `--load-from=-` is a usage error, as are the option
 without a path, the option repeated, and a file that cannot be opened:
 <code>fvi: --load-from: <i>path</i>: Cannot open file: <i>code</i>.</code> A
-program that does not parse is the usage error a program on the command line
-would give (<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>),
-located in the file instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
+program that does not parse, or whose text is not UTF-8, is the usage error a
+program on the command line which does not parse would give
+(<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>), located in the
+file instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
 <i>message</i></code>.
 
 ## Output
@@ -925,14 +927,13 @@ text made before the point of failure is written. Where the text is styled or
 laid out, that is the lines completed before the failure, since it is made a
 line at a time: the line in progress is not written, so a compact result, which
 is one line, writes none of its text. Nothing else marks the text as partial:
-`fvi` writes that text, then, when the output is treated as a terminal, a
-newline if the text does not end with one, so that the error message that
-follows on the terminal starts on a line of its own, and then the error message
-on stderr, and exits with status `1`. All of that text and its newline is
-written to the output before anything is written to stderr. To an output that is
-not treated as a terminal, the partial text ends where it ends. So with `on`, a
-value nested one level too deep is written as the openers of its first 512
-levels, and a JSON array with an `int` in it as its text before the `int`:
+`fvi` writes that text, and then the error message on stderr, which starts on [a
+line of its own](./terminal-output.md#an-error-messages-line) at a terminal, and
+exits with status `1`. All of that text is written to the output before anything
+is written to stderr. To an output that is not treated as a terminal, the
+partial text ends where it ends. So with `on`, a value nested one level too deep
+is written as the openers of its first 512 levels, and a JSON array with an
+`int` in it as its text before the `int`:
 
 ```console
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
@@ -1013,9 +1014,6 @@ What is `fvi`'s alone:
   written as it is made, and a palette or none. So a program which calls that
   format's `write` with the same keyword arguments writes exactly what `fvi`
   writes for a result.
-* **A result which cannot be written** is ended with a newline when the output
-  is a terminal, and the text before it is written or not as [incremental
-  writing](#incremental-writing) says.
 
 ## Help and version
 
@@ -1122,6 +1120,8 @@ A usage error (status `2`) is any of:
   format.
 * The expression mentions a variable it neither imports nor declares, other
   than `it`, or `it` with `--no-read`, where no value is read.
+* The expression imports from a source which is not there, or a name which its
+  source does not have.
 * The expression cannot be parsed. The expression is part of the command
   line (or named by it, with `--load-from`), so a malformed one is a usage
   error even though the message is a language-level syntax error.
@@ -1149,10 +1149,10 @@ is reported at the input, as <code><i>source</i>: Cannot read:
 alone, such as `EIO`; a file an option names, as that option's usage error
 (<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
 
-Three of the usage errors above have a position to cite: an argument that
-does not parse, a variable `fvi` does not bind, and an expression that cannot
-be parsed. Each is reported as one line on stderr, which begins with that
-position, with no `fvi:` and no pointer to `--help`:
+Four of the usage errors above have a position to cite: an argument that does
+not parse, a variable `fvi` does not bind, an import of what is not there, and
+an expression that cannot be parsed. Each is reported as one line on stderr,
+which begins with that position, with no `fvi:` and no pointer to `--help`:
 
 <pre>
 argument #<i>N</i>:<i>line</i>:<i>column</i>: <i>message</i>        (an argument that does not
@@ -1161,10 +1161,13 @@ argument #<i>N</i>: <i>message</i>                    (one which the engine fail
                                                  in parsing)
 <i>program</i>:<i>line</i>:<i>column</i>: <i>message</i>            (a syntax error in the
                                                  expression)
-<i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i> (an unbound variable)
+<i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i> (an unbound variable,
+                                                 or an import of what
+                                                 is not there)
 </pre>
 
-where an unbound variable is located by its extent at its first appearance.
+where an unbound variable is located by its extent at its first appearance, and
+an import by the extent of its statement.
 
 `fvi:` begins only the messages which have nothing to locate. An error with
 a position to cite begins with that position instead. So a language-level

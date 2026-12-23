@@ -20,12 +20,6 @@ import { ProblemCatalog } from '#x/ProblemCatalog';
  */
 
 /**
- * @typedef {{ method: string, index: number }} ErrorArg Which method
- * argument a problem is about: the method's name and the argument's position,
- * 1-based.
- */
-
-/**
  * Error reported when a program cannot be evaluated (a key or index that
  * does not exist, a method the value does not have, an argument of the wrong
  * type, and so on), or a value cannot be written in a format. Construct
@@ -35,9 +29,7 @@ import { ProblemCatalog } from '#x/ProblemCatalog';
  * span's path, start, and length, `<path>@<start>+<length>: `, and
  * {@link #catalogMessage} is the message without it. A host with the
  * program's source can say where the span is by lines and columns instead
- * (see the manual's errors page). An error about one of a method's arguments
- * says which ({@link #arg}), so that the call can give it the
- * argument's span rather than its own.
+ * (see the manual's errors page).
  */
 export class FlanRuntimeError extends FlanError {
   /** @type {string} The message, without the span's location. */
@@ -45,12 +37,6 @@ export class FlanRuntimeError extends FlanError {
 
   /** @type {?ErrorSpan} The span, or `null` if there is none. */
   #span;
-
-  /**
-   * @type {?ErrorArg} The method argument the problem is about, or
-   * `null` if it is about none.
-   */
-  #arg;
 
   /**
    * @type {?Problem} The problem, if the error is one the catalog of
@@ -69,18 +55,15 @@ export class FlanRuntimeError extends FlanError {
    * this directly.
    *
    * @param {string} message The message, without any location.
-   * @param {{ cause?: *, span?: ?ErrorSpan, arg?: ?ErrorArg,
-   *   problem?: ?Problem, value?: * }} [options]
+   * @param {{ cause?: *, span?: ?ErrorSpan, problem?: ?Problem,
+   *   value?: * }} [options]
    *   Options: the error's `cause`, if any; its `span`, or `null` (the
-   *   default) for none; the method `argument` it is about, or `null` (the
    *   default) for none; its `problem`, if it is a catalogued one, or `null`
    *   (the default); and the Flan `Error` `value` it carries, or `null` (the
    *   default) for none.
    */
   constructor(message, options = {}) {
-    const {
-      span = null, arg = null, problem = null, value = null, ...rest
-    } = options;
+    const { span = null, problem = null, value = null, ...rest } = options;
     const location = (span === null)
       ? null
       : FlanRuntimeError.#locationOf(span);
@@ -89,8 +72,6 @@ export class FlanRuntimeError extends FlanError {
 
     this.#catalogMessage = message;
     this.#span           = (span === null) ? null : Object.freeze({ ...span });
-    this.#arg            =
-      (arg === null) ? null : Object.freeze({ ...arg });
     this.#problem        = problem;
     this.#value          = value;
   }
@@ -98,14 +79,6 @@ export class FlanRuntimeError extends FlanError {
   //
   // Instance members
   //
-
-  /**
-   * @returns {?ErrorArg} The method argument the problem is about, or
-   * `null` if it is about none.
-   */
-  get arg() {
-    return this.#arg;
-  }
 
   /**
    * @returns {?Problem} The problem, if the error is one the catalog of
@@ -145,9 +118,6 @@ export class FlanRuntimeError extends FlanError {
 
   /** @override */
   static NAME = 'FlanRuntimeError';
-
-  /** @type {string} The name of the intrinsic a template calls. */
-  static #INTERPOLATE = 'interpolate';
 
   /**
    * @type {WeakSet<FlanRuntimeError>} The errors whose location is settled
@@ -216,16 +186,13 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts Its facts.
-   * @param {?ErrorArg} [arg] The method argument the problem is about, or
-   *   `null` (the default) if it is about none.
    * @returns {FlanRuntimeError} The error.
    */
-  static ofProblem(name, facts, arg = null) {
+  static ofProblem(name, facts) {
     const message = /** @type {string} */
       (ProblemCatalog.messageOf(name, facts));
 
     return new FlanRuntimeError(message, {
-      arg,
       problem: Object.freeze({ name, facts: Object.freeze({ ...facts }) })
     });
   }
@@ -374,80 +341,37 @@ export class FlanRuntimeError extends FlanError {
    * The right-hand side of a coercion, `x as C`, which is not a class.
    *
    * @param {string} className The name of the class of what was given.
-   * @returns {FlanRuntimeError} The error, about the coercion method's
-   *   second argument.
+   * @returns {FlanRuntimeError} The error.
    */
   static coercionTargetNotClass(className) {
     return FlanRuntimeError.ofProblem('AsTargetNotClass',
-      { className },
-      { method: 'infix as', index: 2 });
+      { className });
   }
 
   /**
-   * Gives an error about a method's argument, if it is about none yet and
-   * has no span: for an error thrown by code which knows nothing of the
-   * call (an option reader, say), which the method then attributes to the
-   * argument it was checking, so that the call gives it that argument's
-   * span. Any other error is returned as is.
-   *
-   * @param {*} error The error.
-   * @param {string} method The method's name.
-   * @param {number} index Which argument (1-based).
-   * @returns {*} The error to throw.
-   */
-  static forArg(error, method, index) {
-    if (!(error instanceof FlanRuntimeError)
-        || (error.arg !== null) || (error.span !== null)) {
-      return error;
-    }
-
-    return new FlanRuntimeError(error.catalogMessage,
-      { cause: error, arg: { method, index }, problem: error.problem });
-  }
-
-  /**
-   * Rewords an error about an argument of a method as the same error about
-   * an argument of a function of the same name: for a built-in function
-   * which checks its arguments with the method argument errors' factories
-   * (which word the call as `.<name>()`), so that its errors word the call
-   * as `<name>()`, as a call of the function is written. An uncatalogued
-   * error about the method's argument has its text reworded alike. Any
-   * other error, a catalogued one whose facts do not word the call as the
-   * method's included, is returned as is, its problem kept.
+   * Rewords an error about a call of a method as the same error about a call
+   * of a function of the same name: for a built-in function which checks its
+   * arguments with the method argument errors' factories (which word the call
+   * as `.<name>()`), so that its errors word the call as `<name>()`, as a call
+   * of the function is written. Any other error is returned as is.
    *
    * @param {*} error The error.
    * @param {string} name The function's name, which is the method's.
    * @returns {*} The error to throw.
    */
   static forFunction(error, name) {
-    if (!(error instanceof FlanRuntimeError)
-        || (error.arg === null) || (error.arg.method !== name)) {
+    const problem = (error instanceof FlanRuntimeError) ? error.problem : null;
+
+    if ((problem === null) || (problem.facts.callee !== 'method')
+        || (problem.facts.name !== name)) {
       return error;
     }
 
-    const problem = error.problem;
+    const result = FlanRuntimeError.ofProblem(problem.name,
+      { ...problem.facts, callee: 'function' });
 
-    if (problem !== null) {
-      if ((problem.facts.callee !== 'method')
-          || (problem.facts.name !== name)) {
-        // A problem which does not word the call as this method's: its
-        // message is the catalog's for its facts, which rewording would
-        // part from them, and the problem is what makes it an `Error` a
-        // program can catch, and one which crosses between vats.
-        return error;
-      }
-
-      const result = FlanRuntimeError.ofProblem(problem.name,
-        { ...problem.facts, callee: 'function' }, error.arg);
-
-      return new FlanRuntimeError(result.catalogMessage,
-        { cause: error, problem: result.problem });
-    }
-
-    const message = error.catalogMessage
-      .replace(`\`.${name}()\``, `\`${name}()\``);
-
-    return new FlanRuntimeError(message, { cause: error });
+    return new FlanRuntimeError(result.catalogMessage,
+      { cause: error, problem: result.problem });
   }
 
   /**
@@ -457,12 +381,11 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {number} pieceCount How many literal pieces there are.
    * @param {number} holeCount How many holes there are.
-   * @returns {FlanRuntimeError} The error, about the first argument.
+   * @returns {FlanRuntimeError} The error.
    */
   static templateHoleCount(pieceCount, holeCount) {
     return FlanRuntimeError.ofProblem('TemplateHoleCount',
-      { pieces: pieceCount, holes: holeCount },
-      { method: FlanRuntimeError.#INTERPOLATE, index: 1 });
+      { pieces: pieceCount, holes: holeCount });
   }
 
   /**
@@ -470,12 +393,13 @@ export class FlanRuntimeError extends FlanError {
    * a hole.
    *
    * @param {number} hole The index of its first hole.
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateArrayHasHole(hole, index) {
-    return FlanRuntimeError.ofProblem('TemplateArrayHasHole', { hole },
-      { method: FlanRuntimeError.#INTERPOLATE, index });
+  static templateArrayHasHole(hole, templateHole) {
+    return FlanRuntimeError.ofProblem('TemplateArrayHasHole',
+      { templateHole, hole });
   }
 
   /**
@@ -483,25 +407,26 @@ export class FlanRuntimeError extends FlanError {
    * element.
    *
    * @param {number} element The element's index.
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateArrayMapVoid(element, index) {
+  static templateArrayMapVoid(element, templateHole) {
     return FlanRuntimeError.ofProblem('TemplateArrayMapVoid',
-      { index: element }, { method: FlanRuntimeError.#INTERPOLATE, index });
+      { templateHole, index: element });
   }
 
   /**
    * A template hole with the keyword `array` whose value is not an `array`.
    *
    * @param {string} className The name of the value's class.
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateArrayNotArray(className, index) {
+  static templateArrayNotArray(className, templateHole) {
     return FlanRuntimeError.ofProblem('TemplateArrayNotArray',
-      { className },
-      { method: FlanRuntimeError.#INTERPOLATE, index });
+      { templateHole, className });
   }
 
   /**
@@ -510,12 +435,11 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} why What is wrong, as a sentence.
    * @param {number} piece The piece's index.
-   * @returns {FlanRuntimeError} The error, about the pieces, the first
-   *   argument of `interpolate`.
+   * @returns {FlanRuntimeError} The error.
    */
   static templateEscape(why, piece) {
     return FlanRuntimeError.ofProblem('TemplateEscapeNotWellFormed',
-      { piece, why }, { method: FlanRuntimeError.#INTERPOLATE, index: 1 });
+      { piece, why });
   }
 
   /**
@@ -526,13 +450,13 @@ export class FlanRuntimeError extends FlanError {
    * @param {ReadonlyArray<string>} keys The keywords it does not take, every
    *   one the hole gives, in key order (see
    *   `BaseFabricValue.keysNotTaken()`).
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateKeyword(directive, keys, index) {
+  static templateKeyword(directive, keys, templateHole) {
     return FlanRuntimeError.ofProblem('TemplateKeywordUnknown',
-      { directive, keys },
-      { method: FlanRuntimeError.#INTERPOLATE, index });
+      { templateHole, directive, keys });
   }
 
   /**
@@ -540,12 +464,13 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {bigint} max The `maxWidth`.
    * @param {bigint} min The `minWidth`.
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateMaxBelowMin(max, min, index) {
-    return FlanRuntimeError.ofProblem('TemplateMaxBelowMin', { min, max },
-      { method: FlanRuntimeError.#INTERPOLATE, index });
+  static templateMaxBelowMin(max, min, templateHole) {
+    return FlanRuntimeError.ofProblem('TemplateMaxBelowMin',
+      { templateHole, min, max });
   }
 
   /**
@@ -553,25 +478,26 @@ export class FlanRuntimeError extends FlanError {
    * `string`.
    *
    * @param {string} className The name of the value's class.
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateQuoteNotString(className, index) {
+  static templateQuoteNotString(className, templateHole) {
     return FlanRuntimeError.ofProblem('TemplateQuoteNotString',
-      { className },
-      { method: FlanRuntimeError.#INTERPOLATE, index });
+      { templateHole, className });
   }
 
   /**
    * A template hole whose directive name names no directive.
    *
    * @param {string} name The name.
-   * @param {number} index Which argument of `interpolate` the hole is.
-   * @returns {FlanRuntimeError} The error, about that argument.
+   * @param {number} templateHole Which of the template's holes it is
+   *   (1-based).
+   * @returns {FlanRuntimeError} The error.
    */
-  static templateUnknownDirective(name, index) {
+  static templateUnknownDirective(name, templateHole) {
     return FlanRuntimeError.ofProblem('TemplateUnknownDirective',
-      { directive: name }, { method: FlanRuntimeError.#INTERPOLATE, index });
+      { templateHole, directive: name });
   }
 
   /**
@@ -1492,8 +1418,7 @@ export class FlanRuntimeError extends FlanError {
       : expectedClassNames;
 
     return FlanRuntimeError.ofProblem('ArgWrongClass',
-      { callee: 'method', name, index, expected, className: actualClassName },
-      { method: name, index });
+      { callee: 'method', name, index, expected, className: actualClassName });
   }
 
   /**
@@ -1557,7 +1482,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgNegative(name, index, value) {
     return FlanRuntimeError.ofProblem('ArgNegative',
-      { callee: 'method', name, index, value }, { method: name, index });
+      { callee: 'method', name, index, value });
   }
 
   /**
@@ -1574,8 +1499,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgRange(name, index, least, most, value) {
     return FlanRuntimeError.ofProblem('ArgOutOfRange',
-      { callee: 'method', name, index, min: least, max: most, value },
-      { method: name, index });
+      { callee: 'method', name, index, min: least, max: most, value });
   }
 
   /**
@@ -1590,8 +1514,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgHole(name, index, holeIndex) {
     return FlanRuntimeError.ofProblem('ArgHasHole',
-      { callee: 'method', name, index, hole: holeIndex },
-      { method: name, index });
+      { callee: 'method', name, index, hole: holeIndex });
   }
 
   /**
@@ -1609,8 +1532,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgValue(name, index, expected, got) {
     return FlanRuntimeError.ofProblem('ArgWrongValue',
-      { callee: 'method', name, index, expected, actual: got },
-      { method: name, index });
+      { callee: 'method', name, index, expected, actual: got });
   }
 
   /**
@@ -1631,8 +1553,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodArgProblem(name, index, expected, problem) {
     return FlanRuntimeError.ofProblem('ArgNotWellFormed',
-      { callee: 'method', name, index, expected, why: problem },
-      { method: name, index });
+      { callee: 'method', name, index, expected, why: problem });
   }
 
   /**
@@ -1819,41 +1740,35 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A slice's end which is less than its start.
    *
-   * @param {string} name The method name (`op [..]` or `op [..!]`).
    * @param {bigint} start The start.
    * @param {bigint} end The end.
    * @returns {FlanRuntimeError} The error.
    */
-  static sliceEndBeforeStart(name, start, end) {
-    return FlanRuntimeError.ofProblem('SliceEndBeforeStart',
-      { start, end }, { method: name, index: 2 });
+  static sliceEndBeforeStart(start, end) {
+    return FlanRuntimeError.ofProblem('SliceEndBeforeStart', { start, end });
   }
 
   /**
    * A slice's start or end which is not an `int`.
    *
-   * @param {string} name The method name (`op [..]` or `op [..!]`).
    * @param {number} index Which bound: 1 for the start, 2 for the end.
    * @param {string} className The name of the bound's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static sliceNotInt(name, index, className) {
+  static sliceNotInt(index, className) {
     const bound = (index === 1) ? 'start' : 'end';
 
-    return FlanRuntimeError.ofProblem('SliceBoundNotInt',
-      { bound, className }, { method: name, index });
+    return FlanRuntimeError.ofProblem('SliceBoundNotInt', { bound, className });
   }
 
   /**
    * A slice's start which is negative.
    *
-   * @param {string} name The method name (`op [..]` or `op [..!]`).
    * @param {bigint} start The start.
    * @returns {FlanRuntimeError} The error.
    */
-  static sliceStartNegative(name, start) {
-    return FlanRuntimeError.ofProblem('SliceStartNegative',
-      { start }, { method: name, index: 1 });
+  static sliceStartNegative(start) {
+    return FlanRuntimeError.ofProblem('SliceStartNegative', { start });
   }
 
   /**
@@ -2032,7 +1947,7 @@ export class FlanRuntimeError extends FlanError {
    * Gets the location a message begins with, for a span:
    * `<path>@<start>+<length>`, or as much of that as the span has (no
    * `+<length>` for a length which is absent or `0`), or `null` if it has
-   * neither a path nor a start. The path is as it is but for the
+   * no start, and no path or an empty one. The path is as it is but for the
    * characters which are not graphic (see `MessageText.visibleOf()`).
    *
    * @param {ErrorSpan} span The span.
@@ -2045,7 +1960,7 @@ export class FlanRuntimeError extends FlanError {
     const length = span.length ?? 0;
 
     if (start === null) {
-      return path;
+      return (path === '') ? null : path;
     }
 
     const where = `${path ?? ''}@${start}`;

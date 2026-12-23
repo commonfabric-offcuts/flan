@@ -442,3 +442,12 @@ stderr:
 program:1:11: Unexpected token `=>`; expected an identifier.
 --
 exit 2
+
+#
+# Unwinding across `try`/`catch` and `try`/`finally` when a result guard is not
+# a guard, throws, rejects, or receives `void`.
+#
+
+$ flan unwind.flan
+[[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},5,[0]],[@err,#core.problem.ClassLacksMethod@1{className:@Int,name:@assertAccepts},7,[0,1,2]],[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts,objectName:@NoAssert},7,[0,1,2]],[@err,#test.GuardBoom@1(9),8,[0,1,2]],[@err,#core.problem.NotAccepted@1{className:@String,guardName:@Int},7,[0,1,2]],[@err,#core.problem.VoidResult@1{},7,[0,1,2]],[@err,#core.problem.VoidUsed@1{use:"the result of this function"},6,[0,1,2]],[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[0,1]],[@err,#core.problem.ObjectLacksMethod@1{form:@method,name:@assertAccepts},6,[@calleeFin,0,1]]]
+--
