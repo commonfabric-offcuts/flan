@@ -60,3 +60,13 @@ $ fvi --no-read --write-format=compact '[{ => 1 }, { a: { => 2 } }, hole * { => 
 $ fvi --no-read --write-format=compact '[{}, { a: 1 }, { "b": 2 }, { 10: 3 }, { (@c): 4 }, { ...{ d: 5 } }]'
 [{},{a:1},{b:2},{10:3},{c:4},{d:5}]
 --
+
+#
+# A block may begin with a name and a line break, as a record may with its key.
+# The line break ends the statement, so a sign after it is a number's.
+#
+
+$ fvi --no-read --load-from=signs.flan
+-1
+3
+--

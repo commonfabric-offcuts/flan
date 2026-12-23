@@ -1,0 +1,9 @@
+const a = 1
+
+{
+  a
+  -2 as Float
+  => a - 2
+}
+{ a
+  +2 as Float; => a +2 }
