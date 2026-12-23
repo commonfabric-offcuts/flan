@@ -1,0 +1,32 @@
+fn f(n) {
+  let i = 0
+
+  while (i < 5) {
+    if (i == n) { return @early }
+    i += 1
+  }
+
+  return @late
+}
+
+[f(2), f(9)]
+
+let count = 0
+
+fn g() {
+  try {
+    return 1
+  } finally {
+    count += 1
+  }
+}
+
+[g(), g(), count]
+
+fn h() {
+  fn k() { return 2 }
+
+  return k() + 1
+}
+
+h()

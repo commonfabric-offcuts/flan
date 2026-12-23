@@ -1,0 +1,9 @@
+import { union } from core:guards
+
+class BadGuard {
+  public accepts(unused x) => "yes"
+  public assertAccepts(unused x) {}
+}
+
+const g = union(new BadGuard(), Int)
+g.accepts(1)

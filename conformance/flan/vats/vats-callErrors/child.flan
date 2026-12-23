@@ -1,0 +1,28 @@
+import { arrayOf } from core:guards
+
+---
+A class with a method, and an operator, which take only an `Int`.
+---
+class Taker {
+  public "op +"(x :: Int) :: Int => x
+  public take(x :: Int) :: Int => x
+}
+
+---
+Fails in its own code.
+---
+fn fail(x) => x.nope
+
+---
+Gives a breaker whose block has finished.
+---
+fn finished() => block b { => breaker b }
+
+fn main() :: Record => {
+  :fail,
+  breaker: finished(),
+  ints:    arrayOf(Int),
+  keyed:   fn keyed(k: x :: Int) => x,
+  taker:   new Taker(),
+  two:     fn two(a, b) => [a, b]
+}

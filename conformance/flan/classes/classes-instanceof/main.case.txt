@@ -1,0 +1,161 @@
+#
+# The instance-test operator: `x instanceof C` says whether a value is an
+# instance of a class (its class is `C` or a class under it). It is
+# `intrinsics."infix instanceof"(x, C)`, which calls `C`'s method
+# `op instanceof from` with the value, a class's own. Every value has a
+# class, so any value may be tested.
+#
+
+$ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]'
+[true,true,true,false]
+--
+
+$ fvi --no-read --write-format=compact --load-from=builtIns.flan
+[true,true,false,true,true,true,true]
+--
+
+# An `iota` is not an object: `Iota` is directly under `Any`.
+$ fvi --no-read --write-format=compact 'import { Iota } from core:base; [intrinsics.iota() instanceof Any, intrinsics.iota() instanceof Object, stdout.iota instanceof Value, stdout.iota instanceof Iota]'
+[true,false,false,true]
+--
+
+#
+# A class is an object, and an instance of `Class`.
+#
+
+$ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int instanceof Class, Int instanceof Object, Int instanceof Value]'
+[true,true,false]
+--
+
+#
+# The method form, and the intrinsic it is defined as.
+#
+
+$ fvi --no-read --write-format=compact '[Int."op instanceof from"(1), intrinsics."infix instanceof"("a", Int)]'
+[true,false]
+--
+
+#
+# A comparison operator (see `coercion/coercion-cluster.txt`): an operand
+# of `&&` and `||` as it stands; beside another comparison, it needs
+# parentheses, as it does not chain.
+#
+# Style departure: the operands of `&&` and `||` here are not
+# parenthesized, since precedence is what this shows.
+#
+
+$ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, (1 instanceof Int) == true]'
+[true,true,true]
+--
+
+$ fvi --no-read '1 instanceof Int == true'
+--
+stderr:
+program:1:18: Cannot chain comparison operators.
+--
+exit 2
+
+#
+# A prefix operator's form as its left operand must be in parentheses:
+# `!x instanceof C` would be a test of a `boolean`.
+#
+
+$ fvi --no-read '!true instanceof Boolean'
+--
+stderr:
+program:1:7: Cannot mix `!` with `instanceof` without parentheses.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanceof Int)]'
+[true,false]
+--
+
+#
+# The right-hand side must answer `op instanceof from`, as only a class
+# does (or a forwarder for one; see `vats/vats-crossing.txt`). A call of the
+# method of something else is the same error.
+#
+
+$ fvi --no-read '1 instanceof 2'
+--
+stderr:
+program:1:1-14: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+--
+exit 1
+
+$ fvi --no-read '1 instanceof stdout'
+--
+stderr:
+program:1:1-19: Cannot use `instanceof` with a value of class `OutputStream`: it is not a class.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'try { => 1 instanceof @Int } catch (e) { => e.problem }'
+#core.problem.NotAClass@1{className:@Symbol,operator:@instanceof}
+--
+
+$ fvi --no-read '5."op instanceof from"(1)'
+--
+stderr:
+program:1:1-25: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+--
+exit 1
+
+#
+# `instanceof` is a reserved word, and no operand.
+#
+
+$ fvi --no-read 'const instanceof = 1'
+--
+stderr:
+program:1:7: Cannot declare `instanceof`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read '[instanceof]'
+--
+stderr:
+program:1:2: Unexpected word: `instanceof`.
+--
+exit 2
+
+#
+# The AST: a `Call` of the intrinsics object's `infix instanceof`.
+#
+
+$ flan --debug-ast --eval 'x instanceof y'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 0
+          }
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @y,
+          span: {
+            length: 1,
+            start: 13
+          }
+        }
+      ],
+      name: @"infix instanceof"
+    },
+    span: {
+      length: 14,
+      start: 0
+    },
+    target: #core.flan.ast.Intrinsics@1(null)
+  },
+  span: {
+    length: 14,
+    path: "program",
+    start: 0
+  }
+}
+--

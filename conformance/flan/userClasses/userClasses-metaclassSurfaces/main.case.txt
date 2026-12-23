@@ -43,7 +43,7 @@ $ fvi --no-read --write-format=debug --load-from=statics.flan
 ]
 --
 
-$ fvi --no-read --write-format=compact 'class A { unused static const K = 1 }; class B extends A { unused static const K = 2 }; const b = new B(); debugger.inspect(b, layout: @compact) == `#B(${b.iota.sequence}) {}`'
+$ fvi --no-read --write-format=compact --load-from=hiddenStatics.flan
 true
 --
 

@@ -1,0 +1,11 @@
+class Point {
+  unused const x
+  unused const y
+
+  constructor(x, y) {}
+}
+
+const p = new Point(3, 4)
+stdout.printStr(`${p.iota.sequence}\n`)
+
+=> [p, Point]

@@ -1,0 +1,28 @@
+import { arrayOf, union } from core:guards
+
+class Even {
+  public accepts(x) => (x instanceof Int) && ((x % 2) == 0)
+
+  public assertAccepts(x) {
+    if (!this.accepts(x)) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        guardName: @Even
+      }
+    }
+  }
+}
+
+const even = new Even()
+const EvenOrBool = union(even, Boolean)
+const Evens = arrayOf(even)
+
+[
+  EvenOrBool.name,
+  Evens.name,
+  EvenOrBool.accepts(4),
+  EvenOrBool.accepts(3),
+  EvenOrBool.accepts(true),
+  Evens.accepts([2, 6]),
+  Evens.accepts([2, 5])
+]

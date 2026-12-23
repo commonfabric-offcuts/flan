@@ -1,0 +1,9 @@
+import { arrayOf } from core:guards
+
+class BadGuard {
+  public accepts(unused x) => "yes"
+  public assertAccepts(unused x) {}
+}
+
+const g = arrayOf(new BadGuard())
+g.accepts([1])

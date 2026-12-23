@@ -23,7 +23,7 @@ use flan_util::{Span, Wtf8String, name_text_of_wtf8, visible_of};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
-use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
+use crate::heap::{CheckpointLog, SessionHeap};
 use crate::problem_err;
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
@@ -35,7 +35,8 @@ use crate::source::SourceStore;
 use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle};
 #[cfg(test)]
 use crate::streams::{EmptyByteSource, NoFileOpener};
-use crate::system_modules::SystemModules;
+use crate::system_modules;
+use crate::vats::{VatId, VatTable};
 use crate::vm::{LocalSlot, Vm};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
@@ -240,10 +241,7 @@ pub struct Session {
     top_level_namespaces: HashMap<Wtf8String, Wtf8String>,
     auto_last_value: bool,
     last_value: Option<RuntimeValue>,
-    next_iota_id: i64,
-    exit_breaker_id: BreakerId,
-    file_system: FileSystemHandle,
-    system_modules: SystemModules,
+    vats: VatTable,
     heap: SessionHeap,
     sources: SourceStore,
     interrupt_source: Option<InterruptSource>,
@@ -279,7 +277,7 @@ impl Session {
         let terminal_id = granted_id("terminal");
 
         let mut heap = SessionHeap::new();
-        let exit_breaker = heap.alloc_exit_breaker(exit_id);
+        let exit_breaker = heap.alloc_exit_breaker(exit_id, VatId::ROOT);
         let exit_breaker_id = exit_breaker.id;
 
         let intr_key = Wtf8String::from("intrinsics");
@@ -287,6 +285,7 @@ impl Session {
             intr_key.clone(),
             RuntimeValue::Intrinsics {
                 id: intrinsics_id,
+                vat_id: VatId::ROOT,
                 exit: Some(exit_breaker),
             },
         );
@@ -372,6 +371,12 @@ impl Session {
             );
         }
 
+        let vats = VatTable::new_with_root(
+            FIRST_GRANTED_ID + GRANTED_NAMES.len() as i64,
+            exit_breaker_id,
+            file_system,
+        );
+
         Self {
             prelude,
             universal_prelude_scope,
@@ -383,10 +388,7 @@ impl Session {
             top_level_namespaces: HashMap::new(),
             auto_last_value: true,
             last_value: None,
-            next_iota_id: FIRST_GRANTED_ID + GRANTED_NAMES.len() as i64,
-            exit_breaker_id,
-            file_system,
-            system_modules: SystemModules::new(),
+            vats,
             heap,
             sources: SourceStore::new(),
             interrupt_source: None,
@@ -401,7 +403,7 @@ impl Session {
 
     /// Closes every stream opened through this session's `fileSystem` grant.
     pub fn close_opened_files(&self) {
-        self.file_system.close_all();
+        self.vats.close_all_opened_files();
     }
 
     /// Returns this session's granted `stdin` stream handle, if present.
@@ -430,7 +432,7 @@ impl Session {
 
     #[cfg(test)]
     pub(crate) fn set_module_overrides(&mut self, overrides: HashMap<(String, String), String>) {
-        self.system_modules = SystemModules::with_overrides(overrides);
+        self.vats.set_module_overrides(overrides);
     }
 
     #[cfg(test)]
@@ -439,12 +441,12 @@ impl Session {
         scheme: &str,
         name: &str,
     ) -> Result<Option<RuntimeValue>, EvalError> {
-        self.system_modules.load_source(
+        system_modules::load_source(
             scheme,
             name,
             &mut self.heap,
-            &mut self.next_iota_id,
-            self.exit_breaker_id,
+            &mut self.vats,
+            VatId::ROOT,
             &self.top_level,
             &self.last_value,
         )
@@ -462,32 +464,30 @@ impl Session {
             let Some(k) = key.as_str() else {
                 return Ok(None);
             };
-            if self.system_modules.has_module("core", k) {
-                return self.system_modules.load_source(
+            if self.vats.module_library().has("core", k) {
+                return system_modules::load_source(
                     "core",
                     k,
                     &mut self.heap,
-                    &mut self.next_iota_id,
-                    self.exit_breaker_id,
+                    &mut self.vats,
+                    VatId::ROOT,
                     &self.top_level,
                     &self.last_value,
                 );
             }
             return Ok(builtin_core_record(k));
         }
-        if self.system_modules.has_module("core", path) {
-            let rec = self
-                .system_modules
-                .load_source(
-                    "core",
-                    path,
-                    &mut self.heap,
-                    &mut self.next_iota_id,
-                    self.exit_breaker_id,
-                    &self.top_level,
-                    &self.last_value,
-                )?
-                .expect("checked has_module");
+        if self.vats.module_library().has("core", path) {
+            let rec = system_modules::load_source(
+                "core",
+                path,
+                &mut self.heap,
+                &mut self.vats,
+                VatId::ROOT,
+                &self.top_level,
+                &self.last_value,
+            )?
+            .expect("checked module_library.has");
             return Ok(lookup_source_binding(&rec, key));
         }
         Ok(builtin_core_record(path).and_then(|rec| lookup_source_binding(&rec, key)))
@@ -559,6 +559,12 @@ impl Session {
     #[cfg(test)]
     pub(crate) fn last_gc_trace_steps(&self) -> usize {
         self.heap.last_gc_trace_steps()
+    }
+
+    /// Overrides the automatic GC policy in unit tests.
+    #[cfg(test)]
+    pub(crate) fn set_gc_mode_for_test(&mut self, mode: crate::heap::TestGcMode) {
+        self.heap.set_gc_mode(mode);
     }
 
     /// Formats a [`RuntimeValue`] as canonical `debug` text, including
@@ -876,10 +882,18 @@ impl Session {
             top_block_depth,
             module_iota_source: None,
             module_exports: None,
+            iota_plan: None,
         };
         let code = compile_core_program(program, source_entry, &compile_env);
 
-        let fs_watermark = is_repl.then(|| self.file_system.watermark());
+        let fs_watermark = is_repl.then(|| {
+            self.vats
+                .root()
+                .file_system
+                .as_ref()
+                .expect("root vat has fileSystem")
+                .watermark()
+        });
         let mut checkpoint = if is_repl {
             let epoch = self.heap.advance_epoch();
             Some(CheckpointLog::new(epoch))
@@ -888,15 +902,14 @@ impl Session {
         };
 
         let gc_before = self.heap.gc_count();
-        let extra_roots = self.system_modules.cached_roots();
         let run_res = Vm::run_root(
             std::rc::Rc::clone(&code),
             &mut self.heap,
-            &mut self.next_iota_id,
-            self.exit_breaker_id,
+            &mut self.vats,
+            VatId::ROOT,
             &self.top_level,
             &self.last_value,
-            &extra_roots,
+            &[],
             checkpoint.as_mut(),
             self.interrupt_source.as_ref(),
         );
@@ -970,7 +983,7 @@ impl Session {
                 }
                 drop(code);
                 drop(checkpoint);
-                if self.heap.should_gc() {
+                if self.heap.should_gc_with_vats(&self.vats) {
                     self.collect_session_roots(root_res.value.as_ref());
                 } else {
                     if self.heap.gc_count() != gc_before {
@@ -990,8 +1003,10 @@ impl Session {
                 }
                 drop(code);
                 if is_repl && err.ends_run() {
-                    if let Some(wm) = fs_watermark {
-                        self.file_system.close_since(wm);
+                    if let Some(wm) = fs_watermark
+                        && let Some(ref fs) = self.vats.root().file_system
+                    {
+                        fs.close_since(wm);
                     }
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
@@ -999,7 +1014,7 @@ impl Session {
                 } else {
                     drop(checkpoint);
                 }
-                if self.heap.should_gc() {
+                if self.heap.should_gc_with_vats(&self.vats) {
                     self.collect_session_roots(None);
                 } else {
                     if self.heap.gc_count() != gc_before {
@@ -1018,32 +1033,29 @@ impl Session {
         let prelude = &self.prelude;
         let top_level = &self.top_level;
         let last_value = &self.last_value;
-        let module_roots = self.system_modules.cached_roots();
-        self.heap.collect_garbage(|marker| {
-            for val in prelude.values() {
-                marker.mark_value(val);
-            }
-            for entry in top_level.values() {
-                match &entry.slot {
-                    TopLevelSlot::Val(v) => marker.mark_opt_value(v),
-                    TopLevelSlot::Cell(cid) => marker.mark_cell(*cid),
+        self.heap
+            .collect_garbage_with_vats(&mut self.vats, |marker| {
+                for val in prelude.values() {
+                    marker.mark_value(val);
                 }
-            }
-            for val in &module_roots {
-                marker.mark_value(val);
-            }
-            marker.mark_opt_value(last_value);
-            if let Some(v) = keep_val {
-                marker.mark_value(v);
-            }
-        });
+                for entry in top_level.values() {
+                    match &entry.slot {
+                        TopLevelSlot::Val(v) => marker.mark_opt_value(v),
+                        TopLevelSlot::Cell(cid) => marker.mark_cell(*cid),
+                    }
+                }
+                marker.mark_opt_value(last_value);
+                if let Some(v) = keep_val {
+                    marker.mark_value(v);
+                }
+            });
         self.sources.prune();
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        self.file_system.close_all();
+        self.vats.close_all_opened_files();
     }
 }
 

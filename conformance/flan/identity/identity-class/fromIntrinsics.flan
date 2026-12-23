@@ -1,0 +1,12 @@
+import { base: classes } from core:
+
+classes.class.name
+
+[
+  classes[@Function] == intrinsics.Function,
+  classes[@Class] == intrinsics.Class,
+  classes[@Any] == intrinsics.Any,
+  classes[@OutputStream] == intrinsics.OutputStream,
+  classes[@InputStream] == intrinsics.InputStream,
+  classes[@Intrinsics] == intrinsics.Intrinsics
+]

@@ -32,7 +32,7 @@ $ fvi --no-read --load-from=helper.flan --write-format=compact
 # `as`, and `op ()` makes the class callable.
 #
 
-$ flan --eval 'class Celsius { const degrees; constructor(degrees) {}; static public "op as from"(value) => new Celsius(value); static public "op ()"(value) => new Celsius(value + 1); public "get degrees"() => degrees }; => [(21 as Celsius).degrees, Celsius(21).degrees]'
+$ flan --eval "$(cat operators.flan)"
 [
   21,
   22
@@ -85,7 +85,7 @@ exit 1
 # getter the class defines wins over state of the same name.
 #
 
-$ flan --eval 'class Point { const x; constructor(x) {}; static public of(x) => new Point(x); static public me() => this; static public "get unit"() => 1; public shifted() => class.of(x + class."get unit"()); public same() => [class.me() == Point, this.class.me() == Point]; public getX() => x }; => [new Point(1).shifted().getX(), new Point(1).same()]'
+$ flan --eval "$(cat thisAndClass.flan)"
 [
   2,
   [
@@ -103,7 +103,7 @@ $ flan --eval 'class P { static public "get c"() => 2; public m() => class.c }; 
 # Style departure: the static variable `count` shares the getter's name, as
 # what this shows, and so is not in `UPPER_SNAKE_CASE`.
 #
-$ flan --eval 'class P { static const count = 3; static const RAW = 4; static public "get count"() => count * 10; static fn h(x) => x + 1; public m() => [class.count, class.RAW, class.h(1), (class.h)(2), class.name] }; => new P().m()'
+$ flan --eval "$(cat throughClass.flan)"
 [
   30,
   4,
@@ -120,7 +120,7 @@ $ flan --eval 'class P { static const count = 3; static const RAW = 4; static pu
 # it. Elsewhere, or where the name is hidden, it is an ordinary getter call.
 #
 
-$ flan --eval 'class P { static const COUNT = 3; static const TOTAL = P.COUNT + 1; static public "get scaled"() => 100; static public sum() => P.COUNT + P.TOTAL; public m() => [P.COUNT, P.TOTAL, P.sum(), P.scaled] }; => new P().m()'
+$ flan --eval "$(cat throughName.flan)"
 [
   3,
   4,
@@ -129,7 +129,7 @@ $ flan --eval 'class P { static const COUNT = 3; static const TOTAL = P.COUNT + 
 ]
 --
 
-$ flan --eval 'class Outer { static const COUNT = 7; public m() { class Inner { static const COUNT = 1; public n() => [Outer.COUNT, Inner.COUNT, class.COUNT] }; return new Inner().n() } }; => new Outer().m()'
+$ flan --eval "$(cat innerClass.flan)"
 [
   7,
   1,
@@ -185,7 +185,7 @@ program:1:38: Cannot name static method `h` like a static helper function.
 --
 exit 1
 
-$ flan --eval 'class P { static const K = 10; static fn twice(n) => n * 2; const a = class.K; constructor() {}; public m() { fn g() => class.twice(a); return [a, g(), class.K] } }; => new P().m()'
+$ flan --eval "$(cat fromInstance.flan)"
 [
   10,
   20,
@@ -267,7 +267,7 @@ $ fvi --no-read --write-format=compact \
 # by the static block, exactly once on every path.
 #
 
-$ flan --eval 'class P { static const A = 1; static const B; static const ?C; static const D; static { const t = A + 1; B = t * 10; C = ?void; D = B + 1; kept(D) }; static fn kept(x) => x; static public note(x) => kept(x); static public all() => [A, B, C ?? @none, D, this.name] }; => P.all()'
+$ flan --eval "$(cat staticBlock.flan)"
 [
   1,
   20,
@@ -277,7 +277,7 @@ $ flan --eval 'class P { static const A = 1; static const B; static const ?C; st
 ]
 --
 
-$ flan --eval 'let log = []; fn note(x) { log = log.append(x); return x }; unused class P { unused static const A = note(@a); static { note(@block) }; unused static const B = note(@b); unused static class S { static { note(@s) } }; unused static const C = note(@c) }; => log'
+$ flan --eval "$(cat textOrder.flan)"
 [
   @a,
   @b,
