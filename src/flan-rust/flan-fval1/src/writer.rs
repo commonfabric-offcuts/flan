@@ -39,6 +39,53 @@ const MIN_MULTILINE_QUOTES: usize = 3;
 /// Default indentation width in spaces.
 const INDENT_STEP: usize = 2;
 
+/// Default `maxDepth` limit for `debug` output (`DebugStringifier.DEFAULT_LIMITS`).
+pub const DEFAULT_DEBUG_MAX_DEPTH: usize = 50;
+
+/// Default `maxItems` limit for `debug` output (`DebugStringifier.DEFAULT_LIMITS`).
+pub const DEFAULT_DEBUG_MAX_ITEMS: usize = 100;
+
+/// Default `maxLength` limit for `debug` output (`DebugStringifier.DEFAULT_LIMITS`).
+pub const DEFAULT_DEBUG_MAX_LENGTH: usize = 1000;
+
+/// Limits past which the `debug` output form cuts large values short
+/// (`CutLimits` in JS). Each limit is `Some(n)` for a positive integer limit
+/// or `None` for no limit (`@none`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DebugLimits {
+    /// Maximum levels of container nesting (arrays, records, pickles, and
+    /// object states count as one level; messages count as two).
+    pub max_depth: Option<usize>,
+    /// Maximum items per array (each run of holes counts as one), record,
+    /// object state, or message (positional and keyword arguments together).
+    pub max_items: Option<usize>,
+    /// Maximum code points per string or bytes per `blob`.
+    pub max_length: Option<usize>,
+}
+
+impl DebugLimits {
+    /// Default `debug` limits (`maxDepth: 50`, `maxItems: 100`,
+    /// `maxLength: 1000`).
+    pub const DEFAULT: Self = Self {
+        max_depth: Some(DEFAULT_DEBUG_MAX_DEPTH),
+        max_items: Some(DEFAULT_DEBUG_MAX_ITEMS),
+        max_length: Some(DEFAULT_DEBUG_MAX_LENGTH),
+    };
+
+    /// Unlimited `debug` output: cuts nothing (`CutLimits.NONE`).
+    pub const NONE: Self = Self {
+        max_depth: None,
+        max_items: None,
+        max_length: None,
+    };
+}
+
+impl Default for DebugLimits {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 /// Output layout: indented (multi-line) or compact (single-line).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Layout {
@@ -71,10 +118,28 @@ pub fn stringify_fval1(
     Ok(sink.into_string())
 }
 
-/// Stringifies `value` in the `debug` output form.
+/// Stringifies `value` in the `debug` output form with default cut limits.
 pub fn stringify_debug(value: &Value, layout: Layout) -> Result<String, RuntimeError> {
+    stringify_debug_with_limits(value, layout, DebugLimits::DEFAULT)
+}
+
+/// Stringifies `value` in the `debug` output form with explicit `limits`.
+pub fn stringify_debug_with_limits(
+    value: &Value,
+    layout: Layout,
+    limits: DebugLimits,
+) -> Result<String, RuntimeError> {
     let mut sink = TextSink::new();
-    write_value(value, layout, FormatMode::Debug, &mut sink)?;
+    write_value_at_indent_step_and_depth_with_limits(
+        value,
+        layout,
+        FormatMode::Debug,
+        0,
+        INDENT_STEP,
+        0,
+        limits,
+        &mut sink,
+    )?;
     Ok(sink.into_string())
 }
 
@@ -89,10 +154,28 @@ pub fn spans_fval1(
     Ok(sink.into_spans())
 }
 
-/// Emits `value` as `debug` [`OutputSpan`]s.
+/// Emits `value` as `debug` [`OutputSpan`]s with default cut limits.
 pub fn spans_debug(value: &Value, layout: Layout) -> Result<Vec<OutputSpan>, RuntimeError> {
+    spans_debug_with_limits(value, layout, DebugLimits::DEFAULT)
+}
+
+/// Emits `value` as `debug` [`OutputSpan`]s with explicit `limits`.
+pub fn spans_debug_with_limits(
+    value: &Value,
+    layout: Layout,
+    limits: DebugLimits,
+) -> Result<Vec<OutputSpan>, RuntimeError> {
     let mut sink = SpanSink::new();
-    write_value(value, layout, FormatMode::Debug, &mut sink)?;
+    write_value_at_indent_step_and_depth_with_limits(
+        value,
+        layout,
+        FormatMode::Debug,
+        0,
+        INDENT_STEP,
+        0,
+        limits,
+        &mut sink,
+    )?;
     Ok(sink.into_spans())
 }
 
@@ -166,7 +249,8 @@ pub fn write_value_at_indent_step(
 /// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
 /// `indent_level`, `indent_step` spaces per level, and an existing container
 /// nesting depth `initial_depth` (so mixed runtime/data trees enforce
-/// [`MAX_DEPTH`] across the boundary).
+/// [`MAX_DEPTH`] across the boundary), using [`DebugLimits::DEFAULT`] for
+/// `debug` mode.
 pub fn write_value_at_indent_step_and_depth(
     value: &Value,
     layout: Layout,
@@ -174,6 +258,32 @@ pub fn write_value_at_indent_step_and_depth(
     indent_level: usize,
     indent_step: usize,
     initial_depth: usize,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    write_value_at_indent_step_and_depth_with_limits(
+        value,
+        layout,
+        mode,
+        indent_level,
+        indent_step,
+        initial_depth,
+        DebugLimits::DEFAULT,
+        sink,
+    )
+}
+
+/// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
+/// `indent_level`, `indent_step` spaces per level, and `initial_depth`, applying
+/// `limits` when `mode` is [`FormatMode::Debug`].
+#[allow(clippy::too_many_arguments)]
+pub fn write_value_at_indent_step_and_depth_with_limits(
+    value: &Value,
+    layout: Layout,
+    mode: FormatMode,
+    indent_level: usize,
+    indent_step: usize,
+    initial_depth: usize,
+    limits: DebugLimits,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
     let indented = layout == Layout::Indented;
@@ -184,10 +294,13 @@ pub fn write_value_at_indent_step_and_depth(
         }
     }
 
+    let cuts = matches!(mode, FormatMode::Debug);
     let max_depth = match mode {
         FormatMode::Fval1 { .. } => Some(MAX_DEPTH),
-        FormatMode::Debug => None,
+        FormatMode::Debug => limits.max_depth,
     };
+    let max_items = if cuts { limits.max_items } else { None };
+    let max_length = if cuts { limits.max_length } else { None };
 
     let mut stack = vec![WriteStep::Value {
         value,
@@ -213,7 +326,9 @@ pub fn write_value_at_indent_step_and_depth(
                     depth,
                     indented,
                     mode,
+                    cuts,
                     max_depth,
+                    max_length,
                     sink,
                     &mut stack,
                 )?;
@@ -223,6 +338,8 @@ pub fn write_value_at_indent_step_and_depth(
                 indent_level,
                 next_depth,
                 first,
+                count,
+                total_size,
             } => {
                 if let Some(item) = iter.next() {
                     if !first {
@@ -232,11 +349,21 @@ pub fn write_value_at_indent_step_and_depth(
                     if indented {
                         sink.newline(&indent_str_step(inner, indent_step));
                     }
+                    if max_items.is_some_and(|m| count >= m) {
+                        write_cut(total_size, indented, sink);
+                        if indented {
+                            sink.newline(&indent_str_step(indent_level, indent_step));
+                        }
+                        sink.emit(SpanKind::Delimiter, "]");
+                        continue;
+                    }
                     stack.push(WriteStep::ArrayIter {
                         iter,
                         indent_level,
                         next_depth,
                         first: false,
+                        count: count + 1,
+                        total_size,
                     });
                     match item {
                         ArrayItem::Value { value: v, .. } => stack.push(WriteStep::Value {
@@ -258,6 +385,8 @@ pub fn write_value_at_indent_step_and_depth(
                 indent_level,
                 next_depth,
                 first,
+                count,
+                total_size,
             } => {
                 if let Some((k, v)) = iter.next() {
                     if !first {
@@ -266,6 +395,14 @@ pub fn write_value_at_indent_step_and_depth(
                     let inner = indent_level + 1;
                     if indented {
                         sink.newline(&indent_str_step(inner, indent_step));
+                    }
+                    if max_items.is_some_and(|m| count >= m) {
+                        write_cut(total_size, indented, sink);
+                        if indented {
+                            sink.newline(&indent_str_step(indent_level, indent_step));
+                        }
+                        sink.emit(SpanKind::Delimiter, "}");
+                        continue;
                     }
                     sink.emit(SpanKind::Key, &format_key(k, indented));
                     sink.emit(SpanKind::Punctuation, ":");
@@ -277,6 +414,8 @@ pub fn write_value_at_indent_step_and_depth(
                         indent_level,
                         next_depth,
                         first: false,
+                        count: count + 1,
+                        total_size,
                     });
                     stack.push(WriteStep::Value {
                         value: v,
@@ -296,6 +435,8 @@ pub fn write_value_at_indent_step_and_depth(
                 indent_level,
                 args_depth,
                 first,
+                count,
+                total_size,
             } => {
                 let next_pos = loop {
                     match args.next() {
@@ -312,12 +453,22 @@ pub fn write_value_at_indent_step_and_depth(
                     if indented {
                         sink.newline(&indent_str_step(inner, indent_step));
                     }
+                    if max_items.is_some_and(|m| count >= m) {
+                        write_cut(total_size, indented, sink);
+                        if indented {
+                            sink.newline(&indent_str_step(indent_level, indent_step));
+                        }
+                        sink.emit(SpanKind::Delimiter, ")");
+                        continue;
+                    }
                     stack.push(WriteStep::MessageIter {
                         args,
                         keywords,
                         indent_level,
                         args_depth,
                         first: false,
+                        count: count + 1,
+                        total_size,
                     });
                     stack.push(WriteStep::Value {
                         value: v,
@@ -332,6 +483,14 @@ pub fn write_value_at_indent_step_and_depth(
                     if indented {
                         sink.newline(&indent_str_step(inner, indent_step));
                     }
+                    if max_items.is_some_and(|m| count >= m) {
+                        write_cut(total_size, indented, sink);
+                        if indented {
+                            sink.newline(&indent_str_step(indent_level, indent_step));
+                        }
+                        sink.emit(SpanKind::Delimiter, ")");
+                        continue;
+                    }
                     sink.emit(SpanKind::Key, &format_name(k, indented));
                     sink.emit(SpanKind::Punctuation, ":");
                     if indented {
@@ -343,6 +502,8 @@ pub fn write_value_at_indent_step_and_depth(
                         indent_level,
                         args_depth,
                         first: false,
+                        count: count + 1,
+                        total_size,
                     });
                     stack.push(WriteStep::Value {
                         value: v,
@@ -362,6 +523,42 @@ pub fn write_value_at_indent_step_and_depth(
     Ok(())
 }
 
+/// Emits a `debug` cut marker (`... size <size>` when indented, `...size <size>`
+/// when compact) as a single [`SpanKind::Keyword`] span (`Fval1Writer.#cut`).
+pub fn write_cut(size: usize, indented: bool, sink: &mut dyn OutputSink) {
+    let text = if indented {
+        format!("... size {size}")
+    } else {
+        format!("...size {size}")
+    };
+    sink.emit(SpanKind::Keyword, &text);
+}
+
+/// Emits a container cut by `maxDepth` on a single line
+/// (`Fval1Writer.#cutContainer`). An empty container is written without a cut
+/// marker; an indented `{ ... size N }` gets inner spaces.
+pub fn write_cut_container(
+    open: &'static str,
+    is_empty: bool,
+    size: usize,
+    close: &'static str,
+    indented: bool,
+    sink: &mut dyn OutputSink,
+) {
+    let space = indented && open == "{";
+    sink.emit(SpanKind::Delimiter, open);
+    if !is_empty {
+        if space {
+            sink.emit(SpanKind::Whitespace, " ");
+        }
+        write_cut(size, indented, sink);
+        if space {
+            sink.emit(SpanKind::Whitespace, " ");
+        }
+    }
+    sink.emit(SpanKind::Delimiter, close);
+}
+
 enum WriteStep<'a> {
     Value {
         value: &'a Value,
@@ -374,12 +571,16 @@ enum WriteStep<'a> {
         indent_level: usize,
         next_depth: usize,
         first: bool,
+        count: usize,
+        total_size: usize,
     },
     RecordIter {
         iter: btree_map::Iter<'a, Wtf8String, Value>,
         indent_level: usize,
         next_depth: usize,
         first: bool,
+        count: usize,
+        total_size: usize,
     },
     MessageIter {
         args: ArrayItems<'a>,
@@ -387,6 +588,8 @@ enum WriteStep<'a> {
         indent_level: usize,
         args_depth: usize,
         first: bool,
+        count: usize,
+        total_size: usize,
     },
 }
 
@@ -405,7 +608,9 @@ fn write_one<'a>(
     depth: usize,
     indented: bool,
     mode: FormatMode,
+    cuts: bool,
     max_depth: Option<usize>,
+    max_length: Option<usize>,
     sink: &mut dyn OutputSink,
     stack: &mut Vec<WriteStep<'a>>,
 ) -> Result<(), RuntimeError> {
@@ -416,7 +621,15 @@ fn write_one<'a>(
         Value::Int(n) => sink.emit(SpanKind::Int, &n.to_string()),
         Value::Float(x) => sink.emit(SpanKind::Float, &format_float(*x)),
         Value::String(s) => {
-            if indented && s.as_bytes().contains(&b'\n') {
+            let cut_len = max_length.and_then(|m| {
+                let total = s.code_point_len();
+                (total > m).then_some((m, total))
+            });
+            let shown: std::borrow::Cow<'_, Wtf8String> = match cut_len {
+                Some((m, _)) => std::borrow::Cow::Owned(s.slice_code_points(0, m)),
+                None => std::borrow::Cow::Borrowed(s),
+            };
+            if indented && shown.as_bytes().contains(&b'\n') {
                 // A multi-line string that is the whole value (depth 0 and
                 // indent level 0) has no extra indentation; one inside any
                 // container (including a runtime container that starts data
@@ -426,15 +639,22 @@ fn write_one<'a>(
                 } else {
                     indent_level + 1
                 };
-                write_multiline_string(s, content_indent, indent_step, sink);
+                write_multiline_string(&shown, content_indent, indent_step, sink);
             } else {
-                sink.emit(SpanKind::String, &format_quoted_string(s, indented));
+                sink.emit(SpanKind::String, &format_quoted_string(&shown, indented));
+            }
+            if let Some((_, total)) = cut_len {
+                sink.emit(SpanKind::Delimiter, "(");
+                write_cut(total, indented, sink);
+                sink.emit(SpanKind::Delimiter, ")");
             }
         }
         Value::Symbol(s) => {
             sink.emit(SpanKind::Symbol, &format_symbol(s, indented));
         }
-        Value::Blob(bytes) => write_blob(bytes, indent_level, indent_step, indented, sink),
+        Value::Blob(bytes) => {
+            write_blob(bytes, indent_level, indent_step, indented, max_length, sink)
+        }
         Value::Hash { tag, payload } => {
             let tag_text = format_tag(tag, TagKind::Hash, indented, mode)?;
             write_hash(
@@ -452,17 +672,45 @@ fn write_one<'a>(
         }
         Value::Array(arr) => {
             let next_depth = depth + 1;
-            check_write_depth(next_depth, max_depth)?;
+            if let Some(limit) = max_depth
+                && next_depth > limit
+            {
+                if cuts {
+                    write_cut_container("[", arr.is_empty(), arr.size(), "]", indented, sink);
+                    return Ok(());
+                }
+                return Err(written_too_deep(limit));
+            }
             push_array(arr, indent_level, next_depth, indented, sink, stack);
         }
         Value::Record(rec) => {
             let next_depth = depth + 1;
-            check_write_depth(next_depth, max_depth)?;
+            if let Some(limit) = max_depth
+                && next_depth > limit
+            {
+                if cuts {
+                    write_cut_container("{", rec.is_empty(), rec.len(), "}", indented, sink);
+                    return Ok(());
+                }
+                return Err(written_too_deep(limit));
+            }
             push_record(rec, indent_level, next_depth, indented, sink, stack);
         }
         Value::Pickle(pickle) => {
             let next_depth = depth + 1;
-            check_write_depth(next_depth, max_depth)?;
+            if let Some(limit) = max_depth
+                && next_depth > limit
+            {
+                if cuts {
+                    let tag_text = format_tag(pickle.tag(), TagKind::Pickle, indented, mode)?;
+                    sink.emit(SpanKind::Type, &format!("#{tag_text}"));
+                    sink.emit(SpanKind::Delimiter, "(");
+                    sink.emit(SpanKind::Keyword, "...");
+                    sink.emit(SpanKind::Delimiter, ")");
+                    return Ok(());
+                }
+                return Err(written_too_deep(limit));
+            }
             let tag_text = format_tag(pickle.tag(), TagKind::Pickle, indented, mode)?;
             let payload = pickle.payload();
             sink.emit(SpanKind::Type, &format!("#{tag_text}"));
@@ -489,24 +737,31 @@ fn write_one<'a>(
             // Message is one level, and its argument list is another.
             let msg_depth = depth + 1;
             let args_depth = depth + 2;
-            check_write_depth(msg_depth, max_depth)?;
-            check_write_depth(args_depth, max_depth)?;
+            if let Some(limit) = max_depth
+                && (msg_depth > limit || args_depth > limit)
+            {
+                if cuts {
+                    let total = msg.args().len() + msg.keywords().len();
+                    sink.emit(
+                        SpanKind::Type,
+                        &format!("#.{}", format_name(msg.name(), indented)),
+                    );
+                    write_cut_container("(", total == 0, total, ")", indented, sink);
+                    return Ok(());
+                }
+                return Err(written_too_deep(limit));
+            }
             push_message(msg, indent_level, args_depth, indented, sink, stack);
         }
     }
     Ok(())
 }
 
-fn check_write_depth(depth: usize, max_depth: Option<usize>) -> Result<(), RuntimeError> {
-    if let Some(limit) = max_depth
-        && depth > limit
-    {
-        return Err(RuntimeError::try_new(Problem::WrittenTooDeep {
-            max: BigInt::from(limit),
-        })
-        .expect("MAX_DEPTH fits within MAX_INT_BITS"));
-    }
-    Ok(())
+fn written_too_deep(limit: usize) -> RuntimeError {
+    RuntimeError::try_new(Problem::WrittenTooDeep {
+        max: BigInt::from(limit),
+    })
+    .expect("MAX_DEPTH fits within MAX_INT_BITS")
 }
 
 fn indent_str_step(level: usize, step: usize) -> String {
@@ -628,8 +883,16 @@ fn write_blob(
     indent_level: usize,
     indent_step: usize,
     indented: bool,
+    max_length: Option<usize>,
     sink: &mut dyn OutputSink,
 ) {
+    let shown_len = match max_length {
+        Some(m) => bytes.len().min(m),
+        None => bytes.len(),
+    };
+    let is_cut = shown_len < bytes.len();
+    let shown = &bytes[..shown_len];
+
     sink.emit(SpanKind::Keyword, "#0x");
     sink.emit(SpanKind::Delimiter, "[");
     if bytes.is_empty() {
@@ -638,13 +901,18 @@ fn write_blob(
     }
 
     if !indented {
-        sink.emit(SpanKind::Blob, &encode_hex(bytes));
+        if !shown.is_empty() {
+            sink.emit(SpanKind::Blob, &encode_hex(shown));
+        }
+        if is_cut {
+            write_cut(bytes.len(), false, sink);
+        }
         sink.emit(SpanKind::Delimiter, "]");
         return;
     }
 
-    if bytes.len() <= BLOB_BYTES_PER_LINE {
-        let hex = encode_hex(bytes);
+    if shown.len() <= BLOB_BYTES_PER_LINE {
+        let hex = encode_hex(shown);
         let mut i = 0;
         while i < hex.len() {
             if i != 0 {
@@ -654,12 +922,16 @@ fn write_blob(
             sink.emit(SpanKind::Blob, &hex[i..end]);
             i = end;
         }
+        if is_cut {
+            sink.emit(SpanKind::Whitespace, " ");
+            write_cut(bytes.len(), true, sink);
+        }
         sink.emit(SpanKind::Delimiter, "]");
         return;
     }
 
     let inner = indent_str_step(indent_level + 1, indent_step);
-    for line_bytes in bytes.chunks(BLOB_BYTES_PER_LINE) {
+    for line_bytes in shown.chunks(BLOB_BYTES_PER_LINE) {
         sink.newline(&inner);
         let hex = encode_hex(line_bytes);
         let mut i = 0;
@@ -671,6 +943,10 @@ fn write_blob(
             sink.emit(SpanKind::Blob, &hex[i..end]);
             i = end;
         }
+    }
+    if is_cut {
+        sink.newline(&inner);
+        write_cut(bytes.len(), true, sink);
     }
     sink.newline(&indent_str_step(indent_level, indent_step));
     sink.emit(SpanKind::Delimiter, "]");
@@ -825,6 +1101,8 @@ fn push_array<'a>(
         indent_level,
         next_depth,
         first: true,
+        count: 0,
+        total_size: arr.size(),
     });
 }
 
@@ -846,6 +1124,8 @@ fn push_record<'a>(
         indent_level,
         next_depth,
         first: true,
+        count: 0,
+        total_size: rec.len(),
     });
 }
 
@@ -863,7 +1143,8 @@ fn push_message<'a>(
     );
     sink.emit(SpanKind::Delimiter, "(");
 
-    if msg.args().is_empty() && msg.keywords().is_empty() {
+    let total_size = msg.args().len() + msg.keywords().len();
+    if total_size == 0 {
         sink.emit(SpanKind::Delimiter, ")");
         return;
     }
@@ -874,6 +1155,8 @@ fn push_message<'a>(
         indent_level,
         args_depth,
         first: true,
+        count: 0,
+        total_size,
     });
 }
 
@@ -1183,5 +1466,111 @@ mod tests {
                 .data_equals(&long_no_trailing)
                 .unwrap()
         );
+    }
+
+    #[test]
+    fn debug_limits_cut_containers_strings_and_blobs_with_keyword_spans() {
+        use super::{
+            DebugLimits, Layout, SpanKind, spans_debug_with_limits, stringify_debug_with_limits,
+        };
+        use crate::parser::parse_value;
+
+        let depth1 = DebugLimits {
+            max_depth: Some(1),
+            max_items: None,
+            max_length: None,
+        };
+        let v = parse_value(
+            "[[1, 2], [hole * 5], { a: 1 }, #T@1(1), [], {}, #.m(1, k: 2), #.n()]",
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            stringify_debug_with_limits(&v, Layout::Compact, depth1).unwrap(),
+            "[[...size 2],[...size 0],{...size 1},#T@1(...),[],{},#.m(...size 2),#.n()]"
+        );
+        assert_eq!(
+            stringify_debug_with_limits(&v, Layout::Indented, depth1).unwrap(),
+            "[\n  [... size 2],\n  [... size 0],\n  { ... size 1 },\n  #T@1(...),\n  [],\n  {},\n  #.m(... size 2),\n  #.n()\n]"
+        );
+
+        let items2 = DebugLimits {
+            max_depth: None,
+            max_items: Some(2),
+            max_length: None,
+        };
+        let holes_arr = parse_value("[hole * 5, 1, 2]", None).unwrap();
+        assert_eq!(
+            stringify_debug_with_limits(&holes_arr, Layout::Compact, items2).unwrap(),
+            "[hole*5,1,...size 2]"
+        );
+        let msg = parse_value("#.m(1, 2, b: 4, a: 3)", None).unwrap();
+        assert_eq!(
+            stringify_debug_with_limits(&msg, Layout::Compact, items2).unwrap(),
+            "#.m(1,2,...size 4)"
+        );
+
+        let len3 = DebugLimits {
+            max_depth: None,
+            max_items: None,
+            max_length: Some(3),
+        };
+        let emoji = parse_value("\"漢😀字x\"", None).unwrap();
+        assert_eq!(
+            stringify_debug_with_limits(&emoji, Layout::Compact, len3).unwrap(),
+            "\"漢😀字\"(...size 4)"
+        );
+        let ml = parse_value("\"ab\\ncd\"", None).unwrap();
+        assert_eq!(
+            stringify_debug_with_limits(&ml, Layout::Indented, len3).unwrap(),
+            "\"\"\"\nab\n\"\"\"(... size 5)"
+        );
+        let len2 = DebugLimits {
+            max_depth: None,
+            max_items: None,
+            max_length: Some(2),
+        };
+        assert_eq!(
+            stringify_debug_with_limits(&ml, Layout::Indented, len2).unwrap(),
+            "\"ab\"(... size 5)"
+        );
+
+        let blob43 = Value::Blob((0u8..43u8).collect());
+        let len32 = DebugLimits {
+            max_depth: None,
+            max_items: None,
+            max_length: Some(32),
+        };
+        assert_eq!(
+            stringify_debug_with_limits(&blob43, Layout::Indented, len32).unwrap(),
+            "#0x[00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f ... size 43]"
+        );
+        let len34 = DebugLimits {
+            max_depth: None,
+            max_items: None,
+            max_length: Some(34),
+        };
+        assert_eq!(
+            stringify_debug_with_limits(&blob43, Layout::Indented, len34).unwrap(),
+            "#0x[\n  00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f\n  2021\n  ... size 43\n]"
+        );
+
+        // Cut markers are emitted as single `SpanKind::Keyword` spans.
+        let spans = spans_debug_with_limits(
+            &parse_value("[\"ab\", 2, 3]", None).unwrap(),
+            Layout::Compact,
+            DebugLimits {
+                max_depth: None,
+                max_items: Some(1),
+                max_length: Some(1),
+            },
+        )
+        .unwrap();
+        let kw_spans: Vec<&str> = spans
+            .iter()
+            .filter(|s| s.kind == SpanKind::Keyword)
+            .map(|s| s.text.as_str())
+            .collect();
+        assert_eq!(kw_spans, vec!["...size 2", "...size 3"]);
     }
 }

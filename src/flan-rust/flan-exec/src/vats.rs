@@ -3258,6 +3258,184 @@ const child = vats.make(flanCode.parse("""
     }
 
     #[test]
+    fn passed_on_errors_locate_at_caller_and_keep_callee_program_stacks() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+fn vatOf(text) => vats.make(flanCode.parse(text))
+
+const deadEndVat = vatOf("=> fn () => 1")
+const deadEnd = deadEndVat.init()
+deadEndVat.end()
+
+const failedVat = vatOf("=> [1][@x]")
+try { failedVat.init() } catch {}
+
+const doneVat = vatOf("=> 1")
+doneVat.init()
+
+const tProg = flanCode.parse("""
+  import { arrayOf } from core:guards
+  import { parse } from core:options
+  fn main() {
+    fn fromProgramCall() => deadEnd(1)
+    fn fromProgramParse() => parse(5, [])
+    fn fromProgramInit() => failedVat.init()
+    fn iotaSeq() => intrinsics.iota().sequence
+    return {
+      :deadEnd,
+      :failedVat,
+      :doneVat,
+      :parse,
+      guard: arrayOf(Int),
+      noAssert: fn (x) => x,
+      :fromProgramCall,
+      :fromProgramParse,
+      :fromProgramInit,
+      :iotaSeq
+    }
+  }
+""", path: "t.flan")
+const t = vats.make(tProg, grant: { :deadEnd, :failedVat, :doneVat }).init()
+
+const kProg = flanCode.parse("""
+  fn frameSummary(e) => e.stack.map(fn (-, f) =>
+    f[@builtIn]? ? `*${(f[@name] ?? @"-").string}` : `${(f[@name] ?? @"-").string}@${f[@span][@path] ?? "none"}`)
+  fn cap(f) => try { f(); => [@none] } catch (e) { => [e.problem.tag, frameSummary(e)] }
+  fn main() {
+    const deadEnd = t[@deadEnd]
+    const guard = t[@guard]
+    const noAssert = t[@noAssert]
+    const failedVat = t[@failedVat]
+    const doneVat = t[@doneVat]
+    const parseFn = t[@parse]
+    const fromProgramCall = t[@fromProgramCall]
+    const fromProgramParse = t[@fromProgramParse]
+    const fromProgramInit = t[@fromProgramInit]
+    const iotaSeq = t[@iotaSeq]
+    fn kCall() => deadEnd(1)
+    fn kGet() => deadEnd.nope
+    fn kInst() => 1 instanceof deadEnd
+    fn kAs() => 1 as deadEnd
+    fn kMap() => [1].map(deadEnd)
+    fn kOp() => deadEnd + 1
+    fn kNew() => new (deadEnd)(1)
+    fn kGuardDead() => (fn (x :: deadEnd) => x)(1)
+    fn kGuardRefuse() => (fn (x :: guard) => x)(1)
+    fn kGuardMissing() => (fn (x :: noAssert) => x)(1)
+    fn kInitEnded() => failedVat.init()
+    fn kInitAlready() => doneVat.init()
+    fn kParse() => parseFn(5, [])
+    fn kProgCall() => fromProgramCall()
+    fn kProgParse() => fromProgramParse()
+    fn kProgInit() => fromProgramInit()
+    return fn () {
+      const tBefore = iotaSeq()
+      const kBefore = intrinsics.iota().sequence
+      try { kCall() } catch (unused e) {}
+      const kAfterCall = intrinsics.iota().sequence - kBefore
+      const tAfterCall = iotaSeq() - tBefore
+      return {
+        cCall: cap(kCall),
+        :kAfterCall,
+        :tAfterCall,
+        cGet: cap(kGet),
+        cInst: cap(kInst),
+        cAs: cap(kAs),
+        cMap: cap(kMap),
+        cOp: cap(kOp),
+        cNew: cap(kNew),
+        cGuardDead: cap(kGuardDead),
+        cGuardRefuse: cap(kGuardRefuse),
+        cGuardMissing: cap(kGuardMissing),
+        cInitEnded: cap(kInitEnded),
+        cInitAlready: cap(kInitAlready),
+        cParse: cap(kParse),
+        cProgCall: cap(kProgCall),
+        cProgParse: cap(kProgParse),
+        cProgInit: cap(kProgInit)
+      }
+    }
+  }
+""", path: "k.flan")
+const run = vats.make(kProg, grant: { :t }).init()
+const res = run()
+// Check only the leading built-in + first user frame of each result.
+fn head(r) {
+  const frames = r[1]
+  let out = [r[0]]
+  let i = 0
+  while (i < frames.length) {
+    out = [...out, frames[i]]
+    if (frames[i][0] != "*") { break }
+    i += 1
+  }
+  return out
+}
+=> {
+  kAfterCall: res[@kAfterCall],
+  tAfterCall: res[@tAfterCall],
+  cCall: head(res[@cCall]),
+  cGet: head(res[@cGet]),
+  cInst: head(res[@cInst]),
+  cAs: head(res[@cAs]),
+  cMap: head(res[@cMap]),
+  cOp: head(res[@cOp]),
+  cNew: head(res[@cNew]),
+  cGuardDead: head(res[@cGuardDead]),
+  cGuardRefuse: head(res[@cGuardRefuse]),
+  cGuardMissing: head(res[@cGuardMissing]),
+  cInitEnded: head(res[@cInitEnded]),
+  cInitAlready: head(res[@cInitAlready]),
+  cParseLast: [res[@cParse][0], res[@cParse][1][res[@cParse][1].length - 4], res[@cParse][1][res[@cParse][1].length - 3]],
+  cProgCall: head(res[@cProgCall]),
+  cProgParse: [res[@cProgParse][0], res[@cProgParse][1][res[@cProgParse][1].length - 1]],
+  cProgInit: head(res[@cProgInit])
+}
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(
+            rendered,
+            concat!(
+                "{",
+                "cAs:[@core.problem.VatEnded@1,\"*infix as\",\"kAs@k.flan\"],",
+                "cCall:[@core.problem.VatEnded@1,\"*op ()\",\"kCall@k.flan\"],",
+                "cGet:[@core.problem.VatEnded@1,\"*get nope\",\"kGet@k.flan\"],",
+                "cGuardDead:[@core.problem.VatEnded@1,\"kGuardDead@k.flan\"],",
+                "cGuardMissing:[@core.problem.ObjectLacksMethod@1,\"kGuardMissing@k.flan\"],",
+                "cGuardRefuse:[@core.problem.NotAccepted@1,\"kGuardRefuse@k.flan\"],",
+                "cInitAlready:[@core.problem.VatAlreadyInitialized@1,\"*init\",\"kInitAlready@k.flan\"],",
+                "cInitEnded:[@core.problem.VatEnded@1,\"*init\",\"kInitEnded@k.flan\"],",
+                "cInst:[@core.problem.VatEnded@1,\"*infix instanceof\",\"kInst@k.flan\"],",
+                "cMap:[@core.problem.VatEnded@1,\"*map\",\"kMap@k.flan\"],",
+                "cNew:[@core.problem.VatEnded@1,\"*op new\",\"kNew@k.flan\"],",
+                "cOp:[@core.problem.VatEnded@1,\"*infix +\",\"kOp@k.flan\"],",
+                "cParseLast:[@core.problem.ArgNotWellFormed@1,\"*parse\",\"kParse@k.flan\"],",
+                "cProgCall:[@core.problem.VatEnded@1,\"*op ()\",\"fromProgramCall@t.flan\"],",
+                "cProgInit:[@core.problem.VatEnded@1,\"*init\",\"fromProgramInit@t.flan\"],",
+                "cProgParse:[@core.problem.ArgNotWellFormed@1,\"fromProgramParse@t.flan\"],",
+                "kAfterCall:3,",
+                "tAfterCall:1",
+                "}"
+            )
+        );
+    }
+
+    #[test]
     fn forwarder_stream_nested_reads_bounded_on_1mib_stack() {
         let handle = std::thread::Builder::new()
             .name("fwd-stream-1mib".to_string())

@@ -16,8 +16,7 @@ whether they give the same AST, and if not, where the two first differ:
 * `--prelude` is the text of imports which each file is parsed after.
 * `--pieces` compares each expression in a file, and not the file. The built-in
   parser finds them. Each is parsed by itself, in parentheses. If the parser
-  here does not take one yet, the expressions inside it are compared in its
-  place.
+  here does not take one, the expressions inside it are compared in its place.
 
 It writes a line for each text which the parsers do not agree on, and then how
 many came to each of these ends:
@@ -25,8 +24,7 @@ many came to each of these ends:
 * `same`: Both gave the same AST.
 * `different`: The ASTs differ, or the parser here refused what the built-in one
   takes, or failed.
-* `accepted`: The parser here took what the built-in one refuses. It does not
-  make all of the checks yet which the built-in one does.
+* `accepted`: The parser here took what the built-in one refuses.
 * `refused by both`: Both found the same problem, at the same place.
 * `refused otherwise`: Both refused it, with different problems.
 * `not made`: The text has a value which the parser here has no way to make.

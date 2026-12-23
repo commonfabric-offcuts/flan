@@ -8,7 +8,9 @@ names what kind of hash it is, and a payload, which is its bytes.
 A program gets one by calling the method [`.hash()`](./Any.flan#hash), which
 every value has, or writes one as a literal, such as `#base64[fid1: AQID]` or
 `#0x[fid1: 010203]`. A hash which is written may have any tag, and a payload of
-any length, even of no bytes, since nothing checks it against its algorithm.
+any length, even of no bytes, since nothing checks it against its algorithm. To
+make one of a tag and bytes which it has, a program calls
+[`intrinsics.hashFrom()`](./Intrinsics.flan#hashfrom).
 
 ## Overview and semantics
 
@@ -144,8 +146,9 @@ tag  ::= (component ".")* component ("@" version)? | string
 * Nothing in a hash literal is a value position: neither the tag nor the
   digits may be a
   [part](../../../../../docs/flan/expressions.md#expressions), and a `(`
-  in either place is a syntax error. Flan has no form that makes a hash from a
-  tag or bytes computed by an expression.
+  in either place is a syntax error. The method
+  [`intrinsics.hashFrom()`](./Intrinsics.flan#hashfrom) makes a hash from a tag
+  and a `blob` computed by expressions.
 
 ```console
 $ flan

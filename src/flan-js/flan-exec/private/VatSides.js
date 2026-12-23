@@ -1,4 +1,4 @@
-import { FabricIota, FabricRecord } from '@this/data-model';
+import { FabricIota, FabricRecord, SystemIotas } from '@this/data-model';
 import {
   FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
@@ -19,6 +19,7 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/Frames').VatCall} VatCall */
@@ -295,11 +296,13 @@ export class VatSides {
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
     const vatCall     = state.vatCall;
+    const isChecking  = state.isCheckingArg;
 
-    state.top         = null;
-    state.callSite    = null;
-    state.iotaFactory = originSide.iotaFactory;
-    state.vatCall     = { side: originSide, outer: vatCall };
+    state.top           = null;
+    state.callSite      = null;
+    state.iotaFactory   = originSide.iotaFactory;
+    state.vatCall       = { side: originSide, outer: vatCall };
+    state.isCheckingArg = false;
 
     let result;
 
@@ -307,20 +310,23 @@ export class VatSides {
       result = new MethodCaller(name).invoke(origin, inArgs,
         /** @type {ReadonlyMap<string, BaseFabricValue>} */ (inKeywords));
     } catch (e) {
-      state.top         = top;
-      state.callSite    = callSite;
-      state.iotaFactory = iotaFactory;
-      state.unsettled   = {
+      state.top           = top;
+      state.callSite      = callSite;
+      state.iotaFactory   = iotaFactory;
+      state.isCheckingArg = isChecking;
+      state.unsettled     = {
         thrown: e, side: originSide, outer: state.unsettled
       };
 
       throw VatSides.errorFor(
-        VatSides.#errorOfCall(e, origin, name), originSide, callerSide);
+        VatSides.#errorOfCall(e, origin, name, originSide, callerSide),
+        originSide, callerSide);
     } finally {
-      state.top         = top;
-      state.callSite    = callSite;
-      state.iotaFactory = iotaFactory;
-      state.vatCall     = vatCall;
+      state.top           = top;
+      state.callSite      = callSite;
+      state.iotaFactory   = iotaFactory;
+      state.vatCall       = vatCall;
+      state.isCheckingArg = isChecking;
     }
 
     return VatSides.resultFor(result, originSide, callerSide);
@@ -508,6 +514,36 @@ export class VatSides {
   }
 
   /**
+   * Does what {@link #errorOfCall} does, for an error which is an `Error`
+   * already, as one is which the system makes: `VatEnded`, where the object is
+   * itself a forwarder for one of a vat which has ended (or is a `Vat`), and
+   * what a `core:` function written in Flan raises. It has the frames of that
+   * function's code, if any, before those of the call.
+   *
+   * @param {FabricError} error The error.
+   * @param {VatSide} from The object's vat.
+   * @param {VatSide} to The calling vat.
+   * @returns {FabricError} The error, with an internal `iota` as it had.
+   */
+  static #builtInErrorOfCall(error, from, to) {
+    const { cause, iota, problem } = error;
+    const { callSite } = Frames.state;
+
+    const inner = error.builtInFrames;
+    const stack = (inner.length === 0)
+      ? Frames.captureInBuiltIn()
+      : [...inner, ...Frames.capture(
+        callSite?.span ?? null, callSite?.builtIns ?? null)];
+
+    return new FabricError(iota,
+      /** @type {FabricPickle} */ (VatSides.cross(problem, from, to)),
+      ((cause === null) || SystemIotas.isInternal(cause.iota))
+        ? cause
+        : VatSides.remade(cause, from, to),
+      stack);
+  }
+
+  /**
    * Gets what a cross-vat call threw, with the frames of the built-ins which it
    * arose in, if it is an error from before any of the object's vat's code ran.
    * Such an error is of the call, and so is raised in the calling vat, with its
@@ -515,44 +551,55 @@ export class VatSides {
    * `Frames.errorOfCall()`): with the frames of the built-ins which made the
    * call, if any did, after that of the method, if it is one of a built-in
    * object which found the error itself. (An error which has left code of the
-   * object's vat carries an `Error` already.)
+   * object's vat's program carries an `Error` with an `iota` of that vat's.)
    *
    * This is called with the calling vat's state restored.
    *
    * @param {*} thrown What was thrown.
    * @param {BaseFabricValue} origin The object which was called.
    * @param {string} name The method's name.
+   * @param {VatSide} from The object's vat.
+   * @param {VatSide} to The calling vat.
    * @returns {*} The error, or `thrown` if it is no such error.
    */
-  static #errorOfCall(thrown, origin, name) {
+  static #errorOfCall(thrown, origin, name, from, to) {
     if (!VatSides.#isOfCaller(thrown)) {
+      return thrown;
+    } else if ((thrown instanceof FlanRuntimeError)
+        && (thrown.value !== null)) {
+      return VatSides.#builtInErrorOfCall(
+        /** @type {FabricError} */ (thrown.value), from, to).carrier;
+    }
+
+    const isOfCall = (thrown instanceof FlanRuntimeError)
+      && ((thrown.builtIns !== null)
+        || ProblemCatalog.isOfCall(thrown.problem?.name ?? '')
+        || !new MethodCaller(name).isAnsweredBy(origin));
+
+    if (!isOfCall) {
+      // What made the call gives it the frames which it gives an error of an
+      // object of its own.
       return thrown;
     }
 
     // The site is `null` for a host's call. One which calls another method is
-    // of a built-in which made this call, such as an operator.
-    const site  = Frames.state.callSite;
-    const span  = site?.span ?? null;
-    const outer = ((site?.name === name) ? site : site?.calledBack())?.builtIns
-      ?? CallSite.NONE;
+    // of a built-in which made this call, such as an operator; but for the
+    // check of an argument, which is part of the call that the site is of.
+    const { callSite: site, isCheckingArg } = Frames.state;
+    const outer = ((isCheckingArg || (site?.name === name))
+      ? site
+      : site?.calledBack())?.builtIns ?? CallSite.NONE;
 
-    if (thrown instanceof FlanRuntimeError) {
-      const { name: problemName, facts } =
-        /** @type {{ name: string, facts: object }} */ (thrown.problem);
-
-      if (thrown.builtIns !== null) {
-        // Settled in the object's vat as being of the call (an argument which
-        // its guard does not accept), where what made the call is not known.
-        return FlanRuntimeError.withSpan(
-          FlanRuntimeError.ofProblem(problemName, facts), span, outer);
-      } else if (ProblemCatalog.isOfCall(problemName)
-          || !new MethodCaller(name).isAnsweredBy(origin)) {
-        return FlanRuntimeError.withSpan(thrown, span, outer);
-      }
-    }
+    // One may be settled in the object's vat as being of the call (an argument
+    // which its guard does not accept), where what made that is not known.
+    const { name: problemName, facts } =
+      /** @type {{ name: string, facts: object }} */ (thrown.problem);
 
     return FlanRuntimeError.withSpan(
-      thrown, span, [CallSite.builtInFrame(name), ...outer]);
+      (thrown.builtIns === null)
+        ? thrown
+        : FlanRuntimeError.ofProblem(problemName, facts),
+      site?.span ?? null, outer);
   }
 
   /**
@@ -583,9 +630,10 @@ export class VatSides {
 
   /**
    * Indicates whether what a call from one vat into another threw is an error
-   * of the calling vat's: one of a problem (or a syntax error) which is no
-   * `Error` yet, as an error is until it leaves a program's code, and which
-   * does not end the run.
+   * of the calling vat's: one which has left none of a program's code in the
+   * called one, and which does not end the run. So it is one of a problem (or a
+   * syntax error) which is no `Error` yet, or it is an `Error` which has the
+   * internal `iota` that the system made it with.
    *
    * @param {*} thrown What was thrown.
    * @returns {boolean} Whether it is.
@@ -593,8 +641,10 @@ export class VatSides {
   static #isOfCaller(thrown) {
     return !ErrorValues.endsRun(thrown)
       && ((thrown instanceof FlanSyntaxError)
-        || ((thrown instanceof FlanRuntimeError) && (thrown.value === null)
-          && (thrown.problem !== null)));
+        || ((thrown instanceof FlanRuntimeError) && ((thrown.value === null)
+          ? (thrown.problem !== null)
+          : SystemIotas.isInternal(
+            /** @type {FabricError} */ (thrown.value).iota))));
   }
 
   /**

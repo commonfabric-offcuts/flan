@@ -67,6 +67,19 @@ describe('FabricError', () => {
     expect(error.stack).toBe(given);
   });
 
+  test('has the built-ins\' frames which its stack begins with', () => {
+    const inner   = { span: { path: 'q' }, name: 'm', builtIn: true };
+    const program = { span: { path: 'p' }, name: 'f', builtIn: false };
+    const framesOf = (/** @type {*} */ stack) => new FabricError(
+      iotas.makeIota(), SLICE_PROBLEM, null, stack).builtInFrames;
+
+    expect(framesOf([inner, inner, program, inner])).toEqual([inner, inner]);
+    expect(framesOf([inner])).toEqual([inner]);
+    expect(framesOf([program, inner])).toEqual([]);
+    expect(framesOf([])).toEqual([]);
+    expect(framesOf(new FabricArray([]))).toEqual([]);
+  });
+
   test('has one carrier, with its message and first frame\'s span', () => {
     const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
       [{ span: { path: 'p', start: 3, length: 2 }, name: null, builtIn: false }]);

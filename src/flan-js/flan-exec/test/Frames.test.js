@@ -59,6 +59,20 @@ describe('Frames', () => {
     expect(site?.builtIns.map((f) => f.name)).toEqual(['map']);
   });
 
+  test('captures the frame of the built-in being called, but for a check of an argument', () => {
+    const namesOf = () => Frames.captureInBuiltIn().map((f) => f.name);
+
+    siteAfter(SITE, () => expect(namesOf()).toEqual(['map', null]));
+
+    Frames.state.isCheckingArg = true;
+
+    try {
+      siteAfter(SITE, () => expect(namesOf()).toEqual([null]));
+    } finally {
+      Frames.state.isCheckingArg = false;
+    }
+  });
+
   test('has that of a method which gets the caller of an argument', () => {
     const func = new FabricFunction(
       new IotaFactory().makeIota('f'), 0, () => null);

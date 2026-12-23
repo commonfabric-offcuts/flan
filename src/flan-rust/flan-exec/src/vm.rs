@@ -167,6 +167,10 @@ struct CallBuiltIns {
     /// desugaring (`CallSite.isOutermost` in JS): what makes it is none of the
     /// program's text and ends stack traces.
     is_outermost: bool,
+    /// Whether this call is an implicit argument-guard check on a `Forwarder`
+    /// (`(fn (x :: g) => x)(1)`): errors raised by the guard itself carry no
+    /// guard/method built-in frame.
+    is_checking_arg: bool,
     /// Built-in frames to attach to errors about making this call (arity,
     /// keywords, missing method, or a called `BuiltinFn`'s own error).
     for_call: Vec<RawStackFrame>,
@@ -191,6 +195,7 @@ impl CallBuiltIns {
         Self {
             is_callback: true,
             is_outermost: false,
+            is_checking_arg: false,
             for_call: frames.clone(),
             for_callee: frames,
         }
@@ -207,6 +212,7 @@ impl CallBuiltIns {
         Self {
             is_callback: true,
             is_outermost,
+            is_checking_arg: false,
             for_call: outer.to_vec(),
             for_callee,
         }
@@ -829,6 +835,12 @@ enum Cont {
         /// (`CallBuiltIns::for_call`), used when a forwarder call fails before
         /// any Flan code of `callee_vat` runs.
         caller_for_call_built_ins: Vec<RawStackFrame>,
+        /// Whether the caller invoked this forwarder from a built-in callback
+        /// (such as `[1].map(f)` or `fval1.readToEnd(s)`).
+        caller_is_callback: bool,
+        /// Whether the caller invoked this forwarder as an implicit argument
+        /// guard check (`(fn (x :: g) => x)(1)`).
+        caller_is_checking_arg: bool,
     },
     /// Continuation after evaluating an uncached system Flan module during
     /// `vats.make()` on the active VM.
@@ -1499,8 +1511,9 @@ impl<'a> Vm<'a> {
             cur = next;
         }
         let mut rebuilt = cur;
+        let current_vat = self.current_vat;
         for (new_iota, orig) in chain.into_iter().rev() {
-            rebuilt = Some(orig.with_iota(new_iota, rebuilt));
+            rebuilt = Some(orig.with_iota_in_vat(new_iota, current_vat, rebuilt));
         }
         rebuilt.expect("chain had at least one error")
     }
@@ -1852,6 +1865,11 @@ impl<'a> Vm<'a> {
             CallBuiltIns::same(outer_built_ins)
         };
         call_built_ins.is_outermost = is_outermost;
+        if matches!(guard, RuntimeValue::Forwarder(_))
+            && matches!(after, GuardAfter::ArgGuardContinue(_))
+        {
+            call_built_ins.is_checking_arg = true;
+        }
         self.cont_stack.push(Cont::GuardCheckAfter { after });
         self.dispatch_call_with_built_ins(
             guard,
@@ -2550,13 +2568,19 @@ impl<'a> Vm<'a> {
                 caller_vat,
                 call_span,
                 caller_for_call_built_ins,
+                caller_is_callback,
+                caller_is_checking_arg,
                 ..
             }) = self.cont_stack.pop()
             else {
                 unreachable!();
             };
             self.current_vat = caller_vat;
-            built_ins.extend(caller_for_call_built_ins);
+            if caller_is_callback || caller_is_checking_arg {
+                *built_ins = caller_for_call_built_ins;
+            } else {
+                built_ins.extend(caller_for_call_built_ins);
+            }
             if span_non_empty(&call_span) {
                 *re = re.clone().with_span(call_span);
                 return;
@@ -3496,6 +3520,7 @@ impl<'a> Vm<'a> {
                     callee_call_base,
                     call_span,
                     call_built_ins,
+                    caller_for_call_built_ins,
                     ..
                 } => {
                     self.call_stack.truncate(callee_call_base);
@@ -3535,6 +3560,65 @@ impl<'a> Vm<'a> {
                                     );
                                 }
                                 reason = UnwindReason::EndedVat(None);
+                                continue;
+                            }
+                            if !is_init && err_obj.iota == system_iotas::INTERNAL_ID {
+                                // An error with an internal `iota` has left none
+                                // of `callee_vat`'s own program code (a dead
+                                // forwarder, a passed-on `Vat`, or a `core:`
+                                // function written in Flan). Rebuild it with the
+                                // calling vat's stack at this call, matching JS
+                                // `VatSides.#builtInErrorOfCall`.
+                                let inner = err_obj.built_in_frames();
+                                let at_vat_boundary = !span_non_empty(&call_span)
+                                    && self.call_stack.len() == self.active_vat_call_base();
+                                let stack =
+                                    if at_vat_boundary {
+                                        ErrorStack::Raw(inner.to_vec())
+                                    } else if inner.is_empty() {
+                                        ErrorStack::Raw(
+                                            self.capture_stack(Some(call_span), call_built_ins),
+                                        )
+                                    } else {
+                                        let mut frames = inner.to_vec();
+                                        frames.extend(self.capture_stack(
+                                            Some(call_span),
+                                            caller_for_call_built_ins,
+                                        ));
+                                        ErrorStack::Raw(frames)
+                                    };
+                                let crossed_problem = cross_value(
+                                    &err_obj.problem,
+                                    callee_vat,
+                                    caller_vat,
+                                    self.vats,
+                                    None,
+                                );
+                                let crossed_cause = err_obj.cause.as_ref().map(|c| {
+                                    if c.iota == system_iotas::INTERNAL_ID {
+                                        Arc::clone(c)
+                                    } else {
+                                        let crossed = cross_value(
+                                            &RuntimeValue::Error(Arc::clone(c)),
+                                            callee_vat,
+                                            caller_vat,
+                                            self.vats,
+                                            None,
+                                        );
+                                        let RuntimeValue::Error(ref arc) = crossed else {
+                                            unreachable!("crossing Error always returns Error");
+                                        };
+                                        Arc::clone(arc)
+                                    }
+                                });
+                                let rebuilt = Arc::new(ErrorObject::in_vat(
+                                    system_iotas::INTERNAL_ID,
+                                    caller_vat,
+                                    crossed_problem,
+                                    crossed_cause,
+                                    stack,
+                                ));
+                                reason = UnwindReason::Error(rebuilt);
                                 continue;
                             }
                             let crossed = cross_value(
@@ -7063,8 +7147,10 @@ impl<'a> Vm<'a> {
     ) -> Result<VmAction, EvalError> {
         let caller_vat = self.current_vat;
         let callee_vat = vh.target_vat();
+        let at_vat_boundary =
+            !span_non_empty(&call_span) && self.call_stack.len() == self.active_vat_call_base();
         let mut call_built_ins = built_ins.for_call.clone();
-        if !built_ins.is_callback {
+        if !at_vat_boundary && !built_ins.is_callback && !built_ins.is_checking_arg {
             call_built_ins.insert(0, RawStackFrame::built_in("init", "core:base"));
         }
 
@@ -7153,6 +7239,8 @@ impl<'a> Vm<'a> {
             call_span,
             call_built_ins,
             caller_for_call_built_ins: Vec::new(),
+            caller_is_callback: false,
+            caller_is_checking_arg: false,
         });
         self.current_vat = callee_vat;
 
@@ -7177,9 +7265,11 @@ impl<'a> Vm<'a> {
     ) -> Result<VmAction, EvalError> {
         let caller_vat = self.current_vat;
         let callee_vat = fwd.origin_vat();
+        let at_vat_boundary =
+            !span_non_empty(&call_span) && self.call_stack.len() == self.active_vat_call_base();
         let caller_for_call_built_ins = built_ins.for_call.clone();
         let mut call_built_ins = built_ins.for_call.clone();
-        if !built_ins.is_callback {
+        if !at_vat_boundary && !built_ins.is_callback && !built_ins.is_checking_arg {
             call_built_ins.insert(0, RawStackFrame::built_in(method_name.clone(), "core:base"));
         }
 
@@ -7224,6 +7314,8 @@ impl<'a> Vm<'a> {
             call_span,
             call_built_ins,
             caller_for_call_built_ins,
+            caller_is_callback: built_ins.is_callback,
+            caller_is_checking_arg: built_ins.is_checking_arg,
         });
         self.current_vat = callee_vat;
 
