@@ -84,6 +84,9 @@ flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval '[...xs, ...[1]
 flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval '{ ...r }' [7a899186] flan: `--debug-ast` is not supported yet
 flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval 'f(...xs)' [405eb34e] flan: `--debug-ast` is not supported yet
 flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval 'f(...: r)' [c9f014f5] flan: `--debug-ast` is not supported yet
+flan/computedValues/computedValues-pieces/main.case.txt: flan --debug-ast --eval '[10, hole, 30?]' [1f7fc0cb] flan: `--debug-ast` is not supported yet
+flan/computedValues/computedValues-pieces/main.case.txt: flan --debug-ast --eval '{ a: delete, b: 1 + 2 /* c */ , c:... [75790c3d] flan: `--debug-ast` is not supported yet
+flan/computedValues/computedValues-pieces/main.case.txt: flan --debug-ast --eval '[hole, (x), 1, (y + 1), hole]' [5df2bcd8] flan: `--debug-ast` is not supported yet
 flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [e1906a8f] Method `readToEnd` on `FlanCodeFormat` is not supported yet
 flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [525e4ecd] Method `readToEnd` on `FlanCodeFormat` is not supported yet
 flan/dataFormats/dataFormats-flanCode/main.case.txt: printf '' | flan --eval 'import { flanCode } from core:dataF... [345ef8cd] Method `readToEnd` on `FlanCodeFormat` is not supported yet
@@ -198,6 +201,8 @@ flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'f(1, k: x, :y)
 flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'f(1, k: ?x)' [fa02f99a] flan: `--debug-ast` is not supported yet
 flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'unused fn f(a, unused k: b, unused... [d060722b] flan: `--debug-ast` is not supported yet
 flan/namedBreak/namedBreak-results/main.case.txt: flan named.fval1 [a3f68113] Serialized `fval1:` AST programs are not supported yet
+flan/parenthesized/parenthesized-spans.case.txt: flan --debug-ast --eval '[#(@T@1)( /* c */ 1 ), #(@T@1)( [x]... [6e0492dc] flan: `--debug-ast` is not supported yet
+flan/parenthesized/parenthesized-spans.case.txt: flan --debug-ast --eval 'f(( 1 ), ( x ))' [f6d62d34] flan: `--debug-ast` is not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan method-args.fval1 [33fe5d3f] Serialized `fval1:` AST programs are not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan call-args.fval1 [c830c200] Serialized `fval1:` AST programs are not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan bracket-keywords.fval1 [9ec17209] Serialized `fval1:` AST programs are not supported yet

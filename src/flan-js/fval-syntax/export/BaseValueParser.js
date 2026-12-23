@@ -344,12 +344,15 @@ export class BaseValueParser extends BaseParser {
    * leaves this unimplemented: this default returns `null`, and the
    * parentheses then hold a value, as in FVAL1.
    *
+   * @param {boolean} isComputed_unused Whether the pickle is a computed value
+   *   whatever its payload is, its tag being a part.
    * @returns {?BaseFabricValue|object} The payload: a value, if what was
-   *   read denotes one as it stands; else a part (see
-   *   {@link #_impl_parsePart}), which makes the pickle a computed value. Or
-   *   `null` if the grammar admits nothing more, with nothing more consumed.
+   *   read denotes one as it stands, and the pickle may be a value; else a
+   *   part (see {@link #_impl_parsePart}), which makes the pickle a computed
+   *   value. Or `null` if the grammar admits nothing more, with nothing more
+   *   consumed.
    */
-  _impl_parseParenthesizedPayload() {
+  _impl_parseParenthesizedPayload(isComputed_unused) {
     return null;
   }
 
@@ -876,9 +879,10 @@ export class BaseValueParser extends BaseParser {
    * @param {ValueFrame} frame The array, a `PositionedFrame`.
    * @param {*} item The item.
    * @param {number} start The position of its first token.
+   * @param {number} end The position just past its last token.
    */
-  #noteItem(frame, item, start) {
-    this.#notePosition(frame, start);
+  #noteItem(frame, item, start, end) {
+    this.#notePosition(frame, start, end);
 
     if (typeof item === 'number') {
       /** @type {PositionedFrame} */ (frame).counts.push(
@@ -888,15 +892,17 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Notes the position of an item of an open container, when the grammar
-   * asks for item positions: from its first token through the stream's
-   * current position, just past its last.
+   * asks for item positions: from its first token through its last. An item
+   * may go on past the value it begins with (see {@link #continueOr}), which
+   * only the token after that value tells, so its end is given.
    *
    * @param {ValueFrame} frame The container, a `PositionedFrame`.
    * @param {number} start The position of the item's first token.
+   * @param {number} [end] The position just past its last token; the stream's
+   *   current position by default.
    */
-  #notePosition(frame, start) {
-    /** @type {PositionedFrame} */ (frame).spans.push(
-      start, this._prot_stream.position);
+  #notePosition(frame, start, end = this._prot_stream.position) {
+    /** @type {PositionedFrame} */ (frame).spans.push(start, end);
   }
 
   /**
@@ -1070,22 +1076,23 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The array, finished, or {@link #PARSE_VALUE}.
    */
   #arrayFeed(frame, item, stack) {
-    if (this.#itemPositions) {
-      this.#noteItem(frame, item, /** @type {Token} */ (frame.token).position);
-    }
-
     if (frame.items !== null) {
       this._impl_checkItemEnd(frame.items, /** @type {Token} */ (frame.token));
     }
 
-    const end       = this._prot_stream.position;
+    const start     = /** @type {Token} */ (frame.token).position;
+    let   end       = this._prot_stream.position;
     let   separator = this._prot_next();
 
     if (!separator.isPunctuation(',') && !separator.isPunctuation(']')) {
-      item = this.#continueOr(item,
-        /** @type {Token} */ (frame.token).position, end, 'element',
-        separator, '`,` or `]`');
+      item = this.#continueOr(
+        item, start, end, 'element', separator, '`,` or `]`');
+      end       = this._prot_stream.position;
       separator = this._prot_next();
+    }
+
+    if (this.#itemPositions) {
+      this.#noteItem(frame, item, start, end);
     }
 
     this.#arrayAdd(frame, item);
@@ -1123,15 +1130,12 @@ export class BaseValueParser extends BaseParser {
       }
 
       let item;
+      let end;
       let separator;
 
       if ((token.kind === 'word') && (token.text === 'hole')) {
-        item = this.#parseHoleRunRest(frame.length);
-
-        if (this.#itemPositions) {
-          this.#noteItem(frame, item, token.position);
-        }
-
+        item      = this.#parseHoleRunRest(frame.length);
+        end       = this._prot_stream.position;
         separator = this._prot_next();
       } else {
         item = BaseValueParser.#leafFrom(token);
@@ -1142,19 +1146,19 @@ export class BaseValueParser extends BaseParser {
           return BaseValueParser.#PARSE_VALUE;
         }
 
-        if (this.#itemPositions) {
-          this.#noteItem(frame, item, token.position);
-        }
-
-        const end = this._prot_stream.position;
-
+        end       = this._prot_stream.position;
         separator = this._prot_next();
 
         if (!separator.isPunctuation(',') && !separator.isPunctuation(']')) {
           item = this.#continueOr(
             item, token.position, end, 'element', separator, '`,` or `]`');
+          end       = this._prot_stream.position;
           separator = this._prot_next();
         }
+      }
+
+      if (this.#itemPositions) {
+        this.#noteItem(frame, item, token.position, end);
       }
 
       this.#arrayAdd(frame, item);
@@ -1867,7 +1871,8 @@ export class BaseValueParser extends BaseParser {
       throw this._prot_mismatch(open, '`(`, `[`, or `{`');
     }
 
-    const admitted = this._impl_parseParenthesizedPayload();
+    const admitted = this._impl_parseParenthesizedPayload(
+      this.#nonValueCount !== frame.nonValues);
 
     if (admitted !== null) {
       if (!(admitted instanceof BaseFabricValue)) {
@@ -2050,11 +2055,7 @@ export class BaseValueParser extends BaseParser {
           return BaseValueParser.#PARSE_VALUE;
         }
 
-        if (this.#itemPositions) {
-          this.#notePosition(frame, first.position);
-        }
-
-        const end = this._prot_stream.position;
+        let end = this._prot_stream.position;
 
         separator = this._prot_next();
 
@@ -2062,7 +2063,12 @@ export class BaseValueParser extends BaseParser {
             && !separator.isPunctuation('}')) {
           leaf = this.#continueOr(leaf, first.position, end, 'recordValue',
             separator, '`,` or `}`');
+          end       = this._prot_stream.position;
           separator = this._prot_next();
+        }
+
+        if (this.#itemPositions) {
+          this.#notePosition(frame, first.position, end);
         }
 
         entries.push([key, leaf]);
@@ -2090,18 +2096,19 @@ export class BaseValueParser extends BaseParser {
    *   {@link #PARSE_VALUE}.
    */
   #recordFeed(frame, value, stack) {
-    if (this.#itemPositions) {
-      this.#notePosition(frame, /** @type {Token} */ (frame.token).position);
-    }
-
-    const end       = this._prot_stream.position;
+    const start     = /** @type {Token} */ (frame.token).position;
+    let   end       = this._prot_stream.position;
     let   separator = this._prot_next();
 
     if (!separator.isPunctuation(',') && !separator.isPunctuation('}')) {
-      value = this.#continueOr(value,
-        /** @type {Token} */ (frame.token).position, end, 'recordValue',
-        separator, '`,` or `}`');
+      value = this.#continueOr(
+        value, start, end, 'recordValue', separator, '`,` or `}`');
+      end       = this._prot_stream.position;
       separator = this._prot_next();
+    }
+
+    if (this.#itemPositions) {
+      this.#notePosition(frame, start, end);
     }
 
     /** @type {Array<*>} */ (frame.entries).push([frame.key, value]);
