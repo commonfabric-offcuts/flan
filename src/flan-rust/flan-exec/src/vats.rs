@@ -3385,4 +3385,133 @@ while (i < 10000) {
             "expected O(log N) collections for 10,000 unreaped ended vats, got {gc_count}"
         );
     }
+
+    #[test]
+    fn vats_make_grant_marked_while_loading_system_module() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+const p = flanCode.parse("import { parse } from core:options\nfn main() => [f(), o.x(), parse.class.name]")
+class C { const a; constructor(b) { a = b }; public x() => a }
+let i = 0
+let bad = 0
+while (i < 20) {
+  const n = i
+  const r = vats.make(p, grant: { f: fn () => n, o: new C([n]) }).init()
+  if (r[0] != n || r[1][0] != n || r[2] != @Function) { bad += 1 }
+  i += 1
+}
+=> bad
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(rendered, "0", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn ended_vat_kept_in_table_while_call_into_it_is_in_progress() {
+        // Both a Flan-function call into `c` and a built-in `Guard.accepts`
+        // call on a forwarder to `c` (which has `Cont::VatCall` frames for `c`
+        // without any `CallFrame` of `c`) must keep `c` in `VatTable` across
+        // GC after `c` exits, is reaped by its controller, and every `Vat` and
+        // `Forwarder` reference to `c` is cleared while the call is still
+        // active. Unwinding must then report `c`'s real `Exited { status }`
+        // rather than a missing-vat `EndedByController` fallback.
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let exSlot = 0
+fn setEx(f) { exSlot = f }
+fn triggerExit(f, code) {
+  try { f(code) } catch (unused e) {}
+}
+fn pad(n) {
+  let k = 0
+  while (k < n) { k = (fn (x) => x + 1)(k) }
+}
+
+const m = vats.make(flanCode.parse("""
+  fn main() => {
+    runFn: fn (p, cb) => try {
+      vats.make(p, grant: { :setEx }).init()[@outer](cb)
+      => @unexpected
+    } catch (e) {
+      => [e.problem.tag, e.cause.problem.tag, e.cause.problem.payload[@status]]
+    },
+    runGuard: fn (p, cb) => try {
+      vats.make(p, grant: { :setEx, :cb }).init()[@guard].accepts(1)
+      => @unexpected
+    } catch (e) {
+      => [e.problem.tag, e.cause.problem.tag, e.cause.problem.payload[@status]]
+    }
+  }
+"""), grant: { :vats, :setEx })
+const mFace = m.init()
+
+const cFnProg = flanCode.parse("""
+  fn main() {
+    setEx(fn (code) { intrinsics.exit.break(code) })
+    return { outer: fn (cb) => cb(0) }
+  }
+""")
+
+const cGuardProg = flanCode.parse("""
+  import guards from core:guards
+  fn main() {
+    setEx(fn (code) { intrinsics.exit.break(code) })
+    return { guard: guards.from(cb) }
+  }
+""")
+
+fn makeCb(code) => fn (unused x) {
+  triggerExit(exSlot, code)
+  exSlot = 0
+  m.reap(m.children[0])
+  pad(30)
+  return true
+}
+
+const rFn = mFace[@runFn](cFnProg, makeCb(42))
+const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
+=> [rFn, rGuard]
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered,
+                "[[@core.problem.VatEnded@1,@core.problem.Exited@1,42],[@core.problem.VatEnded@1,@core.problem.Exited@1,77]]",
+                "failed under {mode:?}"
+            );
+        }
+    }
 }
