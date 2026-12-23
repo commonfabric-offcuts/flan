@@ -1317,9 +1317,17 @@ no walk, and costs nothing more to write.
   is in it comes up more than once. (With no limit on depth, that is twice in
   all.) The writer writes one out at every place it is in, so the text of a
   small value whose parts are shared many times over can be longer than any
-  string. The writer stops there, at the limit on a text's length. The walk
-  writes nothing, so it has no such limit to stop it, and takes time in
-  proportion to the size of the value instead.
+  string. The writer is stopped, at the limit on the text. The walk writes
+  nothing, so it has no such limit to stop it, and takes time in proportion to
+  the size of the value instead.
+
+The limit on the whole text (`maxText`) is not the writer's. The writer is given
+a `LimitSink` around the sink it would have had, which counts what it passes on,
+and at the limit calls a breaker: a function which throws a signal of that
+write's own, which `DebugStringifier` catches around the whole write. So the
+writer has no check for it, FVAL1 pays nothing, and no more of a long text is
+made than is written. The sink is before any renderer, so what is cut does not
+depend on the style or the width, and a style is never left open.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 

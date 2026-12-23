@@ -4,7 +4,8 @@
 #
 
 #
-# The defaults are 50 levels, 100 items, and a length of 1000.
+# The defaults are 50 levels, 100 items, and a length of 1000. (That of the
+# whole text is in `cutting-text.case.txt`.)
 #
 
 $ fvi --no-read 'fn nest(n) { let x = 0; let i = 0; while (i < n) { x = [x]; i += 1 }; return x }; `$debug{nest(50)}`; `$debug{nest(51)}`; `$debug{nest(5000)}` == `$debug{nest(51)}`'
@@ -41,7 +42,7 @@ $ fvi --no-read 'import { debug } from core:dataFormats; const v = [1, 2, 3]; de
 --
 
 #
-# `fvi`'s variant `full` sets all three to `@none`.
+# `fvi`'s variant `full` sets each limit to `@none`.
 #
 
 $ fvi --no-read --write-format=debug:compact 'let x = []; while (x.length < 101) { x = [...x, 1] }; x'
@@ -50,6 +51,10 @@ $ fvi --no-read --write-format=debug:compact 'let x = []; while (x.length < 101)
 
 $ fvi --no-read --write-format=debug:compact,full 'let x = []; while (x.length < 101) { x = [...x, 1] }; x'
 [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+--
+
+$ fvi --no-read --write-format=debug:compact,full 'let r = []; while (r.length < 400) { r = [...r, 1234567890] }; let v = []; while (v.length < 30) { v = [...v, r] }; v' | wc -c | tr -d ' '
+132062
 --
 
 $ fvi --no-read --write-format=debug:full,indent=1 '[1]'
@@ -104,6 +109,13 @@ $ fvi --no-read 'debugger.inspect(1, maxLength: @all)'
 --
 stderr:
 program:1:1-36: Keyword argument `maxLength` must be a positive integer or `@none`; got `@all`.
+--
+exit 1
+
+$ fvi --no-read 'debugger.inspect(1, maxText: 0)'
+--
+stderr:
+program:1:1-31: Keyword argument `maxText` must be a positive integer or `@none`; got 0.
 --
 exit 1
 

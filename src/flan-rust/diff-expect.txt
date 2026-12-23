@@ -51,8 +51,14 @@ expect labels-where-rust-fails
 # which it is to do too. So it writes in full what the JS cuts.
 expect cuts-in-output
   status: any
-  baseline stdout: /\.\.\. ?size \d+|\(\.\.\.\)/
+  baseline stdout: /\.\.\. ?(size|cut at) \d+|\(\.\.\.\)/
 
 expect cuts-options
   status: any
-  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length)`/
+  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length|Text)`/
+
+# Without the limit on the whole text, the Rust runs out of the time which the
+# comparison gives it.
+expect cuts-where-rust-is-slow
+  source: /debug\/cutting\/cutting-text/
+  status: success to failure
