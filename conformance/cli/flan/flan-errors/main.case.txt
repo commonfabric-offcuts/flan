@@ -172,6 +172,14 @@ Try `flan --help`.
 --
 exit 2
 
+$ flan --tty=@ --eval 1
+--
+stderr:
+flan: `--tty` needs a path after `@`.
+Try `flan --help`.
+--
+exit 2
+
 $ flan --tty=none --tty=none --eval 1
 --
 stderr:
