@@ -82,6 +82,7 @@ pub(crate) enum TopLevelSlot {
 #[derive(Clone, Debug)]
 pub(crate) struct TopLevelEntry {
     pub(crate) slot: TopLevelSlot,
+    pub(crate) is_opt: bool,
 }
 
 /// Top-level declaration produced by compiling a REPL entry, committed from
@@ -130,6 +131,8 @@ pub(crate) enum AssignTarget {
     CaptureCell(u32),
     ClassCaptureCell(u32),
     LevelCell(u32),
+    /// Resolved to an immutable binding (`const`, arg, catch, import, grant, etc.).
+    NotAVariable,
     Unbound,
 }
 
@@ -455,6 +458,9 @@ pub(crate) enum CompiledStmt {
         target: AssignTarget,
         name: Wtf8String,
         optional: bool,
+        /// Whether the target variable was declared with `?` (`true` for
+        /// non-variable targets so `NotAVariable` / `Unbound` reports cleanly).
+        target_opt: bool,
         value: ExprId,
         value_span: Span,
         span: Span,
@@ -511,6 +517,7 @@ pub(crate) enum CompiledExpr {
         left_span: Span,
         right: ExprId,
         right_span: Span,
+        span: Span,
     },
     VoidWrangler {
         operands: Vec<ExprId>,
@@ -544,6 +551,7 @@ pub(crate) enum CompiledExpr {
     },
     Loop {
         body: ExprId,
+        span: Span,
     },
     Try {
         body: ExprId,
@@ -935,6 +943,7 @@ enum PromotableSite {
 struct LocalBinding {
     slot: u32,
     is_mutable: bool,
+    is_opt: bool,
     is_cell: bool,
     promotables: Vec<PromotableSite>,
 }
@@ -1833,17 +1842,76 @@ impl<'a> Compiler<'a> {
         StaticRefContext::Nested
     }
 
-    fn resolve_assign(&mut self, name: &Wtf8String, stmt_id: StmtId) -> AssignTarget {
-        let top = self.boundaries.len() - 1;
-        match self.resolve_in_boundary(top, name, Some(PromotableSite::AssignStmt(stmt_id))) {
-            VarLoc::TopLevelCell(cid) => AssignTarget::TopLevelCell(cid),
-            VarLoc::LocalVal(slot) => AssignTarget::LocalVal(slot),
-            VarLoc::LocalCell(slot) => AssignTarget::LocalCell(slot),
-            VarLoc::CaptureCell(idx) => AssignTarget::CaptureCell(idx),
-            VarLoc::ClassCaptureCell(idx) => AssignTarget::ClassCaptureCell(idx),
-            VarLoc::LevelCell(slot) => AssignTarget::LevelCell(slot),
-            _ => AssignTarget::Unbound,
+    fn resolve_assign(&mut self, name: &Wtf8String, stmt_id: StmtId) -> (AssignTarget, bool) {
+        enum AssignMeta {
+            Mutable { is_opt: bool },
+            NotAVariable,
+            Unbound,
         }
+
+        let meta = 'find: {
+            for b in self.boundaries.iter().rev() {
+                for scope in b.block_stack.iter().rev() {
+                    if let Some(binding) = scope.bindings.get(name) {
+                        break 'find if binding.is_mutable {
+                            AssignMeta::Mutable {
+                                is_opt: binding.is_opt,
+                            }
+                        } else {
+                            AssignMeta::NotAVariable
+                        };
+                    }
+                    if scope.breaker.as_ref().is_some_and(|brk| &brk.name == name) {
+                        break 'find AssignMeta::NotAVariable;
+                    }
+                }
+                if b.self_name.as_ref().is_some_and(|sn| sn == name) {
+                    break 'find AssignMeta::NotAVariable;
+                }
+                if name.as_str() == Some("break return") && b.has_return_breaker {
+                    break 'find AssignMeta::NotAVariable;
+                }
+            }
+            if self.env.imports.contains_key(name) {
+                break 'find AssignMeta::NotAVariable;
+            }
+            if self.env.is_repl
+                && let Some(entry) = self.env.top_level.get(name)
+            {
+                break 'find match entry.slot {
+                    TopLevelSlot::Cell(_) => AssignMeta::Mutable {
+                        is_opt: entry.is_opt,
+                    },
+                    TopLevelSlot::Val(_) => AssignMeta::NotAVariable,
+                };
+            }
+            if self.env.prelude.contains_key(name)
+                || self.env.grants.contains_key(name)
+                || (self.env.is_repl && self.env.auto_last_value && name.as_str() == Some("_"))
+            {
+                break 'find AssignMeta::NotAVariable;
+            }
+            AssignMeta::Unbound
+        };
+
+        let is_opt = match meta {
+            AssignMeta::Mutable { is_opt } => is_opt,
+            AssignMeta::NotAVariable => return (AssignTarget::NotAVariable, true),
+            AssignMeta::Unbound => return (AssignTarget::Unbound, true),
+        };
+
+        let top = self.boundaries.len() - 1;
+        let target =
+            match self.resolve_in_boundary(top, name, Some(PromotableSite::AssignStmt(stmt_id))) {
+                VarLoc::TopLevelCell(cid) => AssignTarget::TopLevelCell(cid),
+                VarLoc::LocalVal(slot) => AssignTarget::LocalVal(slot),
+                VarLoc::LocalCell(slot) => AssignTarget::LocalCell(slot),
+                VarLoc::CaptureCell(idx) => AssignTarget::CaptureCell(idx),
+                VarLoc::ClassCaptureCell(idx) => AssignTarget::ClassCaptureCell(idx),
+                VarLoc::LevelCell(slot) => AssignTarget::LevelCell(slot),
+                _ => AssignTarget::Unbound,
+            };
+        (target, is_opt)
     }
 
     fn compile_static_message_args(
@@ -1903,6 +1971,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot,
                             is_mutable: false,
+                            is_opt: true,
                             is_cell: false,
                             promotables: Vec::new(),
                         },
@@ -1926,6 +1995,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot,
                             is_mutable: false,
+                            is_opt: true,
                             is_cell: false,
                             promotables: Vec::new(),
                         },
@@ -1957,6 +2027,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot,
                             is_mutable: true,
+                            is_opt: optional,
                             is_cell,
                             promotables,
                         },
@@ -2065,6 +2136,7 @@ impl<'a> Compiler<'a> {
                                     LocalBinding {
                                         slot,
                                         is_mutable: false,
+                                        is_opt: true,
                                         is_cell: false,
                                         promotables: Vec::new(),
                                     },
@@ -2123,6 +2195,7 @@ impl<'a> Compiler<'a> {
                                             LocalBinding {
                                                 slot,
                                                 is_mutable: false,
+                                                is_opt: true,
                                                 is_cell: true,
                                                 promotables: Vec::new(),
                                             },
@@ -2161,6 +2234,7 @@ impl<'a> Compiler<'a> {
                                             LocalBinding {
                                                 slot,
                                                 is_mutable: false,
+                                                is_opt: true,
                                                 is_cell: true,
                                                 promotables: Vec::new(),
                                             },
@@ -2291,6 +2365,7 @@ impl<'a> Compiler<'a> {
                                 LocalBinding {
                                     slot: s,
                                     is_mutable: false,
+                                    is_opt: true,
                                     is_cell: false,
                                     promotables: Vec::new(),
                                 },
@@ -2382,7 +2457,11 @@ impl<'a> Compiler<'a> {
                         arg_guards,
                         arg_guard_checks,
                         result_guard,
-                        result_opt: fn_def.result_opt,
+                        result_opt: fn_def.result_opt
+                            || matches!(
+                                kind,
+                                CompileFnKind::ClassCtor { .. } | CompileFnKind::StaticCtor { .. }
+                            ),
                         body: body_id,
                         body_span,
                         iota_override: None,
@@ -2523,6 +2602,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot: this_slot,
                             is_mutable: false,
+                            is_opt: true,
                             is_cell: false,
                             promotables: Vec::new(),
                         },
@@ -2537,6 +2617,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot: class_slot,
                             is_mutable: false,
+                            is_opt: true,
                             is_cell: false,
                             promotables: Vec::new(),
                         },
@@ -2554,6 +2635,7 @@ impl<'a> Compiler<'a> {
                             LocalBinding {
                                 slot,
                                 is_mutable: true,
+                                is_opt: v.opt,
                                 is_cell: true,
                                 promotables: Vec::new(),
                             },
@@ -2581,6 +2663,7 @@ impl<'a> Compiler<'a> {
                             LocalBinding {
                                 slot,
                                 is_mutable: false,
+                                is_opt: false,
                                 is_cell: false,
                                 promotables: Vec::new(),
                             },
@@ -2692,6 +2775,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot: static_this_slot,
                             is_mutable: false,
+                            is_opt: true,
                             is_cell: false,
                             promotables: Vec::new(),
                         },
@@ -2706,6 +2790,7 @@ impl<'a> Compiler<'a> {
                         LocalBinding {
                             slot: static_class_slot,
                             is_mutable: false,
+                            is_opt: true,
                             is_cell: false,
                             promotables: Vec::new(),
                         },
@@ -2725,6 +2810,7 @@ impl<'a> Compiler<'a> {
                             LocalBinding {
                                 slot,
                                 is_mutable: true,
+                                is_opt: v.opt,
                                 is_cell: true,
                                 promotables: Vec::new(),
                             },
@@ -2753,6 +2839,7 @@ impl<'a> Compiler<'a> {
                             LocalBinding {
                                 slot,
                                 is_mutable: false,
+                                is_opt: false,
                                 is_cell: false,
                                 promotables: Vec::new(),
                             },
@@ -2929,7 +3016,7 @@ impl<'a> Compiler<'a> {
                 }
                 CompileWork::BlockStmt { ast, target_id } => match ast {
                     CoreBlockStmt::VarSet(a) => {
-                        let target = self.resolve_assign(&a.name, target_id);
+                        let (target, target_opt) = self.resolve_assign(&a.name, target_id);
                         let (member_kind, guard_mode) =
                             if matches!(target, AssignTarget::LevelCell(_)) {
                                 let b = self.boundaries.last().expect("active boundary");
@@ -2967,6 +3054,7 @@ impl<'a> Compiler<'a> {
                             target,
                             name: a.name.clone(),
                             optional: a.opt,
+                            target_opt,
                             value: val_id,
                             value_span: exec_span(&a.expr),
                             span: span_or_default(a.span.as_ref()),
@@ -3064,6 +3152,7 @@ impl<'a> Compiler<'a> {
                         left_span: span_or_default(left.span()),
                         right: rid,
                         right_span: span_or_default(right.span()),
+                        span: span_or_default(if_node.span.as_ref()),
                     };
                     stack.push(CompileWork::Expr {
                         ast: right,
@@ -3196,7 +3285,10 @@ impl<'a> Compiler<'a> {
             }
             CoreExpr::Loop(l) => {
                 let bid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::Loop { body: bid };
+                self.exprs[target_id.0 as usize] = CompiledExpr::Loop {
+                    body: bid,
+                    span: span_or_default(l.span.as_ref()),
+                };
                 stack.push(CompileWork::Expr {
                     ast: &l.expr,
                     target_id: bid,
@@ -4071,12 +4163,13 @@ impl<'a> Compiler<'a> {
                 };
                 ctor_arg_bound.insert(&a.name, arg_span.clone());
                 let sid = self.reserve_stmt();
-                let target = self.resolve_assign(&a.name, sid);
+                let (target, target_opt) = self.resolve_assign(&a.name, sid);
                 let val_id = self.reserve_expr();
                 self.stmts[sid.0 as usize] = CompiledStmt::Assign {
                     target,
                     name: a.name.clone(),
                     optional: a.opt,
+                    target_opt,
                     value: val_id,
                     value_span: exec_span(&a.expr),
                     span: span_or_default(a.span.as_ref()),
@@ -4119,12 +4212,13 @@ impl<'a> Compiler<'a> {
                         compiled_stmts.push(msid);
 
                         let asid = self.reserve_stmt();
-                        let target = self.resolve_assign(&a.name, asid);
+                        let (target, target_opt) = self.resolve_assign(&a.name, asid);
                         let val_id = self.reserve_expr();
                         self.stmts[asid.0 as usize] = CompiledStmt::Assign {
                             target,
                             name: a.name.clone(),
                             optional: a.opt,
+                            target_opt,
                             value: val_id,
                             value_span: exec_span(&a.expr),
                             span: if a_span.start.is_some() {
@@ -4150,12 +4244,13 @@ impl<'a> Compiler<'a> {
                             }
                         };
                         let asid = self.reserve_stmt();
-                        let target = self.resolve_assign(&a.name, asid);
+                        let (target, target_opt) = self.resolve_assign(&a.name, asid);
                         let val_id = self.reserve_expr();
                         self.stmts[asid.0 as usize] = CompiledStmt::Assign {
                             target,
                             name: a.name.clone(),
                             optional: a.opt,
+                            target_opt,
                             value: val_id,
                             value_span: exec_span(&a.expr),
                             span: a_span,
@@ -4167,12 +4262,13 @@ impl<'a> Compiler<'a> {
                     }
                 } else {
                     let asid = self.reserve_stmt();
-                    let target = self.resolve_assign(&a.name, asid);
+                    let (target, target_opt) = self.resolve_assign(&a.name, asid);
                     let val_id = self.reserve_expr();
                     self.stmts[asid.0 as usize] = CompiledStmt::Assign {
                         target,
                         name: a.name.clone(),
                         optional: a.opt,
+                        target_opt,
                         value: val_id,
                         value_span: exec_span(&a.expr),
                         span: a_span,

@@ -6,8 +6,8 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
-    CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram,
-    CoreVarDef, CoreVarRef,
+    CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
+    CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef, CoreVarRef, CoreVarSet,
 };
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
@@ -74,7 +74,23 @@ pub struct CoreCheckOptions {
     pub allow_unused_imports: bool,
 }
 
-/// A single static syntax problem found while checking a [`CoreProgram`].
+/// Opaque pointer identity of an AST node within a checked tree, used only
+/// for equality comparison during AST-path lookup on error (never dereferenced).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub(crate) enum NodePtr {
+    Import(*const CoreImport),
+    Expr(*const CoreExpr),
+    VarRef(*const CoreVarRef),
+    VarDef(*const CoreVarDef),
+    VarSet(*const CoreVarSet),
+    BlockDef(*const CoreBlockDef),
+    Function(*const CoreFunction),
+    ClassVar(*const CoreClassVar),
+    Arg(*const CoreArg),
+}
+
+/// A single static syntax problem found while checking a [`CoreProgram`] or
+/// [`CoreNode`].
 #[derive(Clone, Debug)]
 pub struct CoreCheckProblem {
     /// Human-readable diagnostic message (without location prefix).
@@ -85,6 +101,8 @@ pub struct CoreCheckProblem {
     /// should be located at the declared name token inside it, mirroring JS
     /// `LanguageParser.locationOfDeclaredName()`.
     pub is_of_name: bool,
+    /// Pointer identity of the offending node for AST-path lookup on error.
+    pub(crate) target: Option<NodePtr>,
 }
 
 /// Runs Flan's post-parse static checks on `program` in the JS reference's
@@ -244,11 +262,16 @@ fn opt_span_or<'a>(primary: Option<&'a Span>, fallback: Option<&'a Span>) -> Opt
         .or(fallback)
 }
 
-fn make_problem(message: impl Into<String>, span: Option<&Span>) -> CoreCheckProblem {
+fn make_problem(
+    message: impl Into<String>,
+    span: Option<&Span>,
+    target: Option<NodePtr>,
+) -> CoreCheckProblem {
     CoreCheckProblem {
         message: message.into(),
         span: span.cloned(),
         is_of_name: false,
+        target,
     }
 }
 
@@ -423,6 +446,7 @@ fn breaker_name_wtf8(plain: &Wtf8String) -> Wtf8String {
 
 enum LoopBreakWork<'a> {
     Expr(&'a CoreExpr, Option<&'a Span>),
+    GuardRef(&'a CoreVarRef, Option<&'a Span>),
     VarDef(&'a CoreVarDef, Option<&'a Span>),
     BlockDef(&'a CoreBlockDef, Option<&'a Span>),
     BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
@@ -436,17 +460,60 @@ enum LoopBreakWork<'a> {
 }
 
 fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+    check_core_loop_breaks_impl(Some(program), None)
+}
+
+pub(crate) fn check_core_loop_breaks_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
+    match root {
+        CoreNode::Program(p) => check_core_loop_breaks_impl(Some(p), None),
+        other => check_core_loop_breaks_impl(None, Some(other)),
+    }
+}
+
+fn check_core_loop_breaks_impl(
+    program: Option<&CoreProgram>,
+    node: Option<&CoreNode>,
+) -> Result<(), CoreCheckProblem> {
     let mut scopes: UndoScopeMap<()> = UndoScopeMap::new();
     scopes.push_scope();
-    for imp in &program.imports {
-        for b in &imp.bindings {
-            scopes.insert(b.name.clone(), ());
+    let mut stack: Vec<LoopBreakWork<'_>> = Vec::new();
+    if let Some(program) = program {
+        for imp in &program.imports {
+            for b in &imp.bindings {
+                scopes.insert(b.name.clone(), ());
+            }
+        }
+        stack.push(LoopBreakWork::Expr(&program.body, program.span.as_ref()));
+    } else if let Some(node) = node {
+        match node {
+            CoreNode::Program(_) => unreachable!(),
+            CoreNode::Expr(e) => stack.push(LoopBreakWork::Expr(e, None)),
+            CoreNode::VarDef(v) => {
+                let here = v.span.as_ref();
+                stack.push(LoopBreakWork::Expr(&v.expr, here));
+                if let Some(ref g) = v.guard {
+                    stack.push(LoopBreakWork::GuardRef(g, here));
+                }
+            }
+            CoreNode::VarSet(vs) => stack.push(LoopBreakWork::Expr(&vs.expr, vs.span.as_ref())),
+            CoreNode::Arg(a) => {
+                if let Some(ref g) = a.guard {
+                    stack.push(LoopBreakWork::GuardRef(g, a.span.as_ref()));
+                }
+            }
+            CoreNode::ClassVar(cv) => {
+                if let Some(ref g) = cv.guard {
+                    stack.push(LoopBreakWork::GuardRef(g, cv.span.as_ref()));
+                }
+            }
+            CoreNode::OptionalGuard(og) => {
+                stack.push(LoopBreakWork::GuardRef(&og.guard, og.span.as_ref()));
+            }
+            CoreNode::Import(_) | CoreNode::VoidGuard(_) => {}
         }
     }
     let mut fn_boundary: usize = 1;
     let mut loop_outside = false;
-    let mut stack: Vec<LoopBreakWork<'_>> =
-        vec![LoopBreakWork::Expr(&program.body, program.span.as_ref())];
 
     let bb = Wtf8String::from("break break");
     let bc = Wtf8String::from("break continue");
@@ -462,6 +529,7 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
 
     let make_err = |ref_name: &Wtf8String,
                     span: Option<&Span>,
+                    target: NodePtr,
                     loop_outside: bool,
                     scopes: &UndoScopeMap<()>,
                     single_var_arg: Option<&Wtf8String>|
@@ -475,6 +543,7 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
             return make_problem(
                 format!("Cannot use `{word}` here: no loop encloses it in this function."),
                 span,
+                Some(target),
             );
         }
         let block_hint = if word == "break"
@@ -490,6 +559,7 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
         make_problem(
             format!("Cannot use `{word}` outside a loop{block_hint}."),
             span,
+            Some(target),
         )
     };
 
@@ -509,6 +579,21 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
                 fn_boundary = prev_boundary;
                 loop_outside = prev_outside;
             }
+            LoopBreakWork::GuardRef(v, outer) => {
+                if is_loop_breaker_name(&v.name)
+                    && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
+                {
+                    let err_span = opt_span_or(v.span.as_ref(), outer);
+                    return Err(make_err(
+                        &v.name,
+                        err_span,
+                        NodePtr::VarRef(v),
+                        loop_outside,
+                        &scopes,
+                        None,
+                    ));
+                }
+            }
             LoopBreakWork::BlockDef(def, outer) => match def {
                 CoreBlockDef::Function(f) => stack.push(LoopBreakWork::FnDef(f, true, outer)),
                 CoreBlockDef::Class(c) => stack.push(LoopBreakWork::ClassDef(c, outer)),
@@ -516,20 +601,38 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
             LoopBreakWork::ClassDef(cls, outer) => {
                 let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(LoopBreakWork::PopScope);
-                for f in cls.static_funcs.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(f, true, here));
+                if cls.has_statics() {
+                    for f in cls.static_funcs.iter().rev() {
+                        stack.push(LoopBreakWork::FnDef(f, false, here));
+                    }
+                    for m in cls.static_methods.iter().rev() {
+                        stack.push(LoopBreakWork::FnDef(m, false, here));
+                    }
+                    stack.push(LoopBreakWork::FnDef(&cls.static_constructor, false, here));
+                    for v in cls.static_vars.iter().rev() {
+                        if let Some(ref g) = v.guard {
+                            stack.push(LoopBreakWork::GuardRef(
+                                g,
+                                opt_span_or(v.span.as_ref(), here),
+                            ));
+                        }
+                    }
                 }
-                for m in cls.static_methods.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(m, false, here));
-                }
-                stack.push(LoopBreakWork::FnDef(&cls.static_constructor, false, here));
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(LoopBreakWork::FnDef(f, true, here));
+                    stack.push(LoopBreakWork::FnDef(f, false, here));
                 }
                 for m in cls.instance_methods.iter().rev() {
                     stack.push(LoopBreakWork::FnDef(m, false, here));
                 }
                 stack.push(LoopBreakWork::FnDef(&cls.instance_constructor, false, here));
+                for v in cls.instance_vars.iter().rev() {
+                    if let Some(ref g) = v.guard {
+                        stack.push(LoopBreakWork::GuardRef(
+                            g,
+                            opt_span_or(v.span.as_ref(), here),
+                        ));
+                    }
+                }
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(LoopBreakWork::Declare(n.clone()));
@@ -568,11 +671,25 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
                     stack.push(LoopBreakWork::Declare(n.clone()));
                 }
                 stack.push(LoopBreakWork::EnterFn);
+                if let Some(g) = fn_def.result_guard_ref() {
+                    stack.push(LoopBreakWork::GuardRef(g, here));
+                }
+                for a in fn_def.args.iter().rev() {
+                    if let Some(ref g) = a.guard {
+                        stack.push(LoopBreakWork::GuardRef(
+                            g,
+                            opt_span_or(a.span.as_ref(), here),
+                        ));
+                    }
+                }
             }
             LoopBreakWork::VarDef(v, outer) => {
                 let here = opt_span_or(v.span.as_ref(), outer);
                 stack.push(LoopBreakWork::Declare(v.name.clone()));
                 stack.push(LoopBreakWork::Expr(&v.expr, here));
+                if let Some(ref g) = v.guard {
+                    stack.push(LoopBreakWork::GuardRef(g, here));
+                }
             }
             LoopBreakWork::BlockStmt(stmt, outer) => match stmt {
                 CoreBlockStmt::VarSet(vs) => {
@@ -589,7 +706,14 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
                         if is_loop_breaker_name(&v.name)
                             && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
                         {
-                            return Err(make_err(&v.name, here, loop_outside, &scopes, None));
+                            return Err(make_err(
+                                &v.name,
+                                here,
+                                NodePtr::VarRef(v.as_ref()),
+                                loop_outside,
+                                &scopes,
+                                None,
+                            ));
                         }
                     }
                     CoreExpr::Call(c) => {
@@ -612,6 +736,7 @@ fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem>
                             return Err(make_err(
                                 &v.name,
                                 err_span,
+                                NodePtr::VarRef(v.as_ref()),
                                 loop_outside,
                                 &scopes,
                                 single_var_arg,
@@ -808,19 +933,50 @@ enum IgnoredWork<'a> {
 }
 
 fn check_core_ignored_results(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+    check_core_ignored_results_impl(Some(program), None)
+}
+
+pub(crate) fn check_core_ignored_results_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
+    match root {
+        CoreNode::Program(p) => check_core_ignored_results_impl(Some(p), None),
+        other => check_core_ignored_results_impl(None, Some(other)),
+    }
+}
+
+fn check_core_ignored_results_impl(
+    program: Option<&CoreProgram>,
+    node: Option<&CoreNode>,
+) -> Result<(), CoreCheckProblem> {
     let mut breaker_scopes: UndoScopeMap<Option<bool>> = UndoScopeMap::new();
     breaker_scopes.push_scope();
-    for imp in &program.imports {
-        for b in &imp.bindings {
-            breaker_scopes.insert(b.name.clone(), None);
+    let mut stack: Vec<IgnoredWork<'_>> = Vec::new();
+    if let Some(program) = program {
+        for imp in &program.imports {
+            for b in &imp.bindings {
+                breaker_scopes.insert(b.name.clone(), None);
+            }
+        }
+        stack.push(IgnoredWork::Expr(
+            &program.body,
+            None,
+            false,
+            program.span.as_ref(),
+        ));
+    } else if let Some(node) = node {
+        match node {
+            CoreNode::Program(_) => unreachable!(),
+            CoreNode::Expr(e) => stack.push(IgnoredWork::Expr(e, None, false, None)),
+            CoreNode::VarDef(v) => stack.push(IgnoredWork::VarDef(v, None)),
+            CoreNode::VarSet(vs) => {
+                stack.push(IgnoredWork::Expr(&vs.expr, None, false, vs.span.as_ref()));
+            }
+            CoreNode::Import(_)
+            | CoreNode::Arg(_)
+            | CoreNode::ClassVar(_)
+            | CoreNode::OptionalGuard(_)
+            | CoreNode::VoidGuard(_) => {}
         }
     }
-    let mut stack: Vec<IgnoredWork<'_>> = vec![IgnoredWork::Expr(
-        &program.body,
-        None,
-        false,
-        program.span.as_ref(),
-    )];
 
     while let Some(item) = stack.pop() {
         match item {
@@ -911,7 +1067,7 @@ fn check_core_ignored_results(program: &CoreProgram) -> Result<(), CoreCheckProb
                                 .unwrap_or_else(|| naming_of_breaker(b.breaker_name.as_ref()));
                             let msg = format_ignored_result(&construct, d.last_in_function);
                             let err_span = opt_span_or(at.span(), opt_span_or(res.span(), here));
-                            return Err(make_problem(msg, err_span));
+                            return Err(make_problem(msg, err_span, Some(NodePtr::Expr(at))));
                         }
                         stack.push(IgnoredWork::PopScope);
                         if let Some(ref res) = b.result {
@@ -1035,7 +1191,11 @@ fn check_core_ignored_results(program: &CoreProgram) -> Result<(), CoreCheckProb
                             && breaker_scopes.get(&v.name) == Some(Some(true))
                             && is_break_call_with_value(&c.message)
                         {
-                            return Err(make_problem(format_ignored_break(&v.name), here));
+                            return Err(make_problem(
+                                format_ignored_break(&v.name),
+                                here,
+                                Some(NodePtr::Expr(expr)),
+                            ));
                         }
                         stack.push(IgnoredWork::Expr(&c.message, None, false, here));
                         stack.push(IgnoredWork::Expr(&c.target, None, false, here));
@@ -1071,10 +1231,48 @@ enum OwnUseWork<'a> {
 }
 
 fn check_core_own_declaration_uses(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+    check_core_own_declaration_uses_impl(Some(program), None)
+}
+
+pub(crate) fn check_core_own_declaration_uses_node(
+    root: &CoreNode,
+) -> Result<(), CoreCheckProblem> {
+    match root {
+        CoreNode::Program(p) => check_core_own_declaration_uses_impl(Some(p), None),
+        other => check_core_own_declaration_uses_impl(None, Some(other)),
+    }
+}
+
+fn check_core_own_declaration_uses_impl(
+    program: Option<&CoreProgram>,
+    node: Option<&CoreNode>,
+) -> Result<(), CoreCheckProblem> {
     let mut pending: HashMap<Wtf8String, usize> = HashMap::new();
     let mut block_shadows: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
-    let mut stack: Vec<OwnUseWork<'_>> =
-        vec![OwnUseWork::Expr(&program.body, program.span.as_ref())];
+    let mut stack: Vec<OwnUseWork<'_>> = Vec::new();
+    if let Some(program) = program {
+        stack.push(OwnUseWork::Expr(&program.body, program.span.as_ref()));
+    } else if let Some(node) = node {
+        match node {
+            CoreNode::Program(_) => unreachable!(),
+            CoreNode::Expr(e) => stack.push(OwnUseWork::Expr(e, None)),
+            CoreNode::VarDef(v) => {
+                // A standalone `VarDef` at the root has no enclosing block,
+                // so its own name is not pending (matching `OwnDeclarationUses.js`).
+                let here = v.span.as_ref();
+                stack.push(OwnUseWork::Expr(&v.expr, here));
+                if let Some(ref g) = v.guard {
+                    stack.push(OwnUseWork::GuardRef(g, here));
+                }
+            }
+            CoreNode::VarSet(vs) => stack.push(OwnUseWork::Expr(&vs.expr, vs.span.as_ref())),
+            CoreNode::Import(_)
+            | CoreNode::Arg(_)
+            | CoreNode::ClassVar(_)
+            | CoreNode::OptionalGuard(_)
+            | CoreNode::VoidGuard(_) => {}
+        }
+    }
 
     let is_own_use = |name: &Wtf8String,
                       pending: &HashMap<Wtf8String, usize>,
@@ -1112,6 +1310,7 @@ fn check_core_own_declaration_uses(program: &CoreProgram) -> Result<(), CoreChec
                             reference_text_of(&g.name)
                         ),
                         opt_span_or(g.span.as_ref(), outer),
+                        Some(NodePtr::VarRef(g)),
                     ));
                 }
             }
@@ -1209,6 +1408,7 @@ fn check_core_own_declaration_uses(program: &CoreProgram) -> Result<(), CoreChec
                                 reference_text_of(&vs.name)
                             ),
                             here,
+                            Some(NodePtr::VarSet(vs.as_ref())),
                         ));
                     }
                     stack.push(OwnUseWork::Expr(&vs.expr, here));
@@ -1227,6 +1427,7 @@ fn check_core_own_declaration_uses(program: &CoreProgram) -> Result<(), CoreChec
                                     reference_text_of(&v.name)
                                 ),
                                 here,
+                                Some(NodePtr::VarRef(v.as_ref())),
                             ));
                         }
                     }
@@ -1290,6 +1491,7 @@ struct TrackedBinding {
     name: Wtf8String,
     what: &'static str,
     span: Option<Span>,
+    target: NodePtr,
     marked_unused: bool,
     used: bool,
 }
@@ -1306,6 +1508,7 @@ enum UnusedWork<'a> {
         name: Wtf8String,
         what: Option<&'static str>,
         span: Option<Span>,
+        target: Option<NodePtr>,
         unused: bool,
         pre_used: bool,
     },
@@ -1313,6 +1516,7 @@ enum UnusedWork<'a> {
         name: Wtf8String,
         what: &'static str,
         span: Option<Span>,
+        target: NodePtr,
         unused: bool,
     },
     PushClass(Wtf8String),
@@ -1325,12 +1529,32 @@ fn check_core_unused_bindings(
     program: &CoreProgram,
     options: CoreCheckOptions,
 ) -> Result<(), CoreCheckProblem> {
+    check_core_unused_bindings_impl(Some(program), None, options)
+}
+
+pub(crate) fn check_core_unused_bindings_node(
+    root: &CoreNode,
+    options: CoreCheckOptions,
+) -> Result<(), CoreCheckProblem> {
+    match root {
+        CoreNode::Program(p) => check_core_unused_bindings_impl(Some(p), None, options),
+        other => check_core_unused_bindings_impl(None, Some(other), options),
+    }
+}
+
+fn check_core_unused_bindings_impl(
+    program: Option<&CoreProgram>,
+    node: Option<&CoreNode>,
+    options: CoreCheckOptions,
+) -> Result<(), CoreCheckProblem> {
     // Collect definitions that count as read by definition (`#readAnyway` in
     // JS `UnusedBindings.js`), keyed by node pointer identity.
     let mut read_anyway_vars: HashSet<*const CoreVarDef> = HashSet::new();
     let mut read_anyway_defs: HashSet<*const CoreBlockDef> = HashSet::new();
 
-    if let CoreExpr::Block(root_block) = program.body.as_ref() {
+    if let Some(program) = program
+        && let CoreExpr::Block(root_block) = program.body.as_ref()
+    {
         let exported_names: HashSet<&Wtf8String> = program.exports.iter().collect();
         let mut cur: Option<&CoreBlock> = Some(root_block);
         let mut depth = 0usize;
@@ -1360,52 +1584,79 @@ fn check_core_unused_bindings(
     let mut tracked: Vec<TrackedBinding> = Vec::new();
     let mut scopes: UndoScopeMap<Option<usize>> = UndoScopeMap::new();
     scopes.push_scope();
-    scopes.insert(Wtf8String::from("intrinsics"), None);
     let mut class_stack: Vec<(Wtf8String, HashMap<Wtf8String, usize>)> = Vec::new();
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
-    for imp in &program.imports {
-        let imp_span = opt_span_or(imp.span.as_ref(), program.span.as_ref()).cloned();
-        if let Some(ref ns) = imp.namespace {
-            let idx = tracked.len();
-            tracked.push(TrackedBinding {
-                name: ns.clone(),
-                what: "import",
-                span: imp_span.clone(),
-                marked_unused: false,
-                used: options.allow_unused_imports || !imp.bindings.is_empty(),
-            });
-            scopes.insert(ns.clone(), Some(idx));
-            for b in &imp.bindings {
-                scopes.insert(b.name.clone(), None);
-            }
-        } else {
-            for b in &imp.bindings {
+    if let Some(program) = program {
+        scopes.insert(Wtf8String::from("intrinsics"), None);
+        for imp in &program.imports {
+            let imp_span = opt_span_or(imp.span.as_ref(), program.span.as_ref()).cloned();
+            let imp_ptr = NodePtr::Import(imp);
+            if let Some(ref ns) = imp.namespace {
                 let idx = tracked.len();
                 tracked.push(TrackedBinding {
-                    name: b.name.clone(),
+                    name: ns.clone(),
                     what: "import",
                     span: imp_span.clone(),
+                    target: imp_ptr,
                     marked_unused: false,
-                    used: options.allow_unused_imports,
+                    used: options.allow_unused_imports || !imp.bindings.is_empty(),
                 });
-                scopes.insert(b.name.clone(), Some(idx));
+                scopes.insert(ns.clone(), Some(idx));
+                for b in &imp.bindings {
+                    scopes.insert(b.name.clone(), None);
+                }
+            } else {
+                for b in &imp.bindings {
+                    let idx = tracked.len();
+                    tracked.push(TrackedBinding {
+                        name: b.name.clone(),
+                        what: "import",
+                        span: imp_span.clone(),
+                        target: imp_ptr,
+                        marked_unused: false,
+                        used: options.allow_unused_imports,
+                    });
+                    scopes.insert(b.name.clone(), Some(idx));
+                }
             }
         }
-    }
 
-    // A top-level program's synthetic function (`emit result`, optional itemName)
-    // does not count its arguments as unused bindings.
-    if let CoreExpr::Function(f) = program.body.as_ref()
-        && f.args
-            .first()
-            .and_then(|a| a.name.as_ref())
-            .and_then(Wtf8String::as_str)
-            == Some("emit result")
-    {
-        stack.push(UnusedWork::FnDef(f, false, false, program.span.as_ref()));
-    } else {
-        stack.push(UnusedWork::Expr(&program.body, program.span.as_ref()));
+        // A top-level program's synthetic function (`emit result`, optional itemName)
+        // does not count its arguments as unused bindings.
+        if let CoreExpr::Function(f) = program.body.as_ref()
+            && f.args
+                .first()
+                .and_then(|a| a.name.as_ref())
+                .and_then(Wtf8String::as_str)
+                == Some("emit result")
+        {
+            stack.push(UnusedWork::FnDef(f, false, false, program.span.as_ref()));
+        } else {
+            stack.push(UnusedWork::Expr(&program.body, program.span.as_ref()));
+        }
+    } else if let Some(node) = node {
+        match node {
+            CoreNode::Program(_) => unreachable!(),
+            CoreNode::Expr(e) => stack.push(UnusedWork::Expr(e, None)),
+            CoreNode::VarDef(v) => {
+                // Standalone `VarDef` at root only walks `guard` and `expr`
+                // (not declared into a block scope), matching `UnusedBindings.js`.
+                let here = v.span.as_ref();
+                stack.push(UnusedWork::Expr(&v.expr, here));
+                if let Some(ref g) = v.guard {
+                    stack.push(UnusedWork::GuardRef(g));
+                }
+            }
+            CoreNode::VarSet(vs) => stack.push(UnusedWork::Expr(&vs.expr, vs.span.as_ref())),
+            CoreNode::Arg(a) => {
+                if let Some(ref g) = a.guard {
+                    stack.push(UnusedWork::GuardRef(g));
+                }
+            }
+            CoreNode::OptionalGuard(og) => stack.push(UnusedWork::GuardRef(&og.guard)),
+            CoreNode::Import(_) | CoreNode::ClassVar(_) | CoreNode::VoidGuard(_) => {}
+        }
     }
 
     let mark_used = |name: &Wtf8String,
@@ -1430,6 +1681,7 @@ fn check_core_unused_bindings(
                 name,
                 what,
                 span,
+                target,
                 unused,
             } => {
                 let idx = tracked.len();
@@ -1437,6 +1689,7 @@ fn check_core_unused_bindings(
                     name: name.clone(),
                     what,
                     span,
+                    target,
                     marked_unused: unused,
                     used: false,
                 });
@@ -1449,6 +1702,7 @@ fn check_core_unused_bindings(
                 name,
                 what,
                 span,
+                target,
                 unused,
                 pre_used,
             } => {
@@ -1458,6 +1712,7 @@ fn check_core_unused_bindings(
                         name: name.clone(),
                         what: w,
                         span,
+                        target: target.expect("tracked binding has target"),
                         marked_unused: unused,
                         used: pre_used,
                     });
@@ -1518,6 +1773,7 @@ fn check_core_unused_bindings(
                             name: n.clone(),
                             what: "static helper function",
                             span: opt_span_or(f.span.as_ref(), here).cloned(),
+                            target: NodePtr::Function(f),
                             unused: f.unused,
                         });
                     }
@@ -1531,6 +1787,7 @@ fn check_core_unused_bindings(
                             "static variable"
                         },
                         span: opt_span_or(v.span.as_ref(), here).cloned(),
+                        target: NodePtr::ClassVar(v),
                         unused: v.unused,
                     });
                 }
@@ -1540,6 +1797,7 @@ fn check_core_unused_bindings(
                             name: n.clone(),
                             what: Some("helper function"),
                             span: opt_span_or(f.span.as_ref(), here).cloned(),
+                            target: Some(NodePtr::Function(f)),
                             unused: f.unused,
                             pre_used: false,
                         });
@@ -1554,6 +1812,7 @@ fn check_core_unused_bindings(
                             "instance variable"
                         }),
                         span: opt_span_or(v.span.as_ref(), here).cloned(),
+                        target: Some(NodePtr::ClassVar(v)),
                         unused: v.unused,
                         pre_used: false,
                     });
@@ -1568,6 +1827,7 @@ fn check_core_unused_bindings(
                         name,
                         what: None,
                         span: here.cloned(),
+                        target: None,
                         unused: false,
                         pre_used: false,
                     });
@@ -1586,6 +1846,7 @@ fn check_core_unused_bindings(
                             name: n.clone(),
                             what: if args_count { Some("argument") } else { None },
                             span: opt_span_or(a.span.as_ref(), here).cloned(),
+                            target: args_count.then_some(NodePtr::Arg(a)),
                             unused: a.unused,
                             pre_used: false,
                         });
@@ -1600,6 +1861,7 @@ fn check_core_unused_bindings(
                         name: own_name,
                         what: None,
                         span: here.cloned(),
+                        target: None,
                         unused: false,
                         pre_used: false,
                     });
@@ -1621,6 +1883,7 @@ fn check_core_unused_bindings(
                     name: v.name.clone(),
                     what: Some("variable"),
                     span: here.cloned(),
+                    target: Some(NodePtr::VarDef(v)),
                     unused: v.unused,
                     pre_used,
                 });
@@ -1668,6 +1931,7 @@ fn check_core_unused_bindings(
                                     name: n.clone(),
                                     what: Some(what),
                                     span: opt_span_or(f.span(), here).cloned(),
+                                    target: Some(NodePtr::BlockDef(f)),
                                     unused: f.unused(),
                                     pre_used,
                                 });
@@ -1681,6 +1945,7 @@ fn check_core_unused_bindings(
                                 name: br.clone(),
                                 what: None,
                                 span: here.cloned(),
+                                target: None,
                                 unused: false,
                                 pre_used: false,
                             });
@@ -1701,6 +1966,7 @@ fn check_core_unused_bindings(
                                     name: cn.clone(),
                                     what: Some("variable"),
                                     span: opt_span_or(ca.span.as_ref(), here).cloned(),
+                                    target: Some(NodePtr::Arg(ca)),
                                     unused: ca.unused,
                                     pre_used: false,
                                 });
@@ -1740,7 +2006,7 @@ fn check_core_unused_bindings(
             } else {
                 format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what)
             };
-            return Err(make_problem(msg, b.span.as_ref()));
+            return Err(make_problem(msg, b.span.as_ref(), Some(b.target)));
         }
         if b.marked_unused && b.used {
             return Err(make_problem(
@@ -1749,6 +2015,7 @@ fn check_core_unused_bindings(
                     reference_text_of(&b.name)
                 ),
                 b.span.as_ref(),
+                Some(b.target),
             ));
         }
     }
@@ -1762,6 +2029,7 @@ fn check_core_unused_bindings(
 enum UnboundWork<'a> {
     Expr(&'a CoreExpr),
     VarDef(&'a CoreVarDef),
+    VarSetName(&'a CoreVarSet),
     BlockDef(&'a CoreBlockDef),
     BlockStmt(&'a CoreBlockStmt),
     FnDef(&'a CoreFunction, bool, bool), // (fn_def, guards_in_parent, binds_own_name)
@@ -1801,7 +2069,10 @@ pub fn check_core_unbound(
         }
     }
 
-    let mut stack: Vec<UnboundWork<'_>> = vec![UnboundWork::Expr(&program.body)];
+    let mut stack: Vec<UnboundWork<'_>> = match program.body.as_ref() {
+        CoreExpr::Function(f) => vec![UnboundWork::FnDef(f, false, false)],
+        other => vec![UnboundWork::Expr(other)],
+    };
 
     let unbound_err = |name: &Wtf8String, span: Option<&Span>| -> ParseError {
         if let Some(s) = name.as_str()
@@ -1964,8 +2235,16 @@ pub fn check_core_unbound(
                     stack.push(UnboundWork::GuardRef(g, false));
                 }
             }
+            UnboundWork::VarSetName(vs) => {
+                if scopes.get(&vs.name).is_none() {
+                    return Err(unbound_err(&vs.name, vs.span.as_ref()));
+                }
+            }
             UnboundWork::BlockStmt(stmt) => match stmt {
-                CoreBlockStmt::VarSet(vs) => stack.push(UnboundWork::Expr(&vs.expr)),
+                CoreBlockStmt::VarSet(vs) => {
+                    stack.push(UnboundWork::VarSetName(vs));
+                    stack.push(UnboundWork::Expr(&vs.expr));
+                }
                 CoreBlockStmt::Expr(e) => stack.push(UnboundWork::Expr(e)),
             },
             UnboundWork::Expr(expr) => match expr {
@@ -2325,8 +2604,19 @@ mod tests {
         .unwrap_err();
         assert!(err.to_string().contains("Unbound variable: `b`"));
 
-        // Anonymous function binds `(anonymous)` inside its own body.
-        assert!(check_eval("fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1)").is_ok());
+        // Anonymous function expression binds `(anonymous)` inside its own body,
+        // while a function that is directly `Program.body` binds no own name
+        // (matching JS `OwnlessFunctions`).
+        assert!(
+            check_eval("(fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1))(5)").is_ok()
+        );
+        let top_anon_err =
+            check_eval("fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1)").unwrap_err();
+        assert!(
+            top_anon_err
+                .to_string()
+                .contains("Unbound variable: `#ident(\"(anonymous)\")`")
+        );
 
         // Top-level `fn main` is used by definition, and `unused fn main` fails.
         assert!(check_eval("fn main() :: void {}").is_ok());

@@ -9,16 +9,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan_ast::ImportDecl;
 use flan_ast::core_ast::{
-    CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram, CoreVarDef,
+    AstError, CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram,
+    CoreVarDef,
 };
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
-use flan_fval1::{FormatMode, Layout, OutputSink, TextSink};
+use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
     BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions, ParseError,
-    ParseMode, ScopeBindings, check_core_program, command_line_prelude_imports, lower_repl_program,
-    parse_program, reference_text_of,
+    ParseMode, ScopeBindings, check_core_program, check_core_unbound, command_line_prelude_imports,
+    lower_repl_program, parse_program, program_from_value, reference_text_of,
 };
-use flan_util::{Span, Wtf8String, name_text_of_wtf8};
+use flan_util::{Span, Wtf8String, name_text_of_wtf8, visible_of};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
@@ -62,11 +63,26 @@ impl InterruptSource {
     }
 }
 
+/// Returns `true` if `source` starts with FVAL1 whitespace followed by the
+/// `fval1:` format prefix, matching `FlanRunner`'s `/^[ \t\n\r]*fval1:/`.
+pub fn is_fval1_ast_source(source: &str) -> bool {
+    source
+        .trim_start_matches([' ', '\t', '\n', '\r'])
+        .starts_with("fval1:")
+}
+
 /// Error returned while preparing or evaluating a Flan program.
 #[derive(Clone, Debug)]
 pub enum EvalError {
     /// Parsing or static scope-checking error.
     Parse(ParseError),
+    /// Invalid Flan AST structure or static rule violation when reading from FVAL1.
+    Ast {
+        /// Display path of the FVAL1 input, if known.
+        path: Option<String>,
+        /// Underlying `FlanAstError`.
+        error: AstError,
+    },
     /// Runtime error raised during evaluation.
     Runtime(RuntimeError),
     /// Uncaught `Error` whose problem is a runtime pickle carrying
@@ -93,6 +109,10 @@ impl EvalError {
     pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
         match self {
             Self::Parse(e) => e.format_with_source(text, default_path),
+            Self::Ast { path, error } => match path.as_deref().or(default_path) {
+                Some(p) => format!("{}: {}", visible_of(p), error.message),
+                None => error.message.clone(),
+            },
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
             Self::Thrown(e) => e.format_uncaught(text, default_path),
             Self::Interrupted => "Interrupted.".to_string(),
@@ -105,6 +125,7 @@ impl EvalError {
     pub fn ends_run(&self) -> bool {
         match self {
             Self::Parse(e) => e.ends_run(),
+            Self::Ast { .. } => false,
             Self::Runtime(e) => e.ends_run(),
             Self::ReaderGone | Self::Interrupted => true,
             Self::Thrown(_) | Self::Exit(_) | Self::Unsupported(_) => false,
@@ -116,6 +137,10 @@ impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Parse(e) => fmt::Display::fmt(e, f),
+            Self::Ast { path, error } => match path.as_deref() {
+                Some(p) => write!(f, "{}: {}", visible_of(p), error.message),
+                None => f.write_str(&error.message),
+            },
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
             Self::Thrown(e) => f.write_str(&e.format_uncaught(None, None)),
             Self::Interrupted => f.write_str("Interrupted."),
@@ -582,7 +607,7 @@ impl Session {
             if let Some(entry) = self.sources.get(span_path) {
                 return flan_fval1::format_runtime_error(
                     err,
-                    Some(entry.text.as_str()),
+                    entry.text.as_deref(),
                     Some(span_path),
                 );
             }
@@ -607,7 +632,7 @@ impl Session {
                         return e.format_uncaught(current_text, default_path);
                     }
                     if let Some(entry) = self.sources.get(&span_path) {
-                        return e.format_uncaught(Some(entry.text.as_str()), Some(&span_path));
+                        return e.format_uncaught(entry.text.as_deref(), Some(&span_path));
                     }
                     return e.format_uncaught(None, Some(&span_path));
                 }
@@ -641,14 +666,33 @@ impl Session {
         // `FlanRunner` recognizes serialized FVAL1 AST programs via
         // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
         // whitespace such as U+00A0) in Program and Eval modes (not REPL).
-        if matches!(mode, ParseMode::Program | ParseMode::Eval)
-            && source
-                .trim_start_matches([' ', '\t', '\n', '\r'])
-                .starts_with("fval1:")
-        {
-            return Err(EvalError::Parse(ParseError::Unsupported(
-                "Serialized `fval1:` AST programs are not supported yet.".into(),
-            )));
+        if matches!(mode, ParseMode::Program | ParseMode::Eval) && is_fval1_ast_source(source) {
+            let val = parse_value(source, path)
+                .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
+            let program = program_from_value(&val).map_err(|error| EvalError::Ast {
+                path: path.map(str::to_string),
+                error,
+            })?;
+            let effective_path = program
+                .span
+                .as_ref()
+                .and_then(|s| s.path.as_deref())
+                .or(path);
+            let empty = HashMap::new();
+            if let Err(mut err) = check_core_unbound(&program, &empty, &self.grants_scope, &empty) {
+                if let ParseError::Runtime(ref mut re) = err
+                    && let Some(sp) = re.span().cloned()
+                    && sp.path.is_none()
+                    && (sp.start.is_some() || sp.length.is_some())
+                    && let Some(ep) = effective_path
+                {
+                    let mut stamped = sp;
+                    stamped.path = Some(ep.to_string());
+                    *re = re.clone().with_replaced_span(Some(stamped));
+                }
+                return Err(EvalError::Parse(err));
+            }
+            return self.eval_core_program(&program, None, effective_path, false, 0, 0);
         }
 
         let is_repl = mode == ParseMode::Repl;
@@ -761,41 +805,36 @@ impl Session {
 
         let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
         let effective_path = path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()));
-        let attach_path = |sp: Option<&Span>| -> Span {
-            match sp {
-                Some(s) => Span {
-                    path: s
-                        .path
-                        .clone()
-                        .or_else(|| effective_path.map(str::to_string)),
-                    start: s.start,
-                    length: s.length,
-                },
-                None => Span {
-                    path: effective_path.map(str::to_string),
-                    start: None,
-                    length: None,
-                },
-            }
+        let attach_path = |sp: Option<&Span>| -> Option<Span> {
+            let s = sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
+            Some(Span {
+                path: s
+                    .path
+                    .clone()
+                    .or_else(|| effective_path.map(str::to_string)),
+                start: s.start,
+                length: s.length,
+            })
         };
 
         for (imp_idx, imp) in program.imports.iter().enumerate() {
             let imp_span = attach_path(imp.span.as_ref());
             if !is_known_core_source(&imp.source) {
-                let err_span = if imp.span.is_some() {
+                let err_span = if imp_span.is_some() {
                     imp_span
                 } else if let Some(first_b) = imp.bindings.first() {
                     attach_path(first_var_ref_span(&program.body, &first_b.name).as_ref())
                 } else {
-                    imp_span
+                    None
                 };
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::ImportNoSource {
-                        source: imp.source.clone(),
-                        span: Some(err_span.clone()),
-                    })
-                    .with_span(err_span),
-                ));
+                let mut re = problem_err(Problem::ImportNoSource {
+                    source: imp.source.clone(),
+                    span: err_span.clone(),
+                });
+                if let Some(sp) = err_span {
+                    re = re.with_span(sp);
+                }
+                return Err(EvalError::Runtime(re));
             }
             for b in &imp.bindings {
                 // Skip synthesized universal prelude imports when a prior REPL
@@ -814,32 +853,32 @@ impl Session {
                         let ref_span = attach_path(use_span.as_ref().or(imp.span.as_ref()));
                         let reference =
                             format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
-                        return Err(EvalError::Runtime(
-                            problem_err(Problem::ImportNoNamespaceName {
-                                reference: Wtf8String::from(reference),
-                                name: b.key.clone(),
-                                source: imp.source.clone(),
-                                span: Some(ref_span.clone()),
-                            })
-                            .with_span(ref_span),
-                        ));
-                    }
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::ImportNoName {
+                        let mut re = problem_err(Problem::ImportNoNamespaceName {
+                            reference: Wtf8String::from(reference),
                             name: b.key.clone(),
                             source: imp.source.clone(),
-                            span: Some(imp_span.clone()),
-                        })
-                        .with_span(imp_span),
-                    ));
+                            span: ref_span.clone(),
+                        });
+                        if let Some(sp) = ref_span {
+                            re = re.with_span(sp);
+                        }
+                        return Err(EvalError::Runtime(re));
+                    }
+                    let mut re = problem_err(Problem::ImportNoName {
+                        name: b.key.clone(),
+                        source: imp.source.clone(),
+                        span: imp_span.clone(),
+                    });
+                    if let Some(sp) = imp_span {
+                        re = re.with_span(sp);
+                    }
+                    return Err(EvalError::Runtime(re));
                 };
                 resolved_imports.insert(b.name.clone(), val);
             }
         }
 
-        let source_entry = self
-            .sources
-            .record(effective_path, source.unwrap_or(""), is_repl);
+        let source_entry = self.sources.record(effective_path, source, is_repl);
         let compile_env = CompileEnv {
             imports: &resolved_imports,
             prelude: &self.prelude,
@@ -910,6 +949,7 @@ impl Session {
                                         slot: TopLevelSlot::Val(
                                             resolved_imports.get(&b.name).cloned(),
                                         ),
+                                        is_opt: true,
                                     },
                                 );
                             }
@@ -929,8 +969,12 @@ impl Session {
                             (LocalSlot::Val(v), false) => TopLevelSlot::Val(v.clone()),
                             _ => unreachable!("top-level binding slot matches spec"),
                         };
+                        let is_opt = match spec.kind {
+                            BindingKind::Let { optional } => optional,
+                            _ => true,
+                        };
                         self.top_level
-                            .insert(spec.name.clone(), TopLevelEntry { slot });
+                            .insert(spec.name.clone(), TopLevelEntry { slot, is_opt });
                     }
                     if self.auto_last_value
                         && let Some(ref v) = root_res.value

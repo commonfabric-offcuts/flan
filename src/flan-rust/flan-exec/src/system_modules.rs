@@ -413,7 +413,7 @@ impl SystemModules {
         };
         let source_entry = Rc::new(SourceEntry {
             path: Some(source_path.to_string()),
-            text: text.to_string(),
+            text: Some(text.to_string()),
         });
         let code = compile_core_program(program, source_entry, &compile_env);
 

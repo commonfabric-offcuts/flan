@@ -3054,9 +3054,12 @@ impl RuntimeError {
         self
     }
 
-    /// Attaches `span` if this error does not already carry one.
+    /// Attaches `span` if this error does not already carry one and `span` is
+    /// non-empty (carries at least one of `path`, `start`, or `length`).
     pub fn with_span(mut self, span: Span) -> Self {
-        if self.inner.span.is_none() {
+        if self.inner.span.is_none()
+            && (span.path.is_some() || span.start.is_some() || span.length.is_some())
+        {
             self.inner.span = Some(span);
         }
         self
@@ -3147,6 +3150,9 @@ impl RuntimeError {
             return None;
         }
         let span = self.inner.span.as_ref()?;
+        if span.path.is_none() && span.start.is_none() && span.length.is_none() {
+            return None;
+        }
         format_span_location(text, default_path, span).filter(|loc| !loc.is_empty())
     }
 }

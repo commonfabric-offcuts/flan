@@ -24,15 +24,16 @@ use std::time::Duration;
 
 use flan::ast::core_ast::core_program_to_value;
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::{EmptyByteSource, InterruptSource, StreamWriteError};
+use flan::exec::{EmptyByteSource, InterruptSource, StreamWriteError, is_fval1_ast_source};
 use flan::fval1::{
     FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
 };
 use flan::parse::{
-    CoreCheckOptions, ParseOptions, check_core_syntax, command_line_prelude_imports, lower_program,
-    parse_program_with_options, prelude_scope_bindings,
+    CoreCheckOptions, ParseError, ParseOptions, check_core_syntax, command_line_prelude_imports,
+    lower_program, parse_program_with_options, prelude_scope_bindings, program_from_value,
 };
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
+use flan::util::visible_of;
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
     TerminalFacility, parse_value,
@@ -494,71 +495,95 @@ fn run_debug_ast(
         }
     };
 
-    if text
-        .trim_start_matches([' ', '\t', '\n', '\r'])
-        .starts_with("fval1:")
-    {
-        let msg = "Serialized `fval1:` AST programs are not supported yet.";
-        return match streams.write_stderr_line(msg) {
-            Ok(()) => 1,
-            Err(code) => code,
+    let is_ast = is_fval1_ast_source(&text);
+    let core_prog = if is_ast {
+        let val = match parse_value(&text, Some(&source_path)) {
+            Ok(v) => v,
+            Err(e) => {
+                let msg = e.to_string();
+                return match streams.write_stderr_line(&msg) {
+                    Ok(()) => 1,
+                    Err(code) => code,
+                };
+            }
         };
-    }
-
-    let extra_prelude = if evaluate {
-        command_line_prelude_imports()
+        match program_from_value(&val) {
+            Ok(p) => p,
+            Err(e) => {
+                let msg = format!("{}: {}", visible_of(&source_path), e.message);
+                return match streams.write_stderr_line(&msg) {
+                    Ok(()) => 1,
+                    Err(code) => code,
+                };
+            }
+        }
     } else {
-        Vec::new()
-    };
-    let prelude_scope = prelude_scope_bindings(&extra_prelude);
-    let empty_top = HashMap::new();
-    let mode = if evaluate {
-        ParseMode::Eval
-    } else {
-        ParseMode::Program
-    };
-    let opts = ParseOptions {
-        keep_docs: docs,
-        origin: Default::default(),
-        bound_inside: None,
-    };
+        let extra_prelude = if evaluate {
+            command_line_prelude_imports()
+        } else {
+            Vec::new()
+        };
+        let prelude_scope = prelude_scope_bindings(&extra_prelude);
+        let empty_top = HashMap::new();
+        let mode = if evaluate {
+            ParseMode::Eval
+        } else {
+            ParseMode::Program
+        };
+        let opts = ParseOptions {
+            keep_docs: docs,
+            origin: Default::default(),
+            bound_inside: None,
+        };
 
-    let program = match parse_program_with_options(
-        &text,
-        Some(&source_path),
-        mode,
-        &prelude_scope,
-        &empty_top,
-        opts,
-    ) {
-        Ok(p) => p,
-        Err(e) => {
+        let program = match parse_program_with_options(
+            &text,
+            Some(&source_path),
+            mode,
+            &prelude_scope,
+            &empty_top,
+            opts,
+        ) {
+            Ok(p) => p,
+            Err(e) => {
+                let msg = e.format_with_source(Some(&text), Some(&source_path));
+                return match streams.write_stderr_line(&msg) {
+                    Ok(()) => 1,
+                    Err(code) => code,
+                };
+            }
+        };
+
+        let core_prog = lower_program(&program, &extra_prelude, None);
+        if let Err(e) = check_core_syntax(
+            &core_prog,
+            &text,
+            Some(&source_path),
+            CoreCheckOptions::default(),
+            &[],
+        ) {
             let msg = e.format_with_source(Some(&text), Some(&source_path));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
             };
         }
+        core_prog
     };
-
-    let core_prog = lower_program(&program, &extra_prelude, None);
-    if let Err(e) = check_core_syntax(
-        &core_prog,
-        &text,
-        Some(&source_path),
-        CoreCheckOptions::default(),
-        &[],
-    ) {
-        let msg = e.format_with_source(Some(&text), Some(&source_path));
-        return match streams.write_stderr_line(&msg) {
-            Ok(()) => 1,
-            Err(code) => code,
-        };
-    }
+    let err_source_text = (!is_ast).then_some(text.as_str());
+    let err_source_path = if is_ast {
+        core_prog
+            .span
+            .as_ref()
+            .and_then(|s| s.path.as_deref())
+            .unwrap_or(&source_path)
+    } else {
+        &source_path
+    };
     let ast_value = match core_program_to_value(&core_prog) {
         Ok(v) => v,
         Err(e) => {
-            let msg = format_runtime_error(&e, Some(&text), Some(&source_path));
+            let msg = format_runtime_error(&e, err_source_text, Some(err_source_path));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -599,7 +624,7 @@ fn run_debug_ast(
             }
         }
         Err(e) => {
-            let msg = format_runtime_error(&e, Some(&text), Some(&source_path));
+            let msg = format_runtime_error(&e, err_source_text, Some(err_source_path));
             match streams.write_stderr_line(&msg) {
                 Ok(()) => RunStatus::Exit(1),
                 Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
@@ -620,12 +645,14 @@ fn run_batch(
     print_result: bool,
     streams: &StandardStreams,
 ) -> u8 {
+    let is_ast = matches!(mode, ParseMode::Program | ParseMode::Eval) && is_fval1_ast_source(text);
+    let err_source = (!is_ast).then_some(text);
     let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
             if let Some(stdout_handle) = session.stdout_handle()
                 && let Err(e) = stdout_handle.check_open()
             {
-                let msg = session.format_error(&e, Some(text), Some(source_path));
+                let msg = session.format_error(&e, err_source, Some(source_path));
                 write_batch_error(streams, &msg)
             } else {
                 let (palette, width) = styles.stdout_style();
@@ -647,7 +674,7 @@ fn run_batch(
                         }
                     }
                     Err(e) => {
-                        let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
+                        let msg = session.format_runtime_error(&e, err_source, Some(source_path));
                         write_batch_error(streams, &msg)
                     }
                 }
@@ -657,7 +684,17 @@ fn run_batch(
         Err(EvalError::ReaderGone) => RunStatus::ReaderGone,
         Err(EvalError::Exit(code)) => RunStatus::Exit(code),
         Err(e) => {
-            let msg = session.format_error(&e, Some(text), Some(source_path));
+            let formatted = session.format_error(&e, err_source, Some(source_path));
+            let msg = if matches!(
+                &e,
+                EvalError::Parse(ParseError::Runtime(re))
+                    if re.span().is_none()
+                        && re.problem().tag().as_str() == Some("core.problem.UnboundVariable@1")
+            ) {
+                format!("flan: {formatted}")
+            } else {
+                formatted
+            };
             write_batch_error(streams, &msg)
         }
     };

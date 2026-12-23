@@ -595,7 +595,7 @@ enum Cont {
         breaker_id: Option<BreakerId>,
     },
     /// Infinite loop driver (`while` desugars to a named block wrapping `Loop`).
-    Loop { body: ExprId },
+    Loop { expr_id: ExprId, body: ExprId },
     /// `try` catch handler boundary.
     TryCatch {
         catch_slot: Option<u32>,
@@ -625,7 +625,11 @@ enum Cont {
         span: Span,
     },
     /// Checking a block's `=>` result expression.
-    BlockResult { optional: bool, expr_span: Span },
+    BlockResult {
+        block_expr_id: ExprId,
+        optional: bool,
+        expr_span: Span,
+    },
     /// Finishing `const name [:: G] = expr`.
     Const {
         slot: u32,
@@ -648,6 +652,7 @@ enum Cont {
         target: AssignTarget,
         name: Wtf8String,
         optional: bool,
+        target_opt: bool,
         value_span: Span,
         stmt_span: Span,
         member_kind: MemberVarKind,
@@ -710,9 +715,10 @@ enum Cont {
         left_span: Span,
         right: ExprId,
         right_span: Span,
+        span: Span,
     },
     /// Right operand of `&&` or `||` evaluated.
-    LogicalRight { right_span: Span },
+    LogicalRight { right_span: Span, span: Span },
     /// Short-circuiting `a ?? b ?? ...`.
     VoidWrangler { expr_id: ExprId, next_idx: usize },
     /// Presence test `expr?`.
@@ -721,11 +727,14 @@ enum Cont {
     IsVoid,
     /// Condition of `if` / ternary evaluated.
     IfTest {
+        if_expr_id: ExprId,
         test_span: Span,
         then_branch: ExprId,
         else_branch: Option<ExprId>,
         span: Span,
     },
+    /// Preserves an `if`'s enclosing span while its chosen branch evaluates.
+    IfBranch { if_expr_id: ExprId },
     /// Receiver of `target.name` evaluated.
     Get { name: Wtf8String, span: Span },
     /// Receiver of `target(...)` or `target.name(...)` evaluated.
@@ -1030,6 +1039,7 @@ impl Cont {
             | Self::IsPresent
             | Self::IsVoid
             | Self::IfTest { .. }
+            | Self::IfBranch { .. }
             | Self::Get { .. }
             | Self::CallTarget { .. }
             | Self::ApplyPartsTarget { .. }
@@ -2171,7 +2181,12 @@ impl<'a> Vm<'a> {
             };
             match step_res {
                 Ok(next) => action = next,
-                Err(EvalError::Runtime(re)) if !re.ends_run() && self.has_try_handler() => {
+                Err(EvalError::Runtime(mut re)) if !re.ends_run() && self.has_try_handler() => {
+                    if re.span().is_none()
+                        && let Some(sp) = self.enclosing_span_in_current_frame(true)
+                    {
+                        re = re.with_span(sp);
+                    }
                     let built_ins = self.pending_built_ins.take().unwrap_or_default();
                     let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
                     let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
@@ -2184,7 +2199,14 @@ impl<'a> Vm<'a> {
                         }
                     }
                 }
-                Err(EvalError::Runtime(re)) => {
+                Err(EvalError::Runtime(mut re)) => {
+                    if re.span().is_none()
+                        && !(re.ends_run()
+                            && re.problem().tag().as_str() == Some("core.problem.EngineFailure@1"))
+                        && let Some(sp) = self.enclosing_span_in_current_frame(false)
+                    {
+                        re = re.with_span(sp);
+                    }
                     let built_ins = self.pending_built_ins.take().unwrap_or_default();
                     let re = self.relocate_if_system_error(re, built_ins);
                     self.finish_all_active_breakers();
@@ -2241,12 +2263,14 @@ impl<'a> Vm<'a> {
                 left_span,
                 right,
                 right_span,
+                span,
             } => {
                 self.cont_stack.push(Cont::LogicalLeft {
                     is_and: *is_and,
                     left_span: self.stamp(left_span),
                     right: *right,
                     right_span: self.stamp(right_span),
+                    span: self.stamp(span),
                 });
                 Ok(VmAction::Eval(*left))
             }
@@ -2276,6 +2300,7 @@ impl<'a> Vm<'a> {
                 span,
             } => {
                 self.cont_stack.push(Cont::IfTest {
+                    if_expr_id: expr_id,
                     test_span: self.stamp(test_span),
                     then_branch: *then_branch,
                     else_branch: *else_branch,
@@ -2288,14 +2313,20 @@ impl<'a> Vm<'a> {
                 is_breaker_reachable,
                 is_break_target,
                 result,
+                span,
                 ..
             } => {
                 if let Some(res) = result
-                    && !res.optional
+                    && (!res.optional || span_non_empty(span))
                 {
                     self.cont_stack.push(Cont::BlockResult {
-                        optional: false,
-                        expr_span: self.stamp(&res.expr_span),
+                        block_expr_id: expr_id,
+                        optional: res.optional,
+                        expr_span: if res.optional {
+                            Span::default()
+                        } else {
+                            self.stamp(&res.expr_span)
+                        },
                     });
                 }
                 let breaker_id = if let Some((slot, ref name)) = *breaker {
@@ -2320,8 +2351,11 @@ impl<'a> Vm<'a> {
                 });
                 Ok(VmAction::Value(None))
             }
-            CompiledExpr::Loop { body } => {
-                self.cont_stack.push(Cont::Loop { body: *body });
+            CompiledExpr::Loop { body, .. } => {
+                self.cont_stack.push(Cont::Loop {
+                    expr_id,
+                    body: *body,
+                });
                 Ok(VmAction::Eval(*body))
             }
             CompiledExpr::Try {
@@ -2761,7 +2795,10 @@ impl<'a> Vm<'a> {
                 Cont::FnReturn { .. } => {
                     return target_block.is_none();
                 }
-                Cont::BlockResult { .. } | Cont::TryCatch { .. } | Cont::TryFinally { .. } => {}
+                Cont::BlockResult { .. }
+                | Cont::IfBranch { .. }
+                | Cont::TryCatch { .. }
+                | Cont::TryFinally { .. } => {}
                 Cont::Block {
                     stmts_expr: blk_id,
                     next_stmt,
@@ -3149,8 +3186,14 @@ impl<'a> Vm<'a> {
                             value_span,
                             stmt_span,
                         } => {
+                            let stamped_stmt = self.stamp(stmt_span);
                             let eval_guard = match guard {
-                                Some(g) => Some(self.eval_guard_ref(g)?),
+                                Some(g) => {
+                                    let (gv, gspan) = self
+                                        .eval_guard_ref(g)
+                                        .map_err(|e| attach_span_stamped(e, &stamped_stmt))?;
+                                    Some((gv, span_or(&gspan, &stamped_stmt).clone()))
+                                }
                                 None => None,
                             };
                             self.cont_stack.push(Cont::Block {
@@ -3162,7 +3205,7 @@ impl<'a> Vm<'a> {
                                 optional: *optional,
                                 guard: eval_guard,
                                 value_span: self.stamp(value_span),
-                                stmt_span: self.stamp(stmt_span),
+                                stmt_span: stamped_stmt,
                             });
                             return Ok(VmAction::Eval(*value));
                         }
@@ -3171,10 +3214,17 @@ impl<'a> Vm<'a> {
                             boxed,
                             guard,
                             value: None,
+                            stmt_span,
                             ..
                         } => {
+                            let stamped_stmt = self.stamp(stmt_span);
                             let eval_guard = match guard {
-                                Some(g) => Some(self.eval_guard_ref(g)?),
+                                Some(g) => {
+                                    let (gv, gspan) = self
+                                        .eval_guard_ref(g)
+                                        .map_err(|e| attach_span_stamped(e, &stamped_stmt))?;
+                                    Some((gv, span_or(&gspan, &stamped_stmt).clone()))
+                                }
                                 None => None,
                             };
                             if *boxed {
@@ -3194,8 +3244,14 @@ impl<'a> Vm<'a> {
                             value_span,
                             stmt_span,
                         } => {
+                            let stamped_stmt = self.stamp(stmt_span);
                             let eval_guard = match guard {
-                                Some(g) => Some(self.eval_guard_ref(g)?),
+                                Some(g) => {
+                                    let (gv, gspan) = self
+                                        .eval_guard_ref(g)
+                                        .map_err(|e| attach_span_stamped(e, &stamped_stmt))?;
+                                    Some((gv, span_or(&gspan, &stamped_stmt).clone()))
+                                }
                                 None => None,
                             };
                             self.cont_stack.push(Cont::Block {
@@ -3209,7 +3265,7 @@ impl<'a> Vm<'a> {
                                 guard: eval_guard,
                                 value_span: self
                                     .stamp(value_span.as_ref().expect("let init value_span")),
-                                stmt_span: self.stamp(stmt_span),
+                                stmt_span: stamped_stmt,
                             });
                             return Ok(VmAction::Eval(*init));
                         }
@@ -3217,6 +3273,7 @@ impl<'a> Vm<'a> {
                             target,
                             name,
                             optional,
+                            target_opt,
                             value,
                             value_span,
                             span,
@@ -3266,6 +3323,7 @@ impl<'a> Vm<'a> {
                                 target: *target,
                                 name: name.clone(),
                                 optional: *optional,
+                                target_opt: *target_opt,
                                 value_span: self.stamp(value_span),
                                 stmt_span: self.stamp(span),
                                 member_kind: *member_kind,
@@ -3295,9 +3353,9 @@ impl<'a> Vm<'a> {
                 }
                 Ok(VmAction::Value(val))
             }
-            Cont::Loop { body } => {
+            Cont::Loop { expr_id, body } => {
                 self.maybe_collect_gc(None);
-                self.cont_stack.push(Cont::Loop { body });
+                self.cont_stack.push(Cont::Loop { expr_id, body });
                 Ok(VmAction::Eval(body))
             }
             Cont::TryCatch { .. } => Ok(VmAction::Value(val)),
@@ -3316,7 +3374,11 @@ impl<'a> Vm<'a> {
                 problem_span,
                 span,
             } => {
-                let pv = require_val(val, "the problem of a `throw`", &problem_span)?;
+                let pv = require_val(
+                    val,
+                    "the problem of a `throw`",
+                    span_or(&problem_span, &span),
+                )?;
                 let braced = keywords.is_some();
                 if !braced && let RuntimeValue::Error(ref err_obj) = pv {
                     return self.unwind(UnwindReason::Error(Arc::clone(err_obj)));
@@ -3330,7 +3392,8 @@ impl<'a> Vm<'a> {
                             class_name: Wtf8String::from(pv.class_name().as_ref()),
                             braced,
                         })
-                        .with_span(problem_span),
+                        .with_span(problem_span)
+                        .with_span(span),
                     ));
                 }
                 if let Some((kw_expr, kw_span)) = keywords {
@@ -3350,7 +3413,11 @@ impl<'a> Vm<'a> {
                 kw_span,
                 span,
             } => {
-                let kw_val = require_val(val, "the keyword arguments of a `throw`", &kw_span)?;
+                let kw_val = require_val(
+                    val,
+                    "the keyword arguments of a `throw`",
+                    span_or(&kw_span, &span),
+                )?;
                 if !matches!(
                     kw_val,
                     RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
@@ -3361,7 +3428,8 @@ impl<'a> Vm<'a> {
                             expected: vec![Wtf8String::from("Record")],
                             class_name: Wtf8String::from(kw_val.class_name().as_ref()),
                         })
-                        .with_span(kw_span),
+                        .with_span(kw_span)
+                        .with_span(span),
                     ));
                 }
                 let collected = record_map(&kw_val);
@@ -3426,28 +3494,35 @@ impl<'a> Vm<'a> {
                 target_block,
                 optional,
                 expr_span,
-                ..
+                span,
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
                         problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the value of a `break` or `return`"),
                         })
-                        .with_span(expr_span),
+                        .with_span(expr_span)
+                        .with_span(span),
                     ));
                 }
                 self.unwind(UnwindReason::LocalBreak { target_block, val })
             }
             Cont::BlockResult {
+                block_expr_id,
                 optional,
                 expr_span,
             } => {
                 if val.is_none() && !optional {
+                    let block_span = match &self.frame().code.exprs[block_expr_id.0 as usize] {
+                        CompiledExpr::Block { span, .. } => self.stamp(span),
+                        _ => Span::default(),
+                    };
                     return Err(EvalError::Runtime(
                         problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the result of this block"),
                         })
-                        .with_span(expr_span),
+                        .with_span(expr_span)
+                        .with_span(block_span),
                     ));
                 }
                 Ok(VmAction::Value(val))
@@ -3457,21 +3532,22 @@ impl<'a> Vm<'a> {
                 optional,
                 guard,
                 value_span,
-                ..
+                stmt_span,
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
                         problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the value of a `const`"),
                         })
-                        .with_span(value_span),
+                        .with_span(value_span)
+                        .with_span(stmt_span),
                     ));
                 }
                 if let (Some((gv, gspan)), Some(v)) = (guard, val.clone()) {
                     return self.begin_guard_check(
                         gv,
                         v,
-                        gspan,
+                        span_or(&gspan, &stmt_span).clone(),
                         GuardAfter::ConstStore { slot, val },
                     );
                 }
@@ -3484,21 +3560,22 @@ impl<'a> Vm<'a> {
                 boxed,
                 guard,
                 value_span,
-                ..
+                stmt_span,
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
                         problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the value of a `let`"),
                         })
-                        .with_span(value_span),
+                        .with_span(value_span)
+                        .with_span(stmt_span),
                     ));
                 }
                 if let (Some((gv, gspan)), Some(v)) = (guard.clone(), val.clone()) {
                     return self.begin_guard_check(
                         gv,
                         v,
-                        gspan,
+                        span_or(&gspan, &stmt_span).clone(),
                         GuardAfter::LetStore {
                             slot,
                             boxed,
@@ -3519,6 +3596,7 @@ impl<'a> Vm<'a> {
                 target,
                 name,
                 optional,
+                target_opt,
                 value_span,
                 stmt_span,
                 member_kind,
@@ -3529,13 +3607,27 @@ impl<'a> Vm<'a> {
                     MemberVarKind::Static => "the value of a static variable",
                     MemberVarKind::Local => "the value of an assignment",
                 };
-                if val.is_none() && !optional {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::VoidUsed {
-                            use_desc: Wtf8String::from(void_desc),
-                        })
-                        .with_span(value_span),
-                    ));
+                if val.is_none() {
+                    if !optional {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::VoidUsed {
+                                use_desc: Wtf8String::from(void_desc),
+                            })
+                            .with_span(value_span)
+                            .with_span(stmt_span),
+                        ));
+                    }
+                    if !target_opt {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::VoidUsed {
+                                use_desc: Wtf8String::from(
+                                    "the value of a variable not declared with `?`",
+                                ),
+                            })
+                            .with_span(value_span)
+                            .with_span(stmt_span),
+                        ));
+                    }
                 }
                 self.finish_assign_store(target, name, val, stmt_span, guard_mode)
             }
@@ -3646,7 +3738,7 @@ impl<'a> Vm<'a> {
                 right_span,
                 span,
             } => {
-                let lv = require_val(val, "a method argument", &left_span)?;
+                let lv = require_val(val, "a method argument", span_or(&left_span, &span))?;
                 self.cont_stack.push(Cont::BinaryRight {
                     op,
                     left_val: lv,
@@ -3661,7 +3753,7 @@ impl<'a> Vm<'a> {
                 right_span,
                 span,
             } => {
-                let rv = require_val(val, "a method argument", &right_span)?;
+                let rv = require_val(val, "a method argument", span_or(&right_span, &span))?;
                 let infix_name = binary_op_infix_name(op);
                 if op == BinaryOp::As {
                     let RuntimeValue::Class(ref target_cls) = rv else {
@@ -3712,8 +3804,9 @@ impl<'a> Vm<'a> {
                 left_span,
                 right,
                 right_span,
+                span,
             } => {
-                let b = require_bool(val, "if test", "an if test", &left_span)?;
+                let b = require_bool(val, "if test", "an if test", span_or(&left_span, &span))?;
                 if is_and && !b {
                     return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(
                         false,
@@ -3724,11 +3817,12 @@ impl<'a> Vm<'a> {
                         true,
                     )))));
                 }
-                self.cont_stack.push(Cont::LogicalRight { right_span });
+                self.cont_stack
+                    .push(Cont::LogicalRight { right_span, span });
                 Ok(VmAction::Eval(right))
             }
-            Cont::LogicalRight { right_span } => {
-                let b = require_bool(val, "if test", "an if test", &right_span)?;
+            Cont::LogicalRight { right_span, span } => {
+                let b = require_bool(val, "if test", "an if test", span_or(&right_span, &span))?;
                 Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(b)))))
             }
             Cont::VoidWrangler { expr_id, next_idx } => {
@@ -3756,20 +3850,28 @@ impl<'a> Vm<'a> {
                 val.is_none(),
             ))))),
             Cont::IfTest {
+                if_expr_id,
                 test_span,
                 then_branch,
                 else_branch,
-                ..
+                span,
             } => {
-                let cond = require_bool(val, "if test", "an if test", &test_span)?;
+                let cond = require_bool(val, "if test", "an if test", span_or(&test_span, &span))?;
                 if cond {
+                    if span_non_empty(&span) {
+                        self.cont_stack.push(Cont::IfBranch { if_expr_id });
+                    }
                     Ok(VmAction::Eval(then_branch))
                 } else if let Some(eb) = else_branch {
+                    if span_non_empty(&span) {
+                        self.cont_stack.push(Cont::IfBranch { if_expr_id });
+                    }
                     Ok(VmAction::Eval(eb))
                 } else {
                     Ok(VmAction::Value(None))
                 }
             }
+            Cont::IfBranch { .. } => Ok(VmAction::Value(val)),
             Cont::Get { name, span } => {
                 let recv = require_val(val, "the receiver of a getter call", &span)?;
                 if let RuntimeValue::UserObject(ref oh) = recv
@@ -3834,6 +3936,7 @@ impl<'a> Vm<'a> {
                 mut acc,
                 span,
             } => {
+                let is_msg_lit = matches!(kind, CallKind::MessageLiteral { .. });
                 match wait {
                     CallArgWait::Pos(arg_span) => {
                         let arg_use = match &kind {
@@ -3849,11 +3952,21 @@ impl<'a> Vm<'a> {
                             | CallKind::SuperMethod { name: m, .. } => arg_use_desc(Some(m)),
                             CallKind::MessageLiteral { .. } => "a message argument",
                         };
-                        let v = require_val(val, arg_use, &arg_span)?;
+                        let err_sp = if is_msg_lit {
+                            &arg_span
+                        } else {
+                            span_or(&arg_span, &span)
+                        };
+                        let v = require_val(val, arg_use, err_sp)?;
                         acc.pos_vals.push(v);
                     }
                     CallArgWait::Kw { key, val_span } => {
-                        let v = require_val(val, "a keyword argument", &val_span)?;
+                        let err_sp = if is_msg_lit {
+                            &val_span
+                        } else {
+                            span_or(&val_span, &span)
+                        };
+                        let v = require_val(val, "a keyword argument", err_sp)?;
                         acc.kw_vals.insert(key, v);
                     }
                 }
@@ -3883,7 +3996,8 @@ impl<'a> Vm<'a> {
                 keywords,
                 span,
             } => {
-                let args_val = require_val(val, args_use_desc(&name, false), &args_span)?;
+                let args_val =
+                    require_val(val, args_use_desc(&name, false), span_or(&args_span, &span))?;
                 if let Some((kw_expr, kw_span)) = keywords {
                     self.cont_stack.push(Cont::ApplyPartsKeywords {
                         receiver,
@@ -3905,7 +4019,8 @@ impl<'a> Vm<'a> {
                 kw_span,
                 span,
             } => {
-                let kw_val = require_val(val, args_use_desc(&name, true), &kw_span)?;
+                let kw_val =
+                    require_val(val, args_use_desc(&name, true), span_or(&kw_span, &span))?;
                 if !matches!(
                     kw_val,
                     RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
@@ -3916,7 +4031,8 @@ impl<'a> Vm<'a> {
                             expected: vec![Wtf8String::from("Record")],
                             class_name: Wtf8String::from(kw_val.class_name().as_ref()),
                         })
-                        .with_span(kw_span),
+                        .with_span(kw_span)
+                        .with_span(span),
                     ));
                 }
                 let kw_map = record_map(&kw_val);
@@ -3940,7 +4056,8 @@ impl<'a> Vm<'a> {
                 message_span,
                 span,
             } => {
-                let msg_val = require_val(val, "a message to apply", &message_span)?;
+                let msg_val =
+                    require_val(val, "a message to apply", span_or(&message_span, &span))?;
                 let (msg_name, pos_args, keywords) = match &msg_val {
                     RuntimeValue::Data(Value::Message(m)) => {
                         let args = m
@@ -3970,7 +4087,8 @@ impl<'a> Vm<'a> {
                                 expected: vec![Wtf8String::from("Message")],
                                 class_name: Wtf8String::from(other.class_name().as_ref()),
                             })
-                            .with_span(message_span),
+                            .with_span(message_span)
+                            .with_span(span),
                         ));
                     }
                 };
@@ -4012,7 +4130,7 @@ impl<'a> Vm<'a> {
                 key_span,
                 span,
             } => {
-                let kv = require_val(val, "a bracket key", &key_span)?;
+                let kv = require_val(val, "a bracket key", span_or(&key_span, &span))?;
                 if let RuntimeValue::UserObject(ref oh) = receiver {
                     return self.dispatch_user_object_op(oh.clone(), "op []", vec![kv], span);
                 }
@@ -4033,14 +4151,15 @@ impl<'a> Vm<'a> {
             Cont::Return {
                 optional,
                 expr_span,
-                ..
+                span,
             } => {
                 if val.is_none() && !optional {
                     return Err(EvalError::Runtime(
                         problem_err(Problem::VoidUsed {
                             use_desc: Wtf8String::from("the value of a `break` or `return`"),
                         })
-                        .with_span(expr_span),
+                        .with_span(expr_span)
+                        .with_span(span),
                     ));
                 }
                 self.unwind(UnwindReason::Return(val))
@@ -4054,7 +4173,11 @@ impl<'a> Vm<'a> {
             }
             Cont::Interpolate(state) => self.resume_interpolate(state, val),
             Cont::RecordChain(mut state) => {
-                let v = require_val(val, "a method argument", &state.arg_span)?;
+                let v = require_val(
+                    val,
+                    "a method argument",
+                    span_or(&state.arg_span, &state.call_span),
+                )?;
                 state.cur_args.push(v);
                 self.advance_record_chain(state)
             }
@@ -4119,6 +4242,14 @@ impl<'a> Vm<'a> {
                 cid
             }
             AssignTarget::TopLevelCell(cid) => cid,
+            AssignTarget::NotAVariable => {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::NotAVariable {
+                        reference: Wtf8String::from(flan_parse::reference_text_of(&name)),
+                    })
+                    .with_span(stmt_span),
+                ));
+            }
             AssignTarget::Unbound => {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::UnboundVariable {
@@ -4207,11 +4338,12 @@ impl<'a> Vm<'a> {
                     expected: vec![Wtf8String::from("Array")],
                     class_name: Wtf8String::from(args_val.class_name().as_ref()),
                 })
-                .with_span(args_span),
+                .with_span(args_span)
+                .with_span(span),
             ));
         }
         let pos_args = extract_dense_array_args(&args_val)
-            .map_err(|e| EvalError::Runtime(e.with_span(args_span)))?;
+            .map_err(|e| EvalError::Runtime(e.with_span(args_span).with_span(span.clone())))?;
         let keywords = kw_map.unwrap_or_default();
         match receiver {
             ApplyReceiver::SuperConstruct => self.eval_super_construct(pos_args, keywords, span),
@@ -5835,14 +5967,19 @@ impl<'a> Vm<'a> {
         let cc = &code.classes[class_code_id.0 as usize];
         let class_span = self.stamp(&cc.span);
 
-        let sv = require_val(super_val, "a class's superclass", &super_span)?;
+        let sv = require_val(
+            super_val,
+            "a class's superclass",
+            span_or(&super_span, &class_span),
+        )?;
         let RuntimeValue::Class(ref super_cls) = sv else {
             return Err(EvalError::Runtime(
                 problem_err(Problem::NotAClass {
                     class_name: sv.class_name_wtf8(),
                     operator: Wtf8String::from("extends"),
                 })
-                .with_span(super_span),
+                .with_span(super_span)
+                .with_span(class_span),
             ));
         };
         let super_cls = super_cls.clone();
@@ -5858,7 +5995,8 @@ impl<'a> Vm<'a> {
                             class_name: uh.name.clone(),
                             sealed: None,
                         })
-                        .with_span(super_span),
+                        .with_span(super_span)
+                        .with_span(class_span),
                     ));
                 }
                 let super_entry = self.heap.user_class(uh.id);
@@ -6368,6 +6506,139 @@ impl<'a> Vm<'a> {
         Ok(VmAction::Value(val))
     }
 
+    /// Extracts the enclosing non-empty span contributed by a single
+    /// continuation `cont` belonging to `self.call_stack[frame_idx]`.
+    fn cont_enclosing_span(&self, cont: &Cont, frame_idx: usize) -> Option<Span> {
+        let non_empty = |sp: &Span| span_non_empty(sp).then(|| sp.clone());
+        match cont {
+            Cont::Block {
+                stmts_expr: eid, ..
+            }
+            | Cont::BlockExit {
+                block_expr_id: eid, ..
+            }
+            | Cont::BlockResult {
+                block_expr_id: eid, ..
+            } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::Block { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::Loop { expr_id: eid, .. } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::Loop { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::IfBranch { if_expr_id: eid } => {
+                let frame = &self.call_stack[frame_idx];
+                if let CompiledExpr::If { span, .. } = &frame.code.exprs[eid.0 as usize]
+                    && span_non_empty(span)
+                {
+                    Some(stamp_span(span, &frame.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::ThrowProblem { span, .. }
+            | Cont::ThrowKeywords { span, .. }
+            | Cont::LocalBreak { span, .. }
+            | Cont::Return { span, .. }
+            | Cont::Unary { span, .. }
+            | Cont::BinaryLeft { span, .. }
+            | Cont::BinaryRight { span, .. }
+            | Cont::LogicalLeft { span, .. }
+            | Cont::LogicalRight { span, .. }
+            | Cont::IfTest { span, .. }
+            | Cont::Get { span, .. }
+            | Cont::CallTarget { span, .. }
+            | Cont::ApplyPartsTarget { span, .. }
+            | Cont::ApplyPartsArgs { span, .. }
+            | Cont::ApplyPartsKeywords { span, .. }
+            | Cont::ApplyMessageTarget { span, .. }
+            | Cont::ApplyMessageMsg { span, .. }
+            | Cont::IndexTarget { span, .. }
+            | Cont::IndexKey { span, .. } => non_empty(span),
+            Cont::CallArgs { kind, span, .. } => {
+                if matches!(kind, CallKind::MessageLiteral { .. }) {
+                    None
+                } else {
+                    non_empty(span)
+                }
+            }
+            Cont::Const { stmt_span, .. }
+            | Cont::Let { stmt_span, .. }
+            | Cont::Assign { stmt_span, .. } => non_empty(stmt_span),
+            Cont::MakeClassSuper {
+                class_code_id,
+                super_span,
+                ..
+            } => {
+                if span_non_empty(super_span) {
+                    Some(super_span.clone())
+                } else {
+                    let frame = &self.call_stack[frame_idx];
+                    let sp = &frame.code.classes[class_code_id.0 as usize].span;
+                    span_non_empty(sp).then(|| stamp_span(sp, &frame.code.source))
+                }
+            }
+            Cont::Interpolate(st) => non_empty(&st.call_span),
+            Cont::RecordChain(st) => non_empty(&st.call_span),
+            Cont::RunStaticCtors(batch) => {
+                if batch.cls_idx < batch.classes.len() {
+                    let rec = self.heap.user_class(batch.classes[batch.cls_idx].0);
+                    let sp = &rec.code.classes[rec.class_idx.0 as usize].span;
+                    span_non_empty(sp).then(|| stamp_span(sp, &rec.code.source))
+                } else {
+                    None
+                }
+            }
+            Cont::FnReturn { .. }
+            | Cont::TryCatch { .. }
+            | Cont::TryFinally { .. }
+            | Cont::FinallyResume { .. }
+            | Cont::GuardCheckAfter { .. }
+            | Cont::GuardEval(_)
+            | Cont::CoercionAfterOpAs { .. }
+            | Cont::CoercionAfterOpAsFrom { .. }
+            | Cont::StaticRefTarget { .. }
+            | Cont::FinishConstruct { .. }
+            | Cont::VoidWrangler { .. }
+            | Cont::IsPresent
+            | Cont::IsVoid
+            | Cont::CollectionIter(_) => None,
+        }
+    }
+
+    /// Walks `cont_stack` within the current call frame (stopping at
+    /// `Cont::FnReturn`, and at `Cont::TryCatch` when `stop_at_try` is true)
+    /// to inherit the nearest enclosing expression or statement span when a
+    /// spanless child node raises a runtime error.
+    fn enclosing_span_in_current_frame(&self, stop_at_try: bool) -> Option<Span> {
+        let frame_idx = self.call_stack.len().checked_sub(1)?;
+        for cont in self.cont_stack.iter().rev() {
+            match cont {
+                Cont::FnReturn { .. } => return None,
+                Cont::TryCatch { .. } if stop_at_try => return None,
+                _ => {
+                    if let Some(sp) = self.cont_enclosing_span(cont, frame_idx) {
+                        return Some(sp);
+                    }
+                }
+            }
+        }
+        None
+    }
+
     /// Walks `cont_stack` and `call_stack` from innermost to outermost to find
     /// the span an unspanned `ClassStateExec` `ObjectNotReady` error inherits
     /// from its innermost enclosing expression, statement, or call site.
@@ -6375,74 +6646,12 @@ impl<'a> Vm<'a> {
         let mut frame_idx = self.call_stack.len().checked_sub(1)?;
         for cont in self.cont_stack.iter().rev() {
             let candidate = match cont {
-                Cont::Block {
-                    stmts_expr: eid, ..
-                } => {
-                    let frame = &self.call_stack[frame_idx];
-                    if let CompiledExpr::Block { span, .. } = &frame.code.exprs[eid.0 as usize] {
-                        span.start.map(|_| stamp_span(span, &frame.code.source))
-                    } else {
-                        None
-                    }
-                }
                 Cont::FnReturn { .. } => {
                     let cs = self.call_stack[frame_idx].call_site.clone();
                     frame_idx = frame_idx.saturating_sub(1);
-                    cs.filter(|s| s.start.is_some())
+                    cs.filter(span_non_empty)
                 }
-                Cont::ThrowProblem { span, .. }
-                | Cont::ThrowKeywords { span, .. }
-                | Cont::LocalBreak { span, .. }
-                | Cont::Return { span, .. }
-                | Cont::Unary { span, .. }
-                | Cont::BinaryLeft { span, .. }
-                | Cont::BinaryRight { span, .. }
-                | Cont::IfTest { span, .. }
-                | Cont::Get { span, .. }
-                | Cont::CallTarget { span, .. }
-                | Cont::CallArgs { span, .. }
-                | Cont::ApplyPartsTarget { span, .. }
-                | Cont::ApplyPartsArgs { span, .. }
-                | Cont::ApplyPartsKeywords { span, .. }
-                | Cont::ApplyMessageTarget { span, .. }
-                | Cont::ApplyMessageMsg { span, .. }
-                | Cont::IndexTarget { span, .. }
-                | Cont::IndexKey { span, .. } => span.start.map(|_| span.clone()),
-                Cont::Const { stmt_span, .. }
-                | Cont::Let { stmt_span, .. }
-                | Cont::Assign { stmt_span, .. } => stmt_span.start.map(|_| stmt_span.clone()),
-                Cont::MakeClassSuper { super_span, .. } => {
-                    super_span.start.map(|_| super_span.clone())
-                }
-                Cont::Interpolate(st) => st.call_span.start.map(|_| st.call_span.clone()),
-                Cont::RecordChain(st) => st.call_span.start.map(|_| st.call_span.clone()),
-                Cont::RunStaticCtors(batch) => {
-                    if batch.cls_idx < batch.classes.len() {
-                        let rec = self.heap.user_class(batch.classes[batch.cls_idx].0);
-                        let sp = &rec.code.classes[rec.class_idx.0 as usize].span;
-                        sp.start.map(|_| stamp_span(sp, &rec.code.source))
-                    } else {
-                        None
-                    }
-                }
-                Cont::BlockExit { .. }
-                | Cont::Loop { .. }
-                | Cont::TryCatch { .. }
-                | Cont::TryFinally { .. }
-                | Cont::FinallyResume { .. }
-                | Cont::BlockResult { .. }
-                | Cont::GuardCheckAfter { .. }
-                | Cont::GuardEval(_)
-                | Cont::CoercionAfterOpAs { .. }
-                | Cont::CoercionAfterOpAsFrom { .. }
-                | Cont::StaticRefTarget { .. }
-                | Cont::FinishConstruct { .. }
-                | Cont::LogicalLeft { .. }
-                | Cont::LogicalRight { .. }
-                | Cont::VoidWrangler { .. }
-                | Cont::IsPresent
-                | Cont::IsVoid
-                | Cont::CollectionIter(_) => None,
+                _ => self.cont_enclosing_span(cont, frame_idx),
             };
             if candidate.is_some() {
                 return candidate;
@@ -7403,6 +7612,14 @@ fn args_use_desc(method_name: &Wtf8String, keywords: bool) -> &'static str {
         (_, false) => "the arguments of a method call",
         (_, true) => "the keyword arguments of a method call",
     }
+}
+
+fn span_non_empty(s: &Span) -> bool {
+    s.path.is_some() || s.start.is_some() || s.length.is_some()
+}
+
+fn span_or<'a>(part: &'a Span, parent: &'a Span) -> &'a Span {
+    if span_non_empty(part) { part } else { parent }
 }
 
 fn attach_span_stamped(err: EvalError, fallback: &Span) -> EvalError {
