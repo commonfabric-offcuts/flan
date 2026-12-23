@@ -24,8 +24,8 @@ use crate::compile::{
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
     FuncEntry, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel, ResolvedFnGuards,
-    SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassId, UserObjectHandle,
-    UserObjectId,
+    SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassHandleInfo, UserClassId,
+    UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{CollectionIterState, IterStep};
 use crate::methods::{
@@ -143,6 +143,10 @@ struct CallBuiltIns {
     /// Whether this call is being made by a built-in (rather than directly by
     /// user Flan code).
     is_callback: bool,
+    /// Whether this call is the program's outermost call made by a vat
+    /// desugaring (`CallSite.isOutermost` in JS): what makes it is none of the
+    /// program's text and ends stack traces.
+    is_outermost: bool,
     /// Built-in frames to attach to errors about making this call (arity,
     /// keywords, missing method, or a called `BuiltinFn`'s own error).
     for_call: Vec<RawStackFrame>,
@@ -156,9 +160,17 @@ impl CallBuiltIns {
         Self::default()
     }
 
+    fn outermost() -> Self {
+        Self {
+            is_outermost: true,
+            ..Self::default()
+        }
+    }
+
     fn same(frames: Vec<RawStackFrame>) -> Self {
         Self {
             is_callback: true,
+            is_outermost: false,
             for_call: frames.clone(),
             for_callee: frames,
         }
@@ -168,12 +180,13 @@ impl CallBuiltIns {
         Self::same(vec![RawStackFrame::built_in(name, source)])
     }
 
-    fn implicit_guard(outer: &[RawStackFrame]) -> Self {
+    fn implicit_guard(outer: &[RawStackFrame], is_outermost: bool) -> Self {
         let mut for_callee = Vec::with_capacity(outer.len() + 1);
         for_callee.push(RawStackFrame::built_in("assertAccepts", "core:base"));
         for_callee.extend_from_slice(outer);
         Self {
             is_callback: true,
+            is_outermost,
             for_call: outer.to_vec(),
             for_callee,
         }
@@ -187,6 +200,7 @@ pub(crate) struct CallFrame {
     pub(crate) class_env: Option<ClassEnv>,
     pub(crate) method_name: Option<Wtf8String>,
     pub(crate) call_site: Option<Span>,
+    pub(crate) is_outermost: bool,
     pub(crate) built_ins: Vec<RawStackFrame>,
     pub(crate) ctor_call_span: Option<Span>,
     pub(crate) locals: Vec<LocalSlot>,
@@ -328,6 +342,7 @@ struct ArgGuardState {
     class_env: Option<ClassEnv>,
     method_name: Option<Wtf8String>,
     call_site: Option<Span>,
+    is_outermost: bool,
     built_ins: Vec<RawStackFrame>,
     check_span: Span,
     locals: Vec<LocalSlot>,
@@ -495,7 +510,10 @@ enum GuardCallMode {
     Direct { method_name: Wtf8String },
     /// Implicit runtime check carrying any enclosing callback built-ins (empty
     /// except for parameter guards of a function called by a built-in).
-    Implicit { outer_built_ins: Vec<RawStackFrame> },
+    Implicit {
+        outer_built_ins: Vec<RawStackFrame>,
+        is_outermost: bool,
+    },
 }
 
 impl GuardCallMode {
@@ -506,7 +524,9 @@ impl GuardCallMode {
             Self::Direct { method_name } => {
                 vec![RawStackFrame::built_in(method_name.clone(), "core:base")]
             }
-            Self::Implicit { outer_built_ins } => outer_built_ins.clone(),
+            Self::Implicit {
+                outer_built_ins, ..
+            } => outer_built_ins.clone(),
         }
     }
 
@@ -515,7 +535,10 @@ impl GuardCallMode {
     fn callback_built_ins(&self) -> CallBuiltIns {
         match self {
             Self::Direct { method_name } => CallBuiltIns::single(method_name.clone(), "core:base"),
-            Self::Implicit { outer_built_ins } => CallBuiltIns::implicit_guard(outer_built_ins),
+            Self::Implicit {
+                outer_built_ins,
+                is_outermost,
+            } => CallBuiltIns::implicit_guard(outer_built_ins, *is_outermost),
         }
     }
 }
@@ -762,6 +785,7 @@ enum Cont {
         args: ExprId,
         args_span: Span,
         keywords: Option<(ExprId, Span)>,
+        is_outermost: bool,
         span: Span,
     },
     /// Arguments array of `ApplyParts` evaluated.
@@ -770,6 +794,7 @@ enum Cont {
         name: Wtf8String,
         args_span: Span,
         keywords: Option<(ExprId, Span)>,
+        is_outermost: bool,
         span: Span,
     },
     /// Keywords record of `ApplyParts` evaluated.
@@ -779,6 +804,7 @@ enum Cont {
         args_val: RuntimeValue,
         args_span: Span,
         kw_span: Span,
+        is_outermost: bool,
         span: Span,
     },
     /// Receiver of `target(*msg)` evaluated.
@@ -1100,6 +1126,7 @@ impl<'a> Vm<'a> {
                 class_env: None,
                 method_name: None,
                 call_site: None,
+                is_outermost: false,
                 built_ins: Vec::new(),
                 ctor_call_span: None,
                 locals: root_locals,
@@ -1276,7 +1303,7 @@ impl<'a> Vm<'a> {
     }
 
     fn maybe_collect_gc(&mut self, current_val: Option<&RuntimeValue>) {
-        if !self.heap.should_gc() {
+        if !self.heap.should_gc_with_vats(self.vats) {
             return;
         }
         let top_level = self.top_level;
@@ -1560,7 +1587,7 @@ impl<'a> Vm<'a> {
         check_span: Span,
         after: GuardAfter,
     ) -> Result<VmAction, EvalError> {
-        self.begin_guard_check_with_built_ins(guard, value, check_span, after, Vec::new())
+        self.begin_guard_check_with_built_ins(guard, value, check_span, after, Vec::new(), false)
     }
 
     fn begin_guard_check_with_built_ins(
@@ -1570,6 +1597,7 @@ impl<'a> Vm<'a> {
         check_span: Span,
         after: GuardAfter,
         outer_built_ins: Vec<RawStackFrame>,
+        is_outermost: bool,
     ) -> Result<VmAction, EvalError> {
         // Fast path for Class guards (`Class.assertAccepts` cannot be overridden).
         if let RuntimeValue::Class(ref cls) = guard {
@@ -1590,7 +1618,10 @@ impl<'a> Vm<'a> {
         // `assertAccepts` cannot be overridden, and an implicit guard check
         // only pushes `*assertAccepts` when it invokes program code.
         if let RuntimeValue::Guard(ref gh) = guard {
-            let mode = GuardCallMode::Implicit { outer_built_ins };
+            let mode = GuardCallMode::Implicit {
+                outer_built_ins,
+                is_outermost,
+            };
             let item_class = value.class_name_wtf8();
             self.cont_stack.push(Cont::GuardCheckAfter { after });
             self.cont_stack
@@ -1603,11 +1634,12 @@ impl<'a> Vm<'a> {
             return self.begin_guard_accepts(guard, value, check_span, mode);
         }
         // Any other value: invoke `.assertAccepts(value)` iteratively on the VM stack.
-        let call_built_ins = if outer_built_ins.is_empty() {
+        let mut call_built_ins = if outer_built_ins.is_empty() {
             CallBuiltIns::none()
         } else {
             CallBuiltIns::same(outer_built_ins)
         };
+        call_built_ins.is_outermost = is_outermost;
         self.cont_stack.push(Cont::GuardCheckAfter { after });
         self.dispatch_call_with_built_ins(
             guard,
@@ -1820,15 +1852,15 @@ impl<'a> Vm<'a> {
                 if accepted {
                     Ok(VmAction::Value(None))
                 } else {
-                    let problem = if let Some(sp) = guard.span {
+                    let problem = if let Some(ref sp) = guard.span {
                         Problem::NotAccepted {
                             guard_name: None,
                             class_name: item_class,
-                            span: Some(sp),
+                            span: Some(sp.clone()),
                         }
                     } else {
                         Problem::NotAccepted {
-                            guard_name: Some(guard.name),
+                            guard_name: Some(guard.name.clone()),
                             class_name: item_class,
                             span: None,
                         }
@@ -1974,12 +2006,14 @@ impl<'a> Vm<'a> {
                     continue;
                 }
                 let outer_built_ins = st.built_ins.clone();
+                let is_outermost = st.is_outermost;
                 return self.begin_guard_check_with_built_ins(
                     gv,
                     arg_val,
                     check_span,
                     GuardAfter::ArgGuardContinue(st),
                     outer_built_ins,
+                    is_outermost,
                 );
             }
         }
@@ -2011,6 +2045,7 @@ impl<'a> Vm<'a> {
             class_env: st.class_env,
             method_name: st.method_name,
             call_site: st.call_site,
+            is_outermost: st.is_outermost,
             built_ins: st.built_ins,
             ctor_call_span: Some(st.check_span),
             locals: st.locals,
@@ -2112,6 +2147,9 @@ impl<'a> Vm<'a> {
             built_in: visible[top_idx].code.is_internal,
         });
         for idx in (1..=top_idx).rev() {
+            if visible[idx].is_outermost {
+                break;
+            }
             frames.extend(visible[idx].built_ins.iter().cloned());
             frames.push(RawStackFrame {
                 span: visible[idx].call_site.clone(),
@@ -2452,6 +2490,7 @@ impl<'a> Vm<'a> {
                 keywords,
                 span,
             } => {
+                let is_outermost = self.frame().code.outermost_call == Some(expr_id);
                 let stamped = self.stamp(span);
                 let stamped_args = self.stamp(args_span);
                 let stamped_kw = keywords.as_ref().map(|(e, s)| (*e, self.stamp(s)));
@@ -2462,6 +2501,7 @@ impl<'a> Vm<'a> {
                             args: *args,
                             args_span: stamped_args,
                             keywords: stamped_kw,
+                            is_outermost,
                             span: stamped,
                         });
                         Ok(VmAction::Eval(tid))
@@ -2480,6 +2520,7 @@ impl<'a> Vm<'a> {
                             name: name.clone(),
                             args_span: stamped_args,
                             keywords: stamped_kw,
+                            is_outermost,
                             span: stamped,
                         });
                         Ok(VmAction::Eval(*args))
@@ -2490,6 +2531,7 @@ impl<'a> Vm<'a> {
                             name: name.clone(),
                             args_span: stamped_args,
                             keywords: stamped_kw,
+                            is_outermost,
                             span: stamped,
                         });
                         Ok(VmAction::Eval(*args))
@@ -3061,7 +3103,7 @@ impl<'a> Vm<'a> {
                         CompiledStmt::Placeholder => unreachable!("placeholder stmt"),
                         CompiledStmt::FuncsRun { entries } => {
                             self.eval_funcs_run(entries)?;
-                            if self.heap.should_gc() {
+                            if self.heap.should_gc_with_vats(self.vats) {
                                 self.cont_stack.push(Cont::Block {
                                     stmts_expr,
                                     next_stmt,
@@ -3992,6 +4034,7 @@ impl<'a> Vm<'a> {
                 args,
                 args_span,
                 keywords,
+                is_outermost,
                 span,
             } => {
                 let recv = require_val(val, receiver_use_desc(Some(&name)), &span)?;
@@ -4000,6 +4043,7 @@ impl<'a> Vm<'a> {
                     name,
                     args_span,
                     keywords,
+                    is_outermost,
                     span,
                 });
                 Ok(VmAction::Eval(args))
@@ -4009,6 +4053,7 @@ impl<'a> Vm<'a> {
                 name,
                 args_span,
                 keywords,
+                is_outermost,
                 span,
             } => {
                 let args_val =
@@ -4020,11 +4065,20 @@ impl<'a> Vm<'a> {
                         args_val,
                         args_span,
                         kw_span,
+                        is_outermost,
                         span,
                     });
                     return Ok(VmAction::Eval(kw_expr));
                 }
-                self.finish_apply_parts(receiver, name, args_val, args_span, None, span)
+                self.finish_apply_parts(
+                    receiver,
+                    name,
+                    args_val,
+                    args_span,
+                    None,
+                    is_outermost,
+                    span,
+                )
             }
             Cont::ApplyPartsKeywords {
                 receiver,
@@ -4032,6 +4086,7 @@ impl<'a> Vm<'a> {
                 args_val,
                 args_span,
                 kw_span,
+                is_outermost,
                 span,
             } => {
                 let kw_val =
@@ -4051,7 +4106,15 @@ impl<'a> Vm<'a> {
                     ));
                 }
                 let kw_map = record_map(&kw_val);
-                self.finish_apply_parts(receiver, name, args_val, args_span, Some(kw_map), span)
+                self.finish_apply_parts(
+                    receiver,
+                    name,
+                    args_val,
+                    args_span,
+                    Some(kw_map),
+                    is_outermost,
+                    span,
+                )
             }
             Cont::ApplyMessageTarget {
                 message,
@@ -4334,6 +4397,7 @@ impl<'a> Vm<'a> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn finish_apply_parts(
         &mut self,
         receiver: ApplyReceiver,
@@ -4341,6 +4405,7 @@ impl<'a> Vm<'a> {
         args_val: RuntimeValue,
         args_span: Span,
         kw_map: Option<BTreeMap<Wtf8String, RuntimeValue>>,
+        is_outermost: bool,
         span: Span,
     ) -> Result<VmAction, EvalError> {
         if !matches!(
@@ -4367,7 +4432,19 @@ impl<'a> Vm<'a> {
                 class_handle,
             } => self.dispatch_super_method(this_val, class_handle, name, pos_args, keywords, span),
             ApplyReceiver::Value(recv) => {
-                self.dispatch_call(recv, Some(name), pos_args, keywords, span)
+                let built_ins = if is_outermost {
+                    CallBuiltIns::outermost()
+                } else {
+                    CallBuiltIns::none()
+                };
+                self.dispatch_call_with_built_ins(
+                    recv,
+                    Some(name),
+                    pos_args,
+                    keywords,
+                    span,
+                    built_ins,
+                )
             }
         }
     }
@@ -4384,7 +4461,14 @@ impl<'a> Vm<'a> {
             (p.len(), k.len())
         };
         if pos_len == 0 && kw_len == 0 {
-            return self.finish_static_call_args(receiver, kind, Vec::new(), BTreeMap::new(), span);
+            return self.finish_static_call_args(
+                expr_id,
+                receiver,
+                kind,
+                Vec::new(),
+                BTreeMap::new(),
+                span,
+            );
         }
         let acc = Box::new(CallArgsAcc::new(pos_len));
         self.advance_call_args(expr_id, receiver, kind, 0, acc, span)
@@ -4447,7 +4531,7 @@ impl<'a> Vm<'a> {
         }
 
         let CallArgsAcc { pos_vals, kw_vals } = *acc;
-        self.finish_static_call_args(receiver, kind, pos_vals, kw_vals, span)
+        self.finish_static_call_args(expr_id, receiver, kind, pos_vals, kw_vals, span)
     }
 
     fn advance_record_chain(
@@ -4549,12 +4633,14 @@ impl<'a> Vm<'a> {
 
     fn finish_static_call_args(
         &mut self,
+        expr_id: ExprId,
         receiver: Option<RuntimeValue>,
         kind: CallKind,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         span: Span,
     ) -> Result<VmAction, EvalError> {
+        let is_outermost = self.frame().code.outermost_call == Some(expr_id);
         match kind {
             CallKind::MessageLiteral { msg_name } => {
                 let mut builder = RuntimeArrayBuilder::new();
@@ -4593,20 +4679,36 @@ impl<'a> Vm<'a> {
                 keywords,
                 span,
             ),
-            CallKind::Direct => self.dispatch_call(
-                receiver.expect("call receiver"),
-                None,
-                pos_args,
-                keywords,
-                span,
-            ),
-            CallKind::Method { name, .. } => self.dispatch_call(
-                receiver.expect("call receiver"),
-                Some(name),
-                pos_args,
-                keywords,
-                span,
-            ),
+            CallKind::Direct => {
+                let built_ins = if is_outermost {
+                    CallBuiltIns::outermost()
+                } else {
+                    CallBuiltIns::none()
+                };
+                self.dispatch_call_with_built_ins(
+                    receiver.expect("call receiver"),
+                    None,
+                    pos_args,
+                    keywords,
+                    span,
+                    built_ins,
+                )
+            }
+            CallKind::Method { name, .. } => {
+                let built_ins = if is_outermost {
+                    CallBuiltIns::outermost()
+                } else {
+                    CallBuiltIns::none()
+                };
+                self.dispatch_call_with_built_ins(
+                    receiver.expect("call receiver"),
+                    Some(name),
+                    pos_args,
+                    keywords,
+                    span,
+                    built_ins,
+                )
+            }
         }
     }
 
@@ -5697,6 +5799,7 @@ impl<'a> Vm<'a> {
                 class_env,
                 method_name,
                 call_site,
+                is_outermost: built_ins.is_outermost,
                 built_ins: built_ins.for_callee,
                 check_span: call_span,
                 locals,
@@ -5735,6 +5838,7 @@ impl<'a> Vm<'a> {
             class_env,
             method_name,
             call_site,
+            is_outermost: built_ins.is_outermost,
             built_ins: built_ins.for_callee,
             ctor_call_span: Some(call_span),
             locals,
@@ -6124,7 +6228,7 @@ impl<'a> Vm<'a> {
             mb.into_string()
         });
 
-        let handle = UserClassHandle {
+        let handle = UserClassHandle::new(UserClassHandleInfo {
             id: UserClassId(0),
             iota: class_iota,
             meta_iota,
@@ -6135,7 +6239,7 @@ impl<'a> Vm<'a> {
             meta_iota_name,
             is_final: cc.is_final,
             superclass: Arc::new(super_cls),
-        };
+        });
         let allocated = self.heap.alloc_user_class(UserClassEntry {
             code: Rc::clone(&code),
             class_idx: class_code_id,

@@ -997,7 +997,7 @@ impl Session {
                 }
                 drop(code);
                 drop(checkpoint);
-                if self.heap.should_gc() {
+                if self.heap.should_gc_with_vats(&self.vats) {
                     self.collect_session_roots(root_res.value.as_ref());
                 } else {
                     if self.heap.gc_count() != gc_before {
@@ -1028,7 +1028,7 @@ impl Session {
                 } else {
                     drop(checkpoint);
                 }
-                if self.heap.should_gc() {
+                if self.heap.should_gc_with_vats(&self.vats) {
                     self.collect_session_roots(None);
                 } else {
                     if self.heap.gc_count() != gc_before {

@@ -399,6 +399,7 @@ impl InputStreamState {
 pub struct InputStreamHandle {
     id: i64,
     vat_id: VatId,
+    uid: u64,
     name: Wtf8String,
     state: Arc<Mutex<InputStreamState>>,
 }
@@ -434,6 +435,7 @@ impl InputStreamHandle {
         Self {
             id,
             vat_id,
+            uid: 0,
             name: name.into(),
             state: Arc::new(Mutex::new(InputStreamState::new(
                 source,
@@ -443,12 +445,19 @@ impl InputStreamHandle {
         }
     }
 
+    /// Returns this stream's unique remade-capability UID (`0` for native
+    /// streams with non-internal iotas).
+    pub const fn uid(&self) -> u64 {
+        self.uid
+    }
+
     /// Creates an initially-closed input stream (used for `stdin` when `flan -`
     /// has already read the program from standard input).
     pub fn new_closed(id: i64, name: impl Into<Wtf8String>, is_terminal: bool) -> Self {
         Self {
             id,
             vat_id: VatId::ROOT,
+            uid: 0,
             name: name.into(),
             state: Arc::new(Mutex::new(InputStreamState::new(
                 Box::new(EmptyByteSource),
@@ -1545,6 +1554,7 @@ impl OpenedFile {
 pub struct FileSystemHandle {
     id: i64,
     vat_id: VatId,
+    uid: u64,
     opener: Arc<dyn FileOpener>,
     opened: Arc<Mutex<Vec<OpenedFile>>>,
 }
@@ -1569,9 +1579,16 @@ impl FileSystemHandle {
         Self {
             id,
             vat_id,
+            uid: 0,
             opener,
             opened: Arc::new(Mutex::new(Vec::new())),
         }
+    }
+
+    /// Returns this handle's unique remade-capability UID (`0` for native
+    /// handles with non-internal iotas).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns this grant's unique sequence number.
