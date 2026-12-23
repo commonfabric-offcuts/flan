@@ -66,6 +66,18 @@ nowhere@0+90: Index must be an `Int`; got a value of class `Symbol`.
 exit 1
 
 #
+# In a constructor, that is the innermost block around with a span: here the one
+# which holds an initializer whose value its guard does not accept.
+#
+
+$ flan initializer.fval1
+--
+stderr:
+nowhere@7+20: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
 # So it is in the stack of an error which a `try` catches: the first frame which
 # is not built in is located at the `try`, where nothing inside has a span.
 #

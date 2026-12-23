@@ -78,7 +78,8 @@ import { SuperConstruction } from '#p/SuperConstruction';
 /**
  * @typedef {{ inits: ReadonlyArray<VarSetExec|LoggedVarSetExec>,
  *   post: ReadonlyArray<VarSetExec|LoggedVarSetExec>, quiet: boolean,
- *   pass: boolean, span: ?FlanSpan, superSpan: ?FlanSpan }} SimpleConstructor
+ *   pass: boolean, span: ?FlanSpan, superSpan: ?FlanSpan,
+ *   callSpan: ?FlanSpan }} SimpleConstructor
  * A constructor run with no function made or called (see `ClassExec`): the
  * assignments of instance variables it makes before its call of the
  * superclass's construction (`inits`) and after it (`post`); whether those are
@@ -87,8 +88,9 @@ import { SuperConstruction } from '#p/SuperConstruction';
  * the one the parser writes for a class with no constructor does, or is
  * `super()`, with none (so that `new` takes none); the constructor's span
  * (`span`), or that of the nearest part around it which has one, or `null` for
- * none; and the call's span (`superSpan`), the constructor's for a call the
- * parser wrote in one, or `null` for none.
+ * none; the call's span (`superSpan`), the constructor's for a call the parser
+ * wrote in one, or `null` for none; and the span an error of the call is
+ * located at (`callSpan`): that one, or that of the nearest part around it.
  */
 /**
  * @typedef {{
@@ -1014,7 +1016,8 @@ export class ClassExec {
           SuperConstruction.superConstruct(obj, superclass, [],
             ClassExec.#NO_KEYWORDS);
         } catch (e) {
-          throw Frames.errorOfCall(e, site);
+          throw FlanRuntimeError.withSpan(
+            Frames.errorOfCall(e, site), simple.callSpan);
         }
       }
 

@@ -25,11 +25,11 @@ import { KeywordListExec } from '#p/KeywordListExec';
 import { LexicalScope } from '#p/LexicalScope';
 import { LiteralExec } from '#p/LiteralExec';
 import { LocalBreakExec } from '#p/LocalBreakExec';
+import { LocatedExec } from '#p/LocatedExec';
 import { LoggedVarSetExec } from '#p/LoggedVarSetExec';
 import { LoopExec } from '#p/LoopExec';
 import { MemberGuardExec } from '#p/MemberGuardExec';
 import { MessageExec } from '#p/MessageExec';
-import { ProgramExec } from '#p/ProgramExec';
 import { SendExec } from '#p/SendExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
@@ -299,7 +299,7 @@ export class Translator {
       scope.declareConstant(name, value);
     }
 
-    const exec = Translator.#programExecOf(
+    const exec = Translator.#located(
       this.#translateExpression(program.body, path, scope), span);
 
     return {
@@ -350,7 +350,7 @@ export class Translator {
       : this.#translateExpression(program.body, path, scope);
 
     return {
-      exec:           Translator.#programExecOf(body, span),
+      exec:           Translator.#located(body, span),
       frameSize:      scope.frameSize,
       externalNames:  scope.externalNames,
       exportedDefs:   Object.freeze(exportedDefs),
@@ -385,7 +385,7 @@ export class Translator {
     const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
     const itemName = (argDecls.length === 2) ? argDecls[1].name : null;
     const itemSlot = (itemName !== null) ? scope.declareLocal(itemName) : -1;
-    const body     = Translator.#programExecOf(
+    const body     = Translator.#located(
       this.#translateExpression(func.expr, path, scope),
       Translator.#spanOf(func, path) ?? Translator.#spanOf(program, null));
 
@@ -494,30 +494,36 @@ export class Translator {
 
         const target = this.#breakTargets.get(node);
 
+        const message      = /** @type {Message} */ (node.staticMessage);
+        const { keywords } = message;
+        const messagePath  = message.span?.path ?? inner;
+
         if (target !== undefined) {
           // A call of a block's breaker which gives a breaking value (see
           // `BreakPaths`).
           return new LocalBreakExec(
-            (/** @type {*} */ (node.args).length === 0)
+            (message.args.length === 0)
               ? null
-              : this.#translateExpression(
-                /** @type {*} */ (node.args)[0], inner, scope),
+              : this.#translateFused(message.args[0], messagePath, scope),
             span, target);
         }
 
-        const message      = /** @type {Message} */ (node.staticMessage);
-        const { keywords } = message;
+        // A parse gives a call's message no span, so it is no part for an
+        // error to be located at.
+        const partOf = (/** @type {FlanExpression} */ part) =>
+          ((message.span === null)
+            ? this.#translateExpression(part, inner, scope)
+            : this.#translateFused(part, messagePath, scope));
 
         return new CallExec(
           this.#translateExpression(node.target, inner, scope), message.name,
-          message.args.map((arg) =>
-            this.#translateExpression(arg, inner, scope)),
+          message.args.map(partOf),
           span,
           (keywords === null)
             ? null
             : keywords.map((k, i) => ((i % 2) === 0)
               ? /** @type {string} */ (k)
-              : this.#translateExpression(/** @type {*} */ (k), inner, scope)),
+              : partOf(/** @type {*} */ (k))),
           this.#iotaPlan.isOutermostCall(node));
       }
 
@@ -701,12 +707,15 @@ export class Translator {
       (bindSelf && node.bindsOwnName) ? node.ownName : null);
 
     const resolveFnGuard = (/** @type {VarRef} */ varRef,
-        guardPath = inner) => {
+        /** @type {{ span: ?FlanSpan }} */ holder) => {
+      const around    = Translator.#spanOf(holder, inner);
+      const guardPath = around?.path ?? inner;
+
       if ((guardEnv !== null) && (guardEnv.staticMemberNames !== null)
           && guardEnv.staticMemberNames.has(varRef.name)) {
         return {
           guard:       this.#translateGuardRef(varRef, guardPath,
-            /** @type {LexicalScope} */ (guardEnv.staticScope), false),
+            /** @type {LexicalScope} */ (guardEnv.staticScope), false, around),
           deferStatic: true
         };
       }
@@ -717,7 +726,7 @@ export class Translator {
 
       return {
         guard:       this.#translateGuardRef(varRef, guardPath, targetScope,
-          false),
+          false, around),
         deferStatic: false
       };
     };
@@ -748,7 +757,7 @@ export class Translator {
       }
 
       if (a.guard !== null) {
-        const resolved = resolveFnGuard(a.guard);
+        const resolved = resolveFnGuard(a.guard, a);
 
         argChecks.push(resolved.deferStatic
           ? { slot, guard: resolved.guard, deferStatic: true }
@@ -804,8 +813,10 @@ export class Translator {
     let resultDeferStatic = false;
 
     if (node.resultGuardRef !== null) {
+      // Its span is its own or its `OptionalGuard`'s, and no other's: a check
+      // of a result by a guard with neither is located at the function's body.
       const resolved = resolveFnGuard(node.resultGuardRef,
-        Translator.#resultGuardPathOf(node, inner));
+        /** @type {{ span: ?FlanSpan }} */ (node.resultGuard));
 
       resultGuard       = resolved.guard;
       resultDeferStatic = resolved.deferStatic;
@@ -861,7 +872,7 @@ export class Translator {
       return null;
     }
 
-    return new ArgListExec(pieces, Translator.#spanOf(node, path));
+    return new ArgListExec(pieces, this.#fusedSpanOf(node, path));
   }
 
   /**
@@ -916,14 +927,15 @@ export class Translator {
       }
 
       case 'block': {
-        const operand = Translator.#optOperandOf(node);
+        const def = Translator.#optVarDefOf(node);
 
-        if (operand === null) {
+        if (def === null) {
           return false;
         }
 
         pieces.push({
-          exec:   this.#translateExpression(operand, inner, scope),
+          exec:   this.#translateFused(
+            def.expr, def.span?.path ?? inner, scope),
           kind:   'opt',
           method: null,
           span
@@ -935,7 +947,7 @@ export class Translator {
       case 'call': {
         if (Translator.#isArrayConversion(node)) {
           pieces.push({
-            exec:   this.#translateExpression(node, path, scope),
+            exec:   this.#translateFused(node, path, scope),
             kind:   'spread',
             method: null,
             span
@@ -952,7 +964,8 @@ export class Translator {
         } else if ((target.kind === 'intrinsics') && (name === 'array')) {
           for (const arg of args) {
             pieces.push({
-              exec:   this.#translateExpression(arg, inner, scope),
+              exec:   this.#translateFused(
+                arg, node.message.span?.path ?? inner, scope),
               kind:   'one',
               method: name,
               span
@@ -991,7 +1004,7 @@ export class Translator {
     const pieces = [];
 
     return (this.#standard && this.#addKeywordPieces(node, path, scope, pieces))
-      ? new KeywordListExec(pieces, Translator.#spanOf(node, path))
+      ? new KeywordListExec(pieces, this.#fusedSpanOf(node, path))
       : null;
   }
 
@@ -1040,7 +1053,8 @@ export class Translator {
 
           pieces.push({
             key,
-            exec:   this.#translateExpression(args[i + 1], inner, scope),
+            exec:   this.#translateFused(
+              args[i + 1], node.message.span?.path ?? inner, scope),
             opt:    false,
             method: name,
             span
@@ -1147,15 +1161,16 @@ export class Translator {
 
     if (parts !== null) {
       const { args, keywords } = parts;
+      const messagePath        = message.span?.path ?? path;
 
       return new ApplyExec(target, parts.name,
-        this.#argListOf(args, path, scope)
-          ?? this.#translateExpression(args, path, scope),
+        this.#argListOf(args, messagePath, scope)
+          ?? this.#translateFused(args, messagePath, scope),
         span,
         (keywords === null)
           ? null
-          : (this.#keywordListOf(keywords, path, scope)
-            ?? this.#translateExpression(keywords, path, scope)),
+          : (this.#keywordListOf(keywords, messagePath, scope)
+            ?? this.#translateFused(keywords, messagePath, scope)),
         this.#iotaPlan.isOutermostCall(node));
     } else if ((message.kind === 'literal')
         && (message.value.typeName === 'message')) {
@@ -1322,8 +1337,15 @@ export class Translator {
         }
       }
 
+      const pathOf = (/** @type {object} */ st) =>
+        simple.paths.get(st) ?? path;
+      // The blocks they are in are not there to locate an error of one.
       const setsOf = (/** @type {ReadonlyArray<VarSet>} */ list) =>
-        list.map((st) => this.#translateVarSet(st, path, instanceScope));
+        list.map((st) => this.#translateVarSet(
+          st, pathOf(st), instanceScope, true));
+
+      const superSpan =
+        Translator.#spanOf(simple.call, pathOf(simple.call)) ?? ctorSpan;
 
       simpleExec = {
         inits:     setsOf(simple.inits),
@@ -1332,7 +1354,8 @@ export class Translator {
           (st.expr.kind === 'literal') && !instanceGuarded.has(st.name)),
         pass:      simple.pass,
         span:      ctorSpan ?? this.#nearestSpanOf(ctor),
-        superSpan: Translator.#spanOf(simple.call, path) ?? ctorSpan
+        superSpan,
+        callSpan:  superSpan ?? this.#nearestSpanOf(simple.call)
       };
     } else {
       const memberInit = (instanceGuarded.size === 0)
@@ -1869,7 +1892,7 @@ export class Translator {
     return new ApplyExec(new SuperTargetExec(thisRef, superRef, callSpan),
       Class.SUPER_CONSTRUCT_METHOD,
       listed
-        ? new ArgListExec(pieces, Translator.#spanOf(args, path))
+        ? new ArgListExec(pieces, this.#fusedSpanOf(args, path))
         : this.#translateExpression(args, path, scope),
       callSpan,
       (keywords === null)
@@ -2049,12 +2072,15 @@ export class Translator {
    * @param {boolean} outer Whether to resolve in the enclosing scope
    *   (`resolveOuter`, for function argument and result guards) or in `scope`
    *   directly (for declaration guards).
+   * @param {?FlanSpan} [around] The span of what the guard is written in (an
+   *   argument, or an `OptionalGuard`), which locates it if it has none of its
+   *   own; or `null` (the default) for none.
    * @returns {ExpressionExec} The translated guard expression.
    * @throws {FlanRuntimeError} Thrown if `varRef` resolves to a `let`
    *   variable (`MutableGuard`).
    */
-  #translateGuardRef(varRef, path, scope, outer) {
-    const guardSpan = Translator.#spanOf(varRef, path);
+  #translateGuardRef(varRef, path, scope, outer, around = null) {
+    const guardSpan = Translator.#spanOf(varRef, path) ?? around;
     const slotRef   = outer
       ? scope.resolveOuter(varRef.name)
       : scope.resolve(varRef.name);
@@ -2220,12 +2246,12 @@ export class Translator {
       const call  = /** @type {Call} */ (node);
       const args  = /** @type {ReadonlyArray<FlanExpression>} */ (call.args);
       const span  = Translator.#spanOf(call, path);
-      const inner = span?.path ?? path;
+      const inner = call.message.span?.path ?? span?.path ?? path;
 
       return new LocalBreakExec(
         (args.length === 0)
           ? null
-          : this.#translateExpression(args[0], inner, scope),
+          : this.#translateFused(args[0], inner, scope),
         span);
     }
 
@@ -2331,6 +2357,38 @@ export class Translator {
   }
 
   /**
+   * Gets the span of a part which is fused with the one around it: its own, or
+   * that of the nearest part around it which has one.
+   *
+   * @param {FlanNode} node The part's node.
+   * @param {?string} path The path it inherits, or `null` for none.
+   * @returns {?FlanSpan} The span, or `null` for none.
+   */
+  #fusedSpanOf(node, path) {
+    return Translator.#spanOf(node, path) ?? this.#nearestSpanOf(node);
+  }
+
+  /**
+   * Translates an expression right inside a part which is fused with the one
+   * around that, and so is not there to locate an error of it: as
+   * {@link #translateExpression} does, but with the nearest span around it if
+   * it has none of its own.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {ExpressionExec} Its translation.
+   */
+  #translateFused(node, path, scope) {
+    const exec = this.#translateExpression(node, path, scope);
+
+    // A literal has no errors, and what is made for one looks for it.
+    return ((node.span !== null) || (exec instanceof LiteralExec))
+      ? exec
+      : Translator.#located(exec, this.#nearestSpanOf(node));
+  }
+
+  /**
    * Notes the root of the tree which is about to be translated.
    *
    * @param {FlanNode} root The root.
@@ -2363,10 +2421,15 @@ export class Translator {
    * @param {VarSet} statement The assignment.
    * @param {?string} path The path its span inherits, or `null` for none.
    * @param {LexicalScope} scope The current lexical scope.
+   * @param {boolean} [isFused] Whether the block it is in is fused with what is
+   *   around that (`false` by default), and so is not there to locate an error
+   *   of it.
    * @returns {VarSetExec|LoggedVarSetExec} Its translation.
    */
-  #translateVarSet(statement, path, scope) {
-    const setSpan     = Translator.#spanOf(statement, path);
+  #translateVarSet(statement, path, scope, isFused = false) {
+    const setSpan     = isFused
+      ? this.#fusedSpanOf(statement, path)
+      : Translator.#spanOf(statement, path);
     const simpleGuard = this.#simpleMemberGuards.get(statement) ?? null;
     const slotGuard   = this.#memberGuardSlots.get(statement) ?? null;
     let   guardExec   = null;
@@ -2431,7 +2494,10 @@ export class Translator {
    * @param {ReadonlyMap<string, *>} guarded The guarded `const` instance
    *   variables, by name.
    * @returns {?{ inits: ReadonlyArray<*>, post: ReadonlyArray<*>,
-   *   pass: boolean, call: * }} The parts, or `null`.
+   *   pass: boolean, call: *, paths: ReadonlyMap<object, string> }} The parts,
+   *   or `null`: `call` is the call of the superclass's construction, and
+   *   `paths` has the path which each statement inherits from the constructor
+   *   or a block in it, for each which inherits one.
    */
   static #simpleConstructorElseNull(ctor, names, guarded) {
     const argDecls     = ctor.args;
@@ -2453,8 +2519,11 @@ export class Translator {
     const inits = [];
     /** @type {Array<*>} */
     const post  = [];
+    /** @type {Map<object, string>} */
+    const paths = new Map();
     let   calls = 0;
     let   call  = null;
+    let   path  = ctor.span?.path ?? null;
 
     for (let b = /** @type {*} */ (ctor.expr); b !== null; b = b.result) {
       if ((b.kind !== 'block') || (b.breakerName !== null)
@@ -2462,7 +2531,13 @@ export class Translator {
         return null;
       }
 
+      path = b.span?.path ?? path;
+
       for (const st of b.statements) {
+        if (path !== null) {
+          paths.set(st, path);
+        }
+
         if ((st.kind === 'varSet') && names.has(st.name)) {
           ((calls === 0) ? inits : post).push(st);
         } else if (pass
@@ -2505,7 +2580,7 @@ export class Translator {
       }
     }
 
-    return { inits, post, pass, call };
+    return { inits, post, pass, call, paths };
   }
 
   /**
@@ -2601,13 +2676,13 @@ export class Translator {
   }
 
   /**
-   * Gets the operand of an optional argument or element, as the parser
-   * desugars one.
+   * Gets the definition whose value is the operand of an optional argument or
+   * element, as the parser desugars one.
    *
    * @param {Block} block The block.
-   * @returns {?FlanExpression} The operand, or `null`.
+   * @returns {?VarDef} The definition, or `null`.
    */
-  static #optOperandOf(block) {
+  static #optVarDefOf(block) {
     const { result, vars } = block;
 
     if ((block.breakerName !== null) || (block.funcs.length !== 0)
@@ -2636,18 +2711,19 @@ export class Translator {
       return null;
     }
 
-    return def.expr;
+    return def;
   }
 
   /**
-   * Gets a program's body as the program evaluates it (see `ProgramExec`).
+   * Gets an expression with the span of a part around it, if that has one (see
+   * `LocatedExec`).
    *
-   * @param {ExpressionExec} body The body, translated.
-   * @param {?FlanSpan} span The program's span, or `null` for none.
+   * @param {ExpressionExec} exec The expression, translated.
+   * @param {?FlanSpan} span The part's span, or `null` for none.
    * @returns {ExpressionExec} What evaluates it.
    */
-  static #programExecOf(body, span) {
-    return (span === null) ? body : new ProgramExec(body, span);
+  static #located(exec, span) {
+    return (span === null) ? exec : new LocatedExec(exec, span);
   }
 
   /**

@@ -8,8 +8,8 @@ import {
 } from '@this/error';
 import {
   Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode,
-  IgnoredResults, IsVoid, Literal, Message, Program, Throw, Try, VarRef,
-  VoidWrangler
+  IgnoredResults, Intrinsics, IsVoid, Literal, Message, OptionalGuard, Program,
+  Throw, Try, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -552,6 +552,30 @@ describe('evaluation', () => {
     test('is located at the function it arises in', () => {
       expect(spanOf('[1][@x]', (e) => Call.of(
         FunctionNode.of(null, [], e, SPAN), 'op ()', []))).toEqual(SPAN);
+    });
+
+    // Each of these is a part which the translation fuses with the one around
+    // it, so that nothing is made for it to locate an error.
+    test.each([
+      ['the message of a call', (e) => Call.ofMessage(ONE,
+        Message.of('m', [e], SPAN), null)],
+      ['a keyword argument\'s message', (e) => Call.ofMessage(ONE,
+        Message.of('m', [], SPAN, ['k', e]), null)],
+      ['the call which makes a message', (e) => Call.ofMessage(ONE,
+        Call.of(Intrinsics.of(), 'message',
+          [Literal.of(new FabricSymbol('m')), e], SPAN), null)],
+      ['the message of a breaker\'s call', (e) => Block.of([], Call.ofMessage(
+        VarRef.of('b'), Message.of('break', [e], SPAN), null), null, 'b')],
+      ['an `OptionalGuard`', () => Call.of(FunctionNode.of(null, [], ONE, null,
+        null, true, false, OptionalGuard.of(VarRef.of('guard'), SPAN)),
+      'op ()', [])]
+    ])('is located at %s', (label_unused, wrap) => {
+      const vat = new Vat(StandardImports.of({}));
+      const env = envOf(vat).with('guard', FabricError.CLASS);
+      const e   = FlanAst.withoutSpans(FlanParser.parseExpression('[1][@x]'));
+
+      expect(thrown(() => vat.prepareExpression(wrap(e))
+        .evaluateElseNull(env)).span).toEqual(SPAN);
     });
 
     test('is located at the `try` which catches it, in the stack', () => {
