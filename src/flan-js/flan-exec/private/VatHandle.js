@@ -478,7 +478,7 @@ export class VatHandle {
   #endedError() {
     const ending = /** @type {Ending} */ (this.#ending);
     const { name, facts } = ending;
-    const stack  = Frames.capture(Frames.state.callSite);
+    const stack  = Frames.captureInBuiltIn();
     const cause  = new FabricError(SystemIotas.INTERNAL.makeIota(),
       ErrorValues.problemValueOf(name, facts), null, ending.stack ?? []);
     const reason = ProblemCatalog.messageOf(name, facts) ?? name;

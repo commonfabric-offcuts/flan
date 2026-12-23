@@ -47,7 +47,9 @@ const all = [argGuard, varGuard, getter, constructed, defined]
 
 all.forEach(fn (-, f) {
   try { f() } catch (e) {
-    const sites = e.stack.map(fn (-, at) => locationOf(at[@span]))
+    const frames = e.stack.filter(fn (-, frame) => !frame[@builtIn]?)
+    const sites  = frames.map(fn (-, frame) => locationOf(frame[@span]))
+
     stdout.printStr(`${f.name}: ${sites[0]}, ${sites[1]}\n`)
   }
 })

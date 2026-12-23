@@ -398,18 +398,13 @@ fn call_errors_location_of(
     text_arg: Option<&RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let name = "locationOf";
-    let lookup_field = |key: &str| -> Option<RuntimeValue> {
-        let k = Wtf8String::from(key);
-        match span_arg {
-            RuntimeValue::Data(Value::Record(r)) => r.get(&k).cloned().map(RuntimeValue::Data),
-            RuntimeValue::RuntimeRecord(m) => m.get(&k).cloned(),
-            _ => None,
-        }
-    };
-    if !matches!(
-        span_arg,
-        RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
-    ) {
+    let is_error = matches!(span_arg, RuntimeValue::Error(_));
+    if !is_error
+        && !matches!(
+            span_arg,
+            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
+        )
+    {
         return Err(fn_arg_class(name, 1, &["Record"], span_arg));
     }
     let text_val = match text_arg {
@@ -418,56 +413,72 @@ fn call_errors_location_of(
         Some(other) => return Err(fn_arg_class(name, 2, &["String"], other)),
     };
 
-    let parse_span_int = |key: &str| -> Result<Option<usize>, EvalError> {
-        let Some(val) = lookup_field(key) else {
-            return Ok(None);
-        };
-        let RuntimeValue::Data(Value::Int(ref n)) = val else {
-            return Err(fn_arg_not_well_formed(
-                name,
-                1,
-                "a span record",
-                format!("`{key}` must be an `int`, not negative."),
-            ));
-        };
-        let bi = n.as_bigint();
-        if bi.sign() == num_bigint::Sign::Minus {
-            return Err(fn_arg_not_well_formed(
-                name,
-                1,
-                "a span record",
-                format!("`{key}` must be an `int`, not negative."),
-            ));
+    let (path, start, length) = if let RuntimeValue::Error(err) = span_arg {
+        match err.report_frame_span() {
+            Some(sp) => (sp.path, sp.start, sp.length),
+            None => (None, None, None),
         }
-        let max_safe = BigInt::from(MAX_SAFE_SPAN_INT);
-        if bi > &max_safe {
-            return Err(fn_arg_not_well_formed(
-                name,
-                1,
-                "a span record",
-                format!("`{key}` too large: more than {MAX_SAFE_SPAN_INT}."),
-            ));
-        }
-        let v = u64::try_from(bi)
-            .ok()
-            .and_then(|u| usize::try_from(u).ok())
-            .unwrap_or(usize::MAX);
-        Ok(Some(v))
-    };
+    } else {
+        let lookup_field = |key: &str| -> Option<RuntimeValue> {
+            let k = Wtf8String::from(key);
+            match span_arg {
+                RuntimeValue::Data(Value::Record(r)) => r.get(&k).cloned().map(RuntimeValue::Data),
+                RuntimeValue::RuntimeRecord(m) => m.get(&k).cloned(),
+                _ => None,
+            }
+        };
+        let parse_span_int = |key: &str| -> Result<Option<usize>, EvalError> {
+            let Some(val) = lookup_field(key) else {
+                return Ok(None);
+            };
+            let RuntimeValue::Data(Value::Int(ref n)) = val else {
+                return Err(fn_arg_not_well_formed(
+                    name,
+                    1,
+                    "a span record",
+                    format!("`{key}` must be an `int`, not negative."),
+                ));
+            };
+            let bi = n.as_bigint();
+            if bi.sign() == num_bigint::Sign::Minus {
+                return Err(fn_arg_not_well_formed(
+                    name,
+                    1,
+                    "a span record",
+                    format!("`{key}` must be an `int`, not negative."),
+                ));
+            }
+            let max_safe = BigInt::from(MAX_SAFE_SPAN_INT);
+            if bi > &max_safe {
+                return Err(fn_arg_not_well_formed(
+                    name,
+                    1,
+                    "a span record",
+                    format!("`{key}` too large: more than {MAX_SAFE_SPAN_INT}."),
+                ));
+            }
+            let v = u64::try_from(bi)
+                .ok()
+                .and_then(|u| usize::try_from(u).ok())
+                .unwrap_or(usize::MAX);
+            Ok(Some(v))
+        };
 
-    let start = parse_span_int("start")?;
-    let length = parse_span_int("length")?;
-    let path = match lookup_field("path") {
-        None => None,
-        Some(RuntimeValue::Data(Value::String(ref s))) => Some(s.clone()),
-        Some(_) => {
-            return Err(fn_arg_not_well_formed(
-                name,
-                1,
-                "a span record",
-                "`path` must be a `string`.",
-            ));
-        }
+        let start = parse_span_int("start")?;
+        let length = parse_span_int("length")?;
+        let path = match lookup_field("path") {
+            None => None,
+            Some(RuntimeValue::Data(Value::String(ref s))) => Some(s.clone()),
+            Some(_) => {
+                return Err(fn_arg_not_well_formed(
+                    name,
+                    1,
+                    "a span record",
+                    "`path` must be a `string`.",
+                ));
+            }
+        };
+        (path, start, length)
     };
 
     let where_str = path.as_ref().map(visible_of_wtf8);

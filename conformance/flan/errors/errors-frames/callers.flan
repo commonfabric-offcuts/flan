@@ -1,0 +1,43 @@
+import { locationOf } from core:errors
+import { modeOf } from core:tty
+
+---
+Prints the location of the error which a function throws, and the names of its
+stack's frames, but for those of this function and of what calls it.
+---
+fn show(what :: String, f :: Function) :: void {
+  try { f() } catch (e) {
+    const names = e.stack.map(fn (-, frame) {
+      const name = (frame[@name] ?? @"(none)").string
+
+      => `${frame[@builtIn]? ? "*" : ""}${name}`
+    })
+    const end   = names.locate("show") ?? names.length
+
+    stdout.printStr(`${what}: ${locationOf(e) ?? "nowhere"}: `)
+    stdout.printStr(`${names[..!end], array: { sep: ", " }}\n`)
+  }
+}
+
+fn f(x :: Int) => x
+fn k(:a) => a
+
+show("void argument",   fn () => [1].with({}[@a], 1))
+show("void receiver",   fn () => {}[@a].b)
+show("no method",       fn () => 1 .foo())
+show("no getter",       fn () => 1 .foo)
+show("no operator",     fn () => !1)
+show("not callable",    fn () => 1())
+show("not a class",     fn () => new (1)())
+show("count",           fn () => [1].locate())
+show("variadic count",  fn () => [1].with(1, 2, 3))
+show("record count",    fn () => intrinsics.record(@a))
+show("function count",  fn () => modeOf())
+show("own count",       fn () => f(1, 2))
+show("unknown keyword", fn () => [1].locate(1, z: 1))
+show("missing keyword", fn () => k())
+show("arguments' hole", fn () => f(...[hole]))
+show("argument guard",  fn () => f("a"))
+show("throw",           fn () { throw #a@1(1) })
+show("throw new",       fn () { throw new Error(#a@1(1)) })
+show("if",              fn () => if (1) { => 1 })

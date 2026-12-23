@@ -1,6 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
+import { CallSite } from '#p/CallSite';
 import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
 import { SuperConstruction } from '#p/SuperConstruction';
@@ -41,8 +42,8 @@ export class SuperConstructExec {
   /** @type {number} The slot index of `super`. */
   #superSlot;
 
-  /** @type {?FlanSpan} The span, or `null` for none. */
-  #span;
+  /** @type {CallSite} The call's site, which it records to make the call. */
+  #site;
 
   /**
    * Constructs an instance.
@@ -58,7 +59,7 @@ export class SuperConstructExec {
     this.#thisSlot       = thisRef.slot;
     this.#superFromLocal = (superRef.kind === 'localValue');
     this.#superSlot      = superRef.slot;
-    this.#span           = span;
+    this.#site           = new CallSite(span, Class.SUPER_CONSTRUCT_METHOD);
     Object.freeze(this);
   }
 
@@ -68,7 +69,7 @@ export class SuperConstructExec {
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
   get span() {
-    return this.#span;
+    return this.#site.span;
   }
 
   /**
@@ -78,6 +79,9 @@ export class SuperConstructExec {
    * @returns {null} Nothing: `void`.
    */
   evaluateElseNull(frame) {
+    // The call is not made yet, for `Frames.errorOfCall()` to tell.
+    FRAMES.callSite = null;
+
     try {
       // The arguments' values, evaluated left to right, as `CallExec` does.
       const argExecs = this.#args;
@@ -98,7 +102,7 @@ export class SuperConstructExec {
         values.push(value);
       }
 
-      FRAMES.callSite = this.#span;
+      FRAMES.callSite = this.#site;
 
       const receiver   = this.#thisFromLocal
         ? frame.locals[this.#thisSlot]
@@ -112,7 +116,7 @@ export class SuperConstructExec {
         /** @type {FabricClass} */ (superclass),
         values, SuperConstructExec.#NO_KEYWORDS);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#span);
+      throw Frames.errorOfCall(e, this.#site);
     }
   }
 

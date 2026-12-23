@@ -1,0 +1,50 @@
+import { locationOf } from core:errors
+import { fval1, json } from core:dataFormats
+import { from } from core:guards
+import { modeOf } from core:tty
+
+---
+Prints the location of the error which a function throws, and the names of its
+stack's frames, but for those of this function and of what calls it.
+---
+fn show(what :: String, f :: Function) :: void {
+  try { f() } catch (e) {
+    const names = e.stack.map(fn (-, frame) {
+      const name = (frame[@name] ?? @"(none)").string
+
+      => `${frame[@builtIn]? ? "*" : ""}${name}`
+    })
+    const end   = names.locate("show") ?? names.length
+
+    stdout.printStr(`${what}: ${locationOf(e) ?? "nowhere"}: `)
+    stdout.printStr(`${names[..!end], array: { sep: ", " }}\n`)
+  }
+}
+
+const finished = block b { => breaker b }
+
+show("argument",         fn () => [1].with(@a, 1))
+show("keyword argument", fn () => [1].locate(1, from: @a))
+show("other",            fn () => json.write(stdout, 1))
+show("syntax error",     fn () => fval1.parse("["))
+show("breaker",          fn () => finished.break(1))
+show("function",         fn () => modeOf(5))
+show("its keyword",      fn () => from(fn (-) => true, span: { start: -1 }))
+show("constructor",      fn () => new Error(5))
+show("no instance",      fn () => new Int(5))
+show("operator",         fn () => 1 / 0)
+show("operand",          fn () => 1 + "a")
+show("operand's class",  fn () => true + 1)
+show("index",            fn () => [1][@a])
+show("slice",            fn () => [1][2..1])
+show("as",               fn () => 1 as Array)
+show("instanceof",       fn () => 1 instanceof 2)
+show("spread",           fn () => [...1])
+show("argument spread",  fn () => modeOf(...1))
+show("computed key",     fn () => { (1): 1 })
+show("hole count",       fn () => [hole * "a"])
+show("template",         fn () => `$nope{1}`)
+show("pickle",           fn () => #(1)(1))
+show("message",          fn () => #.m(...[hole]))
+show("applied message",  fn () => [1](*#.with(@a, 1)))
+show("guard's method",   fn () => Int.assertAccepts("a"))

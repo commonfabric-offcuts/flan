@@ -77,15 +77,15 @@ $ fvi --no-read --write-format=compact --load-from=arith.flan
 [#core.problem.TemplateHoleCount@1{holes:1,pieces:1},"Method `.interpolate()` needs one more piece than holes; got 1 and 1."]
 --
 
-$ fvi --no-read --write-format=compact 'try { => 1 + "a" } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => 1 + "a" } catch (e) { => [e.problem, errors.locationOf(e)] }'
 [#core.problem.OperandClassesDiffer@1{firstClassName:@Int,secondClassName:@String,verb:"add"},"program@9+7"]
 --
 
-$ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.problem, errors.locationOf(e)] }'
 [#core.problem.AsTargetNotClass@1{className:@Symbol},"program@9+10"]
 --
 
-$ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e)] }'
 [#core.problem.TemplateUnknownDirective@1{directive:@nope,templateHole:1},"program@9+10"]
 --
 
@@ -137,7 +137,7 @@ $ flan read.flan < empty.txt
 [#core.problem.StreamClosed@1{kind:@input,objectName:@stdin},"Cannot read from `stdin`: it is closed."]
 --
 
-$ fvi --no-read --write-format=compact 'try { => dataFormats.json.write(stdout, 1) } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => dataFormats.json.write(stdout, 1) } catch (e) { => [e.problem, errors.locationOf(e)] }'
 [#core.problem.ClassNotWritable@1{className:@Int,formatName:@json},"program@9+33"]
 --
 
@@ -175,7 +175,7 @@ exit 1
 # an argument's error, the argument), and `messageOf` is the uncaught text.
 #
 
-$ fvi --no-read --write-format=compact 'try { => {}[1] } catch (e) { => [e.problem, errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => {}[1] } catch (e) { => [e.problem, errors.messageOf(e), errors.locationOf(e)] }'
 [#core.problem.RecordKeyWrongClass@1{className:@Int},"Record key must be a `Symbol` or a `String`; got a value of class `Int`.","program@9+5"]
 --
 
@@ -186,7 +186,7 @@ program:1:1-5: Record key must be a `Symbol` or a `String`; got a value of class
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { => [e.problem, errors.locationOf(e)] }'
 [#core.problem.ArgWrongClass@1{callee:@method,className:@String,expected:[@Symbol],index:1,name:@hash},"program@9+16"]
 --
 
@@ -226,7 +226,7 @@ $ flan readSyntax.flan < bad.txt
 [#core.problem.NotWellFormed@1{column:4,formatName:@json,line:1,message:"Expected a value.",path:"stdin"},"stdin:1:4: Expected a value."]
 --
 
-$ fvi --no-read --write-format=compact 'try { => dataFormats.flanCode.parse("if") } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { => dataFormats.flanCode.parse("if") } catch (e) { => [e.problem, errors.locationOf(e.stack[1][@span])] }'
 [#core.problem.NotWellFormed@1{column:3,formatName:@flanCode,line:1,message:"Expected `(`.",path:"text"},"program@9+32"]
 --
 

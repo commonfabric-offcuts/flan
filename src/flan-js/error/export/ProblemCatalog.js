@@ -120,6 +120,14 @@ export class ProblemCatalog {
   ]);
 
   /**
+   * @type {Set<string>} The problems which are about how a call was made (see
+   * {@link #isOfCall}).
+   */
+  static #OF_CALL = new Set([
+    'ArgCount', 'ArgsUnpaired', 'KeywordMissing', 'KeywordUnknown'
+  ]);
+
+  /**
    * Gets the fields of a problem's payload, in order, by its name.
    *
    * @param {string} name The problem's name.
@@ -245,6 +253,18 @@ export class ProblemCatalog {
    */
   static endsRun(name) {
     return ProblemCatalog.#ENDS_RUN.has(name);
+  }
+
+  /**
+   * Indicates whether a problem is about how a call was made: how many
+   * arguments it gave, or which keywords. Such an error is the caller's own,
+   * whatever checks for it: the call itself, or what it calls.
+   *
+   * @param {string} name The problem's name.
+   * @returns {boolean} `true` if it is.
+   */
+  static isOfCall(name) {
+    return ProblemCatalog.#OF_CALL.has(name);
   }
 
   /**
