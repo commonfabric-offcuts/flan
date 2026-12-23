@@ -15,7 +15,7 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, LazyLock, OnceLock};
+use std::sync::{Arc, LazyLock};
 
 /// First surrogate code point (`U+D800`).
 const SURROGATE_START: u32 = 0xd800;
@@ -245,10 +245,11 @@ impl fmt::Debug for Wtf8Buf {
 const INDEX_STRIDE: usize = 32;
 
 /// Maximum byte length stored inline inside [`Wtf8Inner`] without a separate
-/// boxed slice or lazy index allocation.
-const INLINE_CAP: usize = 47;
+/// boxed slice or code-point index allocation. Matches the size of the `Heap`
+/// variant so no bytes are wasted.
+const INLINE_CAP: usize = 39;
 
-/// Lazily computed code-point index for a long [`Wtf8String`].
+/// Immutable code-point index for a long [`Wtf8String`].
 enum CodePointIndex {
     /// Every byte is ASCII (`0x00..=0x7f`), so code-point index equals byte
     /// offset with no checkpoint table.
@@ -270,7 +271,7 @@ impl CodePointIndex {
         let mut pos = 0usize;
         let mut cp_idx = 0usize;
         while pos < bytes.len() {
-            if cp_idx % INDEX_STRIDE == 0 {
+            if cp_idx.is_multiple_of(INDEX_STRIDE) {
                 offsets.push(pos);
             }
             pos += sequence_len(bytes[pos]);
@@ -290,7 +291,7 @@ enum Wtf8Inner {
     },
     Heap {
         bytes: Box<[u8]>,
-        index: OnceLock<CodePointIndex>,
+        index: CodePointIndex,
     },
 }
 
@@ -384,10 +385,11 @@ impl Wtf8String {
                 }),
             };
         }
+        let index = CodePointIndex::build(bytes);
         Self {
             inner: Arc::new(Wtf8Inner::Heap {
                 bytes: Box::from(bytes),
-                index: OnceLock::new(),
+                index,
             }),
         }
     }
@@ -411,10 +413,11 @@ impl Wtf8String {
                 }),
             };
         }
+        let index = CodePointIndex::build(&bytes);
         Self {
             inner: Arc::new(Wtf8Inner::Heap {
                 bytes: bytes.into_boxed_slice(),
-                index: OnceLock::new(),
+                index,
             }),
         }
     }
@@ -478,10 +481,8 @@ impl Wtf8String {
         })
     }
 
-    /// Returns the number of Unicode code points in the string.
-    ///
-    /// O(1) after the first call on long strings (cached in a shared
-    /// [`CodePointIndex`]).
+    /// Returns the number of Unicode code points in the string (O(1) on long
+    /// strings).
     pub fn code_point_len(&self) -> usize {
         match &*self.inner {
             Wtf8Inner::Inline { len, buf } => {
@@ -492,12 +493,10 @@ impl Wtf8String {
                     bytes.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
                 }
             }
-            Wtf8Inner::Heap { bytes, index } => {
-                match index.get_or_init(|| CodePointIndex::build(bytes)) {
-                    CodePointIndex::Ascii => bytes.len(),
-                    CodePointIndex::Checkpoints { cp_len, .. } => *cp_len,
-                }
-            }
+            Wtf8Inner::Heap { bytes, index } => match index {
+                CodePointIndex::Ascii => bytes.len(),
+                CodePointIndex::Checkpoints { cp_len, .. } => *cp_len,
+            },
         }
     }
 
@@ -508,9 +507,7 @@ impl Wtf8String {
     }
 
     /// Returns the byte offset of the `index`-th Unicode code point, or
-    /// `self.byte_len()` if `index >= self.code_point_len()`.
-    ///
-    /// O(1) after the first indexed lookup on long strings.
+    /// `self.byte_len()` if `index >= self.code_point_len()` (O(1)).
     pub fn byte_offset_of_code_point(&self, index: usize) -> usize {
         match &*self.inner {
             Wtf8Inner::Inline { len, buf } => {
@@ -526,21 +523,19 @@ impl Wtf8String {
                 }
                 pos
             }
-            Wtf8Inner::Heap { bytes, index: lock } => {
-                match lock.get_or_init(|| CodePointIndex::build(bytes)) {
-                    CodePointIndex::Ascii => index.min(bytes.len()),
-                    CodePointIndex::Checkpoints { cp_len, offsets } => {
-                        if index >= *cp_len {
-                            return bytes.len();
-                        }
-                        let mut pos = offsets[index / INDEX_STRIDE];
-                        for _ in 0..(index % INDEX_STRIDE) {
-                            pos += sequence_len(bytes[pos]);
-                        }
-                        pos
+            Wtf8Inner::Heap { bytes, index: idx } => match idx {
+                CodePointIndex::Ascii => index.min(bytes.len()),
+                CodePointIndex::Checkpoints { cp_len, offsets } => {
+                    if index >= *cp_len {
+                        return bytes.len();
                     }
+                    let mut pos = offsets[index / INDEX_STRIDE];
+                    for _ in 0..(index % INDEX_STRIDE) {
+                        pos += sequence_len(bytes[pos]);
+                    }
+                    pos
                 }
-            }
+            },
         }
     }
 
@@ -564,9 +559,9 @@ impl Wtf8String {
                 }
                 cp
             }
-            Wtf8Inner::Heap { bytes, index: lock } => {
+            Wtf8Inner::Heap { bytes, index: idx } => {
                 let target = byte_offset.min(bytes.len());
-                match lock.get_or_init(|| CodePointIndex::build(bytes)) {
+                match idx {
                     CodePointIndex::Ascii => target,
                     CodePointIndex::Checkpoints { cp_len, offsets } => {
                         if target == bytes.len() {
