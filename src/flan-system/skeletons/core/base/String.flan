@@ -2,10 +2,11 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 import { Class } from core:base
-import { arrayOf, from } from core:guards
+import { arrayOf, from, union } from core:guards
 
-const Ints    = arrayOf(Int)
-const Strings = arrayOf(String)
+const Converted = union(Array, Symbol)
+const Ints      = arrayOf(Int)
+const Strings   = arrayOf(String)
 
 ---
 What can be called: a value with the method `op ()`. No class or union of them
@@ -17,8 +18,8 @@ const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 A `string`, a sequence of zero or more Unicode code points.
 
 A program writes one as a literal, `"like this"`, or makes one with a
-[template](../../../../../docs/flan/templates.md), or of an array of
-one-code-point strings with `as String`.
+[template](../../../../../docs/flan/templates.md), or with `as String`, of a
+symbol or of an array of one-code-point strings.
 
 ## Overview and semantics
 
@@ -845,12 +846,18 @@ export final class String extends Value {
   }
 
   ---
-  Converts the string to an array of its code points. The [coercion
+  Converts the string to an array of its code points, or to a `symbol`. The
+  [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  calls this, as `x as Array`, and so does a
-  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a
-  string. An array of one-code-point strings converts back with
-  [`as String`](./Array.flan#coercion-operator-x-as-c).
+  calls this, as `x as Array` and `x as Symbol`. A
+  [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a string
+  uses `as Array`. Each of the two converts back with `as String`: see
+  [`Array`](./Array.flan#coercion-operator-x-as-c) and
+  [`Symbol`](./Symbol.flan#coercion-operator-x-as-c).
+
+  Any string of at most 1024 code points converts to a symbol, whether or not it
+  is an identifier. A longer one is an error, as [making such a
+  symbol](./Symbol.flan#overview-and-semantics) always is.
 
   ```console
   $ flan
@@ -866,14 +873,20 @@ export final class String extends Value {
     "b",
     "c"
   ]
+  > ["foo" as Symbol, "a b" as Symbol]
+  [
+    @foo,
+    @"a b"
+  ]
   ```
 
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the code points, in order, each a
-    string. Otherwise `void`, which is no answer.
+    string. Where it is `Symbol`, the symbol whose string is this one. Otherwise
+    `void`, which is no answer.
   ---
-  public "op as"(unused target :: Class) :: ?Array {
+  public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}
   }
 
