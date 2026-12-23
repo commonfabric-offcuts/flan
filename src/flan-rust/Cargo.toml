@@ -14,6 +14,7 @@ members = [
     "flan-parse",
     "flan-exec",
     "flan",
+    "flan-host",
     "flan-cmd",
     "fvi",
     "flan-wasm",
@@ -32,6 +33,7 @@ default-members = [
     "flan-parse",
     "flan-exec",
     "flan",
+    "flan-host",
     "flan-cmd",
     "fvi",
 ]
@@ -47,6 +49,7 @@ flan-ast = { path = "flan-ast" }
 flan-data-model = { path = "flan-data-model" }
 flan-exec = { path = "flan-exec" }
 flan-fval1 = { path = "flan-fval1" }
+flan-host = { path = "flan-host" }
 flan-parse = { path = "flan-parse" }
 flan-text-width = { path = "flan-text-width" }
 flan-tty = { path = "flan-tty" }
