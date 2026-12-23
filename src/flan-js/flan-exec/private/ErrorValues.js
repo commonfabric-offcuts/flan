@@ -167,9 +167,9 @@ export class ErrorValues {
   /**
    * Indicates whether something thrown ends the vat it was thrown in, with no
    * more of the vat's program run: an error which ends the run (see {@link
-   * #endsRun}), a failure of the engine, or any other error of which no
-   * `Error` is made (an internal error, say). A breaker's escape is none of
-   * these, a vat's `exit` included: it ends what it ends once each `finally`
+   * #endsRun}), a call of the vat's `exit`, a failure of the engine, or any
+   * other error of which no `Error` is made (an internal error, say). A
+   * breaker's escape is none of these: it ends what it ends once each `finally`
    * on its way has run.
    *
    * @param {*} thrown What was thrown.

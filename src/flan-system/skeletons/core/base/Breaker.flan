@@ -44,16 +44,41 @@ breaker**: the breaker of the program as a whole, made when the vat is, which
 the vat's [intrinsics](./Intrinsics.flan) hold as
 `exit`, so that a program reaches it as `intrinsics.exit`. A top-level program,
 as `fvi` runs one, has it as `exit` too (see
-[below](#exit-in-a-top-level-program)). It is a breaker like any other, of this
-class, live while the program runs; its `break` ends the whole program at once,
-from wherever it is called, and the context ends with an exit status.
+[below](#exit-in-a-top-level-program)). It is of this class, and live while the
+program runs, but its `break` does more than leave a `block`: it ends the whole
+program at once, from wherever it is called, and the context ends with an exit
+status.
 
-The context then does what it does when the program ends otherwise: what was
-written stays written, and the files the program left open are closed. In a vat
-another vat made, the vat ends, and a call into it raises `VatEnded` (see
+"At once" is as for an [error which ends the
+run](../../../../../docs/flan/errors.md#errors-which-end-the-run): no `catch`
+catches it, and no `finally` runs, so that nothing can call it off. The context
+then does what it does when the program ends otherwise: what was written stays
+written, and the files the program left open are closed. In a vat another vat
+made, the vat ends, and what called it gets `VatEnded` (see
 [vats](../../../../../docs/flan/vats.md#errors)). It is not in a vat's
 [grant](../../../../../docs/flan/grant.md#the-grant), and no context
 grants it: a vat's exit is its own.
+
+A program which wants each `finally` on the way out to run leaves its blocks
+first, with a breaker of its own, and then exits:
+
+```console
+$ flan --eval 'fn work(quit, n) {
+  try {
+    if (n == 3) { quit.break(4) }
+    work(quit, n + 1)
+  } finally {
+    stdout.printStr(`cleaning up ${n}\n`)
+  }
+}
+
+const status = block main { work(breaker main, 1); => 0 }
+intrinsics.exit.break(status)'; echo "status $?"
+cleaning up 3
+cleaning up 2
+cleaning up 1
+status 4
+```
 
 ### `.break()` of `exit`
 
@@ -61,8 +86,8 @@ grants it: a vat's exit is its own.
 .break(status :: ?Int) :: void
 ```
 
-Ends the program, with the status, from 0 to 255, or 0 if none is given. A
-status of another class, or outside that range, is a [runtime
+Ends the program, running no more of it, with the status, from 0 to 255, or 0 if
+none is given. A status of another class, or outside that range, is a [runtime
 error](../../../../../docs/flan/errors.md#runtime-error-catalog), located at the
 argument, and ends nothing.
 

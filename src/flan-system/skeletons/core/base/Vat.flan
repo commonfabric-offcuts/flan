@@ -76,9 +76,10 @@ export final class Vat extends Object {
   ---
   Ends the vat, with the problem
   [`EndedByController`](../../../../../docs/flan/errors.md#endedbycontroller).
-  No more of its program runs, and it releases what it holds: the files which it
-  opened are closed, and the vats which it made end too. On a vat which has
-  ended, it does nothing, and `.endReason` stays what it was.
+  No more of its program runs, even where it is [in the middle of a
+  call](../../../../../docs/flan/vats.md#errors), and it releases what it holds:
+  the files which it opened are closed, and the vats which it made end too. On a
+  vat which has ended, it does nothing, and `.endReason` stays what it was.
 
   ```console
   $ flan

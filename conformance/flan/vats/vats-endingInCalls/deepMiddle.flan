@@ -1,0 +1,6 @@
+const made  = [1, 2, 3].map(fn (unused i, unused n) => vats.make(child))
+const faces = made.map(fn (unused i, vat) => vat.init())
+
+fn back(n) => faces[n % 3](back, n)
+fn from(depth) => depth == 0 ? back(0) : 0 + from(depth - 1)
+=> from

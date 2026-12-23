@@ -1389,11 +1389,12 @@ fn named_blocks_breakers_while_try_throw_and_exit() {
         "10"
     );
 
-    // `intrinsics.exit.break` runs enclosing `finally`, bypasses `catch`, and returns `EvalError::Exit`.
+    // `intrinsics.exit.break` ends the run at once, bypassing `catch` and `finally`,
+    // and returns `EvalError::Exit` while preserving prior output.
     let (mut s, out) = new_session();
     let exit_err = s
         .eval(
-            "try { intrinsics.exit.break(7) } catch { stdout.printStr(\"NO\") } finally { stdout.printStr(\"FIN\") }",
+            "try { stdout.printStr(\"PRE\"); intrinsics.exit.break(7) } catch { stdout.printStr(\"NO\") } finally { stdout.printStr(\"FIN\") }",
             Some("prog"),
             ParseMode::Eval,
         )
@@ -1401,7 +1402,7 @@ fn named_blocks_breakers_while_try_throw_and_exit() {
     assert!(matches!(exit_err, EvalError::Exit(7)));
     assert_eq!(
         String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
-        "FIN"
+        "PRE"
     );
 }
 

@@ -10,6 +10,7 @@ import { GuardedCell } from '#p/GuardedCell';
 import { PendingCells } from '#p/PendingCells';
 import { Translator } from '#p/Translator';
 import { UndoLog } from '#p/UndoLog';
+import { VatSides } from '#p/VatSides';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -191,6 +192,7 @@ export class ReplSession {
     const top         = state.top;
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
+    const vatCall     = state.vatCall;
 
     state.top         = null;
     state.callSite    = null;
@@ -203,6 +205,8 @@ export class ReplSession {
     try {
       result = run(() => translated.exec.evaluateElseNull(frame));
     } catch (e) {
+      VatSides.settle();
+
       if (this.#shouldRollback(e)) {
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
@@ -229,6 +233,8 @@ export class ReplSession {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
+      state.unsettled   = null;
     }
 
     this.#undoLog.commit();

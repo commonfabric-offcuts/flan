@@ -225,14 +225,14 @@ export class Vat {
   }
 
   /**
-   * Gets the exit status a thrown value gives, if it is an escape by this
-   * vat's exit breaker (a call of `intrinsics.exit.break(...)`): what a
+   * Gets the exit status a thrown value gives, if it is what a call of this
+   * vat's exit breaker threw (`intrinsics.exit.break(...)`): what a
    * host which runs a program in this vat catches at the program's top, to
    * end the run with that status.
    *
    * @param {*} thrown A value which was thrown.
    * @returns {?number} The status, 0 through 255, or `null` if `thrown` is
-   *   not an escape by the exit breaker.
+   *   not of the exit breaker.
    */
   exitStatusOf(thrown) {
     return this.#exit.exitStatusOf(thrown);

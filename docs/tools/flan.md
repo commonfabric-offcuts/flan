@@ -148,11 +148,11 @@ is one (`terminal.isPresent`), and its background color
 The program ends early with `intrinsics.exit`, its vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker):
 <code>intrinsics.exit.break(<i>status</i>)</code> ends the program at once,
-wherever it is called (inside functions, loops, and blocks), and `flan`
-exits with that status, an `int` from 0 to 255; `intrinsics.exit.break()`
-is status 0. What the program wrote before stays written, its open files
-are closed, and with `--eval` no value is printed. (A `flan` program is a
-plain program, so the bare name `exit` is not bound in it.)
+wherever it is called (inside functions, loops, and blocks), running no
+`finally`, and `flan` exits with that status, an `int` from 0 to 255;
+`intrinsics.exit.break()` is status 0. What the program wrote before stays
+written, its open files are closed, and with `--eval` no value is printed. (A
+`flan` program is a plain program, so the bare name `exit` is not bound in it.)
 
 ```console
 $ flan --eval 'stdout.printStr("partial\n"); intrinsics.exit.break(3); stdout.printStr("never\n")'; echo "status $?"
@@ -459,14 +459,17 @@ Left as the entry left it:
 
 * What was written to `stdout`, `stderr`, or a file.
 * What was read: the position of a stream, and the marks on it.
-* The state of a child vat made by an earlier entry.
+* The state of a child vat made by an earlier entry, unless a failure cut off a
+  call into it (below).
 * The vat's count of the `iota`s it has made, which the numbers in a printed
   object (`#P(12)`) come from.
 
-No checkpoint is restored if the code which fails is a function of the session's
-that another vat called. That ends the other vat, and the entry gets a
-[`VatEnded`](../flan/vats.md#errors) error, which is an ordinary one.
-What the function had assigned stays assigned.
+A failure in a function of the session's that a child vat called is the entry's
+own (see [vats](../flan/vats.md#errors)), and restores the checkpoint as any
+other does. A child vat which was in the middle of a call then ends, whichever
+entry made it: its code was cut off, and it has no checkpoint of its own.
+`Ctrl-C` ends such a vat only if it was being initialized, and leaves any other
+as it was when it was cut off.
 
 ### Departures from a Flan program
 

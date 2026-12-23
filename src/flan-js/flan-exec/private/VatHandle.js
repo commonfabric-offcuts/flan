@@ -3,9 +3,7 @@ import {
   FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import { VatMains } from '@this/flan-parse';
-import {
-  FabricBreaker, FabricError, FabricFileSystem, FabricVats
-} from '@this/std-core';
+import { FabricError, FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
@@ -169,22 +167,49 @@ export class VatHandle {
   end() {
     if (this.#ending === null) {
       this.#end({ name: 'EndedByController', facts: {} });
+    } else {
+      this.#release();
     }
   }
 
   /**
-   * Gets the error a cross-vat call into this vat raises in the calling vat
-   * for an error its call raised here: an `Error` of the calling vat made
-   * again from it, or, for one which ends this vat, `VatEnded`, this vat now
-   * ended (as for a call of the vat).
+   * Ends the vat for what its code threw, if that ends it: its `exit`, an error
+   * which ends the run, or a failure of the engine. If the vat has ended, this
+   * does what is left of ending it, if anything is.
    *
-   * @param {*} e The error.
-   * @param {IotaFactory} callerIotas The factory of the calling vat's
-   *   identities.
-   * @returns {*} What to throw.
+   * @param {*} thrown What was thrown.
    */
-  errorForCaller(e, callerIotas) {
-    return this.#errorFor(e, callerIotas);
+  endFor(thrown) {
+    if (this.#ending !== null) {
+      this.#release();
+      return;
+    }
+
+    const status = /** @type {Vat} */ (this.#vat).exitStatusOf(thrown);
+    let   ending = null;
+
+    if (status !== null) {
+      ending = { name: 'Exited', facts: { status } };
+    } else if (ErrorValues.endsRun(thrown)) {
+      const stack = ErrorValues.endingStackOf(thrown);
+
+      ending = (thrown instanceof FlanSyntaxError)
+        ? {
+          name:  'NotWellFormed',
+          facts: {
+            formatName: thrown.formatName, message: thrown.catalogMessage,
+            path: thrown.path, line: thrown.line, column: thrown.column
+          },
+          stack
+        }
+        : { ...(/** @type {FlanRuntimeError} */ (thrown).problem), stack };
+    } else if (ErrorValues.endsVat(thrown)) {
+      ending = FlanRuntimeError.engineFailure(thrown).problem;
+    }
+
+    if (ending !== null) {
+      this.#end(/** @type {Ending} */ (ending));
+    }
   }
 
   /**
@@ -307,10 +332,11 @@ export class VatHandle {
 
   /**
    * Ends the vat with `VatInitFailed` if an earlier {@link #init} call was
-   * interrupted mid-flight by `Ctrl-C` (skipping its `catch`).
+   * interrupted mid-flight by `Ctrl-C` (skipping its `catch`), rather than
+   * being still in progress, as when what it calls calls back into the vat.
    */
   #checkInterruptedInit() {
-    if (this.#initializing) {
+    if (this.#initializing && !Frames.isInCall(this.#side)) {
       this.#initializing = false;
 
       if (this.#ending === null) {
@@ -367,10 +393,12 @@ export class VatHandle {
     const top         = state.top;
     const callSite    = state.callSite;
     const iotaFactory = state.iotaFactory;
+    const vatCall     = state.vatCall;
 
     state.top         = null;
     state.callSite    = null;
     state.iotaFactory = null;
+    state.vatCall     = { side, outer: vatCall };
 
     let result;
 
@@ -380,84 +408,42 @@ export class VatHandle {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.unsettled   = { thrown: e, side, outer: state.unsettled };
 
-      throw this.#errorFor(e, callerIotas);
+      throw VatSides.errorFor(e, side, callerSide);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
+      state.vatCall     = vatCall;
     }
 
-    return (result === null)
-      ? null
-      : VatSides.cross(result, side, callerSide);
+    return VatSides.resultFor(result, side, callerSide);
   }
 
   /**
-   * Gets what a call raises for an error the vat's program raised:
-   * either an error of the calling vat made again from it, or, for one
-   * which ends the vat, the `VatEnded` error, the vat now ended.
-   *
-   * @param {*} e The error.
-   * @param {IotaFactory} callerIotas The factory of the calling vat's
-   *   identities.
-   * @returns {*} What to throw.
-   */
-  #errorFor(e, callerIotas) {
-    const vat    = /** @type {Vat} */ (this.#vat);
-    const status = vat.exitStatusOf(e);
-    let   ending = null;
-
-    if ((status === null)
-        && (FabricBreaker.escapeBreakerElseNull(e) !== null)) {
-      // The escape of a breaker of another vat (the exit of a vat which
-      // called into this one, by a cross-vat call): it goes on as it is, to
-      // that vat.
-      return e;
-    } else if (status !== null) {
-      ending = { name: 'Exited', facts: { status } };
-    } else if (ErrorValues.endsRun(e)) {
-      const stack = ErrorValues.endingStackOf(e);
-
-      ending = (e instanceof FlanSyntaxError)
-        ? {
-          name:  'NotWellFormed',
-          facts: {
-            formatName: e.formatName, message: e.catalogMessage,
-            path: e.path, line: e.line, column: e.column
-          },
-          stack
-        }
-        : { ...(/** @type {FlanRuntimeError} */ (e).problem), stack };
-    } else if (ErrorValues.endsVat(e)) {
-      ending = FlanRuntimeError.engineFailure(e).problem;
-    }
-
-    if (ending !== null) {
-      this.#end(/** @type {Ending} */ (ending));
-      return this.#endedError();
-    }
-
-    // An error which ends the call: as an `Error` of this vat, then made
-    // again in the calling vat.
-    const carrier = /** @type {FlanRuntimeError} */ (
-      ErrorValues.carrierOf(e, vat.globalEnvironment.iotaFactory));
-    const error   = /** @type {FabricError} */ (carrier.value);
-
-    return VatSides.remade(error, this.#side, VatSides.of(callerIotas))
-      .carrier;
-  }
-
-  /**
-   * Ends the vat: no more of its program runs, the files it opened are
-   * closed, and the vats it made end too.
+   * Ends the vat: no more of its program runs, and it releases what it holds.
    *
    * @param {Ending} ending Why.
    */
   #end(ending) {
-    const vat = /** @type {Vat} */ (this.#vat);
-
     this.#ending = ending;
+    this.#release();
+  }
+
+  /**
+   * Releases what the vat holds, once it has ended: the files it opened are
+   * closed, and the vats it made end too. The engine can run out of stack part
+   * way through, where the vat ended deep in calls, and so a later call of this
+   * does it over; once it is done, a call does nothing.
+   */
+  #release() {
+    const vat = this.#vat;
+
+    if (vat === null) {
+      return;
+    }
+
     vat.finish();
 
     const fileSystem = vat.capabilityElseNull('fileSystem');
