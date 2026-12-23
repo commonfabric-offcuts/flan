@@ -55,3 +55,18 @@ $ cmp <(flan metaclassOrder.flan yes) <(flan metaclassOrder.flan no) \
     && flan metaclassOrder.flan yes | fvi --write-format=compact 'it instanceof Boolean'
 true
 --
+
+#
+# The arguments of a top-level program's `init` cross into its vat for the
+# writing of its results alone, and take none of the numbers of its sequence,
+# whatever is made again there or crosses as a forwarder. So the first `iota`
+# which the program makes has the number which it has in a vat given nothing,
+# the last here.
+#
+
+$ flan initArgs.flan
+2
+2
+@Function: 2
+2
+--
