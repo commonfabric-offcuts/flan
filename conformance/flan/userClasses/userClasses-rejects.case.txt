@@ -113,6 +113,13 @@ program:1:28: Cannot define method `m` twice.
 --
 exit 1
 
+$ flan --eval 'class A { final public m() => 1; final public m() => 2 }'
+--
+stderr:
+program:1:40: Cannot define method `m` twice.
+--
+exit 1
+
 $ flan --eval 'class A { const x = 1; public x() => x }'
 --
 stderr:

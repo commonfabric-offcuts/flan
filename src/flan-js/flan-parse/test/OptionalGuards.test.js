@@ -211,6 +211,9 @@ describe('the `?` of what may be `void`', () => {
     // A `let` with no value.
     ['let x :: Int', '1:5: Cannot declare `x` without a value: only `let x :: ?Int` may omit it.'],
     ['let x', '1:5: Cannot declare `x` without a value: only `let ?x` may omit it.'],
+    ['let ?x 1', '1:8: Unexpected token `1`; expected end of statement.'],
+    ['{ let ?x 1 }', '1:10: Unexpected token `1`; expected end of statement or `}`.'],
+    ['let ?x "', '1:9: Unterminated string.'],
 
     // An instance variable which an optional argument binds.
     ['class C { const x :: Int; constructor(?x) {} }', '1:39: Cannot bind instance variable `x` to an optional argument: declare it `const x :: ?Int`.'],
