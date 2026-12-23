@@ -112,7 +112,8 @@ export class FabricDebugger extends FabricObject {
   static NAME = 'debugger';
 
   static {
-    this._prot_keywordArgs('inspect', ['layout', 'indent', 'width']);
+    this._prot_keywordArgs('inspect',
+      ['layout', 'indent', 'width', ...PrintFormat.LIMIT_KEYS]);
     this._prot_keywordArgs('inspectTo', FabricDebuggerFormat.KEYWORDS);
     Object.freeze(this);
   }

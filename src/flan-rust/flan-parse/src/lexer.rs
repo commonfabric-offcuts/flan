@@ -2,8 +2,6 @@
 //! `StatementTokenizer` and `LineEndTokenizer`, wrapping
 //! [`flan_fval1::lexer::Lexer`].
 
-use std::collections::HashSet;
-
 use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
 use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
@@ -204,11 +202,17 @@ pub struct LineModeState {
     opener: Option<usize>,
 }
 
-/// Saved cursor mark for lookahead backtracking in [`StatementLexer`].
+/// Saved lexer state for lookahead backtracking in [`StatementLexer`]
+/// (`ValueTokenizer.saveState` / `StatementTokenizer.saveState`).
 #[derive(Clone, Copy, Debug)]
 pub struct StatementMark {
     inner: LexerMark,
+    line_mode: bool,
+    line_mode_opener: Option<usize>,
+    last_ends_operand: bool,
     last_token_end: usize,
+    last_sign_at: Option<usize>,
+    last_sign_is_operator: bool,
 }
 
 /// Streaming Flan statement tokenizer, wrapping `flan_fval1`'s `Lexer`
@@ -219,11 +223,9 @@ pub struct StatementLexer<'a> {
     line_mode: bool,
     line_mode_opener: Option<usize>,
     last_ends_operand: bool,
-    last_end: Option<usize>,
     last_token_end: usize,
     last_sign_at: Option<usize>,
     last_sign_is_operator: bool,
-    operator_signs: HashSet<usize>,
 }
 
 impl<'a> StatementLexer<'a> {
@@ -264,11 +266,9 @@ impl<'a> StatementLexer<'a> {
             line_mode: false,
             line_mode_opener: None,
             last_ends_operand: false,
-            last_end: None,
             last_token_end: 0,
             last_sign_at: None,
             last_sign_is_operator: false,
-            operator_signs: HashSet::new(),
         }
     }
 
@@ -320,21 +320,32 @@ impl<'a> StatementLexer<'a> {
         self.last_token_end = end;
     }
 
-    /// Saves the cursor position and tag-place state for lookahead.
+    /// Saves the cursor position, tag-place state, line mode, and sign state
+    /// for lookahead (`BaseParser._prot_lookAhead` / `StatementTokenizer.saveState`).
     #[inline]
     pub fn mark(&self) -> StatementMark {
         StatementMark {
             inner: self.inner.mark(),
+            line_mode: self.line_mode,
+            line_mode_opener: self.line_mode_opener,
+            last_ends_operand: self.last_ends_operand,
             last_token_end: self.last_token_end,
+            last_sign_at: self.last_sign_at,
+            last_sign_is_operator: self.last_sign_is_operator,
         }
     }
 
-    /// Restores the cursor position and tag-place state from `mark` if it
-    /// belongs to this lexer.
+    /// Restores the cursor position, tag-place state, line mode, and sign state
+    /// from `mark` if it belongs to this lexer (`StatementTokenizer.restoreState`).
     #[inline]
     pub fn reset(&mut self, mark: StatementMark) -> bool {
         if self.inner.reset(mark.inner) {
+            self.line_mode = mark.line_mode;
+            self.line_mode_opener = mark.line_mode_opener;
+            self.last_ends_operand = mark.last_ends_operand;
             self.last_token_end = mark.last_token_end;
+            self.last_sign_at = mark.last_sign_at;
+            self.last_sign_is_operator = mark.last_sign_is_operator;
             true
         } else {
             false
@@ -392,19 +403,7 @@ impl<'a> StatementLexer<'a> {
         self.line_mode = false;
         self.line_mode_opener = None;
         self.last_ends_operand = false;
-        self.last_end = Some(self.inner.pos());
         state
-    }
-
-    /// Forgets what a lookahead noted about signs ahead, after rewinding: no
-    /// operand precedes the rewound position, and any sign cached ahead is
-    /// discarded so a line break before it can end a statement now
-    /// (`StatementTokenizer.forgetAhead`).
-    #[inline]
-    pub fn forget_ahead(&mut self) {
-        self.last_ends_operand = false;
-        self.last_end = Some(self.inner.pos());
-        self.last_sign_at = None;
     }
 
     /// Restores line-mode state saved by [`Self::save_line_mode`] or
@@ -422,7 +421,6 @@ impl<'a> StatementLexer<'a> {
     #[inline]
     pub fn mark_operand_end(&mut self) {
         self.last_ends_operand = true;
-        self.last_end = Some(self.inner.pos());
         self.last_token_end = self.inner.pos();
     }
 
@@ -484,7 +482,6 @@ impl<'a> StatementLexer<'a> {
     pub fn next_token(&mut self) -> Result<FlanToken, SyntaxError> {
         let token = self.scan_next_inner()?;
         self.last_ends_operand = ends_operand(&token);
-        self.last_end = Some(self.inner.pos());
         if token.kind != FlanTokenKind::End {
             self.last_token_end = token.end;
         }
@@ -1448,20 +1445,9 @@ impl<'a> StatementLexer<'a> {
         if self.last_sign_at == Some(pos) {
             return self.last_sign_is_operator;
         }
-        let is_again = self.last_end.is_some_and(|e| pos < e);
-        let result = if is_again {
-            self.operator_signs.contains(&pos)
-        } else {
-            self.last_ends_operand
-        };
-        if result {
-            self.operator_signs.insert(pos);
-        } else if !is_again {
-            self.operator_signs.remove(&pos);
-        }
         self.last_sign_at = Some(pos);
-        self.last_sign_is_operator = result;
-        result
+        self.last_sign_is_operator = self.last_ends_operand;
+        self.last_sign_is_operator
     }
 
     /// Matches Flan punctuation longest-first, excluding `+`/`-` (handled above).
@@ -1628,13 +1614,12 @@ mod tests {
     }
 
     #[test]
-    fn forget_ahead_recomputes_sign_after_line_break() {
+    fn reset_restores_sign_and_line_mode_state() {
         let mut lex = StatementLexer::new("a\n-1 ? b", None);
         let mark = lex.mark();
         assert!(lex.next_token().unwrap().is_word(lex.src(), "a"));
         assert!(lex.next_token().unwrap().is_punct("-"));
         assert!(lex.reset(mark));
-        lex.forget_ahead();
 
         lex.end_at_line_breaks();
         assert!(lex.next_token().unwrap().is_word(lex.src(), "a"));

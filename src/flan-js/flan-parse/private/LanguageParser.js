@@ -2072,7 +2072,8 @@ export class LanguageParser extends LanguageValueParser {
    * argument, a function's name, or a name no `let` declares (as a name bound
    * by the environment is not). In a class's body, a name which nothing in
    * the body so far declares may yet be a member's, so that the check waits
-   * for the body's end (see {@link #settleAssignments}).
+   * for the body's end (see {@link #settleAssignments}); but no
+   * member's name begins with a reserved word (`this`, `breaker x`).
    *
    * @param {VarRef} target The variable's reference, as parsed.
    * @param {Token} first The statement's first token.
@@ -2091,7 +2092,8 @@ export class LanguageParser extends LanguageValueParser {
     const depth   = isNsRef ? -1 : this.#depthOf(name);
     const inClass = this.#classScopes.at(-1);
     const waits   = !isNsRef && (inClass !== undefined)
-      && (depth < inClass.depth);
+      && (depth < inClass.depth)
+      && !LanguageParser.#isReservedWord(first.text);
 
     // At a REPL entry's top level, plain `x = expr` on an undeclared name
     // declares `x` as a `let`.

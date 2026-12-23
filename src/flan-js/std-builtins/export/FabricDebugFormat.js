@@ -51,7 +51,7 @@ export class FabricDebugFormat extends FabricDataFormat {
   static {
     this._prot_keywordArgs('write',
       ['layout', 'indent', 'prefixed', 'incrementalWrites', 'palette',
-        'width']);
+        'width', ...PrintFormat.LIMIT_KEYS]);
     Object.freeze(this);
   }
 }

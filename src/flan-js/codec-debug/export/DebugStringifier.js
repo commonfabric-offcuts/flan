@@ -1,4 +1,6 @@
-import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
+import {
+  CutLimits, Fval1Stringifier, Fval1Writer
+} from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
@@ -17,10 +19,13 @@ import { ObjectWalk } from '#p/ObjectWalk';
  * as `widget`) is quoted as a string.
  *
  * The layout is FVAL1's own: we write with `@this/codec-fval1`'s
- * `Fval1Writer`, given our own way of writing a tag and no limit on nesting
- * (the form is never read back), so the two cannot drift apart, and the FVAL1
- * writer pays nothing for this one's existence. A value nested deep enough to
- * exhaust the engine's call stack ends the write with the engine's own error.
+ * `Fval1Writer`, given our own way of writing a tag, so the two cannot drift
+ * apart, and the FVAL1 writer pays nothing for this one's existence.
+ *
+ * The form is never read back, so a value which is large is cut short, past
+ * limits which the caller may give (`CutLimits`). With no limit on depth, a
+ * value nested deep enough to exhaust the engine's call stack ends the write
+ * with the engine's own error.
  *
  * Each `iota` and object which the text comes to more than once is labeled:
  * written once, with a label, and by that label alone after that. So where the
@@ -45,6 +50,15 @@ export class DebugStringifier {
    */
   static DEFAULT_INDENT = Fval1Writer.DEFAULT_INDENT;
 
+  /**
+   * @type {CutLimits} The limits past which the text is cut short, when the
+   * caller gives none. Each is enough for what a person reads of a value, and
+   * few enough that the rest does not hide it: 50 levels are 25 of pickles of
+   * records, as an AST has; 100 items are some screens of lines; and 1000 code
+   * points are some lines of a terminal.
+   */
+  static DEFAULT_LIMITS = new CutLimits(50, 100, 1000);
+
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
     DebugStringifier.COMPACT, DebugStringifier.INDENTED
@@ -62,13 +76,16 @@ export class DebugStringifier {
    * @param {boolean} [showsState] Whether to write an object's state (a
    *   user-defined class's object's instance variables) after its
    *   identity, as a host's own rendering of results does. Default `false`.
+   * @param {CutLimits} [limits] The limits past which the text is cut short.
+   *   Default {@link DebugStringifier.DEFAULT_LIMITS}.
    * @returns {string} The text, with no trailing newline.
    */
   static stringify(value, format = DebugStringifier.INDENTED,
-      indent = DebugStringifier.DEFAULT_INDENT, showsState = false) {
+      indent = DebugStringifier.DEFAULT_INDENT, showsState = false,
+      limits = DebugStringifier.DEFAULT_LIMITS) {
     const out = new TextSink();
 
-    DebugStringifier.#write(value, format, out, indent, showsState);
+    DebugStringifier.#write(value, format, out, indent, showsState, limits);
     return out.text;
   }
 
@@ -85,13 +102,16 @@ export class DebugStringifier {
    * @param {boolean} [showsState] Whether to write an object's state (a
    *   user-defined class's object's instance variables) after its
    *   identity, as a host's own rendering of results does. Default `false`.
+   * @param {CutLimits} [limits] The limits past which the text is cut short.
+   *   Default {@link DebugStringifier.DEFAULT_LIMITS}.
    * @returns {ReadonlyArray<Span>} The spans.
    */
   static spans(value, format = DebugStringifier.INDENTED,
-      indent = DebugStringifier.DEFAULT_INDENT, showsState = false) {
+      indent = DebugStringifier.DEFAULT_INDENT, showsState = false,
+      limits = DebugStringifier.DEFAULT_LIMITS) {
     const out = new SpanSink();
 
-    DebugStringifier.#write(value, format, out, indent, showsState);
+    DebugStringifier.#write(value, format, out, indent, showsState, limits);
     return out.spans;
   }
 
@@ -112,14 +132,17 @@ export class DebugStringifier {
    * @param {boolean} [showsState] Whether to write an object's state (a
    *   user-defined class's object's instance variables) after its
    *   identity, as a host's own rendering of results does. Default `false`.
+   * @param {CutLimits} [limits] The limits past which the text is cut short.
+   *   Default {@link DebugStringifier.DEFAULT_LIMITS}.
    */
   static write(value, format, out,
-      indent = DebugStringifier.DEFAULT_INDENT, showsState = false) {
+      indent = DebugStringifier.DEFAULT_INDENT, showsState = false,
+      limits = DebugStringifier.DEFAULT_LIMITS) {
     if (typeof out?.emit !== 'function') {
       throw FlanArgError.mustBe('out', 'IntfOutputSink');
     }
 
-    DebugStringifier.#write(value, format, out, indent, showsState);
+    DebugStringifier.#write(value, format, out, indent, showsState, limits);
   }
 
   /**
@@ -133,16 +156,19 @@ export class DebugStringifier {
    * @param {boolean} showsState Whether to write an object's state (a
    *   user-defined class's object's instance variables) after its
    *   identity, as a host's own rendering of results does.
+   * @param {CutLimits} limits The limits past which the text is cut short.
    * @throws {FlanArgError} Thrown if the format is not one of
    *   {@link #FORMATS}.
    */
-  static #write(value, format, out, indent, showsState) {
+  static #write(value, format, out, indent, showsState, limits) {
     if (!DebugStringifier.FORMATS.includes(format)) {
       throw FlanArgError.unknownFormat(format);
+    } else if (!(limits instanceof CutLimits)) {
+      throw FlanArgError.mustBe('limits', 'CutLimits');
     }
 
     const writer = new Fval1Writer(out, Infinity, DebugStringifier.#tagText,
-      () => new ObjectWalk(value, showsState));
+      () => new ObjectWalk(value, showsState, limits), limits);
 
     if (format === DebugStringifier.COMPACT) {
       writer.writeCompact(value);
