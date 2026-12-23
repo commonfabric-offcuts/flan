@@ -827,6 +827,7 @@ impl FileOpener for OsFileOpener {
         Ok(Box::new(OsFileReader {
             file: Some(file),
             streams: self.streams.clone(),
+            pending: std::collections::VecDeque::new(),
         }))
     }
 
@@ -850,6 +851,7 @@ impl FileOpener for OsFileOpener {
 struct OsFileReader {
     file: Option<File>,
     streams: StandardStreams,
+    pending: std::collections::VecDeque<u8>,
 }
 
 impl ByteSource for OsFileReader {
@@ -860,10 +862,27 @@ impl ByteSource for OsFileReader {
         let Some(ref mut file) = self.file else {
             return Err(StreamReadError::failed("EBADF"));
         };
+        if buf.is_empty() {
+            return Ok(0);
+        }
         #[cfg(unix)]
         {
             use std::os::unix::io::AsRawFd;
-            read_some_unix_fd(file.as_raw_fd(), buf)
+            let fd = file.as_raw_fd();
+            if crate::terminal::reads_terminal(fd) {
+                let extra = crate::terminal::take_terminal_input();
+                if !extra.is_empty() {
+                    self.pending.extend(extra);
+                }
+                if !self.pending.is_empty() {
+                    let take = buf.len().min(self.pending.len());
+                    for slot in &mut buf[..take] {
+                        *slot = self.pending.pop_front().expect("pending byte");
+                    }
+                    return Ok(take);
+                }
+            }
+            read_some_unix_fd(fd, buf)
         }
         #[cfg(not(unix))]
         {

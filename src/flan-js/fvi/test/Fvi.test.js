@@ -1,17 +1,34 @@
 /* global TextEncoder */
 
-import {
-  Exit, PaletteOverride, TtyOptions, WriteFormat
-} from '@this/cli-common';
+import { Exit, TtyOptions, WriteFormat } from '@this/cli-common';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { FabricBoolean } from '@this/data-model';
+import { FabricBoolean, FabricRecord } from '@this/data-model';
 import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
 import { StringUtil, Utf8 } from '@this/util';
 
-import { IncrementalWrites } from '#p/IncrementalWrites';
-import { Options } from '#p/Options';
-import { ReadFormat } from '#p/ReadFormat';
+/**
+ * Makes the error of a file which cannot be opened, as a host's is.
+ *
+ * @param {string} code The host's error code.
+ * @returns {Error} The error.
+ */
+function openError(code) {
+  return Object.assign(new Error(`Cannot open file: ${code}.`), { code });
+}
+
+/**
+ * Makes the controlling terminal of an I/O environment.
+ *
+ * @param {() => ?{ r: number, g: number, b: number }} queryBackground Gives
+ *   its background color.
+ * @returns {{ isPresent: () => boolean,
+ *   queryBackground: () => ?{ r: number, g: number, b: number } }} The
+ *   terminal.
+ */
+function terminalOf(queryBackground) {
+  return { isPresent: () => true, queryBackground };
+}
 
 /**
  * Opens a file to write, as an I/O environment's `openOutput()` does, for
@@ -22,7 +39,7 @@ import { ReadFormat } from '#p/ReadFormat';
  * @throws {Error} Always.
  */
 function openNoOutput() {
-  throw new Error('Cannot open file: EACCES.');
+  throw openError('EACCES');
 }
 
 /**
@@ -81,12 +98,14 @@ function run(args, files = {}, env = {},
     stderrIsTTY:     terminal.stderrIsTTY ?? false,
     stderrColumns:   terminal.stderrColumns ?? null,
     env,
-    queryBackground: terminal.queryBackground ?? (() => null),
+    terminal:        (terminal.queryBackground === undefined)
+      ? undefined
+      : terminalOf(terminal.queryBackground),
     write:           (fd, text) => out[fd].push(text),
     openOutput:      openNoOutput,
     openSource:      (path) => {
       if (!Object.hasOwn(files, path)) {
-        throw new Error('Cannot open file: ENOENT.');
+        throw openError('ENOENT');
       }
       const content = files[path];
 
@@ -415,7 +434,6 @@ describe('writing output', () => {
       isTTY:           false,
       columns:         null,
       env:             {},
-      queryBackground: () => null,
       write:           (fd, text) => events.push(`${fd}: ${text}`),
       openOutput:      openNoOutput,
       openSource:      () => ({
@@ -511,7 +529,6 @@ describe('--read-format=string', () => {
     const status = Fvi.run([...args, '--read-from=in.txt'], {
       version: 'test', argv: ['fvi', ...args], isTTY: false, columns: null,
       env: {},
-      queryBackground: () => null,
       write:           (fd, chunk) => out[fd].push(chunk),
       openOutput:      openNoOutput,
       openSource:      () => ({
@@ -719,14 +736,14 @@ describe('--tty', () => {
         isTTY:           true,
         columns:         80,
         env:             {},
-        queryBackground: () => {
+        terminal:        terminalOf(() => {
           asked++;
           return null;
-        },
+        }),
         write:           (fd_unused, text) => out.push(text),
         openOutput:      openNoOutput,
         openSource:      () => {
-          throw new Error('Cannot open file: ENOENT.');
+          throw openError('ENOENT');
         }
       });
 
@@ -1155,8 +1172,8 @@ const writeCall = (stream, value, record) => {
 describe('results and a data format\'s `write()`', () => {
   // What `fvi` writes for a result is what a program gets by calling a data
   // format's `write()` with the options the run resolved: the two go through
-  // one printer. Here the resolved options come from `Options`, as `fvi` itself
-  // gets them, and are handed to a second run as a program's own. The second
+  // one printer. Here the resolved options come from `TtyOptions`, as `flan`
+  // gets its own, and are handed to a second run as a program's own. The second
   // run is given the other `--incremental-writes` mode, which a printed value
   // does not go by: its options say how it is written.
   const VALUES = '{ a: [1, 2.5, "x", @sym, null, true], '
@@ -1210,56 +1227,43 @@ describe('results and a data format\'s `write()`', () => {
    * @returns {import('@this/data-model').FabricRecord} The record.
    */
   function resolved(writeFormat, tty, mode, terminal) {
-    const options = new Options({
-      readFormat:        ReadFormat.DEFAULT,
-      writeFormat:       WriteFormat.parse(writeFormat),
-      readFrom:          [],
-      values:            null,
-      expression:        'it',
-      incrementalWrites: IncrementalWrites.parse(mode),
-      tty
-    });
+    const facts       = { ...terminal, env: {}, queryBackground: () => null };
+    const incremental = tty.incrementalWritesFor(mode, facts);
 
-    return options.printOptions({
-      ...terminal, env: {}, queryBackground: () => null
-    });
+    return new FabricRecord([
+      ...tty.printOptions(WriteFormat.parse(writeFormat), facts).entries(),
+      ['incrementalWrites', FabricBoolean.from(incremental)]
+    ]);
   }
 
   const FORMATS = ['fval1', 'fval1:compact', 'fval1:prefixed',
     'fval1:compact,prefixed', 'fvj1', 'debug', 'debug:compact'];
   /**
-   * @type {Array<[string, TtyOptions, string,
+   * @type {Array<[string, string,
    * { isTTY: boolean, columns: ?number }]>}
    */
   const CASES   = [
-    ['defaults off a terminal', new TtyOptions(), '--tty={}',
+    ['defaults off a terminal', '{}',
       { isTTY: false, columns: null }],
-    ['defaults on a terminal', new TtyOptions(), '--tty={}',
+    ['defaults on a terminal', '{}',
       { isTTY: true, columns: 64 }],
     ['plain at a width',
-      new TtyOptions({ color: 'none', width: 50 }),
-      '--tty={ color: @none, width: 50 }', { isTTY: false, columns: null }],
+      '{ color: @none, width: 50 }', { isTTY: false, columns: null }],
     ['a depth and a width',
-      new TtyOptions({ color: 'rgb', colorMode: 'dark', width: 50 }),
-      '--tty={ color: @rgb, colorMode: @dark, width: 50 }',
+      '{ color: @rgb, colorMode: @dark, width: 50 }',
       { isTTY: false, columns: null }],
     ['overrides with a border and a right margin',
-      new TtyOptions({
-        color:            'xterm256',
-        width:            56,
-        paletteOverrides: PaletteOverride.fromValue(Fval1Parser.parseOne(
-          '{ border: { background: "white" }, '
-          + 'rightMargin: { background: "#eee" }, string: null, '
-          + 'key: { bold: null, color: "red" } }'))
-      }),
-      '--tty={ color: @xterm256, width: 56, paletteOverrides: { '
+      '{ color: @xterm256, width: 56, paletteOverrides: { '
         + 'border: { background: "white" }, '
         + 'rightMargin: { background: "#eee" }, string: null, '
         + 'key: { bold: null, color: "red" } } }',
       { isTTY: false, columns: null }]
   ];
 
-  for (const [what, options, ttyArg, terminal] of CASES) {
+  for (const [what, tty, terminal] of CASES) {
+    const options = TtyOptions.fromValue(Fval1Parser.parseOne(tty));
+    const ttyArg  = `--tty=${tty}`;
+
     describe(what, () => {
       test.each(FORMATS)('prints `%s` results as a data format\'s `write()` would', (format) => {
         for (const mode of ['on', 'off']) {
@@ -1280,7 +1284,8 @@ describe('results and a data format\'s `write()`', () => {
     const files = { 'in.json': '{"a": [1.5, "x", null, true]} "two\\nlines"' };
 
     for (const format of ['json', 'json:compact', 'jsonc', 'jsonc:prefixed']) {
-      const options = new TtyOptions({ color: 'ansi16', width: 50 });
+      const options = TtyOptions.fromValue(
+        Fval1Parser.parseOne('{ color: @ansi16, width: 50 }'));
       const record  =
         resolved(format, options, 'auto', { isTTY: false, columns: null });
       const common  = ['--read-format=json', '--read-from=in.json'];
@@ -1786,12 +1791,11 @@ describe('--incremental-writes', () => {
       isTTY,
       columns:         isTTY ? 80 : null,
       env:             {},
-      queryBackground: () => null,
       write:           (fd, text) => events.push(`${fd}: ${text}`),
       openOutput:      openNoOutput,
       openSource:      (path) => {
         if (!Object.hasOwn(files, path)) {
-          throw new Error('Cannot open file: ENOENT.');
+          throw openError('ENOENT');
         }
         return inputOver(new TextEncoder().encode(files[path]));
       }
@@ -2005,14 +2009,14 @@ describe('--write-to and --append-to', () => {
       stderrIsTTY,
       stderrColumns:   stderrIsTTY ? 80 : null,
       env:             {},
-      queryBackground: () => {
+      terminal:        terminalOf(() => {
         events.push('query');
         return null;
-      },
+      }),
       write:      (fd, text) => events.push(`${fd}: ${text}`),
       openSource: (path) => {
         if (!Object.hasOwn(files, path)) {
-          throw new Error('Cannot open file: ENOENT.');
+          throw openError('ENOENT');
         }
         const input = inputOver(new TextEncoder().encode(files[path]));
 
@@ -2026,7 +2030,7 @@ describe('--write-to and --append-to', () => {
       },
       openOutput: (path, append) => {
         if (!Object.hasOwn(outputs, path)) {
-          throw new Error('Cannot open file: ENOENT.');
+          throw openError('ENOENT');
         }
 
         events.push(`open ${path} ${append ? 'append' : 'write'}`);
@@ -2351,7 +2355,7 @@ describe('`exit`', () => {
     expect(run(['--no-read', 'exit.break(-2)'])).toStrictEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:12-13: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
+      stderr: 'program:1:1-14: Argument 1 of `.break()` must be from 0 to 255; got `-2`.\n'
     });
   });
 });
@@ -2465,7 +2469,6 @@ describe('writes which fail', () => {
       isTTY:           false,
       columns:         null,
       env:             {},
-      queryBackground: () => null,
       write,
       writeBytes:      write,
       ...(exits
@@ -2478,11 +2481,11 @@ describe('writes which fail', () => {
         }
         : {}),
       openSource: () => {
-        throw new Error('Cannot open file: ENOENT.');
+        throw openError('ENOENT');
       },
       openOutput: (path) => {
         if (path !== 'out') {
-          throw new Error('Cannot open file: EACCES.');
+          throw openError('EACCES');
         }
 
         events.push('open out');

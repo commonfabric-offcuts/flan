@@ -150,9 +150,9 @@ describe('calls with optional arguments', () => {
       const original = proto.valuesOf;
       let   used     = false;
 
-      proto.valuesOf = function valuesOf(env, ends) {
+      proto.valuesOf = function valuesOf(env) {
         used = true;
-        return original.call(this, env, ends);
+        return original.call(this, env);
       };
 
       try {
@@ -197,19 +197,19 @@ describe('calls with spread arguments', () => {
     expect(got.equals(run(`=> ${expected}`))).toBe(true);
   });
 
-  // An argument the method rejects is located at the piece of the arguments
-  // which gave it, a spread's operand for an element of a spread; a hole is
-  // about the arguments together, located at the argument list.
+  // An error about an argument is located at the call, and one about a hole,
+  // which is of the arguments together, at the argument list.
   test.each`
-    text                                   | where                      | position
-    ${'{}.with(?v(), x, 2)'}               | ${'x'}                     | ${1}
-    ${'{}.with(...[@a, 1], x, 2)'}         | ${'x'}                     | ${3}
-    ${'{}.with(@a, 1, ...xs)'}             | ${'xs'}                    | ${3}
-    ${'{}.with(...xs, ...xs)'}             | ${'xs'}                    | ${1}
-    ${'{}.with(?v(), ...[@a, x], ...xs)'}  | ${'xs'}                    | ${3}
-    ${'{}.with(?x, 2)'}                    | ${'?x'}                    | ${1}
-    ${'{}.with(@a, x, ...[hole], 2)'}      | ${'(@a, x, ...[hole], 2)'} | ${null}
-  `('locates an error about an argument at $where: $text', ({ text, where, position }) => {
+    text                                   | position
+    ${'{}.with(?v(), x, 2)'}               | ${1}
+    ${'{}.with(...[@a, 1], x, 2)'}         | ${3}
+    ${'{}.with(@a, 1, ...xs)'}             | ${3}
+    ${'{}.with(...xs, ...xs)'}             | ${1}
+    ${'{}.with(?v(), ...[@a, x], ...xs)'}  | ${3}
+    ${'{}.with(?x, 2)'}                    | ${1}
+    ${'{}.with(@a, x, ...[hole], 2)'}      | ${null}
+  `('locates an error about an argument: $text', ({ text, position }) => {
+    const where   = (position === null) ? '(@a, x, ...[hole], 2)' : text;
     const prelude = `${markFor('v', text)}fn v() { }; `
       + `${markFor('x', text)}const x = 1; `
       + `${markFor('xs', text)}const xs = [3, 4]; `;
@@ -263,14 +263,6 @@ describe('ArgListExec', () => {
     ({ exec, kind, method: null, span: null, ...more });
 
   /**
-   * Makes a span starting at a position.
-   *
-   * @param {number} start The start.
-   * @returns {*} The span.
-   */
-  const at = (start) => Object.freeze({ path: 'p', start, length: 1 });
-
-  /**
    * Makes an array from runs of elements and holes.
    *
    * @param {...(FabricInt|number)} items Each an element, or a count of
@@ -304,7 +296,7 @@ describe('ArgListExec', () => {
       piece(c.exec, 'opt')
     ], span);
 
-    expect(list.valuesOf(frame, null)).toEqual([one, two]);
+    expect(list.valuesOf(frame)).toEqual([one, two]);
     expect([a.count(), b.count(), c.count()]).toEqual([1, 1, 1]);
     expect(list.span).toBe(span);
   });
@@ -315,7 +307,7 @@ describe('ArgListExec', () => {
       piece(counted(null).exec, 'one', { method: 'm', span })
     ], null);
 
-    expect(() => list.valuesOf(frame, null)).toThrow(
+    expect(() => list.valuesOf(frame)).toThrow(
       'p@5+3: Cannot use an expression which produces `void` as a method '
         + 'argument.');
   });
@@ -325,23 +317,20 @@ describe('ArgListExec', () => {
       piece(counted(null).exec, 'one', { method: 'op ()', span })
     ], null);
 
-    expect(() => list.valuesOf(frame, null)).toThrow(
+    expect(() => list.valuesOf(frame)).toThrow(
       'p@5+3: Cannot use an expression which produces `void` as a call '
         + 'argument.');
   });
 
-  test('gives a spread\'s elements, and records where each piece ends', () => {
+  test('gives a spread\'s elements', () => {
     const pair = arrayOf(one, two);
     const list = new ArgListExec([
       piece(new LiteralExec(pair, null), 'spread'),
       piece(counted(null).exec, 'opt'),
       piece(new LiteralExec(pair, null), 'spread')
     ], null);
-    const ends = [];
 
-    expect(list.tracksEnds).toBe(true);
-    expect(list.valuesOf(frame, ends)).toEqual([one, two, one, two]);
-    expect(ends).toEqual([2, 2, 4]);
+    expect(list.valuesOf(frame)).toEqual([one, two, one, two]);
   });
 
   test('gives the index of the first hole, having evaluated every piece', () => {
@@ -354,7 +343,7 @@ describe('ArgListExec', () => {
       piece(last.exec, 'one', { method: 'm' })
     ], null);
 
-    expect(list.valuesOf(frame, null)).toBe(2);
+    expect(list.valuesOf(frame)).toBe(2);
     expect(last.count()).toBe(1);
   });
 
@@ -365,41 +354,7 @@ describe('ArgListExec', () => {
       piece(new LiteralExec(long, null), 'spread')
     ], span);
 
-    expect(() => list.valuesOf(frame, null)).toThrow(
+    expect(() => list.valuesOf(frame)).toThrow(
       `p@5+3: Array too long: more than ${FabricArray.MAX_LENGTH} elements.`);
-  });
-
-  test.each`
-    position | expected
-    ${1}     | ${0}
-    ${2}     | ${1}
-    ${3}     | ${1}
-    ${4}     | ${1}
-    ${5}     | ${2}
-    ${6}     | ${3}
-  `('says which piece gave argument $position, with one piece of a variable count', ({ position, expected }) => {
-    const list = new ArgListExec([
-      piece(new LiteralExec(one, at(0)), 'one'),
-      piece(new LiteralExec(one, at(1)), 'spread'),
-      piece(new LiteralExec(one, at(2)), 'one'),
-      piece(new LiteralExec(one, at(3)), 'one')
-    ], span);
-
-    expect(list.tracksEnds).toBe(false);
-    expect(list.spanOfArg(position, 6, null)).toEqual(at(expected));
-  });
-
-  test('says which piece gave an argument, from the ends it recorded', () => {
-    const list = new ArgListExec([
-      piece(counted(null).exec, 'opt', { span: at(0) }),
-      piece(new LiteralExec(one, at(1)), 'spread'),
-      piece(counted(one).exec, 'opt', { span: at(2) })
-    ], span);
-    const ends = [0, 3, 4];
-
-    expect(list.spanOfArg(1, 4, ends)).toEqual(at(1));
-    expect(list.spanOfArg(3, 4, ends)).toEqual(at(1));
-    expect(list.spanOfArg(4, 4, ends)).toEqual(at(2));
-    expect(list.spanOfArg(5, 4, ends)).toBe(span);
   });
 });

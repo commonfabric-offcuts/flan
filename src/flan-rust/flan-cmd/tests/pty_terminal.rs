@@ -9,6 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
+const PROMPT_READY: &[u8] = b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
 const DARK_INT_123: &str = "\x1b[38;5;104m123\x1b[0m";
 const LIGHT_INT_123: &str = "\x1b[38;5;4m123\x1b[0m";
 const DARK_INT_11: &str = "\x1b[38;5;104m11\x1b[0m";
@@ -363,8 +364,10 @@ fn interactive_session_warms_before_banner_styles_output_and_keeps_typeahead() {
     pty.read_until(b"> \x1b[K10 * ", Duration::from_secs(5));
 
     // Finish the expression and submit.
+    let mark = pty.buf.len();
     pty.write_all(b"1 + 1\r");
-    pty.read_until(DARK_INT_11.as_bytes(), Duration::from_secs(5));
+    pty.read_until_from(mark, DARK_INT_11.as_bytes(), Duration::from_secs(5));
+    pty.read_until_from(mark, PROMPT_READY, Duration::from_secs(5));
 
     pty.write_all(b"/exit\r");
     let (status, out) = pty.wait_exit(Duration::from_secs(5));
@@ -381,7 +384,10 @@ fn interactive_session_preserves_three_pasted_lines_during_query() {
     pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
     // Interleave three pasted lines with the OSC 11 and DA1 replies.
     pty.write_all(b"1\n\x1b]11;rgb:1010/1010/1010\x1b\\2\n3\n\x1b[?62;c");
-    pty.read_until(b"\x1b[38;5;104m3\x1b[0m", Duration::from_secs(5));
+    pty.read_until(
+        b"\x1b[38;5;104m3\x1b[0m\r\n\x1b[?2004h\x1b[>4;1m\r> \x1b[K",
+        Duration::from_secs(5),
+    );
 
     pty.write_all(b"/exit\r");
     let (status, out) = pty.wait_exit(Duration::from_secs(5));
@@ -520,7 +526,8 @@ fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
             }
             pty.write_all(b"5 + 5\r");
         }
-        pty.read_until(dark_10.as_bytes(), Duration::from_secs(5));
+        let expected = format!("{dark_10}\r\n\x1b[?2004h\x1b[>4;1m\r> \x1b[K");
+        pty.read_until(expected.as_bytes(), Duration::from_secs(5));
         pty.write_all(b"/exit\r");
         let (status, out) = pty.wait_exit(Duration::from_secs(5));
         assert!(
@@ -604,12 +611,15 @@ fn program_writes_query_terminal_and_apply_stream_styles_in_batch_and_session() 
     let mut repl = PtySession::spawn(&[]);
     repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
     repl.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    repl.read_until(b"> ", Duration::from_secs(5));
+    repl.read_until(PROMPT_READY, Duration::from_secs(5));
+    let mark = repl.buf.len();
     repl.write_all(b"dataFormats.debug.write(stdout, [1, \"x\"], layout: @compact)\r");
-    repl.read_until(
+    repl.read_until_from(
+        mark,
         b"[\x1b[38;5;104m1\x1b[0m,\x1b[38;5;2m\"x\"\x1b[0m]",
         Duration::from_secs(5),
     );
+    repl.read_until_from(mark, PROMPT_READY, Duration::from_secs(5));
     repl.write_all(b"/exit\r");
     let (status, out) = repl.wait_exit(Duration::from_secs(5));
     assert!(
@@ -672,7 +682,7 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
     // Finish initial query normally (dark mode) and wait for prompt.
     pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    pty.read_until(b"> ", Duration::from_secs(5));
+    pty.read_until(PROMPT_READY, Duration::from_secs(5));
 
     // Late OSC 11 + DA1 split across 3 pieces (5 ms apart) between `10 * ` and `1 + 1\r`.
     let mark_ok = pty.buf.len();
@@ -683,18 +693,14 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     std::thread::sleep(Duration::from_millis(5));
     pty.write_all(b"\x1b[?62;c1 + 1\r");
     pty.read_until_from(mark_ok, DARK_INT_11.as_bytes(), Duration::from_secs(5));
-    pty.read_until_from(mark_ok, b"\r> \x1b[K", Duration::from_secs(5));
+    pty.read_until_from(mark_ok, PROMPT_READY, Duration::from_secs(5));
 
     // Over-64-char late reply is read as typed (appears in prompt echo / syntax error).
     let over64 = format!("\x1b]11;{}\x07\r", "a".repeat(59));
     let mark_over = pty.buf.len();
     pty.write_all(over64.as_bytes());
     pty.read_until_from(mark_over, b"]11;", Duration::from_secs(5));
-    pty.read_until_from(
-        mark_over,
-        b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K",
-        Duration::from_secs(5),
-    );
+    pty.read_until_from(mark_over, PROMPT_READY, Duration::from_secs(5));
 
     // Late reply with a gap > 25 ms (60 ms) is read as typed.
     let mark_slow = pty.buf.len();
@@ -702,11 +708,7 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     std::thread::sleep(Duration::from_millis(60));
     pty.write_all(b"ffff/ffff/ffff\x07\r");
     pty.read_until_from(mark_slow, b"rgb:ffff", Duration::from_secs(5));
-    pty.read_until_from(
-        mark_slow,
-        b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K",
-        Duration::from_secs(5),
-    );
+    pty.read_until_from(mark_slow, PROMPT_READY, Duration::from_secs(5));
 
     // Late reply immediately followed by `/exit` exits 0.
     pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x07\x1b[?62;c/exit\r");
@@ -947,4 +949,27 @@ fn error_message_starts_on_fresh_line_at_terminal() {
         );
         assert_eq!(normalized, expected, "case `{label}` output mismatch");
     }
+}
+
+#[test]
+fn terminal_grant_queries_pty_background_and_forwards_typed_ahead_to_dev_tty() {
+    let program = r#"
+const p = terminal.isPresent
+const bg = terminal.queryBackground() ?? @none
+const dev = fileSystem.openRead("/dev/tty")
+const typed = dev.readBytes(3)
+dev.close()
+=> [p, bg, typed]
+"#;
+    let mut sess = PtySession::spawn(&["--tty={ color: @none }", "--eval", program]);
+    sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    // Reply with OSC 11 background color, interleaved user input "hi\n", and DA1 sentinel.
+    sess.write_all(b"\x1b]11;rgb:1e00/2f00/3a00\x07hi\n\x1b[?62;c");
+
+    let (status, out) = sess.wait_exit(Duration::from_secs(5));
+    assert!(status.success(), "expected exit 0, got {status:?}: {out:?}");
+    assert!(
+        out.contains("true") && out.contains("\"#1e2f3a\"") && out.contains("#0x[68690a]"),
+        "expected [true, \"#1e2f3a\", #0x[68690a]] in output, got: {out:?}"
+    );
 }

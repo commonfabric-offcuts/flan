@@ -20,14 +20,14 @@ exit 1
 $ fvi --no-read '[1].forEach(5)'
 --
 stderr:
-program:1:13: Cannot call a value of class `Int`.
+program:1:1-14: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }.forEach(stdout)'
 --
 stderr:
-program:1:18-23: Cannot call `stdout`: it has no method `op ()`.
+program:1:1-24: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `OutputStream`.
 --
 exit 1
 

@@ -88,43 +88,15 @@ export class StreamStyles {
   /**
    * Gets the format to print a value to a stream in: the program's, with
    * the stream's settings filled in where the program gave no palette or no
-   * width ({@link PrintFormat#withDefaults}), each of them worked out only
-   * then. A palette which names `border` needs a width of a number of
-   * columns; where the width comes to no limit (the stream is not a terminal
-   * and `--tty` gives no width, or the program gives `width: @none`), the
-   * stream's palette is used without its `border` entry, so that nothing
-   * about the stream itself is an error.
+   * width ({@link StreamStyles.filled}).
    *
    * @param {number} fd The stream: `1` for stdout, `2` for stderr.
    * @param {PrintFormat} format The program's format.
    * @returns {PrintFormat} The format to print in.
    */
   formatFor(fd, format) {
-    const unspecified = format.unspecified;
-
-    if (unspecified.length === 0) {
-      return format;
-    }
-
-    const width   = unspecified.includes(PrintFormat.KEY_WIDTH)
-      ? this.#widthOf(fd)
-      : format.width;
-    const palette = unspecified.includes(PrintStyle.KEY_PALETTE)
-      ? this.#paletteOf(fd)
-      : null;
-    let   style   = null;
-
-    if (palette !== null) {
-      const border = SpanKind.BORDER.name;
-      const drawn  = ((width === PrintFormat.UNLIMITED_WIDTH)
-          && palette.has(border))
-        ? palette.withOverrides(new Palette([[border, null]]))
-        : palette;
-
-      style = new PrintStyle(drawn.toValue());
-    }
-
-    return format.withDefaults(style, width);
+    return StreamStyles.filled(
+      format, () => this.#widthOf(fd), () => this.#paletteOf(fd));
   }
 
   /**
@@ -187,6 +159,50 @@ export class StreamStyles {
   //
   // Static members
   //
+
+  /**
+   * Fills in a format where the program gave no palette or no width
+   * ({@link PrintFormat#withDefaults}), each of them gotten only then. A
+   * palette which names `border` needs a width of a number of columns; where
+   * the width comes to no limit (the stream is not a terminal and `--tty`
+   * gives no width, or the program gives `width: @none`), the stream's palette
+   * is used without its `border` entry, so that nothing about the stream
+   * itself is an error.
+   *
+   * @param {PrintFormat} format The program's format.
+   * @param {() => number} getWidth Gets the stream's width, possibly
+   *   {@link PrintFormat.UNLIMITED_WIDTH}.
+   * @param {() => ?Palette} getPalette Gets the stream's palette, or `null`
+   *   for none.
+   * @returns {PrintFormat} The format to print in.
+   */
+  static filled(format, getWidth, getPalette) {
+    const unspecified = format.unspecified;
+
+    if (unspecified.length === 0) {
+      return format;
+    }
+
+    const width   = unspecified.includes(PrintFormat.KEY_WIDTH)
+      ? getWidth()
+      : format.width;
+    const palette = unspecified.includes(PrintStyle.KEY_PALETTE)
+      ? getPalette()
+      : null;
+    let   style   = null;
+
+    if (palette !== null) {
+      const border = SpanKind.BORDER.name;
+      const drawn  = ((width === PrintFormat.UNLIMITED_WIDTH)
+          && palette.has(border))
+        ? palette.withOverrides(new Palette([[border, null]]))
+        : palette;
+
+      style = new PrintStyle(drawn.toValue());
+    }
+
+    return format.withDefaults(style, width);
+  }
 
   /**
    * Makes the settings for a tool's run: what `--tty` and the facts the I/O

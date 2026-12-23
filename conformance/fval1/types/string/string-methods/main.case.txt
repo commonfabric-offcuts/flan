@@ -370,7 +370,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '"abc".locateSeq(1)'
 --
 stderr:
-program:1:17: Argument 1 of `.locateSeq()` must be a `String`; got a value of class `Int`.
+program:1:1-18: Argument 1 of `.locateSeq()` must be a `String`; got a value of class `Int`.
 --
 exit 1
 

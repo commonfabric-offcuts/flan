@@ -1,0 +1,33 @@
+import { fval1 } from core:dataFormats
+fn intPayload(n) {
+  let bytes = []
+  let v = n
+  while (true) {
+    const b = v & 0xff
+    bytes = [b, ...bytes]
+    v = v >> 8
+    const done = (v == 0) ? ((b & 0x80) == 0) : ((v == -1) && ((b & 0x80) != 0))
+    if (done) { break }
+  }
+  => [bytes.length, ...bytes]
+}
+class Base {}
+class Sub extends Base {
+  public superHash(alg) => super.hash(alg)
+}
+const prefix = [0x66, 0x6c, 0x61, 0x6e, 0x3a]
+const i = intrinsics.iota()
+const s = new Sub()
+const iotaStream = [...prefix, 0x80, ...intPayload(i.sequence)] as Blob
+const objStream = [...prefix, 0x81, 0x80, ...intPayload(s.iota.sequence)] as Blob
+fval1.write(stdout, [
+  i.hash(@flan).blob == iotaStream.hash(@sha256).blob,
+  s.hash(@flan).blob == objStream.hash(@sha256).blob,
+  s.hash(@flan) == s.superHash(@flan),
+  s.hash(@flan) != s.iota.hash(@flan),
+  s.hash(@flan) != Sub.hash(@flan),
+  [hole * 4, i, s].hash(@flan) == [hole * 4, i, s].hash(@flan),
+  { b: s, a: i }.hash(@flan) == { a: i, b: s }.hash(@flan),
+  #P@1(s).hash(@flan) != #P@1(i).hash(@flan),
+  #.go(i, k: s).hash(@flan) != #.go(s, k: i).hash(@flan)
+])

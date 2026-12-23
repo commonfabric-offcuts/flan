@@ -1,0 +1,91 @@
+#
+# The system Flan module `ttyOptions` (`src/flan-system/ttyOptions.flan`): the
+# check of the `--tty` option's record, and the palette it comes to, as pure
+# functions, run directly through `flan`. As with `ttyPolicy` (see
+# `systemFlan-ttyPolicy`, whose header says how), each command runs, with
+# `flan --eval`, the program `compose.txt` makes of the module and a driver.
+# Here the modules which it imports are wrapped too, each in a function of its
+# own, and what it imports from them it gets by calling those. These commands
+# run only through the shell.
+#
+# Each driver prints one line per row, in the order of its comments.
+#
+
+$ flan --eval "$(sh compose.txt exports.flan)"
+[@checkBorder,@optionsOf,@paletteOf,@streamDefaultsOf]
+--
+
+$ flan --eval "$(sh compose.txt checked.flan)"
+{}
+{color:@auto,colorMode:@auto,width:@auto}
+{color:@rgb,colorMode:@dark,width:50}
+{color:@none,width:@none}
+{width:10000}
+{paletteOverrides:{dark:{string:{color:"red"}},light:{string:{color:"red"}}}}
+{paletteOverrides:{dark:{},light:{string:null}}}
+{paletteOverrides:{dark:{int:{bold:true}}}}
+{paletteOverrides:{dark:{},light:{}}}
+{paletteOverrides:{dark:{border:{}},light:{border:{}}}}
+{paletteOverrides:{dark:{border:null},light:{border:null}},width:@none}
+--
+
+$ flan --eval "$(sh compose.txt refused.flan)"
+#sys.problem.BadTtyOptions@1{why:"The tty options must be a `Record`; got a value of class `Array`."}
+#sys.problem.BadTtyOptions@1{why:"Unknown tty option: `depth`."}
+#sys.problem.BadTtyOptions@1{why:"Unknown tty options: `a` and `depth`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `color` must be a `Symbol`; got a value of class `String`."}
+#sys.problem.BadTtyOptions@1{why:"Unknown tty color: `on`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `colorMode` must be a `Symbol`; got a value of class `Boolean`."}
+#sys.problem.BadTtyOptions@1{why:"Unknown tty color mode: `none`."}
+#sys.problem.BadTtyOptions@1{why:"Unknown tty color mode: `\\e\\u{7}``."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 1180591620717411303424."}
+#sys.problem.BadTtyOptions@1{why:"Unknown tty width: `wide`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `width` must be an `Int` or a `Symbol`; got a value of class `Float`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a `Record`; got a value of class `Int`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a palette record or a per-mode record: `style` must be a `Record` or a `Null`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `\"florp\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a palette record or a per-mode record: In `dark`: `style` must be a `Record` or a `Null`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a palette record or a per-mode record: In `light`: `palette` must be a `Record`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `string`."}
+#sys.problem.BadTtyOptions@1{why:"Cannot use a `border` palette entry without a tty option `width` of a number of columns or `@auto`."}
+#sys.problem.BadTtyOptions@1{why:"Cannot use a `border` palette entry without a tty option `width` of a number of columns or `@auto`."}
+#sys.problem.BadTtyOptions@1{why:"The tty option `color` must be a `Symbol`; got a value of class `Int`."}
+--
+
+$ flan --eval "$(sh compose.txt palettes.flan)"
+@none
+@none
+true
+true
+true
+true
+{color:"xterm203"}
+{color:"red"}
+true
+true
+--
+
+$ flan --eval "$(sh compose.txt borders.flan)"
+@drawn
+@drawn
+#sys.problem.BadTtyOptions@1{why:"Cannot use a `border` palette entry without a tty option `width` of a number of columns when the output is not a terminal."}
+@drawn
+@drawn
+--
+
+$ flan --eval "$(sh compose.txt streamDefaults.flan)"
+[@none,[]]
+[120,[]]
+[@none,[]]
+[120,[@dark,@light]]
+[60,[@dark,@light]]
+[120,[@dark]]
+[120,[@light]]
+[120,[@light]]
+[120,[@dark]]
+[@none,[@light]]
+{dark:true,light:true}
+--

@@ -231,7 +231,7 @@ export final class Intrinsics extends Object {
     hole * 3
   ]
   > intrinsics.emptyArray(-1)
-  entry2:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+  entry2:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
   ```
 
   * args:
@@ -846,7 +846,7 @@ export final class Intrinsics extends Object {
   > intrinsics."infix instanceof"(1, Value)
   true
   > intrinsics."infix instanceof"(1, 2)
-  entry2:1:34: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+  entry2:1:1-35: Cannot use `instanceof` with a value of class `Int`: it is not a class.
   ```
 
   * args:

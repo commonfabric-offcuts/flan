@@ -8,8 +8,10 @@ import { DocCommentGenerator } from './DocCommentGenerator.js';
 import { DocumentGenerator } from './DocumentGenerator.js';
 import { FloatGenerator } from './FloatGenerator.js';
 import { FunctionGenerator } from './FunctionGenerator.js';
+import { GrantOutputGenerator } from './GrantOutputGenerator.js';
 import { GuardGenerator } from './GuardGenerator.js';
 import { HashGenerator } from './HashGenerator.js';
+import { HashingGenerator } from './HashingGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { MalformedGenerator } from './MalformedGenerator.js';
 import { MalformedProgramGenerator } from './MalformedProgramGenerator.js';
@@ -58,6 +60,8 @@ export class Generators {
     new ClassGenerator(),
     new DocCommentGenerator(),
     new GuardGenerator(),
+    new GrantOutputGenerator(),
+    new HashingGenerator(),
     new MalformedProgramGenerator()
   ]);
 

@@ -431,7 +431,7 @@ went away.`;
     // is the one a program given as `-` was read from, closed once read, so
     // closed from the start for that program.
     const styles      = /** @type {StreamStyles} */ (streamStyles);
-    const partialLine = new PartialLine(tty);
+    const partialLine = new PartialLine();
     const stdout      = FlanRunner.#sinkFor(1, io, styles, partialLine);
     const imports     = StandardImports.of({
       stdout,
@@ -539,7 +539,10 @@ went away.`;
 
       // The message starts on a line of its own, whatever the program left
       // on the terminal.
-      partialLine.end();
+      if (tty.isTerminal({ isTTY: true })) {
+        partialLine.end();
+      }
+
       return FlanRunner.#failWith(io, e, sourceText, sourcePath);
     } finally {
       vat.finish();

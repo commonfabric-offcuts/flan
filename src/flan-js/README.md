@@ -257,10 +257,9 @@ order, each depending only on those before it:
   another directly, never through this one (only `Flan` is taken from it).
   This is what a library distribution ships.
 * `cli-common/` (`@this/cli-common`): what the command-line tools share. The
-  `--tty` option (`TtyOptions`), what its `paletteOverrides` give to lay over
-  the default palettes (`PaletteOverride`; the palettes are
-  `@this/std-tty`'s), and the settings a program's `stdout` and `stderr` are
-  printed with (`StreamStyles`). Also the write formats (`WriteFormat`) and
+  `--tty` option (`TtyOptions`, over the system Flan modules `ttyOptions` and
+  `ttyPolicy`), and the settings a program's `stdout` and `stderr` are printed
+  with (`StreamStyles`). Also the write formats (`WriteFormat`) and
   the grammar of the format options (`FormatSpec`), usage and located errors
   and option files (`CliTool`), the end of a run with a status (`Exit`), the
   command-line prelude (`CommandLinePrelude`), what the tools check of a

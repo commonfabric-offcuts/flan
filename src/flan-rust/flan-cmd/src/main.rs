@@ -28,7 +28,7 @@ use flan::fval1::{OutputSink, SpanKind};
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
-    parse_value,
+    TerminalFacility, parse_value,
 };
 
 use crate::editor::{
@@ -1179,6 +1179,18 @@ fn eval_session_entry(
     }
 }
 
+struct ProcessTerminalFacility;
+
+impl TerminalFacility for ProcessTerminalFacility {
+    fn is_present(&self) -> bool {
+        terminal::is_present()
+    }
+
+    fn query_background(&self) -> Option<(u8, u8, u8)> {
+        terminal::query_background().map(|c| (c.r, c.g, c.b))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn stdio_session(
     stdin_is_tty: bool,
@@ -1212,6 +1224,7 @@ fn stdio_session(
         stderr_writer: streams.stderr_grant_styled(styles),
         stderr_is_tty: stderr_facts.is_terminal,
         stderr_cols: stderr_facts.columns,
+        terminal: Some(Arc::new(ProcessTerminalFacility)),
         args,
         argv,
         env,
@@ -1500,6 +1513,7 @@ mod tests {
             stderr_writer: streams.stderr_grant_styled(styles),
             stderr_is_tty: false,
             stderr_cols: None,
+            terminal: None,
             args: Vec::new(),
             argv: s(&["flan"]),
             env: BTreeMap::new(),
@@ -1525,6 +1539,7 @@ mod tests {
             stderr_writer: streams.stderr_grant(),
             stderr_is_tty: false,
             stderr_cols: None,
+            terminal: None,
             args: Vec::new(),
             argv: s(&["flan"]),
             env: BTreeMap::new(),

@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact 'const c = new Error(#my.C@1(0)); const a
 $ fvi --no-read 'new Error(1)'
 --
 stderr:
-program:1:11: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `Int`.
+program:1:1-12: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `Int`.
 --
 exit 1
 

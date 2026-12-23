@@ -170,13 +170,13 @@ $ flan --eval '[intrinsics.interpolate(["x\\ty"]), intrinsics.interpolate(["\\u{
 $ flan --eval 'intrinsics.interpolate(["ok", "a\\q"], { value: 1 })'
 --
 stderr:
-program:1:24-37: Template piece 1 has an invalid escape: Invalid escape: `\q`.
+program:1:1-52: Template piece 1 has an invalid escape: Invalid escape: `\q`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.interpolate(["a\\"])'
 --
 stderr:
-program:1:24-30: Template piece 0 has an invalid escape: A `\` ends it.
+program:1:1-31: Template piece 0 has an invalid escape: A `\` ends it.
 --
 exit 1

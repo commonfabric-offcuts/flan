@@ -157,7 +157,7 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(5)'
 --
 stderr:
-program:1:53: Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of class `Int`.
+program:1:41-54: Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of class `Int`.
 --
 exit 1
 

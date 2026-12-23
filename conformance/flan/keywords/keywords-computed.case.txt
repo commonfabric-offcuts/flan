@@ -42,7 +42,7 @@ $ fvi --no-read --write-format=compact '[1, 2, 3, 2].locate(2, (@from): 2); #.m(
 $ fvi --no-read 'fn f(...: r) => r; f((1): 2)'
 --
 stderr:
-program:1:23: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+program:1:21-28: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 

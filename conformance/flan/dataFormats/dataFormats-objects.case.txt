@@ -161,21 +161,21 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdout)'
 --
 stderr:
-program:1:54-59: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `OutputStream`.
+program:1:41-60: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(1)'
 --
 stderr:
-program:1:54: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `Int`.
+program:1:41-55: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdout)'
 --
 stderr:
-program:1:57-62: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
+program:1:41-63: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
@@ -189,14 +189,14 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdin, 1)' < /dev/null
 --
 stderr:
-program:1:53-57: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `InputStream`.
+program:1:41-61: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `InputStream`.
 --
 exit 1
 
 $ flan --eval 'import { json } from core:dataFormats; json.write(errors.messageOf, 1)'
 --
 stderr:
-program:1:51-66: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Function`.
+program:1:40-70: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Function`.
 --
 exit 1
 

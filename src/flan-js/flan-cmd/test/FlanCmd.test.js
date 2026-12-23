@@ -308,7 +308,7 @@ describe('run()', () => {
     expect(run(['--eval', 'intrinsics.exit.break(300)'])).toEqual({
       status: 1,
       stdout: '',
-      stderr: 'program:1:23-25: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
+      stderr: 'program:1:1-26: Argument 1 of `.break()` must be from 0 to 255; got `300`.\n'
     });
   });
 

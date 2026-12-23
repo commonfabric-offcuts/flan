@@ -27,7 +27,11 @@ writing it.
 * `moduleErrors.flan` -- The errors a module throws for its caller:
   `raise()`, which throws a problem located at the call into the module
   which calls it, as a built-in function's error is located at its call;
-  the modules in `core/` throw their problems with it.
+  the modules in `core/` throw their problems with it. Also the quoting of a
+  string in the text of a problem, and of a message.
+* `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
+  record, with the messages about what is wrong with it, and the palette which
+  it and the facts about an output come to.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the
@@ -61,9 +65,10 @@ Beside the modules are the system **programs**, in `programs/`, each
 which it runs in vats of their own (see [below](#programs)):
 
 * `programs/fviMain.flan` -- `fvi`'s top level: given the run's options
-  as data, it parses the user's program, makes and initializes its vat,
-  reads the input, runs the program against each value, and reports what
-  goes wrong, with the statuses `fvi` exits with.
+  as data, it parses the user's program, makes its vat, opens the result file
+  and settles how the results are written, initializes the vat, reads the
+  input, runs the program against each value, and reports what goes wrong, with
+  the statuses `fvi` exits with.
 
 In `skeletons/` are files which are written as modules are, but are for the docs
 alone, and never run (see [below](#skeletons)).
