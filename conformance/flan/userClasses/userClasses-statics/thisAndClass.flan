@@ -1,0 +1,15 @@
+class Point {
+  const x
+
+  constructor(x) {}
+
+  static public of(x) => new Point(x)
+  static public me() => this
+  static public "get unit"() => 1
+
+  public shifted() => class.of(x + class."get unit"())
+  public same() => [class.me() == Point, this.class.me() == Point]
+  public getX() => x
+}
+
+=> [new Point(1).shifted().getX(), new Point(1).same()]
