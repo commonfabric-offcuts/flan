@@ -315,6 +315,17 @@ fn parse_imports_inner<'a>(
             },
         ))));
     }
+    if let Some(p) = path {
+        let path_str = p.to_string();
+        for imp in &mut parser.imports {
+            imp.span.path = Some(path_str.clone());
+            for binding in &mut imp.bindings {
+                if binding.span.start.is_some() {
+                    binding.span.path = Some(path_str.clone());
+                }
+            }
+        }
+    }
     Ok(parser.imports)
 }
 
@@ -831,6 +842,7 @@ enum ParseFrame {
         name: Option<Wtf8String>,
         name_span: Option<Span>,
         doc: Option<Wtf8String>,
+        saved_line_mode: LineModeState,
     },
     ClassBody(Box<class::ClassBodyState>),
     SuperConstructArgs {
@@ -1481,7 +1493,6 @@ impl<'a> Parser<'a> {
             }
         })();
         self.lexer.reset(mark);
-        self.lexer.forget_ahead();
         match res {
             Ok(b) => Ok(b),
             Err(_) => Ok(true),
@@ -1887,8 +1898,17 @@ impl<'a> Parser<'a> {
                 name,
                 name_span,
                 doc,
+                saved_line_mode,
             } => self.resume_class_extends(
-                first_pos, first_word, is_final, name, name_span, doc, ret, stack,
+                first_pos,
+                first_word,
+                is_final,
+                name,
+                name_span,
+                doc,
+                saved_line_mode,
+                ret,
+                stack,
             ),
 
             ParseFrame::ClassBody(state) => self.resume_class_body(*state, ret, stack),

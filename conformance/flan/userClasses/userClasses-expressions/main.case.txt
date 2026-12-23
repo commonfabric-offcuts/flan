@@ -271,7 +271,7 @@ exit 1
 # around it.
 #
 
-$ fvi --no-read --write-format=compact --load-from=lines.flan
+$ flan lines.flan
 [@first,@second,@third]
 @yes
 --
