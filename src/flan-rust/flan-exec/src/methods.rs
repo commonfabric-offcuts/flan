@@ -637,51 +637,6 @@ fn check_dense_array_no_holes(val: &RuntimeValue) -> Result<(), RuntimeError> {
 /// Extracts all elements from a dense `Array` (`Value::Array` or
 /// `RuntimeArray`), rejecting holes with [`Problem::ArgsHaveHole`] and
 /// non-arrays with [`Problem::PartWrongClass`].
-/// Validates that `val` is an `Array` with no holes without cloning elements
-/// (preserving original array identity for `#.m(...a)` and `intrinsics.message`).
-pub(crate) fn check_dense_array_args(val: &RuntimeValue) -> Result<(), RuntimeError> {
-    match val {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            if arr.size() == arr.len() {
-                return Ok(());
-            }
-            for item in arr.items() {
-                if let ArrayItem::Holes { index, .. } = item {
-                    return Err(problem_err(Problem::ArgsHaveHole {
-                        index: BigInt::from(index),
-                    }));
-                }
-            }
-            Ok(())
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            if arr.size() == arr.len() {
-                return Ok(());
-            }
-            let mut cursor = 0usize;
-            for (idx, _) in arr.entries() {
-                if *idx > cursor {
-                    return Err(problem_err(Problem::ArgsHaveHole {
-                        index: BigInt::from(cursor),
-                    }));
-                }
-                cursor = *idx + 1;
-            }
-            if arr.len() > cursor {
-                return Err(problem_err(Problem::ArgsHaveHole {
-                    index: BigInt::from(cursor),
-                }));
-            }
-            Ok(())
-        }
-        other => Err(problem_err(Problem::PartWrongClass {
-            part: Wtf8String::from("arguments"),
-            expected: vec![Wtf8String::from("Array")],
-            class_name: Wtf8String::from(other.class_name().as_ref()),
-        })),
-    }
-}
-
 pub(crate) fn extract_dense_array_args(
     val: &RuntimeValue,
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {
@@ -2345,7 +2300,7 @@ fn record_overlay(
     RuntimeValue::from_record_map(map)
 }
 
-fn arg_wrong_class(
+pub(crate) fn arg_wrong_class(
     name: &Wtf8String,
     index: usize,
     expected: &[&str],
@@ -2536,7 +2491,7 @@ fn record_without_keys(
     Ok(RuntimeValue::from_record_map(map)?)
 }
 
-fn expect_key_class(
+pub(crate) fn expect_key_class(
     name: &Wtf8String,
     index: usize,
     arg: &RuntimeValue,
@@ -3254,17 +3209,33 @@ fn array_with_changes(
     RuntimeArrayBuilder::from_sparse_map(new_len, map)
 }
 
-fn is_record(val: &RuntimeValue) -> bool {
+pub(crate) fn is_record(val: &RuntimeValue) -> bool {
     matches!(
         val,
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
     )
 }
 
-fn record_len(val: &RuntimeValue) -> usize {
+pub(crate) fn record_len(val: &RuntimeValue) -> usize {
     match val {
         RuntimeValue::Data(Value::Record(r)) => r.len(),
         RuntimeValue::RuntimeRecord(r) => r.len(),
+        _ => unreachable!(),
+    }
+}
+
+pub(crate) fn record_extend_into(map: &mut BTreeMap<Wtf8String, RuntimeValue>, val: &RuntimeValue) {
+    match val {
+        RuntimeValue::Data(Value::Record(rec)) => {
+            for (k, v) in rec.iter() {
+                map.insert(k.clone(), RuntimeValue::Data(v.clone()));
+            }
+        }
+        RuntimeValue::RuntimeRecord(other) => {
+            for (k, v) in other.iter() {
+                map.insert(k.clone(), v.clone());
+            }
+        }
         _ => unreachable!(),
     }
 }

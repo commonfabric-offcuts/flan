@@ -19,8 +19,8 @@ use flan_fval1::{
     FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation, parse_value_wtf8,
 };
 use flan_parse::{
-    ParseError, ParseMode, ParseOptions, check_syntax_only, lower_program, parse_imports_wtf8,
-    parse_program_wtf8_with_options, prelude_scope_bindings,
+    CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax, lower_program,
+    parse_imports_wtf8, parse_program_wtf8_with_options, prelude_scope_bindings,
 };
 use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
@@ -544,14 +544,20 @@ fn eval_flan_code_parse(
         opts,
     )
     .map_err(wrap_parse_err)?;
-    check_syntax_only(&program, &source_text, Some(&path_lossy), mode).map_err(wrap_parse_err)?;
-
     let top_level = if form == FlanCodeForm::TopLevel {
         Some(item_name.as_ref())
     } else {
         None
     };
     let core_prog = lower_program(&program, &extra_prelude, top_level);
+    check_core_syntax(
+        &core_prog,
+        &source_text,
+        Some(&path_lossy),
+        CoreCheckOptions::default(),
+        &[],
+    )
+    .map_err(wrap_parse_err)?;
     if form == FlanCodeForm::Expression && matches!(*core_prog.body, CoreExpr::Block(_)) {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
             key: Wtf8String::from("form"),

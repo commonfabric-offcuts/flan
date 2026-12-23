@@ -642,6 +642,201 @@ impl CoreExpr {
     }
 }
 
+impl CoreResultGuard {
+    /// Returns the inner [`CoreVarRef`] if this guard checks a value (`VarRef`
+    /// or `OptionalGuard`), or `None` for `VoidGuard`.
+    pub fn var_ref(&self) -> Option<&CoreVarRef> {
+        match self {
+            Self::VarRef(v) => Some(v),
+            Self::OptionalGuard(og) => Some(&og.guard),
+            Self::VoidGuard(_) => None,
+        }
+    }
+
+    /// Returns this result guard's optional span.
+    pub fn span(&self) -> Option<&Span> {
+        match self {
+            Self::VarRef(v) => v.span.as_ref(),
+            Self::OptionalGuard(og) => og.span.as_ref(),
+            Self::VoidGuard(vg) => vg.span.as_ref(),
+        }
+    }
+}
+
+impl CoreFunction {
+    /// Returns the inner [`CoreVarRef`] of this function's result guard, if any.
+    pub fn result_guard_ref(&self) -> Option<&CoreVarRef> {
+        self.result_guard
+            .as_ref()
+            .and_then(CoreResultGuard::var_ref)
+    }
+
+    /// Returns `true` if this function has no parameters and its body is an
+    /// empty void block (matching JS `Class.#isEmptyFn`).
+    pub fn is_empty_fn(&self) -> bool {
+        self.args.is_empty()
+            && matches!(self.expr.as_ref(), CoreExpr::Block(b) if b.is_empty_void())
+    }
+}
+
+impl CoreClass {
+    /// Returns the class's own name, or `"(anonymous)"` for anonymous classes.
+    pub fn own_name(&self) -> Wtf8String {
+        self.name
+            .clone()
+            .unwrap_or_else(|| Wtf8String::from("(anonymous)"))
+    }
+
+    /// Returns `true` if this class has any static variables, static methods,
+    /// static helper functions, or a non-empty static constructor.
+    pub fn has_statics(&self) -> bool {
+        !self.static_vars.is_empty()
+            || !self.static_methods.is_empty()
+            || !self.static_funcs.is_empty()
+            || !self.static_constructor.is_empty_fn()
+    }
+}
+
+impl CoreBlockDef {
+    /// Returns the definition's name (if named).
+    pub fn name(&self) -> Option<&Wtf8String> {
+        match self {
+            Self::Function(f) => f.name.as_ref(),
+            Self::Class(c) => c.name.as_ref(),
+        }
+    }
+
+    /// Returns the definition's optional span.
+    pub fn span(&self) -> Option<&Span> {
+        match self {
+            Self::Function(f) => f.span.as_ref(),
+            Self::Class(c) => c.span.as_ref(),
+        }
+    }
+
+    /// Returns whether this definition is marked `unused`.
+    pub fn unused(&self) -> bool {
+        match self {
+            Self::Function(f) => f.unused,
+            Self::Class(c) => c.unused,
+        }
+    }
+}
+
+impl CoreBlockStmt {
+    /// Returns this statement's optional span.
+    pub fn span(&self) -> Option<&Span> {
+        match self {
+            Self::Expr(e) => e.span(),
+            Self::VarSet(vs) => vs.span.as_ref(),
+        }
+    }
+}
+
+impl CoreBlock {
+    /// Returns `true` if this block is the canonical empty `void` block
+    /// (no breaker, no vars, no funcs, no statements, no result).
+    pub fn is_empty_void(&self) -> bool {
+        self.breaker_name.is_none()
+            && self.vars.is_empty()
+            && self.funcs.is_empty()
+            && self.statements.is_empty()
+            && self.result.is_none()
+    }
+
+    /// Returns the nested top-level block in `self` (mirroring JS
+    /// `TopLevelBlocks.#nestedIn`), if any: an unnamed block that begins with
+    /// at least one `var` or `func` and sits as `self.result` or (when
+    /// `self.result` is `None`) `self.statements.last()`.
+    pub fn nested_top_level_block(&self) -> Option<&CoreBlock> {
+        let last = match self.result.as_deref() {
+            Some(r) => r,
+            None => match self.statements.last()? {
+                CoreBlockStmt::Expr(e) => e.as_ref(),
+                CoreBlockStmt::VarSet(_) => return None,
+            },
+        };
+        if let CoreExpr::Block(b) = last
+            && b.breaker_name.is_none()
+            && (!b.vars.is_empty() || !b.funcs.is_empty())
+        {
+            Some(b.as_ref())
+        } else {
+            None
+        }
+    }
+
+    /// Attaches `result` as the result of the innermost block in `self`'s
+    /// top-level block chain, iteratively (mirroring JS
+    /// `TopLevelBlocks.withResult`).
+    pub fn with_top_level_result(self, result: CoreExpr, result_opt: bool) -> CoreBlock {
+        fn take_block(expr: &mut CoreExpr) -> CoreBlock {
+            let CoreExpr::Block(inner) = expr else {
+                unreachable!()
+            };
+            std::mem::replace(
+                inner.as_mut(),
+                CoreBlock {
+                    breaker_name: None,
+                    vars: Vec::new(),
+                    funcs: Vec::new(),
+                    statements: Vec::new(),
+                    result: None,
+                    result_opt: false,
+                    span: None,
+                },
+            )
+        }
+
+        let mut chain: Vec<CoreBlock> = Vec::new();
+        let mut cur = self;
+        loop {
+            let is_nested_in_result = matches!(
+                cur.result.as_deref(),
+                Some(CoreExpr::Block(b))
+                    if b.breaker_name.is_none() && (!b.vars.is_empty() || !b.funcs.is_empty())
+            );
+            if is_nested_in_result {
+                let mut res = cur.result.take().expect("checked");
+                let next = take_block(&mut res);
+                chain.push(cur);
+                cur = next;
+                continue;
+            }
+            let is_nested_in_last_stmt = cur.result.is_none()
+                && matches!(
+                    cur.statements.last(),
+                    Some(CoreBlockStmt::Expr(e))
+                        if matches!(
+                            e.as_ref(),
+                            CoreExpr::Block(b)
+                                if b.breaker_name.is_none()
+                                    && (!b.vars.is_empty() || !b.funcs.is_empty())
+                        )
+                );
+            if is_nested_in_last_stmt {
+                let Some(CoreBlockStmt::Expr(mut e)) = cur.statements.pop() else {
+                    unreachable!()
+                };
+                let next = take_block(&mut e);
+                chain.push(cur);
+                cur = next;
+                continue;
+            }
+            break;
+        }
+        cur.result = Some(Box::new(result));
+        cur.result_opt = result_opt;
+        let mut inner = cur;
+        while let Some(mut outer) = chain.pop() {
+            outer.result = Some(Box::new(CoreExpr::Block(Box::new(inner))));
+            outer.result_opt = true;
+            inner = outer;
+        }
+        inner
+    }
+}
+
 impl CoreNode {
     /// Returns the [`NodeKind`] of this AST node.
     pub const fn kind(&self) -> NodeKind {

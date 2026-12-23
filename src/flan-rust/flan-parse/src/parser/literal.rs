@@ -468,13 +468,17 @@ impl<'a> Parser<'a> {
                 );
                 self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
             }
-            ArrayState::Continued => {
+            ArrayState::Continued { item_start } => {
                 let Ret::Expr(expr_pe) = ret else {
                     unreachable!();
                 };
                 length += 1;
                 has_expr = true;
-                items.push(ArrayEntry::Expr(ArrayItem::Element(Box::new(expr_pe.expr))));
+                let item_span = self.span_from(item_start);
+                items.push(ArrayEntry::Expr(ArrayItem::Element {
+                    expr: Box::new(expr_pe.expr),
+                    span: item_span,
+                }));
                 let sep = self.lexer.next_token()?;
                 self.after_array_item(depth, open_pos, items, length, has_expr, sep, stack)
             }
@@ -821,7 +825,7 @@ impl<'a> Parser<'a> {
             items,
             length,
             has_expr,
-            state: ArrayState::Continued,
+            state: ArrayState::Continued { item_start: start },
         });
         Ok(Step::Call(Task::Expr {
             in_list: false,
@@ -947,12 +951,13 @@ impl<'a> Parser<'a> {
             let mut ast_items = Vec::with_capacity(items.len());
             for entry in items {
                 let item = match entry {
-                    ArrayEntry::LitValue(v, item_span) => {
-                        ArrayItem::Element(Box::new(Expr::Literal {
+                    ArrayEntry::LitValue(v, item_span) => ArrayItem::Element {
+                        expr: Box::new(Expr::Literal {
                             value: v,
-                            span: item_span,
-                        }))
-                    }
+                            span: item_span.clone(),
+                        }),
+                        span: item_span,
+                    },
                     ArrayEntry::LitHoles(n, item_span) => ArrayItem::LitHoles {
                         count: n,
                         span: item_span,
@@ -1683,7 +1688,10 @@ fn push_array_value(
         ValueItem::Expr { expr, .. } => {
             *length += 1;
             *has_expr = true;
-            items.push(ArrayEntry::Expr(ArrayItem::Element(Box::new(expr))));
+            items.push(ArrayEntry::Expr(ArrayItem::Element {
+                expr: Box::new(expr),
+                span,
+            }));
         }
         ValueItem::Optional(expr) => {
             *length += 1;
