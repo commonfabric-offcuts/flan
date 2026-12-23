@@ -206,7 +206,8 @@ pickle       ::= "#" (tag   | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 message        ::= "#." (memberName | part) "(" args? ")"
 hash           ::= "#" base "[" tag ":" byteDigits "]"
-quant          ::= "#" "quant" "[" tag ":" number "]"
+                 | "#" "hash" "[" (tag | part) ":" expression "]"
+quant          ::= "#" "quant" "[" (tag | part) ":" expression "]"
 tag            ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -267,10 +268,10 @@ message](../../src/flan-system/skeletons/core/base/Message.flan#applying-a-messa
 whose message is the call's only argument; no other `args` (a method call's, a
 `new`'s, a `superRef`'s, or a message's) take one. An `arg` which begins with a
 `part` followed by a `:` is a `keywordArg`. Here `recordKey`, `component`,
-`version`, `base`, `byteDigits`, and `number` are FVAL1's, and so is `record`,
+`version`, `base`, and `byteDigits` are FVAL1's, and so is `record`,
 made of the `property` above. An `indexed` entry's `int` is an `int` literal
-that is not negative. As in FVAL1, a pickle's tag, a `base`, and the word
-`quant` immediately follow the `#`. A hole's count which is an `int` literal by
+that is not negative. As in FVAL1, a pickle's tag, a `base`, and the words
+`quant` and `hash` immediately follow the `#`. A hole's count which is an `int` literal by
 itself is a literal count. A message's `.` immediately follows its `#`, and its
 `memberName` or `part` the `.`; a `#` followed by `..` begins no message. A
 message is never a value, but a computed value, whatever its arguments. Which

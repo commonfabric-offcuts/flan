@@ -20,9 +20,10 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 /**
- * @typedef {(parser: BaseValueParser) => (FabricBlob|FabricHash|FabricQuant)}
- *   WordFormParser Function that parses the rest of a form that a `#` and a
- *   word begin, after the word.
+ * @typedef {(parser: BaseValueParser, hash: Token)
+ *   => (FabricBlob|FabricHash|FabricQuant|object)} WordFormParser Function
+ *   that parses the rest of a form that a `#` and a word begin, after the word,
+ *   given the `#`'s token: a value, or a computed value.
  */
 
 /**
@@ -47,8 +48,9 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
  * Just after a `#`, the parser looks at the stream itself: for a digit, which
  * begins the hex base `0x`; for a `.`, which begins a message; and otherwise
- * for one of the words that begin a form of their own (`base64`, `quant`; see
- * {@link #WORD_FORMS}). Anything else after a `#` begins a pickle.
+ * for one of the words that begin a form of their own (`base64`, `quant`, and,
+ * in a grammar which has its form, `hash`; see {@link #WORD_FORMS}). Anything
+ * else after a `#` begins a pickle.
  *
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
@@ -109,6 +111,12 @@ export class BaseValueParser extends BaseParser {
   #braceForms;
 
   /**
+   * @type {boolean} Whether the grammar has the form `#hash[<tag>: <blob>]`
+   * (see {@link #_impl_wantsHashForm}).
+   */
+  #hashForm;
+
+  /**
    * @type {number} The position of the count token of the run of holes just
    * read, when the grammar asks for item positions, or `-1` if the run's
    * count is not written.
@@ -141,6 +149,7 @@ export class BaseValueParser extends BaseParser {
     this.#base64UrlTokenizer = new Base64UrlTokenizer(stream, tokenizer);
     this.#itemPositions      = this._impl_wantsItemPositions();
     this.#braceForms         = this._impl_wantsBraceForms();
+    this.#hashForm           = this._impl_wantsHashForm();
   }
 
   //
@@ -186,6 +195,9 @@ export class BaseValueParser extends BaseParser {
    *   for `delete`.
    * * `pickle`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a computed value.
+   * * `quant` and `hash`: `[unit, value]` and `[tag, payload]`, the unit or
+   *   the tag a symbol or a part, and the other what {@link
+   *   #_impl_parseSecond} gives for it.
    *
    * If the grammar asks for item positions (see
    * {@link #_impl_wantsItemPositions}), this class gives the positions too,
@@ -196,18 +208,18 @@ export class BaseValueParser extends BaseParser {
    * included (from its `hole` through its count), with each run written as
    * its own item, never merged with the next; for a record, one per
    * `[key, value]` pair, for its value (none for a spread entry); and for a
-   * pickle, one for the tag and one for the payload. Each item's range
-   * runs from its first token through its last. For an array, also a start
-   * and an end for the count of each run of holes whose count is a number,
-   * flattened in the same way (`counts`): the count's own token, or `-1`
-   * and `-1` for a `hole` with no count written. For a record, also a start
-   * and an end for the key of each `[key, value]` pair, flattened in the
-   * same way (`keys`): the key's token, or a part's text from its `(`
-   * through its `)`.
+   * pickle, a `quant`, or a `hash`, one for each of its two parts. Each item's
+   * range runs from its first token through its last. For an array, also a
+   * start and an end for the count of each run of holes whose count is a
+   * number, flattened in the same way (`counts`): the count's own token, or
+   * `-1` and `-1` for a `hole` with no count written. For a record, also a
+   * start and an end for the key of each `[key, value]` pair, flattened in the
+   * same way (`keys`): the key's token, or a part's text from its `(` through
+   * its `)`.
    *
    * @abstract
-   * @param {string} type_unused The type: `array`, `record`, or
-   *   `pickle`.
+   * @param {string} type_unused The type: `array`, `record`, `pickle`,
+   *   `quant`, or `hash`.
    * @param {Array<*>} parts_unused The parts, as above.
    * @param {?{ start: number, end: number, items: Array<number>,
    *   counts: Array<number>, keys: Array<number> }} positions_unused The
@@ -360,13 +372,34 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses what the grammar admits, beyond FVAL1, after the `:` of a `quant`
+   * or of the form `#hash[<tag>: <blob>]` (see {@link #_impl_wantsHashForm}),
+   * up to the `]` that ends it, which is left unconsumed. A grammar which
+   * admits nothing more leaves this unimplemented: this default returns
+   * `null`, and a number is then required, as in FVAL1.
+   *
+   * @param {string} type_unused The type: `quant` or `hash`.
+   * @param {boolean} isComputed_unused Whether the whole is a computed value
+   *   whatever this is, its unit or tag being a part.
+   * @returns {?BaseFabricValue|object} A value, if what was read denotes, as it
+   *   stands, one which the type takes there, and the whole may be a value;
+   *   else a part (see {@link #_impl_parsePart}), which makes the whole a
+   *   computed value. Or `null` if the grammar admits nothing more, with
+   *   nothing consumed.
+   */
+  _impl_parseSecond(type_unused, isComputed_unused) {
+    return null;
+  }
+
+  /**
    * Parses a part: what the grammar admits, beyond FVAL1, at a key position
    * of a compound literal where the next token is a `(`, which has just been
-   * read. The positions: `recordKey` and `pickleTag`. (The value positions
+   * read. The positions: `recordKey`, `pickleTag`, `quantUnit`, and `hashTag`
+   * (that of the form `#hash[...]`, not of a digits form). (The value positions
    * have a hook of their own, {@link #_impl_parseAtValuePosition}, and so does
    * the payload in parentheses of a pickle,
-   * {@link #_impl_parseParenthesizedPayload}.) Nothing in a `blob` or `hash`
-   * value is such a position. A grammar which admits no parts leaves this
+   * {@link #_impl_parseParenthesizedPayload}.) Nothing in a digits form
+   * is such a position. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
    * then the syntax error it would be with no such hook.
    *
@@ -477,6 +510,20 @@ export class BaseValueParser extends BaseParser {
    * @returns {boolean} `true` iff the grammar has such forms.
    */
   _impl_wantsBraceForms() {
+    return false;
+  }
+
+  /**
+   * Indicates whether this grammar has the form `#hash[<tag>: <blob>]`, whose
+   * parts are read as those of a `quant` are, but for what comes after the
+   * `:`, which {@link #_impl_parseSecond} reads. Asked once, as the instance
+   * is constructed, so it must depend on nothing the subclass sets up. A
+   * grammar with no such form leaves this unimplemented: this default returns
+   * `false`, and `#hash` begins a pickle.
+   *
+   * @returns {boolean} `true` iff the grammar has the form.
+   */
+  _impl_wantsHashForm() {
     return false;
   }
 
@@ -679,7 +726,7 @@ export class BaseValueParser extends BaseParser {
 
           return (parseRest === null)
             ? this.#beginPickle(token, stack)
-            : parseRest(this);
+            : parseRest(this, token);
         }
 
         case '(': {
@@ -1501,40 +1548,80 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a `quant` value, `#quant[<unit>: <number>]`, after its
-   * `#` and the word `quant`: the `[` (after any whitespace and comments),
-   * the unit, the `:`, exactly one number
-   * (an `int` or a `float`, as a number literal or one of the words
-   * `infinity` and `nan`), and the `]`. The unit is read as a tag is, in a
-   * tag's place, and the concrete grammar checks it
-   * ({@link #_impl_checkTag}). No part is admitted anywhere in the form, in
-   * any grammar, and the form is no level of nesting.
+   * Parses the rest of a `quant` value, `#quant[<unit>: <number>]`, or of a
+   * `hash` value in the form `#hash[<tag>: <blob>]`, after its `#` and the
+   * word: the `[` (after any whitespace and comments), the unit or the tag, the
+   * `:`, what the grammar admits after that (see {@link #_impl_parseSecond})
+   * or, for a `quant` in a grammar which admits nothing more, exactly one
+   * number; and the `]`. The unit or the tag is read as a pickle's tag is, in
+   * a tag's place: the concrete grammar checks it
+   * ({@link #_impl_checkTag}), or reads the part in its place if it admits
+   * one. The form is no level of nesting.
    *
-   * @returns {FabricQuant} The value.
+   * @param {Token} hash The `#` token.
+   * @param {string} type The type: `quant` or `hash`.
+   * @returns {FabricQuant|FabricHash|object} The value, or the computed value.
    */
-  #parseQuantRest() {
+  #parsePairRest(hash, type) {
     this._prot_expectPunctuation('[');
 
-    const unit = this.#tagFrom(this._prot_nextInTagPlace(), 'quantUnit');
+    const stream     = this._prot_stream;
+    const nonValues  = this.#nonValueCount;
+    const firstToken = this._prot_nextInTagPlace();
+    const first      =
+      this.#tagFrom(firstToken, (type === 'quant') ? 'quantUnit' : 'hashTag');
+    const firstEnd   = stream.position;
+    const isComputed = (this.#nonValueCount !== nonValues);
 
     this._prot_expectPunctuation(':');
+    this._prot_skipWhitespace();
 
-    const token = this._prot_next();
-    let   value;
-
-    if (token.kind === 'number') {
-      value = BaseValueParser.#valueFromNumber(token);
-    } else if ((token.kind === 'word')
-        && ((token.text === 'infinity') || (token.text === 'nan'))) {
-      value = /** @type {FabricFloat} */
-        (BaseValueParser.#valueFromKeywordElseNull(token));
-    } else {
-      throw this._prot_mismatch(token, 'a number');
-    }
+    const secondStart = stream.position;
+    const second      =
+      this._impl_parseSecond(type, isComputed) ?? this.#quantNumber();
+    const secondEnd   = stream.position;
 
     this._prot_expectPunctuation(']');
 
-    return new FabricQuant(/** @type {FabricSymbol} */ (unit), value);
+    if (!isComputed && (second instanceof BaseFabricValue)) {
+      const tag = /** @type {FabricSymbol} */ (first);
+
+      return (type === 'quant')
+        ? new FabricQuant(tag, /** @type {FabricInt|FabricFloat} */ (second))
+        : new FabricHash(tag, /** @type {FabricBlob} */ (second));
+    }
+
+    this.#nonValueCount++;
+
+    return this._impl_construct(type, [first, second], this.#itemPositions
+      ? {
+        start:  hash.position,
+        end:    stream.position,
+        items:  [firstToken.position, firstEnd, secondStart, secondEnd],
+        counts: [],
+        keys:   []
+      }
+      : null);
+  }
+
+  /**
+   * Parses the number of a `quant` in FVAL1: an `int` or a `float`, as a
+   * number literal or one of the words `infinity` and `nan`.
+   *
+   * @returns {FabricInt|FabricFloat} The number.
+   */
+  #quantNumber() {
+    const token = this._prot_next();
+
+    if (token.kind === 'number') {
+      return BaseValueParser.#valueFromNumber(token);
+    } else if ((token.kind === 'word')
+        && ((token.text === 'infinity') || (token.text === 'nan'))) {
+      return /** @type {FabricFloat} */ (
+        BaseValueParser.#valueFromKeywordElseNull(token));
+    }
+
+    throw this._prot_mismatch(token, 'a number');
   }
 
   /**
@@ -1815,15 +1902,18 @@ export class BaseValueParser extends BaseParser {
    * stream right after the `#`: one of {@link #WORD_FORMS}, whose word is
    * there, and is the whole of the tag that would be read there (so neither
    * a word character, nor a `@`, nor a `.` and a word character follows it).
-   * If so, consumes the word. We look at the stream itself rather than at the
-   * next token, which a form other than a pickle would never use.
+   * `hash` begins one only in a grammar which has the form (see
+   * {@link #_impl_wantsHashForm}). If there is one, consumes the word. We look
+   * at the stream itself rather than at the next token, which a form other than
+   * a pickle would never use.
    *
    * @returns {?WordFormParser} Function that parses the rest of the form,
    *   or `null` if the `#` begins no such form.
    */
   #wordFormHere() {
     for (const [word, parseRest] of BaseValueParser.#WORD_FORMS) {
-      if (this._prot_wordFormAhead(word)) {
+      if (this._prot_wordFormAhead(word)
+          && ((word !== 'hash') || this.#hashForm)) {
         this._prot_stream.advance(word.length);
         return parseRest;
       }
@@ -2221,16 +2311,17 @@ export class BaseValueParser extends BaseParser {
    * more identifiers joined by `.` (`a.b.c`) with an optional `@<version>`
    * (at least 1), or anything else the interchange tag syntax (`@this/util`'s
    * `TagSyntax`) admits. Then the concrete grammar checks it
-   * ({@link #_impl_checkTag}). Or, for a pickle, a `(`, which begins a
-   * part in the tag's place if the grammar admits one. A hash's unquoted tag
+   * ({@link #_impl_checkTag}). Or, but for the tag of a digits form, a `(`,
+   * which begins a part in the tag's place if the grammar admits one. Such a
+   * hash's unquoted tag
    * is a run of the base's tokenizer (`hexRun`, `base64url`, or `tagRun`),
    * since the first token of a digits form's content is read before it is
    * known to be a tag, and is taken as a `word` would be.
    *
    * @param {Token} token The token.
    * @param {string} kind The kind of tag: `pickle` for a pickle type
-   *   tag, `hash` for a hash algorithm tag, or `quantUnit` for a quant's
-   *   unit.
+   *   tag, `hash` for a hash algorithm tag in a digits form, `hashTag` for one
+   *   in the form `#hash[...]`, or `quantUnit` for a quant's unit.
    * @returns {FabricSymbol|object} The tag, or the part.
    */
   #tagFrom(token, kind) {
@@ -2253,10 +2344,8 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'punctuation': {
-        if (kind === 'pickle') {
-          return this.#partOrMismatch('pickleTag', token, what);
-        }
-        throw this._prot_mismatch(token, what);
+        return this.#partOrMismatch(
+          BaseValueParser.#TAG_POSITIONS.get(kind) ?? null, token, what);
       }
 
       default: {
@@ -2264,7 +2353,7 @@ export class BaseValueParser extends BaseParser {
       }
     }
 
-    this._impl_checkTag(tag, token, kind);
+    this._impl_checkTag(tag, token, (kind === 'hashTag') ? 'hash' : kind);
 
     return new FabricSymbol(tag);
   }
@@ -2405,6 +2494,17 @@ export class BaseValueParser extends BaseParser {
    */
   static #PARSE_VALUE = Symbol('parseValue');
 
+  /**
+   * @type {ReadonlyMap<string, string>} The key position which a tag of each
+   * kind (see {@link #tagFrom}) is in, for those where a grammar may admit a
+   * part (see {@link #_impl_parsePart}).
+   */
+  static #TAG_POSITIONS = new Map([
+    ['hashTag',   'hashTag'],
+    ['pickle',    'pickleTag'],
+    ['quantUnit', 'quantUnit']
+  ]);
+
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
 
@@ -2412,13 +2512,15 @@ export class BaseValueParser extends BaseParser {
    * @type {Map<string, WordFormParser>} The words which, right after a `#`,
    * begin a form other than a pickle, each with the function that parses
    * the rest of its form, after the word: `base64` begins a `blob` or
-   * `hash` value in base64, and `quant` a `quant` value. Any other word after
-   * a `#` is a pickle's tag.
+   * `hash` value in base64, `quant` a `quant` value, and `hash`, in a grammar
+   * which has the form (see {@link #_impl_wantsHashForm}), a `hash` value of a
+   * tag and a `blob`. Any other word after a `#` is a pickle's tag.
    */
   static #WORD_FORMS = new Map(
     /** @type {Array<[string, WordFormParser]>} */ ([
       ['base64', (parser) => parser.#parseBase64FormRest()],
-      ['quant',  (parser) => parser.#parseQuantRest()]
+      ['hash',   (parser, hash) => parser.#parsePairRest(hash, 'hash')],
+      ['quant',  (parser, hash) => parser.#parsePairRest(hash, 'quant')]
     ]));
 
   /**

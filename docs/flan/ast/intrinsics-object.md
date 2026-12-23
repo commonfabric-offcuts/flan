@@ -2,8 +2,8 @@ Flan AST types: the intrinsics object
 =====================================
 
 The comparison, arithmetic, bitwise, coercion, and instance-test operators,
-templates, spreads, messages, and the pickle, array, and record literals with an
-expression in them, parse to calls of the methods of the [intrinsics
+templates, spreads, messages, and the literals with an expression in them, parse
+to calls of the methods of the [intrinsics
 object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), whose
 `target` is an `Intrinsics` node. That node stands for the intrinsics object
 itself: it is evaluated to it without any lookup, so what an environment binds,
@@ -34,6 +34,10 @@ program is prepared. The methods the forms call are the AST's **intrinsics**:
   spreads' conversions (see [Arrays](./from-text.md#arrays) and [Records](./from-text.md#records)).
 * `pickle`: the method
   [`.pickle()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
+* `quantFrom`, `hashFrom`: the methods
+  [`.quantFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom)
+  and
+  [`.hashFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom).
 * `message`: the method
   [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message).
 * `interpolate`: the method

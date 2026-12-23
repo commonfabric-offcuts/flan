@@ -903,6 +903,7 @@ module.exports = grammar({
       $.hex_literal,
       $.base64_literal,
       $.quant_literal,
+      $.hash_literal,
       $.array_literal,
       $.record_literal,
       $.pickle_literal,
@@ -1011,15 +1012,24 @@ module.exports = grammar({
       field('unit', choice(
         alias($.unquoted_tag, $.quant_unit),
         $._quoted_tag,
+        $.parenthesized_expression,
       )),
       ':',
-      field('value', $.signed_number),
+      field('value', $._expression),
       ']',
     ),
 
-    signed_number: $ => seq(
-      optional(choice('+', '-')),
-      choice($.int_literal, $.float_literal),
+    hash_literal: $ => seq(
+      alias(token('#hash'), $.hash_prefix),
+      '[',
+      field('tag', choice(
+        alias($.unquoted_tag, $.hash_tag),
+        $._quoted_tag,
+        $.parenthesized_expression,
+      )),
+      ':',
+      field('blob', $._expression),
+      ']',
     ),
 
     unquoted_tag: _ => /[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*(@[1-9][0-9]*)?/,

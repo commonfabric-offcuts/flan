@@ -1239,7 +1239,7 @@ Lexical points worth knowing when writing another implementation:
   alike, and it lasts for that one token: the value after a key's `:` is
   read as usual. Since the place after a `#` is the position right after it,
   the token after text which the parser reads past the `#` itself (the base
-  `0x` or `base64`, the word `quant`, a message's `.`) is in no tag's place:
+  `0x` or `base64`, the word `quant` or `hash`, a message's `.`) is in no tag's place:
   in `#base64 a.b`, the token where the `[` is required is `a`, as in
   `#T@1 a.b` it is where the payload begins. Elsewhere a `.` after a word is
   its own token, as in an expression's getter call.

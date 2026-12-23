@@ -27,12 +27,12 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * `op <=>`, which every value has, this object included; an arithmetic or
  * bitwise one calls the first operand's method `op ` and the operator with
  * the second);
- * `pickle`, which a pickle with an expression in it parses to a call of;
- * `array` and `emptyArray`, which make arrays; `record`, which makes records;
- * and `quantFrom` and `hashFrom`, which make a `quant` and a `hash` of their
- * parts, as no form does. A Flan AST's `Intrinsics` node evaluates to it, and
- * so does the universal prelude's `intrinsics`; the import source
- * `core:intrinsics` holds the standard set, as `intrinsics`.
+ * `pickle`, `quantFrom`, and `hashFrom`, which a pickle, a `quant`, and a
+ * `hash` with an expression in it parse to calls of; `array` and `emptyArray`,
+ * which make arrays; and `record`, which makes records. A Flan AST's
+ * `Intrinsics` node evaluates to it, and so does the universal prelude's
+ * `intrinsics`; the import source `core:intrinsics` holds the standard set, as
+ * `intrinsics`.
  *
  * The intrinsics are an option of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the
