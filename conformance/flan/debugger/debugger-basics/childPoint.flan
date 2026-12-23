@@ -1,10 +1,13 @@
 class Q {
   unused const z = 5
 }
+
 const q1 = new Q()
 o.printStr(`${q1.iota.sequence}\n`)
 d.inspectTo(q1, o, layout: @compact)
+
 const q2 = new Q()
+
 => [
   d.class.name,
   d.iota.name,

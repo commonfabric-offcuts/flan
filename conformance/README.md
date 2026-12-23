@@ -328,9 +328,11 @@ break in the command's arguments, so it never ends an expression of a program
 the way a line break in Flan text does (see "Top-level programs" in the
 manual's [Flan](../docs/flan/programs.md#top-level-programs) page). A
 program written one expression per line is a `.flan` file, given with
-`--load-from`. In a new case, a program too long for about two lines of a
-command line is in a `.flan` file too, unless giving it on the command line is
-the point of the case.
+`--load-from`. A program too long for about two lines of a command line is in a
+`.flan` file too, unless giving it on the command line is the point of the case,
+or it is one of a table of programs which are alike. Where a case shows the
+value of a `flan` program, the command is <code>flan --eval "$(cat
+<i>name</i>)"</code>, since <code>flan <i>name</i></code> does not write it.
 
 When the command line ends in `| quote`, the expected output and the command's
 stdout are each read as one string value in FVAL1 and compared by content, so an

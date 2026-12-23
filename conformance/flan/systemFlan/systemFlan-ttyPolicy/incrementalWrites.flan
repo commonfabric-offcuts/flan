@@ -1,21 +1,27 @@
 import { fval1 } from core:dataFormats
+
 const policy = ttyPolicy()
+
 fn show(tty, facts) :: void {
   const decision = policy[@incrementalWritesOf](tty, facts)
 
   fval1.write(stdout, decision, layout: @compact)
 }
+
 // `@on`: always, on a terminal or off one, and treated as not one.
 show({ incrementalWrites: @on }, { isTerminal: true })
 show({ incrementalWrites: @on }, { isTerminal: false })
 show({ incrementalWrites: @on, notTerminal: true }, { isTerminal: true })
+
 // `@off`: never.
 show({ incrementalWrites: @off }, { isTerminal: true })
 show({ incrementalWrites: @off }, { isTerminal: false })
+
 // `@auto`: exactly when the output is treated as a terminal.
 show({ incrementalWrites: @auto }, { isTerminal: true })
 show({ incrementalWrites: @auto }, { isTerminal: false })
 show({ incrementalWrites: @auto, notTerminal: true }, { isTerminal: true })
+
 // Absent is `@auto`.
 show({}, { isTerminal: true })
 show({}, { isTerminal: false })

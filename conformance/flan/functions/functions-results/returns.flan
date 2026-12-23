@@ -1,0 +1,12 @@
+const sign = fn (n) {
+  if (n < 0) { return @negative }
+  if (n == 0) { return @zero }
+
+  => @positive
+}
+
+[sign(-5), sign(0), sign(7)]
+(fn () { while (true) { return @fromLoop } })()
+(fn () { return })() ?? @none
+(fn () { const x = [1, (return @early), 3]; => x })()
+(fn (b) => b ? 1 : (return 2))(false)

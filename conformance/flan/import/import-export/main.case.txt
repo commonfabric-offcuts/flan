@@ -1,0 +1,85 @@
+#
+# `export`: a module marks what it exports by writing `export` before a
+# top-level `const`, function statement, or class statement. The system's
+# modules are the only modules so far (a program cannot be loaded as one),
+# so a program's text never has an `export`: anywhere in a program, it is a
+# syntax error.
+#
+
+$ flan --eval 'export const a = 1'
+--
+stderr:
+program:1:1: Cannot use `export` except at the top level of a module.
+--
+exit 1
+
+$ flan --eval 'fn f() { export const a = 1 }; 1'
+--
+stderr:
+program:1:10: Cannot use `export` except at the top level of a module.
+--
+exit 1
+
+#
+# `export` is a reserved word, so it names no variable but as
+# `#ident("export")`; as a record's key, it may be written still.
+#
+
+$ flan --eval 'const export = 1'
+--
+stderr:
+program:1:7: Cannot declare `export`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'const #ident("export") = 1; => [#ident("export"), { export: 2 }[@export]]'
+[
+  1,
+  2
+]
+--
+
+#
+# A `Program` read from data may have `exports`, a module's: each the name
+# of a `const`, function, or class its body defines at its top level, once,
+# and then no result at its top level. Run as a program, it exports nothing
+# to anything.
+#
+
+$ flan --eval "$(cat exported.fval1)"
+--
+
+$ flan undefined.fval1
+--
+stderr:
+undefined.fval1: At `exports[0]`: Cannot export `b`: it is not defined at the program's top level.
+--
+exit 1
+
+$ flan let.fval1
+--
+stderr:
+let.fval1: At `exports[0]`: Cannot export `a`: it is a `let`, which cannot be exported.
+--
+exit 1
+
+$ flan twice.fval1
+--
+stderr:
+twice.fval1: At `exports[1]`: Cannot export `a`: it is exported twice.
+--
+exit 1
+
+$ flan withResult.fval1
+--
+stderr:
+withResult.fval1: At the root: A `Program` with `exports` has no result at its top level.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, exports: [] }'
+--
+stderr:
+program: At `exports`: Expected a non-empty `array` of `symbol`s (or no such field); got a value of class `Array`.
+--
+exit 1

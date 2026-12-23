@@ -1,0 +1,12 @@
+class P {
+  static const count = 3
+  static const RAW = 4
+
+  static public "get count"() => count * 10
+
+  static fn h(x) => x + 1
+
+  public m() => [class.count, class.RAW, class.h(1), (class.h)(2), class.name]
+}
+
+=> new P().m()

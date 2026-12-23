@@ -186,6 +186,23 @@ $ fvi --no-read 'fn f(exit) => exit; f(2)'
 --
 
 #
+# Before the program's declaration of the name, it is the prelude's.
+#
+
+$ fvi --no-read --write-format=compact 'const e = exit; const exit = 3; [e :==: intrinsics.exit, exit]'
+[true,3]
+--
+
+$ fvi --no-read --write-format=compact 'const e = exit; fn exit() => 3; e.break(exit())'
+--
+exit 3
+
+$ fvi --no-read --write-format=compact '1; const e = exit; const exit = 3; [e :==: intrinsics.exit, exit]'
+1
+[true,3]
+--
+
+#
 # A plain program (all `flan` runs) has no `exit` of its own: it uses
 # `intrinsics.exit`, and the error for the bare name says so. No source
 # binds it: `cap:` does not hold it.

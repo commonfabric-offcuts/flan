@@ -644,13 +644,20 @@ export class LanguageParser extends LanguageValueParser {
    * assignments emit nothing. Each node made for a statement has the
    * statement's span; the function and its block have the given one.
    *
+   * A declaration of the form's prelude, if there is one, comes first in the
+   * block. If the statements' own block declares the same name, then that block
+   * is nested whole in one of the prelude's declaration, so that a reference
+   * before the program's declaration is to the prelude's.
+   *
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?TextSpan} span The program's span, or `null` for none.
    * @param {?string} itemName The name of the argument for the value the
    *   program runs against, or `null` for none.
+   * @param {?VarDef} [prelude] The declaration of the form's prelude, or
+   *   `null` (the default) if the program uses none.
    * @returns {FlanFunction} The function.
    */
-  topLevelProgramOf(statements, span, itemName) {
+  topLevelProgramOf(statements, span, itemName, prelude = null) {
     const emit = FunctionNode.EMIT_NAME;
     const body = statements.map((statement) => {
       if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
@@ -672,8 +679,19 @@ export class LanguageParser extends LanguageValueParser {
       argDecls.push(Arg.of(itemName, 'required'));
     }
 
-    return FunctionNode.of(null, argDecls, this.blockOf(body, null, span),
-      span, null, true);
+    let block = this.blockOf(body, null, span);
+
+    if (prelude !== null) {
+      const { name } = prelude;
+      const isNested =
+        [...block.vars, ...block.funcs].some((d) => d.name === name);
+
+      block = isNested
+        ? Block.of([block], null, span, null, [prelude])
+        : this.blockOf([prelude, ...body], null, span);
+    }
+
+    return FunctionNode.of(null, argDecls, block, span, null, true);
   }
 
   /**
@@ -5036,16 +5054,17 @@ export class LanguageParser extends LanguageValueParser {
 
     entry.used = true;
 
-    const value = this.#breakValueAfter(word, inList, closer, commaEnds,
+    const targetSpan = this.#spanOf(keyword.position);
+    const value      = this.#breakValueAfter(word, inList, closer, commaEnds,
       (entry.resultKind === 'voidGuard') ? keyword : null);
 
     if ((value === null) && (entry.resultKind === 'varRef')) {
       throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
     }
 
-    const node  = this.#breakerInvocation(
-      VarRef.of(Block.breakerNameOf(word), this.#spanOf(keyword.position)),
-      value, this.#spanOf(keyword.position));
+    const node = this.#breakerInvocation(
+      VarRef.of(Block.breakerNameOf(word), targetSpan), value,
+      this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
 

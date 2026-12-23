@@ -12,6 +12,7 @@ const third = flanCode.parse("""
     }
   }
   """)
+
 const second = flanCode.parse("""
   import { fval1 } from core:dataFormats
   fn main() :: Record {
@@ -26,12 +27,15 @@ const second = flanCode.parse("""
     }
   }
   """)
+
 const r = new RewindableInputStream(stdin)
 const f = fval1.reader(r)
 const face = vats.make(second, grant: { stdin: r, :third, :vats }).init()
+
 const a = f.read()
 const b = face[@val]()
 const c = face[@kidVal]()
 const nl = face[@byte]()
 const tail = face[@kidAll]()
+
 fval1.write(stdout, [a, b, c, nl, tail, face[@kidStream]() == r])

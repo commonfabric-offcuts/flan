@@ -27,6 +27,7 @@ use crate::streams::{
     InputStreamHandle, RewindableChunkSource, RewindableInputStreamHandle, WholeChunkSource,
     stream_object_name,
 };
+use crate::vats::VatId;
 
 use super::fvj1::{parse_fvj1_next_from_stream, parse_fvj1_one_from_stream};
 use super::json::{parse_json_next_from_stream, parse_json_one_from_stream};
@@ -595,6 +596,7 @@ impl FormatReaderState {
 #[derive(Clone)]
 pub struct FormatReaderHandle {
     id: i64,
+    vat_id: VatId,
     state: Arc<Mutex<FormatReaderState>>,
 }
 
@@ -609,8 +611,10 @@ impl fmt::Debug for FormatReaderHandle {
 impl FormatReaderHandle {
     /// Creates a `FormatReader` for a value format (`fval1`, `fvj1`, `json`, `jsonc`).
     pub fn for_value(id: i64, format: DataFormatKind, stream: RewindableInputStreamHandle) -> Self {
+        let vat_id = stream.vat_id();
         Self {
             id,
+            vat_id,
             state: Arc::new(Mutex::new(FormatReaderState {
                 kind: ReaderKind::Value(format),
                 stream,
@@ -628,6 +632,7 @@ impl FormatReaderHandle {
         newline: bool,
         terminated: bool,
     ) -> Self {
+        let vat_id = stream.vat_id();
         let kind = if terminated {
             ReaderKind::StringTerminated { newline }
         } else {
@@ -635,6 +640,7 @@ impl FormatReaderHandle {
         };
         Self {
             id,
+            vat_id,
             state: Arc::new(Mutex::new(FormatReaderState {
                 kind,
                 stream,
@@ -648,6 +654,11 @@ impl FormatReaderHandle {
     /// Returns this reader's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns the vat that owns this reader handle.
+    pub const fn vat_id(&self) -> VatId {
+        self.vat_id
     }
 
     /// Reads the next value or string of the series, or `None` (`void`) at EOF.

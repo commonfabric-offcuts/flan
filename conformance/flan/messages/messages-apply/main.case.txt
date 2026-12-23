@@ -1,0 +1,209 @@
+#
+# Applying a message, `<target>(*<message>)`: a call of the target's method
+# which the message names, with the message's arguments, as the call written
+# out would be. The message is an expression, the call's only argument.
+#
+
+$ fvi --no-read --write-format=compact 'const m = #.with(@b, 2); { a: 1 }(*m); [1, 2](*#."get size"()); [10, 20](*#."op []"(1)); "abc"(*#.(@"get length")())'
+{a:1,b:2}
+2
+20
+3
+--
+
+#
+# Any expression gives the message, up to the `)`.
+#
+
+$ fvi --no-read --write-format=compact 'const m = #."get size"(); fn v() {}; [1, 2](*v() ?? m); [1, 2, 3](* true ? m : #.nope())'
+2
+3
+--
+
+#
+# Keyword arguments, and a function's call, its method `op ()`.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(x, k: y) => [x, y]; f(*#."op ()"(1, k: 2)); const m = #."op ()"(3, k: 4); f(*m)'
+[1,2]
+[3,4]
+--
+
+#
+# A message written out is the call it applies: `t(*#.m(a))` is `t.m(a)`.
+#
+
+$ fvi --no-read --write-format=compact 'const x = [3, 4]; [x(*#.concat([5])), x.concat([5])]; x(*#."op []"(1))'
+[[3,4,5],[3,4,5]]
+4
+--
+
+#
+# A postfix form: what follows the `)` applies to the call's value, and
+# applications chain.
+#
+
+$ fvi --no-read --write-format=compact 'const m = #."get size"(); [[1, 2]](*#."op []"(0))(*m); [[1, 2]](*#."op []"(0))(*m) + 1'
+2
+3
+--
+
+#
+# To apply a message to the value of a getter, the getter call is put in
+# parentheses: `(t.m)(*msg)`, where `t.m(*msg)` would be a method call.
+#
+
+$ fvi --no-read --write-format=compact '("abc".length)(*#."op +"(1))'
+4
+--
+
+#
+# Messages applied in turn, made as the program runs.
+#
+
+$ fvi --no-read --write-format=compact 'const ms = [#."get size"(), #."op []"(0), #.with(1, @x)]; ms.map(fn (-, m) => [7, 8](*m))'
+[2,7,[7,@x]]
+--
+
+#
+# The target is evaluated before the message, and the message's arguments
+# in order.
+#
+
+$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = log.append(x); return x }; note([1, 2, 3])(*#.(note(@"op [..]"))(note(1), note(2))); log'
+[2,3]
+[[1,2,3],@"op [..]",1,2]
+--
+
+#
+# In a class's code, `this` and `class` take a message too, which may name
+# any of their methods; `class` is written so in the class's instance code
+# only, as `class.<name>` is.
+#
+
+$ fvi --no-read --write-format=compact --load-from=toSelf.flan
+1
+2
+2
+--
+
+#
+# Errors: a message which is not a `message`, a method the target lacks, a
+# wrong argument count, a keyword the method does not take, and a target
+# or a message which produces `void`.
+#
+
+$ fvi --no-read '[1](*1)'
+--
+stderr:
+program:1:6: Message to apply must be a `Message`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'const m = "size"; [1](*m)'
+--
+stderr:
+program:1:24: Message to apply must be a `Message`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read '[1](*#.nope())'
+--
+stderr:
+program:1:1-14: Cannot call `.nope()` on a value of class `Array`.
+--
+exit 1
+
+$ fvi --no-read 'const m = #.nope(); [1](*m)'
+--
+stderr:
+program:1:21-27: Cannot call `.nope()` on a value of class `Array`.
+--
+exit 1
+
+$ fvi --no-read 'const m = #."get size"(1); [1](*m)'
+--
+stderr:
+program:1:28-34: Method `."get size"()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '[1, 2, 1](*#.locate(1, from: 1))'
+2
+--
+
+$ fvi --no-read 'const m = #.locate(1, k: 1); [1](*m)'
+--
+stderr:
+program:1:30-36: Method `.locate()` takes no keyword argument `k`.
+--
+exit 1
+
+$ fvi --no-read 'fn v() {}; v()(*#."get size"())'
+--
+stderr:
+program:1:12-31: Cannot use an expression which produces `void` as the receiver of a getter call.
+--
+exit 1
+
+$ fvi --no-read 'fn v() {}; const m = #."get size"(); v()(*m)'
+--
+stderr:
+program:1:38-44: Cannot use an expression which produces `void` as the receiver of an applied message.
+--
+exit 1
+
+$ fvi --no-read 'fn v() {}; [1](*v())'
+--
+stderr:
+program:1:17-19: Cannot use an expression which produces `void` as a message to apply.
+--
+exit 1
+
+#
+# Syntax: the message is the call's only argument; a method call takes none
+# (`(t.m)(*msg)` applies one to a getter's value); and `super` takes no
+# message.
+#
+
+$ fvi --no-read '[1](*#."get size"(), 1)'
+--
+stderr:
+program:1:5: Cannot use `*` except as the only argument of a call, as `<target>(*<message>)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) => x; f(1, *#."get size"())'
+--
+stderr:
+program:1:20: Cannot use `*` except as the only argument of a call, as `<target>(*<message>)`.
+--
+exit 2
+
+$ fvi --no-read '[1].concat(*#."get size"())'
+--
+stderr:
+program:1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.
+--
+exit 2
+
+$ fvi --no-read 'class B {}; class C extends B { constructor() { super(*#.m()) } }'
+--
+stderr:
+program:1:49: Cannot apply a message to `super`: name its method, as `super.<name>(...)`.
+--
+exit 2
+
+$ fvi --no-read 'class C { static public m(x) => class(*x) }'
+--
+stderr:
+program:1:33: Cannot use `class(*...)` in the class's static code.
+--
+exit 2
+
+$ fvi --no-read 'class C { public m(x) => class(x) }'
+--
+stderr:
+program:1:32: Unexpected token `x`; expected `*`.
+--
+exit 2

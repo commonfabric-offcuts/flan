@@ -1,4 +1,5 @@
 const text = fviOptions()[@usage]()
+
 // Its first line, how many it has, and the longest.
 const lines = text.split("\n")
 stdout.printStr(`${lines[0]}\n${lines.length}\n`)

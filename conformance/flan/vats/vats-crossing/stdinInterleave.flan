@@ -17,13 +17,16 @@ const kid = flanCode.parse("""
     }
   }
   """)
+
 const r = new RewindableInputStream(stdin)
 const f = fval1.reader(r)
 const face = vats.make(kid, grant: { stdin: r }).init()
+
 const v1 = f.read()
 const plus = face[@byte]()
 const v2 = f.read()
 const v3 = face[@val]()
 const v4 = f.read()
 const err = face[@valErr]()
+
 fval1.write(stdout, [v1, plus, v2, v3, v4, err])

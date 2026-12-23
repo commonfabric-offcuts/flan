@@ -16,12 +16,12 @@
 # shorthand), and keyword rest arguments.
 #
 
-$ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: ?String, ...xs :: Array, from: start :: ?Int, :label :: ?String, ...: kws :: Record) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]; f(1); f(1, "hi", 2, 3, from: 4, label: "ok", extra: true); f(1, 2)'
+$ fvi --no-read --write-format=compact --load-from=everyKind.flan
 [1,@none,[],@none,@none,{}]
 [1,"hi",[2,3],4,"ok",{extra:true}]
 --
 stderr:
-program:1:226-232: The value must be accepted by `String`; got a value of class `Int`.
+everyKind.flan:12:1-7: The value must be accepted by `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -291,39 +291,39 @@ $ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+$ flan --eval "$(cat accepted.fval1)"
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+$ flan misfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.Literal@1 { value: 1 } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan literalGuard.fval1
 --
 stderr:
-program: At `body.args[0].guard`: Expected a `VarRef`; got a `Literal`.
+literalGuard.fval1: At `body.args[0].guard`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+$ flan --eval "$(cat unnamedAccepted.fval1)"
 1
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+$ flan unnamedMisfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, guard: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
+$ flan catchArgGuard.fval1
 --
 stderr:
-program: At `body.catchArg.guard`: Expected no such field (a `catchArg` has no guard); got a value of class `Pickle`.
+catchArgGuard.fval1: At `body.catchArg.guard`: Expected no such field (a `catchArg` has no guard); got a value of class `Pickle`.
 --
 exit 1
 

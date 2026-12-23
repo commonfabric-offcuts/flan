@@ -1,5 +1,7 @@
 class Plain {}
+
 let seen = []
+
 fn main() :: Record => {
   note:  fn (i, x) { seen = [...seen, [i, x]] },
   odd:   fn (-, x) => (x % 2) == 1,

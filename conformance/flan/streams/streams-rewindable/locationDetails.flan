@@ -3,22 +3,27 @@ import { fval1 } from core:dataFormats
 
 const r  = new RewindableInputStream(stdin)
 const l0 = r.location
+
 r.readByte()
 const l1 = r.location
 r.readBytes(2)
 const l2 = r.location
 r.readByte()
 const l3 = r.location
+
 const m  = r.mark()
 r.readByte()
 const l4 = r.location
 r.readByte()
 const l5 = r.location
+
 m.rewind()
 const l6 = r.location
 r.readByte()
 const l7 = r.location
+
 m.release()
 r.close()
 const l8 = r.location
+
 fval1.write(stdout, [l0, l1, l2, l3, l4, l5, l6, l7, l8])

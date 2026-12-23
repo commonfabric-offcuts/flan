@@ -1,0 +1,18 @@
+class A {
+  static let count = 0
+
+  static public bump() {
+    count += 1
+    return count
+  }
+
+  static public get() => count
+}
+
+class B extends A {}
+
+A.bump()
+A.bump()
+B.bump()
+
+=> [A.get(), B.get()]

@@ -12,6 +12,7 @@ const x = nest(512)
 const y = nest(512)
 const xx = [x]
 const yy = [y]
+
 [[1, y, hole] :==: [hole, x, 1], [x, hole] :==: [y, 1], [x] :==: [y, 1]]
 [{ a: x } :==: { a: y, b: 1 }, { a: 1, c: x } :==: { b: 1, c: y }, { b: 1, c: x } :==: { b: 2, c: y }]
 [#T@1(x) :==: #U@1(y), #.m(x) :==: #.n(y), #.m(x) :==: #.m(y, 1)]

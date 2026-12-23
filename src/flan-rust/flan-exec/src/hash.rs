@@ -609,7 +609,8 @@ mod tests {
             .name("deep-rt-hash".into())
             .stack_size(1024 * 1024)
             .spawn(|| {
-                let mut v = RuntimeValue::Iota(IotaObject { id: 42, name: None });
+                let mut v =
+                    RuntimeValue::Iota(IotaObject::in_vat(42, crate::vats::VatId::ROOT, None));
                 for i in 0..40_000usize {
                     v = match i % 4 {
                         0 => {

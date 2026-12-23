@@ -1,0 +1,17 @@
+import { FormatReader, RewindableInputStream } from core:base
+import { fval1, json, string } from core:dataFormats
+
+const s = new RewindableInputStream(stdin)
+const f = fval1.reader(s)
+const j = json.reader(s)
+const l = string.reader(s)
+
+=> [
+  f instanceof FormatReader,
+  f.read(),
+  j.read(),
+  l.read(),
+  l.read(),
+  f.read(),
+  f.read() ?? @end
+]

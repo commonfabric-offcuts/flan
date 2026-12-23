@@ -19,7 +19,7 @@
 # since a block's final `=>` is among the exits checked.
 #
 
-$ fvi --no-read --write-format=compact 'fn add(a :: Int, b :: Int) :: Int => a + b; fn zero() :: Int => 0; fn blk(x) :: String { => x }; const anon = fn (x) :: Int => x + 1; const named = fn rec(n :: Int) :: Int { if (n <= 0) { return 0 }; => n + rec(n - 1) }; [add(2, 3), zero(), blk("hi"), anon(4), named(4)]'
+$ fvi --no-read --write-format=compact --load-from=accepted.flan
 [5,0,"hi",5,10]
 --
 
@@ -364,42 +364,42 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan --eval "$(cat accepted.fval1)"
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan misfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan void-result.fval1
 --
 stderr:
 Cannot return `void` from this function.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan literal-guard.fval1
 --
 stderr:
-program: At `body.resultGuard`: Expected a `VarRef`, an `OptionalGuard`, or a `VoidGuard`; got a `Literal`.
+literal-guard.fval1: At `body.resultGuard`: Expected a `VarRef`, an `OptionalGuard`, or a `VoidGuard`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+$ flan on-constructor.fval1
 --
 stderr:
-program: At `body.instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.
+on-constructor.fval1: At `body.instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+$ flan on-static-constructor.fval1
 --
 stderr:
-program: At `body.staticConstructor.resultGuard`: Expected no such field (a static constructor has no result guard); got a value of class `Pickle`.
+on-static-constructor.fval1: At `body.staticConstructor.resultGuard`: Expected no such field (a static constructor has no result guard); got a value of class `Pickle`.
 --
 exit 1
 

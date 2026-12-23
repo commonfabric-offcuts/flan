@@ -1,4 +1,5 @@
 let ?kept
+
 fn main() :: Record => {
   echo: fn (x) => x,
   keep: fn (x) { kept = x },

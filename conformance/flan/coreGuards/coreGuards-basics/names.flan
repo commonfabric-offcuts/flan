@@ -1,0 +1,46 @@
+import { arrayOf, exact, from, oneOf, union } from core:guards
+
+const sp = { path: "app.flan", start: 10, length: 5 }
+const p = fn (x) => x instanceof Int
+
+[
+  exact(@a).name,
+  exact(@a, name: @E).name,
+  exact(@a, span: sp).name,
+  exact(@a, name: "EStr", span: sp).name
+]
+
+[
+  union(Int, String).name,
+  union(Int, String, name: @U).name,
+  union(Int, String, span: sp).name,
+  union(Int, String, name: "UStr", span: sp).name
+]
+
+[
+  oneOf(@a, @b).name,
+  oneOf(@a, @b, name: @O).name,
+  oneOf(@a, @b, span: sp).name,
+  oneOf(@a, @b, name: "OStr", span: sp).name
+]
+
+[
+  oneOf(@a).name,
+  oneOf(@a, name: @O1).name,
+  oneOf(@a, span: sp).name,
+  oneOf(@a, name: "O1Str", span: sp).name
+]
+
+[
+  arrayOf(Int).name,
+  arrayOf(Int, name: @A).name,
+  arrayOf(Int, span: sp).name,
+  arrayOf(Int, name: "AStr", span: sp).name
+]
+
+[
+  from(p).name,
+  from(p, name: @P).name,
+  from(p, span: sp).name,
+  from(p, name: "PStr", span: sp).name
+]

@@ -1,27 +1,34 @@
 import { fval1 } from core:dataFormats
 import { defaultPalettes, resolvePalette } from core:tty
+
 const options  = ttyOptions()
 const terminal = { columns: 120, isTerminal: true }
+
 fn show(tty, facts, isKnown) :: void {
   const defaults = options[@streamDefaultsOf](tty, facts, isKnown)
   const modes    = (defaults[@palettes] ?? {}).keys()
 
   fval1.write(stdout, [defaults[@width], modes], layout: @compact)
 }
+
 // Not colored: the width alone.
 show({}, { isTerminal: false }, false)
 show({ color: @none }, terminal, false)
 show({ color: @none, notTerminal: true, width: @none }, terminal, false)
+
 // Colored, at a terminal which has not been asked: a palette for each mode.
 show({}, terminal, false)
 show({ width: 60 }, terminal, false)
+
 // Asked, with an answer and without.
 show({}, { ...terminal, background: "#000000" }, true)
 show({}, { ...terminal, background: "#ffffff" }, true)
 show({}, terminal, true)
+
 // The mode is given, or there is no terminal to ask.
 show({ colorMode: @dark }, terminal, false)
 show({ color: @rgb }, { isTerminal: false }, false)
+
 // Each palette is that of its mode, at the depth.
 const both = options[@streamDefaultsOf]({}, terminal, false)[@palettes]
 fval1.write(stdout, both.map(fn (mode, palette) => (

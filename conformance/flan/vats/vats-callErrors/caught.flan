@@ -1,0 +1,51 @@
+import { flanCode } from core:dataFormats
+import { locationOf } from core:errors
+
+const text = fileSystem.openRead("child.flan")
+const face = vats.make(flanCode.readToEnd(text)).init()
+
+---
+Prints the problem of the error which a function throws, and its stack, but for
+the frames of this function and of what calls it: each frame's name, after a `*`
+for one which is built in, and its location.
+---
+fn show(what :: String, f :: Function) :: void {
+  const error  = try { => f() } catch (e) { => e }
+  const names  = error.stack.map(fn (-, frame) => frame[@name] ?? @"-")
+  const end    = names.locate(@show) ?? names.length
+  const frames = error.stack[..!end].map(fn (-, frame) {
+    const mark = frame[@builtIn]? ? "*" : ""
+    const name = (frame[@name] ?? @"-").string
+
+    => `${mark}${name} ${locationOf(frame[@span]) ?? "nowhere"}`
+  })
+
+  stdout.printStr(`${what}: ${error.problem.tag}\n`)
+  stdout.printStr(`  ${frames, array: { sep: "\n  " }}\n`)
+}
+
+// What the caller got wrong, which it is told where it made the call.
+show("too few",         fn () => face[@two](1))
+show("unknown keyword", fn () => face[@keyed](j: 1))
+show("missing keyword", fn () => face[@keyed]())
+show("argument",        fn () => face[@taker].take("a"))
+show("keyword",         fn () => face[@keyed](k: "a"))
+show("no method",       fn () => face[@taker].give(1))
+show("no bracket form", fn () => face[@two][0])
+show("no call",         fn () => face[@taker](1))
+show("a new",           fn () => new (face[@two])(1))
+
+// The same, where a built-in of the caller's makes the call.
+show("operator",        fn () => face[@taker] + "a")
+show("no operator",     fn () => face[@taker] - 1)
+show("instanceof",      fn () => 1 instanceof face[@two])
+show("map",             fn () => [1].map(face[@taker]))
+show("map, argument",   fn () => ["a"].map(fn (-, x) => face[@taker].take(x)))
+
+// What a built-in object of the vat finds by itself.
+show("breaker",         fn () => face[@breaker].break(1))
+show("breaker, count",  fn () => face[@breaker].break(1, 2))
+show("guard",           fn () => face[@ints].assertAccepts(1))
+
+// What the vat's own code does, whose stack is the vat's.
+show("own code",        fn () => face[@fail](1))

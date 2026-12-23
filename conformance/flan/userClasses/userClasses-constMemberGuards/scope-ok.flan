@@ -1,4 +1,5 @@
 const T = Int
+
 class C {
   const U = String
   const a :: U = "ok"
@@ -20,4 +21,5 @@ class C {
 
   public all() :: Array => [a, b, c, class.s, class.s2]
 }
+
 new C(12, "hi").all()
