@@ -1,0 +1,14 @@
+const c = new Error(#my.C@1(0))
+const a = try {
+  throw { #my.P@1(1), cause: c, stack: [] }
+} catch (e) {
+  => e
+}
+const b = new Error(#my.P@1(1), cause: c, stack: [])
+
+[
+  a.problem == b.problem,
+  a.cause == b.cause,
+  a.stack == b.stack,
+  a.class == b.class
+]

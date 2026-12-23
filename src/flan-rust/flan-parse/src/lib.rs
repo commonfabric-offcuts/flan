@@ -10,6 +10,7 @@ mod doc_section;
 mod lexer;
 mod lower;
 mod parser;
+mod vat_mains;
 
 pub use ast_from_value::{
     check_core_node_for_ast, expr_from_value, node_from_value, program_from_value,
@@ -26,4 +27,8 @@ pub use lower::{
 pub use parser::{
     ParseError, ParseMode, ParseOptions, parse_imports, parse_imports_wtf8, parse_program,
     parse_program_with_options, parse_program_wtf8_with_options, reference_text_of,
+};
+pub use vat_mains::{
+    EMIT_NAME, MAIN_NAME, VatProgram, declares_main, free_variable_occurrences, init_error,
+    is_top_level, vat_program_of,
 };

@@ -279,6 +279,10 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   breaker under `break return` around its body, and `return v` is
   `#ident("break return").break(v)`.
 
+In each, the reference to the breaker stands for the words which say which one
+it is (`break`, `break k`, `continue`, or `return`), and the call for all of the
+form, its value included (see [spans](./ast/spans.md)).
+
 ## Argument guards
 
 An [argument guard](./functions.md#argument-guards) stays on its

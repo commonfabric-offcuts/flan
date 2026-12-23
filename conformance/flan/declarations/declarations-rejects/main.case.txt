@@ -360,10 +360,10 @@ exit 2
 # located at the use.
 #
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.VarRef@1 { name: @a } }], result: #core.flan.ast.VarRef@1 { name: @a } } }'
+$ flan ownUse.fval1
 --
 stderr:
-program: At `body.vars[0].expr`: Cannot use `a` in its own declaration.
+ownUse.fval1: At `body.vars[0].expr`: Cannot use `a` in its own declaration.
 --
 exit 1
 

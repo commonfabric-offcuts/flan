@@ -1,5 +1,7 @@
 import { FabricIota, FabricRecord } from '@this/data-model';
-import { FlanRuntimeError } from '@this/error';
+import {
+  FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
@@ -7,6 +9,7 @@ import {
   FabricTerminal, FabricVats
 } from '@this/std-core';
 
+import { CallSite } from '#p/CallSite';
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
 import { IdentityWalk } from '#p/IdentityWalk';
@@ -255,7 +258,9 @@ export class VatSides {
    * another, in the object's vat. The arguments cross into the object's vat,
    * and the result back into the calling one; an error the call raises is
    * made again in the calling vat, as a call of a vat's is, and one which
-   * ends the object's vat ends it, the call then raising `VatEnded`.
+   * ends the object's vat ends it, the call then raising `VatEnded`. An error
+   * from before any of the object's vat's code runs is the calling vat's own,
+   * as one of a call within a vat is (see {@link #errorOfCall}).
    *
    * @param {FabricForwarder} forwarder The forwarder for the object.
    * @param {string} name The method's name.
@@ -309,7 +314,8 @@ export class VatSides {
         thrown: e, side: originSide, outer: state.unsettled
       };
 
-      throw VatSides.errorFor(e, originSide, callerSide);
+      throw VatSides.errorFor(
+        VatSides.#errorOfCall(e, origin, name), originSide, callerSide);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
@@ -502,6 +508,54 @@ export class VatSides {
   }
 
   /**
+   * Gets what a cross-vat call threw, with the frames of the built-ins which it
+   * arose in, if it is an error from before any of the object's vat's code ran.
+   * Such an error is of the call, and so is raised in the calling vat, with its
+   * stack, just as the same call of an object of that vat would raise it (see
+   * `Frames.errorOfCall()`): with the frames of the built-ins which made the
+   * call, if any did, after that of the method, if it is one of a built-in
+   * object which found the error itself. (An error which has left code of the
+   * object's vat carries an `Error` already.)
+   *
+   * This is called with the calling vat's state restored.
+   *
+   * @param {*} thrown What was thrown.
+   * @param {BaseFabricValue} origin The object which was called.
+   * @param {string} name The method's name.
+   * @returns {*} The error, or `thrown` if it is no such error.
+   */
+  static #errorOfCall(thrown, origin, name) {
+    if (!VatSides.#isOfCaller(thrown)) {
+      return thrown;
+    }
+
+    // The site is `null` for a host's call. One which calls another method is
+    // of a built-in which made this call, such as an operator.
+    const site  = Frames.state.callSite;
+    const span  = site?.span ?? null;
+    const outer = ((site?.name === name) ? site : site?.calledBack())?.builtIns
+      ?? CallSite.NONE;
+
+    if (thrown instanceof FlanRuntimeError) {
+      const { name: problemName, facts } =
+        /** @type {{ name: string, facts: object }} */ (thrown.problem);
+
+      if (thrown.builtIns !== null) {
+        // Settled in the object's vat as being of the call (an argument which
+        // its guard does not accept), where what made the call is not known.
+        return FlanRuntimeError.withSpan(
+          FlanRuntimeError.ofProblem(problemName, facts), span, outer);
+      } else if (ProblemCatalog.isOfCall(problemName)
+          || !new MethodCaller(name).isAnsweredBy(origin)) {
+        return FlanRuntimeError.withSpan(thrown, span, outer);
+      }
+    }
+
+    return FlanRuntimeError.withSpan(
+      thrown, span, [CallSite.builtInFrame(name), ...outer]);
+  }
+
+  /**
    * Gets the forwarder in a vat for an object of another.
    *
    * @param {BaseFabricValue} origin The object.
@@ -525,6 +579,22 @@ export class VatSides {
     originSide.setOrigin(forwarder, origin);
 
     return /** @type {FabricForwarder} */ (to.setLocal(origin, forwarder));
+  }
+
+  /**
+   * Indicates whether what a call from one vat into another threw is an error
+   * of the calling vat's: one of a problem (or a syntax error) which is no
+   * `Error` yet, as an error is until it leaves a program's code, and which
+   * does not end the run.
+   *
+   * @param {*} thrown What was thrown.
+   * @returns {boolean} Whether it is.
+   */
+  static #isOfCaller(thrown) {
+    return !ErrorValues.endsRun(thrown)
+      && ((thrown instanceof FlanSyntaxError)
+        || ((thrown instanceof FlanRuntimeError) && (thrown.value === null)
+          && (thrown.problem !== null)));
   }
 
   /**
@@ -710,6 +780,10 @@ export class VatSides {
       return passing;
     } else if (handle?.ended) {
       return handle.endedError();
+    }
+
+    if (VatSides.#isOfCaller(thrown)) {
+      return thrown;
     }
 
     // An error which ends the call: as an `Error` of the called vat, then made

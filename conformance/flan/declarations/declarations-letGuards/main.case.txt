@@ -119,7 +119,7 @@ program:1:40-44: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ flan --eval 'fn box(T, v) { let x :: T = v; return { get: fn () => x, set: fn (n) { x = n } } }; const ib = box(Int, 1); const sb = box(String, "a"); ib[@set](2); sb[@set]("b"); => [ib[@get](), sb[@get]()]'
+$ flan --eval "$(cat guardFromArgument.flan)"
 [
   2,
   "b"
@@ -362,25 +362,25 @@ $ flan --debug-ast --eval 'let x :: ?Int; => x?'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 9 } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval "$(cat assigned.fval1)"
 9
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan assignedMisfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan assignedVoid.fval1
 --
 stderr:
 Cannot use an expression which produces `void` as the value of a variable not declared with `?`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan optAssignedMisfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.

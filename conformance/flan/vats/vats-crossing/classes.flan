@@ -1,5 +1,6 @@
 const r = child(read("classesChild.flan"))
 const remote = r[@Point]
+
 => [
   remote.class.name,
   r[@point] instanceof remote,

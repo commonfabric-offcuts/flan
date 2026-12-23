@@ -1,0 +1,14 @@
+let saved = null
+
+fn f() {
+  let i = 0
+
+  while (i < 3) {
+    saved = #ident("break continue")
+    i += 1
+  }
+
+  return i
+}
+
+=> [f(), try { saved.break() } catch (e) { => e.problem }]

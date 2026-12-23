@@ -644,13 +644,20 @@ export class LanguageParser extends LanguageValueParser {
    * assignments emit nothing. Each node made for a statement has the
    * statement's span; the function and its block have the given one.
    *
+   * A declaration of the form's prelude, if there is one, comes first in the
+   * block. If the statements' own block declares the same name, then that block
+   * is nested whole in one of the prelude's declaration, so that a reference
+   * before the program's declaration is to the prelude's.
+   *
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?TextSpan} span The program's span, or `null` for none.
    * @param {?string} itemName The name of the argument for the value the
    *   program runs against, or `null` for none.
+   * @param {?VarDef} [prelude] The declaration of the form's prelude, or
+   *   `null` (the default) if the program uses none.
    * @returns {FlanFunction} The function.
    */
-  topLevelProgramOf(statements, span, itemName) {
+  topLevelProgramOf(statements, span, itemName, prelude = null) {
     const emit = FunctionNode.EMIT_NAME;
     const body = statements.map((statement) => {
       if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
@@ -672,8 +679,19 @@ export class LanguageParser extends LanguageValueParser {
       argDecls.push(Arg.of(itemName, 'required'));
     }
 
-    return FunctionNode.of(null, argDecls, this.blockOf(body, null, span),
-      span, null, true);
+    let block = this.blockOf(body, null, span);
+
+    if (prelude !== null) {
+      const { name } = prelude;
+      const isNested =
+        [...block.vars, ...block.funcs].some((d) => d.name === name);
+
+      block = isNested
+        ? Block.of([block], null, span, null, [prelude])
+        : this.blockOf([prelude, ...body], null, span);
+    }
+
+    return FunctionNode.of(null, argDecls, block, span, null, true);
   }
 
   /**
@@ -1021,11 +1039,9 @@ export class LanguageParser extends LanguageValueParser {
    * shorthand entry), a key and a `:`, a
    * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
    * a block otherwise. The key is read as a record's is, in a tag's place.
-   * Consumes nothing: the tokens are read past a mark, which is then reset,
-   * and what the tokenizer noted of them is forgotten (see
-   * `StatementTokenizer`'s `forgetAhead()`), so that a block's first token is
-   * read as an ordinary one, whatever followed it (`{ x.y + 1 }` begins with
-   * `x`, `.`, and `y`), and a sign after a line break which ends its first
+   * Consumes nothing (see {@link #_prot_lookAhead}): a block's first token is
+   * then read as an ordinary one, whatever followed it (`{ x.y + 1 }` begins
+   * with `x`, `.`, and `y`), and a sign after a line break which ends its first
    * statement as a number's, and a record's key is read in a tag's place
    * again.
    *
@@ -1033,48 +1049,45 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff a block follows.
    */
   _impl_blockAhead() {
-    const mark = this._prot_mark();
+    return this._prot_lookAhead(() => {
+      try {
+        const first = this._prot_nextInTagPlace();
 
-    try {
-      const first = this._prot_nextInTagPlace();
-
-      if (first.isPunctuation('}') || first.isPunctuation('...')
-          || first.isPunctuation(':')) {
-        return false;
-      } else if (first.isPunctuation('(')) {
-        return !this.#colonAfterParentheses();
-      }
-
-      switch (first.kind) {
-        case 'word': {
-          const next = this._prot_next();
-
-          return !(next.isPunctuation(':')
-            || (LanguageParser.#isIdentifier(first)
-              && !LanguageParser.#isReservedWord(first.text)
-              && (next.isPunctuation(',') || next.isPunctuation('}'))));
+        if (first.isPunctuation('}') || first.isPunctuation('...')
+            || first.isPunctuation(':')) {
+          return false;
+        } else if (first.isPunctuation('(')) {
+          return !this.#colonAfterParentheses();
         }
 
-        case 'number':
-        case 'string': {
-          return !this._prot_next().isPunctuation(':');
-        }
+        switch (first.kind) {
+          case 'word': {
+            const next = this._prot_next();
 
-        default: {
+            return !(next.isPunctuation(':')
+              || (LanguageParser.#isIdentifier(first)
+                && !LanguageParser.#isReservedWord(first.text)
+                && (next.isPunctuation(',') || next.isPunctuation('}'))));
+          }
+
+          case 'number':
+          case 'string': {
+            return !this._prot_next().isPunctuation(':');
+          }
+
+          default: {
+            return true;
+          }
+        }
+      } catch (e) {
+        // Text that does not tokenize: whichever it is, parsing it reports
+        // the error, and a block's parse is the general one.
+        if (e instanceof FlanSyntaxError) {
           return true;
         }
+        throw e;
       }
-    } catch (e) {
-      // Text that does not tokenize: whichever it is, parsing it reports
-      // the error, and a block's parse is the general one.
-      if (e instanceof FlanSyntaxError) {
-        return true;
-      }
-      throw e;
-    } finally {
-      mark.reset();
-      this._prot_tokenizer.forgetAhead();
-    }
+    });
   }
 
   /**
@@ -1696,7 +1709,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Tells whether a statement's first token, just read, begins a class: the
    * word `final`, or the word `class` but for a class-side reference,
-   * `class.<name>`.
+   * `class.<name>` or `class(*<message>)`.
    *
    * @param {Token} first The token.
    * @returns {boolean} Whether it begins a class.
@@ -1707,8 +1720,19 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return (first.text === Class.FINAL_KEYWORD)
-      || ((first.text === Class.KEYWORD)
-        && !this._prot_peek().isPunctuation('.'));
+      || ((first.text === Class.KEYWORD) && !this.#isSideRefAhead());
+  }
+
+  /**
+   * Tells whether what follows the word `class`, just read, makes it a
+   * class-side reference, and not the start of a class.
+   *
+   * @returns {boolean} Whether it does.
+   */
+  #isSideRefAhead() {
+    const next = this._prot_peek();
+
+    return next.isPunctuation('.') || next.isPunctuation('(');
   }
 
   /**
@@ -1814,8 +1838,16 @@ export class LanguageParser extends LanguageValueParser {
 
       // `let ?<name>` (or `let <name> :: ?<guard>`) alone: the variable
       // starts out holding `void`, as the expression `void` (the empty block)
-      // produces.
-      const span = this.#spanOf(keyword.position);
+      // produces. There is no expression whose end would be checked.
+      const span  = this.#spanOf(keyword.position);
+      const after = this._prot_peek();
+
+      if ((after.kind !== 'end') && !after.isPunctuation(';')
+          && !((closer !== null) && after.isPunctuation(closer))) {
+        throw this._prot_mismatch(after, (closer === null)
+          ? 'end of statement'
+          : `end of statement or \`${closer}\``);
+      }
 
       this.#declared.set(name, kind);
 
@@ -2589,9 +2621,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff so.
    */
   #colonAhead(commaEnds) {
-    const mark = this._prot_mark();
-
-    try {
+    return this._prot_lookAhead(() => {
       for (let depth = 0; /*empty*/; /*empty*/) {
         const token = this.#nextPastTemplate();
 
@@ -2616,9 +2646,7 @@ export class LanguageParser extends LanguageValueParser {
           }
         }
       }
-    } finally {
-      mark.reset();
-    }
+    });
   }
 
   /**
@@ -2634,14 +2662,10 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff the `?` is a presence test.
    */
   #presenceTestAhead() {
-    const mark = this._prot_mark();
-
-    try {
+    return this._prot_lookAhead(() => {
       this._prot_next();
       return !LanguageParser.#startsOperand(this._prot_next());
-    } finally {
-      mark.reset();
-    }
+    });
   }
 
   /**
@@ -2745,17 +2769,13 @@ export class LanguageParser extends LanguageValueParser {
 
     // Looking ahead makes the token after this one the stream's latest, where
     // reading an expression which begins with this one starts from it again.
-    const stream = this._prot_stream;
+    this._prot_stream.resetToken();
 
-    stream.resetToken();
+    const result = this._prot_lookAhead(() => {
+      this._prot_next();
+      return this._prot_peek().isPunctuation(':');
+    });
 
-    const mark = stream.mark();
-
-    this._prot_next();
-
-    const result = this._prot_peek().isPunctuation(':');
-
-    mark.reset();
     this._prot_next();
 
     return result;
@@ -3458,7 +3478,9 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Class} The class.
    */
   #parseClassRest(first, doc) {
-    let isFinal = false;
+    // The class's own parts are read in line mode, whatever is around it.
+    const lineMode = this._prot_saveLineMode();
+    let   isFinal  = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
       isFinal = true;
@@ -3502,7 +3524,7 @@ export class LanguageParser extends LanguageValueParser {
     const superclass = this.#parseExtendsElseNull()
       ?? VarRef.of(LanguageParser.#OBJECT_NAME, null);
 
-    this._prot_expectPunctuation('{');
+    const open = this._prot_expectPunctuation('{');
 
     /** @type {Array<*>} */
     const vars       = [];
@@ -3757,6 +3779,8 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared    = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
+
+    this._prot_restoreLineMode(lineMode, open.position);
 
     if ((implicitInits.size !== 0) && (construct !== null)) {
       const argNames = new Set(construct.args.flatMap((a) =>
@@ -4481,8 +4505,14 @@ export class LanguageParser extends LanguageValueParser {
       const method =
         this.#parseMemberRest(this._prot_next(), docToken, false);
 
+      const name = /** @type {string} */ (method.name);
+
       methods.push(method);
-      finals.push(/** @type {string} */ (method.name));
+
+      // A second method of the name is `ClassChecks`'s to refuse.
+      if (!finals.includes(name)) {
+        finals.push(name);
+      }
     } else {
       throw this._prot_mismatch(next, '`public` or `class` after `final`');
     }
@@ -5038,16 +5068,17 @@ export class LanguageParser extends LanguageValueParser {
 
     entry.used = true;
 
-    const value = this.#breakValueAfter(word, inList, closer, commaEnds,
+    const targetSpan = this.#spanOf(keyword.position);
+    const value      = this.#breakValueAfter(word, inList, closer, commaEnds,
       (entry.resultKind === 'voidGuard') ? keyword : null);
 
     if ((value === null) && (entry.resultKind === 'varRef')) {
       throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
     }
 
-    const node  = this.#breakerInvocation(
-      VarRef.of(Block.breakerNameOf(word), this.#spanOf(keyword.position)),
-      value, this.#spanOf(keyword.position));
+    const node = this.#breakerInvocation(
+      VarRef.of(Block.breakerNameOf(word), targetSpan), value,
+      this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
 
@@ -5372,9 +5403,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {?string} The name, or `null` if what follows begins none.
    */
   #nameAheadElseNull() {
-    const mark = this._prot_mark();
-
-    try {
+    return this._prot_lookAhead(() => {
       const token = this._prot_next();
 
       if (token.kind === 'word') {
@@ -5396,9 +5425,7 @@ export class LanguageParser extends LanguageValueParser {
           && this._prot_next().isPunctuation(')'))
         ? /** @type {string} */ (nameToken.value)
         : null;
-    } finally {
-      mark.reset();
-    }
+    });
   }
 
   /**
@@ -5550,9 +5577,7 @@ export class LanguageParser extends LanguageValueParser {
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
         } else if (token.text === Class.SUPER_NAME) {
           return this.#parseSuperRest(token);
-        } else if ((token.text === Class.KEYWORD)
-            && (this._prot_peek().isPunctuation('.')
-              || this._prot_peek().isPunctuation('('))) {
+        } else if ((token.text === Class.KEYWORD) && this.#isSideRefAhead()) {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {

@@ -2,8 +2,10 @@ class Point {
   unused const x = 3
   unused const y = 4
 }
+
 const p = new Point()
 stdout.printStr(`${p.iota.sequence}\n`)
+
 debugger.inspectTo([1, { q: p }], stdout, layout: @compact)
 dataFormats.debug.write(stdout, [1, { q: p }], layout: @compact)
 debugger.inspectTo(p, stdout)

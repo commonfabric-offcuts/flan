@@ -1,14 +1,19 @@
 let log = []
+
 fn note(x) { log = [...log, x]; return x }
+
 const ?NoGuard = void
 
 class InstBody {
   const a = note(@a)
   const x :: NoGuard
   const b = note(@b)
+
   constructor() { note(@body); x = 1 }
+
   public all() => [a, x, b]
 }
+
 const e1 = try { new InstBody() } catch (e) { => e.problem.tag }
 const log1 = log
 log = []
@@ -17,9 +22,12 @@ class InstArg {
   const a = note(@a)
   const x :: Int
   const b = note(@b)
+
   constructor(x) { note(@body) }
+
   public all() => [a, x, b]
 }
+
 const e2 = try { new InstArg("bad") } catch (e) { => e.problem.tag }
 const log2 = log
 log = []

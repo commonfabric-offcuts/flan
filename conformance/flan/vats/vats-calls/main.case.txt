@@ -73,7 +73,7 @@ program:1:1-62: Method `.init()` takes no keyword arguments `a` and `b`.
 exit 1
 
 $ flan --eval "$(cat misfit.flan)"
-[#core.problem.ArgCount@1{actual:2,callee:@method,max:0,min:0,name:@init},["program@270+12"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
+[#core.problem.ArgCount@1{actual:2,callee:@method,max:0,min:0,name:@init},["program@271+12"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
 --
 
 # A vat is an object of class `Vat`, and `vats` one of class `Vats`.
@@ -161,8 +161,36 @@ exit 1
 # `VatInitFailed`.
 
 $ flan --eval "$(cat initFails.flan)"
+[
+  #core.problem.IndexNotInt@1 {
+    className: @Symbol
+  },
+  true,
+  #core.problem.VatInitFailed@1 {}
+]
 --
-stderr:
-program:2:5-47: Cannot use an expression which produces `void` as a method argument.
+
+#
+# So does one which breaks out of the call of `init`, by a breaker it is given,
+# or by a function which breaks: the vat's `finally` runs, and the block gives
+# what it is broken with.
+#
+
+$ flan --eval "$(cat breakInInit.flan)"
+finally
+finally
+[
+  [
+    @escaped,
+    true,
+    #core.problem.VatInitFailed@1 {},
+    "The vat has ended: The vat's initialization did not complete."
+  ],
+  [
+    @escaped,
+    true,
+    #core.problem.VatInitFailed@1 {},
+    "The vat has ended: The vat's initialization did not complete."
+  ]
+]
 --
-exit 1

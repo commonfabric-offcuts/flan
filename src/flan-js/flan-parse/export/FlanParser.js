@@ -156,10 +156,10 @@ export class FlanParser {
 
     if (FlanParser.#usesExit(body, [...whole, ...imports])) {
       // The top-level form's prelude: `exit`, the vat's own exit breaker,
-      // for a program which uses the name without binding it.
+      // for a program which uses the name where it does not bind it.
       body = parser.topLevelProgramOf(
-        /** @type {*} */ ([FlanParser.#EXIT_DECLARATION, ...statements]),
-        bodySpan, itemName);
+        /** @type {*} */ (statements), bodySpan, itemName,
+        FlanParser.#EXIT_DECLARATION);
     }
 
     return FlanParser.#rooted(parser,
@@ -176,7 +176,8 @@ export class FlanParser {
    * @param {string} source The text.
    * @param {?string} [path] The designation of the source, for error
    *   locations; `null` if it has none.
-   * @returns {Array<Import>} The imports, in order.
+   * @returns {Array<Import>} The imports, in order. Each has the path in its
+   *   span, as the program which has them is of another text.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not
    *   import statements alone.
    */
@@ -191,7 +192,9 @@ export class FlanParser {
       throw FlanSyntaxError.preludeNotImports(path);
     }
 
-    return imports;
+    return (path === null)
+      ? imports
+      : imports.map((node) => FlanAst.withPath(node, path));
   }
 
   /**

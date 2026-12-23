@@ -318,7 +318,7 @@ impl CollectionIterState {
     }
 
     /// Traces all GC-reachable values retained by this continuation frame.
-    pub(crate) fn mark_gc(&self, marker: &mut GcMarker<'_>) {
+    pub(crate) fn mark_gc(&self, marker: &mut GcMarker<'_, '_>) {
         marker.mark_value(&self.callback);
         match &self.kind {
             CollectionIterKind::ArrayForEach { entries, .. } => {

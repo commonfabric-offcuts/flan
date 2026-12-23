@@ -1,10 +1,13 @@
 const a = intrinsics.iota()
 const b = intrinsics.iota()
+
 [
   [a].hash(@flan) == [a].hash(@flan),
   [a].hash(@flan) != [b].hash(@flan),
   [a].hash(@flan) != a.hash(@flan),
-  [1, { a: stdout }, #T@1(a)].hash(@flan) == [1, { a: stdout }, #T@1(a)].hash(@flan),
-  [1, { a: stdout }, #T@1(a)].hash(@flan) != [1, { a: stdout }, #T@1(b)].hash(@flan),
+  [1, { a: stdout }, #T@1(a)].hash(@flan)
+    == [1, { a: stdout }, #T@1(a)].hash(@flan),
+  [1, { a: stdout }, #T@1(a)].hash(@flan)
+    != [1, { a: stdout }, #T@1(b)].hash(@flan),
   { a: [a, b] }.hash(@flan) != { a: [b, a] }.hash(@flan)
 ]

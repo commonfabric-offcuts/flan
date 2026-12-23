@@ -281,44 +281,44 @@ $ flan --debug-ast --eval 'const x :: Int = 1; => x'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval "$(cat accepted.fval1)"
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] }, exports: [@a] }'
+$ flan --eval "$(cat exported.fval1)"
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [] }, exports: [@a] }'
+$ flan exported-misfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan misfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan literal-guard.fval1
 --
 stderr:
-program: At `body.vars[0].guard`: Expected a `VarRef`; got a `Literal`.
+literal-guard.fval1: At `body.vars[0].guard`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan void-guard.fval1
 --
 stderr:
-program: At `body.vars[0].guard`: Expected a `VarRef`; got a `VoidGuard`.
+void-guard.fval1: At `body.vars[0].guard`: Expected a `VarRef`; got a `VoidGuard`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @G, guard: #core.flan.ast.VarRef@1 { name: @G }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @G } } }'
+$ flan own-guard.fval1
 --
 stderr:
-program: At `body.vars[0].guard`: Cannot use `G` in its own declaration.
+own-guard.fval1: At `body.vars[0].guard`: Cannot use `G` in its own declaration.
 --
 exit 1

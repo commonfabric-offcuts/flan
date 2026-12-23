@@ -1,0 +1,37 @@
+import { Guard } from core:base
+import { exact } from core:guards
+
+const gSym = exact(@light)
+const gOne = exact(1)
+const gNan = exact(nan)
+const gNegZero = exact(-0.0)
+const gArr = exact([1, 2])
+const gCls = exact(Int)
+const gLong = exact("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+
+[
+  gSym instanceof Guard,
+  gSym instanceof Object,
+  gSym.name,
+  gOne.name,
+  gNan.name,
+  gNegZero.name,
+  gArr.name,
+  gCls.name,
+  gLong.name,
+  gSym.iota.name ?? @none
+]
+
+[
+  gSym.accepts(@light),
+  gSym.accepts(@dark),
+  gOne.accepts(1),
+  gOne.accepts(1.0),
+  gNan.accepts(nan),
+  gNegZero.accepts(-0.0),
+  gNegZero.accepts(0.0),
+  gArr.accepts([1, 2]),
+  gArr.accepts([1]),
+  gCls.accepts(Int),
+  gCls.accepts(String)
+]

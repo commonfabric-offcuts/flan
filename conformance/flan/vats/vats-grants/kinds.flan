@@ -3,6 +3,7 @@ const texts = [
   "fn main() => x",
   "fn main() => 1\n=> x"
 ]
+
 texts.forEach(fn (-, text) {
   try {
     vats.make(dataFormats.flanCode.parse(text))
