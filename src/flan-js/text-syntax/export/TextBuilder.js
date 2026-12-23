@@ -20,14 +20,14 @@ export class TextBuilder {
   /** @type {number} How many pieces have been appended to a string. */
   #count = 0;
 
-  /** @type {number} The length of the pieces so far, in code units. */
-  #length = 0;
-
   /**
    * @type {?Array<string>} The short pieces since, not yet joined, or `null` if
    * none have been gathered.
    */
   #pending = null;
+
+  /** @type {number} The length of the pending pieces, in code units. */
+  #pendingLength = 0;
 
   // @defaultConstructor
 
@@ -40,7 +40,7 @@ export class TextBuilder {
    * units: what is held to the bound on strings.
    */
   get length() {
-    return this.#length;
+    return this.#text.length + this.#pendingLength;
   }
 
   /**
@@ -58,8 +58,6 @@ export class TextBuilder {
    * @param {string} piece The piece.
    */
   add(piece) {
-    this.#length += piece.length;
-
     if (this.#count < TextBuilder.#FEW) {
       this.#count++;
       this.#text += piece;
@@ -70,6 +68,7 @@ export class TextBuilder {
       const pending = (this.#pending ??= []);
 
       pending.push(piece);
+      this.#pendingLength += piece.length;
 
       if (pending.length === TextBuilder.#BATCH_COUNT) {
         this.#join();
@@ -84,8 +83,9 @@ export class TextBuilder {
     const pending = this.#pending;
 
     if (pending !== null) {
-      this.#text    += pending.join('');
-      this.#pending  = null;
+      this.#text          += pending.join('');
+      this.#pending        = null;
+      this.#pendingLength  = 0;
     }
   }
 
