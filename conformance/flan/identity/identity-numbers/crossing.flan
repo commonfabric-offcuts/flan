@@ -30,6 +30,7 @@ const v = vats.make(
     unused: fn () => 2
   }
 )
+
 fval1.write(
   stdout,
   v.init(fn () => 3, stdout, z: fn () => 4, k: fn () => 5),

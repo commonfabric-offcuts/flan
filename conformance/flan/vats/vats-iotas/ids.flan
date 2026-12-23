@@ -1,10 +1,12 @@
 const program = dataFormats.flanCode.parse(
   dataFormats.string.readToEnd(fileSystem.openRead("idsChild.flan")),
   form: @topLevel, itemName: @it)
+
 const face = vats.make(program).init(
   format:     dataFormats.fval1,
   print:      { layout: @compact },
   resultFile: stdout
 )
+
 face.run(@a)
 => face.run(@b) ?? @done

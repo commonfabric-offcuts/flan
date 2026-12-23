@@ -1,19 +1,24 @@
 import { fval1 } from core:dataFormats
+
 const options = ttyOptions()
+
 fn show(value) :: void {
   fval1.write(stdout, options[@optionsOf](value), layout: @compact)
 }
+
 // The record as it is.
 show({})
 show({ color: @auto, colorMode: @auto, width: @auto })
 show({ color: @rgb, colorMode: @dark, width: 50 })
 show({ color: @none, width: @none })
 show({ width: 10000 })
+
 // Overrides for both modes, for each, for one, and none.
 show({ paletteOverrides: { string: { color: "red" } } })
 show({ paletteOverrides: { dark: {}, light: { string: null } } })
 show({ paletteOverrides: { dark: { int: { bold: true } } } })
 show({ paletteOverrides: {} })
+
 // A `border`, where there may be a width to draw it at, or it is taken away.
 show({ paletteOverrides: { border: {} } })
 show({ paletteOverrides: { border: null }, width: @none })

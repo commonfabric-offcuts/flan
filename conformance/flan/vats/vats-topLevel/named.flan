@@ -1,5 +1,6 @@
 const program = dataFormats.flanCode.parse(
   "[resultFile, format, print]", form: @topLevel)
+
 vats.make(
   program,
   grant: { format: @theFormat, print: @thePrint, resultFile: @theFile }

@@ -2,11 +2,14 @@ const vat = vats.make(
   dataFormats.flanCode.readToEnd(fileSystem.openRead("escapeChild.flan")),
   grant: { :stdout })
 const call = vat.init()
+
 fn escape() {
   const got = block k {
     call(fn () { vat.end(); break k @escaped })
     => @returned
   }
+
   return got
 }
+
 => [escape(), vat.ended]

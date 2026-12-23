@@ -1,7 +1,9 @@
 import { fval1 } from core:dataFormats
+
 fn intPayload(n) {
   let bytes = []
   let v = n
+
   while (true) {
     const b = v & 0xff
     bytes = [b, ...bytes]
@@ -9,17 +11,28 @@ fn intPayload(n) {
     const done = (v == 0) ? ((b & 0x80) == 0) : ((v == -1) && ((b & 0x80) != 0))
     if (done) { break }
   }
+
   => [bytes.length, ...bytes]
 }
+
 class Base {}
+
 class Sub extends Base {
   public superHash(alg) => super.hash(alg)
 }
+
 const prefix = [0x66, 0x6c, 0x61, 0x6e, 0x3a]
 const i = intrinsics.iota()
 const s = new Sub()
+
 const iotaStream = [...prefix, 0x80, ...intPayload(i.sequence)] as Blob
-const objStream = [...prefix, 0x81, 0x80, ...intPayload(s.iota.sequence)] as Blob
+const objStream = [
+  ...prefix,
+  0x81,
+  0x80,
+  ...intPayload(s.iota.sequence)
+] as Blob
+
 fval1.write(stdout, [
   i.hash(@flan).blob == iotaStream.hash(@sha256).blob,
   s.hash(@flan).blob == objStream.hash(@sha256).blob,

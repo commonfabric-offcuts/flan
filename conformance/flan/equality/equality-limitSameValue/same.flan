@@ -9,6 +9,7 @@ fn nest(value, n) {
 }
 
 fn same(v, w) => nest(v, 512) :==: nest(w, 512)
+
 const a = [1, hole, 2]
 const b = [1, 2]
 const r = { a: 1, b: 2 }
@@ -19,6 +20,7 @@ const s = [{ span: { start: 1 } }]
 const inner = new Error(p)
 const made = new Error(p, cause: inner, stack: s)
 const thrown = try { throw { p, cause: inner, stack: s } } catch (e) { => e }
+
 [same(a, a), same(a, (fn (v) => v)(a)), same(a, void ?? a), same(a, [a][0]), same(a, { k: a }[@k]), same(a, #T@1(a).payload), same(a, m.args[0]), same(r, m.keywords[@k])]
 [same(a, a.append()), same(a, a.concat([])), same(a, [].concat(a)), same(a, [...a]), same(a, a.overlay([hole])), same(a, [hole].overlay(a)), same(a, a.overlay([1]))]
 [same(a, a.with(0, 1, 2, 2)), same(a, a.with(1)), same(a, a.without(1)), same(a, a[0..]), same(a, a as Array), same(a, a.map(fn (-, v) => v)), same(b, b.filter(fn (-, -) => true))]

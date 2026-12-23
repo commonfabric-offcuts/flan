@@ -494,12 +494,29 @@ $ flan
 * **Strings are in double quotes,** the only way to write them.
 * **A [template](./templates.md#templates)** builds a string from parts,
   rather than a chain of concatenations.
+* **A multi-line string or template ends with a `-` only where its last
+  newline would make a difference,** such as in a text which is compared
+  exactly with one that has no newline at its end. A program's text, for
+  one, means the same with it, so its block ends without a `-`.
 
 ```console
 $ flan
 > const name = "Flan"
 > `hello, ${name}`
 "hello, Flan"
+> const program = dataFormats.flanCode.parse("""
+|   const n = 3
+|   => n * n
+|   """)
+> vats.make(program).init()
+9
+> `$debug{[1, 2], layout: @indented}` == """
+|   [
+|     1,
+|     2
+|   ]
+|   -"""
+true
 ```
 
 ## Comments

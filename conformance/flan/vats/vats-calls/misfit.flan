@@ -1,10 +1,13 @@
 const program = dataFormats.flanCode.parse(
   "stdout.printStr(\"never\")", path: "kid")
 const v = vats.make(program, grant: { :stdout })
+
 // Each part of the error, which is one of the call: its problem, where it
 // arose, and what it did to the vat.
 const e = try { => v.init(1, 2) } catch (e) { => e }
+
 const again = try { => v.init() } catch (e) { => errors.messageOf(e) }
+
 dataFormats.fval1.write(stdout, [
   e.problem,
   e.stack.map(fn (-, frame) => errors.locationOf(frame[@span])),

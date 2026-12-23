@@ -5,12 +5,17 @@ class Positive {
     }
   }
 }
+
 const Pos = new Positive()
+
 class Box {
   let n :: Pos = 1
+
   public set(v) :: void { n = v }
   public get() :: Int => n
 }
+
 const b = new Box()
 b.set(4)
+
 [b.get(), try { => b.set(-1) } catch (e) { => e.problem }]
