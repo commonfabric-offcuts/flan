@@ -398,10 +398,12 @@ impl SystemModules {
                 .map(|exp| {
                     RecordEntry::Pair(Box::new(RecordPair {
                         key: RecordKey::Static(exp.clone()),
+                        key_span: Span::default(),
                         value: RecordValue::Expr(Box::new(Expr::Var {
                             name: exp.clone(),
                             span: Span::default(),
                         })),
+                        value_span: Span::default(),
                         span: Span::default(),
                     }))
                 })

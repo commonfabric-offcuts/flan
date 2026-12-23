@@ -3,13 +3,19 @@
 //! `FabricFormatReader`, `WholeStreamReader`, `SeparatedStringReader`,
 //! `TerminatedStringReader`, `ValueStreamReader`, and `TextCollector`.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
+use flan_ast::core_ast::core_program_to_value_with_path;
 use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     STREAM_BLOCK_SIZE, StreamOrigin, StreamParseError, SyntaxError, SyntaxLocation,
     parse_next_from_stream, parse_one_from_stream,
+};
+use flan_parse::{
+    ParseError, ParseMode, ParseOptions, check_syntax_only_with_origin, lower_program,
+    parse_program_with_options, prelude_scope_bindings,
 };
 use flan_util::{LineTally, Wtf8String, exceeds_utf16_len};
 use num_bigint::BigInt;
@@ -69,6 +75,7 @@ fn map_stream_parse_error(
 
 struct TextCollector<'a> {
     path: &'a Wtf8String,
+    format_name: &'static str,
     origin_byte: usize,
     decoded_bytes: usize,
     utf16_len: usize,
@@ -80,8 +87,13 @@ struct TextCollector<'a> {
 
 impl<'a> TextCollector<'a> {
     fn new(origin: StreamOrigin, path: &'a Wtf8String) -> Self {
+        Self::with_format(origin, path, "string")
+    }
+
+    fn with_format(origin: StreamOrigin, path: &'a Wtf8String, format_name: &'static str) -> Self {
         Self {
             path,
+            format_name,
             origin_byte: origin.byte,
             decoded_bytes: 0,
             utf16_len: 0,
@@ -123,7 +135,7 @@ impl<'a> TextCollector<'a> {
                 column: Some(self.tally.column()),
             },
         );
-        tag_syntax_error(syn, "string", self.path)
+        tag_syntax_error(syn, self.format_name, self.path)
     }
 
     fn append(&mut self, mut slice: &[u8]) -> Result<(), RuntimeError> {
@@ -268,6 +280,67 @@ pub(crate) fn read_whole_text(stream: AnyInputStream<'_>) -> Result<String, Eval
         };
         collector.append(&bytes)?;
     }
+}
+
+/// Reads the whole rest of `stream` as one Flan program (`flanCode.readToEnd`).
+pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, EvalError> {
+    let path = stream.name();
+    let origin = match stream {
+        AnyInputStream::Plain(s) => {
+            s.check_open()?;
+            StreamOrigin::default()
+        }
+        AnyInputStream::Rewindable(s) => s.checked_origin()?,
+    };
+    let mut collector = TextCollector::with_format(origin, path, DataFormatKind::FlanCode.name());
+    let text = loop {
+        let chunk = match stream {
+            AnyInputStream::Plain(s) => s.read_some(STREAM_BLOCK_SIZE)?,
+            AnyInputStream::Rewindable(s) => s.read_some(STREAM_BLOCK_SIZE)?,
+        };
+        let Some(bytes) = chunk else {
+            break collector.finish().map_err(EvalError::Runtime)?;
+        };
+        collector.append(&bytes)?;
+    };
+
+    let format_name = DataFormatKind::FlanCode.name();
+    let wrap_parse_err = |e: ParseError| match e {
+        ParseError::Syntax(syn) => EvalError::Runtime(tag_syntax_error(*syn, format_name, path)),
+        ParseError::Runtime(r) => EvalError::Runtime(r),
+        ParseError::Unsupported(u) => EvalError::Unsupported(u),
+    };
+
+    let path_lossy = path.to_string_lossy();
+    let prelude_scope = prelude_scope_bindings(&[]);
+    let empty_top = HashMap::new();
+    let opts = ParseOptions {
+        keep_docs: false,
+        origin,
+        bound_inside: None,
+    };
+
+    let program = parse_program_with_options(
+        &text,
+        Some(&path_lossy),
+        ParseMode::Program,
+        &prelude_scope,
+        &empty_top,
+        opts,
+    )
+    .map_err(wrap_parse_err)?;
+    check_syntax_only_with_origin(
+        &program,
+        &text,
+        Some(&path_lossy),
+        ParseMode::Program,
+        origin,
+    )
+    .map_err(wrap_parse_err)?;
+
+    let core_prog = lower_program(&program, &[], None);
+    let val = core_program_to_value_with_path(&core_prog, Some(path))?;
+    Ok(val)
 }
 
 /// Reads the whole rest of `stream` as exactly one value in `df`

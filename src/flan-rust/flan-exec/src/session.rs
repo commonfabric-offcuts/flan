@@ -629,7 +629,9 @@ impl Session {
 
         let is_repl = mode == ParseMode::Repl;
         let prelude_scope = match mode {
-            ParseMode::Program | ParseMode::Module => &self.universal_prelude_scope,
+            ParseMode::Program | ParseMode::Module | ParseMode::TopLevel => {
+                &self.universal_prelude_scope
+            }
             ParseMode::Eval | ParseMode::Repl => &self.cli_prelude_scope,
         };
         let empty = HashMap::new();

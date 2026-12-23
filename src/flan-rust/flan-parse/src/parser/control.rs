@@ -622,13 +622,18 @@ impl<'a> Parser<'a> {
             let RecordKey::Static(key) = kw.key else {
                 unreachable!("the keywords are `cause` and `stack`");
             };
-            let (value, optional) = match kw.value {
-                KeywordArgValue::Expr(e) => (*e, false),
-                KeywordArgValue::Optional { expr, .. } => (*expr, true),
+            let (value, value_span, optional) = match kw.value {
+                KeywordArgValue::Expr(e) => {
+                    let vs = e.span().clone();
+                    (*e, vs, false)
+                }
+                KeywordArgValue::Optional { expr, span } => (*expr, span, true),
             };
             keywords.push(ThrowKeyword {
                 key,
+                key_span: kw.key_span,
                 value,
+                value_span,
                 optional,
                 span: kw.span,
             });

@@ -6,8 +6,7 @@
 # which also resolves a merge conflict in it.
 
 cli/flan/flan-ast/main.case.txt: flan - a b c < <(fvi --read-format=flan-code --read-from=pro... [6bfd1ec0] fvi: Not yet implemented
-cli/flan/flan-ast/main.case.txt: flan --debug-ast - < <(fvi --read-format=flan-code --read-fr... [fddb6f69] flan: `--debug-ast` is not supported yet
-cli/flan/flan-ast/main.case.txt: flan --debug-ast sum.flan [b06067d2] flan: `--debug-ast` is not supported yet
+cli/flan/flan-ast/main.case.txt: flan --debug-ast - < <(fvi --read-format=flan-code --read-fr... [fddb6f69] fvi: Not yet implemented
 cli/flan/flan-ast/main.case.txt: flan hand.fval1 [4be7b327] Serialized `fval1:` AST programs are not supported yet
 cli/flan/flan-ast/main.case.txt: flan handImports.fval1 [bb9ae8e7] Serialized `fval1:` AST programs are not supported yet
 cli/flan/flan-ast/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [ec92d2c3] Serialized `fval1:` AST programs are not supported yet
@@ -31,77 +30,25 @@ cli/flan/flan-ast/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { 
 cli/flan/flan-ast/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [e519cd94] Serialized `fval1:` AST programs are not supported yet
 cli/flan/flan-ast/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [50a4b143] Serialized `fval1:` AST programs are not supported yet
 cli/flan/flan-ast/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [2869ccb4] Serialized `fval1:` AST programs are not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast prog.flan [9a01e57f] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ const a = 1; a }; => 2' [4040ee16] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'void' [7ad98f1c] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'x.f(1)' [ae015e6c] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a == b' [60265aad] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a - b * 2' [1875ff1e] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '#T@1({ a: (x) })' [c35a856f] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[1,' [1d9557bc] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast deep.flan [196bdce9] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --debug-ast --eva... [dffa1114] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}' [c75fd064] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'block k { break k 1 }' [ce4202f9] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'while (a) { break 1 }' [d9264caf] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a ** b ** c' [d21ecee0] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a && b' [09756b1f] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a & b << c' [167b98e6] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a % b' [9c6cc1ee] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'c ? a : b' [a05a2b29] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) =>... [5052adfb] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1;... [3b482f5c] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'x?' [afd6b5f1] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'a[k]' [05732dda] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'fn (x) { return x }' [1637bf19] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'unused let ?x; x = ?1; unused let y... [126c3bc8] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval 'let x = 1; x -= 2' [a9c83622] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]' [380dcf85] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '[1, x, ...y, 2]' [afe68c80] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ a: 1, b: x, ...r, c: delete }' [59dae636] flan: `--debug-ast` is not supported yet
-cli/flan/flan-debugAst/main.case.txt: flan --debug-ast --eval '{ ...r, k: ?v }' [f8ac1a94] flan: `--debug-ast` is not supported yet
+cli/flan/flan-debugAst/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --debug-ast --eva... [dffa1114] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote [a5058e68] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.w... [d7264884] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [5acfbcb9] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] fvi: Not yet implemented
-cli/prelude/prelude-bindings/main.case.txt: flan --debug-ast --eval 'stdout.printStr(dataFormats.json.na... [484b95fb] flan: `--debug-ast` is not supported yet
 cli/prelude/prelude-bindings/main.case.txt: flan --eval "$(cat ast.fval1)" [7d79627f] Serialized `fval1:` AST programs are not supported yet
 cli/prelude/prelude-bindings/main.case.txt: flan --eval "$(cat grantedAst.fval1)" [c41f502e] Serialized `fval1:` AST programs are not supported yet
-cli/prelude/prelude-universal/main.case.txt: flan --debug-ast --eval '1 as Float' [156dfdb7] flan: `--debug-ast` is not supported yet
 cli/prelude/prelude-universal/main.case.txt: flan ast.fval1 [fb46d80e] Serialized `fval1:` AST programs are not supported yet
 cli/prelude/prelude-universal/main.case.txt: flan --eval "$(cat ast.fval1)" [7d79627f] Serialized `fval1:` AST programs are not supported yet
 cli/prelude/prelude-universal/main.case.txt: flan --eval "$(cat astIntrinsics.fval1)" [99bbafb3] Serialized `fval1:` AST programs are not supported yet
 cli/prelude/prelude-universal/main.case.txt: flan --eval "$(cat astDeclares.fval1)" [33bab228] Serialized `fval1:` AST programs are not supported yet
-cli/prelude/prelude-universal/main.case.txt: flan --debug-ast=docs documented.flan [fbd22ccb] flan: `--debug-ast` is not supported yet
-flan/arguments/arguments-optional.case.txt: flan --debug-ast --eval '=> [?#ident("opt value")]' | grep -... [b31f51f2] flan: `--debug-ast` is not supported yet
-flan/blocks/blocks-definitions.case.txt: flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; =>... [cf2a6596] flan: `--debug-ast` is not supported yet
-flan/classes/classes-instanceof.case.txt: flan --debug-ast --eval 'x instanceof y' [a85fc181] flan: `--debug-ast` is not supported yet
-flan/classes/classes-new.case.txt: flan --debug-ast --eval 'new base.Error(#p@1(1))' [ad13f458] flan: `--debug-ast` is not supported yet
-flan/coercion/coercion-results/main.case.txt: flan --debug-ast --eval 'x as Int' [702268f9] flan: `--debug-ast` is not supported yet
-flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval '[...xs, ...[1]]' [7588748c] flan: `--debug-ast` is not supported yet
-flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval '{ ...r }' [7a899186] flan: `--debug-ast` is not supported yet
-flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval 'f(...xs)' [405eb34e] flan: `--debug-ast` is not supported yet
-flan/coercion/coercion-spreads.case.txt: flan --debug-ast --eval 'f(...: r)' [c9f014f5] flan: `--debug-ast` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [e1906a8f] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [525e4ecd] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: printf '' | flan --eval 'import { flanCode } from core:dataF... [345ef8cd] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [639e6552] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; stdi... [898a670b] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: printf '1 => 2' | flan --eval 'import { RewindableInputStrea... [669f0db3] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [e1906a8f.2] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-flanCode/main.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [92061319] Method `readToEnd` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-parse.case.txt: flan --eval 'import { flanCode } from core:dataFormats; cons... [d1ffd8ce] Method `parse` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-parse.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [1c09dbc5] Method `parse` on `FlanCodeFormat` is not supported yet
-flan/dataFormats/dataFormats-parse.case.txt: flan --eval 'import { flanCode } from core:dataFormats; flan... [f9797a51] Method `parse` on `FlanCodeFormat` is not supported yet
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat point.flan)" | fvi --no-read --write-form... [ae8218e0] fvi: Not yet implemented
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatPoint.flan)" | fvi --no-read --writ... [815a9f70] fvi: Not yet implemented
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat crossing.flan)" | fvi --no-read --write-f... [e60b57d6] Grant `vats` is not supported yet
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatCrossing.flan)" | fvi --no-read --w... [b4082c33] Grant `vats` is not supported yet
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatOnly.flan)" | fvi --no-read --write... [78a219f9] Grant `vats` is not supported yet
 flan/debugger/debugger-basics/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugg... [4966b097] Grant `vats` is not supported yet
-flan/declarations/declarations-constGuards/main.case.txt: flan --debug-ast --eval 'const x :: Int = 1; => x' [7f45e42a] flan: `--debug-ast` is not supported yet
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4586a149] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [95a856fc] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [1c38f778] Serialized `fval1:` AST programs are not supported yet
@@ -109,7 +56,6 @@ flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #c
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4e3e3d1e] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [0e3de648] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-constGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [8566be69] Serialized `fval1:` AST programs are not supported yet
-flan/declarations/declarations-letGuards/main.case.txt: flan --debug-ast --eval 'let x :: ?Int; => x?' [d3ad8412] flan: `--debug-ast` is not supported yet
 flan/declarations/declarations-letGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [36a4c789] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-letGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [bba67fbb] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-letGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4ed3e59e] Serialized `fval1:` AST programs are not supported yet
@@ -118,36 +64,26 @@ flan/declarations/declarations-rejects/main.case.txt: flan --eval 'fval1: #core.
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [1a79e6fa] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [e10b6d04] Serialized `fval1:` AST programs are not supported yet
 flan/declarations/declarations-unused.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [19ad5d47] Serialized `fval1:` AST programs are not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs small.flan [50bca22e] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast small.flan [7bcfc56e] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs layout.flan [4122a429] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs sameLine.flan [83d268c7] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs --eval -- "$(cat commandLine.txt)" [3c48f4b6] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { b... [debeafa9] flan: `--debug-ast` is not supported yet
+flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { b... [debeafa9] Serialized `fval1:` AST programs are not supported yet
 flan/docComments/docComments-attachment/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [639b8b3b] Serialized `fval1:` AST programs are not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { b... [865cee0a] flan: `--debug-ast` is not supported yet
+flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { b... [865cee0a] Serialized `fval1:` AST programs are not supported yet
 flan/docComments/docComments-attachment/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [eaf51a31] Serialized `fval1:` AST programs are not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs nested.flan | fvi --write-format=compa... [7e8c2fe7] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.flan | fvi --write-format=compact --... [90b1fda7] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] flan: `--debug-ast` is not supported yet
-flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] flan: `--debug-ast` is not supported yet
+flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs nested.flan | fvi --write-format=compa... [7e8c2fe7] fvi: Not yet implemented
+flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.flan | fvi --write-format=compact --... [90b1fda7] fvi: Not yet implemented
+flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] fvi: Not yet implemented
+flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] fvi: Not yet implemented
+flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] fvi: Not yet implemented
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [a127e5e9] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval "$(cat ended.flan)" [a6518206] Grant `vats` is not supported yet
-flan/errors/errors-throw/main.case.txt: flan --debug-ast --eval 'throw #a@1(1)' [bf556d69] flan: `--debug-ast` is not supported yet
-flan/errors/errors-throw/main.case.txt: flan --debug-ast --eval 'throw { #a@1(1), stack: [] }' [e4c35ca7] flan: `--debug-ast` is not supported yet
-flan/errors/errors-try.case.txt: flan --debug-ast --eval 'try { => 1 } catch (unused e) { =>... [aee22d4d] flan: `--debug-ast` is not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval "$(cat remoteClass.flan)" [601eb554] Grant `vats` is not supported yet
-flan/functions/functions-argGuards/main.case.txt: flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x,... [fb82488b] flan: `--debug-ast` is not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [74083fcc] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [2195782a] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [a21e1dd7] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [76aaeecd] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [6a448705] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-argGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4f0bc1a8] Serialized `fval1:` AST programs are not supported yet
-flan/functions/functions-optionalResult/main.case.txt: flan --debug-ast --eval '(fn () :: ?Int => 1)' [1053262c] flan: `--debug-ast` is not supported yet
 flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [5c459b4c] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [1a47ec94] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [ddada52b] Serialized `fval1:` AST programs are not supported yet
@@ -156,20 +92,17 @@ flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core
 flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [8ada4594] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [10a10d54] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-optionalResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [497eb447] Serialized `fval1:` AST programs are not supported yet
-flan/functions/functions-placeholders.case.txt: flan --debug-ast --eval '(fn (-, ...-, k: -, ...: -) => 1)' [41c51867] flan: `--debug-ast` is not supported yet
 flan/functions/functions-placeholders.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [e75ac738] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-placeholders.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [3d6a9271] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-placeholders.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [8d6387e8] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-placeholders.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [f3e697f8] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-placeholders.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [17274806] Serialized `fval1:` AST programs are not supported yet
-flan/functions/functions-resultGuards/main.case.txt: flan --debug-ast --eval '(fn (x :: Int) :: String => x.toStr... [0a33dc88] flan: `--debug-ast` is not supported yet
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [2a74bc92] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [f0215912] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [67187a4c] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c95fb856] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [042df7c8] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-resultGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [f60af5ba] Serialized `fval1:` AST programs are not supported yet
-flan/functions/functions-voidResult/main.case.txt: flan --debug-ast --eval '(fn () :: void { return })' [d5f53ebe] flan: `--debug-ast` is not supported yet
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [2963132e] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [d79ecfe0] Serialized `fval1:` AST programs are not supported yet
 flan/functions/functions-voidResult/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c2702b9c] Serialized `fval1:` AST programs are not supported yet
@@ -190,29 +123,16 @@ flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [4a7b6e8a] Serialized `fval1:` AST programs are not supported yet
 flan/import/import-export.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [5bbeb7da] Serialized `fval1:` AST programs are not supported yet
 flan/import/import-sources/main.case.txt: flan --eval 'const seq = fn (src) => vats.make(dataFormats.f... [247de722] Grant `vats` is not supported yet
-flan/import/import-syntax/main.case.txt: flan --debug-ast --eval 'import { fval1: f, json: j } from c... [92d0808c] flan: `--debug-ast` is not supported yet
-flan/import/import-syntax/main.case.txt: flan --debug-ast --eval 'import fmts from core:dataFormats;... [e7e0f052] flan: `--debug-ast` is not supported yet
-flan/keywords/keywords-rest.case.txt: flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)' [b3c0f8f3] flan: `--debug-ast` is not supported yet
-flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'f(1, k: x, :y)' [60f5c056] flan: `--debug-ast` is not supported yet
-flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'f(1, k: ?x)' [fa02f99a] flan: `--debug-ast` is not supported yet
-flan/keywords/keywords-results.case.txt: flan --debug-ast --eval 'unused fn f(a, unused k: b, unused... [d060722b] flan: `--debug-ast` is not supported yet
 flan/namedBreak/namedBreak-results/main.case.txt: flan named.fval1 [a3f68113] Serialized `fval1:` AST programs are not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan method-args.fval1 [33fe5d3f] Serialized `fval1:` AST programs are not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan call-args.fval1 [c830c200] Serialized `fval1:` AST programs are not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan bracket-keywords.fval1 [9ec17209] Serialized `fval1:` AST programs are not supported yet
 flan/producesVoid/producesVoid-builtAsts/main.case.txt: flan throw-keywords.fval1 [9e8f236d] Serialized `fval1:` AST programs are not supported yet
-flan/slices/slices-results.case.txt: flan --debug-ast --eval 'x[1..!2]' [c2ba65e4] flan: `--debug-ast` is not supported yet
-flan/slices/slices-results.case.txt: flan --debug-ast --eval 'x[..2]' [81a4ac26] flan: `--debug-ast` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: flan crossVat.flan < nums.txt [57c18939] Grant `vats` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: flan plainCrossVat.flan < nums.txt [5fb682c5] Grant `vats` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: mkfifo in4 p4 p5 && { (trap 'kill $(jobs -p) 2>/dev/null; ex... [0d877d0f] Grant `vats` is not supported yet
 flan/streams/streams-rewindable/main.case.txt: flan misbehavingForwarder.flan < empty.txt [31367711] Grant `vats` is not supported yet
-flan/templates/templates-ast.case.txt: flan --debug-ast --eval '`a${x}b`' [8dae154f] flan: `--debug-ast` is not supported yet
-flan/templates/templates-ast.case.txt: flan --debug-ast --eval '``' [79cff0ca] flan: `--debug-ast` is not supported yet
-flan/templates/templates-ast.case.txt: flan --debug-ast --eval '`$quote{x, minWidth: 2}`' [a1018fae] flan: `--debug-ast` is not supported yet
-flan/templates/templates-ast.case.txt: flan --debug-ast --eval '`${?x}`' [e2ccbe9d] flan: `--debug-ast` is not supported yet
-flan/templates/templates-escapes/main.case.txt: flan --debug-ast piece.flan | fvi --write-format=compact 'it... [33970b99] flan: `--debug-ast` is not supported yet
-flan/userClasses/userClasses-ast/main.case.txt: flan --debug-ast small.flan [7bcfc56e] flan: `--debug-ast` is not supported yet
+flan/templates/templates-escapes/main.case.txt: flan --debug-ast piece.flan | fvi --write-format=compact 'it... [33970b99] fvi: Not yet implemented
 flan/userClasses/userClasses-ast/main.case.txt: flan good.fval1 [f379bcdb] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-ast/main.case.txt: flan argFirst.fval1 [87e58940] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-ast/main.case.txt: flan argIvar.fval1 [cceb680e] Serialized `fval1:` AST programs are not supported yet
@@ -223,41 +143,33 @@ flan/userClasses/userClasses-ast/main.case.txt: flan falseFinal.fval1 [179ae0ff]
 flan/userClasses/userClasses-ast/main.case.txt: flan instanceExpr.fval1 [c64f01da] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-ast/main.case.txt: flan twice.fval1 [b74928fe] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-ast/main.case.txt: flan - < <(fvi --read-format=flan-code --read-from=small.fla... [c398b713] fvi: Not yet implemented
-flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --debug-ast --eval 'class C { unused const x :: Int = 1... [b1e35658] flan: `--debug-ast` is not supported yet
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [842cd7d0] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [d87b0728] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-constMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [06db18d1] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-read --write-format=compact 'cons... [27aba552] fvi: Not yet implemented
 flan/userClasses/userClasses-debug/main.case.txt: flan --eval 'class Point { unused const x; unused const y; c... [3f34b661] fvi: Not yet implemented
-flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] flan: `--debug-ast` is not supported yet
-flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] flan: `--debug-ast` is not supported yet
-flan/userClasses/userClasses-expressions/main.case.txt: flan --debug-ast --eval 'unused const C = class {}' [107dc4eb] flan: `--debug-ast` is not supported yet
+flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] fvi: Not yet implemented
+flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] fvi: Not yet implemented
 flan/userClasses/userClasses-expressions/main.case.txt: flan anon.fval1 [9c806f20] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-expressions/main.case.txt: flan unnamedStatement.fval1 [4eb61d4f] Serialized `fval1:` AST programs are not supported yet
-flan/userClasses/userClasses-extends/main.case.txt: flan --debug-ast small.flan [7bcfc56e] flan: `--debug-ast` is not supported yet
 flan/userClasses/userClasses-extends/main.case.txt: flan passAst.fval1 [04255879] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-extends/main.case.txt: flan noSuperAst.fval1 [2e623e3c] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-extends/main.case.txt: flan noCtorAst.fval1 [8714634d] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-extends/main.case.txt: flan freeSuperAst.fval1 [be5f8a85] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-extends/main.case.txt: flan superInMethodAst.fval1 [64a76251] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-extends/main.case.txt: flan bareSuperAst.fval1 [26790b4f] Serialized `fval1:` AST programs are not supported yet
-flan/userClasses/userClasses-final/main.case.txt: flan --debug-ast small.flan | grep -c -E 'finalMethodNames|s... [10f35578] flan: `--debug-ast` is not supported yet
 flan/userClasses/userClasses-final/main.case.txt: flan finalAst.fval1 [b5c13fb6] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-final/main.case.txt: flan badFinal.fval1 [98dfd6ff] Serialized `fval1:` AST programs are not supported yet
-flan/userClasses/userClasses-let/main.case.txt: flan --debug-ast small.flan | grep -c 'mutable: true' [adb60cfe] flan: `--debug-ast` is not supported yet
 flan/userClasses/userClasses-let/main.case.txt: flan letMethod.fval1 [471af2aa] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [bb54c37d] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [f53b333d] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-letMemberGuards/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [6ff33e77] Serialized `fval1:` AST programs are not supported yet
-flan/userClasses/userClasses-members/main.case.txt: flan --debug-ast small.flan | grep -c 'core.flan.ast.Class@1... [6ae68a61] flan: `--debug-ast` is not supported yet
-flan/userClasses/userClasses-members/main.case.txt: flan --debug-ast small.flan | grep -c 'memberClass: true' [f8e1237a] flan: `--debug-ast` is not supported yet
 flan/userClasses/userClasses-members/main.case.txt: flan staticMemberAst.fval1 [aac806de] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-members/main.case.txt: flan staticMemberInFuncs.fval1 [3456ee38] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-members/main.case.txt: flan memberAst.fval1 [e05f55b4] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-members/main.case.txt: flan funcsMember.fval1 [87f60ca3] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-members/main.case.txt: flan notAClass.fval1 [7d96b992] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-members/main.case.txt: flan optMember.fval1 [be253799] Serialized `fval1:` AST programs are not supported yet
-flan/userClasses/userClasses-statics/main.case.txt: flan --debug-ast --eval 'unused class P { static const A = 1... [769c392f] flan: `--debug-ast` is not supported yet
 flan/userClasses/userClasses-statics/main.case.txt: flan statics.fval1 [f9a08041] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-statics/main.case.txt: flan crossed.fval1 [e96483cf] Serialized `fval1:` AST programs are not supported yet
 flan/userClasses/userClasses-statics/main.case.txt: flan sideRef.fval1 [5e43261e] Serialized `fval1:` AST programs are not supported yet
