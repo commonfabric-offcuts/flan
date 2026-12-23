@@ -3,8 +3,8 @@ A comparison of the parser of `flanParser.flan`, which is beside this program,
 with the built-in one. It parses each file it is given with both, and says
 whether they give the same AST, and if not, where the two first differ:
 
-    flan compareParsers.flan [--form=<form>] [--item-name=<name>] [--pieces]
-      <path> ...
+    flan compareParsers.flan [--form=<form>] [--item-name=<name>]
+      [--prelude=<imports>] [--pieces] <path> ...
 
 * `--form` is the form which each file is parsed by, as `flanCode.parse()` has
   it: `program` (the default), `topLevel`, or `expression`; or `module`, for a
@@ -13,6 +13,7 @@ whether they give the same AST, and if not, where the two first differ:
   of what it exports.
 * `--item-name` is the name of the value which a `topLevel` program runs
   against.
+* `--prelude` is the text of imports which each file is parsed after.
 * `--pieces` compares each expression in a file, and not the file. The built-in
   parser finds them. Each is parsed by itself, in parentheses. If the parser
   here does not take one yet, the expressions inside it are compared in its
@@ -47,7 +48,8 @@ const options = {
   options: {
     form:     { long: "form", takes: "a form" },
     itemName: { long: "item-name", takes: "a name" },
-    pieces:   { long: "pieces" }
+    pieces:   { long: "pieces" },
+    prelude:  { long: "prelude", takes: "imports" }
   }
 }
 
@@ -409,7 +411,8 @@ const keywords = {
   form:     forms[form],
   itemName: ?(given[@options][@itemName]? ? {
     (given[@options][@itemName]): true
-  }.keys()[0] : void)
+  }.keys()[0] : void),
+  prelude:  ?given[@options][@prelude]
 }
 
 // The parser is a program beside this one. A program cannot import another
