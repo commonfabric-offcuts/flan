@@ -915,7 +915,10 @@ manual's `try` and `throw`).
   callback has `map`'s call as its call site each time). Capture walks the
   chain, copying each frame's span and name; the `stack` value is made from
   those on first read. A chain ends at a frame the host called (no call
-  site). Host entries (`PreparedExpression`, a top-level program's run) start
+  site), or one which a program's desugaring called to run the program's own
+  code, which its site says (`CallSite.isOutermost`; `VatMains` gives the call,
+  and the `IotaPlan` tells `Translator` which it is): no lack of a span ends
+  one, since a program's own AST may leave spans out. Host entries (`PreparedExpression`, a top-level program's run) start
   from an empty chain and restore what they found. The cost on every call is
   one small object, a few stores, and the `try`/`finally`; measured, the
   recursion depth of the deepest shape fell by about 2% (365 to 359 calls),
