@@ -871,3 +871,80 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
         "late DA1 reply leaked into cooked prompt stderr: {pty_text:?}"
     );
 }
+
+#[test]
+fn error_message_starts_on_fresh_line_at_terminal() {
+    let plain = "--tty={ color: @none, width: @none }";
+    let wrong_index = "Index must be an `Int`; got a value of class `Symbol`.\n";
+
+    let cases: &[(&str, &str, &str, &str, i32)] = &[
+        (
+            "after a printed string",
+            plain,
+            "stdout.printStr(\"a\"); [1][@x]",
+            &format!("a\nprogram:1:23-29: {wrong_index}"),
+            1,
+        ),
+        (
+            "after text on stderr",
+            plain,
+            "stdout.printStr(\"a\\n\"); stderr.printStr(\"b\"); [1][@x]",
+            &format!("a\nb\nprogram:1:47-53: {wrong_index}"),
+            1,
+        ),
+        (
+            "after bytes",
+            plain,
+            "stdout.writeBytes(#0x[41]); [1][@x]",
+            &format!("A\nprogram:1:29-35: {wrong_index}"),
+            1,
+        ),
+        (
+            "after an incremental write failure",
+            plain,
+            "dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)",
+            "[1.5,\nprogram:1:1-83: Cannot write a value of class `Int` as JSON.\n",
+            1,
+        ),
+        (
+            "no extra newline after a whole line",
+            plain,
+            "stdout.printStr(\"a\\n\"); [1][@x]",
+            &format!("a\nprogram:1:25-31: {wrong_index}"),
+            1,
+        ),
+        (
+            "with --tty=none, no fresh line",
+            "--tty=none",
+            "stdout.printStr(\"a\"); [1][@x]",
+            &format!("aprogram:1:23-29: {wrong_index}"),
+            1,
+        ),
+        (
+            "caught error adds no newline",
+            plain,
+            "try { dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true) } catch { stdout.printStr(\" caught\") }",
+            "[1.5, caught",
+            0,
+        ),
+        (
+            "exit.break adds no newline",
+            plain,
+            "stdout.printStr(\"a\"); intrinsics.exit.break(1)",
+            "a",
+            1,
+        ),
+    ];
+
+    for &(label, tty, program, expected, expected_code) in cases {
+        let pty = PtySession::spawn(&[tty, "--eval", program]);
+        let (status, out) = pty.wait_exit(Duration::from_secs(5));
+        let normalized = out.replace("\r\n", "\n");
+        assert_eq!(
+            status.code(),
+            Some(expected_code),
+            "case `{label}` exit code mismatch; output={normalized:?}"
+        );
+        assert_eq!(normalized, expected, "case `{label}` output mismatch");
+    }
+}

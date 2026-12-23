@@ -66,6 +66,9 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
     }
 
     if let Some(path) = value.strip_prefix('@') {
+        if path.is_empty() {
+            return Err("`--tty` needs a path after `@`.".to_string());
+        }
         if path == "-" {
             return Err("Cannot read `--tty` from stdin.".to_string());
         }
@@ -454,11 +457,7 @@ fn run_batch(
                 }
                 Err(e) => {
                     let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
-                    match streams.write_stderr_line(&msg) {
-                        Ok(()) => RunStatus::Exit(1),
-                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
-                        Err(code) => RunStatus::Exit(code),
-                    }
+                    write_batch_error(streams, &msg)
                 }
             }
         }
@@ -467,15 +466,26 @@ fn run_batch(
         Err(EvalError::Exit(code)) => RunStatus::Exit(code),
         Err(e) => {
             let msg = session.format_error(&e, Some(text), Some(source_path));
-            match streams.write_stderr_line(&msg) {
-                Ok(()) => RunStatus::Exit(1),
-                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
-                Err(code) => RunStatus::Exit(code),
-            }
+            write_batch_error(streams, &msg)
         }
     };
     session.close_opened_files();
     streams.finish_run(status)
+}
+
+fn write_batch_error(streams: &StandardStreams, msg: &str) -> RunStatus {
+    if let Err(code) = streams.end_partial_line() {
+        return if code == READER_GONE_STATUS {
+            RunStatus::ReaderGone
+        } else {
+            RunStatus::Exit(code)
+        };
+    }
+    match streams.write_stderr_line(msg) {
+        Ok(()) => RunStatus::Exit(1),
+        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+        Err(code) => RunStatus::Exit(code),
+    }
 }
 
 /// Parses a single trimmed line as a session slash command (`^/([A-Za-z][A-Za-z0-9-]*)$`),
@@ -1285,7 +1295,11 @@ fn main() -> ExitCode {
             }
         }
         CliAction::Eval { program, args, tty } => {
-            let streams = StandardStreams::process(true, None);
+            let streams = StandardStreams::process(true, None).with_batch_partial(
+                stdout_facts.is_terminal,
+                stderr_facts.is_terminal,
+                tty.is_terminal(true),
+            );
             let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
                 tty,
                 env_map.clone(),
@@ -1315,7 +1329,11 @@ fn main() -> ExitCode {
             )
         }
         CliAction::File { path, args, tty } => {
-            let streams = StandardStreams::process(true, None);
+            let streams = StandardStreams::process(true, None).with_batch_partial(
+                stdout_facts.is_terminal,
+                stderr_facts.is_terminal,
+                tty.is_terminal(true),
+            );
             let stdin_closed = path == "-";
             match read_program_file(&path) {
                 Ok((text, source_path)) => {
@@ -1549,6 +1567,10 @@ mod tests {
         assert!(matches!(
             parse_cli(&s(&["--tty=none", "--tty=none", "x"]), false),
             CliAction::UsageError(m) if m == "Cannot repeat `--tty`."
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--tty=@", "--eval", "1"]), false),
+            CliAction::UsageError(m) if m == "`--tty` needs a path after `@`."
         ));
         assert!(matches!(
             parse_cli(&s(&["--tty=none", "--debug-ast", "--eval", "1"]), false),
