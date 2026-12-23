@@ -176,7 +176,8 @@ export class FlanParser {
    * @param {string} source The text.
    * @param {?string} [path] The designation of the source, for error
    *   locations; `null` if it has none.
-   * @returns {Array<Import>} The imports, in order.
+   * @returns {Array<Import>} The imports, in order. They have no spans, since
+   *   a span is a place in the text of the program which has them.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not
    *   import statements alone.
    */
@@ -191,7 +192,7 @@ export class FlanParser {
       throw FlanSyntaxError.preludeNotImports(path);
     }
 
-    return imports;
+    return imports.map((node) => FlanAst.withoutSpans(node));
   }
 
   /**
