@@ -1,0 +1,24 @@
+class Counted {
+  static let total = 10
+
+  static public one() => 1
+  static fn two() => 2
+
+  // `class(*...)` is an operand as `class.<name>` is, and may be a statement.
+  public sum() {
+    class(*#.one())
+    return 0 + class(*#.one()) + -class(*#.two())
+  }
+
+  // `Counted` is the class until what declares it anew.
+  public nearer() {
+    const before  = Counted.total + Counted.two()
+    const Counted = { total: @hidden }
+    const after   = Counted[@total]
+
+    return [before, after]
+  }
+}
+
+new Counted().sum()
+new Counted().nearer()

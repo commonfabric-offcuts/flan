@@ -1,3 +1,4 @@
+import { Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricInt, FabricPickle, FabricRecord, FabricString
 } from '@this/data-model';
@@ -345,6 +346,49 @@ describe('FlanParser', () => {
         expect(() => parse('export const a = 1')).toThrow(
           'Cannot use `export` except at the top level of a module');
       }
+    });
+  });
+
+  describe('a class', () => {
+    test.each`
+      source
+      ${'[class { }~, 1]'}
+      ${'[class C extends D { unused const x = 1 }~, 1]'}
+      ${'f(class { public m() => 1 }~)'}
+      ${'(a ? (class { static { b() } })~ : (final class C { })~)'}
+      ${'((class { constructor() { } })~.x~+ 1)'}
+      ${'{ a: class { unused fn f() { } }~, b: 1 }'}
+    `('is followed by a line break as whitespace inside a delimiter: $source', ({ source }) => {
+      // The nodes keep what they hold private, so their text is compared.
+      const parsed = (/** @type {string} */ whitespace) =>
+        Fval1Stringifier.stringify(FlanParser.parseExpression(
+          source.replaceAll('~', whitespace), null));
+
+      expect(parsed('\n')).toBe(parsed(' '));
+    });
+
+    test('ends its statement at a line break', () => {
+      const { body } = FlanParser.parseProgram(
+        'unused class C { }\n1 as Int');
+
+      expect(/** @type {*} */ (body).funcs).toHaveLength(1);
+      expect(/** @type {*} */ (body).statements).toHaveLength(1);
+    });
+
+    test.each`
+      code
+      ${'=> class(*#.m())'}
+      ${'=> 1 + class(*#.m())'}
+      ${'=> !class(*#.m()).x'}
+      ${'class(*#.m())'}
+    `('has a message applied to it in its code: $code', ({ code }) => {
+      const source  = `class C { public p() { ${code} } }`;
+      const [cls]   = /** @type {*} */ (
+        FlanParser.parseProgram(`unused ${source}`).body).funcs;
+      const applied = Fval1Stringifier.stringify(cls);
+
+      expect(applied).toContain('name: @class');
+      expect(applied).toContain('name: @m');
     });
   });
 
