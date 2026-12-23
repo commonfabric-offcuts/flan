@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { StringUtil } from '@this/util';
+import { FlanText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -54,7 +54,7 @@ export class FabricSymbol extends BaseFabricValue {
   _impl_compare(other) {
     const { string } = /** @type {FabricSymbol} */ (other);
 
-    return StringUtil.compareStrings(this.string, string);
+    return FlanText.compare(this.string, string);
   }
 
   /**
@@ -84,9 +84,9 @@ export class FabricSymbol extends BaseFabricValue {
   /**
    * Indicates whether a string is too long to be a symbol's: whether it has
    * more than {@link #MAX_LENGTH} code points, counted as a string's length
-   * is (a surrogate pair is one code point, and so is a lone surrogate).
-   * Code points are counted only for a string whose length in code units
-   * leaves the answer open.
+   * is (a surrogate pair is one code point, and any other surrogate is one
+   * by itself). Code points are counted only for a string whose length in code
+   * units leaves the answer open.
    *
    * @param {string} string The string.
    * @returns {boolean} Whether it is too long.
@@ -98,27 +98,11 @@ export class FabricSymbol extends BaseFabricValue {
     if (length <= max) {
       return false;
     } else if (length > (max * 2)) {
-      // Every code point takes one or two code units.
+      // No text's form has more than two code units for each code point.
       return true;
     }
 
-    let count = 0;
-
-    for (let i = 0; i < length; i++) {
-      const c = string.charCodeAt(i);
-
-      if ((c >= 0xd800) && (c <= 0xdbff) && ((i + 1) < length)) {
-        const next = string.charCodeAt(i + 1);
-
-        if ((next >= 0xdc00) && (next <= 0xdfff)) {
-          i++; // A surrogate pair, one code point.
-        }
-      }
-
-      count++;
-    }
-
-    return count > max;
+    return FlanText.codePointsOf(string).length > max;
   }
 
   static {

@@ -23,7 +23,8 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
 * Values: `BaseFabricValue`, and the datatypes' classes, `FabricArray`,
   `FabricBlob`, `FabricBoolean`, `FabricFloat`, `FabricHash`, `FabricInt`,
   `FabricMessage`, `FabricNull`, `FabricPickle`, `FabricQuant`, `FabricRecord`,
-  `FabricString`, `FabricSymbol`, and `FabricUndefined`.
+  `FabricString`, `FabricSymbol`, and `FabricUndefined`; and `FlanText`, the form
+  in which the text of a string or a name is held as a JS string.
 * Objects: `FabricObject`, `FabricIota`, `FabricFunction`, `FabricClass`,
   `FabricError` (the class `Error`'s instances), and `FabricForwarder` (what
   stands in one vat for an object of another); `IotaFactory`, a vat's maker of

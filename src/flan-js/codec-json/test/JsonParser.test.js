@@ -529,3 +529,25 @@ describe.each(PARSERS)('$name on objects by size', ({ Parser }) => {
     expect(() => Parser.parseOne(chunky(text))).toThrow(message);
   });
 });
+
+describe.each(PARSERS)('$name on surrogates', ({ Parser }) => {
+  test.each`
+    label                                    | text                              | literal
+    ${'two escapes, a pair'}                 | ${'"\\ud83d\\ude00"'}             | ${'"\u{1f600}"'}
+    ${'a pair in a key'}                     | ${'{"\\ud83d\\ude00":null}'}      | ${'{"\u{1f600}":null}'}
+    ${'a lead, then a pair'}                 | ${'"\\ud83d\\ud83d\\ude00"'}      | ${'"\\u{d83d}\u{1f600}"'}
+    ${'a pair, then a trail'}                | ${'"\\ud83d\\ude00\\ude00"'}      | ${'"\u{1f600}\\u{de00}"'}
+    ${'a trail, then a lead'}                | ${'"\\ude00\\ud83d"'}             | ${'"\\u{de00,d83d}"'}
+    ${'a lead, then another escape'}         | ${'"\\ud83d\\u0041"'}             | ${'"\\u{d83d}A"'}
+    ${'a lead, then an escape of its own'}   | ${'"\\ud83d\\n"'}                 | ${'"\\u{d83d}\\n"'}
+    ${'with `U+FFFF` between'}               | ${'"\\ud83d\\uffff\\ude00"'}      | ${'"\\u{d83d}\uffff\\u{de00}"'}
+    ${'an escape and a character'}           | ${'"\\ud83d\ude00"'}             | ${'"\\u{d83d,de00}"'}
+    ${'a character and an escape'}           | ${'"\ud83d\\ude00"'}             | ${'"\\u{d83d,de00}"'}
+  `('$label', ({ text, literal }) => {
+    expect(compact(Parser.parseOne(text))).toBe(literal);
+  });
+
+  test('an escape which is not one is located at its own backslash', () => {
+    expect(() => Parser.parseOne('"\\ud83d\\u12"')).toThrow(/^1:8: /);
+  });
+});

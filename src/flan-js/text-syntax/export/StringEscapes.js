@@ -1,3 +1,4 @@
+import { FlanText } from '#x/FlanText';
 import { TextBuilder } from '#x/TextBuilder';
 
 /**
@@ -168,6 +169,48 @@ export class StringEscapes {
     }
 
     return (unit === 0x7f) || ((unit >= 0xd800) && (unit <= 0xdfff));
+  }
+
+  /**
+   * Escapes text with a mark in it (see `FlanText`), code point by code point,
+   * as the escapers do any other: a character with an escape of its own as
+   * that, each run of the others to escape in one `\u{...}` escape, and the
+   * rest as it is.
+   *
+   * @param {string} text The text.
+   * @param {string} separator What goes between the code points of a
+   *   `\u{...}` escape: `,` or `, `.
+   * @param {(char: string) => ?string} namedOf Function which gets the escape
+   *   of its own which a character has, or `null`.
+   * @param {(codePoint: number) => boolean} isEscaped Function which indicates
+   *   whether to escape a code point which has no escape of its own.
+   * @param {(piece: string) => void} add Function which takes each piece of the
+   *   escaped text, in order.
+   */
+  static escapeByPoint(text, separator, namedOf, isEscaped, add) {
+    /** @type {Array<string>} */
+    let codes = [];
+
+    const endRun = () => {
+      if (codes.length !== 0) {
+        add(`\\u{${codes.join(separator)}}`);
+        codes = [];
+      }
+    };
+
+    for (const char of FlanText.codePointsOf(text)) {
+      const codePoint = /** @type {number} */ (char.codePointAt(0));
+      const named     = namedOf(char);
+
+      if ((named === null) && isEscaped(codePoint)) {
+        codes.push(codePoint.toString(16));
+      } else {
+        endRun();
+        add(named ?? char);
+      }
+    }
+
+    endRun();
   }
 
   /**

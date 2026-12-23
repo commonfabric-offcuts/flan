@@ -17,6 +17,7 @@
     "@this/error": "*",
     "@this/sha256": "*",
     "@this/standard-pickles": "*",
+    "@this/text-syntax": "*",
     "@this/util": "*"
   }
 }

@@ -31,10 +31,10 @@ $ fvi --no-read --write-format=compact '["abc".map(fn (i, c) => (i == 1) ? "X" :
 ["aXc","😀🎉\u{d83d}b",""]
 --
 
-# Results which are a lone lead surrogate and then a lone trail are one code
-# point, so the string can be shorter than the one mapped.
+# Results which are a lead surrogate and then a trail one stay two code points,
+# so the string is always as long as the one mapped.
 $ fvi --no-read --write-format=compact '["ab".map(fn (-, c) => (c == "a") ? "\u{d83d}" : "\u{de00}") as Array, "ab".map(fn (-, c) => (c == "a") ? "\u{de00}" : "\u{d83d}") as Array]'
-[["😀"],["\u{de00}","\u{d83d}"]]
+[["\u{d83d}","\u{de00}"],["\u{de00}","\u{d83d}"]]
 --
 
 $ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (-, b) => 255 - b), #0x[].map(fn (-, -) => 0)]'

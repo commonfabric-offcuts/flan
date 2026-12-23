@@ -61,6 +61,27 @@ rather than a copy: an array's `.concat()` with nothing to add returns the
 array, and one where every array but one is empty returns that one. Code
 prefers this wherever it costs little.
 
+### The text of strings
+
+A Flan string is a sequence of code points, and may have a [split surrogate
+pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
+which no JS string can: the two halves side by side are the pair there. The JS
+implementation holds all text as JS strings nonetheless, a string's and a name's
+alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
+mark, `U+FFFF`, between the halves, and is one to one, so that names go on
+serving as `Map` keys and as the names of JS properties, and equal texts are
+`===`. Nearly all text is its own form, and code which works by code point, or
+encodes, asks whether a text has a mark, and takes a slower way with one that has.
+
+What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`, or
+a template literal, which makes the pair, where `FlanText.join()` and
+`TextBuilder` put the mark. The unit test `splitSurrogatePairs.test.js`
+(`@this/flan`) is there to find one, and anything which takes the form for the
+text. It runs programs which make text of text, from the generator `texts` of
+`scripts/dev-diff`, and compares each with the same program in which another lead
+surrogate takes the place of the trail one, which nothing could take for a pair.
+A new way for a program to make text belongs in that generator.
+
 ## Flan's parsed form and its evaluation
 
 Parsing a Flan program or expression produces an AST whose nodes are data, which

@@ -1,3 +1,5 @@
+import { FlanText } from '#x/FlanText';
+
 /**
  * Builds a text from pieces appended in order, as `FlanText` joins texts, in
  * time and memory in proportion to its length however many pieces there are: a
@@ -19,6 +21,14 @@ export class TextBuilder {
 
   /** @type {number} How many pieces have been appended to a string. */
   #count = 0;
+
+  /**
+   * @type {boolean} Whether the text so far, pending pieces and all, could have
+   * the first part of a split surrogate pair at its end (see
+   * `FlanText.endsOpen()`). It is kept so that the text itself need not be
+   * looked at, which would cost a copy of it for each piece.
+   */
+  #isOpen = false;
 
   /**
    * @type {?Array<string>} The short pieces since, not yet joined, or `null` if
@@ -58,6 +68,30 @@ export class TextBuilder {
    * @param {string} piece The piece.
    */
   add(piece) {
+    if (piece === '') {
+      return;
+    } else if (this.#isOpen) {
+      if (FlanText.startsClosing(piece)) {
+        this.#append(FlanText.MARK);
+        this.#isOpen = FlanText.endsOpen(piece);
+      } else {
+        // A piece which is all `U+FFFF`s leaves the text as open as it was.
+        this.#isOpen = FlanText.endsOpen(piece)
+          || !TextBuilder.#NOT_MARK.test(piece);
+      }
+    } else {
+      this.#isOpen = FlanText.endsOpen(piece);
+    }
+
+    this.#append(piece);
+  }
+
+  /**
+   * Appends a piece, or a mark, as it is.
+   *
+   * @param {string} piece The piece.
+   */
+  #append(piece) {
     if (this.#count < TextBuilder.#FEW) {
       this.#count++;
       this.#text += piece;
@@ -113,6 +147,9 @@ export class TextBuilder {
    * of its size, and a copy of it would not be.
    */
   static #LONG_LENGTH = 256;
+
+  /** @type {RegExp} Matcher for anything but the mark. */
+  static #NOT_MARK = /[^\uffff]/;
 
   static {
     Object.freeze(this);
