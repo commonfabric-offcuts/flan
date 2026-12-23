@@ -5711,6 +5711,38 @@ impl<'a> Vm<'a> {
             return self
                 .invoke_user_function_with_built_ins(fh.id, pos_args, keywords, span, built_ins);
         }
+        if is_function_call && let RuntimeValue::HostFn(ref hf) = recv {
+            let fn_name = hf.name().clone();
+            let arity = hf.arity();
+            check_positional_count(&fn_name, arity, Some(arity), pos_args.len()).map_err(|e| {
+                self.settle_err_built_ins(built_ins.for_call.clone());
+                EvalError::Runtime(e.with_span(span.clone()))
+            })?;
+            check_no_keywords(&fn_name, &keywords).map_err(|e| {
+                self.settle_err_built_ins(built_ins.for_call.clone());
+                EvalError::Runtime(e.with_span(span.clone()))
+            })?;
+            let mut ctx = crate::runtime_value::HostFnContext::new(self.vats);
+            return match hf.invoke(&pos_args, &mut ctx) {
+                Ok(val) => Ok(VmAction::Value(val)),
+                Err(EvalError::Runtime(re)) => {
+                    let err_with_span = if re.is_self_located() {
+                        re
+                    } else {
+                        re.with_span(span.clone())
+                    };
+                    Err(self.finish_builtin_call_err(
+                        EvalError::Runtime(err_with_span),
+                        &span,
+                        &fn_name,
+                        "core:base",
+                        false,
+                        &built_ins,
+                    ))
+                }
+                Err(other) => Err(other),
+            };
+        }
         if is_function_call && let RuntimeValue::BuiltinFn(bf) = recv {
             let res = if matches!(
                 bf,

@@ -989,6 +989,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
         ))),
+        (RuntimeValue::HostFn(hf), Some("name")) => {
+            Ok(Some(RuntimeValue::Data(Value::symbol(hf.name().clone())?)))
+        }
         (RuntimeValue::Guard(gh), Some("name")) => {
             Ok(Some(RuntimeValue::Data(Value::symbol(gh.name.clone())?)))
         }

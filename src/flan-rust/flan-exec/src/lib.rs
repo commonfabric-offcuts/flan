@@ -30,12 +30,14 @@ pub use formats::reader::FormatReaderHandle;
 pub use heap::{BreakerHandle, FuncHandle};
 pub use runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, DebuggerFormatHandle, DebuggerHandle,
-    IoStreamWriter, IotaObject, NoTerminalFacility, OutputStreamHandle, RuntimeMessageObject,
-    RuntimeValue, SparseRuntimeArray, StreamWriteError, StreamWriter, TerminalFacility,
-    TerminalHandle, io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
-    write_runtime_debug,
+    HostFnCallback, HostFnContext, HostFnHandle, IoStreamWriter, IotaObject, NoTerminalFacility,
+    OutputStreamHandle, RuntimeMessageObject, RuntimeValue, SparseRuntimeArray, StreamWriteError,
+    StreamWriter, TerminalFacility, TerminalHandle, io_error_to_stream_error,
+    stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
 };
-pub use session::{EvalError, HostGrants, InterruptSource, Session, is_fval1_ast_source};
+pub use session::{
+    EvalError, HostGrants, InterruptSource, Session, SystemProgramOutcome, is_fval1_ast_source,
+};
 pub use streams::{
     ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
     IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,

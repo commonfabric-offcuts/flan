@@ -1,30 +1,12 @@
-//! The `fvi` CLI. A placeholder, until the Rust CLI is implemented: parses no
-//! options, reads no input, and reports what it is.
+//! The `fvi` CLI, running the embedded system Flan program
+//! `src/flan-system/programs/fviMain.flan` over [`flan_host::fvi`].
 
 use std::process::ExitCode;
 
+use flan_host::fvi::run_process;
+use flan_host::grants::ProcessFacts;
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-
-    if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("fvi: Fabric Value Inspector (placeholder; not yet implemented)");
-        return ExitCode::SUCCESS;
-    }
-
-    match args.first() {
-        Some(first) => {
-            let not = if flan::is_identifier(first) {
-                ""
-            } else {
-                " not"
-            };
-            eprintln!(
-                "fvi: Not yet implemented. (Got {} argument(s); first is{not} an identifier.)",
-                args.len()
-            );
-        }
-        None => eprintln!("fvi: Not yet implemented."),
-    }
-
-    ExitCode::FAILURE
+    let facts = ProcessFacts::detect();
+    ExitCode::from(run_process(facts))
 }

@@ -1735,6 +1735,15 @@ fn trace_runtime_value<'a, 'v>(
                 val_stack.push(&m.keywords);
             }
         }
+        RuntimeValue::HostFn(h) => {
+            if track_live_vats {
+                live_vats.insert(h.vat_id());
+            }
+            if weak.active {
+                weak.mark_capability(h.vat_id(), h.id(), 0, ephemeron_stack);
+                weak.mark_iota(h.vat_id(), h.id(), ephemeron_stack);
+            }
+        }
         RuntimeValue::Data(_) | RuntimeValue::DataFormat(_) | RuntimeValue::BuiltinFn(_) => {}
     }
 }

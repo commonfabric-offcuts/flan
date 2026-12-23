@@ -403,6 +403,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => Some(Self::Capability(t.vat_id(), t.id(), t.uid())),
             RuntimeValue::Vats(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
             RuntimeValue::Vat(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
+            RuntimeValue::HostFn(h) => Some(Self::Capability(h.vat_id(), h.id(), 0)),
             RuntimeValue::Forwarder(f) => Some(Self::Forwarder(f.uid())),
             RuntimeValue::Intrinsics {
                 id,
@@ -463,6 +464,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => (t.vat_id(), t.id()),
             RuntimeValue::Vats(v) => (v.vat_id(), v.id()),
             RuntimeValue::Vat(v) => (v.vat_id(), v.id()),
+            RuntimeValue::HostFn(h) => (h.vat_id(), h.id()),
             RuntimeValue::Forwarder(f) => (f.vat_id(), f.id()),
             RuntimeValue::Intrinsics {
                 id,

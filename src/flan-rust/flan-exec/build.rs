@@ -38,6 +38,7 @@ fn emit_system_modules() {
 
     let core_modules = collect_flan_modules(Path::new("../../flan-system/core"));
     let sys_modules = collect_flan_modules(Path::new("../../flan-system"));
+    let sys_programs = collect_flan_modules(Path::new("../../flan-system/programs"));
 
     let mut code = String::new();
     write_module_table(
@@ -51,6 +52,12 @@ fn emit_system_modules() {
         "EMBEDDED_SYS",
         "/../../flan-system",
         &sys_modules,
+    );
+    write_module_table(
+        &mut code,
+        "EMBEDDED_PROGRAMS",
+        "/../../flan-system/programs",
+        &sys_programs,
     );
 
     fs::write(&dest, code).unwrap_or_else(|e| {

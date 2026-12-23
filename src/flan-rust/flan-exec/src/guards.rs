@@ -128,9 +128,10 @@ fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalEr
         }))
     };
     match value {
-        RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) | RuntimeValue::Forwarder(_) => {
-            Ok(())
-        }
+        RuntimeValue::Function(_)
+        | RuntimeValue::BuiltinFn(_)
+        | RuntimeValue::HostFn(_)
+        | RuntimeValue::Forwarder(_) => Ok(()),
         RuntimeValue::UserObject(oh) => {
             let obj = heap.user_object(oh.id);
             if !obj.ready {
@@ -548,6 +549,7 @@ fn make_from(
     let inherited = match predicate {
         RuntimeValue::Function(fh) => fh.name.clone(),
         RuntimeValue::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
+        RuntimeValue::HostFn(hf) => Some(hf.name().clone()),
         _ => None,
     };
     let (guard_name, iota_name, guard_span) =

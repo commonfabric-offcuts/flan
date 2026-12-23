@@ -5,33 +5,3 @@
 # on any other which fails. With `--xfail-update` too, it writes the list again,
 # which also resolves a merge conflict in it.
 
-cli/flan/flan-ast/main.case.txt: flan - a b c < <(fvi --read-format=flan-code --read-from=pro... [6bfd1ec0] fvi: Not yet implemented
-cli/flan/flan-ast/main.case.txt: flan --debug-ast - < <(fvi --read-format=flan-code --read-fr... [fddb6f69] fvi: Not yet implemented
-cli/flan/flan-ast/main.case.txt: flan - < <(fvi --read-format=flan-code --read-from=bad.flan... [5bed4271] fvi: Not yet implemented
-cli/flan/flan-ast/main.case.txt: flan - < <(fvi --read-format=flan-code --read-from=unbound.f... [c280564b] fvi: Not yet implemented
-cli/flan/flan-debugAst/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --debug-ast --eva... [dffa1114] fvi: Not yet implemented
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval '[1, "x"]' | quote [a5058e68] fvi: Not yet implemented
-cli/flan/flan-running/main.case.txt: flan --eval 'import { debug } from core:dataFormats; debug.w... [d7264884] fvi: Not yet implemented
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [5acfbcb9] fvi: Not yet implemented
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] fvi: Not yet implemented
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] fvi: Not yet implemented
-cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat point.flan)" | fvi --no-read --write-form... [f072b721] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatPoint.flan)" | fvi --no-read --writ... [a62081d1] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat crossing.flan)" | fvi --no-read --write-f... [5efb40b5] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatCrossing.flan)" | fvi --no-read --w... [309c0387] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatOnly.flan)" | fvi --no-read --write... [78a219f9] fvi: Not yet implemented
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast=docs nested.flan | fvi --write-format=compa... [7e8c2fe7] fvi: Not yet implemented
-flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.flan | fvi --write-format=compact --... [90b1fda7] fvi: Not yet implemented
-flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] fvi: Not yet implemented
-flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] fvi: Not yet implemented
-flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] fvi: Not yet implemented
-flan/templates/templates-escapes/main.case.txt: flan --debug-ast piece.flan | fvi --write-format=compact 'it... [33970b99] fvi: Not yet implemented
-flan/userClasses/userClasses-ast/main.case.txt: flan - < <(fvi --read-format=flan-code --read-from=small.fla... [c398b713] fvi: Not yet implemented
-flan/userClasses/userClasses-debug/main.case.txt: flan write.flan | fvi --no-read --write-format=compact --loa... [4356677a] fvi: Not yet implemented
-flan/userClasses/userClasses-debug/main.case.txt: flan --eval "$(cat printed.flan)" | fvi --no-read --write-fo... [5b5dfd09] fvi: Not yet implemented
-flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast=docs documented.flan | fvi --write-format=c... [1b57e121] fvi: Not yet implemented
-flan/userClasses/userClasses-docComments/main.case.txt: flan --debug-ast documented.flan | fvi --write-format=compac... [342b4b88] fvi: Not yet implemented
-flan/vats/vats-iotas/main.case.txt: flan --eval "$(cat ids.flan)" | fvi --no-read --write-format... [ca8c038d] fvi: Not yet implemented
-flan/vats/vats-iotas/main.case.txt: cmp <(flan metaclassOrder.flan yes) <(flan metaclassOrder.fl... [1cdc5e56] fvi: Not yet implemented
-flan/vats/vats-topLevel/main.case.txt: flan --eval "$(cat state.flan)" | fvi --no-read --write-form... [801f80c2] fvi: Not yet implemented

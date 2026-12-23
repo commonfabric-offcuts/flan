@@ -220,14 +220,54 @@ fn write_all_unix_fd_interruptible(fd: i32, bytes: &[u8]) -> Result<(), (usize, 
     Ok(())
 }
 
+/// Low-level synchronous write abstraction for an opened result file (used by
+/// `fvi`'s `openResultFile`, backed by an OS [`File`] in production and mock
+/// sinks in tests).
+pub trait RawFileIo: Send {
+    /// Writes all `bytes` to the result file. Any write failure (including
+    /// `EPIPE`) is returned as [`StreamWriteError::Failed`], never
+    /// [`StreamWriteError::ReaderGone`].
+    fn write_all_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError>;
+}
+
+/// Production [`RawFileIo`] backed by a real OS [`File`].
+pub struct OsRawFile(pub File);
+
+impl RawFileIo for OsRawFile {
+    fn write_all_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::io::AsRawFd;
+            write_all_file_fd(self.0.as_raw_fd(), bytes)
+        }
+        #[cfg(not(unix))]
+        {
+            use std::io::Write;
+            self.0
+                .write_all(bytes)
+                .and_then(|()| self.0.flush())
+                .map_err(|e| StreamWriteError::failed(errno_code_of(&e)))
+        }
+    }
+}
+
+/// Target of the last non-empty write to a terminal stream.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum PartialTarget {
+    Stdout,
+    Stderr,
+    ResultFile,
+}
+
 /// Tracks the last non-empty program write to a terminal stream outside an
 /// interactive session (`cli-common`'s `PartialLine`), so an error message can
 /// start on a line of its own there.
 struct BatchPartialLine {
     stdout_is_tty: bool,
     stderr_is_tty: bool,
+    result_file_is_tty: bool,
     allow_terminal: bool,
-    last_fd: Option<i32>,
+    last_target: Option<PartialTarget>,
 }
 
 impl BatchPartialLine {
@@ -235,39 +275,62 @@ impl BatchPartialLine {
         Self {
             stdout_is_tty,
             stderr_is_tty,
+            result_file_is_tty: false,
             allow_terminal,
-            last_fd: None,
+            last_target: None,
         }
     }
 
-    fn note(&mut self, fd: i32, bytes: &[u8]) {
+    fn note_target(&mut self, target: PartialTarget, bytes: &[u8]) {
         if bytes.is_empty() {
             return;
         }
-        let is_tty = if fd == 1 {
-            self.stdout_is_tty
-        } else {
-            self.stderr_is_tty
+        let is_tty = match target {
+            PartialTarget::Stdout => self.stdout_is_tty,
+            PartialTarget::Stderr => self.stderr_is_tty,
+            PartialTarget::ResultFile => self.result_file_is_tty,
         };
         if !is_tty {
             return;
         }
-        self.last_fd = if bytes.ends_with(b"\n") {
+        self.last_target = if bytes.ends_with(b"\n") {
             None
         } else {
-            Some(fd)
+            Some(target)
         };
     }
 
-    fn take_fd(&mut self) -> Option<i32> {
-        let fd = self.last_fd.take();
-        if self.allow_terminal { fd } else { None }
+    fn note(&mut self, fd: i32, bytes: &[u8]) {
+        let target = if fd == 1 {
+            PartialTarget::Stdout
+        } else {
+            PartialTarget::Stderr
+        };
+        self.note_target(target, bytes);
     }
+
+    fn take_target(&mut self) -> Option<PartialTarget> {
+        if self.allow_terminal {
+            self.last_target.take()
+        } else {
+            None
+        }
+    }
+}
+
+/// Active target of the single held-back output buffer.
+enum HeldTarget {
+    Stdout,
+    File {
+        path: String,
+        file: Option<Box<dyn RawFileIo>>,
+    },
 }
 
 struct StreamsInner {
     io: Box<dyn RawFdIo>,
     hold_stdout: bool,
+    held_target: HeldTarget,
     stdout_buf: Vec<u8>,
     partial: Option<PartialLineFlag>,
     batch_partial: Option<BatchPartialLine>,
@@ -309,21 +372,96 @@ impl StreamsInner {
             return Ok(());
         }
         let held = std::mem::take(&mut self.stdout_buf);
-        match self.write_fd_tagged(1, &held) {
-            Ok(()) => Ok(()),
-            Err(StreamWriteError::ReaderGone) => {
-                // Deliver what the waiting write to the other healthy stream
-                // was about to write before ending with status 141, unless the
-                // program already closed `stderr`.
-                if waiting_fd != 1
-                    && !(waiting_fd == 2 && self.stderr_closed)
-                    && !waiting_bytes.is_empty()
-                {
-                    let _ = self.io.write_fd(waiting_fd, waiting_bytes);
+        match &mut self.held_target {
+            HeldTarget::Stdout => match self.write_fd_tagged(1, &held) {
+                Ok(()) => Ok(()),
+                Err(StreamWriteError::ReaderGone) => {
+                    // Deliver what the waiting write to the other healthy stream
+                    // was about to write before ending with status 141, unless the
+                    // program already closed `stderr`.
+                    if waiting_fd != 1
+                        && !(waiting_fd == 2 && self.stderr_closed)
+                        && !waiting_bytes.is_empty()
+                    {
+                        let _ = self.io.write_fd(waiting_fd, waiting_bytes);
+                    }
+                    Err(StreamWriteError::ReaderGone)
                 }
-                Err(StreamWriteError::ReaderGone)
+                Err(e) => Err(e),
+            },
+            HeldTarget::File { path, file } => {
+                let Some(f) = file.as_mut() else {
+                    return Err(StreamWriteError::Failed {
+                        stream: Some(path.clone()),
+                        why: "EBADF".to_string(),
+                    });
+                };
+                f.write_all_bytes(&held).map_err(|e| match e {
+                    StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
+                        stream: stream.or_else(|| Some(path.clone())),
+                        why,
+                    },
+                    StreamWriteError::ReaderGone => StreamWriteError::Failed {
+                        stream: Some(path.clone()),
+                        why: "EPIPE".to_string(),
+                    },
+                    StreamWriteError::Interrupted => StreamWriteError::Interrupted,
+                })
             }
-            Err(e) => Err(e),
+        }
+    }
+
+    fn write_result_file_text(
+        &mut self,
+        bytes: &[u8],
+        note_batch_partial: bool,
+    ) -> Result<(), StreamWriteError> {
+        if matches!(self.held_target, HeldTarget::Stdout) {
+            return self.write_text_inner(1, bytes, note_batch_partial);
+        }
+        self.stdout_buf.extend_from_slice(bytes);
+        if self.stdout_buf.len() >= STDOUT_BATCH_LIMIT {
+            self.flush_held_before(0, &[])?;
+        }
+        if note_batch_partial && let Some(ref mut bp) = self.batch_partial {
+            bp.note_target(PartialTarget::ResultFile, bytes);
+        }
+        Ok(())
+    }
+
+    fn write_result_file_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        if matches!(self.held_target, HeldTarget::Stdout) {
+            return self.write_bytes_interruptible(1, bytes);
+        }
+        self.flush_held_before(0, &[])?;
+        if let HeldTarget::File { path, file } = &mut self.held_target {
+            let Some(f) = file.as_mut() else {
+                return Err(StreamWriteError::Failed {
+                    stream: Some(path.clone()),
+                    why: "EBADF".to_string(),
+                });
+            };
+            f.write_all_bytes(bytes).map_err(|e| match e {
+                StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
+                    stream: stream.or_else(|| Some(path.clone())),
+                    why,
+                },
+                StreamWriteError::ReaderGone => StreamWriteError::Failed {
+                    stream: Some(path.clone()),
+                    why: "EPIPE".to_string(),
+                },
+                StreamWriteError::Interrupted => StreamWriteError::Interrupted,
+            })?;
+        }
+        if let Some(ref mut bp) = self.batch_partial {
+            bp.note_target(PartialTarget::ResultFile, bytes);
+        }
+        Ok(())
+    }
+
+    fn close_held_file(&mut self) {
+        if let HeldTarget::File { file, .. } = &mut self.held_target {
+            *file = None;
         }
     }
 
@@ -460,6 +598,7 @@ impl StandardStreams {
             inner: Arc::new(Mutex::new(StreamsInner {
                 io,
                 hold_stdout,
+                held_target: HeldTarget::Stdout,
                 stdout_buf: Vec::new(),
                 partial,
                 batch_partial: None,
@@ -588,19 +727,40 @@ impl StandardStreams {
             .write_text(2, bytes)
     }
 
+    /// Switches held-back batch output to `fvi`'s opened result file (or keeps
+    /// `stdout` held when `file` is `None`, corresponding to path `"-"`), after
+    /// flushing any previously held `stdout` text. Updates `batch_partial`'s
+    /// terminal allowance (`!not_terminal`) and result-file TTY status.
+    pub fn attach_result_file(
+        &self,
+        path: String,
+        file: Option<(Box<dyn RawFileIo>, bool)>,
+        not_terminal: bool,
+    ) -> Result<Box<dyn StreamWriter>, StreamWriteError> {
+        let mut guard = self.inner.lock().expect("streams mutex not poisoned");
+        guard.flush()?;
+        let is_stdout_target = file.is_none();
+        let file_is_tty = file.as_ref().is_some_and(|&(_, is_tty)| is_tty);
+        if let Some((raw_file, _)) = file {
+            guard.hold_stdout = false;
+            guard.held_target = HeldTarget::File {
+                path,
+                file: Some(raw_file),
+            };
+        }
+        if let Some(ref mut bp) = guard.batch_partial {
+            bp.allow_terminal = !not_terminal;
+            bp.result_file_is_tty = file_is_tty;
+        }
+        drop(guard);
+        Ok(Box::new(ResultFileStreamWriter {
+            streams: self.clone(),
+            is_stdout_target,
+        }))
+    }
+
     /// Writes a diagnostic/error line to `stderr` (with trailing `\n`) after
-    /// flushing any held-back `stdout`.
-    ///
-    /// * Returns `Ok(())` if the write succeeded.
-    /// * Returns `Err(READER_GONE_STATUS)` on `EPIPE`.
-    /// * If flushing held-back `stdout` fails with a non-`EPIPE` error, writes
-    ///   the unlocated `Cannot write to `stdout`: <why>.` message directly to
-    ///   `stderr` (matching JS `StandardStreams.endingStatusOf`) and returns
-    ///   `Err(WRITE_FAILED_STATUS)` (or `Err(READER_GONE_STATUS)` if that
-    ///   secondary write hits `EPIPE`).
-    /// * If writing directly to `stderr` fails with a non-`EPIPE` error,
-    ///   returns `Err(WRITE_FAILED_STATUS)` quietly (matching JS's rule that a
-    ///   failed write ends the run with status `1`, even for usage errors).
+    /// flushing any held-back output.
     pub fn write_stderr_line(&self, line: &str) -> Result<(), u8> {
         let mut msg = Vec::with_capacity(line.len() + 1);
         msg.extend_from_slice(line.as_bytes());
@@ -611,8 +771,10 @@ impl StandardStreams {
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
             Err(StreamWriteError::Interrupted) => Ok(()),
             Err(StreamWriteError::Failed { stream, why }) => {
-                if stream.as_deref() == Some("stdout") {
-                    let report = format!("Cannot write to `stdout`: {why}.\n");
+                if let Some(name) = stream
+                    && name != "stderr"
+                {
+                    let report = format!("Cannot write to `{name}`: {why}.\n");
                     if matches!(
                         guard.write_stderr_direct(report.as_bytes()),
                         Err(StreamWriteError::ReaderGone)
@@ -625,28 +787,57 @@ impl StandardStreams {
         }
     }
 
+    /// Writes a newline to the last terminal stream left partway through a line
+    /// (unless disallowed or `stderr` is closed), returning the raw
+    /// [`StreamWriteError`] for Flan callers (`fviMain`'s `endPartialLine()`).
+    pub fn end_partial_line_raw(&self) -> Result<(), StreamWriteError> {
+        let mut guard = self.inner.lock().expect("streams mutex not poisoned");
+        if guard.stderr_closed {
+            return Ok(());
+        }
+        let Some(target) = guard
+            .batch_partial
+            .as_mut()
+            .and_then(BatchPartialLine::take_target)
+        else {
+            return Ok(());
+        };
+        match target {
+            PartialTarget::Stdout => guard.write_text_inner(1, b"\n", false),
+            PartialTarget::Stderr => guard.write_text_inner(2, b"\n", false),
+            PartialTarget::ResultFile => guard.write_result_file_text(b"\n", false),
+        }
+    }
+
     /// If the last non-empty program write to a terminal stream outside a
     /// session did not end with `\n`, writes `\n` to that same stream (unless
     /// `--tty=none` is in effect or `stderr` is closed, since no message will
     /// follow).
     pub fn end_partial_line(&self) -> Result<(), u8> {
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
-        let Some(fd) = guard
-            .batch_partial
-            .as_mut()
-            .and_then(BatchPartialLine::take_fd)
-        else {
-            return Ok(());
-        };
         if guard.stderr_closed {
             return Ok(());
         }
-        match guard.write_text_inner(fd, b"\n", false) {
+        let Some(target) = guard
+            .batch_partial
+            .as_mut()
+            .and_then(BatchPartialLine::take_target)
+        else {
+            return Ok(());
+        };
+        let res = match target {
+            PartialTarget::Stdout => guard.write_text_inner(1, b"\n", false),
+            PartialTarget::Stderr => guard.write_text_inner(2, b"\n", false),
+            PartialTarget::ResultFile => guard.write_result_file_text(b"\n", false),
+        };
+        match res {
             Ok(()) | Err(StreamWriteError::Interrupted) => Ok(()),
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
             Err(StreamWriteError::Failed { stream, why }) => {
-                if stream.as_deref() == Some("stdout") {
-                    let report = format!("Cannot write to `stdout`: {why}.\n");
+                if let Some(name) = stream
+                    && name != "stderr"
+                {
+                    let report = format!("Cannot write to `{name}`: {why}.\n");
                     if matches!(
                         guard.write_stderr_direct(report.as_bytes()),
                         Err(StreamWriteError::ReaderGone)
@@ -683,7 +874,7 @@ impl StandardStreams {
             RunStatus::Exit(code) => code,
         };
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
-        match guard.flush() {
+        let out_status = match guard.flush() {
             Ok(()) => current_status,
             Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
             Err(StreamWriteError::Interrupted) => current_status,
@@ -695,7 +886,44 @@ impl StandardStreams {
                     _ => WRITE_FAILED_STATUS,
                 }
             }
-        }
+        };
+        guard.close_held_file();
+        out_status
+    }
+}
+
+struct ResultFileStreamWriter {
+    streams: StandardStreams,
+    is_stdout_target: bool,
+}
+
+impl StreamWriter for ResultFileStreamWriter {
+    fn write_text(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.streams
+            .inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .write_result_file_text(bytes, true)
+    }
+
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.streams
+            .inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .write_result_file_bytes(bytes)
+    }
+
+    fn flush(&mut self) -> Result<(), StreamWriteError> {
+        self.streams
+            .inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .flush()
+    }
+
+    fn is_closed(&self) -> bool {
+        self.is_stdout_target && self.streams.is_stdout_closed()
     }
 }
 
