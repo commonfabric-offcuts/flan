@@ -423,7 +423,7 @@ export class ProblemDocs {
       ['ComparedUnitsDiffer', {
         doc:
           'An intra-type comparison of two '
-          + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Quant.flan)s '
+          + '[`quant`](../../src/flan-system/skeletons/core/base/Quant.flan)s '
           + 'whose units differ, the first '
           + 'value\'s unit named first. So `#quant[m: 1.0] == #quant[s: 1.0]` '
           + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
