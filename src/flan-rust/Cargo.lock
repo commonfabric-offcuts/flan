@@ -73,6 +73,7 @@ name = "flan-cmd"
 version = "0.0.1"
 dependencies = [
  "flan",
+ "flan-host",
  "libc",
 ]
 
@@ -107,6 +108,14 @@ dependencies = [
  "flan-data-model",
  "flan-util",
  "num-bigint",
+]
+
+[[package]]
+name = "flan-host"
+version = "0.0.1"
+dependencies = [
+ "flan",
+ "libc",
 ]
 
 [[package]]

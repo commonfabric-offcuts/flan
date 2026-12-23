@@ -1,7 +1,7 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-A Cargo workspace (`Cargo.toml` here) of twelve crates:
+A Cargo workspace (`Cargo.toml` here) of thirteen crates:
 
 * `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
@@ -30,10 +30,14 @@ A Cargo workspace (`Cargo.toml` here) of twelve crates:
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-text-width`, `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`,
   `flan-parse`, and `flan-exec`.
+* `flan-host/`: shared CLI host plumbing for `flan` and `fvi` (standard
+  streams with batch holding, partial-line tracking, closed streams, and
+  broken-pipe handling; OS errno mapping; controlling-terminal OSC 11 queries
+  and raw-mode/signal lifecycle; stream styles; and host grant construction).
 * `flan-cmd/`: the native `flan` CLI binary (`--eval`, `--debug-ast`,
-  `--debug-ast=docs`, `--tty`, file/`-` execution, platform terminal queries,
-  and interactive session with line editing, history, `Opt-Enter`, bracketed
-  paste, `Ctrl-C` interruption, and `Ctrl-Z` suspension).
+  `--debug-ast=docs`, `--tty`, file/`-` execution, and interactive session with
+  line editing, history, `Opt-Enter`, bracketed paste, `Ctrl-C` interruption,
+  and `Ctrl-Z` suspension).
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.

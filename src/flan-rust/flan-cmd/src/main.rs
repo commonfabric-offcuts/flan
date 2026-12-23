@@ -8,23 +8,20 @@
 //! `src/flan-js/cli-node/export/NodeRepl.js`.
 
 mod editor;
-mod streams;
-mod terminal;
 mod usage;
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
-use std::env;
 use std::fs::File;
-use std::io::{self, IsTerminal, Read};
+use std::io::{self, Read};
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use flan::ast::core_ast::core_program_to_value;
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::{EmptyByteSource, InterruptSource, StreamWriteError, is_fval1_ast_source};
+use flan::exec::{InterruptSource, StreamWriteError, is_fval1_ast_source};
 use flan::fval1::{
     FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
 };
@@ -32,20 +29,22 @@ use flan::parse::{
     CoreCheckOptions, ParseError, ParseOptions, check_core_syntax, command_line_prelude_imports,
     lower_program, parse_program_with_options, prelude_scope_bindings, program_from_value,
 };
-use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
+use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, TtyOptions};
 use flan::util::visible_of;
 use flan::{
-    EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
-    TerminalFacility, parse_value,
+    EvalError, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation, parse_value,
 };
+use flan_host::errno::errno_code_of;
+use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
+use flan_host::streams::{
+    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
+    WRITE_FAILED_STATUS,
+};
+use flan_host::terminal;
 
 use crate::editor::{
     EntryEditor, InputReader, KeyAction, KeyEvent, KeyReader, LineEntry, LineReader, ScreenSize,
     SessionEntry, Utf8StreamDecoder, js_trim,
-};
-use crate::streams::{
-    OsFileOpener, PartialLineFlag, ProcessStdinSource, READER_GONE_STATUS, RunStatus,
-    StandardStreams, StyleProvider, WRITE_FAILED_STATUS,
 };
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
@@ -214,117 +213,6 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
             path: first,
             args: prog_args,
             tty,
-        }
-    }
-}
-
-fn errno_code_of(err: &io::Error) -> String {
-    #[cfg(unix)]
-    if let Some(code) = err.raw_os_error() {
-        #[allow(unreachable_patterns, clippy::match_overlapping_arm)]
-        let name = match code {
-            libc::E2BIG => Some("E2BIG"),
-            libc::EACCES => Some("EACCES"),
-            libc::EADDRINUSE => Some("EADDRINUSE"),
-            libc::EADDRNOTAVAIL => Some("EADDRNOTAVAIL"),
-            libc::EAFNOSUPPORT => Some("EAFNOSUPPORT"),
-            libc::EAGAIN => Some("EAGAIN"),
-            libc::EALREADY => Some("EALREADY"),
-            libc::EBADF => Some("EBADF"),
-            libc::EBADMSG => Some("EBADMSG"),
-            libc::EBUSY => Some("EBUSY"),
-            libc::ECANCELED => Some("ECANCELED"),
-            libc::ECHILD => Some("ECHILD"),
-            libc::ECONNABORTED => Some("ECONNABORTED"),
-            libc::ECONNREFUSED => Some("ECONNREFUSED"),
-            libc::ECONNRESET => Some("ECONNRESET"),
-            libc::EDEADLK => Some("EDEADLK"),
-            libc::EDESTADDRREQ => Some("EDESTADDRREQ"),
-            libc::EDOM => Some("EDOM"),
-            libc::EDQUOT => Some("EDQUOT"),
-            libc::EEXIST => Some("EEXIST"),
-            libc::EFAULT => Some("EFAULT"),
-            libc::EFBIG => Some("EFBIG"),
-            libc::EHOSTDOWN => Some("EHOSTDOWN"),
-            libc::EHOSTUNREACH => Some("EHOSTUNREACH"),
-            libc::EIDRM => Some("EIDRM"),
-            libc::EILSEQ => Some("EILSEQ"),
-            libc::EINPROGRESS => Some("EINPROGRESS"),
-            libc::EINTR => Some("EINTR"),
-            libc::EINVAL => Some("EINVAL"),
-            libc::EIO => Some("EIO"),
-            libc::EISCONN => Some("EISCONN"),
-            libc::EISDIR => Some("EISDIR"),
-            libc::ELOOP => Some("ELOOP"),
-            libc::EMFILE => Some("EMFILE"),
-            libc::EMLINK => Some("EMLINK"),
-            libc::EMSGSIZE => Some("EMSGSIZE"),
-            libc::EMULTIHOP => Some("EMULTIHOP"),
-            libc::ENAMETOOLONG => Some("ENAMETOOLONG"),
-            libc::ENETDOWN => Some("ENETDOWN"),
-            libc::ENETRESET => Some("ENETRESET"),
-            libc::ENETUNREACH => Some("ENETUNREACH"),
-            libc::ENFILE => Some("ENFILE"),
-            libc::ENOBUFS => Some("ENOBUFS"),
-            libc::ENODEV => Some("ENODEV"),
-            libc::ENOENT => Some("ENOENT"),
-            libc::ENOEXEC => Some("ENOEXEC"),
-            libc::ENOLCK => Some("ENOLCK"),
-            libc::ENOLINK => Some("ENOLINK"),
-            libc::ENOMEM => Some("ENOMEM"),
-            libc::ENOMSG => Some("ENOMSG"),
-            libc::ENOPROTOOPT => Some("ENOPROTOOPT"),
-            libc::ENOSPC => Some("ENOSPC"),
-            libc::ENOSYS => Some("ENOSYS"),
-            libc::ENOTCONN => Some("ENOTCONN"),
-            libc::ENOTDIR => Some("ENOTDIR"),
-            libc::ENOTEMPTY => Some("ENOTEMPTY"),
-            libc::ENOTRECOVERABLE => Some("ENOTRECOVERABLE"),
-            libc::ENOTSOCK => Some("ENOTSOCK"),
-            libc::ENOTSUP => Some("ENOTSUP"),
-            libc::ENOTTY => Some("ENOTTY"),
-            libc::ENXIO => Some("ENXIO"),
-            libc::EOPNOTSUPP => Some("EOPNOTSUPP"),
-            libc::EOVERFLOW => Some("EOVERFLOW"),
-            libc::EOWNERDEAD => Some("EOWNERDEAD"),
-            libc::EPERM => Some("EPERM"),
-            libc::EPFNOSUPPORT => Some("EPFNOSUPPORT"),
-            libc::EPIPE => Some("EPIPE"),
-            libc::EPROTO => Some("EPROTO"),
-            libc::EPROTONOSUPPORT => Some("EPROTONOSUPPORT"),
-            libc::EPROTOTYPE => Some("EPROTOTYPE"),
-            libc::ERANGE => Some("ERANGE"),
-            libc::EROFS => Some("EROFS"),
-            libc::ESHUTDOWN => Some("ESHUTDOWN"),
-            libc::ESPIPE => Some("ESPIPE"),
-            libc::ESRCH => Some("ESRCH"),
-            libc::ESTALE => Some("ESTALE"),
-            libc::ETIMEDOUT => Some("ETIMEDOUT"),
-            libc::ETOOMANYREFS => Some("ETOOMANYREFS"),
-            libc::ETXTBSY => Some("ETXTBSY"),
-            libc::EWOULDBLOCK => Some("EWOULDBLOCK"),
-            libc::EXDEV => Some("EXDEV"),
-            _ => None,
-        };
-        if let Some(name) = name {
-            return name.to_string();
-        }
-        return format!("ERRNO_{code}");
-    }
-    match err.kind() {
-        io::ErrorKind::NotFound => "ENOENT".to_string(),
-        io::ErrorKind::PermissionDenied => "EACCES".to_string(),
-        io::ErrorKind::IsADirectory => "EISDIR".to_string(),
-        io::ErrorKind::NotADirectory => "ENOTDIR".to_string(),
-        io::ErrorKind::AlreadyExists => "EEXIST".to_string(),
-        io::ErrorKind::InvalidInput => "EINVAL".to_string(),
-        _ => {
-            let msg = err.to_string();
-            if msg.is_empty() {
-                "read failed".to_string()
-            } else {
-                msg
-            }
         }
     }
 }
@@ -1444,94 +1332,16 @@ fn eval_session_entry(
     }
 }
 
-struct ProcessTerminalFacility;
-
-impl TerminalFacility for ProcessTerminalFacility {
-    fn is_present(&self) -> bool {
-        terminal::is_present()
-    }
-
-    fn query_background(&self) -> Option<(u8, u8, u8)> {
-        terminal::query_background().map(|c| (c.r, c.g, c.b))
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn stdio_session(
-    stdin_is_tty: bool,
-    stdin_closed: bool,
-    stdout_facts: StreamFacts,
-    stderr_facts: StreamFacts,
-    streams: &StandardStreams,
-    styles: Arc<dyn StyleProvider>,
-    args: Vec<String>,
-    argv: Vec<String>,
-    env: BTreeMap<String, String>,
-) -> Session {
-    let stdin_source: Box<dyn flan::exec::ByteSource> = if stdin_closed {
-        Box::new(EmptyByteSource)
-    } else if stdin_is_tty {
-        Box::new(ProcessStdinSource::new(
-            streams.clone(),
-            terminal::take_terminal_input,
-        ))
-    } else {
-        Box::new(ProcessStdinSource::new(streams.clone(), Vec::new))
-    };
-    Session::with_grants(HostGrants {
-        stdin_source,
-        stdin_is_tty,
-        stdin_closed,
-        file_opener: Arc::new(OsFileOpener::new(streams.clone())),
-        stdout_writer: streams.stdout_grant_styled(Arc::clone(&styles)),
-        stdout_is_tty: stdout_facts.is_terminal,
-        stdout_cols: stdout_facts.columns,
-        stderr_writer: streams.stderr_grant_styled(styles),
-        stderr_is_tty: stderr_facts.is_terminal,
-        stderr_cols: stderr_facts.columns,
-        terminal: Some(Arc::new(ProcessTerminalFacility)),
-        args,
-        argv,
-        env,
-    })
-}
-
 fn main() -> ExitCode {
-    let raw_argv: Vec<String> = env::args_os()
-        .map(|s| s.to_string_lossy().into_owned())
-        .collect();
-    let cli_args = if raw_argv.len() > 1 {
-        &raw_argv[1..]
-    } else {
-        &[]
-    };
-    let stdin_is_tty = io::stdin().is_terminal();
-    let stdout_is_tty = io::stdout().is_terminal();
-    let stderr_is_tty = io::stderr().is_terminal();
-    let stdout_facts = StreamFacts {
-        is_terminal: stdout_is_tty,
-        columns: if stdout_is_tty {
-            terminal::stdout_columns()
-        } else {
-            None
-        },
-    };
-    let stderr_facts = StreamFacts {
-        is_terminal: stderr_is_tty,
-        columns: if stderr_is_tty {
-            terminal::stderr_columns()
-        } else {
-            None
-        },
-    };
-    let env_map: BTreeMap<String, String> = env::vars_os()
-        .filter_map(|(k, v)| {
-            let key = k.to_str()?.to_owned();
-            Some((key, v.to_string_lossy().into_owned()))
-        })
-        .collect();
+    let facts = ProcessFacts::detect();
+    let stdin_is_tty = facts.stdin_is_tty;
+    let stdout_facts = facts.stdout_facts;
+    let stderr_facts = facts.stderr_facts;
+    let action = parse_cli(facts.cli_args(), stdin_is_tty);
+    let raw_argv = facts.argv;
+    let env_map = facts.env;
 
-    let status = match parse_cli(cli_args, stdin_is_tty) {
+    let status = match action {
         CliAction::Help => {
             let streams = StandardStreams::process(true, None);
             let msg = format!("{}\n", usage_text());
@@ -1595,14 +1405,8 @@ fn main() -> ExitCode {
                 stderr_facts.is_terminal,
                 tty.is_terminal(true),
             );
-            let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
-                tty,
-                env_map.clone(),
-                stdout_facts,
-                stderr_facts,
-                terminal::query_background,
-            )));
-            let mut session = stdio_session(
+            let styles = make_stream_styles(tty, env_map.clone(), stdout_facts, stderr_facts);
+            let mut session = make_session(
                 stdin_is_tty,
                 false,
                 stdout_facts,
@@ -1632,14 +1436,9 @@ fn main() -> ExitCode {
             let stdin_closed = path == "-";
             match read_program_file(&path) {
                 Ok((text, source_path)) => {
-                    let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
-                        tty,
-                        env_map.clone(),
-                        stdout_facts,
-                        stderr_facts,
-                        terminal::query_background,
-                    )));
-                    let mut session = stdio_session(
+                    let styles =
+                        make_stream_styles(tty, env_map.clone(), stdout_facts, stderr_facts);
+                    let mut session = make_session(
                         stdin_is_tty,
                         stdin_closed,
                         stdout_facts,
@@ -1667,25 +1466,19 @@ fn main() -> ExitCode {
             }
         }
         CliAction::Interactive { tty } => {
-            let both_tty = stdin_is_tty && stdout_is_tty;
+            let both_tty = stdin_is_tty && stdout_facts.is_terminal;
             // A dumb terminal can only print, so it stays in line mode, and
             // edits each line itself.
             let is_dumb = both_tty && env_map.get("TERM").is_some_and(|t| t == "dumb");
             let can_edit = both_tty && !is_dumb;
-            let styles: Arc<dyn StyleProvider> = Arc::new(Mutex::new(StreamStyles::new(
-                tty,
-                env_map.clone(),
-                stdout_facts,
-                stderr_facts,
-                terminal::query_background,
-            )));
+            let styles = make_stream_styles(tty, env_map.clone(), stdout_facts, stderr_facts);
             if !can_edit {
                 styles.warm();
                 terminal::install_session_signal_handlers(both_tty);
             }
             let partial = PartialLineFlag::default();
             let streams = StandardStreams::process(false, Some(partial.clone()));
-            let mut session = stdio_session(
+            let mut session = make_session(
                 stdin_is_tty,
                 false,
                 stdout_facts,
@@ -1740,7 +1533,7 @@ mod tests {
         StyleProvider, VERSION, decode_source_utf8, js_trim, parse_cli, parse_slash_command,
         parse_tty_option, read_bounded_utf8_limit, read_program_file, run_batch, run_session,
     };
-    use crate::streams::RawFdIo;
+    use flan_host::streams::RawFdIo;
 
     #[derive(Clone, Default)]
     struct SharedIoState {
@@ -2360,27 +2153,6 @@ mod tests {
         assert_eq!(code, 0);
         let err_text = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
         assert_eq!(err_text, "entry1:1:13-17: Division by zero.\n");
-    }
-
-    #[test]
-    fn errno_code_of_reports_ebadf_and_never_fabricates_eio() {
-        #[cfg(unix)]
-        {
-            assert_eq!(
-                super::errno_code_of(&io::Error::from_raw_os_error(libc::EBADF)),
-                "EBADF"
-            );
-            assert_eq!(
-                super::errno_code_of(&io::Error::from_raw_os_error(libc::ENOTCONN)),
-                "ENOTCONN"
-            );
-            let unknown = super::errno_code_of(&io::Error::from_raw_os_error(9999));
-            assert_eq!(unknown, "ERRNO_9999");
-            assert_ne!(unknown, "EIO");
-        }
-        let custom = super::errno_code_of(&io::Error::other("disk offline"));
-        assert_eq!(custom, "disk offline");
-        assert_ne!(custom, "EIO");
     }
 
     #[test]
