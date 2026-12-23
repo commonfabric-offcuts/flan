@@ -4060,10 +4060,9 @@ class Parser {
     const token    = peek(place)
     const text     = token[@text]
 
-    // The reference to the breaker has the span of the words, but for that of a
-    // `return`, which has the span of its value too.
-    fn target() :: Pickle => varRefNode(
-      `break ${name}`, (word == "return") ? spanFrom(start) : wordSpan)
+    // The reference to the breaker has the span of the words which say which one
+    // it is, and not of the value.
+    fn target() :: Pickle => varRefNode(`break ${name}`, wordSpan)
 
     fn finish(args :: Array) :: void {
       go(then, callNode(target(), @break, args, spanFrom(start)))

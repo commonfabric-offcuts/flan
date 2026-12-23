@@ -1,0 +1,13 @@
+const seq = fn (src) => vats.make(dataFormats.flanCode.parse(src)).init()
+
+const plain = seq("=> intrinsics.iota().sequence")
+const withDf = seq("""
+  import { dataFormats: d } from core:
+  => [d[@json] :==: d[@json], intrinsics.iota().sequence]
+  """)
+const withOpts = seq("""
+  import { options } from core:
+  => [options[@parse].iota :<: intrinsics.iota(), intrinsics.iota().sequence]
+  """)
+
+=> [withDf[0], withDf[1] == plain, withOpts[0], withOpts[1] > plain]

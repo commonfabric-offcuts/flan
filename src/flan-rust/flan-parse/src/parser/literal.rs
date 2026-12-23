@@ -1118,17 +1118,16 @@ impl<'a> Parser<'a> {
             }));
         }
         if token.is_punct(":") {
-            let opt = self.consume_punct("?")?.is_some();
+            let opt_tok = self.consume_punct("?")?;
             let name_tok = self.lexer.next_token()?;
             let name = self.name_from(&name_tok, false)?;
             let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
             let entry_span = self.span_from(token.pos);
-            let val_span = if opt {
-                self.span_from(token.pos + 1)
-            } else {
-                entry_span.clone()
+            let val_span = match opt_tok {
+                Some(ref q) => self.span_from(q.pos),
+                None => entry_span.clone(),
             };
-            let val = if opt {
+            let val = if opt_tok.is_some() {
                 RecordValue::Optional(Box::new(var_ref))
             } else {
                 RecordValue::Expr(Box::new(var_ref))

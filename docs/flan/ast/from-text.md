@@ -253,11 +253,16 @@ shape is known as written has it, and a call written
   block has `resultOpt` `true`, its block saying what it produces.
 * So every escape is a `Call` of `break` on a `VarRef`, of a name that a
   `Block`'s `breakerName` binds: <code>break <i>name</i></code>, `break break`,
-  `break continue`, or `break return`. None of these names is an
-  identifier, so no declaration written with an identifier binds one; a
-  `VarDef`, an argument, or a `Function` in a `Block`'s `funcs` may still bind
-  one (written with `#ident()`, or given in an AST), and then the escapes in
-  its scope call `break` on whatever it binds, as any `Call` would.
+  `break continue`, or `break return`. The `Call` has the span of all of the
+  escape, its value included, and the `VarRef` that of just the words which say
+  which breaker it is: `break`, `continue`, `return`, or <code>break
+  <i>name</i></code>. (The `Call` which ends a `while`, where its test is
+  `false`, has no text of its own, and so no span, and nor has its `VarRef`.)
+  None of these names is an identifier, so no declaration written with an
+  identifier binds one; a `VarDef`, an argument, or a `Function` in a `Block`'s
+  `funcs` may still bind one (written with `#ident()`, or given in an AST), and
+  then the escapes in its scope call `break` on whatever it binds, as any
+  `Call` would.
 * `void` as an expression is the empty `Block`: no statements and no
   `result`.
 * A variable reference is a `VarRef`.

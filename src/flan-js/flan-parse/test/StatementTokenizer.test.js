@@ -345,30 +345,65 @@ describe('StatementTokenizer', () => {
     expect(tokenizer.next().kind).toBe('end');
   });
 
-  test('reads a sign again by what is before it now, after `forgetAhead()`', () => {
+  test('reads a sign again by what is before it now, once its state is restored', () => {
     // As for `{ a`, a line break, and `-1 }`, which is read ahead of first as a
     // record is, to tell that it is a block.
     const stream    = new CharStream('a\n-1 ? b');
     const tokenizer = new StatementTokenizer(stream);
+    const state     = tokenizer.saveState();
     const mark      = stream.mark();
 
     expect(tokenizer.next().text).toBe('a');
     expect(tokenizer.next().text).toBe('-');
     mark.reset();
-    tokenizer.forgetAhead();
+    tokenizer.restoreState(state);
 
     tokenizer.endAtLineBreaks();
     expect(tokenizer.next().text).toBe('a');
     expect(tokenizer.next().kind).toBe('end');
     stream.advance(1);
-
-    const sign = stream.mark();
-
-    // The reading stays once more is read, and the stream rewound.
+    expect(tokenizer.peek().text).toBe('-1');
     expect(tokenizer.next().text).toBe('-1');
     expect(tokenizer.next().text).toBe('?');
-    sign.reset();
-    expect(tokenizer.next().text).toBe('-1');
+  });
+
+  test('reads a sign after an operand as an operator again, once its state is restored', () => {
+    const stream    = new CharStream('a -1 -2');
+    const tokenizer = new StatementTokenizer(stream);
+
+    expect(tokenizer.next().text).toBe('a');
+
+    const state = tokenizer.saveState();
+    const mark  = stream.mark();
+
+    for (const text of ['-', '1', '-', '2']) {
+      expect(tokenizer.next().text).toBe(text);
+    }
+
+    mark.reset();
+    tokenizer.restoreState(state);
+    expect(tokenizer.next().text).toBe('-');
+    expect(tokenizer.next().text).toBe('1');
+  });
+
+  test('restores its line mode with the rest of its state', () => {
+    const stream    = new CharStream('a (b\nc)');
+    const tokenizer = new StatementTokenizer(stream);
+
+    tokenizer.endAtLineBreaks();
+    expect(tokenizer.next().text).toBe('a');
+
+    const state = tokenizer.saveState();
+    const mark  = stream.mark();
+
+    // The `(` turns line mode off.
+    for (const text of ['(', 'b', 'c']) {
+      expect(tokenizer.next().text).toBe(text);
+    }
+
+    mark.reset();
+    tokenizer.restoreState(state);
+    expect(tokenizer.saveLineMode().lineMode).toBe(true);
   });
 
   test('reads a sign first inside a delimiter as a number\'s', () => {

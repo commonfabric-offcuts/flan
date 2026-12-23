@@ -869,3 +869,14 @@ stderr:
 noExpr.fval1: At `body.funcs[0].staticVars[0]`: Static variable `k` has no initializer, and no static block assigns it.
 --
 exit 1
+
+#
+# A class-side reference may be written wherever an operand may be, or as a
+# statement. The class's name is a reference to it up to the statement after a
+# declaration of the name.
+#
+
+$ fvi --no-read --write-format=compact --load-from=sideRefForms.flan
+-1
+[12,@hidden]
+--

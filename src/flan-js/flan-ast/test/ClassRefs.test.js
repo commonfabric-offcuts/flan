@@ -8,6 +8,7 @@ import { Function as FunctionNode } from '#x/Function';
 import { Literal } from '#x/Literal';
 import { StaticRef } from '#x/StaticRef';
 import { SuperConstruct } from '#x/SuperConstruct';
+import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
 
@@ -53,6 +54,20 @@ describe('ClassRefs.staticRefsOf()', () => {
     expect(refs.get(objects)).toBe('instance');
     expect(refs.get(nested)).toBe('nested');
     expect(refs.size).toBe(3);
+  });
+
+  test('finds a reference before a variable of the class\'s name is declared', () => {
+    const before = StaticRef.of(ref('K'), 'v');
+    const own    = StaticRef.of(ref('K'), 'v');
+    const after  = StaticRef.of(ref('K'), 'v');
+    const body   = Block.of([], after, null, null, [
+      VarDef.of('a', before), VarDef.of('K', own), VarDef.of('b', after)
+    ]);
+    const refs   = ClassRefs.staticRefsOf(classOf('K', [], [named('m', body)]));
+
+    expect(refs.get(before)).toBe('static');
+    expect(refs.get(own)).toBe('static');
+    expect(refs.has(after)).toBe(false);
   });
 
   test('leaves a same-named class inside it its own references', () => {

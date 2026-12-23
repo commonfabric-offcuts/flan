@@ -1282,8 +1282,8 @@ export class ClassChecks {
           }
         }
 
-        const inner = { ...context, shadow: new Set([...context.shadow,
-          ...declared]) };
+        // A variable is in scope only after its own declaration.
+        const inner = { ...context, shadow: new Set(context.shadow) };
 
         for (const [i, v] of node.vars.entries()) {
           const found = ((v.guard === null)
@@ -1297,6 +1297,12 @@ export class ClassChecks {
           if (found !== null) {
             return found;
           }
+
+          inner.shadow.add(v.name);
+        }
+
+        for (const f of node.funcs) {
+          inner.shadow.add(f.name);
         }
 
         for (const [i, f] of node.funcs.entries()) {

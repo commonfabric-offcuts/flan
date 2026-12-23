@@ -462,7 +462,7 @@ async function main() {
   }
 
   const selects = (file, cmd) =>
-    (!shellOnly || (CommandLine.recognize(cmd.text) === null))
+    (!shellOnly || (CommandLine.recognize(cmd.text, file) === null))
     && (!flanOnly || FLAN_COMMAND_REGEX.test(cmd.text))
     && ((onlySelector === null)
       || onlySelector.matchesCommand(file.path, cmd.line));
