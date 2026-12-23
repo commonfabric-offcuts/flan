@@ -6,7 +6,7 @@ const program = flanCode.parse("""
   it.class.class.iota.sequence
   #ident("emit result").iota.sequence
   intrinsics.iota().sequence
-  -""", form: @topLevel, itemName: @it)
+  """, form: @topLevel, itemName: @it)
 const face = vats.make(program).init(
   format:     fval1,
   resultFile: stdout
