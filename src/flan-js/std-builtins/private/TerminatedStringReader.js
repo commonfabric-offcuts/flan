@@ -46,7 +46,7 @@ export class TerminatedStringReader {
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
   static readPublic(stream, newline) {
-    const path      = stream.name;
+    const path      = stream.sourceName;
     const origin    = StreamProtocol.getLocation(stream);
     const collector = new TextCollector(origin, path);
     let   piece     = StreamProtocol.FIRST_PIECE_SIZE;
@@ -156,11 +156,14 @@ export class TerminatedStringReader {
    */
   static #readFast(stream, newline) {
     const state = stream.rewindState;
-    const path  = stream.name;
+    const path  = stream.sourceName;
 
-    state.checkOpen(path);
+    // The stream's own name is for an error of the stream itself.
+    const { name } = stream;
 
-    const first = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+    state.checkOpen(name);
+
+    const first = state.peekAt(0, StreamProtocol.BLOCK_SIZE, name);
 
     if (first === null) {
       return null;
@@ -217,7 +220,7 @@ export class TerminatedStringReader {
           collector.append(view);
           state.consume(view.length);
 
-          const next = state.peekAt(0, 1, path);
+          const next = state.peekAt(0, 1, name);
 
           if ((next !== null) && (next[0] === 0x0a)) {
             collector.append(next);
@@ -236,7 +239,7 @@ export class TerminatedStringReader {
         return collector.finish();
       }
 
-      const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+      const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, name);
 
       if (nextView === null) {
         return collector.finish();

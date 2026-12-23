@@ -2,7 +2,9 @@ import {
   CommandLinePrelude, HostGrants, ProgramChecks, SpanLocations,
   StandardStreams, StreamStyles, TtyOptions
 } from '@this/cli-common';
-import { FlanArgError, FlanError, FlanRuntimeError } from '@this/error';
+import {
+  FlanArgError, FlanError, FlanRuntimeError, SourceName
+} from '@this/error';
 import {
   ReplSession, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
@@ -291,7 +293,7 @@ export class FlanRepl {
     }
 
     const session = /** @type {ReplSession} */ (this.#session);
-    const path    = `entry${++this.#entryCount}`;
+    const path    = SourceName.ofEntry(++this.#entryCount);
     const prelude = [
       ...CommandLinePrelude.IMPORTS, ...session.namespaceImports
     ];

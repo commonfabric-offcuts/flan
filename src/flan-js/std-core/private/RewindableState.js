@@ -265,6 +265,11 @@ export class RewindableState {
     return this.#wrapped.source;
   }
 
+  /** @returns {?string} The wrapped stream's source's name, or `null`. */
+  get sourceName() {
+    return this.#wrapped.sourceName;
+  }
+
   /**
    * Closes this wrapper without closing its wrapped plain stream (so `stdin`
    * survives an interrupted read), skipping `#settle()` so a half-mutated

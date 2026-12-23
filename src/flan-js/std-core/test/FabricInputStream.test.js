@@ -1076,3 +1076,39 @@ describe('FabricInputStream#remake() shared state', () => {
     expect(hostCloses).toBe(0);
   });
 });
+
+describe('.sourceName', () => {
+  test('is the stream\'s own name, for a source with none', () => {
+    const stream = new FabricInputStream(
+      new FabricIota(-5n, 'own'), sourceOver([]).source);
+
+    expect(stream.sourceName).toBe('own');
+    expect(stream.remake(new FabricIota(0n, 'other')).sourceName).toBe('other');
+  });
+
+  test('is `null` for a source and a stream with none', () => {
+    expect(streamOver([]).remake(new FabricIota(0n)).sourceName).toBeNull();
+  });
+
+  test('is the source\'s, for a stream made again, and one which wraps it', () => {
+    const iotas = new IotaFactory();
+    const state = FabricInputStream.makeState(sourceOver([]).source, 'source');
+    const first = new FabricInputStream(iotas.makeIota('own'), state);
+    const again = first.remake(iotas.makeIota('again'));
+    const wraps = new FabricRewindableInputStream(
+      iotas.makeIota('wraps'), iotas, again);
+    const twice = new FabricRewindableInputStream(
+      iotas.makeIota('twice'), iotas, wraps);
+
+    expect([first, again, wraps, twice].map((s) => s.sourceName))
+      .toStrictEqual(['source', 'source', 'source', 'source']);
+    expect([first, again, wraps, twice].map((s) => s.name))
+      .toStrictEqual(['own', 'again', 'wraps', 'twice']);
+  });
+
+  test('must be a string', () => {
+    expect(() => FabricInputStream.makeState(
+      sourceOver([]).source, /** @type {*} */ (5)))
+      .toThrow(/`sourceName` must be/);
+  });
+});

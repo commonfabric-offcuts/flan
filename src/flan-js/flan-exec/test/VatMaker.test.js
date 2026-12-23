@@ -12,7 +12,8 @@ import {
 } from '@this/std-builtins';
 import {
   FabricError, FabricFileSystem, FabricForwarder, FabricInputStream,
-  FabricIntrinsics, FabricOutputStream, FabricTerminal, FabricVat, FabricVats
+  FabricIntrinsics, FabricOutputStream, FabricRewindableInputStream,
+  FabricTerminal, FabricVat, FabricVats
 } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
@@ -1216,6 +1217,47 @@ describe('a vat\'s children', () => {
 
     vats.drop(vats.madeHandles[0]);
     expect(vats.madeHandles.length).toBe(1);
+  });
+});
+
+describe('a stream from another vat', () => {
+  test.each([
+    ['made again', 'fval1.readToEnd(s)', (stream) => stream],
+    ['reached through a forwarder', 'fval1.reader(s).read()', (stream) => {
+      const iotas = new IotaFactory();
+
+      return new FabricRewindableInputStream(
+        iotas.makeIota('own'), iotas, stream);
+    }]
+  ])('%s, has text located by its source\'s name', (label_unused, read, granted) => {
+    const bytes  = Utf8.encode(' ]');
+    let   isRead = false;
+    const stream = new FabricInputStream(
+      new IotaFactory().makeIota('own'),
+      FabricInputStream.makeState({
+        read: (buffer) => {
+          if (isRead) {
+            return 0;
+          }
+          isRead = true;
+          buffer.set(bytes);
+          return bytes.length;
+        }
+      }, 'source'));
+
+    const { face } = make(`
+      import { fval1 } from core:dataFormats
+      import { messageOf } from core:errors
+      fn main() => [
+        s.iota.name,
+        try { => ${read} } catch (e) { => messageOf(e) }
+      ]`,
+    new FabricRecord([['s', granted(stream)]]));
+
+    expect(face).toStrictEqual(new FabricArray([
+      new FabricString('own'),
+      new FabricString('source:1:2: Unexpected token `]`; expected a value.')
+    ]));
   });
 });
 

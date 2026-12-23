@@ -47,14 +47,23 @@ export class FabricForwarder extends FabricObject {
   #forward;
 
   /**
+   * @type {?string} The source name of the stream this stands for, or `null`
+   * if it is no input stream.
+   */
+  #sourceName;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The forwarder's `iota`, of the vat holding it.
    * @param {*} originSide The vat the object it stands for is of, as
    *   crossing knows it.
    * @param {ForwardFunction} forward What makes a cross-vat call.
+   * @param {?string} [sourceName] The source name of the input stream it stands
+   *   for (see {@link FabricInputStream#sourceName}), or `null` if it stands
+   *   for something else.
    */
-  constructor(iota, originSide, forward) {
+  constructor(iota, originSide, forward, sourceName = null) {
     super(iota);
 
     if (typeof forward !== 'function') {
@@ -63,6 +72,7 @@ export class FabricForwarder extends FabricObject {
 
     this.#originSide = originSide;
     this.#forward    = forward;
+    this.#sourceName = sourceName;
   }
 
   //
@@ -72,6 +82,15 @@ export class FabricForwarder extends FabricObject {
   /** @returns {*} The vat the object this stands for is of. */
   get originSide() {
     return this.#originSide;
+  }
+
+  /**
+   * @returns {?string} What the locations of text read through this name its
+   * source by: as the stream itself names it, if this stands for an input
+   * stream, and otherwise by this one's name, or `null` for nothing.
+   */
+  get sourceName() {
+    return this.#sourceName ?? this.name;
   }
 
   /**

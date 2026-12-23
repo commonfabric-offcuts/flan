@@ -61,13 +61,12 @@ export class WholeStreamReader {
    * @returns {string} The decoded text.
    */
   static #readRestText(stream) {
-    const path      = stream.name;
     const origin    = WholeStreamReader.#originForWhole(stream);
-    const collector = new TextCollector(origin, path);
+    const collector = new TextCollector(origin, stream.sourceName);
     let   first     = true;
 
     for (;;) {
-      const bytes = WholeStreamReader.#nextWholeBytes(stream, path);
+      const bytes = WholeStreamReader.#nextWholeBytes(stream);
 
       if (bytes === null) {
         return collector.finish();
@@ -92,7 +91,7 @@ export class WholeStreamReader {
    * @returns {BaseFabricValue} The value.
    */
   static #readWhole(stream, parser) {
-    const path   = stream.name;
+    const path   = stream.sourceName;
     const origin = WholeStreamReader.#originForWhole(stream);
 
     /** @type {?Uint8Array} */
@@ -102,7 +101,7 @@ export class WholeStreamReader {
     if ((stream instanceof FabricForwarder)
         && (origin.byte > 0)
         && (origin.column === 1)) {
-      firstBytes  = WholeStreamReader.#nextWholeBytes(stream, path);
+      firstBytes  = WholeStreamReader.#nextWholeBytes(stream);
       pulledFirst = true;
 
       if (firstBytes !== null) {
@@ -128,7 +127,7 @@ export class WholeStreamReader {
           firstBytes  = null;
           pulledFirst = false;
         } else {
-          bytes = WholeStreamReader.#nextWholeBytes(stream, path);
+          bytes = WholeStreamReader.#nextWholeBytes(stream);
         }
 
         const text = (bytes === null)
@@ -157,13 +156,14 @@ export class WholeStreamReader {
    * Pulls the next chunk of bytes for `readWhole` / `readRestText`.
    *
    * @param {FabricInputStream|FabricForwarder} stream The stream.
-   * @param {?string} path Stream name for errors, or `null`.
    * @returns {?Uint8Array} Non-empty bytes, or `null` at EOF.
    */
-  static #nextWholeBytes(stream, path) {
+  static #nextWholeBytes(stream) {
+    const { name } = stream;
+
     if (stream instanceof FabricRewindableInputStream) {
       const state = stream.rewindState;
-      const view  = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+      const view  = state.peekAt(0, StreamProtocol.BLOCK_SIZE, name);
 
       if (view === null) {
         return null;
@@ -173,9 +173,9 @@ export class WholeStreamReader {
 
       return view;
     } else if (stream instanceof FabricInputStream) {
-      stream.state.checkOpen(path);
+      stream.state.checkOpen(name);
 
-      const blob = stream.state.readSomeBlob(StreamProtocol.BLOCK_SIZE, path);
+      const blob = stream.state.readSomeBlob(StreamProtocol.BLOCK_SIZE, name);
 
       return (blob === null) ? null : blob.value;
     }

@@ -1,5 +1,5 @@
 import { IotaFactory } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, SourceName } from '@this/error';
 import {
   FabricFileSystem, FabricInputStream, FabricOutputStream, FabricTerminal,
   FabricVats
@@ -222,7 +222,7 @@ export class BuiltIns {
         : FabricOutputStream.makeState(stderr),
       stdin:       (stdin === null)
         ? null
-        : FabricInputStream.makeState(stdin),
+        : FabricInputStream.makeState(stdin, SourceName.STDIN),
       fileSystem, hasTerminal, terminal, vats,
       debugger:    hasDebugger
     });

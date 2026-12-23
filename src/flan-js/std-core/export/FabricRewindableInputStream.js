@@ -95,6 +95,15 @@ export class FabricRewindableInputStream extends FabricInputStream {
   }
 
   /**
+   * @override
+   * @returns {?string} The name of the wrapped stream's source, or this
+   * stream's name if that has none of its own.
+   */
+  get sourceName() {
+    return this.#rewindState.sourceName ?? this.name;
+  }
+
+  /**
    * Closes both this wrapper and its wrapped stream, freeing recorded history
    * and invalidating all live marks.
    *
