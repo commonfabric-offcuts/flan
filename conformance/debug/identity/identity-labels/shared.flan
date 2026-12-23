@@ -1,0 +1,17 @@
+class Pair {
+  unused const a
+  unused const b
+  constructor(a, b) {}
+}
+let pair = new Pair(@end, @end)
+let n = 1
+while (n < 24) {
+  pair = new Pair(pair, pair)
+  n += 1
+}
+// The lines, each without what is from its `(` on, which has a number of the
+// run's own.
+const lines = debugger.inspect(pair).split("\n").map(
+  fn (-, line) => line.split("(")[0]
+)
+{ count: lines.length, first: lines[0..2], innermost: lines[22..28], last: lines[(lines.length - 3)..] }

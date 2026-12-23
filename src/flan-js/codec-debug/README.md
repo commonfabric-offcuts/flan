@@ -8,9 +8,12 @@ plain text or as `@this/output` `Span`s. It writes with `@this/codec-fval1`'s
 FVAL1 throws for a tag outside the tag syntax, this writes it as it is if it
 fits the unquoted syntax Flan reads, and quoted as a string otherwise. There is
 no limit on depth because the form is never read back, though the writer is
-recursive, so the engine's call stack bounds it. Everything else is FVAL1's
-layout, unchanged, so the two cannot drift apart and FVAL1 pays nothing for
-this form's existence. There is no prefixed variant.
+recursive, so the engine's call stack bounds it. The private `ObjectWalk` finds,
+before the first object in a value is written, the objects which come up in it
+more than once, for the writer to label, and the state of each, where it is to
+be shown. Everything else is FVAL1's layout, unchanged, so the two cannot drift
+apart and FVAL1 pays nothing for this form's existence. There is no prefixed
+variant.
 
 ## References
 

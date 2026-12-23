@@ -1280,6 +1280,28 @@ unit tests check that over seeded random values in every write format, at
 widths from 50 through 200, in `fvi`'s palettes resolved for each color
 depth, and over the conformance suite.
 
+The `debug` writer makes a walk of the whole value before it writes the first
+object in it (`ObjectWalk`, in `@this/codec-debug`), since whether an object has
+a label depends on what comes after it. `Fval1Writer` takes from the walk the
+set of the objects to label, and the state of each object to show with one. It
+numbers the labels itself, as it writes them. A value with no object in it has
+no walk, and costs nothing more to write.
+
+* The writer takes each object's state from the walk and does not read it again.
+  The function which an incremental sink writes with is the host's, and could
+  run code of the program's which changes an object. Were the state read twice,
+  an object could then lead back to itself in what is written and not in what
+  was walked, and the text would not end.
+* The walk keeps what it has still to visit in memory, so it reaches any depth,
+  though the writer, which is recursive, does not.
+* The walk opens each array, record, pickle, and message at most twice, which is
+  enough to find that what is in it comes up more than once. The writer writes
+  one out at every place it is in, so the text of a small value whose parts are
+  shared many times over can be longer than any string. The writer stops there,
+  at the limit on a text's length. The walk writes nothing, so it has no such
+  limit to stop it, and takes time in proportion to the size of the value
+  instead.
+
 A few measurements (with `scripts/dev-bench`) settled the details:
 
 * Appending with `+=` beats collecting pieces in an array and joining them,
