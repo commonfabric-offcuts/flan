@@ -28,12 +28,13 @@ exit 1
 
 # An object made in the class's static initialization whose method reads the
 # class's static state, through `class.<name>`, while the class is not
-# ready, ends the run, whether or not that variable is assigned yet.
+# ready, ends the run, whether or not that variable is assigned yet. The error
+# is located at the `class.<name>`, and not at the call of the method.
 
 $ flan --eval 'unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T }'
 --
 stderr:
-program:1:62-72: Cannot use class `A` before its initialization is complete.
+program:1:89-95: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 

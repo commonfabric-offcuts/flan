@@ -1,3 +1,4 @@
+import { FabricArray, FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
@@ -113,6 +114,69 @@ export class FlanAst {
   }
 
   /**
+   * Gets the span which locates a node of a tree: its own, or that of the
+   * nearest node around it which has one, with any path which it inherits
+   * filled in.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @param {FlanNode} node The node. One which is not in the tree, as one which
+   *   `FreeVariables` makes for a name is not, is taken to be right inside the
+   *   root.
+   * @returns {?FlanSpan} The span, or `null` for none.
+   */
+  static nearestSpanOf(root, node) {
+    const spans = FlanAst.nearestSpansOf(root);
+
+    return spans.has(node)
+      ? /** @type {?FlanSpan} */ (spans.get(node))
+      : FlanAst.#locatingSpanOf(node, spans.get(root) ?? null);
+  }
+
+  /**
+   * Gets the span which locates each node of a tree, as {@link #nearestSpanOf}
+   * gets one. It is for the nodes which have none of their own, which a parse
+   * leaves few of, so a caller makes this once it has met one.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @returns {ReadonlyMap<object, ?FlanSpan>} The span of each node, or `null`
+   *   where neither the node nor any around it has one.
+   */
+  static nearestSpansOf(root) {
+    /** @type {Map<object, ?FlanSpan>} */
+    const result = new Map();
+    const add    = (/** @type {*} */ value,
+        /** @type {?FlanSpan} */ around) => {
+      if (value instanceof FabricPickle) {
+        const node = /** @type {*} */ (value);
+        const span = FlanAst.#locatingSpanOf(node, around);
+
+        if (!result.has(node)) {
+          result.set(node, span);
+        }
+
+        // An AST which a literal holds is data, and none of this tree.
+        if (node.kind !== 'literal') {
+          add(node.payload, span);
+        }
+      } else if (value instanceof FabricRecord) {
+        for (const [, field] of value.entries()) {
+          add(field, around);
+        }
+      } else if (value instanceof FabricArray) {
+        const items = value.items();
+
+        while (items.next()) {
+          add(items.element, around);
+        }
+      }
+    };
+
+    add(root, null);
+
+    return result;
+  }
+
+  /**
    * Gets a node with a `path` in its span: the same node, with its span's
    * `path` replaced by or set to the given one. For a node taken out of a
    * larger tree, whose span (or whose nodes' spans) left `path` to be
@@ -219,6 +283,27 @@ export class FlanAst {
         throw FlanArgError.mustBe('node', 'VarDef, Function, or Class');
       }
     }
+  }
+
+  /**
+   * Gets the span which locates a node, given that of the node around it.
+   *
+   * @param {FlanNode} node The node.
+   * @param {?FlanSpan} around The span which locates the node around it, with
+   *   its path filled in, or `null` for none.
+   * @returns {?FlanSpan} The span, with its path filled in, or `null` for none.
+   */
+  static #locatingSpanOf(node, around) {
+    const span = node.span ?? null;
+    const path = around?.path;
+
+    if (span === null) {
+      return around;
+    }
+
+    return ((span.path !== undefined) || (path === undefined))
+      ? span
+      : Object.freeze({ ...span, path });
   }
 
   /**

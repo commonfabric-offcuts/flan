@@ -104,7 +104,15 @@ export class MessageExec {
    *   `void`.
    */
   evaluateElseNull(frame) {
-    return this.#constant ?? this.#make(frame);
+    if (this.#constant !== null) {
+      return this.#constant;
+    }
+
+    try {
+      return this.#make(frame);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, this.#span);
+    }
   }
 
   /**
