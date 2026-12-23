@@ -65,9 +65,9 @@ export fn programLocationOf(span :: Record, program :: Record) :: ?String {
 The line for an error the program raised as it ran. It has, in order:
 
 * the name of the source of the value the program ran against, if there is one;
-* the location of the first frame of the error's stack, if it has one, but not
-  for a syntax error which a call of the program's raised, whose message is
-  located already;
+* the location of the first frame of the error's stack which is not built in, if
+  there is one, but not for a syntax error which a call of the program's raised,
+  whose message is located already;
 * the message of the error's problem.
 
 * args:
@@ -83,12 +83,12 @@ export fn runErrorLine(
   program :: Record,
   sourceName :: ?String
 ) :: String {
-  const head  = sourceName? ? `${shownName(sourceName)}: ` : ""
-  const stack = error.stack
-  const where = (((error.problem.tag == NOT_WELL_FORMED)
-      || (stack.length == 0) || !stack[0][@span]?)
+  const head   = sourceName? ? `${shownName(sourceName)}: ` : ""
+  const frames = error.stack.filter(fn (-, frame) => !frame[@builtIn]?)
+  const where  = (((error.problem.tag == NOT_WELL_FORMED)
+      || (frames.length == 0))
     ? ""
-    : spanWhere(stack[0][@span], program))
+    : spanWhere(frames[0][@span], program))
 
   return `${head}${where}${messageOf(error)}`
 }

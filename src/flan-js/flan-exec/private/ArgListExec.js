@@ -1,12 +1,14 @@
 import { FabricArray } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
+import { CallSite } from '#p/CallSite';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/Frames').RawFrame} RawFrame */
 
 /**
  * @typedef {{ exec: ExpressionExec, kind: 'one'|'opt'|'spread',
@@ -57,6 +59,10 @@ export class ArgListExec {
     this.#span   = span;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /**
    * @returns {?FlanSpan} The span of the arguments' expression, which an
@@ -143,11 +149,23 @@ export class ArgListExec {
 
     if (length > FabricArray.MAX_LENGTH) {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH), this.#span);
+        FlanRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH), this.#span,
+        ArgListExec.#CONCAT_FRAMES);
     }
 
     return (hole === -1) ? values : hole;
   }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {ReadonlyArray<RawFrame>} The frame of the call of `concat` which
+   * the arguments stand for.
+   */
+  static #CONCAT_FRAMES =
+    Object.freeze([CallSite.builtInFrame('concat')]);
 
   static {
     Object.freeze(this);

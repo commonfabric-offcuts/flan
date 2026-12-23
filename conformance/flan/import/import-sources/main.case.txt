@@ -361,14 +361,14 @@ exit 1
 
 #
 # A module may import from another, which the vat makes first, once:
-# `core:options` and `core:tty` throw their problems with the internal
-# module `sys:moduleErrors`' `raise()`, which locates each at the call into
-# the module that throws it, as a built-in function's is, in a program
-# which imports both.
+# `core:options` and `core:tty` both import the internal module
+# `sys:moduleErrors`, here in a program which imports both. An error which each
+# throws is located at the program's call of it, as a built-in function's is,
+# though its stack begins in the module.
 #
 
 $ flan both.flan
-[{length:12,path:"both.flan",start:337},{length:21,path:"both.flan",start:375}]
+[["both.flan@426+12","core:options"],["both.flan@460+21","core:tty"]]
 --
 
 #
@@ -383,10 +383,10 @@ program:1:1-33: Cannot import from `sys:options`: no such source.
 --
 exit 1
 
-$ flan --eval 'import { raise } from sys:moduleErrors; => raise'
+$ flan --eval 'import { contentOf } from sys:moduleErrors; => contentOf'
 --
 stderr:
-program:1:1-38: Cannot import from `sys:moduleErrors`: no such source.
+program:1:1-42: Cannot import from `sys:moduleErrors`: no such source.
 --
 exit 1
 

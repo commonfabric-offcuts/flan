@@ -1,7 +1,6 @@
 ---
-Throwing an error located at the call into a module, as a built-in function's
-error is, and quoting a string in the problem's text as a message quotes one.
-The modules of the `core:` sources throw their problems this way.
+Quoting a string in the text of a problem, and of a message, for the modules
+in `core/` and `sys:`.
 ---
 
 import { locationOf } from core:errors
@@ -37,7 +36,6 @@ export fn contentOf(text :: String) :: String {
 
   return `${text as Array, array: each}`
 }
-
 ---
 Gets a string's content as a whole message quotes it, for a message which is
 put together in Flan and not made from a problem's facts: as
@@ -51,41 +49,3 @@ which are not graphic in a `\u{...}` escape.
 export fn shownContentOf(text :: String) :: String => (
   // A location shows its path so.
   locationOf({ path: contentOf(text) }) ?? "")
-
----
-The path of a frame's span.
-
-* args:
-  * frame: The frame.
-* returns: The path, or `""` for a span with none.
----
-fn pathOf(frame :: Record) :: String => frame[@span][@path] ?? ""
-
----
-A test of an array's elements, as `filter()` takes one, which keeps the
-frames whose span's path is not the given one.
-
-* args:
-  * path: The path.
-* returns: The test, a function of an index and a frame.
----
-fn notIn(path :: String) :: Function => fn (-, frame) => (pathOf(frame) != path)
-
----
-Throws a problem, located at the call into the module which calls this
-function. The error's stack leaves out the frames of this module's code and of
-the calling module's, so that its first frame is the call into the calling
-module, as a built-in function's error is located at its call.
-
-* args:
-  * problem: The problem, a pickle.
----
-export fn raise(problem :: Pickle) :: void {
-  // The first frame is the `new`, in this module; the first of another
-  // module's is the call of this function, in the calling module.
-  const frames  = new Error(problem).stack
-  const outside = frames.filter(notIn(pathOf(frames[0])))
-  const stack   = outside.filter(notIn(pathOf(outside[0])))
-
-  throw { problem, :stack }
-}

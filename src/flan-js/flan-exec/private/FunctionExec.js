@@ -7,12 +7,14 @@ import { FabricGuard } from '@this/std-core';
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
+import { GuardCheck } from '#p/GuardCheck';
 import { LiteralExec } from '#p/LiteralExec';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').IotaMaker} IotaMaker */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/CallSite').CallSite} CallSite */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /**
@@ -679,13 +681,13 @@ export class FunctionExec {
       const guards    = /** @type {ResolvedGuards} */ (resolved);
 
       body = () => {
-        if (guards.resolve !== null) {
-          guards.resolve();
-        }
-
         const state    = Frames.state;
         const caller   = state.top;
         const callSite = state.callSite;
+
+        if (guards.resolve !== null) {
+          guards.resolve();
+        }
 
         state.top = { name: this.#name, callSite, caller, iotaFactory };
 
@@ -705,6 +707,10 @@ export class FunctionExec {
       const argGuards = guards.args;
 
       body = (/** @type {Array<*>} */ ...args) => {
+        const state    = Frames.state;
+        const caller   = state.top;
+        const callSite = state.callSite;
+
         if (guards.resolve !== null) {
           guards.resolve();
         }
@@ -714,13 +720,10 @@ export class FunctionExec {
         this.#bindArgs(locals, args);
 
         if (argGuards !== null) {
-          this.#checkArgs(locals, argGuards);
+          this.#checkArgs(locals, argGuards, callSite);
         }
 
         const callFrame = new ExecFrame(locals, captures, iotaFactory);
-        const state     = Frames.state;
-        const caller    = state.top;
-        const callSite  = state.callSite;
 
         state.top = { name: this.#name, callSite, caller, iotaFactory };
 
@@ -826,40 +829,29 @@ export class FunctionExec {
    * @param {Array<*>} locals The activation's local slots with bound arguments.
    * @param {ReadonlyArray<?BaseFabricValue>} guards Pre-evaluated guards,
    *   parallel to {@link #argChecks}.
+   * @param {?CallSite} callSite The site of the call, which is recorded again
+   *   once this is done; or `null` if the host made it.
    */
-  #checkArgs(locals, guards) {
+  #checkArgs(locals, guards, callSite) {
     const checks = /** @type {ReadonlyArray<ArgGuardCheck>} */ (
       this.#argChecks);
 
-    for (let i = 0; i < checks.length; i++) {
-      const value = locals[checks[i].slot];
+    try {
+      for (let i = 0; i < checks.length; i++) {
+        const value = locals[checks[i].slot];
 
-      if (value === null) {
-        // An omitted optional argument is not checked.
-        continue;
-      }
-
-      const guard = /** @type {BaseFabricValue} */ (guards[i]);
-
-      // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
-      // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
-      // throws the same `NotAccepted` error directly.
-      if (guard instanceof FabricClass) {
-        if (!guard.isInstance(value)) {
-          throw FlanRuntimeError.notAccepted(
-            guard.classNameString, value.className);
+        if (value !== null) {
+          // An omitted optional argument is not checked.
+          FunctionExec.#checkArg(
+            /** @type {BaseFabricValue} */ (guards[i]), value);
         }
-        continue;
-      } else if (guard instanceof FabricGuard) {
-        // Fast path for a built-in `Guard`: `Guard` is final, so its
-        // `assertAccepts` cannot be overridden.
-        guard.assertAccepts(value);
-        continue;
       }
-
-      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
-
-      method.call(guard, value);
+    } catch (e) {
+      // The check is part of the call, and so is an error of whichever built-in
+      // made that, if one did.
+      throw FlanRuntimeError.withSpan(e, null, callSite?.builtIns ?? null);
+    } finally {
+      Frames.state.callSite = callSite;
     }
   }
 
@@ -901,7 +893,7 @@ export class FunctionExec {
       // Fast path for a built-in `Guard`: `Guard` is final, so its
       // `assertAccepts` cannot be overridden.
       try {
-        Frames.state.callSite = span;
+        Frames.state.callSite = GuardCheck.siteOf(span);
         guard.assertAccepts(result);
       } catch (e) {
         throw FlanRuntimeError.withSpan(e, span);
@@ -913,7 +905,7 @@ export class FunctionExec {
     try {
       const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
-      Frames.state.callSite = span;
+      Frames.state.callSite = GuardCheck.siteOf(span);
       method.call(guard, result);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
@@ -940,6 +932,38 @@ export class FunctionExec {
    * which produces `void` where it may not.
    */
   static #RESULT_USE = 'the result of this function';
+
+  /**
+   * Checks one argument's value against its guard, as part of a call.
+   *
+   * @param {BaseFabricValue} guard The guard.
+   * @param {BaseFabricValue} value The value.
+   */
+  static #checkArg(guard, value) {
+    if (guard instanceof FabricClass) {
+      // Fast path for a class (built-in or user-defined):
+      // `Class.assertAccepts` cannot be overridden, so `isInstance` agrees with
+      // `assertAccepts` and throws the same `NotAccepted` error directly.
+      if (!guard.isInstance(value)) {
+        throw FlanRuntimeError.notAccepted(
+          guard.classNameString, value.className);
+      }
+    } else if (guard instanceof FabricGuard) {
+      // Fast path for a built-in `Guard`: `Guard` is final, so its
+      // `assertAccepts` cannot be overridden.
+      const state = Frames.state;
+
+      state.isCheckingArg = true;
+
+      try {
+        guard.assertAccepts(value);
+      } finally {
+        state.isCheckingArg = false;
+      }
+    } else {
+      FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1).call(guard, value);
+    }
+  }
 
   /**
    * Evaluates a guard expression against `frame`, throwing a `VoidUsed` error

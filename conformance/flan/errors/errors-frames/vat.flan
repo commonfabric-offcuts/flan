@@ -1,0 +1,36 @@
+import { locationOf } from core:errors
+import { flanCode } from core:dataFormats
+
+---
+Prints the location of the error which a function throws, and the names of its
+stack's frames, but for those of this function and of what calls it.
+---
+fn show(what :: String, f :: Function) :: void {
+  try { f() } catch (e) {
+    const names = e.stack.map(fn (-, frame) {
+      const name = (frame[@name] ?? @"(none)").string
+
+      => `${frame[@builtIn]? ? "*" : ""}${name}`
+    })
+    const end   = names.locate("show") ?? names.length
+
+    stdout.printStr(`${what}: ${locationOf(e) ?? "nowhere"}: `)
+    stdout.printStr(`${names[..!end], array: { sep: ", " }}\n`)
+  }
+}
+
+const text = """
+  fn main() => {
+    call:  fn call(f) => f(1),
+    end:   fn end() => intrinsics.exit.break(0),
+    fails: fn fails(-, -) => 1 + "a"
+  }
+  """
+const face = vats.make(flanCode.parse(text, path: "child")).init()
+
+show("raised in the vat",   fn () => face[@fails](1, 2))
+show("map",                 fn () => [1].map(face[@fails]))
+show("called back",         fn () => face[@call](fn back(x) => x + "a"))
+show("ends",                fn () => face[@end]())
+show("ended",               fn () => face[@call](1))
+show("ended, called back",  fn () => [1].map(face[@fails]))

@@ -165,10 +165,9 @@ handled or the run ends.
 After an entry which a failure of the engine, an error which ends the run, or
 `Ctrl-C` stopped, a session restores a checkpoint and goes on in the same vat,
 which keeps the count of `iota`s, the positions of streams, and the state of
-child vats as the entry left them, but for a child in the middle of a call when
-a failure stopped the entry, which ends (see
-[checkpoints](../tools/flan.md#checkpoints)). So a later entry can
-see how far the failed one got: after an entry whose recursion, making an
+child vats as the entry left them, but for a child which was in the middle of a
+call, which ends (see [checkpoints](../tools/flan.md#checkpoints)). So a later
+entry can see how far the failed one got: after an entry whose recursion, making an
 `iota` a call, ran out of stack at about 680 calls, the next `iota` is
 `#Iota(690)`. This is the session's departure, by design, and not to be closed
 but by starting a new session.

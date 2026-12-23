@@ -898,6 +898,7 @@ export class FabricIntrinsics extends FabricObject {
         const user = target.methodElseNull(name);
 
         if (user !== null) {
+          FabricObject.noteCallback();
           return user.call([arg]);
         }
       } else if (target instanceof FabricForwarder) {
@@ -918,6 +919,8 @@ export class FabricIntrinsics extends FabricObject {
     const most = method.length + BaseFabricValue.optArgsOf(method);
 
     if (most < 1) {
+      // It's the operator's call which is wrong, not the one of the operator.
+      FabricObject.noteCallback();
       throw FlanRuntimeError.methodArgCount(name, most, 1);
     }
 

@@ -26,11 +26,8 @@ writing it.
 * `fviOptions.flan` -- `fvi`'s command line: the description of its options, the
   reading of its arguments by that, all but what needs a file, and the usage
   summary.
-* `moduleErrors.flan` -- The errors a module throws for its caller:
-  `raise()`, which throws a problem located at the call into the module
-  which calls it, as a built-in function's error is located at its call;
-  the modules in `core/` throw their problems with it. Also the quoting of a
-  string in the text of a problem, and of a message.
+* `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
+  of a message, for the modules in `core/` and `sys:`.
 * `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
   record, with the messages about what is wrong with it, and the palette which
   it and the facts about an output come to.

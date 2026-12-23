@@ -1,22 +1,24 @@
 import { fval1 } from core:dataFormats
+import { locationOf } from core:errors
 import { parse } from core:options
 import { resolvePalette } from core:tty
 
 ---
-The span of the first frame of the error a function throws.
+What the error a function throws has: where it is, and the path of the first
+frame of its stack.
 ---
-fn firstSpanOf(f) :: Record {
+fn whereOf(f) :: Array {
   try {
     f()
-    return @none
+    return []
   } catch (e) {
-    return e.stack[0][@span]
+    return [locationOf(e), e.stack[0][@span][@path]]
   }
 }
 
-const spans = [
-  firstSpanOf(fn () => parse(1, [])),
-  firstSpanOf(fn () => resolvePalette({}, 1))
+const places = [
+  whereOf(fn () => parse(1, [])),
+  whereOf(fn () => resolvePalette({}, 1))
 ]
 
-fval1.write(stdout, spans, layout: @compact)
+fval1.write(stdout, places, layout: @compact)

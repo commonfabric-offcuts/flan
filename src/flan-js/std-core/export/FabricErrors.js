@@ -15,7 +15,8 @@ import { FabricError } from '#x/FabricError';
  *   problem and the `debug` form of any other; given an `Error`, its
  *   problem's.
  * * `locationOf(span, ?text)`: where a span is, as a host reports it: by
- *   lines and columns with the source text, by code points without it.
+ *   lines and columns with the source text, by code points without it; given
+ *   an `Error`, where a host reports that it is.
  */
 export class FabricErrors {
   // @defaultConstructor
@@ -36,7 +37,7 @@ export class FabricErrors {
    * The function `locationOf()`.
    *
    * @param {BaseFabricValue} span The span, a record of `path`, `start`, and
-   *   `length`, any of which may be absent.
+   *   `length`, any of which may be absent; or an `Error`.
    * @param {BaseFabricValue} [text] The source text, if to hand.
    * @returns {?FabricString} The location, or `null` (`void`) for none.
    */
@@ -45,13 +46,33 @@ export class FabricErrors {
 
     BaseFabricValue.mustBeValue(span);
 
-    if (!(span instanceof FabricRecord)) {
+    const isError = (span instanceof FabricError);
+
+    if (!(isError || (span instanceof FabricRecord))) {
       throw FlanRuntimeError.methodArgClass(name, 1, 'Record', span.className);
     } else if ((text !== undefined) && !(text instanceof FabricString)) {
       BaseFabricValue.mustBeValue(text);
       throw FlanRuntimeError.methodArgClass(name, 2, 'String', text.className);
     }
 
+    const theSpan = isError
+      ? (span.reportSpan ?? {})
+      : FabricErrors.#spanOf(name, span);
+    const result  = SpanText.locationOf(
+      (text === undefined) ? null : text.value, null, theSpan);
+
+    return (result === null) ? null : FabricString.from(result);
+  }
+
+  /**
+   * Gets a span from the record of one which a function is given.
+   *
+   * @param {string} name The function's name.
+   * @param {FabricRecord} span The record, the function's first argument.
+   * @returns {{ path?: string, start?: number, length?: number }} The span.
+   * @throws {FlanRuntimeError} Thrown if a field of it is wrong.
+   */
+  static #spanOf(name, span) {
     /** @type {{ path?: string, start?: number, length?: number }} */
     const theSpan = {};
 
@@ -82,10 +103,7 @@ export class FabricErrors {
       theSpan.path = path.value;
     }
 
-    const result = SpanText.locationOf(
-      (text === undefined) ? null : text.value, null, theSpan);
-
-    return (result === null) ? null : FabricString.from(result);
+    return theSpan;
   }
 
   /**
@@ -123,7 +141,7 @@ export class FabricErrors {
         try {
           return impl(...args);
         } catch (e) {
-          throw FlanRuntimeError.forFunction(e, name);
+          throw FlanRuntimeError.forFunction(e, name, 'core:errors');
         }
       }, false, optCount);
   }

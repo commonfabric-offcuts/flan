@@ -35,7 +35,7 @@ $ flan
   className: @Symbol
 }
 > e.stack.length
-1
+2
 > e.cause?
 false
 ```
@@ -72,8 +72,8 @@ made by the vat which it is made in, when it is made.
   (`core.problem.NotWellFormed@1`; the [errors
   catalog](../../../../../docs/flan/errors.md#runtime-errors) names each one's
   problem). Its stack is captured as it leaves the function it arose in, or at
-  the `try` it reaches first, so its first frame is where it arose (for a syntax
-  error, the call which raised it).
+  the `try` it reaches first, so its first frame is where it arose, which may be
+  in the built-in method which found it.
 * By its crossing into another
   [vat](../../../../../docs/flan/vats.md#what-crosses): an error of
   one vat is made again in each vat it crosses into, once, of the same problem
@@ -126,8 +126,8 @@ export final class Error extends Object {
     * cause: The error which this one wraps; by default, none.
     * stack: The stack to have instead of the captured one, `[]` for none. Each
       element is a frame, as [`.stack`](#stack) has them: a record with a `span`
-      and an optional `name`, where the `span` has only the fields which a
-      [span](../../../../../docs/flan/ast/spans.md) does.
+      and, each optional, a `name` and a `builtIn`, where the `span` has only
+      the fields which a [span](../../../../../docs/flan/ast/spans.md) does.
   ---
   constructor(
     unused problem :: Pickle,
@@ -165,9 +165,13 @@ export final class Error extends Object {
   * The `span` is the [span](../../../../../docs/flan/ast/spans.md) of
     what was being evaluated in the frame. In the first frame, that is where the
     error arose, and in each later one, it is the call of the frame before it.
-  * The `name` is that of the function which the frame is a call of, as a
-    symbol. It is absent at the top of the program, for an anonymous function,
-    and for a class's own code, such as its constructor.
+  * The `name` is that of the function or method which the frame is a call of,
+    as a symbol. It is absent at the top of the program, for an anonymous
+    function, and for a class's own code, such as its constructor.
+  * The `builtIn` is `true` for a frame of [what is built
+    in](../../../../../docs/flan/try-and-throw.md#frames-of-what-is-built-in),
+    and absent for any other. The `span` of such a frame may be only the import
+    source which declares the method or function, as its `path`.
 
   What has a frame is stated with [`try` and
   `throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw).

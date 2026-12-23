@@ -3,8 +3,8 @@ Rendering the parts of an [error](./base/Error.flan) as text, as a host reports
 an uncaught one.
 
 `fvi` and `flan` report an uncaught error as <code><i>location</i>:
-<i>message</i></code>: the location of the first frame of its stack, and the
-message of its problem.
+<i>message</i></code>: the location of the first frame of its stack which is not
+built in, and the message of its problem.
 
 ```console
 $ flan
@@ -12,7 +12,7 @@ $ flan
 > const e = try { => [1][@x] } catch (e) { => e }
 > messageOf(e)
 "Index must be an `Int`; got a value of class `Symbol`."
-> locationOf(e.stack[0][@span])
+> locationOf(e)
 "entry2@19+7"
 > locationOf({ start: 3, length: 3 }, "ab\ncdef")
 "2:1-3"
@@ -98,7 +98,12 @@ What `messageOf()` takes.
 const PickleOrError = union(Pickle, Error)
 
 ---
-Gives the location of a span, as an error report writes it.
+What `locationOf()` takes.
+---
+const RecordOrError = union(Record, Error)
+
+---
+Gives the location of a span, or of an `Error`, as an error report writes it.
 
 * With the source text, it is by lines and columns,
   <code><i>path</i>:<i>line</i>:<i>column</i></code>. If the span is longer than
@@ -112,6 +117,12 @@ characters which are not graphic (see [quoting in
 messages](../../../../docs/flan/errors.md#quoting-in-messages)). Where
 the span has no `start`, the location is the path alone.
 
+An `Error` is located at the span of the first frame of its stack which is not
+[built
+in](../../../../docs/flan/try-and-throw.md#frames-of-what-is-built-in). There is
+no location for one with no such frame, nor for one of a syntax error which a
+call raised, `NotWellFormed`, whose message begins with its own.
+
 ```console
 $ flan
 > import { locationOf } from core:errors
@@ -119,16 +130,25 @@ $ flan
 "a.flan@3+3"
 > locationOf({ path: "a.flan", start: 3, length: 3 }, "ab\ncdef")
 "a.flan:2:1-3"
+> const e = try { => [1].with(@a, 2) } catch (e) { => e }
+> locationOf(e)
+"entry4@19+15"
+> locationOf(e.stack[0][@span])
+"core:base"
 ```
 
 * args:
   * span: The span, a record with the fields of a
     [`Span`](../../../../docs/flan/ast/spans.md), such as the `span` of a
-    frame of an error's stack.
+    frame of an error's stack; or an `Error`.
   * text: The text of the source which the span is in.
-* returns: The location, or `void` for a span with neither a path nor a `start`.
+* returns: The location, or `void` for a span with neither a path nor a `start`,
+  and for an `Error` with no location.
 ---
-export fn locationOf(unused span :: Record, unused text :: ?String) :: ?String {
+export fn locationOf(
+  unused span :: RecordOrError,
+  unused text :: ?String
+) :: ?String {
   throw #core.DocSkeleton@1 {}
 }
 

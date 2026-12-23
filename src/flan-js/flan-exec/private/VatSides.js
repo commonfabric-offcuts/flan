@@ -18,6 +18,7 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/Vat').Vat} Vat */
+/** @typedef {import('#p/Frames').VatCall} VatCall */
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
 /**
@@ -363,6 +364,38 @@ export class VatSides {
       VatSides.cross(new FabricRecord([...keywords]), from, to));
 
     return [inArgs, new Map(record.entries())];
+  }
+
+  /**
+   * Ends each vat which a `Ctrl-C` stopped in the middle of a call. It runs
+   * nothing on its way out, and so leaves the calls which it cut off noted as
+   * in progress, where a failure leaves none, having ended the vats itself.
+   *
+   * @param {?VatCall} outer The call into a vat which was in progress before
+   *   what was interrupted began, or `null` for none.
+   */
+  static endInterrupted(outer) {
+    /** @type {Array<VatHandle>} */
+    const handles = [];
+
+    for (let call = Frames.state.vatCall; (call !== outer) && (call !== null);
+      call = call.outer) {
+      const { handle } = call.side;
+
+      if (handle !== null) {
+        handles.push(handle);
+      }
+    }
+
+    // All are marked first, as the ending of one ends those beneath it, for
+    // another reason.
+    for (const handle of handles) {
+      handle.markInterrupted();
+    }
+
+    for (const handle of handles) {
+      handle.end();
+    }
   }
 
   /**

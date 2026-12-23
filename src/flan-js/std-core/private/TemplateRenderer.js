@@ -380,6 +380,10 @@ export class TemplateRenderer {
     const max    = StringUtil.MAX_LENGTH;
     let   result = spec.open;
 
+    if (spec.map !== null) {
+      FabricObject.noteCallback();
+    }
+
     for (let i = 0; i < count; i++) {
       const element = /** @type {BaseFabricValue} */ (value.getElseNull(i));
       let   item    = element;

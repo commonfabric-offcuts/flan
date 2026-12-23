@@ -1,5 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 
+import { CallSite } from '#p/CallSite';
 import { Evaluation } from '#p/Evaluation';
 import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
@@ -9,12 +10,6 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
-
-/**
- * @type {{ top: *, callSite: * }} The state of the chain of activations (see
- * `Frames`), held here for a call site to record itself without a lookup.
- */
-const FRAMES = Frames.state;
 
 /**
  * The executable form of a `Call` whose message is made as it runs and
@@ -67,7 +62,7 @@ export class SendExec {
   /**
    * Evaluates this call in the given frame. A runtime error carries the
    * span of the innermost node which has one (see
-   * `FlanRuntimeError.withSpan()`): of the target or the message if one of
+   * `Frames.errorOfCall()`): of the target or the message if one of
    * those failed, or of the message if it is not a `message`; and otherwise
    * this call's.
    *
@@ -79,6 +74,9 @@ export class SendExec {
    *   lacks the method, the count is wrong, or the method fails.
    */
   evaluateElseNull(frame) {
+    // The site's method is known only once the message is.
+    let site = new CallSite(this.#span);
+
     try {
       const receiver = this.#target.evaluateElseNull(frame);
 
@@ -87,7 +85,8 @@ export class SendExec {
       }
 
       const message  = this.#messageOf(frame);
-      const caller   = new MethodCaller(message.name.string);
+      const name     = message.name.string;
+      const caller   = new MethodCaller(name);
       const args     = [];
       const items    = message.args.items();
 
@@ -96,10 +95,12 @@ export class SendExec {
         args.push(/** @type {BaseFabricValue} */ (items.element));
       }
 
-      FRAMES.callSite = this.#span;
-      return caller.invoke(receiver, args, new Map(message.keywords.entries()));
+      site = new CallSite(this.#span, name);
+
+      return caller.invoke(
+        receiver, args, new Map(message.keywords.entries()), site);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, this.#span);
+      throw Frames.errorOfCall(e, site);
     }
   }
 

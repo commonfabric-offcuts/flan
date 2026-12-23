@@ -36,24 +36,28 @@ describe('FabricError', () => {
 
   test('makes its stack from raw frames once, on first read', () => {
     const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, [
-      { span: { path: 'p', start: 3, length: 2 }, name: 'f' },
-      { span: { start: 9 }, name: null }
+      { span: { path: 'q' }, name: 'm', builtIn: true },
+      { span: { path: 'p', start: 3, length: 2 }, name: 'f', builtIn: false },
+      { span: { start: 9 }, name: null, builtIn: false }
     ]);
     const stack = error.stack;
 
     expect(stack).toBeInstanceOf(FabricArray);
     expect(error.stack).toBe(stack);
-    expect(stack.length).toBe(2);
+    expect(stack.length).toBe(3);
 
-    const first = /** @type {FabricRecord} */ (stack.getElseNull(0));
+    const [first, second, third] = [0, 1, 2].map(
+      (i) => /** @type {FabricRecord} */ (stack.getElseNull(i)));
 
-    expect(first.getElseNull('name')).toEqual(new FabricSymbol('f'));
-    expect(first.getElseNull('span')).toEqual(new FabricRecord([
+    expect(first.getElseNull('builtIn')).toBe(FabricBoolean.TRUE);
+    expect(first.getElseNull('name')).toEqual(new FabricSymbol('m'));
+    expect(second.getElseNull('builtIn')).toBeNull();
+    expect(second.getElseNull('name')).toEqual(new FabricSymbol('f'));
+    expect(second.getElseNull('span')).toEqual(new FabricRecord([
       ['length', new FabricInt(2n)], ['path', FabricString.from('p')],
       ['start', new FabricInt(3n)]
     ]));
-    expect(/** @type {FabricRecord} */ (stack.getElseNull(1))
-      .getElseNull('name')).toBeNull();
+    expect(third.getElseNull('name')).toBeNull();
   });
 
   test('keeps a stack given as a value', () => {
@@ -65,7 +69,7 @@ describe('FabricError', () => {
 
   test('has one carrier, with its message and first frame\'s span', () => {
     const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
-      [{ span: { path: 'p', start: 3, length: 2 }, name: null }]);
+      [{ span: { path: 'p', start: 3, length: 2 }, name: null, builtIn: false }]);
     const carrier = error.carrier;
 
     expect(carrier).toBeInstanceOf(FlanRuntimeError);
@@ -83,6 +87,42 @@ describe('FabricError', () => {
       pickle('my.Oops@1', []), null, given);
 
     expect(error.carrier.span).toEqual({ start: 4 });
+  });
+
+  describe('`reportSpan`', () => {
+    const builtIn = { span: { path: 'core:base' }, name: 'm', builtIn: true };
+    const own     = { span: { start: 4 }, name: null, builtIn: false };
+
+    test('is that of the first frame which is not built in', () => {
+      const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
+        [builtIn, builtIn, own, { ...own, span: { start: 5 } }]);
+      const given = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
+        error.stack);
+
+      expect(error.reportSpan).toEqual({ start: 4 });
+      expect(error.carrier.span).toEqual({ start: 4 });
+      expect(given.reportSpan).toEqual({ start: 4 });
+      expect(given.carrier.span).toEqual({ start: 4 });
+    });
+
+    test('is `null` with no such frame', () => {
+      const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
+        [builtIn]);
+      const given = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null,
+        error.stack);
+
+      expect(error.reportSpan).toBeNull();
+      expect(given.reportSpan).toBeNull();
+      expect(new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, [])
+        .reportSpan).toBeNull();
+    });
+
+    test('is `null` for a problem whose message has its own location', () => {
+      const error = new FabricError(iotas.makeIota(),
+        pickle('core.problem.NotWellFormed@1', []), null, [own]);
+
+      expect(error.reportSpan).toBeNull();
+    });
   });
 
   test('rejects a problem which is not a pickle, and a bad cause', () => {
@@ -373,10 +413,11 @@ describe('stacks as values', () => {
 
   const SPAN = FabricError.spanValueOf({ path: 'p', start: 3, length: 4 });
 
-  test('takes an `array` of frames, each of a span and, optionally, a name', () => {
+  test('takes an `array` of frames, each of a span and, optionally, a name and whether it is built in', () => {
     expect(FabricError.stackProblemElseNull(new FabricArray([]))).toBeNull();
     expect(FabricError.stackProblemElseNull(new FabricArray([
       frame([['name', new FabricSymbol('f')], ['span', SPAN]]),
+      frame([['builtIn', FabricBoolean.TRUE], ['span', SPAN]]),
       frame([['span', new FabricRecord([])]])
     ]))).toBeNull();
   });
@@ -389,6 +430,11 @@ describe('stacks as values', () => {
     [[frame([['span', SPAN], ['name', FabricString.from('f')]])],
       'The `name` of its element at index 0 must be a `Symbol`; got a value of'
         + ' class `String`.'],
+    [[frame([['span', SPAN], ['builtIn', FabricBoolean.FALSE]])],
+      'The `builtIn` of its element at index 0 must be `true`; got `false`.'],
+    [[frame([['span', SPAN], ['builtIn', new FabricInt(1n)]])],
+      'The `builtIn` of its element at index 0 must be `true`; got a value of'
+        + ' class `Int`.'],
     [[frame([['span', new FabricInt(1n)]])],
       'The `span` of its element at index 0 must be a `Record`; got a value of'
         + ' class `Int`.'],
@@ -460,5 +506,18 @@ describe('FabricErrors', () => {
     expect(call('locationOf', new FabricRecord([]))).toBeNull();
     expect(() => call('locationOf', span, new FabricInt(1n)))
       .toThrow(/Argument 2 of `locationOf\(\)` must be/);
+  });
+
+  test('`locationOf()` renders where an error is reported', () => {
+    const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, [
+      { span: { path: 'core:base' }, name: 'm', builtIn: true },
+      { span: { start: 2, length: 2 }, name: null, builtIn: false }
+    ]);
+    const none  = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, []);
+
+    expect(call('locationOf', error).value).toBe('@2+2');
+    expect(call('locationOf', error, FabricString.from('a\nbcd')).value)
+      .toBe('2:1-2');
+    expect(call('locationOf', none)).toBeNull();
   });
 });

@@ -46,9 +46,9 @@ program:1:1-31: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a 
 exit 1
 
 #
-# The first frame of the stack has the same span.
+# A program finds the same location of an error which it catches.
 #
 
-$ flan --eval 'try { => [1, 2].with("a", 3) } catch (e) { => errors.locationOf(e.stack[0][@span]) }'
+$ flan --eval 'try { => [1, 2].with("a", 3) } catch (e) { => errors.locationOf(e) }'
 "program@9+19"
 --
