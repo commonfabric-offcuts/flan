@@ -258,6 +258,38 @@ describe('DebugStringifier.write()', () => {
     }
   });
 
+  test('labels an `iota` or object which comes up more than once, in every form', () => {
+    const value = prepare('[stdout, stdout.iota, stdout, #T@1(stderr)]')
+      .evaluate(envOf(newVat()));
+    const text  =
+      '[#1=#OutputStream(stdout),#Iota(stdout),#1,#T@1(#OutputStream(stderr))]';
+
+    // Whether it is to show state or not: no object here has any.
+    for (const state of [false, true]) {
+      const spans =
+        DebugStringifier.spans(value, DebugStringifier.COMPACT, 2, state);
+      const sink  = new TextSink();
+
+      DebugStringifier.write(value, DebugStringifier.COMPACT, sink, 2, state);
+
+      expect(sink.text).toBe(text);
+      expect(Span.textOf(spans)).toBe(text);
+      expect(spans.filter((sp) => sp.kind.name === 'keyword')
+        .map((sp) => sp.text)).toStrictEqual(['#1=', '#1']);
+      expect(
+        DebugStringifier.stringify(value, DebugStringifier.INDENTED, 2, state))
+        .toBe('[\n  #1=#OutputStream(stdout),\n  #Iota(stdout),\n  #1,\n'
+          + '  #T@1(#OutputStream(stderr))\n]');
+    }
+  });
+
+  test('numbers the labels of each value from 1', () => {
+    const value = prepare('[stdout, stdout]').evaluate(envOf(newVat()));
+
+    expect(compact(value)).toBe('[#1=#OutputStream(stdout),#1]');
+    expect(compact(value)).toBe('[#1=#OutputStream(stdout),#1]');
+  });
+
   test('checks its format', () => {
     const value = program('1');
 

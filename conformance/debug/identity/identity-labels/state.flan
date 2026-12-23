@@ -1,0 +1,26 @@
+class Box {
+  unused let held
+  constructor(held) {}
+  public hold(value) :: void {
+    held = value
+  }
+}
+class Counted {
+  unused static let last = @none
+  static public note(value) :: void {
+    last = value
+  }
+}
+const inner = new Box(1)
+const outer = new Box([inner, { again: inner }])
+const own   = new Box(@none)
+own.hold(own)
+Counted.note([Counted, inner])
+const i = inner.iota.sequence
+const o = outer.iota.sequence
+[
+  debugger.inspect([inner, inner], layout: @compact) == `[#1=#Box(${i}) {held:1},#1]`,
+  debugger.inspect({ a: inner, b: outer }, layout: @compact) == `{a:#1=#Box(${i}) {held:1},b:#Box(${o}) {held:[#1,{again:#1}]}}`,
+  debugger.inspect(own, layout: @compact) == `#1=#Box(${own.iota.sequence}) {held:#1}`,
+  debugger.inspect(Counted, layout: @compact) == `#1=#Class(Counted) {last:[#1,#Box(${i}) {held:1}]}`
+]

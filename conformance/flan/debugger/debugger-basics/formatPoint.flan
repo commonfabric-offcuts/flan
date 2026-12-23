@@ -4,5 +4,5 @@ class Point {
 }
 const p = new Point()
 stdout.printStr(`${p.iota.sequence}\n`)
-debugger.format.write(stdout, [p, { q: p }], layout: @compact)
+debugger.format.write(stdout, [1, { q: p }], layout: @compact)
 debugger.format.write(stdout, p)

@@ -1,0 +1,169 @@
+#
+# Labels in the `debug` form: an identity-bearing object which comes up more
+# than once in a value's text is written the first time with `#<n>=` before it,
+# and each time after that as `#<n>` alone, with `<n>` counting from 1 in the
+# order written.
+#
+
+$ fvi --no-read --write-format=debug:compact '[stdout, stdout, stdout]; [stdout, stderr]'
+[#1=#OutputStream(stdout),#1,#1]
+[#OutputStream(stdout),#OutputStream(stderr)]
+--
+
+$ fvi --no-read --write-format=debug '[stdout, { out: stdout }]'
+[
+  #1=#OutputStream(stdout),
+  {
+    out: #1
+  }
+]
+--
+
+#
+# Every kind is labeled: a function, which can then be told from another of its
+# name; a class; and an `iota`, which is not the object it is the `iota` of.
+#
+
+$ fvi --no-read --write-format=debug:compact 'const fns = [fn f() => 1, fn f() => 2]; [...fns, fns[0]]'
+[#1=#Function(f),#Function(f),#1]
+--
+
+$ fvi --no-read --write-format=debug:compact '[Int, stdout.iota, stdout, Int, stdout.iota]'
+[#1=#Class(Int),#2=#Iota(stdout),#OutputStream(stdout),#1,#2]
+--
+
+#
+# The numbers are in the order written, which for a record is that of its keys,
+# and not that in which the objects come up again.
+#
+
+$ fvi --no-read --write-format=debug:compact '{ c: [stderr, stdin], b: stdout, a: stdin, d: stdout }'
+{a:#1=#InputStream(stdin),b:#2=#OutputStream(stdout),c:[#OutputStream(stderr),#1],d:#2}
+--
+
+#
+# An object is found wherever it is: in a pickle's payload, in a message's
+# arguments, and in data which itself comes up twice. Data has no label.
+#
+
+$ fvi --no-read --write-format=debug:compact '[#T@1(stdout), #U@1 { a: stdout }, #.m(stdout, k: stdout)]'
+[#T@1(#1=#OutputStream(stdout)),#U@1{a:#1},#.m(#1,k:#1)]
+--
+
+$ fvi --no-read --write-format=debug:compact 'const xs = [1, stdout]; [xs, xs]'
+[[1,#1=#OutputStream(stdout)],[1,#1]]
+--
+
+$ fvi --no-read --write-format=debug:compact 'const xs = [1, "x"]; [xs, xs]'
+[[1,"x"],[1,"x"]]
+--
+
+#
+# Each value written has labels of its own, numbered from 1: each result, each
+# hole of a template, and each element which a hole renders.
+#
+
+$ fvi --no-read --write-format=debug:compact '[stdout, stdout]; [stderr, stderr]'
+[#1=#OutputStream(stdout),#1]
+[#1=#OutputStream(stderr),#1]
+--
+
+$ fvi --no-read '`${[stdout, stdout]} $debug{[stderr, stderr]} ${stdout}`'
+"[#1=#OutputStream(stdout),#1] [#1=#OutputStream(stderr),#1] #OutputStream(stdout)"
+--
+
+$ fvi --no-read '`${[[stdout, stdout], stdout], array: { sep: "," }}`'
+"[#1=#OutputStream(stdout),#1],#OutputStream(stdout)"
+--
+
+#
+# The message of a program's own problem is the text of one value.
+#
+
+$ fvi --no-read 'throw #my.Oops@1 { a: stdout, b: [stdout] }'
+--
+stderr:
+program:1:1-43: #my.Oops@1{a:#1=#OutputStream(stdout),b:[#1]}
+--
+exit 1
+
+#
+# Where the state of objects is shown, it is written with the first alone. So
+# objects which lead back to themselves or to one another have a text which
+# ends, and one of 24 objects which each hold the next twice has a few lines for
+# each, and not twice as many for each as for the next.
+#
+
+$ fvi --no-read --write-format=compact --load-from=family.flan
+[true,true,true,true]
+--
+
+$ fvi --no-read --write-format=compact --load-from=state.flan
+[true,true,true,true]
+--
+
+$ fvi --no-read --load-from=shared.flan
+{
+  count: 73,
+  first: [
+    "#Pair",
+    "  a: #1=#Pair",
+    "    a: #2=#Pair"
+  ],
+  innermost: [
+    "                                            a: #22=#Pair",
+    "                                              a: #23=#Pair",
+    "                                                a: @end,",
+    "                                                b: @end",
+    "                                              },",
+    "                                              b: #23",
+    "                                            },"
+  ],
+  last: [
+    "  },",
+    "  b: #1",
+    "}"
+  ]
+}
+--
+
+#
+# Written as it is made, the text is the same.
+#
+
+$ fvi --no-read --write-format=debug:compact --incremental-writes=on '[stdout, stdout]'
+[#1=#OutputStream(stdout),#1]
+--
+
+#
+# A label is one `keyword` span, and wrapping counts its columns.
+#
+
+$ fvi --no-read '`$debug{[stdout, stdout], palette: { keyword: { color: "red" } }}`'
+"[\e[31m#1=\e[0m#OutputStream(stdout),\e[31m#1\e[0m]"
+--
+
+$ fvi --no-read '`$debug{["0123456789 0123456789", stdin, stdin], width: 50}`'
+"""
+["0123456789 0123456789",#1=#InputStream(stdin),#\\
+1]
+-"""
+--
+
+#
+# Flan reads no label.
+#
+
+$ fvi --no-read '#1'
+--
+stderr:
+program:1:2: Invalid tag: `1`.
+--
+exit 2
+
+$ fvi --no-read '[#1=#T@1(2), #1]'
+--
+stderr:
+program:1:3: Invalid tag: `1`.
+--
+exit 2

@@ -3,7 +3,7 @@ import { FlanRuntimeError } from '@this/error';
 import { StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
-import { TextPrintSink } from '@this/std-print';
+import { PrintFormat, TextPrintSink } from '@this/std-print';
 
 /**
  * Runs a program in a vat granted `stdout`, which collects text, and
@@ -69,6 +69,46 @@ describe('FabricDebugger', () => {
         'debug.write(stdout, [p, 1], layout: @compact)', importing))
         .toBe('[#P(<seq>),1]\n');
     });
+
+  test('shows objects as they were, though its sink changes them', () => {
+    // The state's first variable alone is more text than is held before it is
+    // passed on, so the rest of the state has still to be written when the sink
+    // is first called.
+    const long     = 'x'.repeat(100000);
+    const program  = FlanParser.parseEvalProgram(`
+      class Box {
+        unused const a = "${long}"
+        unused let z = 1
+        public link() { z = [this]; return 1 }
+      }
+      const box = new Box()
+      => [box, fn () => box.link(), box.iota.sequence]`);
+    const vat      = new Vat(StandardImports.of({ debugger: true }));
+    const env      = vat.environmentFor(program);
+    const value    =
+      /** @type {*} */ (vat.prepareProgram(program).evaluateElseNull(env));
+    const box      = value.getElseNull(0);
+    const link     = value.getElseNull(1).callerElseNull();
+    const seq      = value.getElseNull(2).value;
+    const format   =
+      new PrintFormat(PrintFormat.DEBUG, false, false, null,
+        PrintFormat.UNLIMITED_WIDTH, true).withState();
+    const pieces   = [];
+    const sink     = new TextPrintSink((t) => {
+      pieces.push(t);
+      link([]);
+    });
+    const shown    = (z, label = '') =>
+      `${label}#Box(${seq}) {a:"${long}",z:${z}}\n`;
+
+    sink.printValue(box, format);
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.join('')).toBe(shown('1'));
+
+    pieces.length = 0;
+    sink.printValue(box, format);
+    expect(pieces.join('')).toBe(shown('[#1]', '#1='));
+  });
 
   test('`inspect` gives the text as a plain string, with no newline', () => {
     expect(printedWithP(

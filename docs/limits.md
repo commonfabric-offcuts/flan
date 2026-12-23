@@ -399,6 +399,7 @@ body (see [recursion depth](#recursion-depth)).
 | Nesting | Deepest that works |
 |---------|--------------------|
 | A value of nested arrays, written in the `debug` form | about 3,600 levels |
+| Objects each in the state of the one before, written in the `debug` form with their state | about 1,600 objects |
 | A Flan program: nested parentheses | about 1,010 levels |
 | A Flan program: nested computed values, as in `[([(...)])]` | about 470 levels |
 | A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 500 levels |
@@ -413,8 +414,8 @@ body (see [recursion depth](#recursion-depth)).
 | A Flan program: nested optional keyword arguments, as in `(fn(a: ?x) => x)(a: ?(fn(a: ?x) => x)(a: ?...))` | about 140 levels |
 | A Flan program: nested record spreads of optional values, as in `{...{a: ?{...{a: ?...}}}}` | about 130 levels |
 
-Text is read only to 512 levels, so the figure for the `debug` form is for a
-value built through the library, on the same engine as the binary. The Flan
+Text is read only to 512 levels, so the figure for arrays in the `debug` form is
+for a value built through the library, on the same engine as the binary. The Flan
 figures are for the binary; only the 64 levels the language guarantees are
 promised.
 
