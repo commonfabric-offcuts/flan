@@ -1,0 +1,33 @@
+#
+# The ways to leave an interactive session, and its exit status.
+#
+
+$ session flan --tty=none -- Ctrl-D
+>
+--
+
+$ session flan --tty=none -- '/exit' Enter
+> /exit
+--
+
+$ session flan --tty=none -- 'intrinsics.exit.break(3)' Enter
+> intrinsics.exit.break(3)
+--
+exit 3
+
+# `Ctrl-D` leaves only at an empty entry.
+
+$ session flan --tty=none -- 12 Ctrl-D Enter Ctrl-D
+> 12
+12
+>
+--
+
+# A signal which ends it leaves the terminal as it was, which `session` checks.
+
+$ session flan --tty=none -- 1 Enter SIGTERM
+> 1
+1
+>
+--
+exit 143

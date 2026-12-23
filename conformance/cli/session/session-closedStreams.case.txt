@@ -1,0 +1,45 @@
+#
+# An interactive session whose program closes a standard stream: it leaves before
+# the next prompt, with status 1, and says why if it can.
+#
+
+$ session flan --tty=none -- 'stdin.close()' Enter
+> stdin.close()
+Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
+ to be open. `stdin` is now closed.
+--
+exit 1
+
+$ session flan --tty=none -- 'stdout.close()' Enter
+> stdout.close()
+Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
+ to be open. `stdout` is now closed.
+--
+exit 1
+
+$ session flan --tty=none -- 'stderr.close()' Enter
+> stderr.close()
+--
+exit 1
+
+$ session flan --tty=none -- 'stdin.close(); stdout.close()' Enter
+> stdin.close(); stdout.close()
+Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
+ to be open. `stdin` and `stdout` are now closed.
+--
+exit 1
+
+# How the entry ends does not matter, but for an `exit`.
+
+$ session flan --tty=none -- 'stdout.close(); [][@x]' Enter
+> stdout.close(); [][@x]
+entry1:1:17-22: Index must be an `Int`; got a value of class `Symbol`.
+Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
+ to be open. `stdout` is now closed.
+--
+exit 1
+
+$ session flan --tty=none -- 'stdout.close(); intrinsics.exit.break(3)' Enter
+> stdout.close(); intrinsics.exit.break(3)
+--
+exit 3

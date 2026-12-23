@@ -4,10 +4,11 @@
 # the ways which take too long for every change. See
 # `docs/development/building.md`.
 #
-#     scripts/dev-check-rust [--build] [--diff] [--mixed] [--growth] \
-#         [--terminal] [--seed=<n>] [--count=<n>] [--jobs=<n>]
+#     scripts/dev-check-rust [--build] [--diff] [--mixed] [--sessions] \
+#         [--growth] [--terminal] [--seed=<n>] [--count=<n>] [--jobs=<n>]
 #
-# With none of `--diff`, `--mixed`, `--growth`, or `--terminal`, does all four:
+# With none of `--diff`, `--mixed`, `--sessions`, `--growth`, or `--terminal`,
+# does all five:
 #
 # * `--diff`: runs the programs and the values' texts of the conformance suite,
 #   and those which every generator of `scripts/dev-diff` makes, through both,
@@ -16,6 +17,8 @@
 #   allow, and shows a small input for each kind of difference.
 # * `--mixed`: runs the conformance suite's `flan` commands with the Rust `flan`
 #   and the JS `fvi`, `scripts/dev-conformance --rust --flan-only --js-fvi`.
+# * `--sessions`: gives the interactive sessions of both the same generated keys,
+#   and compares what their terminals show.
 # * `--growth`: checks that the time which the Rust `flan` takes grows no faster
 #   than its input, and that the memory of a long interactive session does not
 #   grow.
@@ -27,13 +30,13 @@
 #
 # `--seed` is what the generated items are made from, and by default is today's
 # date, so that each day tries others; `--count` is how many each generator
-# makes (default 1000). The run says at its start, and again if it fails, how to
+# makes, and how many sessions (default 1000). The run says at its start, and again if it fails, how to
 # repeat it with the same items. `--jobs` is as for `scripts/dev-diff`.
 # `--build` runs `scripts/dev-build --js --rust-native` first.
 #
 # Reaches no network. Checks first that what the parts need is in place: both
-# builds, and the `npm` packages of `out/flan-js`; for `--growth`, Python; and
-# for `--terminal`, the Rust toolchain and crates.
+# builds, and the `npm` packages of `out/flan-js`; for `--mixed`, `--sessions`,
+# and `--growth`, Python; and for `--terminal`, the Rust toolchain and crates.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
@@ -48,6 +51,7 @@
 doBuild=0
 doDiff=0
 doMixed=0
+doSessions=0
 doGrowth=0
 doTerminal=0
 seed="$(date -u +%Y%m%d)"
@@ -59,6 +63,7 @@ for arg in "$@"; do
         --build)    doBuild=1 ;;
         --diff)     doDiff=1 ;;
         --mixed)    doMixed=1 ;;
+        --sessions) doSessions=1 ;;
         --growth)   doGrowth=1 ;;
         --terminal) doTerminal=1 ;;
         --seed=*)   seed="${arg#--seed=}" ;;
@@ -75,9 +80,10 @@ for arg in "$@"; do
     esac
 done
 
-if (( !doDiff && !doMixed && !doGrowth && !doTerminal )); then
+if (( !doDiff && !doMixed && !doSessions && !doGrowth && !doTerminal )); then
     doDiff=1
     doMixed=1
+    doSessions=1
     doGrowth=1
     doTerminal=1
 fi
@@ -112,6 +118,21 @@ function check-diff {
 # `fvi`.
 function check-mixed {
     "${projectDir}/scripts/dev-conformance" --rust --flan-only --js-fvi
+}
+
+# Compares the interactive sessions of the Rust `flan` and the JS, over
+# generated keys.
+function check-sessions {
+    local repeat="scripts/dev-check-rust --sessions --seed=${seed} --count=${count}"
+
+    node "${outDir}/tester/diff/compare-sessions.js" \
+        --seed="${seed}" --count="${count}" "${diffArgs[@]}" \
+        "${jsTree}/bin/flan.js" "${rustFlan}" \
+    || {
+        echo ''
+        echo "To repeat this: ${repeat}"
+        return 1
+    }
 }
 
 # Checks how the Rust `flan`'s time and memory grow.
@@ -176,7 +197,7 @@ if ! js-is-built || [[ ! -x ${rustFlan} ]]; then
 fi
 
 require-npm-tree flan-js
-if (( doGrowth )); then
+if (( doMixed || doSessions || doGrowth )); then
     require-tool python3
 fi
 if (( doTerminal )); then
@@ -193,6 +214,10 @@ fi
 
 if (( doMixed )); then
     run-part 'The Rust `flan` with the JS `fvi`' check-mixed
+fi
+
+if (( doSessions )); then
+    run-part 'The sessions of the Rust `flan` and the JS' check-sessions
 fi
 
 if (( doGrowth )); then

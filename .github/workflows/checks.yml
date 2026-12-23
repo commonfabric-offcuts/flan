@@ -43,14 +43,15 @@
 # * `conformance-update` (js, full): the whole suite against the JS build as
 #   an update, `scripts/dev-conformance --update --js`, which must change no
 #   file.
-# * `rust-against-js` (full): `scripts/dev-check-rust --diff --mixed`, which
-#   runs the conformance suite's programs, and generated ones, through the Rust
-#   `flan` and the JS `flan`, and fails on a difference which
-#   `src/flan-rust/diff-expect.txt` does not allow, and runs the suite's `flan`
-#   commands with the Rust `flan` and the JS `fvi`; after `scripts/dev-build --js
+# * `rust-against-js` (full): `scripts/dev-check-rust --diff --mixed --sessions`,
+#   which runs the conformance suite's programs, and generated ones, through the
+#   Rust `flan` and the JS `flan`, and fails on a difference which
+#   `src/flan-rust/diff-expect.txt` does not allow; runs the suite's `flan`
+#   commands with the Rust `flan` and the JS `fvi`; and compares the interactive
+#   sessions of the two over generated keys; after `scripts/dev-build --js
 #   --rust-native`. The seed of what it generates is the number of the workflow's
-#   run, so each day tries other programs, and running a failed job again tries
-#   the same ones.
+#   run, so each day tries other programs and keys, and running a failed job
+#   again tries the same ones.
 # * `rust-long-runs` (full): `scripts/dev-check-rust --growth --terminal`, which
 #   checks that the Rust `flan`'s time grows no faster than its input and that a
 #   long session's memory does not grow, and runs its terminal tests over and
@@ -378,11 +379,11 @@ jobs:
       - name: Build
         run: scripts/dev-build --js --rust-native
       # The runner has nothing else to do, so the comparison uses all of it.
-      - name: Compare over the suite and generated programs
+      - name: Compare over the suite, generated programs, and sessions
         env:
           SEED: ${{ github.run_id }}
         run: >-
-          scripts/dev-check-rust --diff --mixed
+          scripts/dev-check-rust --diff --mixed --sessions
           "--seed=${SEED}" "--jobs=$(nproc)"
 
   rust-long-runs:

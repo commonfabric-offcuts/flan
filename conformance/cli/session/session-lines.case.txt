@@ -1,0 +1,42 @@
+#
+# An entry of several lines in an interactive session, with `Opt-Enter`.
+#
+
+$ session flan --tty=none -- 'const a = 1' Opt-Enter 'a + 1' Enter a Enter \
+  Ctrl-D
+> const a = 1
+| a + 1
+2
+> a
+1
+>
+--
+
+# `Up` and `Down` move within it, and `Enter` sends it from anywhere in it.
+
+$ session flan --tty=none -- '[1,' Opt-Enter '2]' Up Right '5,' Enter Up Enter \
+  Ctrl-D
+> [1,5,
+| 2]
+[
+  1,
+  5,
+  2
+]
+> [1,5,
+| 2]
+[
+  1,
+  5,
+  2
+]
+>
+--
+
+# The line break is deleted as a character is.
+
+$ session flan --tty=none -- '1 +' Opt-Enter 2 Home Backspace Enter Ctrl-D
+> 1 +2
+3
+>
+--

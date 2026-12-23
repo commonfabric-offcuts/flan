@@ -77,13 +77,14 @@ script states exactly what it needs of them:
 * `scripts/dev-lint`: Node, `npm`, and the linter's tree (and for the docs,
   Python and the library tree); for the Rust, the Rust toolchain and the
   crates.
-* `scripts/dev-conformance`: Node, for the runner; the library tree with
-  `--js`; `wasmtime` with `--wasm`.
+* `scripts/dev-conformance`: Node, for the runner; Python; the library tree
+  with `--js`; `wasmtime` with `--wasm`.
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
   `--editors`, checked before its first step; `--full` adds the
   `wasm32-wasip2` target and `wasm-tools`.
-* `scripts/dev-check-rust`: Node, and the library tree; Python, for
-  `--growth`; the Rust toolchain and the crates, for `--terminal`.
+* `scripts/dev-check-rust`: Node, and the library tree; Python, for `--mixed`,
+  `--sessions`, and `--growth`; the Rust toolchain and the crates, for
+  `--terminal`.
 * `scripts/dev-build-site`: Node, `npm`, and the `npm` trees of the tester and
   of the library, and everything of `--editors`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
@@ -493,6 +494,9 @@ package.
 which are interactive `flan` sessions (see "Interactive sessions" below).
 `scripts/dev-check-rust --growth` requires it for another like it: running a
 session over many entries (`src/tester/growth/run-long-session.py`).
+`scripts/dev-conformance` requires it for the cases of interactive sessions
+(`src/tester/conformance/session.py`), and `scripts/dev-check-rust --sessions`
+for the same script.
 `flan` starts a session only when stdin is a terminal, so each needs a
 pseudo-terminal to run one in. Node has no way to make one by itself, and
 Python's standard library does (the `pty` module). The unit tests of
@@ -510,10 +514,10 @@ use of Python needs a reason as strong as this one, stated here.
 * Linux: your distribution's `python3` package.
 
 The oldest version, `pythonMinVersion` in `scripts/lib/dev-common.sh`, is the
-one which introduced the newest feature that `src/tester/lint/run-session.py`
-uses (f-strings), though Python's own project no longer supports it. The
+one which introduced the newest feature that these scripts use (f-strings),
+though Python's own project no longer supports it. The
 `python3` of Xcode's command-line tools is also older than what that project
-supports, and one small script is not worth having a second Python installed
+supports, and a few small scripts are not worth having a second Python installed
 for. The checks last ran on 3.9.6.
 
 ### Rust
@@ -835,10 +839,10 @@ steps, with networking denied as it is locally:
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
-* Rust against JS, daily: `scripts/dev-check-rust --diff --mixed` (see "Checking
-  the Rust `flan` at length" below), after `scripts/dev-build --js
+* Rust against JS, daily: `scripts/dev-check-rust --diff --mixed --sessions` (see
+  "Checking the Rust `flan` at length" below), after `scripts/dev-build --js
   --rust-native`. Its seed is the number of the workflow's run, so that each
-  day's run tries other programs, and running a failed job again tries the same
+  day's run tries other programs and keys, and running a failed job again tries the same
   ones. The job's log has the command which repeats the run.
 * Rust, long runs, daily: `scripts/dev-check-rust --growth --terminal`
   (likewise), after the same build, in a job of its own so that nothing else
@@ -2196,16 +2200,22 @@ at most about half a minute for each.
 ### Checking the Rust `flan` at length
 
 <pre>
-scripts/dev-check-rust [--build] [--diff] [--mixed] [--growth] [--terminal] \
-    [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
+scripts/dev-check-rust [--build] [--diff] [--mixed] [--sessions] [--growth] \
+    [--terminal] [--seed=<i>n</i>] [--count=<i>n</i>] [--jobs=<i>n</i>]
 </pre>
 
 Checks the native Rust `flan` in the ways which take too long for every change.
-It does the parts named, or all four, and fails if any did:
+It does the parts named, or all five, and fails if any did:
 
 * `--diff` compares it with the JS `flan`: see below. It takes about a minute.
 * `--mixed` runs the conformance suite's `flan` commands with the JS `fvi`
   beside the Rust `flan` (see "The Rust `flan`" above), in a few seconds.
+* `--sessions` compares its interactive session with the JS's: it types the same
+  generated keys and texts at both, `--count` sessions of them (default 1000),
+  and compares what the two terminals then show (see "Interactive sessions" in
+  `conformance/README.md`). It takes about half a minute, and allows no
+  difference. A session which differs is reported as a command line of the
+  conformance suite, which is most of a new case.
 * `--growth` checks how its time and its memory grow, in about a minute:
   * Time: each of a few dozen programs (`src/tester/growth/TimeCase.js`) is run
     at one size and at 4 times that, and fails if the larger takes more than 8
