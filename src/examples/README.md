@@ -13,8 +13,8 @@ project's Flan is.
 
 * `flan-parser/` -- A parser for Flan, written in Flan, which gives the same AST
   as the built-in one:
-  * `flanParser.flan`: The parser. It parses expressions so far, and says so of
-    what it does not parse yet.
+  * `flanParser.flan`: The parser. It does not parse imports, classes, or a
+    top-level program yet, and says so where it meets one.
   * `compareParsers.flan`: A comparison of what it gives for the files it is
     given with what the built-in parser does.
 

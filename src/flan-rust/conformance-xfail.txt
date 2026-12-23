@@ -16,8 +16,8 @@ cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'imp
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16 }' --eval 'import { debug } fro... [eea3a8c1] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [63ec3098] fvi: Not yet implemented
 cli/flan/flan-running/main.case.txt: flan --tty='{ color: @ansi16, width: 50 }' --eval 'import {... [686d2393] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat point.flan)" | fvi --no-read --write-form... [ae8218e0] fvi: Not yet implemented
-flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatPoint.flan)" | fvi --no-read --writ... [815a9f70] fvi: Not yet implemented
+flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat point.flan)" | fvi --no-read --write-form... [36cbef56] fvi: Not yet implemented
+flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatPoint.flan)" | fvi --no-read --writ... [12454437] fvi: Not yet implemented
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat crossing.flan)" | fvi --no-read --write-f... [e60b57d6] Grant `vats` is not supported yet
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatCrossing.flan)" | fvi --no-read --w... [b4082c33] Grant `vats` is not supported yet
 flan/debugger/debugger-basics/main.case.txt: flan --eval "$(cat formatOnly.flan)" | fvi --no-read --write... [78a219f9] Grant `vats` is not supported yet

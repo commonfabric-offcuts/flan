@@ -346,8 +346,8 @@ const jsdocRules = {
     'warn',
     {
       definedTypes: [
-        'ReadonlyArray', 'ReadonlyMap', 'InstanceType', 'Iterator',
-        'IterableIterator'
+        'ReadonlyArray', 'ReadonlyMap', 'ReadonlySet', 'InstanceType',
+        'Iterator', 'IterableIterator'
       ]
     }
   ],
