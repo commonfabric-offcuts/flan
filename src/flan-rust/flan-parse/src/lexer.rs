@@ -381,14 +381,30 @@ impl<'a> StatementLexer<'a> {
         self.resume_at_line_breaks(opener_pos);
     }
 
-    /// Saves and turns off line mode (`LanguageValueParser._prot_suspendLineMode`).
-    #[allow(dead_code)]
+    /// Saves line-mode state and notes that a delimiter opened at the cursor
+    /// (`LanguageValueParser._prot_suspendLineMode` /
+    /// `StatementTokenizer.markDelimiterStart`): turns line mode off and marks
+    /// no preceding operand, so a sign first inside a template hole begins a
+    /// number rather than acting as an operator.
     #[inline]
     pub fn suspend_line_mode(&mut self) -> LineModeState {
         let state = self.save_line_mode();
         self.line_mode = false;
         self.line_mode_opener = None;
+        self.last_ends_operand = false;
+        self.last_end = Some(self.inner.pos());
         state
+    }
+
+    /// Forgets what a lookahead noted about signs ahead, after rewinding: no
+    /// operand precedes the rewound position, and any sign cached ahead is
+    /// discarded so a line break before it can end a statement now
+    /// (`StatementTokenizer.forgetAhead`).
+    #[inline]
+    pub fn forget_ahead(&mut self) {
+        self.last_ends_operand = false;
+        self.last_end = Some(self.inner.pos());
+        self.last_sign_at = None;
     }
 
     /// Restores line-mode state saved by [`Self::save_line_mode`] or
@@ -1432,13 +1448,16 @@ impl<'a> StatementLexer<'a> {
         if self.last_sign_at == Some(pos) {
             return self.last_sign_is_operator;
         }
-        let result = if self.last_end.is_some_and(|e| pos < e) {
+        let is_again = self.last_end.is_some_and(|e| pos < e);
+        let result = if is_again {
             self.operator_signs.contains(&pos)
         } else {
             self.last_ends_operand
         };
         if result {
             self.operator_signs.insert(pos);
+        } else if !is_again {
+            self.operator_signs.remove(&pos);
         }
         self.last_sign_at = Some(pos);
         self.last_sign_is_operator = result;
@@ -1595,5 +1614,46 @@ mod tests {
         // Unsuspend line mode: newline before `c` produces End again.
         lex.unsuspend_line_mode(saved);
         assert_eq!(lex.peek_token().kind, FlanTokenKind::End);
+    }
+
+    #[test]
+    fn suspend_line_mode_clears_operand_state_for_sign() {
+        let mut lex = StatementLexer::new("}${-1", None);
+        assert!(lex.next_token().unwrap().is_punct("}"));
+        assert!(lex.inner_mut().try_advance(2));
+        let _saved = lex.suspend_line_mode();
+        let tok = lex.next_token().unwrap();
+        assert!(matches!(tok.kind, FlanTokenKind::Number(_)), "got: {tok:?}");
+        assert_eq!(tok.text(lex.src()), "-1");
+    }
+
+    #[test]
+    fn forget_ahead_recomputes_sign_after_line_break() {
+        let mut lex = StatementLexer::new("a\n-1 ? b", None);
+        let mark = lex.mark();
+        assert!(lex.next_token().unwrap().is_word(lex.src(), "a"));
+        assert!(lex.next_token().unwrap().is_punct("-"));
+        assert!(lex.reset(mark));
+        lex.forget_ahead();
+
+        lex.end_at_line_breaks();
+        assert!(lex.next_token().unwrap().is_word(lex.src(), "a"));
+        assert_eq!(lex.next_token().unwrap().kind, FlanTokenKind::End);
+        assert!(lex.inner_mut().try_advance(1));
+
+        let sign = lex.mark();
+        let num = lex.next_token().unwrap();
+        assert!(matches!(num.kind, FlanTokenKind::Number(_)), "got: {num:?}");
+        assert_eq!(num.text(lex.src()), "-1");
+        assert!(lex.next_token().unwrap().is_punct("?"));
+
+        // Rewinding past `-1` still reads it as a number, not an operator.
+        assert!(lex.reset(sign));
+        let num_again = lex.next_token().unwrap();
+        assert!(
+            matches!(num_again.kind, FlanTokenKind::Number(_)),
+            "got: {num_again:?}"
+        );
+        assert_eq!(num_again.text(lex.src()), "-1");
     }
 }
