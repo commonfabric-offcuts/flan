@@ -1,0 +1,23 @@
+import { RewindableInputStream } from core:base
+import { fval1 } from core:dataFormats
+
+const r = fval1.reader(new RewindableInputStream(stdin))
+const done = intrinsics.iota()
+let vs = []
+
+while (true) {
+  const v = r.read() ?? done
+  if (v :==: done) { break }
+  vs = [...vs, v]
+}
+
+[
+  vs.length,
+  vs[0][0],
+  vs[1][0],
+  vs[0][2] == vs[1][2],
+  vs[0][2] < vs[0][1],
+  vs[1][1] - vs[0][1],
+  vs[0][3],
+  vs[1][3]
+]

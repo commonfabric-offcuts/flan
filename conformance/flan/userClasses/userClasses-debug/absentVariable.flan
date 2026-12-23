@@ -1,0 +1,16 @@
+class P {
+  unused const a
+  unused const ?b
+
+  constructor(a, ?b) {}
+}
+
+const p1 = new P(1)
+const p2 = new P([2], { c: 3 })
+
+debugger.inspect([p1, p2], layout: @compact) == ```
+  [\
+  #P(${p1.iota.sequence}) {a:1},\
+  #P(${p2.iota.sequence}) {a:[2],b:{c:3}}\
+  ]
+  -```

@@ -1,0 +1,93 @@
+#
+# `keys()` and `forEach(f)` on records and arrays: what they visit, in what
+# order, and what escapes do through them.
+#
+# Style departure: records are written out of key order to show that the
+# methods visit their keys in key order.
+#
+
+#
+# `keys()`: a record's keys as symbols, in the order of their names (code
+# point order, as records are written), whatever order they were written in;
+# an array's indices as `int`s, holes skipped.
+#
+
+$ fvi --no-read --write-format=compact '{ zip: 3, apple: 1, Mango: 2, "": 0 }.keys()'
+[@"",@Mango,@apple,@zip]
+--
+
+$ fvi --no-read --write-format=compact '[@a, hole * 2, @b, hole].keys()'
+[0,3]
+--
+
+$ fvi --no-read --write-format=compact '[{}.keys(), [].keys(), [hole * 5].keys()]'
+[[],[],[]]
+--
+
+#
+# `forEach(f)`: calls `f(key, value)` in the same order, skipping holes, and
+# produces `void`.
+#
+
+$ fvi --no-read --write-format=compact 'let seen = []; { c: 3, a: 1, b: 2 }.forEach(fn (k, v) { seen = [...seen, [k, v]] }); seen'
+[[@a,1],[@b,2],[@c,3]]
+--
+
+$ fvi --no-read --write-format=compact 'let seen = []; [10, hole, 30, hole * 3, 70].forEach(fn (i, v) { seen = [...seen, [i, v]] }); seen'
+[[0,10],[2,30],[6,70]]
+--
+
+$ fvi --no-read --write-format=compact '[[1].forEach(fn (-, v) => v)?, {}.forEach(fn (-, v) => v)?, [hole].forEach(fn (-, v) => v)?]'
+[false,false,false]
+--
+
+$ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (-, -) { calls = calls + 1 }); {}.forEach(fn (-, -) { calls = calls + 1 }); [hole * 3].forEach(fn (-, -) { calls = calls + 1 }); calls'
+0
+--
+
+#
+# A function with optional or rest arguments takes the two arguments too.
+#
+
+$ fvi --no-read --write-format=compact 'let got = []; [@x].forEach(fn (...args) { got = [...got, args] }); [@y].forEach(fn (i, v, ?extra) { got = [...got, [i, v, extra ?? @none]] }); got'
+[[0,@x],[0,@y,@none]]
+--
+
+#
+# Escapes from the function pass through `forEach`: a named `break` reaches
+# its block around the call, even out of an enclosing function, so it ends
+# a loop around the call, or the time round of one, as a named block around
+# either. (An unnamed `break` or `continue` in the function is a syntax
+# error: its scope stops at the function.) A `return` in the function
+# returns from that function (`return` is lexical), which goes on to the
+# next element.
+#
+
+$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (-, v) { if (v == 3) { break out }; n = n + v }) }; n'
+3
+--
+
+$ fvi --no-read --write-format=compact --load-from=breakNamed.flan
+[2,2]
+--
+
+$ fvi --no-read --write-format=compact 'let n = 0; [1, 2, 3].forEach(fn (-, v) { if (v == 2) { return }; n = n + v }); n'
+4
+--
+
+$ fvi --no-read --write-format=compact --load-from=breakWithValue.flan
+[5,@none]
+--
+
+$ fvi --no-read --write-format=compact 'block found { { a: 1, b: 20, c: 3 }.forEach(fn (k, v) { if (v > 10) { break found k } }); => @none }'
+@b
+--
+
+#
+# Calls made one after another, not nested: a large array is fine, far past
+# the recursion guarantee.
+#
+
+$ fvi --no-read --write-format=compact 'let xs = [1]; while (xs.length < 10000) { xs = xs.concat(xs) }; let sum = 0; xs.forEach(fn (-, v) { sum = sum + v }); [xs.length, sum, xs.keys().length]'
+[16384,16384,16384]
+--

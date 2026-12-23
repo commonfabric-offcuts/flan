@@ -404,7 +404,7 @@ $ mkfifo in4 p4 p5 && { (trap 'kill $(jobs -p) 2>/dev/null; exit' TERM; trap 'ki
 # `MethodResult`.
 #
 
-$ printf '1 {"a": 2}\nline\n@sym' | flan --eval 'import { FormatReader, RewindableInputStream } from core:base; import { fval1, json, string } from core:dataFormats; const s = new RewindableInputStream(stdin); const f = fval1.reader(s); const j = json.reader(s); const l = string.reader(s); => [f instanceof FormatReader, f.read(), j.read(), l.read(), l.read(), f.read(), f.read() ?? @end]'
+$ printf '1 {"a": 2}\nline\n@sym' | flan --eval "$(cat sharedByReaders.flan)"
 [
   true,
   1,

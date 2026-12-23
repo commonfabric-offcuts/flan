@@ -48,8 +48,7 @@ $ fvi --no-read --write-format=compact \
 # produce distinct `@flan` hashes. Both come before anything the program makes.
 #
 
-$ fvi --no-read --write-format=compact \
-  'import { intrinsics: std } from core:intrinsics; const next = intrinsics.iota(); [std :==: intrinsics, std :!=: intrinsics, (std :<=>: intrinsics) != @"==", (std <=> intrinsics) != @"==", (std :<=>: intrinsics) == (std.iota :<=>: intrinsics.iota), std.hash(@flan) != intrinsics.hash(@flan), std.iota :<: next, intrinsics.iota :<: next]'
+$ fvi --no-read --write-format=compact --load-from=standard.flan
 [false,true,true,true,true,true,true,true]
 --
 

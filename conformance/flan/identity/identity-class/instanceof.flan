@@ -1,0 +1,26 @@
+import { Class, InputStream, OutputStream } from core:base
+import { json } from core:dataFormats
+import { messageOf } from core:errors
+
+[
+  messageOf instanceof Function,
+  stdout instanceof Function,
+  stderr instanceof OutputStream,
+  stdout instanceof InputStream
+]
+
+[
+  messageOf instanceof Any,
+  intrinsics instanceof Any,
+  Any instanceof Any,
+  Any instanceof Class,
+  messageOf instanceof Class
+]
+
+[
+  1 instanceof Any,
+  messageOf.iota instanceof Any,
+  json instanceof Any,
+  @Function instanceof Function,
+  @Function instanceof Symbol
+]

@@ -1,0 +1,12 @@
+class Celsius {
+  const degrees
+
+  constructor(degrees) {}
+
+  static public "op as from"(value) => new Celsius(value)
+  static public "op ()"(value) => new Celsius(value + 1)
+
+  public "get degrees"() => degrees
+}
+
+=> [(21 as Celsius).degrees, Celsius(21).degrees]

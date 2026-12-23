@@ -1,0 +1,13 @@
+class P {
+  const #ident("v w") = 1
+
+  fn #ident("h h")() => 2
+
+  public x() => [#ident("v w"), #ident("h h")()]
+
+  static fn #ident("s t")() => 3
+
+  static public y() => #ident("s t")()
+}
+
+[new P().x(), P.y()]

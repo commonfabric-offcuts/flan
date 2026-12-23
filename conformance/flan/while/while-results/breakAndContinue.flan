@@ -1,0 +1,10 @@
+import { RewindableInputStream } from core:base
+import { debug, fval1 } from core:dataFormats
+
+const r = fval1.reader(new RewindableInputStream(stdin))
+
+while (true) {
+  const v = r.read() ?? (break)
+  if (v == 3) { continue }
+  debug.write(stdout, v)
+}
