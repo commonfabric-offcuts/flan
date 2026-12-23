@@ -282,7 +282,9 @@ Once there is a vat:
   error of the calling vat's, just as the same call of an object of its own is:
   located at the call, with the calling program's stack. So is an error which a
   built-in object of the vat finds by itself, such as that of a `break` whose
-  block has finished, with the frame of the built-in first.
+  block has finished, with the frame of the built-in first. The `VatEnded` of a
+  call through a forwarder which that vat has, for an object of a vat which has
+  ended, is one of these.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](./errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
