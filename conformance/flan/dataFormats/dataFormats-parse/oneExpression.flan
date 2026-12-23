@@ -1,0 +1,31 @@
+// With the form `@expression`, the text is one expression by how it is written,
+// whatever the type of its node: each of these is, and its program's body has
+// the type here.
+import { flanCode } from core:dataFormats
+
+fn kindOf(text :: String) :: String {
+  const program = flanCode.parse(text, form: @expression)
+
+  => program.payload[@body].tag.string["core.flan.ast.".length..]
+}
+
+[
+  "a", "f(1)", "if (a) { b }", "fn () => 1", "(fn f() => 1)", "class {}",
+  "try { a } catch { b }", "throw a", "a ?? b",
+  "import base from core:base\nbase.Int"
+].map(fn (-, text) => kindOf(text))
+
+[
+  "while (a) { b }", "(while (a) { b })", "block k { break k 1 }", "void",
+  "(void)", "{ a; }", "{ => 1 }", "({ const x = 1; => x })",
+  "import base from core:base\n{ base.Int; }"
+].map(fn (-, text) => kindOf(text))
+
+// These are statements, or there is none.
+[
+  "", "a;", "void;", "{ a; };", "a; b", "while (a) { b }; c", "=> a",
+  "unused const x = 1", "unused fn f() => 1", "unused class A {}",
+  "let x = 1; x = 2; x", "import { json } from core:dataFormats; json;"
+].map(fn (-, text) {
+  => try { => kindOf(text) } catch (e) { => e.problem.payload[@actual] }
+})

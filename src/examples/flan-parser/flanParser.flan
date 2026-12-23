@@ -6187,7 +6187,7 @@ class Parser {
 
     check(whole)
 
-    if ((form == @expression) && (body.tag == @core.flan.ast.Block@1)) {
+    if ((form == @expression) && !isExpression(parsed)) {
       throw #core.problem.OptionWrongValue@1 {
         actual:   "`@expression` for statements",
         expected: "for one expression",
@@ -6266,6 +6266,23 @@ class Parser {
   }
 
   ---
+  Tells whether the statements of a program are one expression, as written. The
+  node of one may be a `Block`, as that of a `while` is.
+
+  * args:
+    * parsed: The statements, as `parseStatements()` gives them.
+  * returns: Whether they are.
+  ---
+  fn isExpression(parsed :: Record) :: Boolean {
+    const statements = parsed[@statements]
+
+    return ((statements.length == 1) && !parsed[@result]?
+      && !parsed[@hasSeparator]
+      && (statements[0][@kind] == @other)
+      && (statements[0][@node].tag != @core.flan.ast.VarSet@1))
+  }
+
+  ---
   Makes the body of a program.
 
   * args:
@@ -6285,9 +6302,7 @@ class Parser {
     ]
     const ?span      = spanOfAll(nodes)
 
-    if ((form == @expression) && (nodes.length == 1) && !parsed[@result]?
-        && !parsed[@hasSeparator] && (statements[0][@kind] == @other)
-        && (nodes[0].tag != @core.flan.ast.VarSet@1)) {
+    if ((form == @expression) && isExpression(parsed)) {
       return nodes[0]
     } else if (form != @topLevel) {
       return blockNode(parsed, ?span)
