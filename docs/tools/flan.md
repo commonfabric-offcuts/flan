@@ -96,10 +96,12 @@ The program runs as a block does: its statements in order, their values
 discarded, and then its `=>` statement's expression, if it has one, for the
 program's value. What the program prints to `stdout` and `stderr` (see
 [streams](../../src/flan-system/skeletons/core/base/OutputStream.flan)) is its
-output; a program run from a file prints nothing more. With `--eval`, the
-program's value, if it has one, is printed to `stdout` as the program's own
-<code>debugger.inspectTo(<i>value</i>, stdout)</code> would print it with no
-options (see
+output; a program run from a file prints nothing more. A program which closes
+one of them [closes
+it](../../src/flan-system/skeletons/core/base/OutputStream.flan#closing-a-standard-stream)
+for `flan` too. With `--eval`, the program's value, if it has one, is printed to
+`stdout` as the program's own <code>debugger.inspectTo(<i>value</i>,
+stdout)</code> would print it with no options (see
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)): an
 object of a [class the program defines](../flan/classes.md#output-forms) is
 printed with its instance variables (`#P(2) { x: 1 }`). It is the value of the

@@ -259,6 +259,13 @@ describe('stdout a terminal or a pipe', () => {
       expect(result.output).toBe(`aprogram:1:23-29: ${wrongIndex}`);
     });
 
+    test('is not written, nor a newline for it, once the program has closed `stderr`', () => {
+      const result = runOnTerminal([node, cli, PLAIN, option,
+        'stdout.printStr("a"); stderr.close(); [1][@x]']);
+
+      expect(result).toStrictEqual({ status: 1, output: 'a', error: null });
+    });
+
     test('has nothing before it if the program caught the error', () => {
       const result = runOnTerminal([node, cli, PLAIN, option,
         'try { dataFormats.json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true) } catch { stdout.printStr(" caught") }']);
