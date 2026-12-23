@@ -3,7 +3,7 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
-import { IdentifierUtil } from '@this/text-syntax';
+import { FlanText, IdentifierUtil } from '@this/text-syntax';
 import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
@@ -464,8 +464,7 @@ export class Fval1Writer {
     const out    = this.#out;
     const spaced = (indentation !== null);
     const whole  = string.text;
-    const end    = Fval1Writer.#endOfCodePoints(whole, this.#maxLength);
-    const text   = (end === whole.length) ? whole : whole.slice(0, end);
+    const text   = FlanText.firstOf(whole, this.#maxLength);
 
     if (spaced && text.includes('\n')) {
       this.#multiLineString(text, indentation);
@@ -473,7 +472,7 @@ export class Fval1Writer {
       out.emit(SpanKind.STRING, Fval1Writer.#stringText(text, spaced));
     }
 
-    if (end !== whole.length) {
+    if (text !== whole) {
       out.emit(SpanKind.DELIMITER, '(');
       this.#cut(string.length - this.#maxLength, spaced);
       out.emit(SpanKind.DELIMITER, ')');
@@ -1135,28 +1134,6 @@ export class Fval1Writer {
         throw FlanRuntimeError.fval1QuantUnitNotWritable(tag);
       }
     }
-  }
-
-  /**
-   * Gets where in a string its first code points end.
-   *
-   * @param {string} string The string.
-   * @param {number} count How many code points.
-   * @returns {number} The index just past them, in UTF-16 code units, or the
-   *   string's length if it has no more than that many.
-   */
-  static #endOfCodePoints(string, count) {
-    if (string.length <= count) {
-      return string.length;
-    }
-
-    let end = 0;
-
-    for (let i = 0; (i < count) && (end < string.length); i++) {
-      end += (/** @type {number} */ (string.codePointAt(end)) > 0xffff) ? 2 : 1;
-    }
-
-    return end;
   }
 
   /**

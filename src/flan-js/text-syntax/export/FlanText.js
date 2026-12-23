@@ -141,6 +141,29 @@ export class FlanText {
   }
 
   /**
+   * Gets the text of a text's first code points.
+   *
+   * @param {string} text The text.
+   * @param {number} count The most code points to take, or `Infinity`.
+   * @returns {string} The text of them, which is `text` if it has no more.
+   */
+  static firstOf(text, count) {
+    if (text.length <= count) {
+      return text;
+    } else if (FlanText.hasMark(text)) {
+      return FlanText.#firstOfMarked(text, count);
+    }
+
+    let end = 0;
+
+    for (let i = 0; (i < count) && (end < text.length); i++) {
+      end += (/** @type {number} */ (text.codePointAt(end)) > 0xffff) ? 2 : 1;
+    }
+
+    return text.slice(0, end);
+  }
+
+  /**
    * Gets the text which a JS string of UTF-16 holds, for one which comes from
    * outside: in a JS string from a host, `U+FFFF` is only itself. Only a string
    * with unpaired surrogates is not its own text.
@@ -274,6 +297,33 @@ export class FlanText {
     }
 
     return pointsA.length - pointsB.length;
+  }
+
+  /**
+   * Does {@link #firstOf} for a text with a mark in it.
+   *
+   * @param {string} text The text.
+   * @param {number} count The most code points to take.
+   * @returns {string} The text of them.
+   */
+  static #firstOfMarked(text, count) {
+    const segments = FlanText.segmentsOf(text);
+    let   rest     = count;
+
+    for (let i = 0; i < segments.length; i++) {
+      const points = [...segments[i]];
+
+      if (points.length > rest) {
+        // The mark before this segment stays only if what is taken of it still
+        // has the trail surrogate which the mark is for, as a join decides.
+        return FlanText.join(segments.slice(0, i).join(FlanText.MARK),
+          points.slice(0, rest).join(''));
+      }
+
+      rest -= points.length;
+    }
+
+    return text;
   }
 
   static {

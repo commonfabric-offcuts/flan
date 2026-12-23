@@ -92,6 +92,19 @@ describe('FlanText', () => {
     }
   });
 
+  test('`.firstOf()` takes code points, and leaves no mark behind', () => {
+    for (const points of SEQUENCES) {
+      const text = textOf(points);
+
+      for (let count = 0; count <= (points.length + 1); count++) {
+        expect(FlanText.firstOf(text, count))
+          .toBe(textOf(points.slice(0, count)));
+      }
+
+      expect(FlanText.firstOf(text, Infinity)).toBe(text);
+    }
+  });
+
   test('`.fromUtf16()` and `.toUtf16ElseNull()` are each other\'s inverse', () => {
     for (const points of SEQUENCES) {
       const text = textOf(points);

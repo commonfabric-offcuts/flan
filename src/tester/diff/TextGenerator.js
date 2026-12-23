@@ -152,6 +152,7 @@ export class TextGenerator extends BaseGenerator {
     '{ (t): 1, "\u{1f600}": 2, "\\u{d83d, ffff}": 3, "\\u{d83d}": 4 }',
     '{ (t): 1 }[t]', '{ (t): 1 }["\u{1f600}"] ?? @none',
     '`${t, maxWidth: 1}|`', '`${t, maxWidth: 2}|`', '`${t, minWidth: 6}|`',
+    '`$debug{t, maxLength: 1}`', '`$debug{t, maxLength: 2}`',
     '`$debug{[t]}`', '`$fval1{{ (t): { (t): 1 }.keys() }}`', '`${[t, t], array: { sep: "" }}`',
     't.map(fn (-, x) => x) == t', 't as Symbol', '(t as Symbol as String) == t',
     'messageOf(`{ $quote{t}: 1, $quote{t}: 2 }`)', 'messageOf(`"${t}" ~`)'
