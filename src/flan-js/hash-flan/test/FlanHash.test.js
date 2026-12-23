@@ -7,6 +7,7 @@ import { FlanArgError } from '@this/error';
 import { Fid1, Fid1Stream } from '@this/hash-fid1';
 import { FlanHash } from '@this/hash-flan';
 import { Sha256 } from '@this/sha256';
+import { FlanText } from '@this/text-syntax';
 import { Utf8 } from '@this/util';
 
 const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -54,6 +55,30 @@ describe('FlanHash', () => {
 
     expect(stream(new FabricString(text))).toBe(
       `${PREFIX} f0 ${spaced(Sha256.digest(Utf8.encode(text)))}`);
+  });
+
+  test('a split surrogate pair is the three bytes of each half', () => {
+    const pair  = FlanText.join('\ud83d', '\ude00');
+    const bytes = 'ed a0 bd ed b8 80';
+
+    expect(stream(new FabricString(pair))).toBe(`${PREFIX} 24 06 ${bytes}`);
+    expect(stream(new FabricString('\u{1f600}')))
+      .toBe(`${PREFIX} 24 04 f0 9f 98 80`);
+    expect(stream(new FabricRecord([[pair, new FabricInt(1n)]])))
+      .toBe(`${PREFIX} 11 24 06 ${bytes} 26 01 01 00`);
+
+    // Around 64 bytes, and 64 Ki code units, where the form of a string's
+    // encoding, and how it is made, change.
+    for (const count of [57, 58, 59, 65_535, 65_536, 200_000]) {
+      const whole = Uint8Array.from([
+        ...Utf8.encode('x'.repeat(count)), 0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80
+      ]);
+
+      expect(stream(new FabricString(`${'x'.repeat(count)}${pair}`))).toBe(
+        (count <= 58)
+          ? `${PREFIX} 24 ${hex([count + 6])} ${spaced(whole)}`
+          : `${PREFIX} f0 ${spaced(Sha256.digest(whole))}`);
+    }
   });
 
   test.each`

@@ -7,9 +7,9 @@ import { TextBuilder } from '@this/text-syntax';
  * `escape` sequences up to the `closeQuote`, with the stream positioned just
  * past the opening `"`. JSON's escapes are `\"`, `\\`, `\/`, `\b`, `\f`,
  * `\n`, `\r`, `\t`, and `\uXXXX`; an unescaped control character is an
- * error. A `\uXXXX` escape denotes one UTF-16 code unit, so a surrogate pair
- * written as two escapes forms one character and a lone surrogate stays
- * lone.
+ * error. A `\uXXXX` escape denotes one UTF-16 code unit, so two escapes in a
+ * row which are the halves of a surrogate pair are read as one, for the pair's
+ * one code point, and any other surrogate is itself.
  *
  * {@link #readString} reads a whole literal, both quotes included, with the
  * stream at the opening `"`, with the same scanning code as the tokens but
@@ -120,10 +120,11 @@ export class JsonStringTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans an escape sequence, with the stream at the backslash. Every problem
-   * with an escape is located at the backslash.
+   * Scans an escape sequence, or two which are the halves of a surrogate pair,
+   * with the stream at the backslash. Every problem with an escape is located
+   * at its backslash.
    *
-   * @returns {string} The text it stands for.
+   * @returns {string} The text it stands for, one code point.
    */
   #scanEscape() {
     const stream   = this._prot_stream;
@@ -144,13 +145,46 @@ export class JsonStringTokenizer extends BaseTokenizer {
           stream.locationAt(position));
       }
 
-      return String.fromCharCode(parseInt(hex, 16));
+      const unit = parseInt(hex, 16);
+
+      return ((unit >= 0xd800) && (unit <= 0xdbff))
+        ? this.#scanTrail(unit)
+        : String.fromCharCode(unit);
     } else if (c === '') {
       throw FlanSyntaxError.unterminatedString(stream.locationAt(position));
     }
 
     throw FlanSyntaxError.invalidEscape(
       stream.peekChar(1), stream.locationAt(position));
+  }
+
+  /**
+   * Scans the trail half of a surrogate pair, if an escape for one is next,
+   * with the stream just past the escape of a lead surrogate. Anything else is
+   * left where it is.
+   *
+   * @param {number} lead The lead surrogate.
+   * @returns {string} The pair, or the lead surrogate alone.
+   */
+  #scanTrail(lead) {
+    const stream = this._prot_stream;
+
+    if ((stream.peek() === '\\') && (stream.peek(1) === 'u')) {
+      const mark = stream.mark();
+
+      stream.advance(2);
+
+      const hex  = stream.match(JsonStringTokenizer.#FOUR_HEX_DIGITS_REGEX, 4);
+      const unit = (hex === null) ? 0 : parseInt(hex, 16);
+
+      if ((unit >= 0xdc00) && (unit <= 0xdfff)) {
+        return String.fromCharCode(lead, unit);
+      }
+
+      mark.reset();
+    }
+
+    return String.fromCharCode(lead);
   }
 
   //

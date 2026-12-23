@@ -26,7 +26,10 @@ describe('TextBuilder', () => {
 
   test('joins as `FlanText.join()` does, however many pieces came before', () => {
     const texts =
-      ['', 'a', '\u{1f600}', '\ud83d', '\ude00', 'a\ud83d', '\ude00b', '\uffff'];
+      [
+        '', 'a', '\u{1f600}', '\ud83d', '\ude00', 'a\ud83d', '\ude00b', '\uffff',
+        'a\uffff', '\uffff\uffff\ude00'
+      ];
 
     for (const before of [0, 1, 1022, 1023, 1024, 1025, 2047, 2048]) {
       const start = 'x'.repeat(before);

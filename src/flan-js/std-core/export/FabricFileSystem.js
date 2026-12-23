@@ -5,7 +5,7 @@ import {
   FlanArgError, FlanError, FlanRuntimeError
 } from '@this/error';
 import { TextPrintSink } from '@this/std-print';
-import { StringUtil } from '@this/util';
+import { FlanText } from '@this/text-syntax';
 
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
@@ -301,9 +301,9 @@ export class FabricFileSystem extends FabricObject {
         methodName, 1, 'String', path.className);
     }
 
-    const result = path.value;
+    const result = path.text;
 
-    if (!StringUtil.isWellFormed(result)) {
+    if (!FlanText.isWellFormed(result)) {
       // No file has such a name, and a host asked for one may open another
       // file: Node puts U+FFFD in place of each unpaired surrogate.
       throw FlanRuntimeError.cannotOpenFile(FabricFileSystem.#ILLEGAL_PATH);

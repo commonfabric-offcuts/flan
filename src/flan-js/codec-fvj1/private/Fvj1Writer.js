@@ -113,7 +113,7 @@ export class Fvj1Writer {
       }
 
       case 'string': {
-        out.emit(SpanKind.STRING, JsonText.stringText(value.text));
+        out.emit(SpanKind.STRING, JsonText.stringText(value.text, 'fvj1'));
         return;
       }
 
@@ -136,7 +136,7 @@ export class Fvj1Writer {
 
       case 'symbol': {
         this.#openTagged('Symbol@1');
-        out.emit(SpanKind.SYMBOL, JsonText.stringText(value.string));
+        out.emit(SpanKind.SYMBOL, JsonText.stringText(value.string, 'fvj1'));
         out.emit(SpanKind.DELIMITER, '}');
         return;
       }
@@ -339,17 +339,17 @@ export class Fvj1Writer {
     Fvj1Writer.#checkLevels(levels);
     this.#openTagged(Fvj1Util.MESSAGE_TAG);
     out.emit(SpanKind.DELIMITER, '{');
-    out.emit(SpanKind.KEY, JsonText.stringText('args'));
+    out.emit(SpanKind.KEY, JsonText.stringText('args', 'fvj1'));
     out.emit(SpanKind.PUNCTUATION, ':');
     this.#array(message.args, levels - 1);
     out.emit(SpanKind.PUNCTUATION, ',');
-    out.emit(SpanKind.KEY, JsonText.stringText('keywords'));
+    out.emit(SpanKind.KEY, JsonText.stringText('keywords', 'fvj1'));
     out.emit(SpanKind.PUNCTUATION, ':');
     this.#record(message.keywords, levels - 1);
     out.emit(SpanKind.PUNCTUATION, ',');
-    out.emit(SpanKind.KEY, JsonText.stringText('name'));
+    out.emit(SpanKind.KEY, JsonText.stringText('name', 'fvj1'));
     out.emit(SpanKind.PUNCTUATION, ':');
-    out.emit(SpanKind.SYMBOL, JsonText.stringText(message.name.string));
+    out.emit(SpanKind.SYMBOL, JsonText.stringText(message.name.string, 'fvj1'));
     out.emit(SpanKind.DELIMITER, '}');
     out.emit(SpanKind.DELIMITER, '}');
   }
@@ -375,7 +375,7 @@ export class Fvj1Writer {
         out.emit(SpanKind.PUNCTUATION, ',');
       }
       first = false;
-      out.emit(SpanKind.KEY, JsonText.stringText(key));
+      out.emit(SpanKind.KEY, JsonText.stringText(key, 'fvj1'));
       out.emit(SpanKind.PUNCTUATION, ':');
       const value = record.getElseNull(key);
 
@@ -402,7 +402,7 @@ export class Fvj1Writer {
     const fullKey = key.startsWith('/') ? key : `/${key}`;
 
     out.emit(SpanKind.DELIMITER, '{');
-    out.emit(SpanKind.TYPE, JsonText.stringText(fullKey));
+    out.emit(SpanKind.TYPE, JsonText.stringText(fullKey, 'fvj1'));
     out.emit(SpanKind.PUNCTUATION, ':');
   }
 
@@ -482,9 +482,9 @@ export class Fvj1Writer {
       if (i !== 0) {
         out.emit(SpanKind.PUNCTUATION, ',');
       }
-      out.emit(SpanKind.KEY, JsonText.stringText(key));
+      out.emit(SpanKind.KEY, JsonText.stringText(key, 'fvj1'));
       out.emit(SpanKind.PUNCTUATION, ':');
-      out.emit(kind, JsonText.stringText(string));
+      out.emit(kind, JsonText.stringText(string, 'fvj1'));
     }
 
     out.emit(SpanKind.DELIMITER, '}');
