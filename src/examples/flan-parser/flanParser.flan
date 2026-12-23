@@ -435,15 +435,6 @@ fn malformed(what :: String, start :: Int) :: void {
 }
 
 ---
-Makes a symbol of its text.
-
-* args:
-  * text: The text.
-* returns: The symbol.
----
-fn symbolOf(text :: String) :: Symbol => text as Symbol
-
----
 Joins strings.
 
 * args:
@@ -972,7 +963,7 @@ class Tokenizer {
         malformed("a symbol which is too long", start)
       }
 
-      add(@symbol, "", symbolOf(name))
+      add(@symbol, "", name as Symbol)
       return
     }
 
@@ -984,7 +975,7 @@ class Tokenizer {
       malformed("an invalid symbol", start + 1)
     }
 
-    add(@symbol, "", symbolOf(name))
+    add(@symbol, "", name as Symbol)
   }
 
   ---
@@ -1585,7 +1576,7 @@ Makes a reference to a variable.
 * returns: The node, a `VarRef`.
 ---
 fn varRefNode(name :: String, span :: ?Record) :: Pickle => (
-  #core.flan.ast.VarRef@1 { name: symbolOf(name), :?span })
+  #core.flan.ast.VarRef@1 { name: name as Symbol, :?span })
 
 ---
 Makes a call whose message is known as written.
@@ -1686,7 +1677,7 @@ fn operatorNode(
     return ifNode(left, yes, ifNode(right, yes, no, span), span)
   }
 
-  return intrinsicNode(symbolOf(`infix ${operator}`), [left, right], span)
+  return intrinsicNode(`infix ${operator}` as Symbol, [left, right], span)
 }
 
 ---
@@ -1703,7 +1694,7 @@ fn spreadNode(node :: Pickle, type :: Symbol) :: Pickle {
     return node
   }
 
-  const target = intrinsicNode(symbolOf(`get ${type.string}`), [])
+  const target = intrinsicNode(`get ${type.string}` as Symbol, [])
 
   return intrinsicNode(@"infix as", [node, target], node.payload[@span])
 }
@@ -1914,7 +1905,7 @@ fn topLevelNode(
   })
 
   return #core.flan.ast.Function@1 {
-    args:      [symbolOf(EMIT_NAME), ?itemName].map(fn (-, name) => (
+    args:      [EMIT_NAME as Symbol, ?itemName].map(fn (-, name) => (
       #core.flan.ast.Arg@1 { kind: @required, :name })),
     expr:      blockNode({ isOpt: false, statements: emitting }, ?span),
     resultOpt: true,
@@ -1959,7 +1950,7 @@ fn optItem(node :: Pickle, span :: Record, optName :: String) :: Record {
     statements: [],
     vars:       [
       #core.flan.ast.VarDef@1 {
-        expr: node, name: symbolOf(optName), opt: true, :span
+        expr: node, name: optName as Symbol, opt: true, :span
       }
     ]
   }
@@ -2370,8 +2361,8 @@ fn passingConstructorNode(
   return constructorNode(
     expr,
     [
-      #core.flan.ast.Arg@1 { kind: @rest, name: symbolOf(args) },
-      #core.flan.ast.Arg@1 { kind: @keywordRest, name: symbolOf(keywords) }
+      #core.flan.ast.Arg@1 { kind: @rest, name: args as Symbol },
+      #core.flan.ast.Arg@1 { kind: @keywordRest, name: keywords as Symbol }
     ],
     true,
     span)
@@ -2434,7 +2425,7 @@ fn instanceConstructorNode(
     sets.add(#core.flan.ast.VarSet@1 {
       expr: varRefNode(newName), :name, opt: ?(isOpt ? true : void)
     })
-    return #core.flan.ast.Arg@1 { ...arg.payload, name: symbolOf(newName) }
+    return #core.flan.ast.Arg@1 { ...arg.payload, name: newName as Symbol }
   })
 
   const voids      = side[@voids].build()
@@ -2996,9 +2987,9 @@ class Parser {
 
     if (kind == @word) {
       at += 1
-      return symbolOf(token[@text])
+      return token[@text] as Symbol
     } else if (kind == @string) {
-      return symbolOf(readSymbolText())
+      return readSymbolText() as Symbol
     }
 
     fail(token)
@@ -3089,7 +3080,7 @@ class Parser {
 
   * returns: The name.
   ---
-  fn readBoundName() :: Symbol => symbolOf(readName())
+  fn readBoundName() :: Symbol => readName() as Symbol
 
   ---
   Notes that a name is bound from here on, up to the end of what is around it,
@@ -3188,7 +3179,7 @@ class Parser {
     if (!bindings.filter(fn (-, binding) => binding[@key] == key)[0]?) {
       namespaces = {
         ...namespaces,
-        (name): [...bindings, { :key, name: symbolOf(whole) }]
+        (name): [...bindings, { :key, name: whole as Symbol }]
       }
     }
 
@@ -3363,7 +3354,7 @@ class Parser {
     const kind  = token[@kind]
 
     if (kind == @string) {
-      return symbolOf(readSymbolText())
+      return readSymbolText() as Symbol
     } else if (!{ number: true, oddWord: true, word: true }[kind]?) {
       fail(token)
     }
@@ -3382,7 +3373,7 @@ class Parser {
     }
 
     at = end
-    return symbolOf(text)
+    return text as Symbol
   }
 
   // Statements.
@@ -3674,7 +3665,7 @@ class Parser {
         return
       }
 
-      declare(symbolOf(name))
+      declare(name as Symbol)
       i = skipBetween(statementEnd(i))
     }
   }
@@ -3789,7 +3780,7 @@ class Parser {
       go(then, {
         kind: @other,
         node: #core.flan.ast.VarSet@1 {
-          :expr, name: symbolOf(name), opt: ?isOpt, span: spanFrom(start)
+          :expr, name: name as Symbol, opt: ?isOpt, span: spanFrom(start)
         }
       })
     }
@@ -3798,7 +3789,7 @@ class Parser {
 
     if (operator != "=") {
       // The operator is what is before the `=`.
-      const method = symbolOf(`infix ${operator[..!operator.length - 1]}`)
+      const method = `infix ${operator[..!operator.length - 1]}` as Symbol
 
       parseExpression(IN_STATEMENT, fn (expr) {
         finish(intrinsicNode(method, [target, expr], spanFrom(start)))
@@ -4014,7 +4005,7 @@ class Parser {
         blockNames = outer
         go(then, node)
       },
-      breakerName: symbolOf(`break ${name}`),
+      breakerName: `break ${name}` as Symbol,
       :start
     )
   }
@@ -4481,7 +4472,7 @@ class Parser {
 
         methods = {
           ...methods,
-          (symbolOf((token[@value] ?? token[@text]) as String)): true
+          (((token[@value] ?? token[@text]) as String) as Symbol): true
         }
       }
 
@@ -4530,7 +4521,7 @@ class Parser {
     const isGetter = (isPlain && text.startsWithSeq("get ")
       && (message.payload[@args].length == 0)
       && !message.payload[@keywords]?)
-    const member   = isGetter ? symbolOf(text[4..]) : name
+    const member   = isGetter ? text[4..] as Symbol : name
     const ?kind    = members[@state][member]
     const span     = call.payload[@span]
 
@@ -4629,7 +4620,7 @@ class Parser {
       })
     } else {
       go(then, callNode(
-        target, symbolOf(`get ${name.string}`), [], spanFrom(start)))
+        target, `get ${name.string}` as Symbol, [], spanFrom(start)))
     }
   }
 
@@ -5107,7 +5098,7 @@ class Parser {
         parseOperand(place, fn (operand) {
           const end  = operand[@end]
           const node = callNode(
-            operand[@node], symbolOf(`op ${text}`), [], spanOf(start, end))
+            operand[@node], `op ${text}` as Symbol, [], spanOf(start, end))
 
           go(then, { :end, isSigned: true, :node, prefix: text, :start })
         })
@@ -5195,7 +5186,7 @@ class Parser {
         }
 
         node = resolved(callNode(
-          target, symbolOf(`get ${name.string}`), [], spanFrom(start)))
+          target, `get ${name.string}` as Symbol, [], spanFrom(start)))
       } else if ((text == "(") && (tokens[at + 1][@text] == "*")) {
         at += 2
         parseExpression(IN_ARGS, fn (message) {
@@ -5274,7 +5265,7 @@ class Parser {
       || (tokens[at][@text] == "..!"))
 
     fn parseEnd(first :: Pickle, isEndOptional :: Boolean) :: void {
-      const name = symbolOf(`op [${tokens[at][@text]}]`)
+      const name = `op [${tokens[at][@text]}]` as Symbol
 
       at += 1
 
@@ -5467,7 +5458,7 @@ class Parser {
       partCount += 1
       parseParentheses(fn (tag) { parsePickle(place, start, tag, then) })
     } else if (kind == @string) {
-      const tag = symbolOf(readSymbolText())
+      const tag = readSymbolText() as Symbol
 
       parsePickle(
         place, start, literalNode(tag, spanFrom(token[@start])), then)
@@ -5480,7 +5471,7 @@ class Parser {
 
       at += 1
       parsePickle(place, start,
-        literalNode(symbolOf(text), spanFrom(token[@start])), then)
+        literalNode(text as Symbol, spanFrom(token[@start])), then)
     } else {
       fail(token)
     }
@@ -5835,7 +5826,7 @@ class Parser {
     const name      = readName()
     const node      = referenceTo(name, nameStart)
     const span      = spanFrom(start)
-    const key       = literalNode(symbolOf(name), span)
+    const key       = literalNode(name as Symbol, span)
 
     if (isOpt) {
       const value = { :node, span: spanFrom(mark[@start]) }
@@ -6233,7 +6224,7 @@ class Parser {
         :span
       },
       ?(directive? ? {
-        args: [literal(@name), literal(symbolOf(directive))],
+        args: [literal(@name), literal(directive as Symbol)],
         kind: @pairs,
         :span
       } : void),
