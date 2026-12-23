@@ -319,3 +319,29 @@ stderr:
 program: At `body.statements[0].then.result`: Cannot use a `=>` statement in an `if` whose value is not used.
 --
 exit 1
+
+#
+# A runtime error located at a part of a node falls back to the enclosing
+# node's span when the part has no span of its own.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Literal@1 { value: 5 }, span: { length: 9, start: 0 }, target: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program@0+9: Message to apply must be a `Message`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [], name: @message }, target: #core.flan.ast.Message@1 { args: [], name: @foo } }, span: { length: 12, start: 0 }, target: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program@0+12: Cannot call `.message()` on a value of class `Message`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.If@1 { span: { length: 5, start: 2 }, test: #core.flan.ast.Literal@1 { value: 1 }, then: #core.flan.ast.Literal@1 { value: 2 } } }'
+--
+stderr:
+program@2+5: If test must be a `Boolean`; got a value of class `Int`.
+--
+exit 1

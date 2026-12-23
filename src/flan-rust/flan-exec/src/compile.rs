@@ -517,6 +517,7 @@ pub(crate) enum CompiledExpr {
         left_span: Span,
         right: ExprId,
         right_span: Span,
+        span: Span,
     },
     VoidWrangler {
         operands: Vec<ExprId>,
@@ -550,6 +551,7 @@ pub(crate) enum CompiledExpr {
     },
     Loop {
         body: ExprId,
+        span: Span,
     },
     Try {
         body: ExprId,
@@ -3150,6 +3152,7 @@ impl<'a> Compiler<'a> {
                         left_span: span_or_default(left.span()),
                         right: rid,
                         right_span: span_or_default(right.span()),
+                        span: span_or_default(if_node.span.as_ref()),
                     };
                     stack.push(CompileWork::Expr {
                         ast: right,
@@ -3282,7 +3285,10 @@ impl<'a> Compiler<'a> {
             }
             CoreExpr::Loop(l) => {
                 let bid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::Loop { body: bid };
+                self.exprs[target_id.0 as usize] = CompiledExpr::Loop {
+                    body: bid,
+                    span: span_or_default(l.span.as_ref()),
+                };
                 stack.push(CompileWork::Expr {
                     ast: &l.expr,
                     target_id: bid,
