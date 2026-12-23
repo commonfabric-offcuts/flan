@@ -1,8 +1,8 @@
 #
 # An expression in parentheses is its inner expression's node, whose span is the
 # inner text, without the parentheses or any space or comment inside them. It is
-# the same for the payload of a pickle whose tag is computed, whether the payload
-# is a literal or not.
+# the same for the payload of a pickle which is a computed value, whether the
+# payload is a literal or not.
 #
 
 $ flan --debug-ast --eval '[#(@T@1)( /* c */ 1 ), #(@T@1)( [x] )]'
@@ -127,6 +127,49 @@ $ flan --debug-ast --eval 'f(( 1 ), ( x ))'
   },
   span: {
     length: 15,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+#
+# A pickle is a computed value too where an element of its payload is in
+# parentheses, even if the payload is a literal by itself.
+#
+
+$ flan --debug-ast --eval '#T@1( [(1)] )'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 3,
+            start: 1
+          },
+          value: @T@1
+        },
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 5,
+            start: 6
+          },
+          value: [
+            1
+          ]
+        }
+      ],
+      name: @pickle
+    },
+    span: {
+      length: 13,
+      start: 0
+    },
+    target: #core.flan.ast.Intrinsics@1(null)
+  },
+  span: {
+    length: 13,
     path: "program",
     start: 0
   }

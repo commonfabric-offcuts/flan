@@ -98,14 +98,15 @@ $ flan
 **The stack** is captured when an error is made, as JS does it: the frames from
 the innermost out, each a record `{ span, name?, builtIn? }`: the span of what
 was being evaluated in the frame (in the first, where the error arose; in each
-later one, the call of the frame inside it); the name of the function or method
-the frame is a call of, as a symbol (absent at the top of the program, for an
-anonymous function, and for a class's own code, below); and `builtIn`, which is
-`true` for a frame of [what is built in](#frames-of-what-is-built-in), and
-absent for any other. What runs once the error has arisen, such as a `finally`
-on its way out, changes none of it. Making an error, with its stack, takes time
-in proportion to the depth of the calls; throwing an error already made does
-not.
+later one, the call of the frame inside it), which is an empty record for a call
+with no [span](./ast/spans.md), as in an AST built without them; the name of the
+function or method the frame is a call of, as a symbol (absent at the top of the
+program, for an anonymous function, and for a class's own code, below); and
+`builtIn`, which is `true` for a frame of [what is built
+in](#frames-of-what-is-built-in), and absent for any other. What runs once the
+error has arisen, such as a `finally` on its way out, changes none of it. Making
+an error, with its stack, takes time in proportion to the depth of the calls;
+throwing an error already made does not.
 
 ```console
 $ flan

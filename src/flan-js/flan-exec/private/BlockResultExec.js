@@ -15,15 +15,19 @@ export class BlockResultExec {
   /** @type {ExpressionExec} The block, translated. */
   #block;
 
-  /** @type {?FlanSpan} The span of the block's result, for the error. */
+  /**
+   * @type {?FlanSpan} The span of the block's result, or the block's if that
+   * has none, for the error.
+   */
   #span;
 
   /**
    * Constructs an instance.
    *
    * @param {ExpressionExec} block The block, translated.
-   * @param {?FlanSpan} span The span of the block's result, with any path
-   *   it inherits filled in, or `null` if it has none.
+   * @param {?FlanSpan} span The span of the block's result, or the block's if
+   *   that has none, with any path it inherits filled in; or `null` if neither
+   *   has one.
    */
   constructor(block, span) {
     this.#block = block;
@@ -37,7 +41,7 @@ export class BlockResultExec {
 
   /**
    * @returns {?FlanSpan} The span an error about the result carries, or
-   * `null` if it has none.
+   * `null` for none.
    */
   get span() {
     return this.#span;

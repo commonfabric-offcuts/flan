@@ -74,8 +74,11 @@ export class CallExec {
    * @param {?Array<string|ExpressionExec>} [keywords] The keyword arguments,
    *   as pairs of a keyword and its expression, translated, in the order
    *   written; or `null` (the default) for none.
+   * @param {boolean} [isOutermost] Whether this is a program's outermost call
+   *   (see `CallSite.isOutermost`; `false` by default).
    */
-  constructor(target, name, args, span, keywords = null) {
+  constructor(target, name, args, span, keywords = null,
+      isOutermost = false) {
     const caller = new MethodCaller(name);
 
     this.#target        = target;
@@ -84,7 +87,8 @@ export class CallExec {
     this.#literalValues = args.every((arg) => arg instanceof LiteralExec)
       ? Object.freeze(args.map((arg) => /** @type {LiteralExec} */ (arg).value))
       : null;
-    this.#site          = new CallSite(span, name);
+    this.#site          =
+      new CallSite(span, name, CallSite.NONE, null, isOutermost);
 
     if (keywords === null) {
       this.#keywordNames = null;
