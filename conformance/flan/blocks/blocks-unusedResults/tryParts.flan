@@ -1,0 +1,18 @@
+let t = []
+
+try {
+  t = t.concat([1])
+  const a = [2]
+  t = t.concat(a)
+  throw { #my.Oops@1(0) }
+} catch (unused e) {
+  t = t.concat([3])
+  const b = [4]
+  t = t.concat(b)
+} finally {
+  t = t.concat([5])
+  let c = [6]
+  t = t.concat(c)
+}
+
+=> t

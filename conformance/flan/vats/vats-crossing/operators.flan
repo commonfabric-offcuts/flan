@@ -1,12 +1,16 @@
 class Holder {
   const held
+
   constructor(held) {}
+
   static public "op as from"(value) :: Holder => new Holder(value)
   public "get held"() => held
 }
+
 const r = child(read("operatorsChild.flan"))
 const remote = r[@Celsius]
 const warm = r[@warm]
+
 => [
   (warm + 2).degrees,
   (-warm).degrees,

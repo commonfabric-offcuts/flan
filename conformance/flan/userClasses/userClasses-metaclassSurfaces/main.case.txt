@@ -1,0 +1,69 @@
+#
+# What a program sees of a class and its metaclass, a class being the one
+# object of its metaclass: their classes, the instance tests and superclass
+# chains, their names, `iota`s, and readiness, identity, written
+# forms, and the errors which name them. The same whatever the class's
+# static members.
+#
+
+$ flan --eval "$(cat relations.flan)"
+[
+  @"metaclass B",
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  false,
+  true,
+  true,
+  true,
+  true,
+  true,
+  1
+]
+--
+
+$ fvi --no-read --write-format=debug --load-from=statics.flan
+[
+  #Class(A) {
+    K: 1,
+    n: @x
+  },
+  #Class("metaclass A"),
+  #Class(B) {
+    "A.K": 1,
+    K: 2,
+    n: @x
+  },
+  #Class("metaclass B")
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=hiddenStatics.flan
+true
+--
+
+$ flan --eval 'class B { unused static const K = 1 }; new (B.class)()'
+--
+stderr:
+program:1:40-54: Cannot make an instance of class `metaclass B` with `new`.
+--
+exit 1
+
+$ flan --eval 'class B { static public s() => 1 }; B.class.s()'
+--
+stderr:
+program:1:37-47: Cannot call `.s()` on `metaclass B`: it has no such method.
+--
+exit 1
+
+$ flan --eval 'class B { static public s() => 1 }; B.class.k'
+--
+stderr:
+program:1:37-45: Cannot get `.k` of `metaclass B`: it has no such getter.
+--
+exit 1

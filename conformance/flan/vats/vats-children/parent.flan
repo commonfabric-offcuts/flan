@@ -1,12 +1,15 @@
 import dataFormats from core:dataFormats
+
 fn main() :: Function {
   const make = fn (text) => vats.make(
     dataFormats.flanCode.parse(text)).init()
   const times = make("fn main() => fn (x) => x * 10")
   const exits = make("fn main() => fn (s) => intrinsics.exit.break(s)")
+
   return fn (which, ?x) {
     if (which == @times) { return times(x) }
     if (which == @exits) { return exits(x) }
+
     return @ok
   }
 }

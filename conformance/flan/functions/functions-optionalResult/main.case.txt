@@ -233,39 +233,39 @@ $ flan --debug-ast --eval '(fn () :: ?Int => 1)'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Literal@1 { value: 7 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan --eval "$(cat accepted.fval1)"
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Literal@1 { value: "no" } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan misfit.fval1
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+$ flan --eval "$(cat void-result.fval1)"
 true
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan no-guard.fval1
 --
 stderr:
-program: At `body.resultGuard`: Missing field `guard` of an `OptionalGuard`.
+no-guard.fval1: At `body.resultGuard`: Missing field `guard` of an `OptionalGuard`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VoidGuard@1 {} }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan void-guard.fval1
 --
 stderr:
-program: At `body.resultGuard.guard`: Expected a `VarRef`; got a `VoidGuard`.
+void-guard.fval1: At `body.resultGuard.guard`: Expected a `VarRef`; got a `VoidGuard`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan on-argument.fval1
 --
 stderr:
-program: At `body.args[0].guard`: Expected a `VarRef`; got an `OptionalGuard`.
+on-argument.fval1: At `body.args[0].guard`: Expected a `VarRef`; got an `OptionalGuard`.
 --
 exit 1
 
@@ -276,7 +276,7 @@ program: At `body`: Expected an expression; got an `OptionalGuard`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @G, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [], result: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @G } }, expr: #core.flan.ast.Literal@1 { value: 1 } } } }'
+$ flan let-guard.fval1
 --
 stderr:
 Cannot use `G` as a guard: it is a `let` variable.

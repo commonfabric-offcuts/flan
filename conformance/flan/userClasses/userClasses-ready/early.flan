@@ -1,8 +1,11 @@
 class A {
   constructor() { this.m() }
+
   public m() :: Int => 1
 }
+
 unused const r = try { => new A() } catch { => @caught } finally {
   stdout.printStr("finally\n")
 }
+
 stdout.printStr("after\n")

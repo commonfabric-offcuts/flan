@@ -1,0 +1,22 @@
+const classes = [
+  class {
+    public name() => @first
+  },
+  class Second extends Object {
+    public name() => @second
+  }
+  ,
+  (
+    class {
+      public name() => @third
+    }
+  )
+]
+
+const chosen = (true
+  ? (class { public name() => @yes })
+  : (class { public name() => @no })
+)
+
+classes.map(fn (-, c) => new c().name())
+new chosen().name()

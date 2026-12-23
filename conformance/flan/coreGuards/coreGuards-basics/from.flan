@@ -1,0 +1,27 @@
+import { from } from core:guards
+
+fn isPos(n) => (n instanceof Int) && (n > 0)
+
+class CallablePos {
+  public "op ()"(n) => (n instanceof Int) && (n > 0)
+}
+
+const g1 = from(isPos)
+const g2 = from(isPos, span: { path: "f.flan", start: 1, length: 5 })
+const g3 = from(fn (n) => (n instanceof Int) && (n >= 0), name: @NonNeg)
+const g4 = from(fn (n) => n == 0, name: "zero")
+const g5 = from(fn (n) => n == 1)
+const g6 = from(new CallablePos())
+
+[g1.name, g2.name, g3.name, g4.name, g5.name, g6.name]
+
+[
+  g1.accepts(3),
+  g1.accepts(0),
+  g2.accepts(3),
+  g3.accepts(0),
+  g4.accepts(0),
+  g5.accepts(1),
+  g6.accepts(2),
+  g6.accepts(-1)
+]

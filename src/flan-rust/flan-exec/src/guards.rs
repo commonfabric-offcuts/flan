@@ -14,6 +14,7 @@ use crate::problem_err;
 use crate::runtime_value::{BuiltinFn, ClassObject, RuntimeValue};
 use crate::session::EvalError;
 use crate::system_iotas;
+use crate::vats::VatId;
 
 /// Maximum safe integer for span `start` and `length` (`2^53 - 1`), matching
 /// `FabricGuards.#parseSpan`.
@@ -30,6 +31,7 @@ pub(crate) fn call_guard_constructor(
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     heap: &mut SessionHeap,
+    vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
 ) -> Result<RuntimeValue, EvalError> {
     let name = func.name();
@@ -44,7 +46,7 @@ pub(crate) fn call_guard_constructor(
     match func {
         BuiltinFn::GuardsExact => {
             let (explicit_name, span) = parse_keywords(keywords)?;
-            let gh = make_exact(&args[0], explicit_name, span, heap, alloc_iota)?;
+            let gh = make_exact(&args[0], explicit_name, span, heap, vat_id, alloc_iota)?;
             Ok(RuntimeValue::Guard(gh))
         }
         BuiltinFn::GuardsUnion => {
@@ -63,11 +65,11 @@ pub(crate) fn call_guard_constructor(
                 }
             }
             let (explicit_name, span) = parse_keywords(keywords)?;
-            make_union(args, explicit_name, span, heap, alloc_iota)
+            make_union(args, explicit_name, span, heap, vat_id, alloc_iota)
         }
         BuiltinFn::GuardsOneOf => {
             let (explicit_name, span) = parse_keywords(keywords)?;
-            let gh = make_one_of(args, explicit_name, span, heap, alloc_iota)?;
+            let gh = make_one_of(args, explicit_name, span, heap, vat_id, alloc_iota)?;
             Ok(RuntimeValue::Guard(gh))
         }
         BuiltinFn::GuardsArrayOf => {
@@ -84,13 +86,13 @@ pub(crate) fn call_guard_constructor(
                 })));
             }
             let (explicit_name, span) = parse_keywords(keywords)?;
-            let gh = make_array_of(&args[0], explicit_name, span, heap, alloc_iota)?;
+            let gh = make_array_of(&args[0], explicit_name, span, heap, vat_id, alloc_iota)?;
             Ok(RuntimeValue::Guard(gh))
         }
         BuiltinFn::GuardsFrom => {
             check_callable(&args[0], heap)?;
             let (explicit_name, span) = parse_keywords(keywords)?;
-            let gh = make_from(&args[0], explicit_name, span, heap, alloc_iota)?;
+            let gh = make_from(&args[0], explicit_name, span, heap, vat_id, alloc_iota)?;
             Ok(RuntimeValue::Guard(gh))
         }
         _ => unreachable!("non-guard builtin passed to call_guard_constructor"),
@@ -373,6 +375,7 @@ fn make_exact(
     explicit_name: Option<Wtf8String>,
     span: Option<Span>,
     heap: &mut SessionHeap,
+    vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
 ) -> Result<GuardHandle, EvalError> {
     let (guard_name, iota_name, guard_span) =
@@ -380,6 +383,7 @@ fn make_exact(
     let iota = alloc_iota();
     Ok(heap.alloc_guard(
         iota,
+        vat_id,
         guard_name,
         iota_name,
         guard_span,
@@ -392,6 +396,7 @@ fn make_union(
     explicit_name: Option<Wtf8String>,
     span: Option<Span>,
     heap: &mut SessionHeap,
+    vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
 ) -> Result<RuntimeValue, EvalError> {
     let mut flat: Vec<RuntimeValue> = Vec::new();
@@ -450,6 +455,7 @@ fn make_union(
     let iota = alloc_iota();
     let gh = heap.alloc_guard(
         iota,
+        vat_id,
         guard_name,
         iota_name,
         guard_span,
@@ -463,6 +469,7 @@ fn make_one_of(
     explicit_name: Option<Wtf8String>,
     span: Option<Span>,
     heap: &mut SessionHeap,
+    vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
 ) -> Result<GuardHandle, EvalError> {
     let mut unique: Vec<RuntimeValue> = Vec::new();
@@ -480,7 +487,7 @@ fn make_one_of(
     }
 
     if unique.len() == 1 {
-        return make_exact(&unique[0], explicit_name, span, heap, alloc_iota);
+        return make_exact(&unique[0], explicit_name, span, heap, vat_id, alloc_iota);
     }
 
     // Internal exact guards unreachable by any program use `INTERNAL_ID` so
@@ -489,6 +496,7 @@ fn make_one_of(
     for val in unique {
         let gh = heap.alloc_guard(
             system_iotas::INTERNAL_ID,
+            vat_id,
             Wtf8String::from(EXACT_NAME),
             None,
             None,
@@ -497,7 +505,7 @@ fn make_one_of(
         exacts.push(RuntimeValue::Guard(gh));
     }
 
-    let u = make_union(&exacts, explicit_name, span, heap, alloc_iota)?;
+    let u = make_union(&exacts, explicit_name, span, heap, vat_id, alloc_iota)?;
     let RuntimeValue::Guard(ref gh) = u else {
         unreachable!("make_union of >= 2 distinct exact guards always returns a Guard");
     };
@@ -509,6 +517,7 @@ fn make_array_of(
     explicit_name: Option<Wtf8String>,
     span: Option<Span>,
     heap: &mut SessionHeap,
+    vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
 ) -> Result<GuardHandle, EvalError> {
     let (guard_name, iota_name, guard_span) =
@@ -516,6 +525,7 @@ fn make_array_of(
     let iota = alloc_iota();
     Ok(heap.alloc_guard(
         iota,
+        vat_id,
         guard_name,
         iota_name,
         guard_span,
@@ -528,6 +538,7 @@ fn make_from(
     explicit_name: Option<Wtf8String>,
     span: Option<Span>,
     heap: &mut SessionHeap,
+    vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
 ) -> Result<GuardHandle, EvalError> {
     // Only inherit a name from a `Function`; a callable user object's `iota`
@@ -542,6 +553,7 @@ fn make_from(
     let iota = alloc_iota();
     Ok(heap.alloc_guard(
         iota,
+        vat_id,
         guard_name,
         iota_name,
         guard_span,

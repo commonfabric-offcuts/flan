@@ -1,0 +1,14 @@
+import { oneOf, union } from core:guards
+
+const single = oneOf(@only, @only)
+const mode = oneOf(@light, @dark, @light)
+const modeOrInt = union(Int, mode)
+
+[single.name, mode.name, modeOrInt.name]
+
+[
+  mode.accepts(@light),
+  mode.accepts(@dark),
+  mode.accepts(@auto),
+  modeOrInt.accepts(5)
+]

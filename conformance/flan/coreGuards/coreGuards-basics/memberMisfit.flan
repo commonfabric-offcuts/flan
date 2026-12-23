@@ -1,0 +1,18 @@
+import { oneOf } from core:guards
+
+const Mode = oneOf(
+  @light,
+  @dark,
+  span: { path: "box.flan", start: 4, length: 8 }
+)
+
+class Box {
+  static let s :: Mode = @light
+
+  static public setS(v) {
+    s = v
+    => s
+  }
+}
+
+Box.setS(@auto)

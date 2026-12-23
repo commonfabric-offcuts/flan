@@ -3,6 +3,7 @@ import { fval1 } from core:dataFormats
 
 const r = new RewindableInputStream(stdin)
 const m = r.mark()
+
 fval1.write(stdout, [
   RewindableInputStream.superclass == InputStream,
   RewindableInputStream.class.superclass == InputStream.class,

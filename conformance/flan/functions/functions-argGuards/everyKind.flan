@@ -1,0 +1,12 @@
+fn f(
+  a :: Int,
+  b :: ?String,
+  ...xs :: Array,
+  from: start :: ?Int,
+  :label :: ?String,
+  ...: kws :: Record
+) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]
+
+f(1)
+f(1, "hi", 2, 3, from: 4, label: "ok", extra: true)
+f(1, 2)

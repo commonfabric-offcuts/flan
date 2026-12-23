@@ -7,6 +7,7 @@ const third = flanCode.parse("""
     say: fn (text :: String) :: void { out.printStr(text) }
   }
   """)
+
 const second = flanCode.parse("""
   fn main() :: Record {
     const kid = vats.make(third, grant: { :out }).init()
@@ -24,6 +25,7 @@ const second = flanCode.parse("""
     }
   }
   """)
+
 const face = vats.make(
   second,
   grant: { err: stderr, out: stdout, :third, :vats }
@@ -40,12 +42,14 @@ const errResult = try {
 } catch (e) {
   => messageOf(e)
 }
+
 const ownFacts = [
   stdout.isTerminal,
   stdout.columns ?? @none,
   stderr.isTerminal,
   stderr.columns ?? @none
 ]
+
 fval1.write(stdout, [
   face[@facts]() == ownFacts,
   face[@kidOut]() == stdout,

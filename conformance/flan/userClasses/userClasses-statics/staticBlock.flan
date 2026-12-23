@@ -1,0 +1,21 @@
+class P {
+  static const A = 1
+  static const B
+  static const ?C
+  static const D
+
+  static {
+    const t = A + 1
+    B = t * 10
+    C = ?void
+    D = B + 1
+    kept(D)
+  }
+
+  static fn kept(x) => x
+
+  static public note(x) => kept(x)
+  static public all() => [A, B, C ?? @none, D, this.name]
+}
+
+=> P.all()

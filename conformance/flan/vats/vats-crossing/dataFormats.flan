@@ -24,8 +24,10 @@ const program = flanCode.parse("""
     own: fval1
   }
   """)
+
 const sent = { :all, :fval1, :json, :stdin, format: debugger.format }
 const got = vats.make(program).init(sent)
+
 fval1.write(stdout, [
   got[@here],
   got[@own] == fval1,

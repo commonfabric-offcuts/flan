@@ -361,6 +361,12 @@ pub(crate) fn eval_op_as(
                 FabricArray::from_values(elems)?,
             ))))
         }
+        (RuntimeValue::Data(Value::String(s)), BuiltinClass::Symbol) => {
+            Ok(Some(RuntimeValue::Data(Value::symbol(s.clone())?)))
+        }
+        (RuntimeValue::Data(Value::Symbol(sym)), BuiltinClass::String) => Ok(Some(
+            RuntimeValue::Data(Value::String(sym.as_wtf8().clone())),
+        )),
         (RuntimeValue::Data(Value::Blob(bytes)), BuiltinClass::Array) => {
             let elems: Vec<Value> = bytes.iter().map(|&b| Value::int(b)).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
@@ -1276,11 +1282,20 @@ pub(crate) fn eval_method_call(
         }
 
         // Intrinsics methods.
-        (RuntimeValue::Intrinsics { exit: Some(_), .. }, Some("iota")) => {
+        (
+            RuntimeValue::Intrinsics {
+                vat_id,
+                exit: Some(_),
+                ..
+            },
+            Some("iota"),
+        ) => {
             check_arg_count(name, 0, Some(0), args.len())?;
             let id = *next_iota_id;
             *next_iota_id += 1;
-            Ok(Some(RuntimeValue::Iota(IotaObject { id, name: None })))
+            Ok(Some(RuntimeValue::Iota(IotaObject::in_vat(
+                id, *vat_id, None,
+            ))))
         }
         (RuntimeValue::Intrinsics { .. }, Some("emptyArray")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1600,6 +1615,7 @@ pub(crate) fn eval_method_call(
                     args[0].class_name().as_ref(),
                 )));
             };
+            crate::FileSystemHandle::check_path(path)?;
             let append = if let Some(val) = keywords.get(&Wtf8String::from("append")) {
                 let RuntimeValue::Data(Value::Boolean(b)) = val else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {

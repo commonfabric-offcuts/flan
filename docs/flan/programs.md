@@ -53,9 +53,11 @@ of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
 A top-level program has one name of the **top-level form's prelude**: `exit`,
 its vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
-`intrinsics.exit`, when it uses the name without declaring or importing it. Its
+`intrinsics.exit`, when it uses the name where nothing of its own binds it. Its
 body then begins with `const exit = intrinsics.exit`, which the program does not
-write. A program which binds `exit` itself refers to its own.
+write. A program which binds `exit` itself refers to its own from there on: a
+declaration's name is in scope only after it, so a use of `exit` before the
+program's `const exit` is of the prelude's.
 
 The rest of this section's rules hold for a top-level program and for the
 statements of a block alike; they are stated for an expression, and a

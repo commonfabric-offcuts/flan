@@ -51,8 +51,10 @@ shape is known as written has it, and a call written
   (and imports no `exit`), the `Block` begins with the top-level form's
   [`exit`](../programs.md#top-level-programs): a `VarDef` of `exit`, with no
   span, whose `expr` is the `Call` of `get exit` on the `VarRef` of
-  `intrinsics`. An expression parsed by itself, not as a statement, is that
-  expression's node.
+  `intrinsics`. If the `Block` has a definition of `exit` of its own, among its
+  `vars` or `funcs`, it is instead the one statement of another `Block`, with the
+  same span, whose `vars` are just the prelude's `VarDef`. An expression parsed
+  by itself, not as a statement, is that expression's node.
 * A program's [imports](../imports.md#imports) are its `Program`'s
   `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
   <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`
@@ -69,8 +71,11 @@ shape is known as written has it, and a call written
   reference). A program's prelude imports, the [universal
   prelude's](../imports.md#the-universal-prelude) and then a
   command-line program's [command-line
-  prelude's](../imports.md#the-command-line-prelude), are the
-  first of the `imports`, with no span: those of them the program refers to.
+  prelude's](../imports.md#the-command-line-prelude), or the one which
+  [`flanCode.parse()`](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan)
+  is given, are the first of the `imports`: those of them the program refers to.
+  They have no span, but that those of a `prelude` which `flanCode.parse()` is
+  given have spans in its own text, whose `path` is `"(prelude)"`.
   Reading a `Program` from data supplies the universal prelude's imports its
   body uses free and its own imports do not declare, and a declaration at its
   top of one of the names an import binds (its own or the universal prelude's)
@@ -253,11 +258,16 @@ shape is known as written has it, and a call written
   block has `resultOpt` `true`, its block saying what it produces.
 * So every escape is a `Call` of `break` on a `VarRef`, of a name that a
   `Block`'s `breakerName` binds: <code>break <i>name</i></code>, `break break`,
-  `break continue`, or `break return`. None of these names is an
-  identifier, so no declaration written with an identifier binds one; a
-  `VarDef`, an argument, or a `Function` in a `Block`'s `funcs` may still bind
-  one (written with `#ident()`, or given in an AST), and then the escapes in
-  its scope call `break` on whatever it binds, as any `Call` would.
+  `break continue`, or `break return`. The `Call` has the span of all of the
+  escape, its value included, and the `VarRef` that of just the words which say
+  which breaker it is: `break`, `continue`, `return`, or <code>break
+  <i>name</i></code>. (The `Call` which ends a `while`, where its test is
+  `false`, has no text of its own, and so no span, and nor has its `VarRef`.)
+  None of these names is an identifier, so no declaration written with an
+  identifier binds one; a `VarDef`, an argument, or a `Function` in a `Block`'s
+  `funcs` may still bind one (written with `#ident()`, or given in an AST), and
+  then the escapes in its scope call `break` on whatever it binds, as any
+  `Call` would.
 * `void` as an expression is the empty `Block`: no statements and no
   `result`.
 * A variable reference is a `VarRef`.

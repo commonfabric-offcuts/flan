@@ -1,0 +1,112 @@
+#
+# A class as the one object of its metaclass: a class has a part of each
+# class from the topmost one defined by a class statement down to its own,
+# as an object of it has, each holding that class's static variables, static
+# helper functions, and static member classes. So each class has its own
+# copies of the static variables of the classes over it: making a class runs
+# the static constructor of each class over it, from the topmost down, then
+# its own, each with `this` the class being made, as `new` runs each class's
+# constructor on its part of an object. State which should exist once for a
+# whole hierarchy is declared outside the classes.
+#
+
+# Each class has its own copy of an inherited `static let`.
+
+$ flan --eval "$(cat staticState.flan)"
+[
+  2,
+  1
+]
+--
+
+# Making a class runs the static constructors of the classes over it, from
+# the topmost down, with `this` the class being made, which is not ready
+# until the last returns.
+
+$ flan --eval "$(cat staticConstructors.flan)"
+[
+  [
+    @A,
+    @A
+  ],
+  [
+    @A,
+    @B
+  ],
+  [
+    @B,
+    @B
+  ],
+  [
+    @A,
+    @C
+  ],
+  [
+    @B,
+    @C
+  ]
+]
+--
+
+$ flan --eval 'class A { static { if (this.name == @B) { this.m() } }; static public m() => 1 }; A.m(); unused class B extends A {}'
+--
+stderr:
+program:1:43-50: Cannot use class `B` before its initialization is complete.
+--
+exit 1
+
+# A static member class is made in its part, in the text's order: each class
+# has its own.
+
+$ flan --eval "$(cat staticClass.flan)"
+[
+  [
+    @I,
+    @block,
+    @I,
+    @block
+  ],
+  false,
+  @I,
+  false
+]
+--
+
+# An inherited static method, and `super.<name>`, run in the part of the
+# class it is called on (its `this`); the class's name in its own static
+# code reads the same part.
+
+$ flan --eval 'class A { static const T = this.name; static public who() => T }; class B extends A { static public who() => [super.who(), A.who()] }; => B.who()'
+[
+  @B,
+  @A
+]
+--
+
+$ flan --eval "$(cat ownAndNamed.flan)"
+[
+  @A,
+  @B,
+  @A,
+  @B
+]
+--
+
+# A class inside another with the same name refers to its own state by that
+# name.
+
+$ flan --eval "$(cat sameName.flan)"
+[
+  @outer,
+  @inner
+]
+--
+
+# State for a whole hierarchy, declared outside the classes.
+
+$ flan --eval "$(cat sharedState.flan)"
+[
+  3,
+  3
+]
+--

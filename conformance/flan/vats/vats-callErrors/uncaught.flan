@@ -1,0 +1,24 @@
+import { flanCode } from core:dataFormats
+
+const text = fileSystem.openRead("child.flan")
+const face = vats.make(flanCode.readToEnd(text)).init()
+
+fn caller(what) {
+  if (what == "argument") {
+    face[@taker].take("a")
+  } else if (what == "keyword") {
+    face[@keyed](j: 1)
+  } else if (what == "method") {
+    face[@two][0]
+  } else if (what == "operator") {
+    face[@taker] + "a"
+  } else if (what == "instanceof") {
+    1 instanceof face[@two]
+  } else if (what == "breaker") {
+    face[@breaker].break(1)
+  } else {
+    face[@fail](1)
+  }
+}
+
+caller(args[0])

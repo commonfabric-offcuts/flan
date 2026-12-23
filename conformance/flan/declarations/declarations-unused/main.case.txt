@@ -1,0 +1,280 @@
+#
+# Every name a program binds must be read somewhere in its scope, unless
+# its definition is marked `unused`; and a definition so marked must not
+# be read. An assignment is no read. Each kind of binding, unused:
+#
+
+$ flan --eval 'const a = 1; => 2'
+--
+stderr:
+program:1:1: Unused variable `a`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'let n = 0; n = 1; => 2'
+--
+stderr:
+program:1:1: Unused variable `n`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'fn f() => 1; => 2'
+--
+stderr:
+program:1:1: Unused function `f`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C {}; => 2'
+--
+stderr:
+program:1:1: Unused class `C`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'fn f(x, y) => x; => f(1, 2)'
+--
+stderr:
+program:1:9: Unused argument `y`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'try { 1 } catch (e) { 2 }; => 3'
+--
+stderr:
+program:1:18: Unused variable `e`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'import { json } from core:dataFormats; => 1'
+--
+stderr:
+program:1:1: Unused import `json`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; => 1'
+--
+stderr:
+program:1:1: Unused import `fmts`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'class C { const x; constructor() { x = 1 }; public m() => 1 }; => new C().m()'
+--
+stderr:
+program:1:11: Unused instance variable `x`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { static const s = 1; public m() => 1 }; => new C().m()'
+--
+stderr:
+program:1:11: Unused static variable `s`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { fn h() => 1; public m() => 2 }; => new C().m()'
+--
+stderr:
+program:1:11: Unused helper function `h`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { static fn h() => 1; public m() => 2 }; => new C().m()'
+--
+stderr:
+program:1:18: Unused static helper function `h`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { class Inner {}; public m() => 2 }; => new C().m()'
+--
+stderr:
+program:1:11: Unused member class `Inner`: use it, or mark it `unused`.
+--
+exit 1
+
+#
+# A function which only calls itself is unused: its own name inside it is
+# a binding of its own. A nearer binding of a name hides the outer one.
+#
+
+$ flan --eval 'fn loop(n) => loop(n); => 1'
+--
+stderr:
+program:1:1: Unused function `loop`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'const a = 1; => { const a = 2; => a }'
+--
+stderr:
+program:1:1: Unused variable `a`: use it, or mark it `unused`.
+--
+exit 1
+
+#
+# Marked `unused`, each is no error: the mark comes first, before the
+# definition, a declared argument of any form, a catch name, or a class's
+# member.
+#
+
+$ flan --eval 'unused const a = 1; unused let n = 0; n = 1; unused fn f() => 1; unused class C {}; => 2'
+2
+--
+
+$ flan --eval 'fn f(unused a, unused ?b, unused ...c, unused k: d, unused :e, unused ...: g) => 1; => f(1, k: 2, e: 3)'
+1
+--
+
+$ flan --eval '=> try { => 1 } catch (unused e) { => 2 }'
+1
+--
+
+$ flan --eval '[1, 2].map(fn (unused i, v) => v * 10)'
+[
+  10,
+  20
+]
+--
+
+$ flan --eval 'class C { unused const x; unused static let s = 1; unused fn h() => 1; unused static fn sh() => 1; unused class Inner {}; constructor() { x = 1 }; public m() => 2 }; => new C().m()'
+2
+--
+
+#
+# A class's static variable or static helper function is read through
+# `class.<name>` too; a method is no binding, and a top-level program's
+# `it` is its run's.
+#
+
+$ flan --eval 'class C { static const s = 1; public m() => class.s }; => new C().m()'
+1
+--
+
+$ flan --eval 'class C { public m() => 1 }; => new C().m()'
+1
+--
+
+$ fvi --no-read '1'
+1
+--
+
+#
+# A name written with `#ident(...)` counts as any other, whatever its form:
+# one with a space in it, like the names the parser makes up, included.
+#
+
+$ flan --eval 'const #ident("a b") = 1; => 2'
+--
+stderr:
+program:1:1: Unused variable `#ident("a b")`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'unused const #ident("a b") = 1; => #ident("a b")'
+--
+stderr:
+program:1:8: Cannot mark `#ident("a b")` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'fn f(#ident("arg x")) => 1; => f(1)'
+--
+stderr:
+program:1:6: Unused argument `#ident("arg x")`: use it, or mark it `unused`.
+--
+exit 1
+
+#
+# The bindings the parser makes up are read by the code made with them: a
+# class's constructor's rest arguments, a renamed constructor argument,
+# and an optional argument's value.
+#
+
+$ flan --eval 'class P { const x; const y = 2; constructor(x) {}; public get() => [x, y, ?x] }; class Q extends P { public z() => 1 }; => [new P(1).get(), new Q(3).z()]'
+[
+  [
+    1,
+    2,
+    1
+  ],
+  1
+]
+--
+
+#
+# Errors: a mark on what is used, and on what defines no name. A
+# constructor's argument named like an instance variable is read by the
+# assignment of the variable.
+#
+
+$ flan --eval 'unused const a = 1; => a'
+--
+stderr:
+program:1:8: Cannot mark `a` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'fn f(unused x) => x; => f(1)'
+--
+stderr:
+program:1:13: Cannot mark `x` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'class C { const x; constructor(unused x) {}; public get() => x }; => new C(1).get()'
+--
+stderr:
+program:1:39: Cannot mark `x` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'class C { const x; constructor(unused :x) {}; public get() => x }; => new C(x: 1).get()'
+--
+stderr:
+program:1:39: Cannot mark `x` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'unused 1 + 2'
+--
+stderr:
+program:1:1: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, an argument, a catch name, or a class's variable, helper function, or member class.
+--
+exit 1
+
+$ flan --eval 'class C { unused public m() => 1 }; => new C().m()'
+--
+stderr:
+program:1:11: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, an argument, a catch name, or a class's variable, helper function, or member class.
+--
+exit 1
+
+#
+# A `VarDef` read from data, marked `unused` (`unused: true`) and read, is
+# the same error, as is one with a space in its name which nothing reads;
+# an unnamed `Function` has nothing to mark.
+#
+
+$ flan markedAndRead.fval1
+--
+stderr:
+markedAndRead.fval1: At `body.vars[0]`: Cannot mark `a` unused: it is used.
+--
+exit 1
+
+$ flan spacedName.fval1
+--
+stderr:
+spacedName.fval1: At `body.vars[0]`: Unused variable `#ident("a b")`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, unused: true } }'
+--
+stderr:
+program: At `body.unused`: Expected no such field (only a name is marked unused); got `true`.
+--
+exit 1

@@ -1,0 +1,11 @@
+class P {
+  static const COUNT = 3
+  static const TOTAL = P.COUNT + 1
+
+  static public "get scaled"() => 100
+  static public sum() => P.COUNT + P.TOTAL
+
+  public m() => [P.COUNT, P.TOTAL, P.sum(), P.scaled]
+}
+
+=> new P().m()

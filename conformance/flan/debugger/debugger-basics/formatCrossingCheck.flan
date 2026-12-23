@@ -1,0 +1,10 @@
+import { RewindableInputStream } from core:base
+import { string } from core:dataFormats
+
+const s = new RewindableInputStream(stdin)
+const n = string.reader(s).read()
+
+string.readToEnd(s) == ```
+  #Q(${n}) {z:5}
+  [@DebuggerFormat,true,true]
+  ```

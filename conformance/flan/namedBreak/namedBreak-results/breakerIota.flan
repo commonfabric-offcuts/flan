@@ -1,0 +1,9 @@
+import { Breaker } from core:base
+
+const a = intrinsics.iota().sequence
+const r = block k {
+  => [intrinsics.iota().sequence, (breaker k).iota.sequence]
+}
+const b = intrinsics.iota().sequence
+
+[r[1] - a, r[0] - r[1], b - r[0], Breaker.iota.sequence < 0]

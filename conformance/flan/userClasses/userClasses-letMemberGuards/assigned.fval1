@@ -1,0 +1,63 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @C,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceVars: [
+          #core.flan.ast.ClassVar@1 {
+            name: @x,
+            mutable: true,
+            guard: #core.flan.ast.VarRef@1 { name: @Int }
+          }
+        ],
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                name: @x,
+                expr: #core.flan.ast.Literal@1 { value: 1 }
+              },
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.Literal@1 { value: [] }
+              }
+            ]
+          },
+          resultOpt: true
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            name: @set,
+            args: [#core.flan.ast.Arg@1 { name: @v, kind: @required }],
+            expr: #core.flan.ast.Block@1 {
+              statements: [
+                #core.flan.ast.VarSet@1 {
+                  name: @x,
+                  expr: #core.flan.ast.VarRef@1 { name: @v }
+                }
+              ],
+              result: #core.flan.ast.VarRef@1 { name: @x }
+            }
+          }
+        ],
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 { statements: [] },
+          resultOpt: true
+        }
+      }
+    ],
+    statements: [],
+    result: #core.flan.ast.Call@1 {
+      target: #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @C },
+        message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
+      },
+      message: #core.flan.ast.Message@1 {
+        name: @set,
+        args: [#core.flan.ast.Literal@1 { value: 9 }]
+      }
+    }
+  }
+}
