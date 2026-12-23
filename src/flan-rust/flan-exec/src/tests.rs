@@ -2984,19 +2984,16 @@ fn fval1_ast_prefix_accepts_only_fval1_whitespace() {
     let (mut s, _) = new_session();
 
     // Space, tab, newline, and carriage return before `fval1:` route to the
-    // serialized-AST path (currently unsupported).
+    // serialized-AST path and evaluate the program.
     let ws_src =
         "\t\n\r fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 4 } }";
-    let err = s
+    let val = s
         .eval(ws_src, Some("program"), ParseMode::Eval)
-        .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            EvalError::Parse(flan_parse::ParseError::Unsupported(_))
-        ),
-        "expected Unsupported for FVAL1 whitespace before fval1:, got {err:?}"
-    );
+        .expect("serialized fval1: AST with FVAL1 whitespace succeeds");
+    assert!(matches!(
+        val,
+        Some(RuntimeValue::Data(Value::Int(ref n))) if n.as_bigint() == &num_bigint::BigInt::from(4)
+    ));
 
     // U+00A0 (no-break space) before `fval1:` is not FVAL1 whitespace, so it is
     // parsed as Flan source and rejected as an unexpected character.
@@ -3008,6 +3005,47 @@ fn fval1_ast_prefix_accepts_only_fval1_whitespace() {
     assert_eq!(
         s.format_error(&err, Some(nbsp_src), Some("program")),
         "program:1:1: Unexpected character: `\\u{a0}`."
+    );
+}
+
+#[test]
+fn fval1_ast_runtime_edges_and_span_formatting() {
+    let (mut s, _) = new_session();
+
+    // `VarSet { opt: true }` on a non-`?` `let` rejects `void` without a
+    // synthetic `program:` prefix when spanless.
+    let void_let = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }";
+    let err = s
+        .eval(void_let, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, None, Some("program")),
+        "Cannot use an expression which produces `void` as the value of a variable not declared with `?`."
+    );
+
+    // `VarSet` on an immutable binding reports `NotAVariable` without a
+    // synthetic location prefix.
+    let const_set = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 2 } }], result: #core.flan.ast.VarRef@1 { name: @x } } }";
+    let err = s
+        .eval(const_set, Some("program"), ParseMode::Eval)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, None, Some("program")),
+        "Cannot bind `x`: it is not a `let` variable."
+    );
+
+    // A class constructor without `resultOpt: true` still permits a `void`
+    // body, and a root span's path is inherited by child spans that lack one.
+    let ctor_ok = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @\"op new\", args: [] } } } }";
+    assert!(s.eval(ctor_ok, Some("program"), ParseMode::Eval).is_ok());
+
+    let rooted_err = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @nope, span: { start: 5, length: 4 } }, span: { path: \"from-root.flan\" } }";
+    let err = s
+        .eval(rooted_err, Some("stdin"), ParseMode::Program)
+        .unwrap_err();
+    assert_eq!(
+        s.format_error(&err, None, Some("stdin")),
+        "from-root.flan@5+4: Unbound variable: `nope`."
     );
 }
 

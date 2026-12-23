@@ -13,8 +13,8 @@ pub(crate) struct SourceEntry {
     /// Display path of the source (e.g., `"entry1"`, `"program"`, or file path).
     pub(crate) path: Option<String>,
     /// Full UTF-8 source text used to convert byte/code-point offsets into
-    /// line and column numbers.
-    pub(crate) text: String,
+    /// line and column numbers, or `None` for AST programs loaded from FVAL1.
+    pub(crate) text: Option<String>,
 }
 
 /// Session-scoped weak registry mapping source path names (such as `"entry1"`,
@@ -60,12 +60,12 @@ impl SourceStore {
     pub(crate) fn record(
         &mut self,
         path: Option<&str>,
-        text: &str,
+        text: Option<&str>,
         persist: bool,
     ) -> Rc<SourceEntry> {
         let entry = Rc::new(SourceEntry {
             path: path.map(str::to_string),
-            text: text.to_string(),
+            text: text.map(str::to_string),
         });
         if persist && let Some(p) = path {
             self.entries.insert(p.to_string(), Rc::downgrade(&entry));
@@ -119,9 +119,14 @@ impl SourceStore {
     }
 }
 
-/// Stamps `source.path` onto `span.path` if `span.path` is unset.
+/// Stamps `source.path` onto `span.path` if `span` carries a location
+/// (`start` or `length`) and its `path` is unset. An empty span stays empty so
+/// spanless AST nodes do not acquire a synthetic `<path>:` prefix.
 pub(crate) fn stamp_span(span: &Span, source: &SourceEntry) -> Span {
-    if span.path.is_none() && source.path.is_some() {
+    if span.path.is_none()
+        && (span.start.is_some() || span.length.is_some())
+        && source.path.is_some()
+    {
         Span {
             path: source.path.clone(),
             start: span.start,

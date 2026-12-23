@@ -3147,6 +3147,9 @@ impl RuntimeError {
             return None;
         }
         let span = self.inner.span.as_ref()?;
+        if span.path.is_none() && span.start.is_none() && span.length.is_none() {
+            return None;
+        }
         format_span_location(text, default_path, span).filter(|loc| !loc.is_empty())
     }
 }

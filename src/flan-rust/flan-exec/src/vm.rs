@@ -648,6 +648,7 @@ enum Cont {
         target: AssignTarget,
         name: Wtf8String,
         optional: bool,
+        target_opt: bool,
         value_span: Span,
         stmt_span: Span,
         member_kind: MemberVarKind,
@@ -3217,6 +3218,7 @@ impl<'a> Vm<'a> {
                             target,
                             name,
                             optional,
+                            target_opt,
                             value,
                             value_span,
                             span,
@@ -3266,6 +3268,7 @@ impl<'a> Vm<'a> {
                                 target: *target,
                                 name: name.clone(),
                                 optional: *optional,
+                                target_opt: *target_opt,
                                 value_span: self.stamp(value_span),
                                 stmt_span: self.stamp(span),
                                 member_kind: *member_kind,
@@ -3519,6 +3522,7 @@ impl<'a> Vm<'a> {
                 target,
                 name,
                 optional,
+                target_opt,
                 value_span,
                 stmt_span,
                 member_kind,
@@ -3529,13 +3533,25 @@ impl<'a> Vm<'a> {
                     MemberVarKind::Static => "the value of a static variable",
                     MemberVarKind::Local => "the value of an assignment",
                 };
-                if val.is_none() && !optional {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::VoidUsed {
-                            use_desc: Wtf8String::from(void_desc),
-                        })
-                        .with_span(value_span),
-                    ));
+                if val.is_none() {
+                    if !optional {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::VoidUsed {
+                                use_desc: Wtf8String::from(void_desc),
+                            })
+                            .with_span(value_span),
+                        ));
+                    }
+                    if !target_opt {
+                        return Err(EvalError::Runtime(
+                            problem_err(Problem::VoidUsed {
+                                use_desc: Wtf8String::from(
+                                    "the value of a variable not declared with `?`",
+                                ),
+                            })
+                            .with_span(value_span),
+                        ));
+                    }
                 }
                 self.finish_assign_store(target, name, val, stmt_span, guard_mode)
             }
@@ -4119,6 +4135,14 @@ impl<'a> Vm<'a> {
                 cid
             }
             AssignTarget::TopLevelCell(cid) => cid,
+            AssignTarget::NotAVariable => {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::NotAVariable {
+                        reference: Wtf8String::from(flan_parse::reference_text_of(&name)),
+                    })
+                    .with_span(stmt_span),
+                ));
+            }
             AssignTarget::Unbound => {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::UnboundVariable {
