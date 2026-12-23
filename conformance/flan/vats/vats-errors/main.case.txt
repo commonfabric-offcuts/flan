@@ -230,7 +230,7 @@ $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("nope", path: "mine", 
   source: "core:tty",
   span: {
     length: 29,
-    path: "prelude",
+    path: "(prelude)",
     start: 0
   }
 }
