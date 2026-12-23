@@ -109,8 +109,10 @@ export final class Error extends Object {
   ---
   Makes an error, without throwing it. Its stack is captured here, unless one is
   given, and its first frame is the `new` itself. Capturing one takes time in
-  proportion to how deep the calls are. Where both `cause` and `stack` are wrong,
-  the error is the one for `cause`.
+  proportion to how deep the calls are. Where more than one thing is wrong with
+  the keyword arguments, or with a frame of the `stack`, what is reported is as
+  for [any other
+  method](../../../../../docs/flan/functions.md#unknown-keywords-and-keys).
 
   ```console
   $ flan

@@ -177,10 +177,20 @@ export class SpanKind {
     const result = SpanKind.ALL.find((k) => k.name === name);
 
     if (result === undefined) {
-      throw FlanArgError.unknownSpanKind(name);
+      throw FlanArgError.unknownSpanKind([String(name)]);
     }
 
     return result;
+  }
+
+  /**
+   * Indicates whether there is a kind with the given name.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} `true` iff there is.
+   */
+  static isName(name) {
+    return SpanKind.ALL.some((k) => k.name === name);
   }
 
   static {

@@ -15,7 +15,7 @@ What is wrong with the options is thrown as the problem
 import { messageOf } from core:errors
 import { oneOf } from core:guards
 import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
-import { shownContentOf } from sys:moduleErrors
+import { listOf, shownContentOf, unknownKeysOf } from sys:moduleErrors
 import { colorModeOf, depthOf, needsBackground, widthOf } from sys:ttyPolicy
 
 ---
@@ -33,6 +33,11 @@ export const HELP_KEYS = """
                                 width: `@auto` (default: the terminal's),
                                   `@none`, or 50 through 10000 columns.
   -"""
+
+---
+The keys of the option's record.
+---
+const KEYS = [@color, @colorMode, @paletteOverrides, @width]
 
 ---
 What `--tty=none` comes to: every output is treated as not a terminal, with no
@@ -180,12 +185,12 @@ Says what is wrong with the palettes given for each color mode, if anything is.
 * returns: What is wrong, a sentence, or `void` for nothing.
 ---
 fn perModeFault(palettes :: Record) :: ?String {
-  const ?stray = palettes.without(...MODES).keys()[0]
+  const unknown = unknownKeysOf(palettes, MODES)
 
-  if (stray?) {
-    const shown = shownContentOf(stray.string)
+  if (unknown.length != 0) {
+    const shown = listOf(unknown.map(fn (-, key) => shownContentOf(key.string)))
 
-    return `A per-mode palette record may only have the keys $`light$` and $`dark$`; got $`${shown}$`.`
+    return `A per-mode palette record may only have the keys $`light$` and $`dark$`; got ${shown}.`
   }
 
   let ?result
@@ -263,6 +268,15 @@ export fn optionsOf(value) :: Record {
     }))
   }
 
+  const unknown = unknownKeysOf(value, KEYS)
+
+  if (unknown.length != 0) {
+    bad(messageOf(#core.problem.OptionUnknown@1 {
+      keys:    unknown,
+      subject: @tty
+    }))
+  }
+
   let result = value
 
   value.forEach(fn (key, member) {
@@ -272,15 +286,9 @@ export fn optionsOf(value) :: Record {
       checkColorMode(member)
     } else if (key == @paletteOverrides) {
       result = { ...result, paletteOverrides: overridesOf(member) }
-    } else if (key == @width) {
-      checkWidth(member)
     } else {
-      const known = [@color, @colorMode, @paletteOverrides, @width]
-
-      bad(messageOf(#core.problem.OptionUnknown@1 {
-        keys:    value.without(...known).keys(),
-        subject: @tty
-      }))
+      // `@width`, the only other.
+      checkWidth(member)
     }
   })
 

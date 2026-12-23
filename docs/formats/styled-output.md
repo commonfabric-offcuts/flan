@@ -33,7 +33,9 @@ A palette is a record. Each of its keys is one of the [kinds of
 span](#the-kinds-of-span), or `default`, and each member is a [style
 record](#style-records), or `null`, which is as if the key were not there. A
 palette is whole: a kind which it does not name has the style of `default`, if
-it names that, and otherwise none. So an empty record styles nothing.
+it names that, and otherwise none. So an empty record styles nothing. Any other
+key is an error, in a palette or in a style record, and is reported [before a
+wrong value](../flan/functions.md#unknown-keywords-and-keys).
 
 ### Style records
 

@@ -241,7 +241,7 @@ export class Style {
       }
 
       default: {
-        throw FlanArgError.unknownOption('style', name);
+        throw FlanArgError.unknownOption('style', [name]);
       }
     }
   }

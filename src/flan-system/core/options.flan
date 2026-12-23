@@ -131,8 +131,9 @@ An option's description is a record:
 | `repeat` | What it means for it to be given more than once: `@error` (the default), an error; `@last`, the last value counts; or `@all`, every one counts. |
 | `stops` | `true` if it ends the parsing where it is reached (see [options which stop the parsing](#options-which-stop-the-parsing)); `false` by default. |
 
-It has a `long`, a `short`, or both, and no other keys, and no two options have
-the same `long` or the same `short`. A description which is not as described
+It has a `long`, a `short`, or both, and [no other
+keys](../../../docs/flan/functions.md#unknown-keywords-and-keys), and no two
+options have the same `long` or the same `short`. A description which is not as described
 here, or arguments which are not an array of strings, are a [wrong
 argument](../../../docs/flan/errors.md#argnotwellformed) to `parse()`, an error
 of the program rather than of its user:
@@ -239,7 +240,7 @@ entry4:1:1-41: Cannot combine `--out` with `--append`.
 
 import { Class } from core:base
 import { exact, union } from core:guards
-import { contentOf } from sys:moduleErrors
+import { contentOf, listOf, unknownKeysOf } from sys:moduleErrors
 
 ---
 The facts naming `parse()` in the problem of an argument to it which is
@@ -334,20 +335,14 @@ error for one which it may not have names every such key, in key order.
   * what: What the record is, as the message names it.
 ---
 fn checkKeys(record :: Record, allowed :: Array, what :: String) :: void {
-  record.keys().forEach(fn (-, key) {
-    if (!allowed.locate(key)?) {
-      const unknown = record.keys().filter(fn (-, k) => !allowed.locate(k)?)
-      const noun    = (unknown.length == 1) ? "an unknown key" : "unknown keys"
-      const list    = {
-        lastSep: ", and ",
-        map:     fn (-, k) => code(k.string),
-        pairSep: " and ",
-        sep:     ", "
-      }
+  const unknown = unknownKeysOf(record, allowed)
 
-      badDescription(`${what} has ${noun}, ${unknown, array: list}.`)
-    }
-  })
+  if (unknown.length != 0) {
+    const noun = (unknown.length == 1) ? "an unknown key" : "unknown keys"
+    const list = listOf(unknown.map(fn (-, key) => contentOf(key.string)))
+
+    badDescription(`${what} has ${noun}, ${list}.`)
+  }
 }
 
 ---

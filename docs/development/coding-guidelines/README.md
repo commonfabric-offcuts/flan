@@ -328,6 +328,9 @@ JavaScript's behavior is the starting default; see the priority
   statement of intent. So `--read-value` with `--read-format=fval1:multi` is a
   usage error, though `multi` is the default variant, since a variant
   describes input and `--read-value` reads none.
+* **Unknown options.** What reads a record of options checks its keys before any
+  of its values, and names every key it does not take, as the manual states (see
+  [unknown keywords and keys](../../flan/functions.md#unknown-keywords-and-keys)).
 * **Boolean options.** A boolean option is named so that `false` is its
   default, and the option left out means `false`. An option whose natural
   name would have `true` as its default is named for the opposite sense

@@ -67,7 +67,8 @@ const greeting = ```
   columns which would go past it, and then `minWidth` pads it with spaces on
   the right. A
   `maxWidth` less than the `minWidth` is an error, and so is a keyword the
-  hole does not take. Every hole takes `array` too, which renders an
+  hole does not take, which is reported [before a wrong
+  value](./functions.md#unknown-keywords-and-keys). Every hole takes `array` too, which renders an
   array's elements one by one (see [rendering an
   array](#rendering-an-array)).
 * **Directives.** A hole may be named, <code>&#36;<i>name</i>{...}</code>, the
@@ -227,7 +228,8 @@ sep: ", " }}` quotes each name. `array`'s value is a record of:
   what it gives is rendered in the element's place, by the hole's directive. It
   must give a value: `void` is an error.
 
-Each is a `string` but `map`, and each is optional but `sep`. They are
+Each is a `string` but `map`, and each is optional but `sep`. [Any other
+key](./functions.md#unknown-keywords-and-keys) is an error. They are
 values of the hole's expression, not template text, so a string literal
 gives each, with a string's escapes and none of a template's: `sep: "\n"`
 is a newline, and a `$` or a backtick in one is itself. The widths

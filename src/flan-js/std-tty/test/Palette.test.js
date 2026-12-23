@@ -193,12 +193,15 @@ describe('Palette', () => {
 
     bad('[1]', '`palette` must be a `Record`.');
     bad('{ florp: {} }', 'Unknown span kind: `florp`.');
+    bad('{ zog: {}, key: 1, florp: 5 }', 'Unknown span kinds: `florp` and `zog`.');
     bad('{ key: { background: 1.5 } }', 'Invalid color: must be one color, as a string; got a value of class `Float`.');
     bad('{ key: { color: { ansi16: "red" } } }', 'Invalid color: must be one color, as a string; got a value of class `Record`.');
     bad('{ key: 1 }', '`style` must be a `Record` or a `Null`.');
     bad('{ key: { bold: 1 } }', '`bold` must be a `Boolean` or a `Null`.');
     bad('{ key: { dim: "yes" } }', '`dim` must be a `Boolean` or a `Null`.');
     bad('{ key: { florp: 1 } }', '`style` has unrecognized option `florp`.');
+    bad('{ key: { zog: 1, bold: 1, florp: 1 } }', '`style` has unrecognized options `florp` and `zog`.');
+    bad('{ string: { florp: 1 }, key: { bold: 1 } }', '`bold` must be a `Boolean` or a `Null`.');
     bad('{ key: { color: "florp" } }', 'Invalid color: `"florp"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
   });
 

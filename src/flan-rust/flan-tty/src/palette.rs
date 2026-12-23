@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{FabricRecord, Value};
 use flan_fval1::{SpanKind, parse_value};
-use flan_util::{Wtf8String, content_of_wtf8};
+use flan_util::{Wtf8String, list_of};
 
 use crate::color::{Color, ColorDepth, ColorMode, DepthColor};
 
@@ -190,6 +190,22 @@ impl Style {
         let Value::Record(rec) = value else {
             return Err("`style` must be a `Record` or a `Null`.".to_string());
         };
+        let unknown: Vec<&Wtf8String> = rec
+            .iter()
+            .map(|(k, _)| k)
+            .filter(|k| !matches!(k.as_str(), Some("background" | "bold" | "color" | "dim")))
+            .collect();
+        if !unknown.is_empty() {
+            let noun = if unknown.len() == 1 {
+                "option"
+            } else {
+                "options"
+            };
+            return Err(format!(
+                "`style` has unrecognized {noun} {}.",
+                list_of(&unknown, "and")
+            ));
+        }
         let mut style = Self::EMPTY;
         for (key, member) in rec.iter() {
             match key.as_str() {
@@ -211,12 +227,7 @@ impl Style {
                     Value::Null => style.background = StyleProp::Unset,
                     _ => style.background = StyleProp::Set(Color::from_value(member)?),
                 },
-                _ => {
-                    return Err(format!(
-                        "`style` has unrecognized option `{}`.",
-                        content_of_wtf8(key)
-                    ));
-                }
+                _ => unreachable!("unknown style options already checked"),
             }
         }
         Ok(style)
@@ -311,6 +322,18 @@ impl Palette {
         let Value::Record(rec) = value else {
             return Err("`palette` must be a `Record`.".to_string());
         };
+        let unknown: Vec<&Wtf8String> = rec
+            .iter()
+            .map(|(k, _)| k)
+            .filter(|k| k.as_str().and_then(PaletteKey::from_name).is_none())
+            .collect();
+        if !unknown.is_empty() {
+            let noun = if unknown.len() == 1 { "kind" } else { "kinds" };
+            return Err(format!(
+                "Unknown span {noun}: {}.",
+                list_of(&unknown, "and")
+            ));
+        }
         let mut styles = BTreeMap::new();
         for (key, member) in rec.iter() {
             let parsed_style = match member {
@@ -320,44 +343,67 @@ impl Palette {
             let pk = key
                 .as_str()
                 .and_then(PaletteKey::from_name)
-                .ok_or_else(|| format!("Unknown span kind: `{}`.", content_of_wtf8(key)))?;
+                .expect("unknown span kinds already checked");
             styles.insert(pk, parsed_style);
         }
         Ok(Self { styles })
     }
 }
 
-/// Validates an unresolved (depth-aware) palette record following the exact
-/// pass order of `src/flan-system/core/tty.flan`'s `checkPalette()`:
-/// 1. Record check.
-/// 2. Every color value (`background` / `color`) in every record entry.
-/// 3. Every style value (`Record` or `Null`) and style keys (`bold`, `dim`).
-/// 4. Every palette key (span kind or `default`).
+/// Validates an unresolved (depth-aware) palette record: record check, unknown
+/// span kinds, then each style entry in key order (unknown style options before
+/// values in key order).
 pub fn check_palette_record(value: &Value) -> Result<(), String> {
     let Value::Record(rec) = value else {
         return Err("`palette` must be a `Record`.".to_string());
     };
 
-    // Pass 1: check all colors in all record-valued entries.
-    for (_, style) in rec.iter() {
-        if let Value::Record(style_rec) = style {
-            for (k, member) in style_rec.iter() {
-                if matches!(k.as_str(), Some("color" | "background"))
-                    && !matches!(member, Value::Null)
-                {
-                    DepthColor::from_value(member)?;
-                }
-            }
-        }
+    let unknown_kinds: Vec<&Wtf8String> = rec
+        .iter()
+        .map(|(k, _)| k)
+        .filter(|k| k.as_str().and_then(PaletteKey::from_name).is_none())
+        .collect();
+    if !unknown_kinds.is_empty() {
+        let noun = if unknown_kinds.len() == 1 {
+            "kind"
+        } else {
+            "kinds"
+        };
+        return Err(format!(
+            "Unknown span {noun}: {}.",
+            list_of(&unknown_kinds, "and")
+        ));
     }
 
-    // Pass 2: check style record shape and flag/unknown keys.
     for (_, style) in rec.iter() {
         match style {
             Value::Null => {}
             Value::Record(style_rec) => {
+                let unknown_opts: Vec<&Wtf8String> = style_rec
+                    .iter()
+                    .map(|(k, _)| k)
+                    .filter(|k| {
+                        !matches!(k.as_str(), Some("background" | "bold" | "color" | "dim"))
+                    })
+                    .collect();
+                if !unknown_opts.is_empty() {
+                    let noun = if unknown_opts.len() == 1 {
+                        "option"
+                    } else {
+                        "options"
+                    };
+                    return Err(format!(
+                        "`style` has unrecognized {noun} {}.",
+                        list_of(&unknown_opts, "and")
+                    ));
+                }
                 for (k, member) in style_rec.iter() {
                     match k.as_str() {
+                        Some("background" | "color") => {
+                            if !matches!(member, Value::Null) {
+                                DepthColor::from_value(member)?;
+                            }
+                        }
                         Some("bold" | "dim") => {
                             if !matches!(member, Value::Boolean(_) | Value::Null) {
                                 return Err(format!(
@@ -366,26 +412,13 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                                 ));
                             }
                         }
-                        Some("color" | "background") => {}
-                        _ => {
-                            return Err(format!(
-                                "`style` has unrecognized option `{}`.",
-                                content_of_wtf8(k)
-                            ));
-                        }
+                        _ => unreachable!("unknown style options already checked"),
                     }
                 }
             }
             _ => {
                 return Err("`style` must be a `Record` or a `Null`.".to_string());
             }
-        }
-    }
-
-    // Pass 3: check palette keys.
-    for (k, _) in rec.iter() {
-        if k.as_str().and_then(PaletteKey::from_name).is_none() {
-            return Err(format!("Unknown span kind: `{}`.", content_of_wtf8(k)));
         }
     }
 
@@ -459,13 +492,16 @@ impl PaletteOverride {
             });
         }
 
-        for (k, _) in rec.iter() {
-            if !matches!(k.as_str(), Some("light" | "dark")) {
-                return Err(format!(
-                    "A per-mode palette record may only have the keys `light` and `dark`; got `{}`.",
-                    content_of_wtf8(k)
-                ));
-            }
+        let unknown_modes: Vec<&Wtf8String> = rec
+            .iter()
+            .map(|(k, _)| k)
+            .filter(|k| !matches!(k.as_str(), Some("light" | "dark")))
+            .collect();
+        if !unknown_modes.is_empty() {
+            return Err(format!(
+                "A per-mode palette record may only have the keys `light` and `dark`; got {}.",
+                list_of(&unknown_modes, "and")
+            ));
         }
 
         let mut light = None;

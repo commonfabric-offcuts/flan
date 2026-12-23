@@ -5,7 +5,7 @@
 //! `ColorLuma.js`, and `src/flan-js/cli-common/export/ColorMode.js`.
 
 use flan_data_model::Value;
-use flan_util::{Wtf8String, content_of_wtf8};
+use flan_util::{Wtf8String, content_of_wtf8, list_of};
 
 /// The three color depths a terminal may support.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -357,6 +357,23 @@ impl DepthColor {
                 Ok(Self::from_color(color))
             }
             Value::Record(rec) => {
+                let unknown: Vec<&Wtf8String> = rec
+                    .iter()
+                    .map(|(k, _)| k)
+                    .filter(|k| !matches!(k.as_str(), Some("ansi16" | "xterm256" | "rgb")))
+                    .collect();
+                if !unknown.is_empty() {
+                    let noun = if unknown.len() == 1 {
+                        "depth"
+                    } else {
+                        "depths"
+                    };
+                    return Err(format!(
+                        "Invalid color: unknown {noun} {}.",
+                        list_of(&unknown, "and")
+                    ));
+                }
+
                 let mut ansi16 = None;
                 let mut xterm256 = None;
                 let mut rgb = None;
@@ -394,12 +411,7 @@ impl DepthColor {
                                 );
                             }
                         },
-                        _ => {
-                            return Err(format!(
-                                "Invalid color: unknown depth `{}`.",
-                                content_of_wtf8(key)
-                            ));
-                        }
+                        _ => unreachable!("unknown depths already checked"),
                     }
                 }
 

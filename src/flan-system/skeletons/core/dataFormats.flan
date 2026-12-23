@@ -356,7 +356,8 @@ width outside the range, a record which is not a well-formed palette (one with a
 color which is not exactly one color among them), or a `border` with no width of
 a number of columns is a [runtime
 error](../../../../docs/flan/errors.md#runtime-error-catalog), and nothing of
-the value is printed.
+the value is printed. An unknown key in a palette is reported [before a wrong
+value](../../../../docs/flan/functions.md#unknown-keywords-and-keys).
 ---
 
 // This is a skeleton, not code which runs: it declares the built-in constants
