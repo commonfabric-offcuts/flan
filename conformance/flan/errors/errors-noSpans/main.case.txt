@@ -47,6 +47,69 @@ $ flan stack.fval1
 --
 
 #
+# Where nothing nearer has a span, an error is located at the function it arose
+# in, or at the program.
+#
+
+$ flan inFunction.fval1
+--
+stderr:
+nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan inProgram.fval1
+--
+stderr:
+nowhere@0+90: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# So it is in the stack of an error which a `try` catches: the first frame which
+# is not built in is located at the `try`, where nothing inside has a span.
+#
+
+$ flan inTry.fval1
+[
+  {
+    builtIn: true,
+    name: @"op []",
+    span: {
+      path: "core:base"
+    }
+  },
+  {
+    span: {
+      length: 20,
+      path: "nowhere",
+      start: 7
+    }
+  }
+]
+--
+
+#
+# The errors found before the program runs are located the same way: an import
+# with no span, of what is not there, at the program and not at a use of its
+# name; and an unbound variable with none, at what is around it.
+#
+
+$ flan import.fval1
+--
+stderr:
+nowhere@0+90: Cannot import from `core:nope`: no such source.
+--
+exit 1
+
+$ flan unbound.fval1
+--
+stderr:
+nowhere@7+20: Unbound variable: `x`.
+--
+exit 1
+
+#
 # A block's result which produces `void`, with no span, is located at the block.
 #
 

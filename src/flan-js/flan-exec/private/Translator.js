@@ -1,8 +1,8 @@
 import { SystemIotas } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
-  Intrinsics, TailBreaks, UniversalPrelude, VarRef
+  BreakPaths, Call, Class, ClassRefs, FlanAst, FreeVariables,
+  Function as FunctionNode, Intrinsics, TailBreaks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -29,6 +29,7 @@ import { LoggedVarSetExec } from '#p/LoggedVarSetExec';
 import { LoopExec } from '#p/LoopExec';
 import { MemberGuardExec } from '#p/MemberGuardExec';
 import { MessageExec } from '#p/MessageExec';
+import { ProgramExec } from '#p/ProgramExec';
 import { SendExec } from '#p/SendExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
@@ -51,6 +52,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Super} Super */
 /** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
 /** @typedef {import('@this/flan-ast').If} If */
+/** @typedef {Parameters<typeof FlanAst.nearestSpansOf>[0]} FlanNode */
 /** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
@@ -173,6 +175,19 @@ export class Translator {
   #constructorSpan = null;
 
   /**
+   * @type {?FlanNode} The root of the tree being translated, or `null` before
+   * there is one.
+   */
+  #root = null;
+
+  /**
+   * @type {?ReadonlyMap<object, ?FlanSpan>} The span which locates each node of
+   * the tree (see `FlanAst.nearestSpansOf()`), or `null` until a node with none
+   * of its own needs one, as none does in what a parse gives.
+   */
+  #nearestSpans = null;
+
+  /**
    * @type {WeakMap<VarSet, { guard: VarRef, varSpan: ?FlanSpan }>}
    * Initializer assignments of guarded `const` instance variables in a
    * `SimpleConstructor`, each with the member's guard reference and span.
@@ -241,6 +256,8 @@ export class Translator {
    * @returns {TranslatedRoot} The translated expression and root frame layout.
    */
   translateExpression(node, path = null) {
+    this.#setRoot(node);
+
     if (node.kind === 'literal') {
       return {
         exec:          new LiteralExec(
@@ -271,6 +288,8 @@ export class Translator {
    *   sources, or does not bind a key.
    */
   translateProgram(program) {
+    this.#setRoot(program);
+
     const span     = Translator.#spanOf(program, null);
     const path     = span?.path ?? null;
     const bindings = this.importBindingsOf(program);
@@ -280,7 +299,8 @@ export class Translator {
       scope.declareConstant(name, value);
     }
 
-    const exec = this.#translateExpression(program.body, path, scope);
+    const exec = Translator.#programExecOf(
+      this.#translateExpression(program.body, path, scope), span);
 
     return {
       exec,
@@ -309,6 +329,8 @@ export class Translator {
    *   or if a guard references a `let` variable.
    */
   translateReplProgram(program, topBlocks, externalLets) {
+    this.#setRoot(program);
+
     const span     = Translator.#spanOf(program, null);
     const path     = span?.path ?? null;
     const bindings = this.importBindingsOf(program);
@@ -320,7 +342,7 @@ export class Translator {
 
     /** @type {Array<ExportedReplDef>} */
     const exportedDefs = [];
-    const exec         = ((program.body.kind === 'block')
+    const body         = ((program.body.kind === 'block')
         && topBlocks.has(/** @type {Block} */ (program.body)))
       ? this.#translateReplBlock(
         /** @type {Block} */ (program.body), path, scope, topBlocks,
@@ -328,7 +350,7 @@ export class Translator {
       : this.#translateExpression(program.body, path, scope);
 
     return {
-      exec,
+      exec:           Translator.#programExecOf(body, span),
       frameSize:      scope.frameSize,
       externalNames:  scope.externalNames,
       exportedDefs:   Object.freeze(exportedDefs),
@@ -348,6 +370,8 @@ export class Translator {
    *   sources, or does not bind a key.
    */
   translateTopLevelProgram(program, func) {
+    this.#setRoot(program);
+
     const path     = func.span?.path ?? program.span?.path ?? null;
     const bindings = this.importBindingsOf(program);
     const scope    = new LexicalScope();
@@ -361,7 +385,9 @@ export class Translator {
     const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
     const itemName = (argDecls.length === 2) ? argDecls[1].name : null;
     const itemSlot = (itemName !== null) ? scope.declareLocal(itemName) : -1;
-    const body     = this.#translateExpression(func.expr, path, scope);
+    const body     = Translator.#programExecOf(
+      this.#translateExpression(func.expr, path, scope),
+      Translator.#spanOf(func, path) ?? Translator.#spanOf(program, null));
 
     scope.leaveBlock(saved);
 
@@ -397,7 +423,7 @@ export class Translator {
     }
 
     for (const node of program.imports) {
-      const span   = Translator.#spanOf(node, path);
+      const span   = Translator.#spanOf(node, path) ?? program.span;
       const source = node.source;
       const record = this.#sources.recordElseNull(source);
 
@@ -418,7 +444,7 @@ export class Translator {
                 `${VarRef.referenceTextOf(node.namespace)}.`
                   + IdentifierUtil.nameTextOf(key),
                 key, source),
-              Translator.#useSpanOf(program, name, path) ?? span);
+              Translator.#useSpanOf(program, name) ?? span);
         }
 
         result.push([name, value]);
@@ -578,7 +604,8 @@ export class Translator {
           ? null
           : this.#translateExpression(node.finally, inner, scope);
 
-        return new TryExec(bodyExec, catchSlot, handler, finallyExec, span,
+        return new TryExec(bodyExec, catchSlot, handler, finallyExec,
+          span ?? this.#nearestSpanOf(node),
           this.#checksFinally(node));
       }
 
@@ -805,7 +832,7 @@ export class Translator {
       fnScope.frameSize,
       fnScope.captureSpecs,
       expr,
-      span,
+      span ?? this.#nearestSpanOf(node),
       fnScope.selfCaptureSlot,
       node.resultOpt,
       (argChecks.length === 0) ? null : argChecks,
@@ -1304,6 +1331,7 @@ export class Translator {
         quiet:     [...simple.inits, ...simple.post].every((st) =>
           (st.expr.kind === 'literal') && !instanceGuarded.has(st.name)),
         pass:      simple.pass,
+        span:      ctorSpan ?? this.#nearestSpanOf(ctor),
         superSpan: Translator.#spanOf(simple.call, path) ?? ctorSpan
       };
     } else {
@@ -2034,7 +2062,7 @@ export class Translator {
     if (slotRef.isLet) {
       throw FlanRuntimeError.withSpan(
         FlanRuntimeError.mutableGuard(VarRef.referenceTextOf(varRef.name)),
-        guardSpan);
+        guardSpan ?? this.#nearestSpanOf(varRef));
     }
 
     return (slotRef.kind === 'constant')
@@ -2237,7 +2265,8 @@ export class Translator {
           ? null
           : this.#translateExpression(node.finally, inner, scope);
 
-        return new TryExec(bodyExec, catchSlot, handler, finallyExec, span,
+        return new TryExec(bodyExec, catchSlot, handler, finallyExec,
+          span ?? this.#nearestSpanOf(node),
           this.#checksFinally(node));
       }
 
@@ -2277,6 +2306,38 @@ export class Translator {
       : new BlockResultExec(exec,
         Translator.#spanOf(Translator.#statedResultOf(node), path)
           ?? Translator.#spanOf(node, path));
+  }
+
+  /**
+   * Gets the span of the nearest part around a node which has none of its own,
+   * for what an error leaves with its location settled: a function (or a
+   * simple constructor) or a `try`, which makes an `Error` of it, or the
+   * translation itself. Anywhere else, an error with no span is given one by
+   * the parts which it leaves.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {?FlanSpan} The span, or `null` for none: no part around it has
+   *   one, or it is none of the program's (see `IotaPlan.isUnlocated()`).
+   */
+  #nearestSpanOf(node) {
+    if (this.#iotaPlan.isUnlocated(node)) {
+      return null;
+    }
+
+    this.#nearestSpans ??= FlanAst.nearestSpansOf(
+      /** @type {FlanNode} */ (this.#root));
+
+    return this.#nearestSpans.get(node) ?? null;
+  }
+
+  /**
+   * Notes the root of the tree which is about to be translated.
+   *
+   * @param {FlanNode} root The root.
+   */
+  #setRoot(root) {
+    this.#root         = root;
+    this.#nearestSpans = null;
   }
 
   /**
@@ -2579,6 +2640,17 @@ export class Translator {
   }
 
   /**
+   * Gets a program's body as the program evaluates it (see `ProgramExec`).
+   *
+   * @param {ExpressionExec} body The body, translated.
+   * @param {?FlanSpan} span The program's span, or `null` for none.
+   * @returns {ExpressionExec} What evaluates it.
+   */
+  static #programExecOf(body, span) {
+    return (span === null) ? body : new ProgramExec(body, span);
+  }
+
+  /**
    * Gets the path which the reference in a function's result guard inherits
    * (see `Function.resultGuardRef`): the function's, unless the guard is an
    * `OptionalGuard` whose span has a path of its own.
@@ -2601,14 +2673,15 @@ export class Translator {
    *
    * @param {Program} program The program.
    * @param {string} name The name.
-   * @param {?string} path The path the program's nodes inherit, or `null`.
    * @returns {?FlanSpan} The span, or `null`.
    */
-  static #useSpanOf(program, name, path) {
+  static #useSpanOf(program, name) {
     const use = FreeVariables.occurrencesOf(program.body)
       .find((v) => v.name === name);
 
-    return (use === undefined) ? null : Translator.#spanOf(use, path);
+    return (use === undefined)
+      ? null
+      : FlanAst.nearestSpanOf(program, use);
   }
 
   /**

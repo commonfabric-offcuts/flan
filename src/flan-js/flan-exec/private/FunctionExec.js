@@ -12,6 +12,7 @@ import { LiteralExec } from '#p/LiteralExec';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/data-model').IotaMaker} IotaMaker */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/CallSite').CallSite} CallSite */
@@ -150,9 +151,6 @@ export class FunctionExec {
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
-  /** @type {boolean} Whether this function has no span. */
-  #unlocated;
-
   /** @type {boolean} Whether a call may produce `void`. */
   #resultOpt;
 
@@ -217,8 +215,9 @@ export class FunctionExec {
    * @param {number} frameSize Number of local slots an activation needs.
    * @param {ReadonlyArray<CaptureSpec>} captureSpecs Flat capture descriptors.
    * @param {ExpressionExec} expr The expression a call evaluates, translated.
-   * @param {?FlanSpan} span The span to report errors with: the node's own,
-   *   with any path it inherits filled in, or `null` if it has none.
+   * @param {?FlanSpan} span The span to report errors with: the node's own, or
+   *   that of the nearest part around it which has one, with any path it
+   *   inherits filled in; or `null` for none.
    * @param {number} [selfCaptureSlot] Capture slot index for the function's
    *   own name, or `-1` (the default) for none.
    * @param {boolean} [resultOpt] Whether a call may produce `void` (the
@@ -266,7 +265,6 @@ export class FunctionExec {
     this.#selfCaptureSlot   = selfCaptureSlot;
     this.#expr              = expr;
     this.#span              = span;
-    this.#unlocated         = (span === null);
     this.#resultOpt         = resultOpt;
     this.#argChecks         = (argChecks === null)
       ? null
@@ -418,14 +416,16 @@ export class FunctionExec {
           continue;
         }
 
-        args[i] = FunctionExec.#evalGuard(check.guard, guardFrame);
+        args[i] = FunctionExec.#evalGuard(
+          check.guard, guardFrame, this.#span);
       }
 
       target.args = args;
     }
 
     if ((this.#resultGuard !== null) && !this.#resultDeferStatic) {
-      target.result = FunctionExec.#evalGuard(this.#resultGuard, guardFrame);
+      target.result = FunctionExec.#evalGuard(
+        this.#resultGuard, guardFrame, this.#span);
     }
   }
 
@@ -576,7 +576,7 @@ export class FunctionExec {
 
           return result;
         } catch (e) {
-          throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
+          throw this.#thrownOf(e, iotaFactory);
         } finally {
           state.top      = caller;
           state.callSite = callSite;
@@ -666,7 +666,7 @@ export class FunctionExec {
 
           return result;
         } catch (e) {
-          throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
+          throw this.#thrownOf(e, iotaFactory);
         } finally {
           state.top      = caller;
           state.callSite = callSite;
@@ -696,7 +696,7 @@ export class FunctionExec {
             /** @type {BaseFabricValue} */ (guards.result),
             this.#expr.evaluateElseNull(callFrame));
         } catch (e) {
-          throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
+          throw this.#thrownOf(e, iotaFactory);
         } finally {
           state.top      = caller;
           state.callSite = callSite;
@@ -743,7 +743,7 @@ export class FunctionExec {
 
           return result;
         } catch (e) {
-          throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
+          throw this.#thrownOf(e, iotaFactory);
         } finally {
           state.top      = caller;
           state.callSite = callSite;
@@ -853,6 +853,22 @@ export class FunctionExec {
     } finally {
       Frames.state.callSite = callSite;
     }
+  }
+
+  /**
+   * Gets the error to throw on, for one which leaves the function: located at
+   * the function if nothing in it located it, and made an `Error` if it is to
+   * be one (see `ErrorValues.carrierOf()`).
+   *
+   * @param {*} error The error.
+   * @param {?IotaFactory} iotaFactory The factory of the vat's identities.
+   * @returns {*} The error to throw on.
+   */
+  #thrownOf(error, iotaFactory) {
+    const span = this.#span;
+
+    return ErrorValues.carrierOf(FlanRuntimeError.withSpan(error, span),
+      iotaFactory, span === null);
   }
 
   /**
@@ -969,18 +985,19 @@ export class FunctionExec {
    * Evaluates a guard expression against `frame`, throwing a `VoidUsed` error
    * located at the guard's span if it produces `void` and attaching its span
    * to any evaluation error (such as `UnboundVariable` or
-   * `DefinitionNotEvaluated`).
+   * `DefinitionNotEvaluated`); or the function's span, if the guard has none.
    *
    * @param {ExpressionExec} guardExpr The translated guard expression.
    * @param {ExecFrame} frame The frame in which to evaluate it.
+   * @param {?FlanSpan} funcSpan The function's span, or `null` for none.
    * @returns {BaseFabricValue} The evaluated guard value.
    */
-  static #evalGuard(guardExpr, frame) {
+  static #evalGuard(guardExpr, frame, funcSpan) {
     if (guardExpr instanceof LiteralExec) {
       return guardExpr.value;
     }
 
-    const span = guardExpr.span;
+    const span = guardExpr.span ?? funcSpan;
 
     try {
       const guard = guardExpr.evaluateElseNull(frame);
