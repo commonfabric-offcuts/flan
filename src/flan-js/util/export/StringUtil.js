@@ -1,5 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
-import { StringEscapes } from '@this/text-syntax';
+import { FlanText, StringEscapes, TextBuilder } from '@this/text-syntax';
 
 /** Utilities for plain JS strings. */
 export class StringUtil {
@@ -44,34 +44,6 @@ export class StringUtil {
   }
 
   /**
-   * Compares two strings by Unicode code point, which is (for example) the
-   * order record keys are written in. (JS's default comparison is by UTF-16
-   * code unit, which differs for astral characters.)
-   *
-   * @param {string} a The first string.
-   * @param {string} b The second string.
-   * @returns {number} Negative, zero, or positive, in the usual way.
-   */
-  static compareStrings(a, b) {
-    let i = 0;
-    let j = 0;
-
-    while ((i < a.length) && (j < b.length)) {
-      const ca = a.codePointAt(i);
-      const cb = b.codePointAt(j);
-
-      if (ca !== cb) {
-        return ca - cb;
-      }
-
-      i += (ca > 0xffff) ? 2 : 1;
-      j += (cb > 0xffff) ? 2 : 1;
-    }
-
-    return (a.length - i) - (b.length - j);
-  }
-
-  /**
    * Escapes a string's content the way Flan's string syntax writes
    * it, without the surrounding quotes: `\"`, `\\`, `\n`, `\r`, `\t`, and
    * `\e` use those forms; every other ASCII control character (`U+0000`
@@ -91,6 +63,9 @@ export class StringUtil {
     // cheaper way to find that out.
     if (!StringEscapes.needsContentEscape(string)) {
       return string;
+    } else if (FlanText.hasMark(string)) {
+      return StringUtil.#escapeByPoint(
+        string, spaced, StringEscapes.namedEscapeOf);
     }
 
     const escaper = spaced
@@ -112,6 +87,9 @@ export class StringUtil {
   static escapeLine(line, spaced = false) {
     if (!StringEscapes.needsLineEscape(line)) {
       return line;
+    } else if (FlanText.hasMark(line)) {
+      return StringUtil.#escapeByPoint(line, spaced,
+        (char) => ((char === '"') ? null : StringEscapes.namedEscapeOf(char)));
     }
 
     return StringUtil.escapeSlices(line,
@@ -150,19 +128,6 @@ export class StringUtil {
     }
 
     return StringUtil.#escapeInSlices(string, escape);
-  }
-
-  /**
-   * Indicates whether a string has no unpaired surrogate, so that it can be
-   * encoded as UTF-8.
-   *
-   * @param {string} string The string.
-   * @returns {boolean} `true` iff it has none.
-   */
-  static isWellFormed(string) {
-    // Under the `u` flag, a surrogate pair is one code point, which the class
-    // does not match.
-    return !/[\ud800-\udfff]/u.test(string);
   }
 
   /**
@@ -225,6 +190,36 @@ export class StringUtil {
     } finally {
       StringUtil.#maxLength = saved;
     }
+  }
+
+  /**
+   * Escapes text with a mark in it (see `FlanText`), for
+   * {@link #escapeContent} and {@link #escapeLine}, with the check
+   * {@link #escapeSlices} makes.
+   *
+   * @param {string} text The text.
+   * @param {boolean} spaced As for {@link #escapeContent}.
+   * @param {(char: string) => ?string} namedOf Function which gets the escape
+   *   of its own which a character has, or `null`.
+   * @returns {string} The escaped text.
+   * @throws {FlanRuntimeError} Thrown if the escaped text would be longer
+   *   than {@link #MAX_LENGTH}.
+   */
+  static #escapeByPoint(text, spaced, namedOf) {
+    const maxLength = StringUtil.#maxLength;
+    const builder   = new TextBuilder();
+
+    StringEscapes.escapeByPoint(text, spaced ? ', ' : ',', namedOf,
+      StringEscapes.isUnicodeEscaped,
+      (piece) => {
+        if ((builder.length + piece.length) > maxLength) {
+          throw FlanRuntimeError.cannotWriteTooLong(maxLength);
+        }
+
+        builder.add(piece);
+      });
+
+    return builder.text;
   }
 
   /**

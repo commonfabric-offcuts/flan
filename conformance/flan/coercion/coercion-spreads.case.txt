@@ -23,10 +23,10 @@ $ fvi --no-read --write-format=compact '[("x\u{dc00}y" as Array).length, (("x\u{
 [3,true]
 --
 
-# A lone lead surrogate and a lone trail side by side, joined, are one code
-# point; a trail and then a lead stay two.
+# A lead surrogate and a trail one side by side, joined, stay two code points,
+# as a trail and then a lead do.
 $ fvi --no-read --write-format=compact '[["\u{d83d}", "\u{de00}"] as String as Array, ["\u{de00}", "\u{d83d}"] as String as Array]'
-[["😀"],["\u{de00}","\u{d83d}"]]
+[["\u{d83d}","\u{de00}"],["\u{de00}","\u{d83d}"]]
 --
 
 $ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [2] }].map(fn (-, v) => ((v as Array) as v.class) == v)'

@@ -1,3 +1,4 @@
+import { FlanText } from '@this/text-syntax';
 import { Utf8 } from '@this/util';
 
 /**
@@ -183,14 +184,14 @@ export class ByteSink {
 
   /**
    * Appends a tag byte, a one-byte length, and the UTF-8 (WTF-8) encoding of
-   * text, as long as the encoding is at most `maxLength` bytes; otherwise
-   * appends nothing.
+   * text, as long as the encoding is at most `maxLength` bytes and the text
+   * has no mark in it (see `FlanText`); otherwise appends nothing.
    *
    * @param {number} tag The tag byte.
    * @param {string} text The text.
    * @param {number} maxLength The most bytes the encoding may take, below
    *   128 (so that the length, as LEB128, is one byte).
-   * @returns {boolean} Whether the encoding fit, and so was appended.
+   * @returns {boolean} Whether the encoding was appended.
    */
   appendShortText(tag, text, maxLength) {
     if (text.length > maxLength) {
@@ -208,6 +209,9 @@ export class ByteSink {
       Utf8.encodeInto(text, buffer, at + 2, at + 2 + maxLength);
 
     if (written < 0) {
+      return false;
+    } else if ((written !== text.length) && FlanText.hasMark(text)) {
+      // Asked only of text which is not ASCII, since most is.
       return false;
     }
 

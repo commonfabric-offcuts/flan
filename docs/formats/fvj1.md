@@ -241,7 +241,8 @@ record with a key beginning with `/` is the one [section
 of that specification requires, not a preference.
 
 * `null`, `boolean`: `null`, `true`, `false`.
-* `string`: a JSON string; see below for the escaping.
+* `string`: a JSON string; see below for the escaping, and for the strings which
+  have none.
 * `float`, finite and not negative zero: a JSON number, in the same shortest
   round-trip digits as
   [FVAL](../../src/flan-system/skeletons/core/base/Float.flan) writes,
@@ -276,28 +277,35 @@ of that specification requires, not a preference.
 Object keys are written in code point order, which is UTF-8 byte order. In a
 JSON string, `"` and `\` are escaped as `\"` and `\\`; the control characters
 U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where JSON has
-those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
-`\uxxxx` (lowercase hex); and every other character, including `/`, DEL, and
+those escapes and as `\u00xx` (lowercase hex) otherwise; an unpaired surrogate
+as `\uxxxx` (lowercase hex); and every other character, including `/`, DEL, and
 U+2028, as itself.
 
-A pickle can be written only if its tag is a type tag by the rule above and
-is not one of the eleven standard types in the second list that stand for
-another type, a hash only if its algorithm tag is in the tag syntax, and a
-`quant` only if its unit is one of the [standard quant
+A string with a [split surrogate
+pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)
+cannot be written, whether it is a value or a name (a symbol, a record key, a
+message's name, or a keyword): its two halves would read back as the pair.
+Writing one, or a value containing one, is a [runtime
+error](../flan/errors.md#fvj1-encoding-errors).
+
+A pickle can be written only if its tag is a type tag by the rule above and is
+not one of the eleven standard types in the second list that stand for another
+type, a hash only if its algorithm tag is in the tag syntax, and a `quant` only
+if its unit is one of the [standard quant
 units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
 and its value is an `int`. A pickle under a standard pickle tag can be written
-only if its payload is one the [tag
-takes](../flan/standard-pickle-tags.md). Writing any other pickle, hash,
-or `quant` (or a value containing one) is a [runtime
-error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`, a pickle,
-is an error to write, since FVJ1's `EpochDay@1` is the form of
+only if its payload is one the [tag takes](../flan/standard-pickle-tags.md).
+Writing any other pickle, hash, or `quant` (or a value containing one) is a
+[runtime error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`, a
+pickle, is an error to write, since FVJ1's `EpochDay@1` is the form of
 `#quant[epochDay: 7]`, and FVJ1 never reads a pickle under that tag. A pickle
-FVAL1 can write, FVJ1 can too, but for those cases: `#com.example.Widget@2(1.0)`
-is written as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.0)` as
-`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule
-is an error: one with no version, such as `widget`, the special forms' names,
-and `com.example.Draft`, and one which only the quoted syntax can write. The
-same goes for a hash: FVJ1 writes one exactly when FVAL1 can.
+FVAL1 can write, FVJ1 can too if it can write the payload, but for those cases:
+`#com.example.Widget@2(1.0)` is written as `fvj1:{"/com.example.Widget@2":1}`,
+and `#quote@1(1.0)` as `fvj1:{"/quote@1":1}`, a type tag rather than the escape.
+A tag outside the rule is an error: one with no version, such as `widget`, the
+special forms' names, and `com.example.Draft`, and one which only the quoted
+syntax can write. The same goes for a hash: FVJ1 writes one exactly when FVAL1
+can.
 
 ## References
 

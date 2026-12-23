@@ -57,5 +57,5 @@ $ fvi --write-format=compact < source-10.fval
 --
 
 $ fvi --write-format=compact < source-11.fval
-"😀\u{dc00,d800}"
+"\u{d83d,de00,dc00,d800}"
 --

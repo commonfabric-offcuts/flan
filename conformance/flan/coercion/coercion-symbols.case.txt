@@ -50,7 +50,8 @@ $ flan --eval '=> [@"" as String, @"a b" as String, @"1" as String, @"a\nb" as S
 --
 
 #
-# Each converts back to what it was.
+# Each converts back to what it was, a split surrogate pair (a lead surrogate
+# directly before a trail one) and the pair itself among them.
 #
 
 $ flan --eval '=> ["foo", "", "a b", "\u{de00, d83d}"].map(fn (-, s) => ((s as Symbol) as String) == s)'
@@ -69,6 +70,15 @@ $ flan --eval '=> [@foo, @"", @"a b", @"\u{de00, d83d}"].map(fn (-, s) => ((s as
   true,
   true
 ]
+--
+
+$ fvi --no-read --write-format=compact '["\u{d83d, de00}", "😀"].map(fn (-, s) => ((s as Symbol) as String) == s); [@"\u{d83d, de00}", @"😀"].map(fn (-, s) => ((s as String) as Symbol) == s)'
+[true,true]
+[true,true]
+--
+
+$ fvi --no-read --write-format=compact '["\u{d83d, de00}" as Symbol, @"\u{d83d, de00}" as String, ("\u{d83d, de00}" as Symbol) == @"😀"]'
+[@"\u{d83d,de00}","\u{d83d,de00}",false]
 --
 
 $ fvi --no-read --write-format=compact '(@foo as String) == (@foo).string'
@@ -126,8 +136,9 @@ $ flan --eval '=> ["a"."op as"(Symbol), (@a)."op as"(String), "a"."op as"(Int) ?
 --
 
 #
-# A symbol's string is at most 1024 code points, a surrogate pair being one. A
-# longer string is the error which making such a symbol in any other way is.
+# A symbol's string is at most 1024 code points, a surrogate pair being one, and
+# a split one two. A longer string is the error which making such a symbol in
+# any other way is.
 #
 
 $ flan --eval 'let s = "😀"; while (s.length < 1024) { s = `${s}${s}` }; const sym = s as Symbol; => [sym.string.length, (sym as String) == s]'
@@ -135,6 +146,11 @@ $ flan --eval 'let s = "😀"; while (s.length < 1024) { s = `${s}${s}` }; const
   1024,
   true
 ]
+--
+
+$ fvi --no-read --write-format=compact 'let s = "\u{d83d, de00}"; while (s.length < 1024) { s = `${s}${s}` }; const sym = s as Symbol; [sym.string.length, (sym as String) == s]; try { => `${s}a` as Symbol } catch (e) { => e.problem }'
+[1024,true]
+#core.problem.SymbolTooLong@1{max:1024}
 --
 
 $ flan --eval 'let s = "a"; while (s.length < 1024) { s = `${s}${s}` }; => `${s}a` as Symbol'

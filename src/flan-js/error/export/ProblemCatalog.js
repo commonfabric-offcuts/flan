@@ -885,6 +885,14 @@ export class ProblemCatalog {
       ['SliceStartNegative', 'start:int',
         (f) => `Slice start must not be negative; got \`${f.start}\`.`],
 
+      ['SplitSurrogatePairNotHashable', 'algorithm:symbol',
+        (f) => 'Cannot hash a string with a split surrogate pair with'
+          + ` \`${text(f.algorithm)}\`.`],
+
+      ['SplitSurrogatePairNotWritable', 'formatName:symbol+',
+        (f) => 'Cannot write a string with a split surrogate pair as'
+          + ` ${fmt(f)}.`],
+
       ['StreamClosed', 'objectName?:symbol kind:symbol',
         (f) => {
           const input  = (f.kind === 'input');

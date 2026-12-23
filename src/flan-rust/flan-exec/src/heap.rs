@@ -924,13 +924,15 @@ impl SessionHeap {
         let mark_gen = self.mark_gen;
 
         let mut trace_steps: usize = 0;
-        let (had_weak_entries, pending_non_arena, mut ephemeron_ops) = {
+        let track_live_vats = vats.ended_vat_count() > 0;
+        let (had_weak_entries, pending_non_arena, mut ephemeron_ops, live_vats) = {
             let vats_ref: &VatTable = &*vats;
             let mut weak = vats_ref.build_gc_weak_state();
             let mut id_worklist: Vec<GcId> = Vec::new();
             let mut seen_codes: HashSet<*const CodeUnit> = HashSet::new();
             let mut seen_containers: HashSet<usize> = HashSet::new();
             let mut ephemeron_stack: Vec<&RuntimeValue> = Vec::new();
+            let mut live_vats: HashSet<VatId> = HashSet::new();
 
             {
                 let mut marker = GcMarker {
@@ -946,9 +948,14 @@ impl SessionHeap {
                     seen_containers: &mut seen_containers,
                     weak: &mut weak,
                     ephemeron_stack: &mut ephemeron_stack,
+                    track_live_vats,
+                    live_vats: &mut live_vats,
                     trace_steps: &mut trace_steps,
                 };
                 for root in vats_ref.iter_module_roots() {
+                    marker.mark_value(root);
+                }
+                for root in vats_ref.iter_init_roots() {
                     marker.mark_value(root);
                 }
                 for exit_bid in vats_ref.iter_live_exit_breakers() {
@@ -976,6 +983,8 @@ impl SessionHeap {
                         &mut weak,
                         &mut val_stack,
                         &mut ephemeron_stack,
+                        track_live_vats,
+                        &mut live_vats,
                     );
                 }
                 let Some(item) = id_worklist.pop() else {
@@ -1233,7 +1242,12 @@ impl SessionHeap {
                     }
                 }
             }
-            (weak.had_entries, weak.pending_non_arena, weak.ephemeron_ops)
+            (
+                weak.had_entries,
+                weak.pending_non_arena,
+                weak.ephemeron_ops,
+                live_vats,
+            )
         };
 
         // Sweep unmarked slots back onto free lists.
@@ -1307,6 +1321,10 @@ impl SessionHeap {
                 _ => false,
             });
 
+        if track_live_vats {
+            vats.sweep_unreachable_ended_vats(&live_vats);
+        }
+
         #[cfg(test)]
         {
             self.last_gc_trace_steps = trace_steps;
@@ -1353,10 +1371,18 @@ pub(crate) struct GcMarker<'a, 'v> {
     seen_containers: &'a mut HashSet<usize>,
     weak: &'a mut GcWeakState<'v>,
     ephemeron_stack: &'a mut Vec<&'v RuntimeValue>,
+    track_live_vats: bool,
+    live_vats: &'a mut HashSet<VatId>,
     trace_steps: &'a mut usize,
 }
 
 impl GcMarker<'_, '_> {
+    pub(crate) fn mark_vat_id(&mut self, vid: VatId) {
+        if self.track_live_vats {
+            self.live_vats.insert(vid);
+        }
+    }
+
     pub(crate) fn mark_cell(&mut self, id: CellId) {
         mark_cell_id(id, self.mark_gen, self.cell_marks, self.id_worklist);
     }
@@ -1398,6 +1424,8 @@ impl GcMarker<'_, '_> {
                 self.weak,
                 &mut stack,
                 self.ephemeron_stack,
+                self.track_live_vats,
+                self.live_vats,
             );
         }
     }
@@ -1511,6 +1539,8 @@ fn trace_runtime_value<'a, 'v>(
     weak: &mut GcWeakState<'v>,
     val_stack: &mut Vec<&'a RuntimeValue>,
     ephemeron_stack: &mut Vec<&'v RuntimeValue>,
+    track_live_vats: bool,
+    live_vats: &mut HashSet<VatId>,
 ) {
     match val {
         RuntimeValue::Function(fh) => {
@@ -1611,6 +1641,42 @@ fn trace_runtime_value<'a, 'v>(
             if weak.active {
                 weak.mark_capability(r.vat_id(), r.id(), 0, ephemeron_stack);
                 weak.mark_iota(r.vat_id(), r.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::Vats(v) => {
+            if track_live_vats {
+                live_vats.insert(v.vat_id());
+            }
+            if weak.active {
+                weak.mark_capability(v.vat_id(), v.id(), v.uid(), ephemeron_stack);
+                weak.mark_iota(v.vat_id(), v.id(), ephemeron_stack);
+            }
+        }
+        RuntimeValue::Vat(v) => {
+            let mut vat_stack = vec![v.clone()];
+            while let Some(cur) = vat_stack.pop() {
+                if !seen_containers.insert(cur.cache_ptr()) {
+                    continue;
+                }
+                if track_live_vats {
+                    live_vats.insert(cur.target_vat());
+                }
+                if weak.active {
+                    weak.mark_capability(cur.vat_id(), cur.id(), cur.uid(), ephemeron_stack);
+                    weak.mark_iota(cur.vat_id(), cur.id(), ephemeron_stack);
+                }
+                for ch in cur.cached_children() {
+                    vat_stack.push(ch);
+                }
+            }
+        }
+        RuntimeValue::Forwarder(f) => {
+            if track_live_vats {
+                live_vats.insert(f.origin_vat());
+            }
+            if weak.active {
+                weak.mark_forwarder(f.uid(), ephemeron_stack);
+                weak.mark_iota(f.vat_id(), f.id(), ephemeron_stack);
             }
         }
         RuntimeValue::Intrinsics {
