@@ -9,9 +9,11 @@ a part of Flan: programs of the forms `@program` and `@expression`, with no
 imports and no classes. What it finds beyond that is the problem
 `examples.flanParser.NotYet@1 { start, what }`. Text which is not well-formed is
 `examples.flanParser.SyntaxError@1 { start, what }`, which has not the built-in
-parser's message. In both, `start` counts the code points before the problem. It
-does not make the checks yet which are made of a whole program, such as that each
-variable is used, or those of where a doc comment stands and what its section
+parser's message. In both, `start` counts the code points before the problem.
+
+There are checks which it does not make yet, so it takes some programs which the
+built-in parser refuses: those made of a whole program, such as that each
+variable is used, and those of where a doc comment stands and what its section
 says.
 
 The program is made to be run in a vat (see `compareParsers.flan`). Its face is
@@ -1748,9 +1750,9 @@ fn nodesOf(statements :: Records, kind :: Symbol) :: Array => (
 
 ---
 Makes a block of its statements, or a program's body. A block has its variables
-first, then its functions, and then what it does. So a declaration which is after
-what may not come before it begins a block of its own, with all of the rest,
-nested in the one before.
+first, then its functions, and then what it does. So a declaration after what
+may not come before it begins a block of its own, with all of the rest, nested
+in the one before.
 
 * args:
   * parsed: The statements, as `Parser`'s `parseStatements()` gives them.
@@ -3696,7 +3698,19 @@ class Parser {
     const text  = token[@text]
     const start = token[@start]
 
-    if (PREFIX_OPERATORS[text]?) {
+    if (isSignedStart()) {
+      // The tokenizer takes a sign after an operand as an operator, but the
+      // operand before this one is in another statement.
+      const number = tokens[at + 1]
+
+      at += 2
+      parseForms(
+        place, start, true,
+        literalNode(
+          fval1.parse(`${text}${number[@text]}`), spanFrom(start)),
+        then)
+      return
+    } else if (PREFIX_OPERATORS[text]?) {
       at += 1
       // One prefix operator may follow another, any number of times.
       go(fn (-) {
@@ -3717,6 +3731,29 @@ class Parser {
     parsePrimary(place, fn (node) {
       parseForms(place, start, isSigned, node, then)
     })
+  }
+
+  ---
+  Tells whether the statement which is next begins with an operator's token
+  which is the sign of a number.
+
+  * returns: Whether it does.
+  ---
+  fn isSignedStart() :: Boolean {
+    const token = tokens[at]
+    const text  = token[@text]
+
+    if ((at != lineStart) || ((text != "+") && (text != "-"))) {
+      return false
+    }
+
+    // The number may have a sign of its own already.
+    const number = tokens[at + 1]
+    const first  = number[@text][0] ?? ""
+
+    return ((number[@start] == token[@end])
+      && (((number[@kind] == @number) && DIGITS[first]?)
+        || (number[@text] == "infinity") || (number[@text] == "nan")))
   }
 
   ---
