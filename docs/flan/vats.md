@@ -271,11 +271,18 @@ A program which a vat cannot be made of is an [error of
 `.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#errors-of-make).
 Once there is a vat:
 
-* An error which the vat's program raises and does not catch ends the call:
-  it crosses into the calling vat as an `Error` does
-  ([above](#what-crosses)), made again there, and the calling program can
-  catch it. The vat lives on, unless the call was `init`: a vat whose
-  initialization did not complete ends, with the problem `VatInitFailed`.
+* An error which the vat's program raises and does not catch ends the call: it
+  crosses into the calling vat as an `Error` does ([above](#what-crosses)),
+  made again there, and the calling program can catch it. Its stack is the
+  vat's, with no frame of the calling program's. The vat lives on, unless the
+  call was `init`: a vat whose initialization did not complete ends, with the
+  problem `VatInitFailed`.
+* A call through a forwarder which fails before any of the vat's code runs
+  (with a wrong argument, say, or of a method which the object lacks) is an
+  error of the calling vat's, just as the same call of an object of its own is:
+  located at the call, with the calling program's stack. So is an error which a
+  built-in object of the vat finds by itself, such as that of a `break` whose
+  block has finished, with the frame of the built-in first.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](./errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such

@@ -4,6 +4,7 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricGuard } from '@this/std-core';
 
+import { CallSite } from '#p/CallSite';
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
@@ -15,7 +16,6 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/data-model').IotaMaker} IotaMaker */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
-/** @typedef {import('#p/CallSite').CallSite} CallSite */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /**
@@ -849,7 +849,8 @@ export class FunctionExec {
     } catch (e) {
       // The check is part of the call, and so is an error of whichever built-in
       // made that, if one did.
-      throw FlanRuntimeError.withSpan(e, null, callSite?.builtIns ?? null);
+      throw FlanRuntimeError.withSpan(
+        e, null, callSite?.builtIns ?? CallSite.NONE);
     } finally {
       Frames.state.callSite = callSite;
     }
