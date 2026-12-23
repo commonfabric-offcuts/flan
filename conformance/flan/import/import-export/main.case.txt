@@ -46,34 +46,34 @@ $ flan --eval 'const #ident("export") = 1; => [#ident("export"), { export: 2 }[@
 # to anything.
 #
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }] }, exports: [@a] }'
+$ flan --eval "$(cat exported.fval1)"
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }] }, exports: [@b] }'
+$ flan undefined.fval1
 --
 stderr:
-program: At `exports[0]`: Cannot export `b`: it is not defined at the program's top level.
+undefined.fval1: At `exports[0]`: Cannot export `b`: it is not defined at the program's top level.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, mutable: true, expr: #core.flan.ast.Literal@1 { value: 1 } }] }, exports: [@a] }'
+$ flan let.fval1
 --
 stderr:
-program: At `exports[0]`: Cannot export `a`: it is a `let`, which cannot be exported.
+let.fval1: At `exports[0]`: Cannot export `a`: it is a `let`, which cannot be exported.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }] }, exports: [@a, @a] }'
+$ flan twice.fval1
 --
 stderr:
-program: At `exports[1]`: Cannot export `a`: it is exported twice.
+twice.fval1: At `exports[1]`: Cannot export `a`: it is exported twice.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.VarRef@1 { name: @a } }, exports: [@a] }'
+$ flan withResult.fval1
 --
 stderr:
-program: At the root: A `Program` with `exports` has no result at its top level.
+withResult.fval1: At the root: A `Program` with `exports` has no result at its top level.
 --
 exit 1
 
