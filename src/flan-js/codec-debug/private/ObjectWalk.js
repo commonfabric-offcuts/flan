@@ -20,12 +20,27 @@ import { FabricRecord } from '@this/data-model';
  *
  * What is still to be visited is kept in memory, not on the engine's call
  * stack, so the walk goes to any depth. It opens an object's state once, and
- * data each time it comes to it, as the text has them, so it visits no more
- * than is then written. It runs no program code.
+ * each array, record, pickle, and message at most twice, however many times it
+ * comes to one: the second time finds that what is in it comes up again, and
+ * another would find nothing more. So the time it takes is in proportion to the
+ * size of the value, and not to that of its text, which can be far longer, and
+ * too long to write. It runs no program code.
  *
  * @implements {IntfObjectWalk}
  */
 export class ObjectWalk {
+  /**
+   * @type {Set<BaseFabricValue>} The arrays, records, pickles, and messages
+   * encountered.
+   */
+  #opened = new Set();
+
+  /**
+   * @type {Set<BaseFabricValue>} The arrays, records, pickles, and messages
+   * encountered more than once.
+   */
+  #reopened = new Set();
+
   /**
    * @type {Set<BaseFabricValue>} The `iota`s and objects encountered more
    * than once.
@@ -86,8 +101,8 @@ export class ObjectWalk {
   }
 
   /**
-   * Takes note of a value: of an `iota` or object as encountered, and of
-   * anything else with parts as still to be visited.
+   * Takes note of a value as encountered, and of its parts as still to be
+   * visited, if it has any and they have not been visited twice.
    *
    * @param {BaseFabricValue} value The value.
    */
@@ -97,7 +112,13 @@ export class ObjectWalk {
       case 'message':
       case 'pickle':
       case 'record': {
-        this.#pending.push(value);
+        if (!this.#opened.has(value)) {
+          this.#opened.add(value);
+          this.#pending.push(value);
+        } else if (!this.#reopened.has(value)) {
+          this.#reopened.add(value);
+          this.#pending.push(value);
+        }
         break;
       }
 

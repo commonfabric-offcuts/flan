@@ -1290,9 +1290,13 @@ no walk, and costs nothing more to write.
   was walked, and the text would not end.
 * The walk keeps what it has still to visit in memory, so it reaches any depth,
   though the writer, which is recursive, does not.
-* The walk opens data each time it comes to it, and has no record of the data it
-  has visited. The writer writes data out at each place too, so the walk never
-  visits more than is written.
+* The walk opens each array, record, pickle, and message at most twice, which is
+  enough to find that what is in it comes up more than once. The writer writes
+  one out at every place it is in, so the text of a small value whose parts are
+  shared many times over can be longer than any string. The writer stops there,
+  at the limit on a text's length. The walk writes nothing, so it has no such
+  limit to stop it, and takes time in proportion to the size of the value
+  instead.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 

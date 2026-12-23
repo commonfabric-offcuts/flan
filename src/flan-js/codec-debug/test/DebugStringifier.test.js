@@ -4,11 +4,11 @@ import {
   FabricArray, FabricBlob, FabricFunction, FabricHash, FabricInt, FabricIota,
   FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
-import { Base64Url } from '@this/util';
+import { Base64Url, StringUtil } from '@this/util';
 
 /** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
 
@@ -288,6 +288,20 @@ describe('DebugStringifier.write()', () => {
 
     expect(compact(value)).toBe('[#1=#OutputStream(stdout),#1]');
     expect(compact(value)).toBe('[#1=#OutputStream(stdout),#1]');
+  });
+
+  test('throws for a value whose shared parts make its text too long', () => {
+    let value = prepare('stdout').evaluate(envOf(newVat()));
+
+    // The text would be of over 2^60 characters, so this would never end if
+    // finding what to label took as long as writing it.
+    for (let i = 0; i < 60; i++) {
+      value = new FabricArray([value, value]);
+    }
+
+    StringUtil._testing_withMaxLength(10000, () => {
+      expect(() => compact(value)).toThrow(FlanRuntimeError);
+    });
   });
 
   test('checks its format', () => {

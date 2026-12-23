@@ -135,15 +135,36 @@ describe('ObjectWalk', () => {
     expect([...walkOf(data).repeated]).toStrictEqual([iota]);
   });
 
-  // Each level holds the one under it twice, so there are 2^100 ways down.
-  test('opens an object which many others lead to once', () => {
-    const iota = new FabricIota(9n);
-    let   objs = /** @type {*} */ (iota);
+  // Each level holds the one under it twice, so there are 2^100 ways down, and
+  // a walk which took them all would never end.
+  test('takes time in proportion to the size of the value, not of its text', () => {
+    const iota  = new FabricIota(9n);
+    const other = new FabricIota(10n);
+    const T     = new FabricSymbol('T@1');
+    const none  = new FabricRecord([]);
+    let   objs  = /** @type {*} */ (iota);
 
     for (let i = 0; i < 100; i++) {
       objs = objectWith({ a: objs, b: objs }).obj;
     }
 
     expect(walkOf(objs).repeated.size).toBe(100);
-  });
+
+    for (const twice of [
+      (v) => new FabricArray([v, v]),
+      (v) => new FabricRecord([['a', v], ['b', v]]),
+      (v) => new FabricPickle(T, new FabricArray([v, v])),
+      (v) => new FabricMessage(T, new FabricArray([v, v]), none)
+    ]) {
+      let data = /** @type {*} */ (new FabricArray([iota]));
+
+      for (let i = 0; i < 100; i++) {
+        data = twice(data);
+      }
+
+      const walk = walkOf(new FabricArray([other, data]));
+
+      expect([...walk.repeated]).toStrictEqual([iota]);
+    }
+  }, 10000);
 });
