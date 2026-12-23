@@ -315,9 +315,24 @@ const streamOfText = (text, chunk = Infinity) =>
  */
 const TEST_IOTAS = new IotaFactory();
 
-beforeAll(() => {
-  FabricDataFormat.registerIotaFactory(() => TEST_IOTAS);
-});
+/**
+ * Makes a data format's reader of a stream, as its `reader()` does.
+ *
+ * @param {string} format The format's name.
+ * @param {FabricInputStream} stream The stream.
+ * @param {*} [options] The keyword arguments, as a record, or `null` for none.
+ * @returns {*} The reader.
+ */
+const readerOf = (format, stream, options = null) => {
+  const dataFormat =
+    /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
+  const noOptions = (options === null)
+    || ((options instanceof FabricRecord) && (options.size === 0));
+
+  return FabricDataFormat._testing_withIotaFactory(TEST_IOTAS, () => (noOptions
+    ? dataFormat._model_reader(stream)
+    : dataFormat._model_reader(stream, new Map(options.entries()))));
+};
 
 /**
  * Makes a reader for `stream` with optional `{ format, split }` FVAL1 options,
@@ -355,21 +370,10 @@ const readValue = (stream, options = null) => {
     }
   }
 
-  const dataFormat =
-    /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
-  let value;
-
-  if (toEnd) {
-    value = dataFormat._model_readToEnd(stream);
-  } else {
-    const reader = ((rest === null)
-      || ((rest instanceof FabricRecord) && (rest.size === 0)))
-      ? dataFormat._model_reader(stream)
-      : dataFormat._model_reader(stream,
-        new Map(/** @type {*} */ (rest).entries()));
-
-    value = reader._model_read();
-  }
+  const value = toEnd
+    ? /** @type {*} */ (FabricDataFormats.forNameElseNull(format))
+      ._model_readToEnd(stream)
+    : readerOf(format, stream, rest)._model_read();
 
   return (value === null)
     ? null
@@ -404,13 +408,7 @@ const readValues = (stream, options = null) => {
     }
   }
 
-  const dataFormat =
-    /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
-  const reader = ((rest === null)
-    || ((rest instanceof FabricRecord) && (rest.size === 0)))
-    ? dataFormat._model_reader(stream)
-    : dataFormat._model_reader(stream,
-      new Map(/** @type {*} */ (rest).entries()));
+  const reader = readerOf(format, stream, rest);
   const result = [];
 
   for (let value = reader._model_read(); value !== null;
@@ -572,9 +570,8 @@ describe('reading values through a data format', () => {
   });
 
   test('a `-separated` reader remembers its owed string across EOF and other reads', () => {
-    const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
     const stream = streamOfText('a\n');
-    const reader = string._model_reader(stream);
+    const reader = readerOf('string', stream);
 
     expect(reader._model_read()).toStrictEqual(new FabricString('a'));
     expect(readByte(stream)).toBeNull();
@@ -583,7 +580,7 @@ describe('reading values through a data format', () => {
     expect(reader._model_read()).toBeNull();
 
     const taken  = streamOfText('a\nb');
-    const r2     = string._model_reader(taken);
+    const r2     = readerOf('string', taken);
 
     expect(r2._model_read()).toStrictEqual(new FabricString('a'));
     expect(readByte(taken)).toBe(0x62);
@@ -593,8 +590,7 @@ describe('reading values through a data format', () => {
 
   test('locates `string` input which is not UTF-8 in the input as a whole', () => {
     const stream = rewindableOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
-    const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
-    const reader = string._model_reader(stream);
+    const reader = readerOf('string', stream);
 
     expect(reader._model_read()).toStrictEqual(new FabricString('a'));
     expect(() => reader._model_read())

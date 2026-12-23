@@ -1,0 +1,134 @@
+#
+# An expression in parentheses is its inner expression's node, whose span is the
+# inner text, without the parentheses or any space or comment inside them. It is
+# the same for the payload of a pickle whose tag is computed, whether the payload
+# is a literal or not.
+#
+
+$ flan --debug-ast --eval '[#(@T@1)( /* c */ 1 ), #(@T@1)( [x] )]'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 4,
+                  start: 3
+                },
+                value: @T@1
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 1,
+                  start: 18
+                },
+                value: 1
+              }
+            ],
+            name: @pickle
+          },
+          span: {
+            length: 20,
+            start: 1
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        },
+        #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 4,
+                  start: 25
+                },
+                value: @T@1
+              },
+              #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [
+                    #core.flan.ast.VarRef@1 {
+                      name: @x,
+                      span: {
+                        length: 1,
+                        start: 33
+                      }
+                    }
+                  ],
+                  name: @array
+                },
+                span: {
+                  length: 3,
+                  start: 32
+                },
+                target: #core.flan.ast.Intrinsics@1(null)
+              }
+            ],
+            name: @pickle
+          },
+          span: {
+            length: 14,
+            start: 23
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        }
+      ],
+      name: @array
+    },
+    span: {
+      length: 38,
+      start: 0
+    },
+    target: #core.flan.ast.Intrinsics@1(null)
+  },
+  span: {
+    length: 38,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --debug-ast --eval 'f(( 1 ), ( x ))'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 4
+          },
+          value: 1
+        },
+        #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 11
+          }
+        }
+      ],
+      name: @"op ()"
+    },
+    span: {
+      length: 15,
+      start: 0
+    },
+    target: #core.flan.ast.VarRef@1 {
+      name: @f,
+      span: {
+        length: 1,
+        start: 0
+      }
+    }
+  },
+  span: {
+    length: 15,
+    path: "program",
+    start: 0
+  }
+}
+--

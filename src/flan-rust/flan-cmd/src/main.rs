@@ -13,7 +13,7 @@ mod terminal;
 mod usage;
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fs::File;
 use std::io::{self, IsTerminal, Read};
@@ -22,9 +22,16 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use flan::ast::core_ast::core_program_to_value;
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{EmptyByteSource, InterruptSource, StreamWriteError};
-use flan::fval1::{OutputSink, SpanKind};
+use flan::fval1::{
+    FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
+};
+use flan::parse::{
+    ParseOptions, check_syntax_only, command_line_prelude_imports, lower_program,
+    parse_program_with_options, prelude_scope_bindings,
+};
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
 use flan::{
     EvalError, HostGrants, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation,
@@ -55,6 +62,12 @@ enum CliAction {
     File {
         path: String,
         args: Vec<String>,
+        tty: TtyOptions,
+    },
+    DebugAst {
+        input: String,
+        evaluate: bool,
+        docs: bool,
         tty: TtyOptions,
     },
     UsageError(String),
@@ -100,6 +113,7 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
 fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
     let mut evaluate = false;
     let mut debug_ast = false;
+    let mut docs = false;
     let mut tty: Option<TtyOptions> = None;
     let mut at = 0usize;
 
@@ -136,6 +150,7 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
                     );
                 }
                 debug_ast = true;
+                docs = value == Some("docs");
             }
             "--tty" => {
                 let Some(v) = value.filter(|s| !s.is_empty()) else {
@@ -177,7 +192,12 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
     }
 
     if debug_ast {
-        return CliAction::UsageError("`--debug-ast` is not supported yet.".to_string());
+        return CliAction::DebugAst {
+            input: raw_args[at].clone(),
+            evaluate,
+            docs,
+            tty,
+        };
     }
 
     let first = raw_args[at].clone();
@@ -410,19 +430,179 @@ fn render_runtime_value(
     palette: Option<Palette>,
     width: RenderWidth,
 ) -> Result<String, RuntimeError> {
-    if palette.is_none() && width.is_unlimited() {
+    let rendered = if palette.is_none() && width.is_unlimited() {
         return session.stringify_debug_with_state(val, Layout::Indented);
+    } else {
+        let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width)
+            .expect("StreamStyles strips border when width is unlimited");
+        let mut rendered = String::new();
+        {
+            let mut sink = renderer.start_rendering(|chunk| rendered.push_str(chunk));
+            session.write_debug_with_state(val, Layout::Indented, &mut sink)?;
+            sink.finish();
+        }
+        rendered
+    };
+    Ok(rendered)
+}
+
+fn render_ast_value(
+    val: &flan::Value,
+    palette: Option<Palette>,
+    width: RenderWidth,
+) -> Result<String, RuntimeError> {
+    if palette.is_none() && width.is_unlimited() {
+        return stringify_fval1(val, Layout::Indented, false);
     }
 
     let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width)
-        .expect("StreamStyles strips border when width is unlimited");
+        .expect("check_border already rejected border without width");
     let mut rendered = String::new();
     {
         let mut sink = renderer.start_rendering(|chunk| rendered.push_str(chunk));
-        session.write_debug_with_state(val, Layout::Indented, &mut sink)?;
+        write_value(
+            val,
+            Layout::Indented,
+            FormatMode::Fval1 { prefixed: false },
+            &mut sink,
+        )?;
         sink.finish();
     }
     Ok(rendered)
+}
+
+fn run_debug_ast(
+    input: &str,
+    evaluate: bool,
+    docs: bool,
+    tty: &TtyOptions,
+    stdout_facts: StreamFacts,
+    env_map: &BTreeMap<String, String>,
+    streams: &StandardStreams,
+) -> u8 {
+    let (text, source_path) = if evaluate {
+        (input.to_string(), "program".to_string())
+    } else {
+        match read_program_file(input) {
+            Ok(pair) => pair,
+            Err(msg) => {
+                return match streams.write_stderr_line(&msg) {
+                    Ok(()) => 1,
+                    Err(code) => code,
+                };
+            }
+        }
+    };
+
+    if text
+        .trim_start_matches([' ', '\t', '\n', '\r'])
+        .starts_with("fval1:")
+    {
+        let msg = "Serialized `fval1:` AST programs are not supported yet.";
+        return match streams.write_stderr_line(msg) {
+            Ok(()) => 1,
+            Err(code) => code,
+        };
+    }
+
+    let extra_prelude = if evaluate {
+        command_line_prelude_imports()
+    } else {
+        Vec::new()
+    };
+    let prelude_scope = prelude_scope_bindings(&extra_prelude);
+    let empty_top = HashMap::new();
+    let mode = if evaluate {
+        ParseMode::Eval
+    } else {
+        ParseMode::Program
+    };
+    let opts = ParseOptions {
+        keep_docs: docs,
+        origin: Default::default(),
+        bound_inside: None,
+    };
+
+    let program = match parse_program_with_options(
+        &text,
+        Some(&source_path),
+        mode,
+        &prelude_scope,
+        &empty_top,
+        opts,
+    ) {
+        Ok(p) => p,
+        Err(e) => {
+            let msg = e.format_with_source(Some(&text), Some(&source_path));
+            return match streams.write_stderr_line(&msg) {
+                Ok(()) => 1,
+                Err(code) => code,
+            };
+        }
+    };
+
+    if let Err(e) = check_syntax_only(&program, &text, Some(&source_path), mode) {
+        let msg = e.format_with_source(Some(&text), Some(&source_path));
+        return match streams.write_stderr_line(&msg) {
+            Ok(()) => 1,
+            Err(code) => code,
+        };
+    }
+
+    let core_prog = lower_program(&program, &extra_prelude, None);
+    let ast_value = match core_program_to_value(&core_prog) {
+        Ok(v) => v,
+        Err(e) => {
+            let msg = format_runtime_error(&e, Some(&text), Some(&source_path));
+            return match streams.write_stderr_line(&msg) {
+                Ok(()) => 1,
+                Err(code) => code,
+            };
+        }
+    };
+
+    if let Err(why) = tty.check_border(stdout_facts.is_terminal, stdout_facts.columns, env_map) {
+        let full = format!("flan: --tty: {why}\nTry `flan --help`.");
+        return match streams.write_stderr_line(&full) {
+            Ok(()) => 2,
+            Err(code) => code,
+        };
+    }
+
+    let width = tty.width_for(stdout_facts.is_terminal, stdout_facts.columns);
+    let palette = tty.palette_for(
+        stdout_facts.is_terminal,
+        env_map,
+        terminal::query_background,
+    );
+
+    let status = match render_ast_value(&ast_value, palette, width) {
+        Ok(rendered) => {
+            let mut line = rendered.into_bytes();
+            line.push(b'\n');
+            match streams.write_stdout_text(&line) {
+                Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
+                Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
+                Err(StreamWriteError::Failed { why, .. }) => {
+                    let msg = format!("Cannot write to `stdout`: {why}.");
+                    match streams.write_stderr_line(&msg) {
+                        Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                        Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                        Err(code) => RunStatus::Exit(code),
+                    }
+                }
+            }
+        }
+        Err(e) => {
+            let msg = format_runtime_error(&e, Some(&text), Some(&source_path));
+            match streams.write_stderr_line(&msg) {
+                Ok(()) => RunStatus::Exit(1),
+                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                Err(code) => RunStatus::Exit(code),
+            }
+        }
+    };
+    streams.finish_run(status)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -437,27 +617,34 @@ fn run_batch(
 ) -> u8 {
     let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
-            let (palette, width) = styles.stdout_style();
-            match render_runtime_value(session, &val, palette, width) {
-                Ok(rendered) => {
-                    let mut line = rendered.into_bytes();
-                    line.push(b'\n');
-                    match streams.write_stdout_text(&line) {
-                        Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
-                        Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
-                        Err(StreamWriteError::Failed { why, .. }) => {
-                            let msg = format!("Cannot write to `stdout`: {why}.");
-                            match streams.write_stderr_line(&msg) {
-                                Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
-                                Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
-                                Err(code) => RunStatus::Exit(code),
+            if let Some(stdout_handle) = session.stdout_handle()
+                && let Err(e) = stdout_handle.check_open()
+            {
+                let msg = session.format_error(&e, Some(text), Some(source_path));
+                write_batch_error(streams, &msg)
+            } else {
+                let (palette, width) = styles.stdout_style();
+                match render_runtime_value(session, &val, palette, width) {
+                    Ok(rendered) => {
+                        let mut line = rendered.into_bytes();
+                        line.push(b'\n');
+                        match streams.write_stdout_text(&line) {
+                            Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
+                            Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
+                            Err(StreamWriteError::Failed { why, .. }) => {
+                                let msg = format!("Cannot write to `stdout`: {why}.");
+                                match streams.write_stderr_line(&msg) {
+                                    Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
+                                    Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
+                                    Err(code) => RunStatus::Exit(code),
+                                }
                             }
                         }
                     }
-                }
-                Err(e) => {
-                    let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
-                    write_batch_error(streams, &msg)
+                    Err(e) => {
+                        let msg = session.format_runtime_error(&e, Some(text), Some(source_path));
+                        write_batch_error(streams, &msg)
+                    }
                 }
             }
         }
@@ -670,6 +857,9 @@ impl<'a> SessionDriver<'a> {
                     self.exit_code = Some(code);
                     return;
                 }
+                if self.end_if_stream_closed() {
+                    return;
+                }
             }
         }
 
@@ -682,6 +872,32 @@ impl<'a> SessionDriver<'a> {
             self.write_text("\n");
             self.partial.reset();
         }
+    }
+
+    fn end_if_stream_closed(&mut self) -> bool {
+        let stdin_closed = self.session.stdin_handle().is_some_and(|s| s.is_closed());
+        let stdout_closed = self.session.stdout_handle().is_some_and(|s| s.is_closed());
+        let stderr_closed = self.session.stderr_handle().is_some_and(|s| s.is_closed());
+        if !stdin_closed && !stdout_closed && !stderr_closed {
+            return false;
+        }
+        if !stderr_closed {
+            let clause = match (stdin_closed, stdout_closed) {
+                (true, true) => "`stdin` and `stdout` are",
+                (true, false) => "`stdin` is",
+                (false, true) => "`stdout` is",
+                (false, false) => unreachable!("at least one standard stream is closed"),
+            };
+            let msg = format!(
+                "Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open. {clause} now closed."
+            );
+            if write_session_error(self.streams, self.partial, &msg).is_err() {
+                self.exit_code = Some(READER_GONE_STATUS);
+                return true;
+            }
+        }
+        self.exit_code = Some(1);
+        true
     }
 
     fn suspend_session(&mut self) {
@@ -1125,6 +1341,13 @@ fn eval_session_entry(
     let eval_res = session.eval(text, Some(&path), ParseMode::Repl);
     match eval_res {
         Ok(Some(val)) => {
+            if let Some(stdout_handle) = session.stdout_handle()
+                && let Err(e) = stdout_handle.check_open()
+            {
+                drop(scope);
+                let msg = session.format_error(&e, Some(text), Some(&path));
+                return write_session_error(streams, partial, &msg);
+            }
             let (palette, width) = styles.stdout_style();
             let outcome =
                 stream_session_result(session, &val, palette, width, streams, catch_interrupts);
@@ -1306,6 +1529,23 @@ fn main() -> ExitCode {
                 Ok(()) => 2,
                 Err(code) => code,
             }
+        }
+        CliAction::DebugAst {
+            input,
+            evaluate,
+            docs,
+            tty,
+        } => {
+            let streams = StandardStreams::process(true, None);
+            run_debug_ast(
+                &input,
+                evaluate,
+                docs,
+                &tty,
+                stdout_facts,
+                &env_map,
+                &streams,
+            )
         }
         CliAction::Eval { program, args, tty } => {
             let streams = StandardStreams::process(true, None).with_batch_partial(
@@ -1589,7 +1829,29 @@ mod tests {
         ));
         assert!(matches!(
             parse_cli(&s(&["--tty=none", "--debug-ast", "--eval", "1"]), false),
-            CliAction::UsageError(m) if m == "`--debug-ast` is not supported yet."
+            CliAction::DebugAst {
+                ref input,
+                evaluate: true,
+                docs: false,
+                ..
+            } if input == "1"
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--debug-ast=docs", "prog.flan"]), false),
+            CliAction::DebugAst {
+                ref input,
+                evaluate: false,
+                docs: true,
+                ..
+            } if input == "prog.flan"
+        ));
+        assert!(matches!(
+            parse_cli(&s(&["--debug-ast=docs", "--debug-ast", "prog.flan"]), false),
+            CliAction::DebugAst {
+                evaluate: false,
+                docs: false,
+                ..
+            }
         ));
         assert!(matches!(
             parse_cli(&s(&["--eval"]), false),
@@ -2112,5 +2374,170 @@ mod tests {
         assert_eq!(code2, 141);
         assert!(state2.lock().unwrap().stdout.is_empty());
         assert!(state2.lock().unwrap().stderr.is_empty());
+    }
+
+    #[test]
+    fn closed_standard_streams_in_batch_and_session() {
+        let styles = plain_styles();
+
+        // Batch: closing `stdout` makes `--eval` value printing fail with
+        // unlocated `StreamClosed`, while keeping earlier output.
+        let (streams, state, mut session) = test_streams(true, None);
+        let code = run_batch(
+            &mut session,
+            styles.as_ref(),
+            "stdout.printStr(\"a\\n\"); stdout.close(); => 5",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams,
+        );
+        assert_eq!(code, 1);
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap(),
+            "a\n"
+        );
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap(),
+            "Cannot write to `stdout`: it is closed.\n"
+        );
+
+        // Batch: closing `stderr` suppresses tool error messages and flush
+        // failure messages while preserving held `stdout` and exit status.
+        let (streams2, state2, mut session2) = test_streams(true, None);
+        let code2 = run_batch(
+            &mut session2,
+            styles.as_ref(),
+            "stdout.printStr(\"a\\n\"); stderr.close(); [1][@x]",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams2,
+        );
+        assert_eq!(code2, 1);
+        assert!(streams2.is_stderr_closed());
+        assert_eq!(
+            String::from_utf8(state2.lock().unwrap().stdout.clone()).unwrap(),
+            "a\n"
+        );
+        assert!(state2.lock().unwrap().stderr.is_empty());
+
+        // Batch: closing both `stdout` and `stderr` writes nothing and exits 1.
+        let (streams3, state3, mut session3) = test_streams(true, None);
+        let code3 = run_batch(
+            &mut session3,
+            styles.as_ref(),
+            "stdout.close(); stderr.close(); => 5",
+            "program",
+            ParseMode::Eval,
+            true,
+            &streams3,
+        );
+        assert_eq!(code3, 1);
+        assert!(state3.lock().unwrap().stdout.is_empty());
+        assert!(state3.lock().unwrap().stderr.is_empty());
+
+        // Interactive session: closing `stdin`, `stdout`, or `stderr` ends the
+        // session before the next prompt with status 1 (unless the entry itself
+        // exited via `intrinsics.exit.break`).
+        let run_entries = |input: &str| -> (u8, String, String) {
+            let partial = PartialLineFlag::default();
+            let (streams, state, mut session) = test_streams(false, Some(partial.clone()));
+            let mut cursor = Cursor::new(input.as_bytes().to_vec());
+            let code = run_session(
+                &mut cursor,
+                &streams,
+                &mut session,
+                styles.as_ref(),
+                &partial,
+                SessionMode {
+                    interactive_prompts: false,
+                    both_tty: false,
+                    is_dumb: false,
+                    can_edit: false,
+                    use_termios: false,
+                    timed_stdin: false,
+                    catch_interrupts: false,
+                },
+                || false,
+                Vec::new,
+            );
+            let out = String::from_utf8(state.lock().unwrap().stdout.clone()).unwrap();
+            let err = String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap();
+            (code, out, err)
+        };
+
+        let prefix = "Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open.";
+
+        let (code, out, err) = run_entries("stdin.close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(err, format!("{prefix} `stdin` is now closed.\n"));
+
+        let (code, out, err) = run_entries("stdout.close(); 7\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(
+            err,
+            format!("Cannot write to `stdout`: it is closed.\n{prefix} `stdout` is now closed.\n")
+        );
+
+        let (code, out, err) = run_entries("stdout.close(); stdin.close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(
+            err,
+            format!("{prefix} `stdin` and `stdout` are now closed.\n")
+        );
+
+        let (code, out, err) = run_entries("stderr.close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(err.is_empty());
+
+        let (code, out, err) = run_entries("stderr.close(); 7\n99\n");
+        assert_eq!(code, 1);
+        assert_eq!(out, "7\n");
+        assert!(err.is_empty());
+
+        let (code, out, err) = run_entries("stderr.close(); [1][@x]\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(err.is_empty());
+
+        let (code, out, err) = run_entries("stdout.printStr(\"a\"); stdout.close(); [1][@x]\n99\n");
+        assert_eq!(code, 1);
+        assert_eq!(out, "a");
+        assert_eq!(
+            err,
+            format!(
+                "\nentry1:1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{prefix} `stdout` is now closed.\n"
+            )
+        );
+
+        // Rebinding `stdout` does not hide closing the granted stream.
+        let (code, out, err) = run_entries("const io = [stdout]; stdout = 5; io[0].close()\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(err, format!("{prefix} `stdout` is now closed.\n"));
+
+        // Engine failure restores checkpoint, then still ends the session.
+        let (code, out, err) = run_entries("stdin.close(); (fn f(n) => f(n + 1))(0)\n99\n");
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(err.contains("Note: Checkpoint restored from before this entry.\n"));
+        assert!(err.ends_with(&format!("{prefix} `stdin` is now closed.\n")));
+
+        // Explicit `intrinsics.exit.break(n)` takes precedence over closed streams.
+        let (code, out, err) = run_entries("stdout.close(); intrinsics.exit.break(3)\n99\n");
+        assert_eq!(code, 3);
+        assert!(out.is_empty());
+        assert!(err.is_empty());
+
+        // Reading `stdin` to EOF is not a close; the session continues.
+        let (code, out, err) = run_entries("stdin.readByte() ?? @eof\n42\n");
+        assert_eq!(code, 0);
+        assert_eq!(out, "@eof\n42\n");
+        assert!(err.is_empty());
     }
 }

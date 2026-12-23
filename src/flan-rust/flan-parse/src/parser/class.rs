@@ -64,6 +64,7 @@ pub(super) struct ClassBodyState {
     pub(super) is_final: bool,
     pub(super) name: Option<Wtf8String>,
     pub(super) name_span: Option<Span>,
+    pub(super) doc: Option<Wtf8String>,
     pub(super) superclass: Box<Expr>,
     pub(super) open_brace_pos: usize,
     pub(super) saved_line_mode: LineModeState,
@@ -91,6 +92,7 @@ impl<'a> Parser<'a> {
     pub(super) fn start_class(
         &mut self,
         first: &FlanToken,
+        doc: Option<Wtf8String>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         let first_pos = first.pos;
@@ -134,6 +136,7 @@ impl<'a> Parser<'a> {
                 is_final,
                 name,
                 name_span,
+                doc,
             });
             return Ok(Step::Call(Task::Operand {
                 in_list: false,
@@ -152,7 +155,7 @@ impl<'a> Parser<'a> {
         });
 
         self.open_class_body(
-            first_pos, first_word, is_final, name, name_span, superclass, stack,
+            first_pos, first_word, is_final, name, name_span, doc, superclass, stack,
         )
     }
 
@@ -164,6 +167,7 @@ impl<'a> Parser<'a> {
         is_final: bool,
         name: Option<Wtf8String>,
         name_span: Option<Span>,
+        doc: Option<Wtf8String>,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -182,6 +186,7 @@ impl<'a> Parser<'a> {
             is_final,
             name,
             name_span,
+            doc,
             Box::new(operand.expr),
             stack,
         )
@@ -195,6 +200,7 @@ impl<'a> Parser<'a> {
         is_final: bool,
         name: Option<Wtf8String>,
         name_span: Option<Span>,
+        doc: Option<Wtf8String>,
         superclass: Box<Expr>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -222,6 +228,7 @@ impl<'a> Parser<'a> {
             is_final,
             name,
             name_span,
+            doc,
             superclass,
             open_brace_pos: open_brace.pos,
             saved_line_mode,
@@ -268,6 +275,8 @@ impl<'a> Parser<'a> {
                     params: Vec::new(),
                     result_guard: None,
                     result_opt: false,
+                    doc: None,
+                    result_doc: None,
                     unused: false,
                     binds_own_name: false,
                     body: Box::new(Expr::Void {
@@ -420,6 +429,7 @@ impl<'a> Parser<'a> {
                     optional: false,
                     mutable: false,
                     guard: None,
+                    doc: None,
                     unused: marked_unused,
                     member_class: true,
                     span: span.clone(),
@@ -534,12 +544,18 @@ impl<'a> Parser<'a> {
                     let (guard, opt) =
                         self.parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
 
+                    let member_doc = if self.keep_docs {
+                        doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                    } else {
+                        None
+                    };
                     let var = ClassVarDecl {
                         name: var_name.clone(),
                         name_span: name_span.clone(),
                         optional: opt,
                         mutable,
                         guard,
+                        doc: member_doc,
                         unused: marked_unused.is_some(),
                         member_class: false,
                         span: self.span_from(member_start),
@@ -628,12 +644,18 @@ impl<'a> Parser<'a> {
                             let name_span = self.span_from(name_tok.pos);
                             let (guard, opt) = self
                                 .parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
+                            let member_doc = if self.keep_docs {
+                                doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                            } else {
+                                None
+                            };
                             let var = ClassVarDecl {
                                 name: var_name.clone(),
                                 name_span: name_span.clone(),
                                 optional: opt,
                                 mutable,
                                 guard,
+                                doc: member_doc,
                                 unused: marked_unused.is_some(),
                                 member_class: false,
                                 span: self.span_from(member_start),
@@ -769,6 +791,11 @@ impl<'a> Parser<'a> {
                             self.lexer.end_at_line_breaks();
                             let after_cls = self.lexer.peek_token();
                             self.check_static_not_after("class", &after_cls)?;
+                            let member_doc = if self.keep_docs {
+                                doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                            } else {
+                                None
+                            };
                             self.this_allowed = true;
                             self.member_start = Some(next.pos);
                             state.pending = ClassMemberPending::MemberClass {
@@ -778,7 +805,10 @@ impl<'a> Parser<'a> {
                                 is_static: true,
                             };
                             stack.push(ParseFrame::ClassBody(Box::new(state)));
-                            return Ok(Step::Call(Task::Class { first: next }));
+                            return Ok(Step::Call(Task::Class {
+                                first: next,
+                                doc: member_doc,
+                            }));
                         }
                         Some("final") => {
                             if let Some(pos) = marked_unused {
@@ -788,6 +818,11 @@ impl<'a> Parser<'a> {
                             let after_fin = self.lexer.peek_token();
                             self.check_static_not_after("final", &after_fin)?;
                             if after_fin.is_word(self.src(), "class") {
+                                let member_doc = if self.keep_docs {
+                                    doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                                } else {
+                                    None
+                                };
                                 self.this_allowed = true;
                                 self.member_start = Some(next.pos);
                                 state.pending = ClassMemberPending::MemberClass {
@@ -797,7 +832,10 @@ impl<'a> Parser<'a> {
                                     is_static: true,
                                 };
                                 stack.push(ParseFrame::ClassBody(Box::new(state)));
-                                return Ok(Step::Call(Task::Class { first: next }));
+                                return Ok(Step::Call(Task::Class {
+                                    first: next,
+                                    doc: member_doc,
+                                }));
                             } else if after_fin.is_word(self.src(), "public") {
                                 let pub_tok = self.lexer.next_token()?;
                                 self.lexer.end_at_line_breaks();
@@ -910,6 +948,11 @@ impl<'a> Parser<'a> {
                     let next = self.lexer.peek_token();
                     self.check_static_not_after("final", &next)?;
                     if next.is_word(self.src(), "class") {
+                        let member_doc = if self.keep_docs {
+                            doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                        } else {
+                            None
+                        };
                         self.this_allowed = true;
                         self.member_start = Some(member_start);
                         state.pending = ClassMemberPending::MemberClass {
@@ -919,7 +962,7 @@ impl<'a> Parser<'a> {
                             is_static: false,
                         };
                         stack.push(ParseFrame::ClassBody(Box::new(state)));
-                        return self.start_class(&token, stack);
+                        return self.start_class(&token, member_doc, stack);
                     } else if next.is_word(self.src(), "public") {
                         let pub_tok = self.lexer.next_token()?;
                         self.lexer.end_at_line_breaks();
@@ -954,6 +997,11 @@ impl<'a> Parser<'a> {
                     self.lexer.end_at_line_breaks();
                     let next = self.lexer.peek_token();
                     self.check_static_not_after("class", &next)?;
+                    let member_doc = if self.keep_docs {
+                        doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                    } else {
+                        None
+                    };
                     self.this_allowed = true;
                     self.member_start = Some(member_start);
                     state.pending = ClassMemberPending::MemberClass {
@@ -963,7 +1011,10 @@ impl<'a> Parser<'a> {
                         is_static: false,
                     };
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
-                    return Ok(Step::Call(Task::Class { first: token }));
+                    return Ok(Step::Call(Task::Class {
+                        first: token,
+                        doc: member_doc,
+                    }));
                 }
                 _ => {
                     return Err(self.mismatch(
@@ -1046,6 +1097,7 @@ impl<'a> Parser<'a> {
             name: state.name,
             name_span: state.name_span,
             is_final: state.is_final,
+            doc: state.doc,
             unused: false,
             superclass: state.superclass,
             instance_vars: state.vars,
@@ -1350,6 +1402,8 @@ impl<'a> Parser<'a> {
                         span: Span::default(),
                     },
                 ],
+                args_span: Span::default(),
+                is_synthesized_pass: true,
                 span: Span::default(),
             };
             let body = Expr::Block {
@@ -1374,6 +1428,7 @@ impl<'a> Parser<'a> {
                         name_span: None,
                         kind: ParamKind::Rest,
                         guard: None,
+                        doc: None,
                         unused: false,
                         span: Span::default(),
                     },
@@ -1382,12 +1437,15 @@ impl<'a> Parser<'a> {
                         name_span: None,
                         kind: ParamKind::KeywordRest,
                         guard: None,
+                        doc: None,
                         unused: false,
                         span: Span::default(),
                     },
                 ],
                 result_guard: None,
                 result_opt: true,
+                doc: None,
+                result_doc: None,
                 unused: false,
                 binds_own_name: false,
                 body: Box::new(full),
@@ -1509,6 +1567,8 @@ impl<'a> Parser<'a> {
                 breaker: None,
                 statements: vec![Statement::Expr(Box::new(Expr::SuperConstruct {
                     args: Vec::new(),
+                    args_span: Span::default(),
+                    is_synthesized_pass: false,
                     span: Span::default(),
                 }))],
                 result: Some(BlockResult {
@@ -1544,6 +1604,8 @@ impl<'a> Parser<'a> {
             params: new_params,
             result_guard: None,
             result_opt: fn_result_opt,
+            doc: ctor.doc.take(),
+            result_doc: ctor.result_doc.take(),
             unused: false,
             binds_own_name: false,
             body: Box::new(full),
@@ -1805,6 +1867,8 @@ fn build_static_constructor(
                 params: Vec::new(),
                 result_guard: None,
                 result_opt: true,
+                doc: None,
+                result_doc: None,
                 unused: false,
                 binds_own_name: false,
                 body: Box::new(Expr::Block {
@@ -1833,6 +1897,8 @@ fn build_static_constructor(
                 params: Vec::new(),
                 result_guard: None,
                 result_opt: true,
+                doc: None,
+                result_doc: None,
                 unused: false,
                 binds_own_name: false,
                 body: Box::new(expr),

@@ -137,6 +137,7 @@ enum LexerBuf<'a> {
     Borrowed {
         src: Option<&'a str>,
         bytes: &'a [u8],
+        origin: StreamOrigin,
     },
     Streaming(Box<StreamUtf8Buf<'a>>),
 }
@@ -155,11 +156,42 @@ pub struct Lexer<'a> {
 impl<'a> Lexer<'a> {
     /// Creates a new lexer over UTF-8 `src` with optional `path`.
     pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
+        Self::new_with_origin(src, path, StreamOrigin::default())
+    }
+
+    /// Creates a new lexer over UTF-8 `src` with optional `path` and a starting
+    /// [`StreamOrigin`] (for text continuing a stream after earlier reads).
+    pub fn new_with_origin(src: &'a str, path: Option<&'a str>, origin: StreamOrigin) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
             buf: LexerBuf::Borrowed {
                 src: Some(src),
                 bytes: src.as_bytes(),
+                origin,
+            },
+            path,
+            pos: 0,
+            tag_position: None,
+            tag_expected: false,
+        }
+    }
+
+    /// Creates a new lexer over WTF-8 `bytes` with a parallel equal-length
+    /// UTF-8 `lossy_src` (each 3-byte lone surrogate replaced by 3-byte U+FFFD,
+    /// preserving all byte and code-point offsets).
+    pub fn new_wtf8_with_lossy(
+        bytes: &'a [u8],
+        lossy_src: &'a str,
+        path: Option<&'a str>,
+        origin: StreamOrigin,
+    ) -> Self {
+        debug_assert_eq!(bytes.len(), lossy_src.len());
+        Self {
+            id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
+            buf: LexerBuf::Borrowed {
+                src: Some(lossy_src),
+                bytes,
+                origin,
             },
             path,
             pos: 0,
@@ -176,6 +208,7 @@ impl<'a> Lexer<'a> {
             buf: LexerBuf::Borrowed {
                 src: src.as_str(),
                 bytes: src.as_bytes(),
+                origin: StreamOrigin::default(),
             },
             path,
             pos: 0,
@@ -313,6 +346,12 @@ impl<'a> Lexer<'a> {
 
     /// Returns the raw WTF-8 byte slice for `start..end`.
     #[inline]
+    pub fn slice_raw_bytes(&self, start: usize, end: usize) -> &[u8] {
+        self.slice_bytes(start, end)
+    }
+
+    /// Returns the raw WTF-8 byte slice for `start..end`.
+    #[inline]
     pub(crate) fn slice_bytes(&self, start: usize, end: usize) -> &[u8] {
         self.bytes().get(start..end).unwrap_or(&[])
     }
@@ -386,11 +425,13 @@ impl<'a> Lexer<'a> {
     pub fn location_at(&self, byte_offset: usize) -> SyntaxLocation {
         match &self.buf {
             LexerBuf::Borrowed {
-                src: Some(utf8), ..
-            } => SyntaxLocation::from_offset(utf8, self.path, byte_offset),
-            LexerBuf::Borrowed { src: None, bytes } => {
-                SyntaxLocation::from_wtf8_offset(bytes, self.path, byte_offset)
-            }
+                src: Some(utf8),
+                origin,
+                ..
+            } => SyntaxLocation::from_offset_with_origin(utf8, self.path, byte_offset, *origin),
+            LexerBuf::Borrowed {
+                src: None, bytes, ..
+            } => SyntaxLocation::from_wtf8_offset(bytes, self.path, byte_offset),
             LexerBuf::Streaming(s) => s.location_at(byte_offset),
         }
     }

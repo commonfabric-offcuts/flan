@@ -78,6 +78,28 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("")'
 --
 
 #
+# In `@topLevel` form with `itemName`, a program's own `let`, `const`, `fn`,
+# or `class` declaration may shadow the item's name; an `import` of that name
+# is an error.
+#
+
+$ flan --eval 'import { flanCode } from core:dataFormats; => [flanCode.parse("let x = 1; x", form: @topLevel, itemName: @x).tag, flanCode.parse("const x = 1; x", form: @topLevel, itemName: @x).tag, flanCode.parse("fn x() => 1; x()", form: @topLevel, itemName: @x).tag, flanCode.parse("class x {}; x", form: @topLevel, itemName: @x).tag]'
+[
+  @core.flan.ast.Program@1,
+  @core.flan.ast.Program@1,
+  @core.flan.ast.Program@1,
+  @core.flan.ast.Program@1
+]
+--
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("import { x } from core:base; x", form: @topLevel, itemName: @x)'
+--
+stderr:
+text:1:10: Cannot declare `x` twice.
+--
+exit 1
+
+#
 # Text which isn't exactly one well-formed value.
 #
 

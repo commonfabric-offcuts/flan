@@ -155,9 +155,13 @@ export class FviHost {
           subject: subject.value, status: Number(status.value)
         };
       }),
-      hostFunction('openResultFile', 3, (path, append, notTerminal) =>
-        new FabricOutputStream(iotas.makeIota('resultFile'),
-          output.openResultFile(path.value, append.value, notTerminal.value))),
+      hostFunction('openResultFile', 3, (path, append, notTerminal) => {
+        // The stream's name is what messages call it.
+        const name = (path.value === '-') ? 'stdout' : path.value;
+
+        return new FabricOutputStream(iotas.makeIota(name),
+          output.openResultFile(path.value, append.value, notTerminal.value));
+      }),
       hostFunction('setStreamDefaults', 2, (forStdout, forStderr) => {
         stdout.setDefaults(forStdout);
         stderr.setDefaults(forStderr);

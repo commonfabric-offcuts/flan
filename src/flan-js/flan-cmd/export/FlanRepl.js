@@ -7,7 +7,9 @@ import {
   ReplSession, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricFileSystem, FabricVats } from '@this/std-core';
+import {
+  FabricFileSystem, FabricInputStream, FabricOutputStream, FabricVats
+} from '@this/std-core';
 import { PrintFormat, TextPrintSink } from '@this/std-print';
 import { StringUtil } from '@this/util';
 
@@ -21,7 +23,8 @@ import { StringUtil } from '@this/util';
  * with objects' state (styled per `--tty`), formats syntax and runtime errors
  * without ending the session, restores the pre-entry checkpoint on vat-ending
  * errors (limits or engine failures such as stack overflow) and `Ctrl-C`
- * interrupts, and reports `intrinsics.exit` status codes.
+ * interrupts, reports `intrinsics.exit` status codes, and ends the session once
+ * an entry has closed `stdin`, `stdout`, or `stderr`.
  */
 export class FlanRepl {
   /** @type {object} The host I/O environment (see `FlanCmd.run()`). */
@@ -29,9 +32,6 @@ export class FlanRepl {
 
   /** @type {StreamStyles} The stdout and stderr stream styles. */
   #styles;
-
-  /** @type {object} The `stdout` print sink for the session. */
-  #stdout;
 
   /** @type {import('@this/flan-exec').ImportSources} Host import resolution. */
   #imports;
@@ -82,7 +82,8 @@ export class FlanRepl {
     // Each write as `StandardStreams` does it: one which finds the reader
     // of stdout or stderr gone ends the session, and one which fails
     // otherwise is a runtime error. Nothing is held back.
-    const hostIo = new StandardStreams(io).io;
+    const streams = new StandardStreams(io);
+    const hostIo  = streams.io;
 
     /**
      * @param {number} fd The stream descriptor.
@@ -113,10 +114,12 @@ export class FlanRepl {
     const noopFlush       = () => { /* Interactive writes are unbuffered. */ };
 
     this.#styles  = StreamStyles.forIo(tty, this.#io, queryBackground);
-    this.#stdout  = FlanRepl.#sinkFor(1, this.#io, this.#styles);
     this.#imports = StandardImports.of({
-      stdout:     this.#stdout,
-      stderr:     FlanRepl.#sinkFor(2, this.#io, this.#styles),
+      stdout:     FlanRepl.#sinkFor(1, this.#io, this.#styles),
+      stderr:     Object.freeze({
+        ...FlanRepl.#sinkFor(2, this.#io, this.#styles),
+        close: () => streams.closeStderr()
+      }),
       stdin:      HostGrants.stdinOf(this.#io, noopFlush),
       fileSystem: HostGrants.fileOpenerOf(this.#io, noopFlush),
       vats:       VatMaker.STANDARD,
@@ -150,15 +153,18 @@ export class FlanRepl {
   /**
    * Evaluates one entry of Flan text in the session: parses it, checks for
    * unbound variables, runs it (printing any non-`void` value to stdout), and
-   * reports errors to stderr without ending the session.
+   * reports errors to stderr without ending the session. However the entry
+   * ended, if `stdin`, `stdout`, or `stderr` is closed after it, the session
+   * ends, since it reads its entries from the one and writes to the others.
    *
    * @param {string} text The entry text.
    * @param {{ run?: (fn: () => ?BaseFabricValue) => ?BaseFabricValue }}
    *   [options] Optional evaluation wrapper (`run`), e.g. to enable `SIGINT`
    *   interruption in a Node terminal.
    * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The exit
-   *   status if the entry ended the session via `intrinsics.exit.break(...)`
-   *   (otherwise `null`), and whether the entry left stdout/stderr mid-line.
+   *   status if the entry ended the session, via `intrinsics.exit.break(...)`
+   *   or by closing a standard stream (otherwise `null`), and whether the
+   *   entry left stdout/stderr mid-line.
    */
   evaluate(text, options = {}) {
     if (this.#vat === null) {
@@ -167,6 +173,88 @@ export class FlanRepl {
 
     this.#wrotePartialLine = false;
 
+    const result = this.#evaluateEntry(text, options);
+
+    return ((result.exitStatus === null) && this.#endIfStreamClosed())
+      ? this.#result(FlanRepl.#STREAM_CLOSED_STATUS)
+      : result;
+  }
+
+  /**
+   * Resolves stream styles once up front so any terminal background query runs
+   * before the line editor reads the terminal.
+   */
+  warmStyles() {
+    this.#styles.formatFor(1, FlanRepl.#RESULT_FORMAT);
+    this.#styles.formatFor(2, FlanRepl.#RESULT_FORMAT);
+  }
+
+  /**
+   * Ends the session if `stdin`, `stdout`, or `stderr` is closed, with a
+   * message which names what is. If `stderr` is closed, there is nowhere to
+   * write the message, so it never names `stderr`.
+   *
+   * @returns {boolean} Whether the session ended.
+   */
+  #endIfStreamClosed() {
+    const vat    = /** @type {Vat} */ (this.#vat);
+    const closed = ['stdin', 'stdout', 'stderr'].filter((name) => {
+      const stream = vat.capabilityElseNull(name);
+
+      return ((stream instanceof FabricInputStream)
+        || (stream instanceof FabricOutputStream)) && stream.closed;
+    });
+
+    if (closed.length === 0) {
+      return false;
+    }
+
+    const names = closed.map((name) => `\`${name}\``).join(' and ');
+    const verb  = (closed.length === 1) ? 'is' : 'are';
+
+    this.#writeError(
+      `${FlanRepl.#STREAMS_REQUIRED} ${names} ${verb} now closed.`);
+    this.#endVat();
+
+    return true;
+  }
+
+  /**
+   * Ends the active vat, closing open files and ending child vats.
+   */
+  #endVat() {
+    const vat = this.#vat;
+
+    if (vat === null) {
+      return;
+    }
+
+    const fileSystem = vat.capabilityElseNull('fileSystem');
+    const vats       = vat.capabilityElseNull('vats');
+
+    this.#vat     = null;
+    this.#session = null;
+    vat.finish();
+
+    if (fileSystem instanceof FabricFileSystem) {
+      fileSystem.closeAll();
+    }
+
+    if (vats instanceof FabricVats) {
+      vats.endAll();
+    }
+  }
+
+  /**
+   * Evaluates one entry, for {@link #evaluate}.
+   *
+   * @param {string} text The entry text.
+   * @param {{ run?: (fn: () => ?BaseFabricValue) => ?BaseFabricValue }}
+   *   options The options of {@link #evaluate}.
+   * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The outcome.
+   */
+  #evaluateEntry(text, options) {
+    const vat     = /** @type {Vat} */ (this.#vat);
     const trimmed = StringUtil.trim(text);
 
     if (trimmed === '') {
@@ -180,7 +268,6 @@ export class FlanRepl {
     }
 
     const session = /** @type {ReplSession} */ (this.#session);
-    const vat     = this.#vat;
     const path    = `entry${++this.#entryCount}`;
     const prelude = [
       ...CommandLinePrelude.IMPORTS, ...session.namespaceImports
@@ -224,10 +311,12 @@ export class FlanRepl {
 
       if (value !== null) {
         printing = true;
-        const run = options.run ?? ((/** @type {() => *} */ fn) => fn());
+        const run    = options.run ?? ((/** @type {() => *} */ fn) => fn());
+        const stdout = /** @type {FabricOutputStream} */
+          (vat.capabilityElseNull('stdout'));
 
         run(() => {
-          this.#stdout.printValue(value, FlanRepl.#RESULT_FORMAT);
+          stdout.writeValue(value, FlanRepl.#RESULT_FORMAT);
           return null;
         });
       }
@@ -235,41 +324,6 @@ export class FlanRepl {
       return this.#result(null);
     } catch (e) {
       return this.#handleError(e, vat, path, printing);
-    }
-  }
-
-  /**
-   * Resolves stream styles once up front so any terminal background query runs
-   * before the line editor reads the terminal.
-   */
-  warmStyles() {
-    this.#styles.formatFor(1, FlanRepl.#RESULT_FORMAT);
-    this.#styles.formatFor(2, FlanRepl.#RESULT_FORMAT);
-  }
-
-  /**
-   * Ends the active vat, closing open files and ending child vats.
-   */
-  #endVat() {
-    const vat = this.#vat;
-
-    if (vat === null) {
-      return;
-    }
-
-    const fileSystem = vat.capabilityElseNull('fileSystem');
-    const vats       = vat.capabilityElseNull('vats');
-
-    this.#vat     = null;
-    this.#session = null;
-    vat.finish();
-
-    if (fileSystem instanceof FabricFileSystem) {
-      fileSystem.closeAll();
-    }
-
-    if (vats instanceof FabricVats) {
-      vats.endAll();
     }
   }
 
@@ -444,6 +498,19 @@ export class FlanRepl {
    * showing user-defined objects' state (matching `flan --eval`).
    */
   static #RESULT_FORMAT = PrintFormat.DEFAULT.withState();
+
+  /**
+   * @type {string} The start of the message of a session which ends since an
+   * entry has closed a standard stream, before what says which is closed.
+   */
+  static #STREAMS_REQUIRED = 'Exiting: Flan\'s interactive mode requires all of '
+    + '`stdin`, `stdout`, and `stderr` to be open.';
+
+  /**
+   * @type {number} The exit status of a session which ends since an entry has
+   * closed a standard stream.
+   */
+  static #STREAM_CLOSED_STATUS = 1;
 
   /**
    * Makes a print sink for stdout (`1`) or stderr (`2`), styled per `styles`.

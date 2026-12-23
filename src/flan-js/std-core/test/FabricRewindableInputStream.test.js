@@ -128,12 +128,11 @@ describe('FabricRewindableInputStream and FabricStreamMark', () => {
   test('works with all data formats, rewinds, and preserves error locations', () => {
     const testIotas = new IotaFactory();
 
-    FabricDataFormat.registerIotaFactory(() => testIotas);
-
     const { rewindable } = wrappedStream('header\n{"a": 1}\n{ b: 2 }\nrest');
     const readWith       = (/** @type {string} */ name) =>
-      /** @type {*} */ (FabricDataFormats.forNameElseNull(name))
-        ._model_reader(rewindable)._model_read();
+      FabricDataFormat._testing_withIotaFactory(testIotas, () =>
+        /** @type {*} */ (FabricDataFormats.forNameElseNull(name))
+          ._model_reader(rewindable))._model_read();
 
     const header = /** @type {FabricString} */ (readWith('string'));
 

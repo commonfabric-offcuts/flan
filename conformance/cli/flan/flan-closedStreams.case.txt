@@ -1,0 +1,61 @@
+#
+# A program which closes `stdout` or `stderr` closes the standard output or the
+# standard error for `flan` too.
+# See `output-closed` for the same of `fvi`.
+#
+
+#
+# After `stdout.close()`, the value which `--eval` prints is the error of a
+# closed stream, as any write to `stdout` is. What was written before then is
+# still written.
+#
+
+$ flan --eval 'stdout.printStr("a\n"); stdout.close(); => 5'
+a
+--
+stderr:
+Cannot write to `stdout`: it is closed.
+--
+exit 1
+
+#
+# With no value to print, there is no error.
+#
+
+$ flan --eval 'stdout.printStr("a\n"); stdout.close()'
+a
+--
+
+$ flan --eval 'stdout.close(); => ?{ a: 1 }[@b]'
+--
+
+#
+# After `stderr.close()`, no message of `flan`'s is written, and the status is
+# what it would have been: for an error of the program, a failure of the
+# engine, and a failure to write out the output held at the end.
+#
+
+$ flan --eval 'stdout.printStr("a\n"); stderr.close(); [1][@x]'
+a
+--
+exit 1
+
+$ flan --eval 'stderr.close(); (fn f(n) => f(n + 1) + 1)(0)'
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("a\n"); stderr.close()' 1< /dev/null
+--
+exit 1
+
+$ flan --eval 'stderr.close(); intrinsics.exit.break(4)'
+--
+exit 4
+
+#
+# After both, there is nothing but the status.
+#
+
+$ flan --eval 'stdout.close(); stderr.close(); => 5'
+--
+exit 1

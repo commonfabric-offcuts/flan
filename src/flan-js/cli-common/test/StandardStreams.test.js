@@ -211,6 +211,37 @@ describe('writeAfterHeld() and writeBytesAfterHeld()', () => {
   });
 });
 
+describe('closeStderr()', () => {
+  test('makes a write to stderr write nothing, and not fail', () => {
+    const events  = /** @type {Array<string>} */ ([]);
+    const streams = new StandardStreams(hostOf(events, { failing: { 2: 'EIO' } }));
+
+    expect(streams.isStderrClosed).toBe(false);
+    streams.closeStderr();
+    expect(streams.isStderrClosed).toBe(true);
+    streams.write(2, 'a');
+    streams.writeBytes(2, Utf8.encode('b'));
+    streams.io.write(2, 'c');
+    streams.write(1, 'd');
+    expect(events).toStrictEqual(['1: d']);
+  });
+
+  test('leaves a write which failed unreported, with the same status', () => {
+    const events             = /** @type {Array<string>} */ ([]);
+    const { streams, buffer } =
+      holdingOver(hostOf(events, { failing: { 1: 'EIO' } }));
+
+    const status = streams.run(() => {
+      buffer.write('a');
+      streams.closeStderr();
+      return 0;
+    }, () => buffer.flush());
+
+    expect(status).toBe(1);
+    expect(events).toStrictEqual([]);
+  });
+});
+
 describe('endingStatusOf()', () => {
   test('gives an `Exit`\'s status', () => {
     expect(new StandardStreams(hostOf([])).endingStatusOf(new Exit(2)))

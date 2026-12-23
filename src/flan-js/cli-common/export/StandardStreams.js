@@ -25,8 +25,11 @@ import { Exit } from '#x/Exit';
  * reader gone. Before the run ends, that is written, so that nothing sent to
  * a stream which is still there is lost.
  *
+ * Once the program has closed `stderr` ({@link #closeStderr}), stderr is closed
+ * for the tool too: what the tool would write there goes nowhere.
+ *
  * An instance is stateful, holding how to write out the output held back,
- * and the write which waits on it.
+ * the write which waits on it, and whether `stderr` is closed.
  */
 export class StandardStreams {
   /** @type {object} The host's I/O environment. */
@@ -63,6 +66,9 @@ export class StandardStreams {
    */
   #ending = false;
 
+  /** @type {boolean} Whether the program has closed `stderr`. */
+  #isStderrClosed = false;
+
   /**
    * Constructs an instance.
    *
@@ -96,6 +102,19 @@ export class StandardStreams {
    */
   get io() {
     return this.#heldFirstIo;
+  }
+
+  /** @returns {boolean} Whether the program has closed `stderr`. */
+  get isStderrClosed() {
+    return this.#isStderrClosed;
+  }
+
+  /**
+   * Notes that the program has closed `stderr`: from then on, a write to
+   * stderr writes nothing, and does not fail.
+   */
+  closeStderr() {
+    this.#isStderrClosed = true;
   }
 
   /**
@@ -173,6 +192,10 @@ export class StandardStreams {
    *   reader gone which ends the run.
    */
   write(fd, text) {
+    if ((fd === 2) && this.#isStderrClosed) {
+      return;
+    }
+
     try {
       this.#io.write(fd, text);
     } catch (e) {
@@ -206,6 +229,10 @@ export class StandardStreams {
    *   {@link #write}.
    */
   writeBytes(fd, bytes) {
+    if ((fd === 2) && this.#isStderrClosed) {
+      return;
+    }
+
     try {
       this.#io.writeBytes(fd, bytes);
     } catch (e) {

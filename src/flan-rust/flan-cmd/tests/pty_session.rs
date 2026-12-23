@@ -1346,4 +1346,172 @@ mod unix_tests {
         unsafe { libc::close(slave) };
         drop(master_file);
     }
+
+    #[test]
+    fn pty_session_ends_when_program_closes_standard_stream() {
+        const STREAMS_REQUIRED: &str = "Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open.";
+        const DISABLE_MODES: &str = "\x1b[?2004l\x1b[>4;0m";
+
+        fn run_single_entry(entry: &str, expected_status: i32) -> String {
+            let (master, slave) = open_pty();
+            let mut baseline: libc::termios = unsafe { std::mem::zeroed() };
+            assert_eq!(unsafe { libc::tcgetattr(slave, &mut baseline) }, 0);
+            baseline.c_lflag &= !libc::PENDIN;
+            assert_eq!(
+                unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &baseline) },
+                0
+            );
+            assert_eq!(unsafe { libc::tcgetattr(slave, &mut baseline) }, 0);
+
+            let slave_in = unsafe { libc::dup(slave) };
+            let slave_out = unsafe { libc::dup(slave) };
+            let slave_err = unsafe { libc::dup(slave) };
+            assert!(slave_in >= 0 && slave_out >= 0 && slave_err >= 0);
+
+            let mut child = ChildGuard(
+                flan_cmd()
+                    .arg("--tty=none")
+                    .stdin(unsafe { Stdio::from_raw_fd(slave_in) })
+                    .stdout(unsafe { Stdio::from_raw_fd(slave_out) })
+                    .stderr(unsafe { Stdio::from_raw_fd(slave_err) })
+                    .spawn()
+                    .expect("spawn flan in PTY"),
+            );
+            let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
+            let mut log = Vec::new();
+            assert!(
+                read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+                "did not see initial prompt for `{entry}`: {:?}",
+                String::from_utf8_lossy(&log)
+            );
+
+            master_file
+                .write_all(format!("{entry}\r").as_bytes())
+                .unwrap();
+            let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "session did not exit for `{entry}`; output={:?}",
+                        String::from_utf8_lossy(&log)
+                    )
+                });
+            assert_eq!(
+                status.code(),
+                Some(expected_status),
+                "wrong status for `{entry}`; output={:?}",
+                String::from_utf8_lossy(&log)
+            );
+
+            // Terminal raw mode must be restored on exit.
+            let mut after: libc::termios = unsafe { std::mem::zeroed() };
+            assert_eq!(unsafe { libc::tcgetattr(slave, &mut after) }, 0);
+            assert_eq!(
+                after.c_lflag & (libc::ICANON | libc::ECHO | libc::ISIG),
+                baseline.c_lflag & (libc::ICANON | libc::ECHO | libc::ISIG),
+                "termios not restored after `{entry}`"
+            );
+
+            unsafe { libc::close(slave) };
+            drop(master_file);
+
+            let text = String::from_utf8_lossy(&log).replace("\r\n", "\n");
+            text.rsplit(DISABLE_MODES).next().unwrap_or("").to_string()
+        }
+
+        assert_eq!(
+            run_single_entry("stdin.close()", 1),
+            format!("{STREAMS_REQUIRED} `stdin` is now closed.\n")
+        );
+        assert_eq!(
+            run_single_entry("stdout.close()", 1),
+            format!("{STREAMS_REQUIRED} `stdout` is now closed.\n")
+        );
+        assert_eq!(
+            run_single_entry("stdout.close(); 7", 1),
+            format!(
+                "Cannot write to `stdout`: it is closed.\n{STREAMS_REQUIRED} `stdout` is now closed.\n"
+            )
+        );
+        assert_eq!(
+            run_single_entry("stdout.close(); stdin.close()", 1),
+            format!("{STREAMS_REQUIRED} `stdin` and `stdout` are now closed.\n")
+        );
+        assert_eq!(run_single_entry("stderr.close()", 1), "");
+        assert_eq!(run_single_entry("stderr.close(); 7", 1), "7\n");
+        assert_eq!(run_single_entry("stderr.close(); [1][@x]", 1), "");
+        assert_eq!(
+            run_single_entry("stdin.close(); stdout.close(); stderr.close()", 1),
+            ""
+        );
+        assert_eq!(
+            run_single_entry("stdout.printStr(\"a\"); stdout.close(); [1][@x]", 1),
+            format!(
+                "a\nentry1:1:39-45: Index must be an `Int`; got a value of class `Symbol`.\n{STREAMS_REQUIRED} `stdout` is now closed.\n"
+            )
+        );
+        assert_eq!(
+            run_single_entry("stdout.close(); intrinsics.exit.break(3)", 3),
+            ""
+        );
+
+        // `Ctrl-C` after `stdin.close()` prints interrupt + checkpoint note,
+        // then exits with status 1 and the closed-stream message.
+        use std::os::unix::process::CommandExt;
+        let (master, slave) = open_pty();
+        let slave_in = unsafe { libc::dup(slave) };
+        let slave_out = unsafe { libc::dup(slave) };
+        let slave_err = unsafe { libc::dup(slave) };
+        let mut cmd = flan_cmd();
+        cmd.arg("--tty=none")
+            .stdin(unsafe { Stdio::from_raw_fd(slave_in) })
+            .stdout(unsafe { Stdio::from_raw_fd(slave_out) })
+            .stderr(unsafe { Stdio::from_raw_fd(slave_err) });
+        // SAFETY: `setsid` + `TIOCSCTTY` makes the PTY slave the child's
+        // controlling terminal so `\x03` delivers `SIGINT` to it.
+        unsafe {
+            cmd.pre_exec(|| {
+                if libc::setsid() < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                if libc::ioctl(0, libc::TIOCSCTTY as libc::c_ulong, 0) < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut child = ChildGuard(cmd.spawn().expect("spawn flan in PTY"));
+        let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
+        let mut log = Vec::new();
+        assert!(read_until(
+            master,
+            &mut log,
+            0,
+            PROMPT_READY,
+            Duration::from_secs(5)
+        ));
+        let mark = log.len();
+        master_file
+            .write_all(
+                b"stdin.close(); stdout.printStr(\"sp\"); stdout.printStr(\"in\\n\"); while (true) {}\r",
+            )
+            .unwrap();
+        assert!(
+            read_until(master, &mut log, mark, "spin\r\n", Duration::from_secs(5)),
+            "did not see spin output: {:?}",
+            String::from_utf8_lossy(&log[mark..])
+        );
+        master_file.write_all(b"\x03").unwrap();
+        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
+            .expect("Ctrl-C session did not exit");
+        assert_eq!(status.code(), Some(1));
+        let text = String::from_utf8_lossy(&log).replace("\r\n", "\n");
+        assert!(
+            text.contains(&format!(
+                "Interrupted.\nNote: Checkpoint restored from before this entry.\n{STREAMS_REQUIRED} `stdin` is now closed.\n"
+            )),
+            "unexpected Ctrl-C closed-stream output: {text:?}"
+        );
+        unsafe { libc::close(slave) };
+        drop(master_file);
+    }
 }

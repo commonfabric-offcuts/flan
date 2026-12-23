@@ -16,22 +16,24 @@ A Cargo workspace (`Cargo.toml` here) of twelve crates:
   `debug` writer for data values.
 * `flan-tty/`: pure-Rust terminal colors, light/dark palettes, ANSI SGR
   wrapping renderer, OSC 11 / DA1 reply scanner, and `--tty` policy.
-* `flan-ast/`: typed AST definitions for Flan programs, statements, and
-  expressions with code-point source spans and iterative drop.
-* `flan-parse/`: streaming Flan lexer, iterative parser, and iterative static
-  lexical-scope checker.
+* `flan-ast/`: typed surface AST and canonical 25-node `core.flan.ast.*@1` AST
+  definitions with code-point source spans, single-source AST schema, iterative
+  `CoreAst -> Value` serializer, and iterative drop.
+* `flan-parse/`: streaming Flan lexer, iterative parser (with optional
+  doc-comment capture), iterative static lexical-scope checker, and iterative
+  `Program -> CoreProgram` lowering.
 * `flan-exec/`: runtime values (data values, `iota`, built-in classes and
   metaclasses, `intrinsics`, `stdout`/`stderr`, `stdin`, `fileSystem`,
-  `debugger`, `terminal`, user-defined classes, `core:guards`), universal
-  prelude, built-in operators and core methods, and iterative evaluator with
-  persistent `Session`.
+  `debugger`, `terminal`, user-defined classes, `core:guards`, and
+  `core:dataFormats` including `flanCode`), universal prelude, built-in
+  operators and core methods, and iterative evaluator with persistent `Session`.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-text-width`, `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`,
   `flan-parse`, and `flan-exec`.
-* `flan-cmd/`: the native `flan` CLI binary (`--eval`, `--tty`, file/`-`
-  execution, platform terminal queries, and interactive session with line
-  editing, history, `Opt-Enter`, bracketed paste, `Ctrl-C` interruption, and
-  `Ctrl-Z` suspension).
+* `flan-cmd/`: the native `flan` CLI binary (`--eval`, `--debug-ast`,
+  `--debug-ast=docs`, `--tty`, file/`-` execution, platform terminal queries,
+  and interactive session with line editing, history, `Opt-Enter`, bracketed
+  paste, `Ctrl-C` interruption, and `Ctrl-Z` suspension).
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.

@@ -356,7 +356,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_quant_form_with_line_mode(&mut self) -> Result<Value, ParseError> {
-        let open = self.expect_punct("[", None)?;
+        self.expect_punct("[", None)?;
         let unit_tok = self.lexer.next_in_tag_place()?;
         let unit = match unit_tok.to_fval_token() {
             Some(ft) => parse_broad_tag(self.lexer.inner_mut(), &ft, TagKind::QuantUnit)?,
@@ -377,7 +377,6 @@ impl<'a> Parser<'a> {
             _ => return Err(self.mismatch(&num_tok, "a number")),
         };
         self.expect_punct("]", None)?;
-        self.lexer.resume_at_line_breaks(open.pos);
         let qn = match num_val {
             Value::Int(n) => flan_data_model::QuantNumber::Int(n),
             Value::Float(x) => flan_data_model::QuantNumber::Float(x),
@@ -554,7 +553,6 @@ impl<'a> Parser<'a> {
         let depth = self.next_depth(&open, parent_depth)?;
         let token = self.lexer.next_token()?;
         if token.is_punct("]") {
-            self.lexer.resume_at_line_breaks(open.pos);
             return Ok(Step::Done(Ret::Value(ValueItem::Lit(Value::Array(
                 FabricArrayBuilder::new().build(),
             )))));
@@ -643,7 +641,6 @@ impl<'a> Parser<'a> {
                 let sep = self.lexer.next_token()?;
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 if !sep.is_punct(",") {
@@ -678,7 +675,6 @@ impl<'a> Parser<'a> {
                 ));
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 let next = self.lexer.next_token()?;
@@ -848,7 +844,6 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         if sep.is_punct("]") {
             let res = self.finish_array(open_pos, items, has_expr)?;
-            self.lexer.resume_at_line_breaks(open_pos);
             return Ok(Step::Done(Ret::Value(res)));
         }
         if !sep.is_punct(",") {
@@ -1001,15 +996,17 @@ impl<'a> Parser<'a> {
                 };
                 self.expect_punct(")", None)?;
                 self.lexer.resume_at_line_breaks(open_paren_pos);
+                let key_span = self.span_from(key_pos);
                 has_expr = true;
                 let key = RecordKey::Computed(Box::new(key_pe.expr));
                 self.record_after_key(
-                    depth, open_pos, entries, has_expr, key, key_pos, None, stack,
+                    depth, open_pos, entries, has_expr, key, key_pos, key_span, None, stack,
                 )
             }
             RecordState::Val {
                 key,
                 key_pos,
+                key_span,
                 val_start,
             } => {
                 let Ret::Value(val) = ret else {
@@ -1019,8 +1016,8 @@ impl<'a> Parser<'a> {
                 let sep = self.lexer.next_token()?;
                 if !sep.is_punct(",") && !sep.is_punct("}") {
                     return self.begin_continue_value_for_record(
-                        depth, open_pos, entries, has_expr, key, key_pos, val, val_start, val_end,
-                        &sep, stack,
+                        depth, open_pos, entries, has_expr, key, key_pos, key_span, val, val_start,
+                        val_end, &sep, stack,
                     );
                 }
                 push_record_entry(
@@ -1028,22 +1025,31 @@ impl<'a> Parser<'a> {
                     &mut has_expr,
                     key,
                     key_pos,
+                    key_span,
                     val,
                     self.span_of(val_start, val_end),
                     self.span_of(key_pos, val_end),
                 );
                 self.after_record_entry(depth, open_pos, entries, has_expr, sep, stack)
             }
-            RecordState::Continued { key, key_pos } => {
+            RecordState::Continued {
+                key,
+                key_pos,
+                key_span,
+                val_start,
+            } => {
                 let Ret::Expr(expr_pe) = ret else {
                     unreachable!();
                 };
+                let val_span = self.span_from(val_start);
                 let entry_span = self.span_from(key_pos);
                 has_expr = true;
                 entries.push(RecEntry::Pair {
                     key,
                     key_pos,
+                    key_span,
                     val: RecEntryVal::Computed(RecordValue::Expr(Box::new(expr_pe.expr))),
+                    val_span,
                     span: entry_span,
                 });
                 let sep = self.lexer.next_token()?;
@@ -1073,7 +1079,6 @@ impl<'a> Parser<'a> {
         let depth = self.next_depth(&open, parent_depth)?;
         let token = self.lexer.next_in_tag_place()?;
         if token.is_punct("}") {
-            self.lexer.resume_at_line_breaks(open.pos);
             return Ok(Step::Done(Ret::Value(ValueItem::Lit(Value::Record(
                 FabricRecord::empty(),
             )))));
@@ -1113,6 +1118,11 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, false)?;
             let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
             let entry_span = self.span_from(token.pos);
+            let val_span = if opt {
+                self.span_from(token.pos + 1)
+            } else {
+                entry_span.clone()
+            };
             let val = if opt {
                 RecordValue::Optional(Box::new(var_ref))
             } else {
@@ -1121,7 +1131,9 @@ impl<'a> Parser<'a> {
             entries.push(RecEntry::Pair {
                 key: RecordKey::Static(name),
                 key_pos: token.pos,
+                key_span: entry_span.clone(),
                 val: RecEntryVal::Computed(val),
+                val_span,
                 span: entry_span,
             });
             let sep = self.lexer.next_token()?;
@@ -1149,6 +1161,7 @@ impl<'a> Parser<'a> {
         }
 
         let key = self.static_record_key_from(&token)?;
+        let key_span = self.span_of(token.pos, token.end);
         self.record_after_key(
             depth,
             open_pos,
@@ -1156,6 +1169,7 @@ impl<'a> Parser<'a> {
             has_expr,
             key,
             key_pos,
+            key_span,
             Some(token),
             stack,
         )
@@ -1170,6 +1184,7 @@ impl<'a> Parser<'a> {
         mut has_expr: bool,
         mut key: RecordKey,
         mut key_pos: usize,
+        mut key_span: Span,
         mut key_tok: Option<FlanToken>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -1205,12 +1220,13 @@ impl<'a> Parser<'a> {
                 entries.push(RecEntry::Pair {
                     key,
                     key_pos,
-                    val: RecEntryVal::Computed(RecordValue::Delete(del_span)),
+                    key_span,
+                    val: RecEntryVal::Computed(RecordValue::Delete(del_span.clone())),
+                    val_span: del_span,
                     span: entry_span,
                 });
                 if sep.is_punct("}") {
                     let res = self.finish_record(open_pos, entries, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 if !sep.is_punct(",") {
@@ -1223,6 +1239,7 @@ impl<'a> Parser<'a> {
                         .advance_record(depth, open_pos, entries, has_expr, next_tok, stack);
                 }
                 key_pos = next_tok.pos;
+                key_span = self.span_of(next_tok.pos, next_tok.end);
                 key = self.static_record_key_from(&next_tok)?;
                 key_tok = Some(next_tok);
                 continue;
@@ -1239,6 +1256,7 @@ impl<'a> Parser<'a> {
                         has_expr,
                         key,
                         key_pos,
+                        key_span,
                         ValueItem::Lit(leaf),
                         val_pos,
                         leaf_end,
@@ -1246,15 +1264,17 @@ impl<'a> Parser<'a> {
                         stack,
                     );
                 }
+                let val_span = self.span_of(val_pos, leaf_end);
                 entries.push(RecEntry::Pair {
                     key,
                     key_pos,
-                    val: RecEntryVal::Lit(leaf, self.span_of(val_pos, leaf_end)),
+                    key_span,
+                    val: RecEntryVal::Lit(leaf, val_span.clone()),
+                    val_span,
                     span: self.span_of(key_pos, leaf_end),
                 });
                 if sep.is_punct("}") {
                     let res = self.finish_record(open_pos, entries, has_expr)?;
-                    self.lexer.resume_at_line_breaks(open_pos);
                     return Ok(Step::Done(Ret::Value(res)));
                 }
                 let next = self.lexer.next_in_tag_place()?;
@@ -1264,6 +1284,7 @@ impl<'a> Parser<'a> {
                         .advance_record(depth, open_pos, entries, has_expr, next_tok, stack);
                 }
                 key_pos = next_tok.pos;
+                key_span = self.span_of(next_tok.pos, next_tok.end);
                 key = self.static_record_key_from(&next_tok)?;
                 key_tok = Some(next_tok);
                 continue;
@@ -1277,6 +1298,7 @@ impl<'a> Parser<'a> {
                 state: RecordState::Val {
                     key,
                     key_pos,
+                    key_span,
                     val_start: val_pos,
                 },
             });
@@ -1297,6 +1319,7 @@ impl<'a> Parser<'a> {
         has_expr: bool,
         key: RecordKey,
         key_pos: usize,
+        key_span: Span,
         val: ValueItem,
         start: usize,
         val_end: usize,
@@ -1309,7 +1332,12 @@ impl<'a> Parser<'a> {
             open_pos,
             entries,
             has_expr,
-            state: RecordState::Continued { key, key_pos },
+            state: RecordState::Continued {
+                key,
+                key_pos,
+                key_span,
+                val_start: start,
+            },
         });
         Ok(Step::Call(Task::Expr {
             in_list: false,
@@ -1330,7 +1358,6 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         if sep.is_punct("}") {
             let res = self.finish_record(open_pos, entries, has_expr)?;
-            self.lexer.resume_at_line_breaks(open_pos);
             return Ok(Step::Done(Ret::Value(res)));
         }
         if !sep.is_punct(",") {
@@ -1417,17 +1444,30 @@ impl<'a> Parser<'a> {
             let ast_entries = entries
                 .into_iter()
                 .map(|entry| match entry {
-                    RecEntry::Pair { key, val, span, .. } => {
+                    RecEntry::Pair {
+                        key,
+                        key_span,
+                        val,
+                        val_span,
+                        span,
+                        ..
+                    } => {
                         let value = match val {
-                            RecEntryVal::Lit(v, val_span) => {
+                            RecEntryVal::Lit(v, lit_span) => {
                                 RecordValue::Expr(Box::new(Expr::Literal {
                                     value: v,
-                                    span: val_span,
+                                    span: lit_span,
                                 }))
                             }
                             RecEntryVal::Computed(rv) => rv,
                         };
-                        RecordEntry::Pair(Box::new(RecordPair { key, value, span }))
+                        RecordEntry::Pair(Box::new(RecordPair {
+                            key,
+                            key_span,
+                            value,
+                            value_span: val_span,
+                            span,
+                        }))
                     }
                     RecEntry::Spread { expr, span } => RecordEntry::Spread {
                         expr: Box::new(expr),
@@ -1467,13 +1507,17 @@ impl<'a> Parser<'a> {
                 let tag = PickleTag::Computed(Box::new(tag_pe.expr));
                 self.pickle_after_tag(depth, open_pos, tag, true, stack)
             }
-            PickleState::BracketPayload { tag, has_expr } => {
+            PickleState::BracketPayload {
+                tag,
+                has_expr,
+                payload_pos,
+            } => {
                 let Ret::Value(val) = ret else {
                     unreachable!();
                 };
                 let span = self.span_from(open_pos);
                 if !has_expr
-                    && let PickleTag::Static(ref tag_s) = tag
+                    && let PickleTag::Static { tag: ref tag_s, .. } = tag
                     && let ValueItem::Lit(v) = val
                 {
                     let p = Value::pickle(tag_s.clone(), v).map_err(|_| {
@@ -1484,7 +1528,7 @@ impl<'a> Parser<'a> {
                 let payload = match val {
                     ValueItem::Lit(v) => Expr::Literal {
                         value: v,
-                        span: Span::default(),
+                        span: self.span_from(payload_pos),
                     },
                     ValueItem::Expr { expr, .. } => expr,
                     ValueItem::Optional(_) => unreachable!(),
@@ -1510,7 +1554,7 @@ impl<'a> Parser<'a> {
                 self.lexer.resume_at_line_breaks(open_paren_pos);
                 let span = self.span_from(open_pos);
                 if !has_expr
-                    && let PickleTag::Static(ref tag_s) = tag
+                    && let PickleTag::Static { tag: ref tag_s, .. } = tag
                     && let Expr::Literal { ref value, .. } = payload_pe.expr
                 {
                     let p = Value::pickle(tag_s.clone(), value.clone()).map_err(|_| {
@@ -1563,7 +1607,17 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&tag_tok, "a tag"));
         };
         let s = parse_broad_tag(self.lexer.inner_mut(), &ft, TagKind::Pickle)?;
-        self.pickle_after_tag(depth, hash.pos, PickleTag::Static(s), false, stack)
+        let tag_span = self.span_of(tag_tok.pos, tag_tok.end);
+        self.pickle_after_tag(
+            depth,
+            hash.pos,
+            PickleTag::Static {
+                tag: s,
+                span: tag_span,
+            },
+            false,
+            stack,
+        )
     }
 
     fn pickle_after_tag(
@@ -1576,10 +1630,15 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         let open = self.lexer.next_token()?;
         if open.is_punct("[") || open.is_punct("{") {
+            let payload_pos = open.pos;
             stack.push(ParseFrame::ValuePickle {
                 depth,
                 open_pos,
-                state: PickleState::BracketPayload { tag, has_expr },
+                state: PickleState::BracketPayload {
+                    tag,
+                    has_expr,
+                    payload_pos,
+                },
             });
             return Ok(Step::Call(Task::Value {
                 token: open,
@@ -1637,17 +1696,19 @@ fn push_array_value(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_record_entry(
     entries: &mut Vec<RecEntry>,
     has_expr: &mut bool,
     key: RecordKey,
     key_pos: usize,
+    key_span: Span,
     val: ValueItem,
     val_span: Span,
     entry_span: Span,
 ) {
     let rec_val = match val {
-        ValueItem::Lit(v) => RecEntryVal::Lit(v, val_span),
+        ValueItem::Lit(v) => RecEntryVal::Lit(v, val_span.clone()),
         ValueItem::Expr { expr, .. } => {
             *has_expr = true;
             RecEntryVal::Computed(RecordValue::Expr(Box::new(expr)))
@@ -1660,7 +1721,9 @@ fn push_record_entry(
     entries.push(RecEntry::Pair {
         key,
         key_pos,
+        key_span,
         val: rec_val,
+        val_span,
         span: entry_span,
     });
 }

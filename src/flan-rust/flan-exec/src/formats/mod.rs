@@ -10,17 +10,24 @@ pub(crate) mod reader;
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
+use flan_ast::core_ast::{CoreExpr, core_program_to_value_with_path};
 use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation, parse_value_wtf8,
 };
+use flan_parse::{
+    ParseError, ParseMode, ParseOptions, check_syntax_only, lower_program, parse_imports_wtf8,
+    parse_program_wtf8_with_options, prelude_scope_bindings,
+};
 use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
-use flan_util::{LineTally, Wtf8String, content_of_wtf8, exceeds_utf16_len, wtf8_utf16_len};
+use flan_util::{
+    LineTally, Wtf8Buf, Wtf8String, content_of_wtf8, exceeds_utf16_len, wtf8_utf16_len,
+};
 use num_bigint::BigInt;
 
 use crate::heap::SessionHeap;
@@ -46,7 +53,9 @@ pub(crate) fn parse_json_for_test(
 ) -> Result<Value, SyntaxError> {
     parse_json_value(text, allow_comments)
 }
-use self::reader::{AnyInputStream, FormatReaderHandle, read_whole_text, read_whole_value};
+use self::reader::{
+    AnyInputStream, FormatReaderHandle, read_whole_flan_code, read_whole_text, read_whole_value,
+};
 
 /// Default indentation step in spaces (`PrintFormat.DEFAULT_INDENT`).
 const DEFAULT_INDENT: usize = 2;
@@ -103,9 +112,9 @@ pub(crate) fn eval_data_format_method(
             Some("parse"),
         ) => Some(eval_parse(df, method_name, args, keywords)),
 
-        (DataFormatKind::FlanCode, Some("parse")) => Some(Err(EvalError::Unsupported(
-            "Method `parse` on `FlanCodeFormat` is not supported yet.".into(),
-        ))),
+        (DataFormatKind::FlanCode, Some("parse")) => {
+            Some(eval_flan_code_parse(method_name, args, keywords))
+        }
 
         // `.reader(stream)` / `string.reader(stream, split:)`
         (
@@ -277,9 +286,10 @@ fn eval_read_to_end(
     };
 
     match df {
-        DataFormatKind::FlanCode => Err(EvalError::Unsupported(
-            "Method `readToEnd` on `FlanCodeFormat` is not supported yet.".into(),
-        )),
+        DataFormatKind::FlanCode => {
+            let val = read_whole_flan_code(stream)?;
+            Ok(Some(RuntimeValue::Data(val)))
+        }
         DataFormatKind::String => {
             let text = read_whole_text(stream)?;
             Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
@@ -359,6 +369,202 @@ fn eval_parse(
         DataFormatKind::Fvj1 => parse_fvj1_value(&text).map_err(wrap_err)?,
         DataFormatKind::Debug | DataFormatKind::FlanCode => unreachable!(),
     };
+    Ok(Some(RuntimeValue::Data(val)))
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum FlanCodeForm {
+    Program,
+    TopLevel,
+    Expression,
+}
+
+impl FlanCodeForm {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Program => "program",
+            Self::TopLevel => "topLevel",
+            Self::Expression => "expression",
+        }
+    }
+}
+
+fn eval_flan_code_parse(
+    method_name: &Wtf8String,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<Option<RuntimeValue>, EvalError> {
+    check_method_arity(method_name, 1, args.len())?;
+    check_allowed_keywords(
+        method_name,
+        keywords,
+        &["path", "form", "prelude", "itemName"],
+    )?;
+
+    let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
+        None => Wtf8String::from("text"),
+        Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("path"),
+                expected: vec![Wtf8String::from("String")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let text: Cow<'_, Wtf8String> = match &args[0] {
+        RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
+        RuntimeValue::Data(Value::Blob(b)) => {
+            let decoded = decode_utf8_blob(b.as_ref(), DataFormatKind::FlanCode.name(), &raw_path)?;
+            Cow::Owned(Wtf8String::from(decoded))
+        }
+        other => {
+            return Err(EvalError::Runtime(method_arg_class(
+                method_name,
+                1,
+                &["String", "Blob"],
+                other,
+            )));
+        }
+    };
+    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+        return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+            max: BigInt::from(MAX_STRING_LENGTH),
+        })));
+    }
+
+    let form = match keywords.get(&Wtf8String::from("form")) {
+        None => FlanCodeForm::Program,
+        Some(RuntimeValue::Data(Value::Symbol(sym))) => match sym.as_str() {
+            Some("program") => FlanCodeForm::Program,
+            Some("topLevel") => FlanCodeForm::TopLevel,
+            Some("expression") => FlanCodeForm::Expression,
+            _ => {
+                let mut actual = Wtf8Buf::from("`@");
+                actual.push_wtf8(sym.as_wtf8());
+                actual.push_str("`");
+                return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                    key: Wtf8String::from("form"),
+                    expected: Wtf8String::from("`@program`, `@topLevel`, or `@expression`"),
+                    actual: actual.into_string(),
+                    subject: Wtf8String::from("keyword"),
+                })));
+            }
+        },
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("form"),
+                expected: vec![Wtf8String::from("Symbol")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let extra_prelude = match keywords.get(&Wtf8String::from("prelude")) {
+        None => Vec::new(),
+        Some(RuntimeValue::Data(Value::String(s))) => {
+            let univ_scope = prelude_scope_bindings(&[]);
+            let prelude_path = Wtf8String::from("prelude");
+            parse_imports_wtf8(s, Some("prelude"), &univ_scope).map_err(|e| match e {
+                ParseError::Syntax(syn) => EvalError::Runtime(
+                    syn.into_runtime_error_with_path(
+                        Some(DataFormatKind::FlanCode.name()),
+                        Some(&prelude_path),
+                    )
+                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
+                ),
+                ParseError::Runtime(r) => EvalError::Runtime(r),
+                ParseError::Unsupported(u) => EvalError::Unsupported(u),
+            })?
+        }
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("prelude"),
+                expected: vec![Wtf8String::from("String")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let item_name = match keywords.get(&Wtf8String::from("itemName")) {
+        None => None,
+        Some(RuntimeValue::Data(Value::Symbol(sym))) => {
+            if form != FlanCodeForm::TopLevel {
+                return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                    key: Wtf8String::from("form"),
+                    expected: Wtf8String::from("`@topLevel` with `itemName`"),
+                    actual: Wtf8String::from(format!("`@{}`", form.as_str())),
+                    subject: Wtf8String::from("keyword"),
+                })));
+            }
+            Some(sym.as_wtf8().clone())
+        }
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key: Wtf8String::from("itemName"),
+                expected: vec![Wtf8String::from("Symbol")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
+        }
+    };
+
+    let format_name = DataFormatKind::FlanCode.name();
+    let wrap_parse_err = |e: ParseError| match e {
+        ParseError::Syntax(syn) => EvalError::Runtime(
+            syn.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+                .expect("static format name fits MAX_SYMBOL_LENGTH"),
+        ),
+        ParseError::Runtime(r) => EvalError::Runtime(r),
+        ParseError::Unsupported(u) => EvalError::Unsupported(u),
+    };
+
+    let source_text = text.to_string_lossy();
+    let path_lossy = raw_path.to_string_lossy();
+    let prelude_scope = prelude_scope_bindings(&extra_prelude);
+    let empty_top = HashMap::new();
+    let mode = match form {
+        FlanCodeForm::Program => ParseMode::Program,
+        FlanCodeForm::TopLevel => ParseMode::TopLevel,
+        FlanCodeForm::Expression => ParseMode::Eval,
+    };
+    let opts = ParseOptions {
+        keep_docs: false,
+        origin: Default::default(),
+        bound_inside: item_name.clone(),
+    };
+
+    let program = parse_program_wtf8_with_options(
+        &text,
+        Some(&path_lossy),
+        mode,
+        &prelude_scope,
+        &empty_top,
+        opts,
+    )
+    .map_err(wrap_parse_err)?;
+    check_syntax_only(&program, &source_text, Some(&path_lossy), mode).map_err(wrap_parse_err)?;
+
+    let top_level = if form == FlanCodeForm::TopLevel {
+        Some(item_name.as_ref())
+    } else {
+        None
+    };
+    let core_prog = lower_program(&program, &extra_prelude, top_level);
+    if form == FlanCodeForm::Expression && matches!(*core_prog.body, CoreExpr::Block(_)) {
+        return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+            key: Wtf8String::from("form"),
+            expected: Wtf8String::from("for one expression"),
+            actual: Wtf8String::from("`@expression` for statements"),
+            subject: Wtf8String::from("keyword"),
+        })));
+    }
+
+    let val = core_program_to_value_with_path(&core_prog, Some(&raw_path))?;
     Ok(Some(RuntimeValue::Data(val)))
 }
 

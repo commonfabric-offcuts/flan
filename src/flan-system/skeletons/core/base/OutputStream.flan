@@ -132,6 +132,37 @@ y
 status 141
 ```
 
+## Closing a standard stream
+
+A program which closes `stdout` or `stderr` closes the standard output or the
+standard error for the tool which runs it too, `flan` or `fvi`. What was written
+before then is still written.
+
+* **After `stdout.close()`,** a result of `fvi`'s which goes to the standard
+  output, or the value which `flan --eval` prints, is the error
+  [`StreamClosed`](../../../../../docs/flan/errors.md#streamclosed), as a write
+  of the program's own is, and the exit status is `1`. With no result to write,
+  there is no error, and the results which `fvi` writes to a
+  [file](../../../../../docs/tools/fvi.md#writing-to-a-file) are not affected.
+* **After `stderr.close()`,** no message of the tool's is written, that of the
+  error which ends the program included. The exit status is what it would have
+  been with the message.
+
+```console
+$ flan --eval 'stdout.printStr("one\n"); stdout.close(); => 2'; echo "status $?"
+one
+Cannot write to `stdout`: it is closed.
+status 1
+
+$ flan --eval 'stderr.close(); [1][@x]'; echo "status $?"
+status 1
+```
+
+In an interactive session of `flan`'s, this is so for the rest of the entry
+which closes the stream, and then the session
+[ends](../../../../../docs/tools/flan.md#printing-errors-and-leaving), as it
+does if an entry closes `stdin`.
+
 ## What the methods share
 
 * **A closed stream.** Printing or writing to one is the error
@@ -151,10 +182,10 @@ export final class OutputStream extends Object {
   ---
   Closes the stream, so that printing or writing to it is an error from then on.
   Closing a closed stream does nothing. Any output stream may be closed,
-  `stdout` and `stderr` included, and what follows from that is the program's to
-  live with, such as an error message with nowhere to go. The evaluating context
-  closes any which a file system opened and which is still open when the program
-  ends.
+  `stdout` and `stderr` included, which closes it for the tool which runs the
+  program as well: see [closing a standard stream](#closing-a-standard-stream).
+  The evaluating context closes any which a file system opened and which is
+  still open when the program ends.
 
   ```console
   $ flan --eval 'stdout.close(); stdout.printStr("Hello!\n")'

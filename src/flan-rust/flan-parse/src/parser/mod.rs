@@ -56,6 +56,22 @@ pub enum ParseMode {
     /// class statements may be prefixed with `export`, and top-level `=>` is
     /// disallowed.
     Module,
+    /// A top-level program (`flanCode.parse(..., form: @topLevel)` / `fvi`):
+    /// imports followed by statements, no top-level `=>` allowed.
+    TopLevel,
+}
+
+/// Optional settings for [`parse_program_with_options`].
+#[derive(Clone, Debug, Default)]
+pub struct ParseOptions {
+    /// Whether to keep doc comment text (`--debug-ast=docs`).
+    pub keep_docs: bool,
+    /// Starting line/column origin for syntax errors (from a stream after
+    /// earlier reads).
+    pub origin: flan_fval1::StreamOrigin,
+    /// Name bound immediately inside the program's imports (the `itemName` of
+    /// a `@topLevel` program, e.g. `it`), which an `import` may not bind.
+    pub bound_inside: Option<Wtf8String>,
 }
 
 /// Error returned by parsing or static scope checking.
@@ -186,14 +202,66 @@ pub fn parse_program(
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
 ) -> Result<Program, ParseError> {
-    let mut parser = Parser::new(source, path, mode, prelude, prior_bindings);
+    parse_program_with_options(
+        source,
+        path,
+        mode,
+        prelude,
+        prior_bindings,
+        ParseOptions::default(),
+    )
+}
+
+/// Parses `source` in `mode` with `prelude`, `prior_bindings`, and [`ParseOptions`].
+pub fn parse_program_with_options(
+    source: &str,
+    path: Option<&str>,
+    mode: ParseMode,
+    prelude: &ScopeBindings,
+    prior_bindings: &ScopeBindings,
+    options: ParseOptions,
+) -> Result<Program, ParseError> {
+    let lexer = StatementLexer::with_origin(source, path, options.origin);
+    parse_program_inner(source, lexer, path, mode, prelude, prior_bindings, options)
+}
+
+/// Parses a possibly non-UTF-8 WTF-8 [`Wtf8String`] in `mode` with `prelude`,
+/// `prior_bindings`, and [`ParseOptions`].
+pub fn parse_program_wtf8_with_options(
+    source: &Wtf8String,
+    path: Option<&str>,
+    mode: ParseMode,
+    prelude: &ScopeBindings,
+    prior_bindings: &ScopeBindings,
+    options: ParseOptions,
+) -> Result<Program, ParseError> {
+    if let Some(utf8) = source.as_str() {
+        return parse_program_with_options(utf8, path, mode, prelude, prior_bindings, options);
+    }
+    let lossy = source.to_string_lossy();
+    let lexer = StatementLexer::with_wtf8_and_origin(source, &lossy, path, options.origin);
+    parse_program_inner(&lossy, lexer, path, mode, prelude, prior_bindings, options)
+}
+
+fn parse_program_inner<'a>(
+    source: &'a str,
+    lexer: StatementLexer<'a>,
+    path: Option<&'a str>,
+    mode: ParseMode,
+    prelude: &ScopeBindings,
+    prior_bindings: &ScopeBindings,
+    options: ParseOptions,
+) -> Result<Program, ParseError> {
+    let mut parser = Parser::with_lexer(source, lexer, mode, prelude, prior_bindings, options);
     let mut body = parser.parse_root()?;
     if parser.has_class_with_statics {
         class::rewrite_all_state_refs(&mut body.statements, &mut body.result);
     }
 
     let (is_single_expr, statements, result) = match mode {
-        ParseMode::Program | ParseMode::Module => (false, body.statements, body.result),
+        ParseMode::Program | ParseMode::Module | ParseMode::TopLevel => {
+            (false, body.statements, body.result)
+        }
         ParseMode::Eval => {
             if body.result.is_none()
                 && !body.separated
@@ -246,7 +314,65 @@ pub fn parse_program(
         namespace_refs: parser.outer_namespace_refs,
         statements,
         result,
+        doc: if parser.keep_docs {
+            parser.file_doc
+        } else {
+            None
+        },
+        ident_names: parser.ident_names,
     })
+}
+
+/// Parses a prelude text containing only `import` statements (`FlanParser.parseImports`).
+pub fn parse_imports(
+    source: &str,
+    path: Option<&str>,
+    universal_prelude: &ScopeBindings,
+) -> Result<Vec<ImportDecl>, ParseError> {
+    let lexer = StatementLexer::with_origin(source, path, Default::default());
+    parse_imports_inner(source, lexer, path, universal_prelude)
+}
+
+/// Parses a possibly non-UTF-8 WTF-8 prelude text containing only `import` statements.
+pub fn parse_imports_wtf8(
+    source: &Wtf8String,
+    path: Option<&str>,
+    universal_prelude: &ScopeBindings,
+) -> Result<Vec<ImportDecl>, ParseError> {
+    if let Some(utf8) = source.as_str() {
+        return parse_imports(utf8, path, universal_prelude);
+    }
+    let lossy = source.to_string_lossy();
+    let lexer = StatementLexer::with_wtf8_and_origin(source, &lossy, path, Default::default());
+    parse_imports_inner(&lossy, lexer, path, universal_prelude)
+}
+
+fn parse_imports_inner<'a>(
+    source: &'a str,
+    lexer: StatementLexer<'a>,
+    path: Option<&'a str>,
+    universal_prelude: &ScopeBindings,
+) -> Result<Vec<ImportDecl>, ParseError> {
+    let mut parser = Parser::with_lexer(
+        source,
+        lexer,
+        ParseMode::Program,
+        universal_prelude,
+        &ScopeBindings::new(),
+        ParseOptions::default(),
+    );
+    let body = parser.parse_root()?;
+    if body.result.is_some() || !body.statements.is_empty() {
+        return Err(ParseError::Syntax(Box::new(SyntaxError::new(
+            "A prelude has import statements only.",
+            SyntaxLocation {
+                path: path.map(str::to_string),
+                line: None,
+                column: None,
+            },
+        ))));
+    }
+    Ok(parser.imports)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -383,7 +509,9 @@ enum RecEntry {
     Pair {
         key: RecordKey,
         key_pos: usize,
+        key_span: Span,
         val: RecEntryVal,
+        val_span: Span,
         span: Span,
     },
     Spread {
@@ -431,6 +559,7 @@ enum Task {
     },
     Class {
         first: FlanToken,
+        doc: Option<Wtf8String>,
     },
 }
 
@@ -459,6 +588,7 @@ enum BlockPending {
         guard: Option<GuardRef>,
         name: Wtf8String,
         name_span: Span,
+        doc: Option<Wtf8String>,
         keyword_pos: usize,
         marked_unused: Option<usize>,
         exported: Option<usize>,
@@ -497,9 +627,7 @@ enum BlockPending {
 }
 
 enum IfState {
-    Test {
-        open_paren_pos: usize,
-    },
+    Test,
     Then {
         test: Box<Expr>,
         open_brace_pos: usize,
@@ -512,9 +640,7 @@ enum IfState {
 }
 
 enum WhileState {
-    Cond {
-        open_paren_pos: usize,
-    },
+    Cond,
     Body {
         cond: Box<Expr>,
         open_brace_pos: usize,
@@ -593,7 +719,6 @@ enum ArgPending {
         opt_pos: usize,
     },
     ParenOrComputedKey {
-        open_pos: usize,
         arg_start: usize,
     },
 }
@@ -638,11 +763,14 @@ enum RecordState {
     Val {
         key: RecordKey,
         key_pos: usize,
+        key_span: Span,
         val_start: usize,
     },
     Continued {
         key: RecordKey,
         key_pos: usize,
+        key_span: Span,
+        val_start: usize,
     },
     Spread {
         spread_pos: usize,
@@ -656,6 +784,7 @@ enum PickleState {
     BracketPayload {
         tag: PickleTag,
         has_expr: bool,
+        payload_pos: usize,
     },
     ParenPayload {
         tag: PickleTag,
@@ -690,9 +819,7 @@ enum ParseFrame {
         separated: bool,
         pending: BlockPending,
     },
-    Paren {
-        open_pos: usize,
-    },
+    Paren,
     BlockExpr {
         open_pos: usize,
         saved_line_mode: LineModeState,
@@ -724,7 +851,6 @@ enum ParseFrame {
     NewTarget {
         kw_pos: usize,
         kw_end: usize,
-        open_paren_pos: usize,
     },
     NewArgs {
         kw_pos: usize,
@@ -748,7 +874,9 @@ enum ParseFrame {
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
         binds_own_name: bool,
+        doc_text: Option<String>,
         doc_section: Option<Box<DocSection>>,
+        arg_docs: Option<Vec<Option<String>>>,
         state: FnBodyState,
     },
     ClassExtends {
@@ -757,10 +885,12 @@ enum ParseFrame {
         is_final: bool,
         name: Option<Wtf8String>,
         name_span: Option<Span>,
+        doc: Option<Wtf8String>,
     },
     ClassBody(Box<class::ClassBodyState>),
     SuperConstructArgs {
         kw_pos: usize,
+        open_pos: usize,
     },
     SuperMethodArgs {
         kw_pos: usize,
@@ -788,7 +918,7 @@ enum ParseFrame {
     Template {
         start_pos: usize,
         state: TemplateState,
-        pieces: Vec<String>,
+        pieces: Vec<Wtf8String>,
         holes: Vec<TemplateHole>,
         current_hole: TemplateHoleStart,
         saved_line_mode: LineModeState,
@@ -1023,6 +1153,12 @@ struct Parser<'a> {
     /// Whether nothing at the program's top has been read yet (for file doc
     /// comments).
     at_program_start: bool,
+    /// Whether to retain doc comment text in AST nodes.
+    keep_docs: bool,
+    /// File doc comment text when `keep_docs` is enabled.
+    file_doc: Option<Wtf8String>,
+    /// Optional name bound immediately inside the program's imports (`itemName`).
+    bound_inside: Option<Wtf8String>,
     /// Pending doc comment for a statement-level `fn` starting at `.0`.
     pending_fn_doc: Option<(usize, Box<DocCommentData>, usize)>,
     return_uses: Vec<ReturnContext>,
@@ -1041,12 +1177,13 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
-    fn new(
+    fn with_lexer(
         source: &'a str,
-        path: Option<&'a str>,
+        lexer: StatementLexer<'a>,
         mode: ParseMode,
         prelude: &ScopeBindings,
         prior_bindings: &ScopeBindings,
+        options: ParseOptions,
     ) -> Self {
         let cp_offsets = if source.is_ascii() {
             None
@@ -1082,7 +1219,7 @@ impl<'a> Parser<'a> {
             }
         }
         Self {
-            lexer: StatementLexer::new(source, path),
+            lexer,
             cp_offsets,
             mode,
             prelude_declared,
@@ -1097,6 +1234,9 @@ impl<'a> Parser<'a> {
             block_names: Vec::new(),
             imports_open: true,
             at_program_start: true,
+            keep_docs: options.keep_docs,
+            file_doc: None,
+            bound_inside: options.bound_inside,
             pending_fn_doc: None,
             return_uses: Vec::new(),
             nesting: 0,
@@ -1453,13 +1593,12 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance("ident".len()),
             "expected `ident` word"
         );
-        let open = self.expect_punct("(", None)?;
+        let _open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {
             return Err(self.mismatch(&name_tok, "a string"));
         };
         self.expect_punct(")", None)?;
-        self.lexer.resume_at_line_breaks(open.pos);
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(self.syn(SyntaxError::symbol_too_long(
                 MAX_SYMBOL_LENGTH,
@@ -1664,7 +1803,7 @@ impl<'a> Parser<'a> {
                 }
                 self.start_next_arg(closer, Vec::new(), ArgRules::new(kind), stack)
             }
-            Task::Class { first } => self.start_class(&first, stack),
+            Task::Class { first, doc } => self.start_class(&first, doc, stack),
         }
     }
 
@@ -1686,12 +1825,11 @@ impl<'a> Parser<'a> {
                 closer, no_result, at_top, statements, separated, pending, ret, stack,
             ),
 
-            ParseFrame::Paren { open_pos } => {
+            ParseFrame::Paren => {
                 let Ret::Expr(inner) = ret else {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
-                self.lexer.resume_at_line_breaks(open_pos);
                 Ok(Step::Done(Ret::Primary(PrimaryResult::plain(inner.expr))))
             }
 
@@ -1741,11 +1879,9 @@ impl<'a> Parser<'a> {
 
             ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
-            ParseFrame::NewTarget {
-                kw_pos,
-                kw_end,
-                open_paren_pos,
-            } => self.resume_new_target(kw_pos, kw_end, open_paren_pos, ret, stack),
+            ParseFrame::NewTarget { kw_pos, kw_end } => {
+                self.resume_new_target(kw_pos, kw_end, ret, stack)
+            }
 
             ParseFrame::NewArgs {
                 kw_pos,
@@ -1779,7 +1915,9 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_text,
                 doc_section,
+                arg_docs,
                 state,
             } => self.resume_fn_body(
                 in_list,
@@ -1789,7 +1927,9 @@ impl<'a> Parser<'a> {
                 params,
                 result_guard,
                 binds_own_name,
+                doc_text,
                 doc_section,
+                arg_docs,
                 state,
                 ret,
             ),
@@ -1800,12 +1940,16 @@ impl<'a> Parser<'a> {
                 is_final,
                 name,
                 name_span,
-            } => self
-                .resume_class_extends(first_pos, first_word, is_final, name, name_span, ret, stack),
+                doc,
+            } => self.resume_class_extends(
+                first_pos, first_word, is_final, name, name_span, doc, ret, stack,
+            ),
 
             ParseFrame::ClassBody(state) => self.resume_class_body(*state, ret, stack),
 
-            ParseFrame::SuperConstructArgs { kw_pos } => self.resume_super_construct(kw_pos, ret),
+            ParseFrame::SuperConstructArgs { kw_pos, open_pos } => {
+                self.resume_super_construct(kw_pos, open_pos, ret)
+            }
 
             ParseFrame::SuperMethodArgs {
                 kw_pos,

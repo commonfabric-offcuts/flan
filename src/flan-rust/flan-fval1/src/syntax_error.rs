@@ -28,11 +28,22 @@ impl SyntaxLocation {
     /// Clamps out-of-bounds offsets to `src.len()` and aligns mid-character
     /// offsets down to the containing UTF-8 character boundary.
     pub fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
+        Self::from_offset_with_origin(src, path, byte_offset, crate::StreamOrigin::default())
+    }
+
+    /// Computes the 1-based line and column of `byte_offset` in `src`, starting
+    /// from `origin` (for text read from a stream after earlier reads).
+    pub fn from_offset_with_origin(
+        src: &str,
+        path: Option<&str>,
+        byte_offset: usize,
+        origin: crate::StreamOrigin,
+    ) -> Self {
         let mut end = byte_offset.min(src.len());
         while end > 0 && !src.is_char_boundary(end) {
             end -= 1;
         }
-        let mut tally = LineTally::new();
+        let mut tally = LineTally::starting_at(origin.line, origin.column, origin.after_cr);
         tally.add_str(&src[..end]);
         let pos = tally.position();
         Self {

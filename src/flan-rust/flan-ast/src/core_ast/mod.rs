@@ -1,0 +1,878 @@
+//! Canonical 25-node Flan AST (`core.flan.ast.*@1`) types, single-source
+//! schema, iterative drop, and iterative `CoreAst -> Value` serialization.
+
+pub mod schema;
+pub mod to_value;
+
+use std::mem;
+
+use flan_data_model::Value;
+use flan_util::{Span, Wtf8String};
+
+pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, Want};
+pub use to_value::{
+    core_expr_to_value, core_node_to_value, core_program_to_value, core_program_to_value_with_path,
+};
+
+/// Normalizes an optional [`Span`]: returns `None` if all three fields are
+/// absent (matching JS `AstPayload.spanOf`).
+pub fn normalize_span(span: Option<Span>) -> Option<Span> {
+    span.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())
+}
+
+/// Normalizes a [`Span`] by value, returning `None` if empty.
+pub fn non_empty_span(span: Span) -> Option<Span> {
+    normalize_span(Some(span))
+}
+
+/// Kind of a canonical `Arg` declaration (`core.flan.ast.Arg@1`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum CoreArgKind {
+    /// Positional required argument.
+    Required,
+    /// Positional optional argument (`?x`).
+    Opt,
+    /// Positional rest argument (`...xs`).
+    Rest,
+    /// Required keyword argument (`k: x`).
+    Keyword,
+    /// Optional keyword argument (`k: ?x`).
+    OptKeyword,
+    /// Keyword rest argument (`...: kws`).
+    KeywordRest,
+}
+
+impl CoreArgKind {
+    /// Returns the symbol spelling of this argument kind.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Required => "required",
+            Self::Opt => "opt",
+            Self::Rest => "rest",
+            Self::Keyword => "keyword",
+            Self::OptKeyword => "optKeyword",
+            Self::KeywordRest => "keywordRest",
+        }
+    }
+
+    /// Parses an argument kind from its symbol spelling.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "required" => Some(Self::Required),
+            "opt" => Some(Self::Opt),
+            "rest" => Some(Self::Rest),
+            "keyword" => Some(Self::Keyword),
+            "optKeyword" => Some(Self::OptKeyword),
+            "keywordRest" => Some(Self::KeywordRest),
+            _ => None,
+        }
+    }
+}
+
+/// One `{ key, name }` binding in a [`CoreImport`].
+#[derive(Clone, Debug)]
+pub struct CoreImportBinding {
+    /// Source key symbol.
+    pub key: Wtf8String,
+    /// Bound local name symbol.
+    pub name: Wtf8String,
+}
+
+/// `core.flan.ast.Import@1`.
+#[derive(Clone, Debug)]
+pub struct CoreImport {
+    /// Source string (`"<scheme>:<path>"`).
+    pub source: Wtf8String,
+    /// Namespace symbol for namespace imports, or `None`.
+    pub namespace: Option<Wtf8String>,
+    /// Bindings imported from `source`.
+    pub bindings: Vec<CoreImportBinding>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.VarRef@1`.
+#[derive(Clone, Debug)]
+pub struct CoreVarRef {
+    /// Variable name.
+    pub name: Wtf8String,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Arg@1`.
+#[derive(Clone, Debug)]
+pub struct CoreArg {
+    /// Bound name, or `None` for a placeholder (`-`).
+    pub name: Option<Wtf8String>,
+    /// Argument kind.
+    pub kind: CoreArgKind,
+    /// External keyword for `Keyword` / `OptKeyword`, or `None`.
+    pub key: Option<Wtf8String>,
+    /// Optional guard reference.
+    pub guard: Option<CoreVarRef>,
+    /// Optional doc text (entry from `* args:`).
+    pub doc: Option<Wtf8String>,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.ClassVar@1`.
+#[derive(Clone, Debug)]
+pub struct CoreClassVar {
+    /// Variable or member-class slot name.
+    pub name: Wtf8String,
+    /// Optional guard reference.
+    pub guard: Option<CoreVarRef>,
+    /// Whether `?` allows `void`.
+    pub opt: bool,
+    /// Whether declared `let` (mutable).
+    pub mutable: bool,
+    /// Whether this slot holds a member class.
+    pub member_class: bool,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Optional doc comment text.
+    pub doc: Option<Wtf8String>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.OptionalGuard@1`.
+#[derive(Clone, Debug)]
+pub struct CoreOptionalGuard {
+    /// Guard reference.
+    pub guard: CoreVarRef,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.VoidGuard@1`.
+#[derive(Clone, Debug)]
+pub struct CoreVoidGuard {
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// Result guard of a [`CoreFunction`].
+#[derive(Clone, Debug)]
+pub enum CoreResultGuard {
+    /// `:: Name`
+    VarRef(CoreVarRef),
+    /// `:: ?Name`
+    OptionalGuard(CoreOptionalGuard),
+    /// `:: void`
+    VoidGuard(CoreVoidGuard),
+}
+
+/// `core.flan.ast.VarDef@1`.
+#[derive(Clone, Debug)]
+pub struct CoreVarDef {
+    /// Bound name.
+    pub name: Wtf8String,
+    /// Optional guard reference.
+    pub guard: Option<CoreVarRef>,
+    /// Initializer expression.
+    pub expr: Box<CoreExpr>,
+    /// Whether declared `let` (mutable).
+    pub mutable: bool,
+    /// Whether `?` allows `void`.
+    pub opt: bool,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Optional doc comment text.
+    pub doc: Option<Wtf8String>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.VarSet@1`.
+#[derive(Clone, Debug)]
+pub struct CoreVarSet {
+    /// Target variable name.
+    pub name: Wtf8String,
+    /// Value expression.
+    pub expr: Box<CoreExpr>,
+    /// Whether `= ?expr` allows `void`.
+    pub opt: bool,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// One definition in a [`CoreBlock`]'s `funcs` array (a named `Function` or `Class`).
+#[derive(Clone, Debug)]
+pub enum CoreBlockDef {
+    /// Named function statement.
+    Function(Box<CoreFunction>),
+    /// Named class statement.
+    Class(Box<CoreClass>),
+}
+
+/// One statement in a [`CoreBlock`]'s `statements` array (an expression or `VarSet`).
+#[derive(Clone, Debug)]
+pub enum CoreBlockStmt {
+    /// Expression statement.
+    Expr(Box<CoreExpr>),
+    /// Assignment statement.
+    VarSet(Box<CoreVarSet>),
+}
+
+/// `core.flan.ast.Block@1`.
+#[derive(Clone, Debug)]
+pub struct CoreBlock {
+    /// Optional breaker binding name (`"break ..."`).
+    pub breaker_name: Option<Wtf8String>,
+    /// Leading variable definitions (`const` / `let`).
+    pub vars: Vec<CoreVarDef>,
+    /// Mutually-recursive function/class statements.
+    pub funcs: Vec<CoreBlockDef>,
+    /// Statements (expressions and assignments).
+    pub statements: Vec<CoreBlockStmt>,
+    /// Optional `=>` result expression.
+    pub result: Option<Box<CoreExpr>>,
+    /// Whether `=> ?expr` allows `void`.
+    pub result_opt: bool,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Call@1`.
+#[derive(Clone, Debug)]
+pub struct CoreCall {
+    /// Receiver expression.
+    pub target: Box<CoreExpr>,
+    /// Message expression (`Message` node or expression evaluating to a `Message`).
+    pub message: Box<CoreExpr>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Message@1`.
+#[derive(Clone, Debug)]
+pub struct CoreMessage {
+    /// Method name symbol.
+    pub name: Wtf8String,
+    /// Positional argument expressions.
+    pub args: Vec<CoreExpr>,
+    /// Plain keyword argument `(key, expr)` pairs in written order.
+    pub keywords: Vec<(Wtf8String, CoreExpr)>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Function@1`.
+#[derive(Clone, Debug)]
+pub struct CoreFunction {
+    /// Optional function name.
+    pub name: Option<Wtf8String>,
+    /// Declared parameters.
+    pub args: Vec<CoreArg>,
+    /// Optional result guard.
+    pub result_guard: Option<CoreResultGuard>,
+    /// Body expression.
+    pub expr: Box<CoreExpr>,
+    /// Optional doc comment text (without `* args:` / `* returns:` section).
+    pub doc: Option<Wtf8String>,
+    /// Optional `* returns:` doc text.
+    pub result_doc: Option<Wtf8String>,
+    /// Whether the function may produce `void`.
+    pub result_opt: bool,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Class@1`.
+#[derive(Clone, Debug)]
+pub struct CoreClass {
+    /// Class name (`None` for anonymous class expressions).
+    pub name: Option<Wtf8String>,
+    /// Optional doc comment text.
+    pub doc: Option<Wtf8String>,
+    /// Whether declared `final`.
+    pub is_final: bool,
+    /// Superclass expression.
+    pub superclass: Box<CoreExpr>,
+    /// Instance variables (and member-class slots).
+    pub instance_vars: Vec<CoreClassVar>,
+    /// Unnamed instance constructor function.
+    pub instance_constructor: Box<CoreFunction>,
+    /// Named public instance methods.
+    pub instance_methods: Vec<CoreFunction>,
+    /// Names of `final` instance methods.
+    pub final_method_names: Vec<Wtf8String>,
+    /// Named private instance helper functions.
+    pub instance_funcs: Vec<CoreFunction>,
+    /// Static variables (and static member-class slots).
+    pub static_vars: Vec<CoreClassVar>,
+    /// Unnamed static constructor function.
+    pub static_constructor: Box<CoreFunction>,
+    /// Named public static methods.
+    pub static_methods: Vec<CoreFunction>,
+    /// Names of `final` static methods.
+    pub static_final_method_names: Vec<Wtf8String>,
+    /// Named private static helper functions.
+    pub static_funcs: Vec<CoreFunction>,
+    /// Whether marked `unused`.
+    pub unused: bool,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.If@1`.
+#[derive(Clone, Debug)]
+pub struct CoreIf {
+    /// Condition expression.
+    pub test: Box<CoreExpr>,
+    /// Then-branch expression.
+    pub then_branch: Box<CoreExpr>,
+    /// Optional else-branch expression.
+    pub else_branch: Option<Box<CoreExpr>>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Loop@1`.
+#[derive(Clone, Debug)]
+pub struct CoreLoop {
+    /// Repeated body expression.
+    pub expr: Box<CoreExpr>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.IsVoid@1`.
+#[derive(Clone, Debug)]
+pub struct CoreIsVoid {
+    /// Tested expression.
+    pub expr: Box<CoreExpr>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Literal@1`.
+#[derive(Clone, Debug)]
+pub struct CoreLiteral {
+    /// Literal data value.
+    pub value: Value,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.StaticRef@1`.
+#[derive(Clone, Debug)]
+pub struct CoreStaticRef {
+    /// Target class expression.
+    pub target: Box<CoreExpr>,
+    /// Static variable or helper function name.
+    pub name: Wtf8String,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Super@1`.
+#[derive(Clone, Debug)]
+pub struct CoreSuper {
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.SuperConstruct@1`.
+#[derive(Clone, Debug)]
+pub struct CoreSuperConstruct {
+    /// Expression evaluating to positional arguments `Array`.
+    pub args: Box<CoreExpr>,
+    /// Optional expression evaluating to keyword arguments `Record`.
+    pub keywords: Option<Box<CoreExpr>>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Throw@1`.
+#[derive(Clone, Debug)]
+pub struct CoreThrow {
+    /// Problem (or error) expression.
+    pub problem: Box<CoreExpr>,
+    /// Optional keyword arguments `Record` expression.
+    pub keywords: Option<Box<CoreExpr>>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Try@1`.
+#[derive(Clone, Debug)]
+pub struct CoreTry {
+    /// Body expression.
+    pub body: Box<CoreExpr>,
+    /// Optional catch argument (`required`, named, no guard/doc).
+    pub catch_arg: Option<CoreArg>,
+    /// Optional catch handler expression.
+    pub handler: Option<Box<CoreExpr>>,
+    /// Optional finally expression.
+    pub finally_expr: Option<Box<CoreExpr>>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.VoidWrangler@1`.
+#[derive(Clone, Debug)]
+pub struct CoreVoidWrangler {
+    /// Two or more operands evaluated left to right.
+    pub operands: Vec<CoreExpr>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.Program@1`.
+#[derive(Clone, Debug)]
+pub struct CoreProgram {
+    /// Ordered imports (prelude imports used by the program, then written imports).
+    pub imports: Vec<CoreImport>,
+    /// Root body expression (`Block`, `Function` for top-level programs, or lone expression).
+    pub body: Box<CoreExpr>,
+    /// Exported names (module programs only).
+    pub exports: Vec<Wtf8String>,
+    /// Optional file doc comment text.
+    pub doc: Option<Wtf8String>,
+    /// Optional span (root carries `path` when present).
+    pub span: Option<Span>,
+}
+
+/// One of the 17 canonical expression AST nodes.
+#[derive(Clone, Debug)]
+pub enum CoreExpr {
+    /// `core.flan.ast.Literal@1`
+    Literal(Box<CoreLiteral>),
+    /// `core.flan.ast.VarRef@1`
+    VarRef(Box<CoreVarRef>),
+    /// `core.flan.ast.Call@1`
+    Call(Box<CoreCall>),
+    /// `core.flan.ast.Message@1`
+    Message(Box<CoreMessage>),
+    /// `core.flan.ast.VoidWrangler@1`
+    VoidWrangler(Box<CoreVoidWrangler>),
+    /// `core.flan.ast.Intrinsics@1(null)`
+    Intrinsics,
+    /// `core.flan.ast.Block@1`
+    Block(Box<CoreBlock>),
+    /// `core.flan.ast.If@1`
+    If(Box<CoreIf>),
+    /// `core.flan.ast.Loop@1`
+    Loop(Box<CoreLoop>),
+    /// `core.flan.ast.Function@1`
+    Function(Box<CoreFunction>),
+    /// `core.flan.ast.Class@1`
+    Class(Box<CoreClass>),
+    /// `core.flan.ast.IsVoid@1`
+    IsVoid(Box<CoreIsVoid>),
+    /// `core.flan.ast.Try@1`
+    Try(Box<CoreTry>),
+    /// `core.flan.ast.Throw@1`
+    Throw(Box<CoreThrow>),
+    /// `core.flan.ast.Super@1`
+    Super(Box<CoreSuper>),
+    /// `core.flan.ast.SuperConstruct@1`
+    SuperConstruct(Box<CoreSuperConstruct>),
+    /// `core.flan.ast.StaticRef@1`
+    StaticRef(Box<CoreStaticRef>),
+}
+
+/// Any of the 25 canonical Flan AST nodes.
+#[derive(Clone, Debug)]
+pub enum CoreNode {
+    /// `core.flan.ast.Program@1`
+    Program(Box<CoreProgram>),
+    /// `core.flan.ast.Import@1`
+    Import(Box<CoreImport>),
+    /// `core.flan.ast.Arg@1`
+    Arg(Box<CoreArg>),
+    /// `core.flan.ast.ClassVar@1`
+    ClassVar(Box<CoreClassVar>),
+    /// `core.flan.ast.VarDef@1`
+    VarDef(Box<CoreVarDef>),
+    /// `core.flan.ast.VarSet@1`
+    VarSet(Box<CoreVarSet>),
+    /// `core.flan.ast.OptionalGuard@1`
+    OptionalGuard(Box<CoreOptionalGuard>),
+    /// `core.flan.ast.VoidGuard@1`
+    VoidGuard(Box<CoreVoidGuard>),
+    /// One of the 17 expression nodes.
+    Expr(CoreExpr),
+}
+
+impl CoreExpr {
+    /// Returns the [`NodeKind`] of this expression node.
+    pub const fn kind(&self) -> NodeKind {
+        match self {
+            Self::Literal(_) => NodeKind::Literal,
+            Self::VarRef(_) => NodeKind::VarRef,
+            Self::Call(_) => NodeKind::Call,
+            Self::Message(_) => NodeKind::Message,
+            Self::VoidWrangler(_) => NodeKind::VoidWrangler,
+            Self::Intrinsics => NodeKind::Intrinsics,
+            Self::Block(_) => NodeKind::Block,
+            Self::If(_) => NodeKind::If,
+            Self::Loop(_) => NodeKind::Loop,
+            Self::Function(_) => NodeKind::Function,
+            Self::Class(_) => NodeKind::Class,
+            Self::IsVoid(_) => NodeKind::IsVoid,
+            Self::Try(_) => NodeKind::Try,
+            Self::Throw(_) => NodeKind::Throw,
+            Self::Super(_) => NodeKind::Super,
+            Self::SuperConstruct(_) => NodeKind::SuperConstruct,
+            Self::StaticRef(_) => NodeKind::StaticRef,
+        }
+    }
+
+    /// Returns this expression's optional [`Span`].
+    pub fn span(&self) -> Option<&Span> {
+        match self {
+            Self::Literal(n) => n.span.as_ref(),
+            Self::VarRef(n) => n.span.as_ref(),
+            Self::Call(n) => n.span.as_ref(),
+            Self::Message(n) => n.span.as_ref(),
+            Self::VoidWrangler(n) => n.span.as_ref(),
+            Self::Intrinsics => None,
+            Self::Block(n) => n.span.as_ref(),
+            Self::If(n) => n.span.as_ref(),
+            Self::Loop(n) => n.span.as_ref(),
+            Self::Function(n) => n.span.as_ref(),
+            Self::Class(n) => n.span.as_ref(),
+            Self::IsVoid(n) => n.span.as_ref(),
+            Self::Try(n) => n.span.as_ref(),
+            Self::Throw(n) => n.span.as_ref(),
+            Self::Super(n) => n.span.as_ref(),
+            Self::SuperConstruct(n) => n.span.as_ref(),
+            Self::StaticRef(n) => n.span.as_ref(),
+        }
+    }
+
+    /// Creates an empty `Block` (the canonical representation of `void`).
+    pub fn empty_block(span: Option<Span>) -> Self {
+        Self::Block(Box::new(CoreBlock {
+            breaker_name: None,
+            vars: Vec::new(),
+            funcs: Vec::new(),
+            statements: Vec::new(),
+            result: None,
+            result_opt: false,
+            span: normalize_span(span),
+        }))
+    }
+
+    /// Creates a `Call` whose `message` is an unspanned `Message` node.
+    pub fn call_of(
+        target: CoreExpr,
+        name: impl Into<Wtf8String>,
+        args: Vec<CoreExpr>,
+        keywords: Vec<(Wtf8String, CoreExpr)>,
+        span: Option<Span>,
+    ) -> Self {
+        Self::Call(Box::new(CoreCall {
+            target: Box::new(target),
+            message: Box::new(Self::Message(Box::new(CoreMessage {
+                name: name.into(),
+                args,
+                keywords,
+                span: None,
+            }))),
+            span: normalize_span(span),
+        }))
+    }
+
+    /// Creates a `Literal` node.
+    pub fn literal(value: Value, span: Option<Span>) -> Self {
+        Self::Literal(Box::new(CoreLiteral {
+            value,
+            span: normalize_span(span),
+        }))
+    }
+
+    /// Replaces this expression's optional [`Span`].
+    pub fn set_span(&mut self, span: Option<Span>) {
+        let s = normalize_span(span);
+        match self {
+            Self::Literal(n) => n.span = s,
+            Self::VarRef(n) => n.span = s,
+            Self::Call(n) => n.span = s,
+            Self::Message(n) => n.span = s,
+            Self::VoidWrangler(n) => n.span = s,
+            Self::Intrinsics => {}
+            Self::Block(n) => n.span = s,
+            Self::If(n) => n.span = s,
+            Self::Loop(n) => n.span = s,
+            Self::Function(n) => n.span = s,
+            Self::Class(n) => n.span = s,
+            Self::IsVoid(n) => n.span = s,
+            Self::Try(n) => n.span = s,
+            Self::Throw(n) => n.span = s,
+            Self::Super(n) => n.span = s,
+            Self::SuperConstruct(n) => n.span = s,
+            Self::StaticRef(n) => n.span = s,
+        }
+    }
+
+    /// Consumes a [`CoreExpr::Literal`] and returns its inner [`Value`], or
+    /// `None` if this expression is not a literal.
+    pub fn into_literal_value(mut self) -> Option<Value> {
+        match &mut self {
+            Self::Literal(lit) => Some(mem::replace(&mut lit.value, Value::Null)),
+            _ => None,
+        }
+    }
+
+    /// Strips the span if this expression is a [`CoreExpr::Message`], leaving
+    /// any other expression unchanged (mirrors `LanguageParser.#unspanned`).
+    pub fn into_applied_message(mut self) -> Self {
+        if let Self::Message(ref mut m) = self {
+            m.span = None;
+        }
+        self
+    }
+
+    /// Creates a `VarRef` node.
+    pub fn var_ref(name: impl Into<Wtf8String>, span: Option<Span>) -> Self {
+        Self::VarRef(Box::new(CoreVarRef {
+            name: name.into(),
+            span: normalize_span(span),
+        }))
+    }
+}
+
+impl CoreNode {
+    /// Returns the [`NodeKind`] of this AST node.
+    pub const fn kind(&self) -> NodeKind {
+        match self {
+            Self::Program(_) => NodeKind::Program,
+            Self::Import(_) => NodeKind::Import,
+            Self::Arg(_) => NodeKind::Arg,
+            Self::ClassVar(_) => NodeKind::ClassVar,
+            Self::VarDef(_) => NodeKind::VarDef,
+            Self::VarSet(_) => NodeKind::VarSet,
+            Self::OptionalGuard(_) => NodeKind::OptionalGuard,
+            Self::VoidGuard(_) => NodeKind::VoidGuard,
+            Self::Expr(e) => e.kind(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Iterative Drop for arbitrarily deep `CoreExpr` trees (no native recursion)
+// ---------------------------------------------------------------------------
+
+fn take_core_fn_children(f: &mut CoreFunction, stack: &mut Vec<CoreExpr>) {
+    stack.push(mem::replace(f.expr.as_mut(), CoreExpr::Intrinsics));
+}
+
+fn take_core_class_children(c: &mut CoreClass, stack: &mut Vec<CoreExpr>) {
+    stack.push(mem::replace(c.superclass.as_mut(), CoreExpr::Intrinsics));
+    take_core_fn_children(&mut c.instance_constructor, stack);
+    for mut m in mem::take(&mut c.instance_methods) {
+        take_core_fn_children(&mut m, stack);
+    }
+    for mut f in mem::take(&mut c.instance_funcs) {
+        take_core_fn_children(&mut f, stack);
+    }
+    take_core_fn_children(&mut c.static_constructor, stack);
+    for mut m in mem::take(&mut c.static_methods) {
+        take_core_fn_children(&mut m, stack);
+    }
+    for mut f in mem::take(&mut c.static_funcs) {
+        take_core_fn_children(&mut f, stack);
+    }
+}
+
+fn take_core_expr_children(expr: &mut CoreExpr, stack: &mut Vec<CoreExpr>) {
+    match expr {
+        CoreExpr::Literal(_) | CoreExpr::VarRef(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+        CoreExpr::Call(c) => {
+            stack.push(mem::replace(c.target.as_mut(), CoreExpr::Intrinsics));
+            stack.push(mem::replace(c.message.as_mut(), CoreExpr::Intrinsics));
+        }
+        CoreExpr::Message(m) => {
+            for a in mem::take(&mut m.args) {
+                stack.push(a);
+            }
+            for (_, v) in mem::take(&mut m.keywords) {
+                stack.push(v);
+            }
+        }
+        CoreExpr::VoidWrangler(vw) => {
+            for op in mem::take(&mut vw.operands) {
+                stack.push(op);
+            }
+        }
+        CoreExpr::Block(b) => {
+            for mut vd in mem::take(&mut b.vars) {
+                stack.push(mem::replace(vd.expr.as_mut(), CoreExpr::Intrinsics));
+            }
+            for def in mem::take(&mut b.funcs) {
+                match def {
+                    CoreBlockDef::Function(mut f) => take_core_fn_children(&mut f, stack),
+                    CoreBlockDef::Class(mut c) => take_core_class_children(&mut c, stack),
+                }
+            }
+            for stmt in mem::take(&mut b.statements) {
+                match stmt {
+                    CoreBlockStmt::Expr(mut e) => {
+                        stack.push(mem::replace(e.as_mut(), CoreExpr::Intrinsics));
+                    }
+                    CoreBlockStmt::VarSet(mut vs) => {
+                        stack.push(mem::replace(vs.expr.as_mut(), CoreExpr::Intrinsics));
+                    }
+                }
+            }
+            if let Some(mut res) = b.result.take() {
+                stack.push(mem::replace(res.as_mut(), CoreExpr::Intrinsics));
+            }
+        }
+        CoreExpr::If(i) => {
+            stack.push(mem::replace(i.test.as_mut(), CoreExpr::Intrinsics));
+            stack.push(mem::replace(i.then_branch.as_mut(), CoreExpr::Intrinsics));
+            if let Some(mut e) = i.else_branch.take() {
+                stack.push(mem::replace(e.as_mut(), CoreExpr::Intrinsics));
+            }
+        }
+        CoreExpr::Loop(l) => {
+            stack.push(mem::replace(l.expr.as_mut(), CoreExpr::Intrinsics));
+        }
+        CoreExpr::Function(f) => take_core_fn_children(f, stack),
+        CoreExpr::Class(c) => take_core_class_children(c, stack),
+        CoreExpr::IsVoid(iv) => {
+            stack.push(mem::replace(iv.expr.as_mut(), CoreExpr::Intrinsics));
+        }
+        CoreExpr::Try(t) => {
+            stack.push(mem::replace(t.body.as_mut(), CoreExpr::Intrinsics));
+            if let Some(mut h) = t.handler.take() {
+                stack.push(mem::replace(h.as_mut(), CoreExpr::Intrinsics));
+            }
+            if let Some(mut fin) = t.finally_expr.take() {
+                stack.push(mem::replace(fin.as_mut(), CoreExpr::Intrinsics));
+            }
+        }
+        CoreExpr::Throw(t) => {
+            stack.push(mem::replace(t.problem.as_mut(), CoreExpr::Intrinsics));
+            if let Some(mut kw) = t.keywords.take() {
+                stack.push(mem::replace(kw.as_mut(), CoreExpr::Intrinsics));
+            }
+        }
+        CoreExpr::SuperConstruct(sc) => {
+            stack.push(mem::replace(sc.args.as_mut(), CoreExpr::Intrinsics));
+            if let Some(mut kw) = sc.keywords.take() {
+                stack.push(mem::replace(kw.as_mut(), CoreExpr::Intrinsics));
+            }
+        }
+        CoreExpr::StaticRef(sr) => {
+            stack.push(mem::replace(sr.target.as_mut(), CoreExpr::Intrinsics));
+        }
+    }
+}
+
+impl Drop for CoreExpr {
+    fn drop(&mut self) {
+        let mut stack = Vec::new();
+        take_core_expr_children(self, &mut stack);
+        while let Some(mut expr) = stack.pop() {
+            take_core_expr_children(&mut expr, &mut stack);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use flan_data_model::Value;
+    use flan_util::Span;
+
+    use super::{
+        AST_SCHEMA, CoreBlock, CoreCall, CoreExpr, CoreLiteral, CoreMessage, CoreProgram, NodeKind,
+        core_program_to_value,
+    };
+
+    #[test]
+    fn schema_covers_all_25_nodes_uniquely_and_accurately() {
+        assert_eq!(AST_SCHEMA.len(), 25);
+        let mut tags = HashSet::new();
+        let mut expr_count = 0usize;
+        let mut stmt_count = 0usize;
+        let mut null_count = 0usize;
+        for (i, spec) in AST_SCHEMA.iter().enumerate() {
+            assert_eq!(
+                spec.kind as usize, i,
+                "NodeKind enum order must match AST_SCHEMA"
+            );
+            assert_eq!(spec.tag, format!("core.flan.ast.{}@1", spec.name));
+            assert!(tags.insert(spec.tag), "duplicate tag: {}", spec.tag);
+            if spec.is_expression {
+                expr_count += 1;
+            }
+            if spec.is_statement {
+                stmt_count += 1;
+            }
+            if spec.null_payload {
+                null_count += 1;
+                assert_eq!(spec.kind, NodeKind::Intrinsics);
+            }
+        }
+        assert_eq!(expr_count, 17);
+        assert_eq!(stmt_count, 18);
+        assert_eq!(null_count, 1);
+    }
+
+    #[test]
+    fn serializes_and_drops_deep_core_ast_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut expr = CoreExpr::Literal(Box::new(CoreLiteral {
+                    value: Value::int(1i64),
+                    span: Some(Span {
+                        path: None,
+                        start: Some(0),
+                        length: Some(1),
+                    }),
+                }));
+                for _ in 0..8_000 {
+                    expr = CoreExpr::Call(Box::new(CoreCall {
+                        target: Box::new(expr),
+                        message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
+                            name: "op !".into(),
+                            args: Vec::new(),
+                            keywords: Vec::new(),
+                            span: None,
+                        }))),
+                        span: None,
+                    }));
+                }
+                let prog = CoreProgram {
+                    imports: Vec::new(),
+                    body: Box::new(CoreExpr::Block(Box::new(CoreBlock {
+                        breaker_name: None,
+                        vars: Vec::new(),
+                        funcs: Vec::new(),
+                        statements: Vec::new(),
+                        result: Some(Box::new(expr)),
+                        result_opt: false,
+                        span: None,
+                    }))),
+                    exports: Vec::new(),
+                    doc: None,
+                    span: Some(Span {
+                        path: Some("deep.flan".to_string()),
+                        start: Some(0),
+                        length: Some(1),
+                    }),
+                };
+                let val = core_program_to_value(&prog).expect("deep CoreAst serializes cleanly");
+                assert!(matches!(val, Value::Pickle(_)));
+                drop(val);
+                drop(prog);
+            })
+            .expect("spawn 1 MiB stack thread");
+        handle.join().expect("1 MiB stack thread succeeded");
+    }
+}

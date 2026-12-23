@@ -224,13 +224,11 @@ impl<'a> Parser<'a> {
         in_list: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let open_paren = self.expect_punct("(", None)?;
+        self.expect_punct("(", None)?;
         stack.push(ParseFrame::While {
             in_list,
             kw_pos,
-            state: WhileState::Cond {
-                open_paren_pos: open_paren.pos,
-            },
+            state: WhileState::Cond,
         });
         Ok(Step::Call(Task::Expr {
             in_list: false,
@@ -249,12 +247,11 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         match state {
-            WhileState::Cond { open_paren_pos } => {
+            WhileState::Cond => {
                 let Ret::Expr(cond_pe) = ret else {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
-                self.lexer.resume_at_line_breaks(open_paren_pos);
                 if in_list {
                     self.lexer.end_at_line_breaks();
                 }
@@ -398,7 +395,7 @@ impl<'a> Parser<'a> {
                 if self.word_ahead_try(in_list, "catch")? {
                     self.lexer.next_token()?; // consume `catch`
                     let mut catch_binding = None;
-                    if let Some(open_paren) = self.consume_punct("(")? {
+                    if self.consume_punct("(")?.is_some() {
                         let mut name_tok = self.lexer.next_token()?;
                         let mut unused = false;
                         if name_tok.is_word(self.src(), "unused") {
@@ -409,7 +406,6 @@ impl<'a> Parser<'a> {
                         self.check_not_block_name(&catch_name, name_tok.pos)?;
                         let catch_span = self.span_from(name_tok.pos);
                         self.expect_punct(")", None)?;
-                        self.lexer.resume_at_line_breaks(open_paren.pos);
                         catch_binding = Some(CatchBinding {
                             name: catch_name,
                             unused,
@@ -622,13 +618,18 @@ impl<'a> Parser<'a> {
             let RecordKey::Static(key) = kw.key else {
                 unreachable!("the keywords are `cause` and `stack`");
             };
-            let (value, optional) = match kw.value {
-                KeywordArgValue::Expr(e) => (*e, false),
-                KeywordArgValue::Optional { expr, .. } => (*expr, true),
+            let (value, value_span, optional) = match kw.value {
+                KeywordArgValue::Expr(e) => {
+                    let vs = e.span().clone();
+                    (*e, vs, false)
+                }
+                KeywordArgValue::Optional { expr, span } => (*expr, span, true),
             };
             keywords.push(ThrowKeyword {
                 key,
+                key_span: kw.key_span,
                 value,
+                value_span,
                 optional,
                 span: kw.span,
             });

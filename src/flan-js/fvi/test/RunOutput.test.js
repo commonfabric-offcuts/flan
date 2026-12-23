@@ -134,6 +134,33 @@ describe('openResultFile()', () => {
   });
 });
 
+describe('closing a standard stream', () => {
+  test('closes a result file which is stdout, once `stdout` is', () => {
+    const { events, output } = outputOf();
+    const stdout             = /** @type {*} */ (output.streamFor(1).sink);
+    const results            = output.openResultFile('-', false, false);
+
+    results.printStr('a\n', null);
+    expect(results.closed).toBe(false);
+    stdout.close();
+    expect(results.closed).toBe(true);
+    output.finish();
+    expect(events).toStrictEqual(['1: a\n']);
+  });
+
+  test('does not close a result file which is another, or for `stderr`', () => {
+    for (const [path, fd] of [['out', 1], ['-', 2]]) {
+      const { output } = outputOf({ outputs: ['out'] });
+      const results    = output.openResultFile(
+        /** @type {string} */ (path), false, false);
+
+      /** @type {*} */ (output.streamFor(
+        /** @type {number} */ (fd)).sink).close();
+      expect(results.closed).toBe(false);
+    }
+  });
+});
+
 describe('what is held', () => {
   test('is stdout\'s text, written before a write to stderr and at the end', () => {
     const { events, output } = outputOf();
@@ -234,6 +261,16 @@ describe('endPartialLine()', () => {
     output.finish();
     expect(events).toStrictEqual(
       ['open tty write', 'tty: a', '2: b', 'tty: \n', 'close tty']);
+  });
+
+  test('does nothing if `stderr` is closed, for there is no message', () => {
+    const { events, output } = outputOf({ isTTY: true, stderrIsTTY: true });
+
+    output.openResultFile('-', false, false).printStr('a', null);
+    /** @type {*} */ (output.streamFor(2).sink).close();
+    output.endPartialLine();
+    output.finish();
+    expect(events).toStrictEqual(['1: a']);
   });
 
   test('does nothing if every output is to be treated as not a terminal', () => {
