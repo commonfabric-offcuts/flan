@@ -167,9 +167,15 @@ struct CallBuiltIns {
     /// desugaring (`CallSite.isOutermost` in JS): what makes it is none of the
     /// program's text and ends stack traces.
     is_outermost: bool,
+    /// Whether this call is an implicit guard check on a `Forwarder` (`const`,
+    /// `let`, assignment, member, function result, or argument): errors raised
+    /// by the guard itself (such as `NotAccepted` from a forwarded built-in
+    /// `Guard`) carry no `*assertAccepts` frame, while a dead forwarder still
+    /// gets `*assertAccepts` unless `is_checking_arg` is also set.
+    is_implicit_guard: bool,
     /// Whether this call is an implicit argument-guard check on a `Forwarder`
-    /// (`(fn (x :: g) => x)(1)`): errors raised by the guard itself carry no
-    /// guard/method built-in frame.
+    /// (`(fn (x :: g) => x)(1)`): errors raised by the guard itself or a dead
+    /// forwarder carry no guard/method built-in frame.
     is_checking_arg: bool,
     /// Built-in frames to attach to errors about making this call (arity,
     /// keywords, missing method, or a called `BuiltinFn`'s own error).
@@ -195,6 +201,7 @@ impl CallBuiltIns {
         Self {
             is_callback: true,
             is_outermost: false,
+            is_implicit_guard: false,
             is_checking_arg: false,
             for_call: frames.clone(),
             for_callee: frames,
@@ -212,6 +219,7 @@ impl CallBuiltIns {
         Self {
             is_callback: true,
             is_outermost,
+            is_implicit_guard: false,
             is_checking_arg: false,
             for_call: outer.to_vec(),
             for_callee,
@@ -589,7 +597,10 @@ impl CallArgsAcc {
 #[derive(Clone)]
 enum GuardCallMode {
     /// Explicit call `guard.accepts(v)` or `guard.assertAccepts(v)`.
-    Direct { method_name: Wtf8String },
+    Direct {
+        method_name: Wtf8String,
+        at_vat_boundary: bool,
+    },
     /// Implicit runtime check carrying any enclosing callback built-ins (empty
     /// except for parameter guards of a function called by a built-in).
     Implicit {
@@ -603,7 +614,7 @@ impl GuardCallMode {
     /// (`NotAccepted`, `GivenFunctionResult`, `MethodResult`, `ComparedTooDeep`).
     fn own_error_frames(&self) -> Vec<RawStackFrame> {
         match self {
-            Self::Direct { method_name } => {
+            Self::Direct { method_name, .. } => {
                 vec![RawStackFrame::built_in(method_name.clone(), "core:base")]
             }
             Self::Implicit {
@@ -613,15 +624,31 @@ impl GuardCallMode {
     }
 
     /// Built-in frames to pass when the built-in `Guard` invokes a program
-    /// predicate (`from`) or user guard's `.accepts()`.
-    fn callback_built_ins(&self) -> CallBuiltIns {
-        match self {
-            Self::Direct { method_name } => CallBuiltIns::single(method_name.clone(), "core:base"),
+    /// predicate (`from`) or user guard's `.accepts()` on `target`.
+    ///
+    /// A `Forwarder` target crosses a vat boundary after `noteCallback()` in JS
+    /// has already pushed `*assertAccepts` onto the active call site, so call
+    /// errors on the forwarder (dead vat, missing method, arity) carry the
+    /// callback's `for_callee` frames (`*assertAccepts`, then any outer
+    /// built-ins). Same-vat targets leave `for_call` at the outer built-ins.
+    fn callback_built_ins_for(&self, target: &RuntimeValue) -> CallBuiltIns {
+        let mut cb = match self {
+            Self::Direct {
+                at_vat_boundary: true,
+                ..
+            } => CallBuiltIns::same(Vec::new()),
+            Self::Direct { method_name, .. } => {
+                CallBuiltIns::single(method_name.clone(), "core:base")
+            }
             Self::Implicit {
                 outer_built_ins,
                 is_outermost,
             } => CallBuiltIns::implicit_guard(outer_built_ins, *is_outermost),
+        };
+        if matches!(target, RuntimeValue::Forwarder(_)) {
+            cb.for_call = cb.for_callee.clone();
         }
+        cb
     }
 }
 
@@ -838,9 +865,9 @@ enum Cont {
         /// Whether the caller invoked this forwarder from a built-in callback
         /// (such as `[1].map(f)` or `fval1.readToEnd(s)`).
         caller_is_callback: bool,
-        /// Whether the caller invoked this forwarder as an implicit argument
-        /// guard check (`(fn (x :: g) => x)(1)`).
-        caller_is_checking_arg: bool,
+        /// Whether the caller invoked this forwarder as an implicit guard check
+        /// (`const`, `let`, assignment, member, function result, or argument).
+        caller_is_implicit_guard: bool,
     },
     /// Continuation after evaluating an uncached system Flan module during
     /// `vats.make()` on the active VM.
@@ -1865,10 +1892,11 @@ impl<'a> Vm<'a> {
             CallBuiltIns::same(outer_built_ins)
         };
         call_built_ins.is_outermost = is_outermost;
-        if matches!(guard, RuntimeValue::Forwarder(_))
-            && matches!(after, GuardAfter::ArgGuardContinue(_))
-        {
-            call_built_ins.is_checking_arg = true;
+        if matches!(guard, RuntimeValue::Forwarder(_)) {
+            call_built_ins.is_implicit_guard = true;
+            if matches!(after, GuardAfter::ArgGuardContinue(_)) {
+                call_built_ins.is_checking_arg = true;
+            }
         }
         self.cont_stack.push(Cont::GuardCheckAfter { after });
         self.dispatch_call_with_built_ins(
@@ -2023,7 +2051,7 @@ impl<'a> Vm<'a> {
                         }
                         GuardKind::From(pred) => pred.clone(),
                     };
-                    let cb = mode.callback_built_ins();
+                    let cb = mode.callback_built_ins_for(&pred);
                     self.cont_stack
                         .push(Cont::GuardEval(Box::new(GuardEvalCont::FromResult {
                             call_span: call_span.clone(),
@@ -2039,7 +2067,7 @@ impl<'a> Vm<'a> {
                     );
                 }
                 RuntimeValue::UserObject(_) | RuntimeValue::Forwarder(_) => {
-                    let cb = mode.callback_built_ins();
+                    let cb = mode.callback_built_ins_for(&guard);
                     self.cont_stack.push(Cont::GuardEval(Box::new(
                         GuardEvalCont::UserAcceptsResult {
                             call_span: call_span.clone(),
@@ -2569,14 +2597,14 @@ impl<'a> Vm<'a> {
                 call_span,
                 caller_for_call_built_ins,
                 caller_is_callback,
-                caller_is_checking_arg,
+                caller_is_implicit_guard,
                 ..
             }) = self.cont_stack.pop()
             else {
                 unreachable!();
             };
             self.current_vat = caller_vat;
-            if caller_is_callback || caller_is_checking_arg {
+            if caller_is_callback || caller_is_implicit_guard {
                 *built_ins = caller_for_call_built_ins;
             } else {
                 built_ins.extend(caller_for_call_built_ins);
@@ -6060,8 +6088,11 @@ impl<'a> Vm<'a> {
                     EvalError::Runtime(e.with_span(span.clone()))
                 })?;
                 let item = pos_args.into_iter().next().expect("checked len == 1");
+                let at_vat_boundary =
+                    !span_non_empty(&span) && self.call_stack.len() == self.active_vat_call_base();
                 let mode = GuardCallMode::Direct {
                     method_name: name.clone(),
+                    at_vat_boundary,
                 };
                 if name.as_str() == Some("assertAccepts") {
                     let item_class = item.class_name_wtf8();
@@ -7240,7 +7271,7 @@ impl<'a> Vm<'a> {
             call_built_ins,
             caller_for_call_built_ins: Vec::new(),
             caller_is_callback: false,
-            caller_is_checking_arg: false,
+            caller_is_implicit_guard: false,
         });
         self.current_vat = callee_vat;
 
@@ -7315,7 +7346,7 @@ impl<'a> Vm<'a> {
             call_built_ins,
             caller_for_call_built_ins,
             caller_is_callback: built_ins.is_callback,
-            caller_is_checking_arg: built_ins.is_checking_arg,
+            caller_is_implicit_guard: built_ins.is_implicit_guard,
         });
         self.current_vat = callee_vat;
 

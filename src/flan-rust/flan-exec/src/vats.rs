@@ -3804,4 +3804,127 @@ const overInit = try {
             .expect("spawn thread");
         handle.join().expect("thread completed");
     }
+
+    #[test]
+    fn forwarded_guard_assert_accepts_frames_match_js() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+import { arrayOf } from core:guards
+
+class BadArity {
+  public accepts() => true
+  public assertAccepts(unused x) {}
+}
+
+const deadVat = vats.make(flanCode.parse("fn main() => fn () => 42"))
+const dead = deadVat.init()
+deadVat.end()
+
+const K = vats.make(flanCode.parse("""
+  import { arrayOf, union, from } from core:guards
+  fn names(f) => try { => f() } catch (e) { => e.stack.map(fn (-, x) => x[@name] ?? "-") }
+  fn run(g, v) => {
+    const_:   names(fn () { const x :: g = v; return x }),
+    let_:     names(fn () { let x :: g = v; return x }),
+    assign_:  names(fn () { let x :: ?g; x = v; return x }),
+    result_:  names(fn () { return (fn () :: g => v)() }),
+    arg_:     names(fn () { return (fn (x :: g) => x)(v) }),
+    expl_:    names(fn () { return g.assertAccepts(v) }),
+    arrArg:   names(fn () { const h = arrayOf(g); return (fn (x :: h) => x)([1]) }),
+    arrConst: names(fn () { const h = arrayOf(g); const x :: h = [1]; return x }),
+    uniArg:   names(fn () { const h = union(String, g); return (fn (x :: h) => x)(1) }),
+    fromArg:  names(fn () { const h = from(g); return (fn (x :: h) => x)(1) })
+  }
+  fn main() => run
+""")).init()
+
+fn sameNames(f) => try { => f() } catch (e) { => e.stack.map(fn (-, x) => x[@name] ?? "-") }
+const sameArrBadArity = sameNames(fn () {
+  const h = arrayOf(new BadArity())
+  return (fn (x :: h) => x)([1])
+})
+
+const rRefuse = K(arrayOf(Int), "a")
+const rDead = K(dead, "a")
+const rNoAcc = K(fn (x) => x, "a")
+const rThreeVat = K(arrayOf(dead), [1])
+
+=> [
+  // Refusing forwarded guard: implicit checks omit `*assertAccepts`, explicit keeps it.
+  rRefuse[@const_],
+  rRefuse[@let_],
+  rRefuse[@assign_],
+  rRefuse[@result_],
+  rRefuse[@arg_],
+  rRefuse[@expl_],
+  // Dead forwarded guard: `const`/`let`/assign/result/expl keep `*assertAccepts`, `arg` omits it.
+  rDead[@const_],
+  rDead[@let_],
+  rDead[@assign_],
+  rDead[@result_],
+  rDead[@arg_],
+  rDead[@expl_],
+  // `arrayOf(g)` / `union(String, g)` / `from(g)` with failing forwarder `g`: keeps `*assertAccepts`.
+  rNoAcc[@arrArg],
+  rNoAcc[@arrConst],
+  rNoAcc[@uniArg],
+  rDead[@arrArg],
+  rDead[@uniArg],
+  rDead[@fromArg],
+  // 3-vat `arrayOf(dead)`: `const`/explicit keep `*assertAccepts`, `arg` omits it.
+  rThreeVat[@const_],
+  rThreeVat[@arg_],
+  rThreeVat[@expl_],
+  // Same-vat `arrayOf(badArity)` still omits `*assertAccepts`.
+  sameArrBadArity
+]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        let expected = concat!(
+            "[",
+            // rRefuse
+            "[\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[\"-\",\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // rDead
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // rNoAcc + rDead inside arrayOf/union/from
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // rThreeVat
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // sameArrBadArity
+            "[\"-\",@sameNames,\"-\"]",
+            "]"
+        );
+        assert_eq!(rendered, expected);
+    }
 }
