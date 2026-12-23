@@ -32,7 +32,8 @@ import { SystemIotas } from '@this/data-model';
  *
  * The plan of a desugared program also says which call in it is the outermost
  * one, by which the desugaring runs the program's own code
- * ({@link #isOutermostCall}).
+ * ({@link #isOutermostCall}), and which functions in it are none of the
+ * program's text ({@link #isUnlocated}).
  */
 export class IotaPlan {
   /**
@@ -51,6 +52,12 @@ export class IotaPlan {
   #outermostCall;
 
   /**
+   * @type {Readonly<Set<object>>} The functions which are none of the program's
+   * text (see {@link #isUnlocated}).
+   */
+  #unlocated;
+
+  /**
    * Constructs an instance.
    *
    * @param {ReadonlyMap<object, IotaMaker>} functions The makers of the
@@ -58,11 +65,15 @@ export class IotaPlan {
    * @param {ReadonlyMap<object, ClassIotaMakers>} classes The same, of classes.
    * @param {?Call} [outermostCall] The call by which a program's desugaring
    *   runs the program's own code, or `null` (the default) for none.
+   * @param {Readonly<Set<object>>} [unlocated] The functions which are none of
+   *   the program's text (none by default).
    */
-  constructor(functions, classes, outermostCall = null) {
+  constructor(functions, classes, outermostCall = null,
+      unlocated = new Set()) {
     this.#functions     = functions;
     this.#classes       = classes;
     this.#outermostCall = outermostCall;
+    this.#unlocated     = unlocated;
     Object.freeze(this);
   }
 
@@ -102,6 +113,18 @@ export class IotaPlan {
     return this.#outermostCall === node;
   }
 
+  /**
+   * Indicates whether a node is none of the program's text though the program
+   * is around it, so that an error in it is not located at any part of that:
+   * a function which a top-level program's desugaring adds.
+   *
+   * @param {object} node The node.
+   * @returns {boolean} Whether it is.
+   */
+  isUnlocated(node) {
+    return this.#unlocated.has(node);
+  }
+
   //
   // Static members
   //
@@ -120,8 +143,16 @@ export class IotaPlan {
   static forDesugaring({ call, init, topLevel }) {
     const functions = new Map([[init, SystemIotas.INTERNAL]]);
     const classes   = new Map();
+    const unlocated = new Set();
 
     if (topLevel !== null) {
+      const { emit, face: faceNode } = topLevel;
+
+      for (const node of [init, emit, faceNode.instanceConstructor,
+        ...faceNode.instanceMethods]) {
+        unlocated.add(node);
+      }
+
       const face      = SystemIotas.FACE;
       const faceClass = SystemIotas.classOf(face);
 
@@ -134,7 +165,7 @@ export class IotaPlan {
       });
     }
 
-    return new IotaPlan(functions, classes, call);
+    return new IotaPlan(functions, classes, call, unlocated);
   }
 
   /**
