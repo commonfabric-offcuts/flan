@@ -80,7 +80,9 @@ export final class FlanCodeFormat extends DataFormat {
       value. It is an error with any other form.
     * prelude: Import statements, and nothing else, which the program is parsed
       after, as if it began with them. The program's imports then include those
-      which it uses.
+      which it uses. The spans of these are places in this text, and have
+      `"(prelude)"` as their `path`, as the location of a syntax error in it
+      does.
   * returns: The program's AST.
   ---
   public parse(

@@ -168,6 +168,7 @@ flan/vats/vats-errors/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode
 flan/vats/vats-errors/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("fn main()... [b7a5cf10] Grant `vats` is not supported yet
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat made.flan)" [dde2e8dd] Grant `vats` is not supported yet
 flan/vats/vats-errors/main.case.txt: flan --eval 'try { vats.make(dataFormats.flanCode.parse("imp... [9a271eda] Grant `vats` is not supported yet
+flan/vats/vats-errors/main.case.txt: flan --eval 'try { vats.make(dataFormats.flanCode.parse("nop... [b2a30332] Grant `vats` is not supported yet
 flan/vats/vats-errors/main.case.txt: flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn... [a3c6bc7b] Grant `vats` is not supported yet
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat data.flan)" [1bb1afd2] Grant `vats` is not supported yet
 flan/vats/vats-grants/main.case.txt: flan --eval "$(cat main.flan)" [964ee7e9] Grant `vats` is not supported yet

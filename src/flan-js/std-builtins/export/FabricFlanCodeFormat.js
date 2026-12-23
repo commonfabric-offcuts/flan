@@ -188,7 +188,7 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
         'prelude', ['String'], value.className, 'keyword');
     }
 
-    return FlanParser.parseImports(value.text, 'prelude');
+    return FlanParser.parseImports(value.text, '(prelude)');
   }
 
   /**
