@@ -80,10 +80,10 @@ export class AstWalk {
 
     switch (node.kind) {
       case 'block': {
-        const inner = plus(() => [
-          ...((node.breakerName === null) ? [] : [node.breakerName]),
-          ...node.vars.map((/** @type {*} */ v) => v.name),
-          ...node.funcs.map((/** @type {*} */ f) => f.name)]);
+        // A variable is in scope only after its own declaration, so what is in
+        // one before it may refer to a binding outside of the same name.
+        const inner = plus(() =>
+          (node.breakerName === null) ? [] : [node.breakerName]);
 
         for (let i = 0; i < node.vars.length; i++) {
           const v   = node.vars[i];
@@ -95,6 +95,12 @@ export class AstWalk {
           if (got !== null) {
             return got;
           }
+
+          inner?.add(v.name);
+        }
+
+        for (const f of node.funcs) {
+          inner?.add(/** @type {string} */ (f.name));
         }
 
         return walkAll(node.funcs, 'funcs', inner)

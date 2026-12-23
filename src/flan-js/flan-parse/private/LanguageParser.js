@@ -1691,7 +1691,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Tells whether a statement's first token, just read, begins a class: the
    * word `final`, or the word `class` but for a class-side reference,
-   * `class.<name>`.
+   * `class.<name>` or `class(*<message>)`.
    *
    * @param {Token} first The token.
    * @returns {boolean} Whether it begins a class.
@@ -1702,8 +1702,19 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return (first.text === Class.FINAL_KEYWORD)
-      || ((first.text === Class.KEYWORD)
-        && !this._prot_peek().isPunctuation('.'));
+      || ((first.text === Class.KEYWORD) && !this.#isSideRefAhead());
+  }
+
+  /**
+   * Tells whether what follows the word `class`, just read, makes it a
+   * class-side reference, and not the start of a class.
+   *
+   * @returns {boolean} Whether it does.
+   */
+  #isSideRefAhead() {
+    const next = this._prot_peek();
+
+    return next.isPunctuation('.') || next.isPunctuation('(');
   }
 
   /**
@@ -3441,7 +3452,9 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Class} The class.
    */
   #parseClassRest(first, doc) {
-    let isFinal = false;
+    // The class's own parts are read in line mode, whatever is around it.
+    const lineMode = this._prot_saveLineMode();
+    let   isFinal  = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
       isFinal = true;
@@ -3485,7 +3498,7 @@ export class LanguageParser extends LanguageValueParser {
     const superclass = this.#parseExtendsElseNull()
       ?? VarRef.of(LanguageParser.#OBJECT_NAME, null);
 
-    this._prot_expectPunctuation('{');
+    const open = this._prot_expectPunctuation('{');
 
     /** @type {Array<*>} */
     const vars       = [];
@@ -3740,6 +3753,8 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared    = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
+
+    this._prot_restoreLineMode(lineMode, open.position);
 
     if ((implicitInits.size !== 0) && (construct !== null)) {
       const argNames = new Set(construct.args.flatMap((a) =>
@@ -5529,9 +5544,7 @@ export class LanguageParser extends LanguageValueParser {
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
         } else if (token.text === Class.SUPER_NAME) {
           return this.#parseSuperRest(token);
-        } else if ((token.text === Class.KEYWORD)
-            && (this._prot_peek().isPunctuation('.')
-              || this._prot_peek().isPunctuation('('))) {
+        } else if ((token.text === Class.KEYWORD) && this.#isSideRefAhead()) {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {
