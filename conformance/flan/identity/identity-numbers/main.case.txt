@@ -214,7 +214,7 @@ $ flan breaks.flan
 
 # A method is as any function.
 
-$ flan --eval 'class C { public m() { unused const u = return ?1 }; public n() => (block k { (fn () { break k ?2 })() }) }; const c = new C(); c.m(); c.n(); => [c.iota.sequence, intrinsics.iota().sequence]'
+$ flan --eval "$(cat optionalExits.flan)"
 [
   12,
   14

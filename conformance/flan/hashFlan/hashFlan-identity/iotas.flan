@@ -1,0 +1,13 @@
+const a = intrinsics.iota()
+const b = intrinsics.iota()
+const c = intrinsics.iota()
+
+[
+  a.hash(@flan).tag,
+  a.hash(@flan).blob.length,
+  a.hash(@flan) == a.hash(@flan),
+  a.hash(@flan) != b.hash(@flan),
+  b.hash(@flan) != c.hash(@flan),
+  a.hash(@flan) != c.hash(@flan),
+  a.hash(@flan) != a.sequence.hash(@flan)
+]

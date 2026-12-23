@@ -1,0 +1,123 @@
+#
+# A bracket form `x[k]` calls `op []`, which produces `void` for a key or
+# index that does not exist, wherever the form stands. The `void` is
+# accepted where a position accepts it, per the manual's "Producing
+# `void`", and is the error it is anywhere a value is required. (Each
+# type's own cases are in its `-methods` file.)
+#
+
+#
+# The positions which accept `void`: the operand of a presence test, each
+# operand of `??` but the last, an operand marked with a prefix `?` (an
+# argument, an array element, a record entry's value, an optional
+# declaration's expression), and a statement whose value is not used.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(...xs) => xs; const ?v = r[@b]; [r[@b]?, r[@a]?, r[@b] ?? @none, r[@b] ?? r[@c] ?? @none, f(?r[@b], ?r[@a]), [?r[@b], ?r[@a]], { x: ?r[@b], y: ?r[@a] }, v ?? @none]'
+[false,true,@none,@none,[1],[1],{y:1},@none]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; r[@a]; r[@b]; [10, 20][5]; "ab"[1]'
+1
+"b"
+--
+
+#
+# The forms which pass their result through to their own position: an
+# `if`'s and a conditional's branches, the last operand of `??`, and
+# parentheses; and a block's result, where it is marked `=> ?`.
+#
+
+$ fvi --no-read --write-format=compact --load-from=constructs.flan
+[@c,@i,@k,@p,false,@nested]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; const ?v = (true ? r[@b] : r[@a]); const ?w = r[@c] ?? r[@b]; [v?, w?]'
+[false,false]
+--
+
+#
+# A result marked with a prefix `?` accepts `void` too: a block's
+# `=> ?<expr>`, a function's `=> ?<expr>`, and the value of `return`,
+# `break`, and a named `break`, which escape with no value where it produces
+# `void`. Unmarked, each is a position where a value is required.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k) => ?r[k]; fn g(k) { => ?r[k] }; fn h(k) { return ?r[k] }; [f(@a), f(@b) ?? @f, g(@b) ?? @g, h(@a), h(@b) ?? @h]'
+[1,@f,@g,1,@h]
+--
+
+$ fvi --no-read --write-format=compact 'const r = { a: 1 }; [(block k { break k ?r[@b] }) ?? @k, (block k { break k ?r[@a] }), (while (true) { break ?r[@b] }) ?? @w, (while (true) { break ?r[@a] })]'
+[@k,1,@w,1]
+--
+
+#
+# The marked operand is one operand, as for any `?`.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { a: { b: 2 } }; [{ => ?r[@a][@b] }, { => ?(r[@z] ?? r[@a])[@b] }]'
+[2,2]
+--
+
+#
+# Where a value is required, the `void` is the error it is there: the
+# target of a call or of another bracket form (so `x[a][b] ?? d` fails for
+# a missing `a`), an argument or element without `?`, a test, a `const`'s
+# value, a block's or a function's `=>` result, and `return` and `break`,
+# each without `?`. A statement whose value is not used, and a top-level
+# statement, pass it on, as for any expression which produces `void`.
+#
+
+$ fvi --no-read 'const r = { a: 1 }; r[@x][@c] ?? 5'
+--
+stderr:
+program:1:21-29: Cannot use an expression which produces `void` as the receiver of a bracket form.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; fn f() => r[@b]; f() ?? 5'
+--
+stderr:
+program:1:31-35: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; fn f() { return r[@b] }; f() ?? 5'
+--
+stderr:
+program:1:37-41: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; [r[@b]] ?? 5'
+--
+stderr:
+program:1:22-26: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'const r = { a: 1 }; (true && r[@b]) ?? 5'
+--
+stderr:
+program:1:30-34: Cannot use an expression which produces `void` as an if test.
+--
+exit 1
+
+$ flan --eval 'const r = { a: 1 }; r[@b]; => 1'
+1
+--
+
+$ fvi --no-read '[10, 20][5]'
+--
+
+#
+# `flan --eval` with a marked expression prints nothing where it produces
+# `void`.
+#
+
+$ flan --eval '{ a: 1 }[@b]'
+--
+
+$ flan --eval '{ a: 1 }[@a]'
+1
+--

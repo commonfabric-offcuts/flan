@@ -1,0 +1,10 @@
+import { exact } from core:guards
+
+[
+  exact(1, span: { path: "f.flan", start: 3 }).name,
+  exact(1, span: { start: 3, length: 4 }).name,
+  exact(1, span: { start: 3 }).name,
+  exact(1, span: { path: "f.flan" }).name,
+  exact(1, span: {}).name,
+  exact(1, span: { length: 3 }).name
+]

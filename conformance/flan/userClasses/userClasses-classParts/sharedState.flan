@@ -1,0 +1,15 @@
+let made = 0
+
+class Shape {
+  constructor() { made += 1 }
+
+  static public made() => made
+}
+
+class Square extends Shape {}
+
+new Shape()
+new Square()
+new Square()
+
+=> [Shape.made(), Square.made()]

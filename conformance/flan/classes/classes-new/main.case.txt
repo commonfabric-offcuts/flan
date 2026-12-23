@@ -1,0 +1,348 @@
+#
+# `new <class>(<arguments>)` makes an instance of a class: it is a call of
+# the class's own method `op new` with the arguments. `Error` makes an error
+# from a problem, with optional `cause` and `stack`; every other class makes
+# no instance this way, and a `new` of a value which is not a class is an
+# error too.
+#
+
+#
+# `new Error(...)`: the problem, and a cause and a stack, each optional.
+#
+
+$ fvi --no-read --write-format=compact 'const e = new Error(#my.P@1 { x: 1 }); [e.problem, e.cause ?? @none, e instanceof Error, e.class == Error]'
+[#my.P@1{x:1},@none,true,true]
+--
+
+$ fvi --no-read --write-format=compact 'const c = new Error(#my.C@1(1)); const e = new Error(#my.P@1(2), cause: c); [e.problem, e.cause.problem, e.cause == c]'
+[#my.P@1(2),#my.C@1(1),true]
+--
+
+$ fvi --no-read --write-format=compact '[new Error(#my.P@1(1), stack: []).stack, new Error(#my.P@1(1), stack: [{ name: @x, span: { start: 1 } }]).stack]'
+[[],[{name:@x,span:{start:1}}]]
+--
+
+# A frame of the stack may be built in, which `true` says.
+$ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: true, name: @map, span: { path: "core:base" } }]).stack'
+[
+  {
+    builtIn: true,
+    name: @map,
+    span: {
+      path: "core:base"
+    }
+  }
+]
+--
+
+$ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: false, span: {} }])'
+--
+stderr:
+program:1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`.
+--
+exit 1
+
+$ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: 1, span: {} }])'
+--
+stderr:
+program:1:1-56: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`.
+--
+exit 1
+
+# The keyword arguments may be given with `?`, and the arguments spread.
+$ fvi --no-read --write-format=compact 'let ?c; const e = new Error(#my.P@1(1), cause: ?c); [e.cause ?? @none, new Error(...[#my.P@1(2)]).problem]'
+[@none,#my.P@1(2)]
+--
+
+# `new` goes on with what follows its `)`, as any call does; the class may be
+# a namespace's binding, or in parentheses.
+$ fvi --no-read --write-format=compact '[new Error(#my.P@1(1)).problem, new base.Error(#my.P@1(2)).problem, new (base.Error)(#my.P@1(3)).problem]'
+[#my.P@1(1),#my.P@1(2),#my.P@1(3)]
+--
+
+# `new C(a)` is the method call `C."op new"(a)`.
+$ fvi --no-read --write-format=compact 'Error."op new"(#my.P@1(1)).problem'
+#my.P@1(1)
+--
+
+#
+# The stack is captured at the `new`, its first frame the `new` itself; an
+# error made with `new` and thrown later keeps that stack.
+#
+
+$ fvi --no-read --write-format=compact 'fn make() { return new Error(#my.P@1(1)) }; const e = make(); [e.stack[0][@name], e.stack[0][@span][@start], e.stack[1][@span][@start]]'
+[@make,19,54]
+--
+
+$ fvi --no-read --write-format=compact 'const e = new Error(#my.P@1(1)); try { throw e } catch (x) { => [x == e, x.stack[0][@span][@start]] }'
+[true,10]
+--
+
+#
+# A `throw` of a pickle, and the braced `throw`, make the same `Error` that
+# `new` does, its stack captured at the `throw`.
+#
+
+$ fvi --no-read --write-format=compact --load-from=likeThrown.flan
+[true,true,true,true]
+--
+
+#
+# A wrong argument to `Error`'s `op new` is an error, as any method's is,
+# and a catchable one.
+#
+
+$ fvi --no-read 'new Error(1)'
+--
+stderr:
+program:1:1-12: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'new Error()'
+--
+stderr:
+program:1:1-11: Method `."op new"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), cause: 3)'
+--
+stderr:
+program:1:1-28: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: 3)'
+--
+stderr:
+program:1:1-28: Keyword argument `stack` must be an `Array`; got a value of class `Int`.
+--
+exit 1
+
+# A stack is an `array` of frames, each a record of a `span` (holding only
+# a `path`, a `start`, and a `length`) and, optionally, a `name`, a
+# `symbol`, as an error's `stack` gives them: so it is data.
+$ fvi --no-read 'new Error(#p@1(1), stack: [1])'
+--
+stderr:
+program:1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ name: @f }])'
+--
+stderr:
+program:1:1-41: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has no `span`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, name: "f" }])'
+--
+stderr:
+program:1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout }])'
+--
+stderr:
+program:1:1-54: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has an unknown key, `out`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout, aa: 1 }])'
+--
+stderr:
+program:1:1-61: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `aa` and `out`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { at: stdout } }])'
+--
+stderr:
+program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has an unknown key, `at`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { zz: 1, at: stdout } }])'
+--
+stderr:
+program:1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `at` and `zz`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { start: "3" } }])'
+--
+stderr:
+program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: 3 }])'
+--
+stderr:
+program:1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), what: 3)'
+--
+stderr:
+program:1:1-27: Method `."op new"()` takes no keyword argument `what`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), what: 3, stack: [], aa: 4)'
+--
+stderr:
+program:1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
+--
+exit 1
+
+# Whatever the order written, a keyword which is not taken is reported before
+# a wrong value, and a wrong `cause` before a wrong `stack`.
+
+$ flan --eval 'new Error(#p@1(1), cause: 3, bogus: 1)'
+--
+stderr:
+program:1:1-38: Method `."op new"()` takes no keyword argument `bogus`.
+--
+exit 1
+
+$ flan --eval 'new Error(#p@1(1), zork: 1, cause: 3)'
+--
+stderr:
+program:1:1-37: Method `."op new"()` takes no keyword argument `zork`.
+--
+exit 1
+
+$ flan --eval 'new Error(#p@1(1), stack: 1, cause: 3)'
+--
+stderr:
+program:1:1-38: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.problem }'
+#core.problem.ArgWrongClass@1{callee:@method,className:@Int,expected:[@Pickle],index:1,name:@"op new"}
+--
+
+#
+# Every other class makes no instance with `new`: the abstract classes, the
+# classes of the data types, and the classes of objects only the system
+# makes. A `new` of a value which is not a class is an error too.
+#
+
+$ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } from core:base; [Any, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (-, c) { try { new (c)() } catch (e) { return e.problem } })'
+[#core.problem.NotConstructable@1{className:@Any},#core.problem.NotConstructable@1{className:@Value},#core.problem.NotConstructable@1{className:@Object},#core.problem.NotConstructable@1{className:@Int},#core.problem.NotConstructable@1{className:@Record},#core.problem.NotConstructable@1{className:@Pickle},#core.problem.NotConstructable@1{className:@Function},#core.problem.NotConstructable@1{className:@OutputStream},#core.problem.NotConstructable@1{className:@Iota},#core.problem.NotConstructable@1{className:@Class}]
+--
+
+$ fvi --no-read 'new Int(1)'
+--
+stderr:
+program:1:1-10: Cannot make an instance of class `Int` with `new`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (-, v) { try { new (v)() } catch (e) { return e.problem } })'
+[#core.problem.NotAClass@1{className:@Int,operator:@new},#core.problem.NotAClass@1{className:@OutputStream,operator:@new},#core.problem.NotAClass@1{className:@Record,operator:@new}]
+--
+
+$ fvi --no-read 'new stdout()'
+--
+stderr:
+program:1:1-12: Cannot use `new` with a value of class `OutputStream`: it is not a class.
+--
+exit 1
+
+#
+# Syntax: the class is a name or in parentheses, and the arguments are
+# required; `new` is a reserved word.
+#
+
+$ fvi --no-read 'new'
+--
+stderr:
+program:1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'new 5()'
+--
+stderr:
+program:1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'new base.Error'
+--
+stderr:
+program:1:1: A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'const r = { c: 1 }; new r[@c](1)'
+--
+stderr:
+program:1:21: A `new`'s class must be a name or be in parentheses: write `new (<class>)(<args>)`.
+--
+exit 2
+
+$ fvi --no-read 'const new = 1'
+--
+stderr:
+program:1:7: Cannot declare `new`: it is a reserved word.
+--
+exit 2
+
+#
+# The AST: a `new` is a `Call` of `op new` on the class.
+#
+
+$ flan --debug-ast --eval 'new base.Error(#p@1(1))'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    message: #core.flan.ast.Message@1 {
+      args: [
+        #core.flan.ast.Literal@1 {
+          span: {
+            length: 7,
+            start: 15
+          },
+          value: #p@1(1)
+        }
+      ],
+      name: @"op new"
+    },
+    span: {
+      length: 23,
+      start: 0
+    },
+    target: #core.flan.ast.VarRef@1 {
+      name: @base.Error,
+      span: {
+        length: 10,
+        start: 4
+      }
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Error,
+          name: @base.Error
+        }
+      ],
+      namespace: @base,
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 23,
+    path: "program",
+    start: 0
+  }
+}
+--

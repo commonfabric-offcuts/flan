@@ -1,0 +1,24 @@
+fn f(n) {
+  const m = n + 1
+  return m
+}
+
+f(1)
+
+fn g(x) {
+  if (x == 1) {
+    return @one
+  } else if (x == 2) {
+    return @two
+  } else {
+    return @other
+  }
+}
+
+[g(1), g(2), g(3)]
+
+fn h(x) {
+  if (x) { return 1 }
+}
+
+[h(true), h(false) ?? @none]

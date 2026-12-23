@@ -1,0 +1,17 @@
+class K {
+  static const V = @outer
+
+  static public get() => K.V
+
+  static public inner() {
+    class K {
+      static const V = @inner
+
+      static public get() => K.V
+    }
+
+    return K.get()
+  }
+}
+
+=> [K.get(), K.inner()]

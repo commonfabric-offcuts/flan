@@ -1,0 +1,10 @@
+class A {
+  static const TAG = this.name
+
+  public t() => class.TAG
+  static public st() => A.TAG
+}
+
+class B extends A {}
+
+=> [new A().t(), new B().t(), A.st(), B.st()]

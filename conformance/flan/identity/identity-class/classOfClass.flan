@@ -1,0 +1,10 @@
+import { Class } from core:base
+
+stdout.class.class.class == Class
+Class.class.class == Class
+Class.class.name
+
+Function.superclass == Object
+Class.superclass == Object
+[Object.superclass == Any, Value.superclass == Any]
+Any.superclass ?? @none

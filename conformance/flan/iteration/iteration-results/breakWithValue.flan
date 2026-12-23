@@ -1,0 +1,10 @@
+fn firstOver(xs, limit) {
+  return (block found {
+    xs.forEach(fn (-, v) {
+      if (v > limit) { break found v }
+    })
+    => @none
+  })
+}
+
+[firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]
