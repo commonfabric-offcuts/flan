@@ -108,7 +108,7 @@ The methods are of these kinds:
   values](../../../../../docs/flan/comparing.md#what-an-operator-does) has what
   the comparison methods do.
 * What the other forms call: [`.interpolate()`](#interpolate),
-  [`.pickle()`](#pickle), [`.quantFrom()`](#quantfrom),
+  [`.pickleFrom()`](#picklefrom), [`.quantFrom()`](#quantfrom),
   [`.hashFrom()`](#hashfrom), [`.message()`](#message), [`.array()`](#array-1),
   [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
@@ -1044,7 +1044,7 @@ export final class Intrinsics extends Object {
 
   ```console
   $ flan
-  > intrinsics.pickle(@Count@1, 3)
+  > intrinsics.pickleFrom(@Count@1, 3)
   #Count@1(3)
   ```
 
@@ -1054,7 +1054,7 @@ export final class Intrinsics extends Object {
     * payload: The payload, which may be any value.
   * returns: The pickle.
   ---
-  public pickle(unused tag :: Symbol, unused payload) :: Pickle {
+  public pickleFrom(unused tag :: Symbol, unused payload) :: Pickle {
     throw #core.DocSkeleton@1 {}
   }
 
