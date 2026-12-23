@@ -35,10 +35,12 @@ $ fvi --no-read --write-format=compact '`${1}`; `${1}${2}${"three"}`; `${"a"}b${
 # operator.
 #
 
-$ fvi --no-read --write-format=compact \
-  'const n = 5; `${-1 as Float} ${-1 as Float}${+2 as Float}`; `${n}${-n}${- 1}`'
-"-1.0 -1.02.0"
-"5-5-1"
+$ flan --eval \
+  'const n = 5; => [`${-1 as Float} ${-1 as Float}${+2 as Float}`, `${n}${-n}${- 1}`]'
+[
+  "-1.0 -1.02.0",
+  "5-5-1"
+]
 --
 
 #

@@ -97,14 +97,7 @@ $ flan --debug-ast --eval 'f(1 /* c */, ...xs)'
 # the call which makes the arguments of `.with()`.
 #
 
-$ fvi --read-format=flan-code --read-value='{ : /* c */ ?a }' \
-  --write-format=compact \
-  'const c = it.payload[@body].payload[@statements][0]; const w = c.payload[@message].payload[@message].payload[@args]; w[1].payload[@message].payload[@args][1].payload[@span]'
+$ flan optionalSpans.flan
 {length:2,start:12}
---
-
-$ fvi --read-format=flan-code --read-value='f(: /* c */ ?a)' \
-  --write-format=compact \
-  'const c = it.payload[@body].payload[@statements][0]; const k = c.payload[@message].payload[@message].payload[@args][2]; const w = k.payload[@message].payload[@message].payload[@args]; w[1].payload[@message].payload[@args][1].payload[@span]'
 {length:2,start:12}
 --
