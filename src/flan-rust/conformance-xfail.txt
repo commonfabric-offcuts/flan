@@ -132,6 +132,7 @@ flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.f
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] flan: `--debug-ast` is not supported yet
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] flan: `--debug-ast` is not supported yet
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] flan: `--debug-ast` is not supported yet
+flan/errors/errors-frames/main.case.txt: flan vat.flan [c45ddf7e] Grant `vats` is not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [a127e5e9] Serialized `fval1:` AST programs are not supported yet

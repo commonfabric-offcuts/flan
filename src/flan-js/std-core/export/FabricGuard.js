@@ -252,8 +252,12 @@ export class FabricGuard extends FabricObject {
           'method', guard.name, 'accepts');
       }
 
+      FabricObject.noteCallback();
+
       return FabricGuard.#booleanOfMethodResult('accepts', method.call([item]));
     } else if (guard instanceof FabricForwarder) {
+      FabricObject.noteCallback();
+
       const result = guard.forward(
         'accepts', [item], FabricGuard.#NO_KEYWORDS);
 
@@ -476,6 +480,8 @@ export class FabricGuard extends FabricObject {
       iotaFactory.makeIota(iotaName),
       guardName,
       (item) => {
+        FabricObject.noteCallback();
+
         const result = caller([item]);
 
         if (result instanceof FabricBoolean) {

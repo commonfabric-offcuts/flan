@@ -170,6 +170,12 @@ export class FabricObject extends BaseFabricValue {
   static TYPE_NAME = 'object';
 
   /**
+   * @type {?() => void} What {@link #noteCallback} calls, or `null` where no
+   * language runtime has registered it.
+   */
+  static #callbackNote = null;
+
+  /**
    * @type {string} The name an anonymous function or class has: what its
    * `get name` yields, and what an anonymous class's own body binds. Its
    * `iota` has no name, so that its written form shows its sequence number.
@@ -178,9 +184,8 @@ export class FabricObject extends BaseFabricValue {
 
   /**
    * Gets what calls a method argument which the method calls (as `map` calls
-   * the function it is given), as a call `f(...)` of it does: any value
-   * which can be called, which is an object with the method `op ()` (see
-   * {@link #callerElseNull}).
+   * the function it is given), as {@link #callerForLater} does, and notes that
+   * the method is about to call it (see {@link #noteCallback}).
    *
    * @param {string} method The method name, without the dot.
    * @param {number} index Which argument (1-based).
@@ -189,6 +194,27 @@ export class FabricObject extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if it cannot be called.
    */
   static callerForArg(method, index, value) {
+    const caller = FabricObject.callerForLater(method, index, value);
+
+    FabricObject.noteCallback();
+
+    return caller;
+  }
+
+  /**
+   * Gets what calls an argument which a method or function is given to be
+   * called once it has returned (as `from()` in `core:guards` is given a
+   * predicate), as a call `f(...)` of it does: any value which can be called,
+   * which is an object with the method `op ()` (see {@link #callerElseNull}).
+   * What is to call it notes that then (see {@link #noteCallback}).
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {Caller} What calls it.
+   * @throws {FlanRuntimeError} Thrown if it cannot be called.
+   */
+  static callerForLater(method, index, value) {
     // A program's value, so checked: what it is is not known by construction.
     const caller = (value instanceof FabricObject)
       ? value.callerElseNull()
@@ -201,6 +227,33 @@ export class FabricObject extends BaseFabricValue {
     }
 
     return caller;
+  }
+
+  /**
+   * Notes that the built-in method being called is about to call a program's
+   * code (a function it was given, or a method of an object), for the language
+   * runtime's stack traces, which give the built-in a frame between what it
+   * calls and the code which called it. A built-in calls this each time, or
+   * once for a run of such calls.
+   */
+  static noteCallback() {
+    FabricObject.#callbackNote?.();
+  }
+
+  /**
+   * Registers what {@link #noteCallback} calls, as the language runtime does.
+   * It is registered once.
+   *
+   * @param {() => void} note The function.
+   */
+  static registerCallbackNote(note) {
+    if (typeof note !== 'function') {
+      throw FlanArgError.mustBe('note', 'function');
+    } else if (FabricObject.#callbackNote !== null) {
+      throw FlanArgError.mustBe('note', 'the only one registered');
+    }
+
+    FabricObject.#callbackNote = note;
   }
 
   static {

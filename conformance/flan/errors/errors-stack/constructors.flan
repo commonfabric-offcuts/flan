@@ -62,7 +62,9 @@ fn show(name, f, arg) {
   try { f(arg) } catch (e) {
     let result = name.string
 
-    e.stack[..e.stack.length - 4].forEach(fn (-, at) {
+    const frames = e.stack.filter(fn (-, frame) => !frame[@builtIn]?)
+
+    frames[..frames.length - 4].forEach(fn (-, at) {
       result = `${result} ${errors.locationOf(at[@span], text)}`
     })
 

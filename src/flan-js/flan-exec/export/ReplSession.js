@@ -194,9 +194,11 @@ export class ReplSession {
     const iotaFactory = state.iotaFactory;
     const vatCall     = state.vatCall;
 
-    state.top         = null;
-    state.callSite    = null;
-    state.iotaFactory = this.#env.iotaFactory;
+    state.top           = null;
+    state.callSite      = null;
+    state.iotaFactory   = this.#env.iotaFactory;
+    // An interrupt in the middle of a check would leave this set.
+    state.isCheckingArg = false;
 
     this.#undoLog.begin();
 

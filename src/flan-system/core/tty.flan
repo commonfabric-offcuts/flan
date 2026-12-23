@@ -279,7 +279,7 @@ entry3:1:1-25: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, 
   2.5.1: the luma coefficients `modeOf` judges by.
 ---
 
-import { contentOf, raise } from sys:moduleErrors
+import { contentOf } from sys:moduleErrors
 
 ---
 The facts naming `resolvePalette()` in the problem of an argument to it
@@ -386,12 +386,12 @@ must be.
   * why: What is wrong with it, as a sentence.
 ---
 fn badPalette(facts :: Record, index :: Int, why :: String) :: void {
-  raise(#core.problem.ArgNotWellFormed@1 {
+  throw #core.problem.ArgNotWellFormed@1 {
     ...facts,
     expected: "a palette record",
     :index,
     :why
-  })
+  }
 }
 
 ---
@@ -743,12 +743,12 @@ record is one (likewise), and then that each key is a span kind or
 ---
 fn checkPalette(facts :: Record, index :: Int, palette) :: void {
   if (!(palette instanceof Record)) {
-    raise(#core.problem.ArgWrongClass@1 {
+    throw #core.problem.ArgWrongClass@1 {
       ...facts,
       expected:  [@Record],
       :index,
       className: palette.class.name
-    })
+    }
   }
 
   const fail = fn (why) => badPalette(facts, index, `Invalid color: ${why}.`)
@@ -809,19 +809,19 @@ export fn resolvePalette(palette, depth) :: Record {
   checkPalette(RESOLVE_FACTS, 1, palette)
 
   if (!(depth instanceof Symbol)) {
-    raise(#core.problem.ArgWrongClass@1 {
+    throw #core.problem.ArgWrongClass@1 {
       ...RESOLVE_FACTS,
       expected:  [@Symbol],
       index:     2,
       className: depth.class.name
-    })
+    }
   } else if (!DEPTHS.locate(depth)?) {
-    raise(#core.problem.ArgWrongValue@1 {
+    throw #core.problem.ArgWrongValue@1 {
       ...RESOLVE_FACTS,
       index:    2,
       expected: DEPTHS_TEXT,
       actual:   `$`${depth}$``
-    })
+    }
   }
 
   const fail = fn (why) => badPalette(RESOLVE_FACTS, 1, why)

@@ -2,6 +2,7 @@ import { MessageText } from '@this/text-syntax';
 
 import { FlanError } from '#x/FlanError';
 
+/** @typedef {import('#x/FlanRuntimeError').ErrorFrame} ErrorFrame */
 /** @typedef {import('#x/FlanRuntimeError').ErrorSpan} ErrorSpan */
 /**
  * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
@@ -78,6 +79,12 @@ export class FlanSyntaxError extends FlanError {
   #callSpan = null;
 
   /**
+   * @type {?ReadonlyArray<ErrorFrame>} The frames of the built-ins which raised
+   * this error, which that call called, or `null` if that is not settled.
+   */
+  #builtIns = null;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} message The message, without any location information.
@@ -106,6 +113,15 @@ export class FlanSyntaxError extends FlanError {
   //
   // Instance members
   //
+
+  /**
+   * @returns {?ReadonlyArray<ErrorFrame>} For an error raised by a call which a
+   * program made as it ran, the frames of the built-ins which raised it (see
+   * `FlanRuntimeError#builtIns`), or `null` for any other.
+   */
+  get builtIns() {
+    return this.#builtIns;
+  }
 
   /**
    * @returns {?ErrorSpan} The span of the call which raised it, in the program
@@ -2707,12 +2723,19 @@ export class FlanSyntaxError extends FlanError {
    * ({@link #callSpan}): the error itself, which is given the span unless it
    * has one already, that of the call inside this one which raised it.
    *
+   * Likewise with the frames of the built-ins it arose in ({@link #builtIns}).
+   *
    * @param {FlanSyntaxError} error The error.
    * @param {?ErrorSpan} span The call's span, or `null` for none.
+   * @param {?ReadonlyArray<ErrorFrame>} [builtIns] The frames, or `null` (the
+   *   default) not to settle that.
    * @returns {FlanSyntaxError} `error`.
    */
-  static withCallSpan(error, span) {
-    error.#callSpan ??= span;
+  static withCallSpan(error, span, builtIns = null) {
+    if (error.#callSpan === null) {
+      error.#builtIns ??= builtIns;
+      error.#callSpan   = span;
+    }
 
     return error;
   }
@@ -2741,6 +2764,7 @@ export class FlanSyntaxError extends FlanError {
     result.#formatName = formatName;
     result.#endsRun    = error.#endsRun;
     result.#callSpan   = error.#callSpan;
+    result.#builtIns   = error.#builtIns;
 
     return result;
   }

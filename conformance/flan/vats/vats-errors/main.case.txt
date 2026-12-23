@@ -87,6 +87,10 @@ $ flan --eval "$(cat ended-stack.flan)"
   "Array too long: more than 4294967295 elements.",
   [
     [
+      "core:base",
+      @with
+    ],
+    [
       "grower:1:15-25",
       @grow
     ],
@@ -106,11 +110,19 @@ $ flan --eval "$(cat afterError.flan)"
 [
   [
     [
+      "core:base",
+      @parse
+    ],
+    [
       "reader:4:19-32",
       @read
     ]
   ],
   [
+    [
+      "core:base",
+      @parse
+    ],
     [
       "reader:4:19-32",
       @read

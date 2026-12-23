@@ -62,7 +62,7 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.write(stdout, [1.5], la
 @dark
 --
 
-$ fvi --no-read --write-format=compact 'try { [1][@x] } catch (e) { => [errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
+$ fvi --no-read --write-format=compact 'try { [1][@x] } catch (e) { => [errors.messageOf(e), errors.locationOf(e)] }'
 ["Index must be an `Int`; got a value of class `Symbol`.","program@6+7"]
 --
 
