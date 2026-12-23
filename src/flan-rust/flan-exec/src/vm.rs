@@ -293,11 +293,7 @@ impl UnwindReason {
                 marker.mark_opt_value(val);
             }
             Self::Error(err) => {
-                let mut cur: Option<&ErrorObject> = Some(err.as_ref());
-                while let Some(e) = cur {
-                    marker.mark_value(&e.problem);
-                    cur = e.cause.as_deref();
-                }
+                marker.mark_value(&RuntimeValue::Error(Arc::clone(err)));
             }
             Self::EndedVat(_) => {}
         }

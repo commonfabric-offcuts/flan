@@ -3030,4 +3030,46 @@ const b = seqOf(v.children[0])
         heap.collect_garbage_with_vats(&mut vats, |_| {});
         assert_eq!(vats.vat_count(), 1);
     }
+
+    #[test]
+    fn unwinding_error_keeps_crossing_identity_across_gc_in_finally() {
+        for (mode, iters) in [
+            (TestGcMode::Disabled, 5_000),
+            (TestGcMode::Normal, 5_000),
+            (TestGcMode::ForceEveryAlloc, 200),
+        ] {
+            let src = format!(
+                r#"
+import {{ flanCode }} from core:dataFormats
+const child = vats.make(flanCode.parse("fn main() => fn (g) {{ try {{ g() }} finally {{ let i = 0; while (i < {iters}) {{ i = (fn (x) => x + 1)(i) }} }} }}")).init()
+const before = intrinsics.iota().sequence
+=> try {{
+  child(fn () {{ throw #my.e@1 {{}} }})
+}} catch (e) {{
+  => [e.iota.sequence - before, intrinsics.iota().sequence - before]
+}}
+"#
+            );
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(&src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered, "[2,3]",
+                "unwinding error identity differed under {mode:?}"
+            );
+        }
+    }
 }
