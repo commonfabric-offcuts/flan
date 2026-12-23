@@ -77,6 +77,26 @@ program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
 --
 exit 1
 
+# With no value, the statement ends after the name, or its guard.
+
+$ flan --eval 'let ?x 1; x'
+--
+stderr:
+program:1:8: Unexpected token `1`; expected end of statement.
+--
+exit 1
+
+$ flan --eval '{ let x :: ?Int x = 1 }'
+--
+stderr:
+program:1:17: Unexpected token `x`; expected end of statement or `}`.
+--
+exit 1
+
+$ flan --eval '{ unused let ?x }; let ?y; => y?'
+false
+--
+
 $ flan --eval 'let x = 1; x = ?2'
 --
 stderr:

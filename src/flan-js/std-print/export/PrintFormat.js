@@ -1,5 +1,8 @@
+import { DebugStringifier } from '@this/codec-debug';
+import { CutLimits } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { PrintStyle } from '#x/PrintStyle';
 
@@ -33,6 +36,12 @@ export class PrintFormat {
    * It means nothing for the compact one.
    */
   #indent;
+
+  /**
+   * @type {CutLimits} The limits past which the `debug` format cuts its text
+   * short. They mean nothing for the other formats.
+   */
+  #limits;
 
   /** @type {?PrintStyle} How the output is styled, or `null` for plain. */
   #style;
@@ -88,11 +97,13 @@ export class PrintFormat {
    *   {@link PrintFormat.MAX_INDENT}.
    * @param {boolean} [showsState] Whether the `debug` format shows an
    *   object's state: see {@link #withState}. Default `false`.
+   * @param {CutLimits} [limits] The limits past which the `debug` format cuts
+   *   its text short. Default {@link DebugStringifier.DEFAULT_LIMITS}.
    */
   constructor(format, indented, prefixed, style = null,
       width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false,
       unspecified = [], indent = PrintFormat.DEFAULT_INDENT,
-      showsState = false) {
+      showsState = false, limits = DebugStringifier.DEFAULT_LIMITS) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FlanArgError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -122,6 +133,8 @@ export class PrintFormat {
       throw FlanArgError.mustBe('indent', 'integer in range');
     } else if (typeof showsState !== 'boolean') {
       throw FlanArgError.mustBe('showsState', 'boolean');
+    } else if (!(limits instanceof CutLimits)) {
+      throw FlanArgError.mustBe('limits', 'CutLimits');
     }
 
     this.#format   = format;
@@ -132,6 +145,7 @@ export class PrintFormat {
     this.#indent   = indent;
 
     this.#showsState        = showsState;
+    this.#limits            = limits;
 
     this.#incrementalWrites = incrementalWrites;
     this.#unspecified       = Object.freeze([...unspecified]);
@@ -166,6 +180,14 @@ export class PrintFormat {
   /** @returns {boolean} Whether the layout is the indented one. */
   get indented() {
     return this.#indented;
+  }
+
+  /**
+   * @returns {CutLimits} The limits past which the `debug` format cuts its text
+   * short.
+   */
+  get limits() {
+    return this.#limits;
   }
 
   /** @returns {boolean} Whether the output has the format's prefix. */
@@ -209,7 +231,8 @@ export class PrintFormat {
   /**
    * Tells whether this format is the same as another in every part: the
    * format, the layout and its indentation, the prefix, the width, the
-   * writing as made, the state shown, and the style options not given, and
+   * writing as made, the state shown, the limits past which the text is cut
+   * short, and the style options not given, and
    * either no style for both or a style of the very same palette record
    * for both (two palettes which are only equal count as different). Two
    * such formats print alike, so that a printer made for one serves the
@@ -235,6 +258,7 @@ export class PrintFormat {
       && (this.#width === other.#width)
       && (this.#incrementalWrites === other.#incrementalWrites)
       && (this.#showsState === other.#showsState)
+      && this.#limits.sameAs(other.#limits)
       && ((style === otherStyle)
         || ((style !== null) && (otherStyle !== null)
           && (style.palette === otherStyle.palette)))
@@ -268,7 +292,7 @@ export class PrintFormat {
 
     return new PrintFormat(this.#format, this.#indented, this.#prefixed,
       newStyle, newWidth, this.#incrementalWrites, [], this.#indent,
-      this.#showsState);
+      this.#showsState, this.#limits);
   }
 
   /**
@@ -287,7 +311,7 @@ export class PrintFormat {
       ? this
       : new PrintFormat(this.#format, this.#indented, this.#prefixed,
         this.#style, this.#width, this.#incrementalWrites,
-        [...this.#unspecified], this.#indent, true);
+        [...this.#unspecified], this.#indent, true, this.#limits);
   }
 
   //
@@ -371,6 +395,37 @@ export class PrintFormat {
   static KEY_WIDTH = 'width';
 
   /**
+   * @type {string} Options key: the most levels of nesting written, an `int` or
+   * the symbol {@link PrintFormat.NO_LIMIT_NAME}.
+   */
+  static KEY_MAX_DEPTH = 'maxDepth';
+
+  /**
+   * @type {string} Options key: the most elements, entries, or arguments of a
+   * container written, as {@link PrintFormat.KEY_MAX_DEPTH} is.
+   */
+  static KEY_MAX_ITEMS = 'maxItems';
+
+  /**
+   * @type {string} Options key: the most code points of a string, or bytes of a
+   * `blob`, written, as {@link PrintFormat.KEY_MAX_DEPTH} is.
+   */
+  static KEY_MAX_LENGTH = 'maxLength';
+
+  /**
+   * @type {ReadonlyArray<string>} The options keys of the limits past which the
+   * `debug` format cuts its text short, which only it takes, in the order
+   * `CutLimits` takes them.
+   */
+  static LIMIT_KEYS = Object.freeze([
+    PrintFormat.KEY_MAX_DEPTH, PrintFormat.KEY_MAX_ITEMS,
+    PrintFormat.KEY_MAX_LENGTH
+  ]);
+
+  /** @type {string} The symbol which, as a limit, means that there is none. */
+  static NO_LIMIT_NAME = 'none';
+
+  /**
    * @type {number} The output width which is no limit, and the width when
    * the options give none: `Infinity`, which is the renderer's value for it
    * (`AnsiRenderer.UNLIMITED_WIDTH`). At it, the text is not laid out.
@@ -419,7 +474,10 @@ export class PrintFormat {
    * prefix (and only `fval1` and `jsonc` take `prefixed`: for the others it
    * is an error, whatever its value, as `layout` is for `fvj1`); with no
    * `incrementalWrites`, the text is made whole and then written; with no
-   * `width`, or with `width: @none`, the text is not laid out; and with no
+   * `width`, or with `width: @none`, the text is not laid out; with no
+   * `maxDepth`, `maxItems`, or `maxLength`, which only `debug` takes, the text
+   * is cut short past {@link DebugStringifier.DEFAULT_LIMITS}, and with one
+   * which is `@none`, it is not; and with no
    * `palette`, the output is plain. With a `palette`, the
    * output is styled by it. What these values name (a well-formed palette,
    * a width in range) is checked where the value is rendered: see
@@ -452,6 +510,8 @@ export class PrintFormat {
     /** @type {?number} As given, or `null` if not. */
     let indent = null;
     let incrementalWrites = false;
+    /** @type {Map<string, number>} The limits, as given. */
+    const limits = new Map();
 
     // As given: `undefined` for a key the record lacks.
     /** @type {BaseFabricValue|undefined} */
@@ -529,6 +589,13 @@ export class PrintFormat {
           break;
         }
 
+        case PrintFormat.KEY_MAX_DEPTH:
+        case PrintFormat.KEY_MAX_ITEMS:
+        case PrintFormat.KEY_MAX_LENGTH: {
+          limits.set(key, PrintFormat.#limitOption(key, value, subject));
+          break;
+        }
+
         default: {
           throw PrintFormat.#unknownOptions(options, fixed, subject);
         }
@@ -549,6 +616,11 @@ export class PrintFormat {
         `${PrintFormat.KEY_LAYOUT}: @${PrintFormat.COMPACT}`, subject);
     }
 
+    if ((limits.size !== 0) && (name !== PrintFormat.DEBUG)) {
+      throw FlanRuntimeError.optionNotForFormat(
+        [...limits.keys()][0], name, subject);
+    }
+
     const indented = (name !== PrintFormat.FVJ1)
       && (layout !== PrintFormat.COMPACT);
     const style    = (palette === undefined)
@@ -561,7 +633,8 @@ export class PrintFormat {
     ];
 
     return new PrintFormat(name, indented, prefixed ?? false, style, width,
-      incrementalWrites, unspecified, indent ?? PrintFormat.DEFAULT_INDENT);
+      incrementalWrites, unspecified, indent ?? PrintFormat.DEFAULT_INDENT,
+      false, PrintFormat.#limitsFrom(limits));
   }
 
   /**
@@ -661,6 +734,65 @@ export class PrintFormat {
   }
 
   /**
+   * Gets the number which the option of a limit gives: a positive `int`, or
+   * `Infinity` for the symbol {@link PrintFormat.NO_LIMIT_NAME}. An `int` which
+   * is not a safe integer is past the size of anything, so it comes to
+   * `Infinity` too.
+   *
+   * @param {string} key The option's key.
+   * @param {*} value The option's value.
+   * @param {string} subject What the options are of, for the error (see
+   *   `FlanRuntimeError.optionClass()`).
+   * @returns {number} The number.
+   * @throws {FlanRuntimeError} Thrown if the value is neither.
+   */
+  static #limitOption(key, value, subject) {
+    switch (value.typeName) {
+      case 'int': {
+        if (value.value >= 1n) {
+          return (value.value <= PrintFormat.#MAX_SAFE)
+            ? Number(value.value)
+            : Infinity;
+        }
+
+        throw PrintFormat.#wrongLimit(key, String(value.value), subject);
+      }
+
+      case 'symbol': {
+        if (value.string === PrintFormat.NO_LIMIT_NAME) {
+          return Infinity;
+        }
+
+        throw PrintFormat.#wrongLimit(
+          key, `\`@${MessageText.contentOf(value.string)}\``, subject);
+      }
+
+      default: {
+        throw FlanRuntimeError.optionClass(
+          key, ['Int', 'Symbol'], value.className, subject);
+      }
+    }
+  }
+
+  /**
+   * Makes the limits past which the text is cut short from the options which
+   * give them, with the default of each which is not given.
+   *
+   * @param {ReadonlyMap<string, number>} given The limits given, by their keys.
+   * @returns {CutLimits} The limits.
+   */
+  static #limitsFrom(given) {
+    const defaults = DebugStringifier.DEFAULT_LIMITS;
+
+    return (given.size === 0)
+      ? defaults
+      : new CutLimits(
+        given.get(PrintFormat.KEY_MAX_DEPTH) ?? defaults.maxDepth,
+        given.get(PrintFormat.KEY_MAX_ITEMS) ?? defaults.maxItems,
+        given.get(PrintFormat.KEY_MAX_LENGTH) ?? defaults.maxLength);
+  }
+
+  /**
    * Indicates whether a format has a prefix to write: `fval1` (`fval1:`
    * before each value) and `jsonc` (the JSONC prefix, on a line before each
    * value) do.
@@ -687,12 +819,29 @@ export class PrintFormat {
     const known = [
       PrintFormat.KEY_LAYOUT, PrintFormat.KEY_PREFIXED, PrintFormat.KEY_INDENT,
       PrintFormat.KEY_INCREMENTAL_WRITES, PrintStyle.KEY_PALETTE,
-      PrintFormat.KEY_WIDTH, ...(fixed ? [] : [PrintFormat.KEY_FORMAT])
+      PrintFormat.KEY_WIDTH, ...PrintFormat.LIMIT_KEYS,
+      ...(fixed ? [] : [PrintFormat.KEY_FORMAT])
     ];
 
     return FlanRuntimeError.unknownOption(
       BaseFabricValue.keysNotTaken(/** @type {*} */ (options).keys(),
         (k) => known.includes(k)),
+      subject);
+  }
+
+  /**
+   * Makes the error for an option of a limit whose value is of a class it
+   * takes, and is not a limit.
+   *
+   * @param {string} key The option's key.
+   * @param {string} actual What it is, as it reads after "got".
+   * @param {string} subject What the options are of, for the error (see
+   *   `FlanRuntimeError.optionClass()`).
+   * @returns {FlanRuntimeError} The error.
+   */
+  static #wrongLimit(key, actual, subject) {
+    return FlanRuntimeError.optionWrongValue(key,
+      `a positive integer or \`@${PrintFormat.NO_LIMIT_NAME}\``, actual,
       subject);
   }
 

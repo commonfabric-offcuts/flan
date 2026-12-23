@@ -1,0 +1,217 @@
+#
+# A large value in the `debug` form is cut short past three limits, which the
+# keyword arguments `maxDepth`, `maxItems`, and `maxLength` set, and what is
+# left out is replaced by the size of the whole, which is what its `.size` gives.
+#
+
+#
+# `maxItems`: elements, entries, and arguments. One with just as many as the
+# limit is whole.
+#
+
+$ fvi --no-read '`$debug{[1, 2, 3], maxItems: 3}`; `$debug{[1, 2, 3, 4], maxItems: 2}`; `$debug{{ c: 3, b: 2, a: 1 }, maxItems: 2}`; `$debug{#T@1 [1, 2], maxItems: 1}`'
+"[1,2,3]"
+"[1,2,...size 4]"
+"{a:1,b:2,...size 3}"
+"#T@1[1,...size 2]"
+--
+
+$ fvi --no-read 'const m = #.m(1, 2, b: 4, a: 3); [4, 3, 2, 1].map(fn (-, n) => `$debug{m, maxItems: n}`)'
+[
+  "#.m(1,2,a:3,b:4)",
+  "#.m(1,2,a:3,...size 4)",
+  "#.m(1,2,...size 4)",
+  "#.m(1,...size 4)"
+]
+--
+
+$ fvi --no-read '`$debug{[[1, 2, 3], { a: 1, b: 2 }, #.m(1, k: 2)], maxItems: 1, layout: @indented}`; `$debug{[[1], { a: 1 }, #.m(1), 5], maxItems: 3, layout: @indented}`'
+"""
+[
+  [
+    1,
+    ... size 3
+  ],
+  ... size 3
+]
+-"""
+"""
+[
+  [
+    1
+  ],
+  {
+    a: 1
+  },
+  #.m(
+    1
+  ),
+  ... size 4
+]
+-"""
+--
+
+#
+# A run of holes is one item, but the size, as `.size`, counts no hole.
+#
+
+$ fvi --no-read '`$debug{[hole * 5, 1, 2], maxItems: 2}`; `$debug{[1, hole * 5, 2], maxItems: 1}`; `$debug{[1, 2, hole * 5], maxItems: 2}`; `$debug{[[hole * 5]], maxDepth: 1}`; [1, hole, hole, 4].size'
+"[hole*5,1,...size 2]"
+"[1,...size 2]"
+"[1,2,...size 2]"
+"[[...size 0]]"
+2
+--
+
+#
+# `maxDepth`: what is nested too deep has none of its own written, unless there
+# is none. A pickle is a level, and a message is two.
+#
+
+$ fvi --no-read 'const v = [[1, 2], { a: 1 }, #T@1(1), #U@1 {}, [], {}, #.m(1), #.n()]; [1, 2, 3].map(fn (-, n) => `$debug{v, maxDepth: n}`)'
+[
+  "[[...size 2],{...size 1},#T@1(...),#U@1(...),[],{},#.m(...size 1),#.n()]",
+  "[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(...size 1),#.n()]",
+  "[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(1),#.n()]"
+]
+--
+
+$ fvi --no-read '`$debug{[[1, 2], { a: 1 }, #T@1(1), [], {}, #.m(1), #.n()], maxDepth: 1, layout: @indented}`'
+"""
+[
+  [... size 2],
+  { ... size 1 },
+  #T@1(...),
+  [],
+  {},
+  #.m(... size 1),
+  #.n()
+]
+-"""
+--
+
+#
+# `maxLength`: code points of a string, and bytes of a `blob`.
+#
+
+$ fvi --no-read '`$debug{["abc", "abcde", "漢😀字x"], maxLength: 3}`; `$debug{{ a: "abcde" }, maxLength: 3, layout: @indented}`'
+"[\"abc\",\"abc\"(...size 5),\"漢😀字\"(...size 4)]"
+"""
+{
+  a: "abc"(... size 5)
+}
+-"""
+--
+
+$ fvi --no-read '`$debug{["ab\ncd\nef"], maxLength: 5, layout: @indented}`; `$debug{"ab\ncd", maxLength: 3, layout: @indented}`; `$debug{"ab\ncd", maxLength: 2, layout: @indented}`'
+""""
+[
+  """
+    ab
+    cd
+    -"""(... size 8)
+]
+-""""
+""""
+"""
+ab
+"""(... size 5)
+-""""
+"\"ab\"(... size 5)"
+--
+
+$ fvi --no-read '`$debug{[#0x[010203], #0x[0102030405]], maxLength: 3}`; `$debug{#0x[0102030405060708], maxLength: 5, layout: @indented}`'
+"[#0x[010203],#0x[010203...size 5]]"
+"#0x[01020304 05 ... size 8]"
+--
+
+$ fvi --no-read 'const b = #0x[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a]; `$debug{b, maxLength: 32, layout: @indented}`; `$debug{b, maxLength: 34, layout: @indented}`'
+"#0x[00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f ... size 43]"
+"""
+#0x[
+  00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f
+  2021
+  ... size 43
+]
+-"""
+--
+
+#
+# Numbers, symbols, keys, tags, and hashes are not cut.
+#
+
+$ fvi --no-read '`$debug{{ abcdef: [123456, @abcdef, 1.23456, #abcdef@1(1)], b: #base64[abc: AAAAAAAA] }, maxLength: 1}`'
+"{abcdef:[123456,@abcdef,1.23456,#abcdef@1(1)],b:#base64[abc:AAAAAAAA]}"
+--
+
+#
+# What stands for the part left out is one `keyword` span, and laying the text
+# out to a width counts it as any other text.
+#
+
+$ fvi --no-read '`$debug{["ab", 2, 3], maxItems: 1, maxLength: 1, palette: { keyword: { color: "red" } }}`'
+"[\"a\"(\e[31m...size 2\e[0m),\e[31m...size 3\e[0m]"
+--
+
+#
+# `@none` is no limit, and an `int` however large is one.
+#
+
+$ fvi --no-read '`$debug{[[1, "ab"]], maxDepth: @none, maxItems: @none, maxLength: @none}`; `$debug{[1, 2], maxItems: 1 << 100}`'
+"[[1,\"ab\"]]"
+"[1,2]"
+--
+
+#
+# None of these is a value, so what is cut can't be taken for something which is
+# there.
+#
+
+$ fvi --no-read '[1, ... size 2]'
+--
+stderr:
+program:1:14: Unexpected token `2`; expected `,` or `]`.
+--
+exit 2
+
+$ fvi --no-read '[...size 2]'
+--
+stderr:
+program:1:10: Unexpected token `2`; expected `,` or `]`.
+--
+exit 2
+
+$ fvi --no-read '#T@1(...)'
+--
+stderr:
+program:1:6: Unexpected token `...`; expected an expression.
+--
+exit 2
+
+$ fvi --no-read '{ a: 1, ...size 2 }'
+--
+stderr:
+program:1:17: Unexpected token `2`; expected `,` or `}`.
+--
+exit 2
+
+$ fvi --no-read '#.m(1, ...size 2)'
+--
+stderr:
+program:1:16: Unexpected token `2`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read '"abc"(...size 5)'
+--
+stderr:
+program:1:15: Unexpected token `5`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read '#0x[0102 ... size 4]'
+--
+stderr:
+program:1:10: Unexpected token `.`; expected hex digits or `]`.
+--
+exit 2

@@ -103,7 +103,8 @@ The text is a sequence of spans, each of one kind:
   <code>hole &#42; <i>N</i></code> hole run; the `#` and base that begin a blob
   or hash value, `#0x` and `#base64`; the `#quant` that begins a quant
   value; and in the `debug` form, a [label](./debug.md#labels), its `#`, its
-  number, and its `=` if it has one.
+  number, and its `=` if it has one, and what stands for a part which is [cut
+  short](./debug.md#cutting-large-values-short), such as `... size 500`.
 * `type`: A pickle's `#` and tag, a message's `#.` and name (quoted or not), a
   hash algorithm tag, and a quant's unit; in FVJ1, a tag or escape key such as
   `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.
