@@ -1,0 +1,26 @@
+import { Debugger } from core:base
+
+---
+Keeps what it is given, and says of each thing what class it is of, and whether
+it, or its `format`, is the one which the first thing is or has.
+---
+class Keeper {
+  let kept = []
+
+  public keep(value) :: Any {
+    kept = [...kept, value]
+    return value
+  }
+
+  public answer() :: Array {
+    const formats = kept.map(fn (-, value) {
+      => (value instanceof Debugger) ? value.format : value
+    })
+
+    return kept.map(fn (i, value) {
+      => [value.class.name, formats[i] == formats[0]]
+    })
+  }
+}
+
+=> new Keeper()

@@ -1838,8 +1838,16 @@ export class LanguageParser extends LanguageValueParser {
 
       // `let ?<name>` (or `let <name> :: ?<guard>`) alone: the variable
       // starts out holding `void`, as the expression `void` (the empty block)
-      // produces.
-      const span = this.#spanOf(keyword.position);
+      // produces. There is no expression whose end would be checked.
+      const span  = this.#spanOf(keyword.position);
+      const after = this._prot_peek();
+
+      if ((after.kind !== 'end') && !after.isPunctuation(';')
+          && !((closer !== null) && after.isPunctuation(closer))) {
+        throw this._prot_mismatch(after, (closer === null)
+          ? 'end of statement'
+          : `end of statement or \`${closer}\``);
+      }
 
       this.#declared.set(name, kind);
 
@@ -4497,8 +4505,14 @@ export class LanguageParser extends LanguageValueParser {
       const method =
         this.#parseMemberRest(this._prot_next(), docToken, false);
 
+      const name = /** @type {string} */ (method.name);
+
       methods.push(method);
-      finals.push(/** @type {string} */ (method.name));
+
+      // A second method of the name is `ClassChecks`'s to refuse.
+      if (!finals.includes(name)) {
+        finals.push(name);
+      }
     } else {
       throw this._prot_mismatch(next, '`public` or `class` after `final`');
     }
