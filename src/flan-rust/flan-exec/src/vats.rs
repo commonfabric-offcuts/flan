@@ -1247,11 +1247,24 @@ mod tests {
             (trace_steps, eph_ops, elapsed_us)
         };
 
-        let (steps_10k, ops_10k, _us_10k) = run_chain(10_000);
-        let (steps_40k, ops_40k, _us_40k) = run_chain(40_000);
+        // Measure best of 3 runs at 10k and 40k to guard against wall-clock
+        // jitter while catching any O(N^2) rescan (~16x) regardless of counter
+        // instrumentation.
+        let best_of_3 = |n: usize| -> (usize, usize, u128) {
+            let mut best = run_chain(n);
+            for _ in 0..2 {
+                let cur = run_chain(n);
+                if cur.2 < best.2 {
+                    best = cur;
+                }
+            }
+            best
+        };
+        let (steps_10k, ops_10k, us_10k) = best_of_3(10_000);
+        let (steps_40k, ops_40k, us_40k) = best_of_3(40_000);
 
-        // 4x chain length must produce ~4x trace steps AND ~4x ephemeron ops
-        // (strictly linear; a quadratic scanner produces ~16x ephemeron ops).
+        // 4x chain length must produce ~4x trace steps, ~4x ephemeron ops, and
+        // <= 8x wall-clock time (strictly linear; a quadratic scanner takes ~16x).
         assert!(
             steps_40k <= steps_10k * 5,
             "expected linear trace scaling (~4x): 10k={steps_10k}, 40k={steps_40k}"
@@ -1267,6 +1280,10 @@ mod tests {
         assert!(
             ops_40k >= ops_10k * 3,
             "expected proportional ephemeron ops: 10k={ops_10k}, 40k={ops_40k}"
+        );
+        assert!(
+            us_40k <= us_10k.max(1_000) * 8,
+            "expected sub-8x wall-clock scaling at 4x size (linear ~4x, quadratic ~16x): 10k={us_10k}us, 40k={us_40k}us"
         );
     }
 
@@ -1745,6 +1762,221 @@ mod tests {
             std::mem::size_of::<RuntimeValue>() <= 64,
             "RuntimeValue grew too large: {} bytes",
             std::mem::size_of::<RuntimeValue>()
+        );
+    }
+
+    #[test]
+    fn outermost_desugaring_call_ends_stack_in_main_and_top_level() {
+        let compile_and_get_init =
+            |src: &str, mode: ParseMode, heap: &mut SessionHeap, vats: &mut VatTable| {
+                let prelude_scope = prelude_scope_bindings(&[]);
+                let empty_scope = HashMap::new();
+                let surface =
+                    parse_program(src, Some("p.flan"), mode, &prelude_scope, &empty_scope)
+                        .expect("parse");
+                let core_program = lower_program(
+                    &surface,
+                    &[],
+                    if mode == ParseMode::TopLevel {
+                        Some(None)
+                    } else {
+                        None
+                    },
+                );
+                check_core_program(
+                    &core_program,
+                    src,
+                    Some("p.flan"),
+                    CoreCheckOptions::default(),
+                    &prelude_scope,
+                    &empty_scope,
+                    &empty_scope,
+                )
+                .expect("check");
+                let vat_prog = vat_program_of(core_program).expect("vat_program_of");
+                let plan = IotaPlan::for_desugaring(&vat_prog);
+                let mut prelude_vals = HashMap::new();
+                for &cls in BuiltinClass::PRELUDE {
+                    prelude_vals.insert(
+                        Wtf8String::from(cls.name()),
+                        RuntimeValue::Class(ClassObject::Class(cls)),
+                    );
+                }
+                let mut resolved_imports = HashMap::new();
+                for imp in &vat_prog.program.imports {
+                    for b in &imp.bindings {
+                        if let Some(v) = prelude_vals.get(&b.key) {
+                            resolved_imports.insert(b.name.clone(), v.clone());
+                        }
+                    }
+                }
+                let empty_grants = HashMap::new();
+                let empty_top = HashMap::new();
+                let env = CompileEnv {
+                    imports: &resolved_imports,
+                    prelude: &prelude_vals,
+                    grants: &empty_grants,
+                    top_level: &empty_top,
+                    auto_last_value: false,
+                    last_value: None,
+                    is_repl: false,
+                    top_block_depth: 0,
+                    module_iota_source: None,
+                    module_exports: None,
+                    iota_plan: Some(&plan),
+                };
+                let code = compile_core_program(
+                    &vat_prog.program,
+                    Rc::new(SourceEntry {
+                        path: Some("p.flan".to_string()),
+                        text: Some(src.to_string()),
+                    }),
+                    &env,
+                );
+                Vm::run_root(
+                    code,
+                    heap,
+                    vats,
+                    VatId::ROOT,
+                    &empty_top,
+                    &None,
+                    &[],
+                    None,
+                    None,
+                )
+                .expect("eval init")
+                .value
+                .expect("init fn")
+            };
+
+        let run_driver = |driver_src: &str,
+                          grants: HashMap<Wtf8String, RuntimeValue>,
+                          heap: &mut SessionHeap,
+                          vats: &mut VatTable| {
+            let prelude_scope = prelude_scope_bindings(&[]);
+            let grant_scope: HashMap<Wtf8String, flan_parse::BindingInfo> = grants
+                .keys()
+                .map(|k| {
+                    (
+                        k.clone(),
+                        flan_parse::BindingInfo {
+                            kind: flan_parse::BindingKind::Prelude,
+                        },
+                    )
+                })
+                .collect();
+            let surface = parse_program(
+                driver_src,
+                Some("driver.flan"),
+                ParseMode::Program,
+                &prelude_scope,
+                &grant_scope,
+            )
+            .expect("parse driver");
+            let core_program = lower_program(&surface, &[], None);
+            let empty_top = HashMap::new();
+            let empty_vals = HashMap::new();
+            let env = CompileEnv {
+                imports: &empty_vals,
+                prelude: &empty_vals,
+                grants: &grants,
+                top_level: &empty_top,
+                auto_last_value: false,
+                last_value: None,
+                is_repl: false,
+                top_block_depth: 0,
+                module_iota_source: None,
+                module_exports: None,
+                iota_plan: None,
+            };
+            let code = compile_core_program(
+                &core_program,
+                Rc::new(SourceEntry {
+                    path: Some("driver.flan".to_string()),
+                    text: Some(driver_src.to_string()),
+                }),
+                &env,
+            );
+            Vm::run_root(
+                code,
+                heap,
+                vats,
+                VatId::ROOT,
+                &empty_top,
+                &None,
+                &[],
+                None,
+                None,
+            )
+            .expect("eval driver")
+            .value
+            .expect("driver value")
+        };
+
+        let (mut heap, mut vats) = make_heap_and_vats();
+
+        // 1. `fn main`: stack captured inside `helper` called from `main` ends
+        //    at `main`, omitting both the desugared `init` frame and `driver`.
+        let main_init = compile_and_get_init(
+            "fn helper() { throw #my.e@1 {} }\nfn main() => try { helper() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? \"<none>\") }",
+            ParseMode::Program,
+            &mut heap,
+            &mut vats,
+        );
+        let mut g1 = HashMap::new();
+        g1.insert(Wtf8String::from("initFn"), main_init);
+        let main_val = run_driver(
+            "fn outer() => initFn()\n=> outer()",
+            g1,
+            &mut heap,
+            &mut vats,
+        );
+        let RuntimeValue::Data(ref main_data) = main_val else {
+            panic!("expected Data array, got {main_val:?}");
+        };
+        assert_eq!(
+            flan_fval1::stringify_fval1(main_data, flan_fval1::Layout::Compact, false)
+                .expect("stringify"),
+            "[@helper,@main]"
+        );
+
+        // 2. `@topLevel`: stack captured inside `helper` called from the
+        //    top-level body ends at the anonymous body, omitting `VatFace.run`
+        //    and `outer`.
+        let top_init_throw = compile_and_get_init(
+            "fn helper() { throw #my.e@1 {} }; helper()",
+            ParseMode::TopLevel,
+            &mut heap,
+            &mut vats,
+        );
+        let out_stream = RuntimeValue::OutputStream(OutputStreamHandle::with_stream_writer_in_vat(
+            50,
+            VatId::ROOT,
+            "stdout",
+            IoStreamWriter::boxed(Box::new(Vec::new())),
+            false,
+            None,
+        ));
+        let mut g2 = HashMap::new();
+        g2.insert(Wtf8String::from("initFn"), top_init_throw);
+        g2.insert(Wtf8String::from("out"), out_stream);
+        g2.insert(
+            Wtf8String::from("fmt"),
+            RuntimeValue::DataFormat(crate::DataFormatKind::Fval1),
+        );
+        let top_val = run_driver(
+            "fn outer() { const face = initFn(resultFile: out, format: fmt); return try { face.run() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? \"<none>\") } }\n=> outer()",
+            g2,
+            &mut heap,
+            &mut vats,
+        );
+        let RuntimeValue::Data(ref top_data) = top_val else {
+            panic!("expected Data array, got {top_val:?}");
+        };
+        assert_eq!(
+            flan_fval1::stringify_fval1(top_data, flan_fval1::Layout::Compact, false)
+                .expect("stringify"),
+            r#"[@helper,"<none>"]"#
         );
     }
 }

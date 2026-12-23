@@ -98,6 +98,8 @@ pub struct VatProgram {
     pub program: CoreProgram,
     /// Whether this was desugared from a top-level program (`form: @topLevel`).
     pub is_top_level: bool,
+    /// Whether this was desugared from a program declaring top-level `fn main`.
+    pub declares_main: bool,
 }
 
 impl VatProgram {
@@ -141,18 +143,12 @@ impl VatProgram {
             }
             return None;
         }
-        if let CoreExpr::Block(body) = self.init_fn().expr.as_ref() {
-            let chain = top_level_block_chain(body);
-            if let Some(last) = chain.last()
-                && let Some(res) = last.result.as_deref()
-                && let CoreExpr::Call(call) = res
-                && let CoreExpr::VarRef(vr) = call.target.as_ref()
-                && vr.name.as_str() == Some(MAIN_NAME)
-                && vr.span.is_none()
-                && call.span.is_none()
-            {
-                return Some(call.as_ref());
-            }
+        if self.declares_main
+            && let CoreExpr::Block(body) = self.init_fn().expr.as_ref()
+            && let Some(last) = top_level_block_chain(body).last()
+            && let Some(CoreExpr::Call(call)) = last.result.as_deref()
+        {
+            return Some(call.as_ref());
         }
         None
     }
@@ -356,6 +352,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
                 span,
             },
             is_top_level: true,
+            declares_main: false,
         });
     }
 
@@ -389,6 +386,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
             span,
         },
         is_top_level: false,
+        declares_main: has_main,
     })
 }
 
@@ -1458,6 +1456,66 @@ mod tests {
             top_call.target.as_ref(),
             CoreExpr::VarRef(vr) if vr.name.as_str() == Some("vatBody")
         ));
+
+        // A spanless plain program whose result is a call to a `const main`
+        // (not a `fn main` declaration) must NOT be mistaken for a desugared
+        // `main` outermost call.
+        let mut spanless_const_main = parse_core(
+            "const main = fn () => 1\n=> main()",
+            ParseMode::Program,
+            None,
+        );
+        // Strip all spans to match an AST built without spans.
+        strip_spans_for_test(&mut spanless_const_main);
+        let const_main_vp = vat_program_of(spanless_const_main).expect("const main desugars");
+        assert!(!const_main_vp.declares_main);
+        assert!(const_main_vp.outermost_call().is_none());
+    }
+
+    fn strip_spans_for_test(prog: &mut super::CoreProgram) {
+        prog.span = None;
+        let mut stack: Vec<&mut CoreExpr> = vec![prog.body.as_mut()];
+        while let Some(expr) = stack.pop() {
+            match expr {
+                CoreExpr::Block(b) => {
+                    b.span = None;
+                    for v in &mut b.vars {
+                        v.span = None;
+                        stack.push(v.expr.as_mut());
+                    }
+                    for s in &mut b.statements {
+                        match s {
+                            super::CoreBlockStmt::Expr(e) => stack.push(e),
+                            super::CoreBlockStmt::VarSet(vs) => {
+                                vs.span = None;
+                                stack.push(vs.expr.as_mut());
+                            }
+                        }
+                    }
+                    if let Some(r) = b.result.as_deref_mut() {
+                        stack.push(r);
+                    }
+                }
+                CoreExpr::Call(c) => {
+                    c.span = None;
+                    stack.push(c.target.as_mut());
+                    stack.push(c.message.as_mut());
+                }
+                CoreExpr::Message(m) => {
+                    m.span = None;
+                    for a in &mut m.args {
+                        stack.push(a);
+                    }
+                }
+                CoreExpr::VarRef(v) => v.span = None,
+                CoreExpr::Function(f) => {
+                    f.span = None;
+                    stack.push(f.expr.as_mut());
+                }
+                CoreExpr::Literal(l) => l.span = None,
+                _ => {}
+            }
+        }
     }
 
     #[test]
