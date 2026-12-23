@@ -46,11 +46,12 @@ const build = (...items) => {
  *
  * @param {FabricArray} array The array.
  * @param {boolean} [asValues] Whether to list each element itself.
+ * @param {number} [from] The index to start at.
  * @returns {Array<Array<*>>} The items.
  */
-const itemsOf = (array, asValues = false) => {
+const itemsOf = (array, asValues = false, from = 0) => {
   const result = [];
-  const items  = array.items();
+  const items  = array.items(from);
 
   while (items.next()) {
     const element = items.element;
@@ -1075,6 +1076,108 @@ describe('the model method `filter`', () => {
     expect(() => ints([1])._model_filter(FabricInt.from(1))).toThrow(
       'Argument 1 of `.filter()` must be a value which can be called; got a'
         + ' value of class `Int`.');
+  });
+});
+
+describe('from partway', () => {
+  const from = (n) => new Map([['from', int(n)]]);
+
+  // The last two are visited by their present indices alone (see
+  // `FabricArray.ItemCursor`).
+  const arrays = {
+    dense:   build(int(1), int(2), int(1), int(3)),
+    holes:   build(
+      { holes: 2 }, int(1), { holes: 3 }, int(2), int(1), { holes: 2 }),
+    empty:   build(),
+    sparse:  build(
+      int(1), { holes: 90 }, int(2), int(1), { holes: 90 }, int(3)),
+    trailed: build({ holes: 200 }, int(1), { holes: 200 })
+  };
+
+  /**
+   * Gets the indices to try for an array: each one, its length included.
+   *
+   * @param {FabricArray} array The array.
+   * @returns {Array<number>} The indices.
+   */
+  const indicesOf = (array) => Array.from({ length: array.length + 1 },
+    (_unused, i) => i);
+
+  test.each(Object.entries(arrays))(
+    '`items` gives the rest of the items: %s', (label_unused, array) => {
+      const all = itemsOf(array);
+
+      for (const start of indicesOf(array)) {
+        const expected = [];
+
+        for (const [index, item] of all) {
+          const end = index + (item.holes ?? 1);
+
+          if (index >= start) {
+            expected.push([index, item]);
+          } else if (end > start) {
+            expected.push([start, { holes: end - start }]);
+          }
+        }
+
+        expect(itemsOf(array, false, start)).toStrictEqual(expected);
+      }
+    });
+
+  test.each(Object.entries(arrays))(
+    'a slice has just its own items: %s', (label_unused, array) => {
+      const slots = indicesOf(array).slice(0, -1).map((i) =>
+        array.getElseNull(i));
+
+      for (const start of indicesOf(array)) {
+        for (const length of [0, 1, 2, 50, array.length]) {
+          const slice    = array['_model_op [..!]'](
+            int(start), int(start + length));
+          const expected = slots.slice(start, start + length);
+
+          expect(slice.length).toBe(expected.length);
+          expect(expected.map((_unused, i) => textOf(slice.getElseNull(i))))
+            .toStrictEqual(expected.map(textOf));
+        }
+      }
+    });
+
+  test.each(Object.entries(arrays))(
+    '`locate` and `locateSeq` find what is there: %s', (label_unused, array) => {
+      const one   = int(1);
+      const slots = indicesOf(array).slice(0, -1).map((i) =>
+        array.getElseNull(i));
+
+      for (const start of indicesOf(array)) {
+        const at       = slots.findIndex((element, i) =>
+          (i >= start) && (element?.equals(one) === true));
+        const expected = (at < 0) ? null : at;
+
+        for (const found of [
+          array._model_locate(one, from(start)),
+          array._model_locateSeq(build(one), from(start))
+        ]) {
+          expect((found === null) ? null : Number(found.value)).toBe(expected);
+        }
+      }
+    });
+
+  test('does not visit the elements before it', () => {
+    const compared = [];
+
+    /** An element which notes that it was compared. */
+    class Noted extends FabricInt {
+      /** @override */
+      equals(other) {
+        compared.push(this.value);
+        return super.equals(other);
+      }
+    }
+
+    const array = new FabricArray([1n, 2n, 3n, 4n].map((n) => new Noted(n)));
+
+    expect(array._model_locate(int(3), from(2))?.value).toBe(2n);
+    expect(compared).toStrictEqual([3n]);
   });
 });
 

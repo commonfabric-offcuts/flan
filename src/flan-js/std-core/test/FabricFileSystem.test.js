@@ -198,6 +198,22 @@ describe('FabricFileSystem', () => {
       .toThrow(new FlanRuntimeError('Cannot open file: EISDIR.'));
   });
 
+  test('a path with an unpaired surrogate is refused without asking the opener', () => {
+    const fs = new FabricFileSystem(
+      new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
+        openSource: (path) => { throw new Error(`Asked to open: ${path}`); },
+        openOutput: (path) => { throw new Error(`Asked to open: ${path}`); }
+      });
+    const expected = new FlanRuntimeError('Cannot open file: EILSEQ.');
+
+    for (const text of ['\ud83d', 'a\ude00b', '\ude00\ud83d', 'x/\ud83d/y']) {
+      const path = new FabricString(text);
+
+      expect(() => fs._model_openRead(path)).toThrow(expected);
+      expect(() => fs._model_openWrite(path)).toThrow(expected);
+    }
+  });
+
   test('a failure of the engine in opening goes as it is', () => {
     const thrown = new RangeError('Maximum call stack size exceeded');
     const fs     = new FabricFileSystem(

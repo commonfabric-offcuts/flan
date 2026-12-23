@@ -5,11 +5,12 @@
 # 2. Checks the highlights of doc comments' sections of arguments and result
 #    (`test/doc-sections/`).
 # 3. Validates all five query files against `fviMain.flan`.
-# 4. Parses every `.flan` file under `src/flan-system/` and `docs/`, and every
-#    `.flan` file of the conformance suite's cases, written out to
-#    `out/tree-sitter-flan/conformance/` (but for those which the suite expects
-#    to be syntax errors; see `src/tester/conformance/SyntaxInputs.js`), and
-#    exits nonzero if any has an `ERROR` or `MISSING` node.
+# 4. Parses every `.flan` file under `src/flan-system/`, `src/examples/`, and
+#    `docs/`, and every `.flan` file of the conformance suite's cases, written
+#    out to `out/tree-sitter-flan/conformance/` (but for those which the suite
+#    expects to be syntax errors; see
+#    `src/tester/conformance/SyntaxInputs.js`), and exits nonzero if any has an
+#    `ERROR` or `MISSING` node.
 #
 # Everything is generated and run under `out/tree-sitter-flan/`, leaving the
 # source tree untouched.
@@ -86,7 +87,8 @@ node "${srcDir}/tester/conformance/write-syntax-inputs.js" \
 
 echo "==> Parsing all repo .flan files..."
 fileList="${grammarDir}/files.list"
-find "${srcDir}/flan-system" "${projectDir}/docs" -name '*.flan' \
+find "${srcDir}/flan-system" "${srcDir}/examples" "${projectDir}/docs" \
+    -name '*.flan' \
   | sort > "${fileList}"
 
 if [[ ! -s ${fileList} ]]; then

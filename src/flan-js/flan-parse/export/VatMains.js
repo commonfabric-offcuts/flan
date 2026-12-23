@@ -24,14 +24,17 @@ import { FlanParser } from '#x/FlanParser';
 /**
  * @typedef {{
  *   program: Program,
+ *   call: ?Call,
  *   init: FunctionNode,
  *   topLevel: ?{ body: FunctionNode, emit: FunctionNode, face: Class }
  * }} VatProgram
  * A program in the form a vat is made from: the desugared program, whose body
- * is the init function; and the nodes in it which are the desugaring's own
- * making of objects, `init` (the init function), and, for a top-level program,
- * `body` (the function which is the program), `emit` (the emit function), and
- * `face` (the class of the face).
+ * is the init function; `call`, the call in it by which the desugaring runs the
+ * program's own code, of `main` or of a top-level program's body, or `null` if
+ * the init function's own expression is that code; and the nodes in it which
+ * are the desugaring's own making of objects, `init` (the init function), and,
+ * for a top-level program, `body` (the function which is the program), `emit`
+ * (the emit function), and `face` (the class of the face).
  */
 
 /**
@@ -215,6 +218,8 @@ export class VatMains {
 
     /** @type {FunctionNode} */
     let init;
+    /** @type {?Call} */
+    let call      = null;
     /** @type {VatProgram['topLevel']} */
     let topLevel  = null;
     const imports = [...program.imports];
@@ -231,6 +236,7 @@ export class VatMains {
         emit: /** @type {FunctionNode} */ (face.vars[1].expr),
         face: /** @type {Class} */ (face.funcs[0])
       });
+      call = /** @type {Call} */ (topLevel.face.instanceMethods[0].expr);
 
       // The face's class extends `Object`, which the universal prelude
       // imports, so the program has it, though it may not use it.
@@ -238,15 +244,16 @@ export class VatMains {
         imports.unshift(Import.of(UniversalPrelude.SOURCE,
           [{ key: VatMains.#OBJECT_NAME, name: VatMains.#OBJECT_NAME }]));
       }
+    } else if (VatMains.declaresMain(program)) {
+      ({ call, init } =
+        VatMains.#mainInitOf(/** @type {Block} */ (body), fresh));
     } else {
-      init = VatMains.declaresMain(program)
-        ? VatMains.#mainInitOf(/** @type {Block} */ (body), fresh)
-        : VatMains.#fnOf([], body);
+      init = VatMains.#fnOf([], body);
     }
 
     return Object.freeze({
       program: Program.of(imports, init, program.span, program.doc),
-      init, topLevel
+      call, init, topLevel
     });
   }
 
@@ -257,7 +264,8 @@ export class VatMains {
    *
    * @param {Block} body The program's body.
    * @param {(base: string) => string} fresh Gives a fresh name for a base.
-   * @returns {FunctionNode} The init function.
+   * @returns {{ call: Call, init: FunctionNode }} The init function, and the
+   *   call of `main` in it.
    */
   static #mainInitOf(body, fresh) {
     const innermost =
@@ -272,15 +280,18 @@ export class VatMains {
     const keywords = fresh('vat keywords');
 
     // The body ends by calling `main`, and giving what it gives.
-    const ending = Call.applyOf(VarRef.of(VatMains.MAIN_NAME, null), 'op ()',
+    const call = Call.applyOf(VarRef.of(VatMains.MAIN_NAME, null), 'op ()',
       VarRef.of(args, null), null, VarRef.of(keywords, null));
 
     /** @type {Array<*>} */
     const argDecls =
       [Arg.of(args, 'rest'), Arg.of(keywords, 'keywordRest')];
 
-    return FunctionNode.of(null, argDecls,
-      TopLevelBlocks.withResult(body, ending, true), null, null, true);
+    return {
+      call,
+      init: FunctionNode.of(null, argDecls,
+        TopLevelBlocks.withResult(body, call, true), null, null, true)
+    };
   }
 
   /**

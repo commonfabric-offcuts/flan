@@ -38,8 +38,9 @@ queries for Flan, following the
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus and
   highlight tests (`test/doc-sections/`'s too), validates all five query
-  files, and parses every `.flan` file in `src/flan-system/` and `docs/`, and
-  those of the conformance suite's cases (see [Checks](../README.md#checks)).
+  files, and parses every `.flan` file in `src/flan-system/`, `src/examples/`,
+  and `docs/`, and those of the conformance suite's cases (see
+  [Checks](../README.md#checks)).
 
 ## Grammar scope
 

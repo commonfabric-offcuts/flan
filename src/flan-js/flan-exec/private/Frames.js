@@ -113,8 +113,10 @@ export class Frames {
    * the innermost activation, with the given span (where the error arose, or
    * the call of the built-in), and each later one, with the call site of the
    * frame inside it, after the frames of the built-ins which made that call. A
-   * frame whose call site the host made (no span) ends the chain, as the
-   * host's own frames are not Flan's.
+   * call which has no span (as in an AST made without them) has its frame all
+   * the same. A frame whose call the host made (no call site), or a program's
+   * desugaring did (see `CallSite.isOutermost`), ends the chain, as what is
+   * outside it is none of the program's.
    *
    * @param {?FlanSpan} span The span of where the error arose, or `null`.
    * @param {?ReadonlyArray<RawFrame>} [builtIns] The frames of the built-ins
@@ -128,7 +130,7 @@ export class Frames {
     while (frame !== null) {
       const { callSite, caller } = frame;
 
-      if ((callSite === null) || (callSite.span === null)) {
+      if ((callSite === null) || callSite.isOutermost) {
         break;
       }
 

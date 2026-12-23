@@ -338,11 +338,25 @@ describe('StatementTokenizer', () => {
 
     const state = tokenizer.saveLineMode();
 
-    tokenizer.lineModeOff();
+    tokenizer.markDelimiterStart();
     expect(tokenizer.next().text).toBe('a');
     expect(tokenizer.next().text).toBe('b');
     tokenizer.restoreLineMode(state);
     expect(tokenizer.next().kind).toBe('end');
+  });
+
+  test('reads a sign first inside a delimiter as a number\'s', () => {
+    // As for a template's second hole, whose `${` the parser reads.
+    const stream    = new CharStream('}${-1');
+    const tokenizer = new StatementTokenizer(stream);
+
+    expect(tokenizer.next().text).toBe('}');
+    stream.advance(2);
+    tokenizer.markDelimiterStart();
+
+    // The same when it is peeked at first.
+    expect(tokenizer.peek().text).toBe('-1');
+    expect(tokenizer.next().kind).toBe('number');
   });
 
   test('reads a run of three or more dashes as a doc comment', () => {
