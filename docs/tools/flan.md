@@ -449,6 +449,13 @@ Closed or ended, if the entry opened or made it:
 
 * Files, and child vats.
 
+Ended, because it was in the middle of a call when the entry stopped:
+
+* A child vat, whichever entry made it, and the vats beneath it. Its code was cut
+  off, and it has no checkpoint of its own. Its `.endReason` is
+  [`EndedByController`](../flan/errors.md#endedbycontroller). A child which was
+  not in the middle of a call is not ended.
+
 Closed, because a read of it was in progress when the entry stopped:
 
 * A `RewindableInputStream` or a `FormatReader`. A later read of it is the error
@@ -459,17 +466,13 @@ Left as the entry left it:
 
 * What was written to `stdout`, `stderr`, or a file.
 * What was read: the position of a stream, and the marks on it.
-* The state of a child vat made by an earlier entry, unless a failure cut off a
-  call into it (below).
+* The state of a child vat which an earlier entry made, and which goes on.
 * The vat's count of the `iota`s it has made, which the numbers in a printed
   object (`#P(12)`) come from.
 
 A failure in a function of the session's that a child vat called is the entry's
 own (see [vats](../flan/vats.md#errors)), and restores the checkpoint as any
-other does. A child vat which was in the middle of a call then ends, whichever
-entry made it: its code was cut off, and it has no checkpoint of its own.
-`Ctrl-C` ends such a vat only if it was being initialized, and leaves any other
-as it was when it was cut off.
+other does.
 
 ### Departures from a Flan program
 

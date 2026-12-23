@@ -111,23 +111,6 @@ export class Frames {
     return result;
   }
 
-  /**
-   * Indicates whether a vat is in the middle of a call: whether one into it is
-   * being evaluated.
-   *
-   * @param {VatSide} side The vat.
-   * @returns {boolean} `true` if it is.
-   */
-  static isInCall(side) {
-    for (let call = Frames.state.vatCall; call !== null; call = call.outer) {
-      if (call.side === side) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
   static {
     FabricDataFormat.registerIotaFactory(() => Frames.iotaFactoryElseNull());
     FabricGuards.registerIotaFactory(() => Frames.iotaFactoryElseNull());

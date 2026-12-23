@@ -519,7 +519,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).toContain('42\r\n');
   });
 
-  test('handles Ctrl-C at prompt, restores checkpoint with open files, and interrupts a child vat', () => {
+  test('handles Ctrl-C at prompt, and restores checkpoint with open files', () => {
     const tmpDir  = fs.mkdtempSync(path.join(os.tmpdir(), 'flan-repl-'));
     const outPath = path.join(tmpDir, 'out.txt');
     const newPath = path.join(tmpDir, 'new.txt');
@@ -531,16 +531,6 @@ describe('NodeRepl (real PTY end-to-end)', () => {
         { send: `a = 999; const f2 = fileSystem.openWrite("${newPath}"); f2.printStr("part\\n"); while (true) {}\r`, wait: 0.25 },
         { send: '\x03', wait: 0.35 },
         { send: 'f.printStr("after\\n"); a + 1\r' },
-        {
-          send: 'const v = vats.make(dataFormats.flanCode.parse('
-            + '"let n = 0\\nfn main() => fn (k) { '
-            + 'if (k == 0) { while (true) {} }; n += k; return n }"))\r',
-          wait: 0.4
-        },
-        { send: 'const fnv = v.init(); fnv(1)\r' },
-        { send: 'fnv(0)\r', wait: 0.25 },
-        { send: '\x03', wait: 0.35 },
-        { send: 'fnv(2)\r' },
         { send: '\x03' },
         { send: '\x03' }
       ]);
@@ -552,12 +542,86 @@ describe('NodeRepl (real PTY end-to-end)', () => {
         'Interrupted.\r\nNote: Checkpoint restored from before this entry.\r\n');
       // `a` was rolled back to 7 on Ctrl-C, so `a + 1` is 8.
       expect(res.output).toContain('8\r\n');
-      expect(res.output).toContain('3\r\n');
       expect(fs.readFileSync(outPath, 'utf-8')).toBe('before\nafter\n');
       expect(fs.readFileSync(newPath, 'utf-8')).toBe('part\n');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  describe('Ctrl-C with a child vat in the middle of a call', () => {
+    /**
+     * Runs a session which makes vats, interrupts an entry, and then says which
+     * of the vats have ended, and why. The vats are `one` and `two`, whose faces
+     * `f1` and `f2` call the function they are given; `sub`, which `one` made,
+     * and whose face is `f3`; and `fresh`, which is yet to be initialized.
+     *
+     * @param {string} entry The entry to interrupt.
+     * @returns {string} The session's output from the interrupted entry on.
+     */
+    const outputAfter = (entry) => {
+      const child = 'fn main() => fn (g) { try { return g() } finally { 1 } }';
+      const maker = 'const made = vats.make(child); const f = made.init(); '
+        + 'fn main() => [fn (g) => g(), f]';
+      const ended = '[one, two, one.children[0], fresh]'
+        + '.map(fn (unused i, v) => v.ended ? v.endReason.tag : @live)';
+      const res   = runFlanPty(['--tty=none'], [
+        {
+          send: `const child = dataFormats.flanCode.parse("${child}")\r`,
+          wait: 0.25
+        },
+        {
+          send: `const one = vats.make(dataFormats.flanCode.parse("${maker}"), `
+            + 'grant: { :child, :vats })\r',
+          wait: 0.25
+        },
+        { send: 'const faces = one.init(); f1 = faces[0]; f3 = faces[1]\r', wait: 0.25 },
+        { send: 'const two = vats.make(child); f2 = two.init()\r', wait: 0.25 },
+        { send: 'const fresh = vats.make(dataFormats.flanCode.parse("fn main(g) => g()"))\r', wait: 0.25 },
+        { send: 'fn spin() { while (true) {} }\r', wait: 0.25 },
+        { send: `${entry}\r`, wait: 0.35 },
+        { send: '\x03', wait: 0.35 },
+        { send: `${ended}\r`, wait: 0.35 },
+        { send: 'f2(fn () => 60 * 70)\r', wait: 0.35 },
+        { send: '\x04' }
+      ]);
+
+      expect(res.status).toBe(0);
+      return res.output.slice(res.output.indexOf('Interrupted.'));
+    };
+
+    const ENDED = '@core.problem.EndedByController@1';
+
+    /**
+     * Makes the pattern of the array of what became of the vats.
+     *
+     * @param {...string} fates What became of each.
+     * @returns {RegExp} The pattern.
+     */
+    const fatesOf = (...fates) => new RegExp(
+      `\\[\\s+${fates.join(',\\s+').replaceAll('.', '\\.')}\\s+\\]`);
+
+    test('ends the child, and the vats beneath it, and no other', () => {
+      const output = outputAfter('f1(spin)');
+
+      expect(output).toMatch(fatesOf(ENDED, '@live', ENDED, '@live'));
+      expect(output).toContain('4200\r\n');
+    });
+
+    test('ends the child\'s child, at the second level, and not the child', () => {
+      expect(outputAfter('f3(spin)'))
+        .toMatch(fatesOf('@live', '@live', ENDED, '@live'));
+    });
+
+    test('ends each of two children, one in the other\'s call', () => {
+      expect(outputAfter('f1(fn () => f2(spin))'))
+        .toMatch(fatesOf(ENDED, ENDED, ENDED, '@live'));
+    });
+
+    test('ends one which it stops in its `init`', () => {
+      expect(outputAfter('fresh.init(spin)'))
+        .toMatch(fatesOf('@live', '@live', '@live', ENDED));
+    });
   });
 
   test('reads synchronously from `stdin` across entries, survives Ctrl-C on `stdin`, and exits with `intrinsics.exit.break()` status', () => {

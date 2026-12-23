@@ -17,6 +17,7 @@ import { Vat } from '#x/Vat';
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/Frames').VatCall} VatCall */
 
 /**
  * A persistent interactive evaluation session over one {@link Vat}: holds the
@@ -208,6 +209,14 @@ export class ReplSession {
       VatSides.settle();
 
       if (this.#shouldRollback(e)) {
+        // A `Ctrl-C` runs nothing on its way out, and so leaves the calls into
+        // vats which it cut off noted as in progress. Each such vat ends, as
+        // one which a failure cut off has already.
+        for (let call = state.vatCall; call !== vatCall;
+          call = /** @type {VatCall} */ (call).outer) {
+          /** @type {VatCall} */ (call).side.handle?.end();
+        }
+
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
 
