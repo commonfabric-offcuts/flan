@@ -1,0 +1,9 @@
+fn f(...: k) => k
+fn g("a b": x, if: y) => [x, y]
+
+class P {
+  public if() => 1
+  public "c d"() => 2
+}
+
+[f("c d": 2, if: 3), g(if: 4, "a b": 5), new P().if(), new P()."c d"()]

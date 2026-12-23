@@ -1,0 +1,22 @@
+import {
+  Breaker, Class, FileSystem, InputStream, Intrinsics, Iota, OutputStream,
+  Terminal
+} from core:base
+
+[
+  Breaker,
+  Class,
+  Error,
+  FileSystem,
+  Function,
+  InputStream,
+  Intrinsics,
+  OutputStream,
+  Terminal
+].map(fn (-, c) => c.superclass == Object)
+
+[
+  Object.superclass == Any,
+  Iota.superclass == Any,
+  Iota.class.superclass == Any.class
+]

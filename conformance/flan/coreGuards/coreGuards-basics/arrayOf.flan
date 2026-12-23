@@ -1,0 +1,17 @@
+import { arrayOf, union } from core:guards
+
+const ints = arrayOf(Int)
+const mixed = arrayOf(union(Int, String))
+const nested = arrayOf(ints)
+
+[ints.name, mixed.name, nested.name]
+
+[
+  ints.accepts([]),
+  ints.accepts([1, 2]),
+  ints.accepts([1, "a"]),
+  ints.accepts([1, hole, 2]),
+  ints.accepts(1),
+  mixed.accepts([1, "a"]),
+  nested.accepts([[1], [2, 3]])
+]

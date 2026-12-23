@@ -1,0 +1,11 @@
+const r = { a: 1 }
+const t = true
+
+[
+  (t ? r[@b] : 1) ?? @c,
+  (if (t) { => ?r[@b] } else { => 1 }) ?? @i,
+  { => ?r[@b] } ?? @k,
+  (r[@b]) ?? @p,
+  (r[@c] ?? r[@b])?,
+  (t ? (if (t) { => ?r[@b] }) : 1) ?? @nested
+]

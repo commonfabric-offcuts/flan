@@ -1,0 +1,12 @@
+import { debug } from core:dataFormats
+
+stdout.printStr("note: ", style: { dim: true })
+stdout.printStr("plain\n")
+"result"
+
+debug.write(
+  stdout,
+  "printed",
+  layout: @compact,
+  palette: { string: { color: "red" } }
+)
