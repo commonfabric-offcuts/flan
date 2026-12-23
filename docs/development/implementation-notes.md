@@ -1306,15 +1306,20 @@ no walk, and costs nothing more to write.
   run code of the program's which changes an object. Were the state read twice,
   an object could then lead back to itself in what is written and not in what
   was walked, and the text would not end.
+* The walk goes in the order of the text, and within the limits past which the
+  text is cut short, so that an object which is cut is not found. It decides
+  that itself, by the same rules as the writer, so a change to either is a
+  change to both.
 * The walk keeps what it has still to visit in memory, so it reaches any depth,
   though the writer, which is recursive, does not.
-* The walk opens each array, record, pickle, and message at most twice, which is
-  enough to find that what is in it comes up more than once. The writer writes
-  one out at every place it is in, so the text of a small value whose parts are
-  shared many times over can be longer than any string. The writer stops there,
-  at the limit on a text's length. The walk writes nothing, so it has no such
-  limit to stop it, and takes time in proportion to the size of the value
-  instead.
+* The walk opens an array, record, pickle, or message again only while it has
+  not opened it twice at that depth or less, which is enough to find that what
+  is in it comes up more than once. (With no limit on depth, that is twice in
+  all.) The writer writes one out at every place it is in, so the text of a
+  small value whose parts are shared many times over can be longer than any
+  string. The writer stops there, at the limit on a text's length. The walk
+  writes nothing, so it has no such limit to stop it, and takes time in
+  proportion to the size of the value instead.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 

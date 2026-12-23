@@ -21,6 +21,7 @@
     "@this/error": "*",
     "@this/output": "*",
     "@this/std-tty": "*",
+    "@this/text-syntax": "*",
     "@this/util": "*"
   }
 }

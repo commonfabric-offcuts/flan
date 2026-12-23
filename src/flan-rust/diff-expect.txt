@@ -26,3 +26,14 @@ expect labels-in-message
 expect labels-where-rust-fails
   status: success to failure
   tree stderr: /The engine failed: the stack overflowed\.|: its text would be more than /
+
+# Nor does the Rust cut a large value short in the `debug` form, or take the
+# keyword arguments which say where (see "Cutting large values short" there),
+# which it is to do too. So it writes in full what the JS cuts.
+expect cuts-in-output
+  status: any
+  baseline stdout: /\.\.\. ?size \d+|\(\.\.\.\)/
+
+expect cuts-options
+  status: any
+  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length)`/

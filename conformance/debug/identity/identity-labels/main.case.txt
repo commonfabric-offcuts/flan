@@ -130,7 +130,7 @@ $ fvi --no-read --load-from=shared.flan
 #
 # Finding what comes up more than once takes time in proportion to the size of
 # the value, and not to that of its text: this one is of 61 arrays, and its text
-# would be of over 2^60 characters.
+# would be of over 2^60 characters, or of over 2^50 when cut at 50 levels.
 #
 # The program is in the command, and not in a `.flan` file, on purpose:
 # `scripts/dev-diff` runs each `.flan` file of the suite by itself, and keeps all
@@ -146,6 +146,44 @@ $ flan --eval \
 [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
 -- no-newline
 exit 141
+
+$ fvi --no-read 'let xs = [stdout]; let n = 0; while (n < 60) { xs = [xs, xs]; n += 1 }; dataFormats.debug.write(stdout, xs, layout: @compact, incrementalWrites: true, maxDepth: @none)' \
+  | head -c 40
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
+-- no-newline
+exit 141
+
+#
+# A label is of what is written, and not of what is cut: an object which comes up
+# more than once, and is written once, has none.
+#
+
+$ fvi --no-read 'const v = [[[stdout]], [stdout], stdout, [stdout]]; [1, 2, 3].map(fn (-, n) => `$debug{v, maxDepth: n}`)'
+[
+  "[[...size 1],[...size 1],#OutputStream(stdout),[...size 1]]",
+  "[[[...size 1]],[#1=#OutputStream(stdout)],#1,[#1]]",
+  "[[[#1=#OutputStream(stdout)]],[#1],#1,[#1]]"
+]
+--
+
+$ fvi --no-read 'const v = [stdout, 1, stdout, stderr, 2, stderr]; [2, 3, 5, 6].map(fn (-, n) => `$debug{v, maxItems: n}`)'
+[
+  "[#OutputStream(stdout),1,...size 6]",
+  "[#1=#OutputStream(stdout),1,#1,...size 6]",
+  "[#1=#OutputStream(stdout),1,#1,#OutputStream(stderr),2,...size 6]",
+  "[#1=#OutputStream(stdout),1,#1,#2=#OutputStream(stderr),2,#2]"
+]
+--
+
+#
+# An object's state is a level, and is cut as a record is. It is written with the
+# first writing of its object, even where it is cut there and would not be at
+# the next.
+#
+
+$ fvi --no-read --write-format=compact --load-from=cut.flan
+[true,true,true,true,true]
+--
 
 #
 # Written as it is made, the text is the same.

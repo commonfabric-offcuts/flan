@@ -302,6 +302,58 @@ describe('PrintFormat', () => {
   });
 });
 
+describe('PrintFormat limits', () => {
+  const formatOf = (text, format = PrintFormat.DEBUG) =>
+    PrintFormat.fromOptions(Fval1Parser.parseOne(text), format, 'keyword');
+  const limitsOf = (text) => {
+    const { maxDepth, maxItems, maxLength } = formatOf(text).limits;
+
+    return [maxDepth, maxItems, maxLength];
+  };
+
+  test('are 50, 100, and 1000 where the options do not give them', () => {
+    expect(limitsOf('{}')).toStrictEqual([50, 100, 1000]);
+    expect(limitsOf('{ maxItems: 7 }')).toStrictEqual([50, 7, 1000]);
+    expect(PrintFormat.DEFAULT.limits).toBe(formatOf('{}').limits);
+  });
+
+  test('are read from the options, each a positive `int` or `@none`', () => {
+    expect(limitsOf('{ maxDepth: 1, maxItems: 2, maxLength: 3 }'))
+      .toStrictEqual([1, 2, 3]);
+    expect(limitsOf('{ maxDepth: @none, maxItems: @none, maxLength: @none }'))
+      .toStrictEqual([Infinity, Infinity, Infinity]);
+    expect(limitsOf('{ maxDepth: 1267650600228229401496703205376 }')[0])
+      .toBe(Infinity);
+  });
+
+  test('are checked', () => {
+    expect(() => formatOf('{ maxItems: 0 }')).toThrow(
+      'Keyword argument `maxItems` must be a positive integer or `@none`; got 0.');
+    expect(() => formatOf('{ maxDepth: -3 }')).toThrow(
+      'Keyword argument `maxDepth` must be a positive integer or `@none`; got -3.');
+    expect(() => formatOf('{ maxLength: @all }')).toThrow(
+      'Keyword argument `maxLength` must be a positive integer or `@none`; got `@all`.');
+    expect(() => formatOf('{ maxItems: 1.0 }')).toThrow(FlanRuntimeError);
+    expect(() => new PrintFormat(PrintFormat.DEBUG, true, false, null,
+      PrintFormat.UNLIMITED_WIDTH, false, [], PrintFormat.DEFAULT_INDENT,
+      false, /** @type {*} */ (5))).toThrow(FlanArgError);
+  });
+
+  test('are only for the `debug` format', () => {
+    expect(() => formatOf('{ maxItems: 5 }', PrintFormat.FVAL1)).toThrow(
+      'Cannot use the keyword argument `maxItems` with the format `fval1`.');
+  });
+
+  test('are kept by `withState()` and `withDefaults()`, and compared by `sameAs()`', () => {
+    const format = formatOf('{ maxItems: 5 }');
+
+    expect(format.withState().limits).toBe(format.limits);
+    expect(format.withDefaults(null, 60).limits).toBe(format.limits);
+    expect(format.sameAs(formatOf('{ maxItems: 5 }'))).toBe(true);
+    expect(format.sameAs(formatOf('{ maxItems: 6 }'))).toBe(false);
+  });
+});
+
 describe('PrintFormat#withState()', () => {
   test('shows state, `false` by default and from no option', () => {
     const format = PrintFormat.DEFAULT;

@@ -80,7 +80,7 @@ export class FabricDebuggerFormat extends FabricDataFormat {
    * `debug`'s.
    */
   static KEYWORDS = Object.freeze(['layout', 'indent', 'prefixed',
-    'incrementalWrites', 'palette', 'width']);
+    'incrementalWrites', 'palette', 'width', ...PrintFormat.LIMIT_KEYS]);
 
   /**
    * Writes a value to an output stream in the `debug` form, showing the

@@ -5,6 +5,7 @@ import { DataFormat, OutputStream } from core:base
 import { exact, oneOf, union } from core:guards
 
 const Layout      = oneOf(@compact, @indented)
+const LimitOrNone = union(Int, exact(@none))
 const WidthOrNone = union(Int, exact(@none))
 
 ---
@@ -46,6 +47,14 @@ export final class DebugFormat extends DataFormat {
     * width: The number of columns to lay the text out to, from `50` through
       `10000`, or `@none`, for no limit; by default, the host's for the stream,
       if it has one, and otherwise `@none`.
+    * maxDepth: The most levels of nesting to write, a positive `Int`, or
+      `@none`, for no limit; by default, `50`. What is past this limit or either
+      of the next two is [cut
+      short](../../../../../docs/formats/debug.md#cutting-large-values-short).
+    * maxItems: The most elements of an array, entries of a record, or arguments
+      of a message to write, a positive `Int` or `@none`; by default, `100`.
+    * maxLength: The most code points of a string, or bytes of a `blob`, to
+      write, a positive `Int` or `@none`; by default, `1000`.
   ---
   public write(
     unused stream             :: OutputStream,
@@ -55,7 +64,10 @@ export final class DebugFormat extends DataFormat {
     unused :prefixed          :: ?Boolean,
     unused :incrementalWrites :: ?Boolean,
     unused :palette           :: ?Record,
-    unused :width             :: ?WidthOrNone
+    unused :width             :: ?WidthOrNone,
+    unused :maxDepth          :: ?LimitOrNone,
+    unused :maxItems          :: ?LimitOrNone,
+    unused :maxLength         :: ?LimitOrNone
   ) :: void {
     throw #core.DocSkeleton@1 {}
   }
