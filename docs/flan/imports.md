@@ -226,7 +226,11 @@ part of the reference, not a property or a method call, so
 namespace's name is written only before a `.` and a name; anywhere else it is no
 value, and a syntax error. A declaration of the same name in a scope inside the
 program's (a function's argument, say) hides the namespace there, as it would
-any import. (What each reference is made of is on
+any import. But a namespace may not be used in code where a declaration further
+down is in scope: a function or class statement may not declare a name which a
+function or class before it in its [run](./functions.md#function-statements)
+uses as a namespace, nor may a class's member (a variable, a helper function, or
+a member class) declare one which the class's body does above. (What each reference is made of is on
 [desugaring](./desugaring.md#programs-and-imports).)
 
 ```console
@@ -419,10 +423,19 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   [namespace import](#namespace-imports) anywhere but before a `.` and the
   name of one of its source's bindings: alone, as a keyword argument's or a
   record entry's shorthand, or as an assignment's name. Located at the name.
+* ``Cannot declare `<name>`: it is used above as a namespace.`` -- A function or
+  class statement, or a class's member, whose name is that of a [namespace
+  import](#namespace-imports) which code above it, where the declared name is in
+  scope, refers to a binding of. Located at the declaration's name.
 * ``Cannot use `import` except at the top of a program, before its other
   statements.`` -- An [import](#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
   program (a lone expression). Located at the `import`.
+* `A prelude has import statements only.` -- Any other statement in the text of a
+  prelude which a program gives, as the `prelude` of [`flanCode`'s
+  `parse`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan).
+  Located at the start of the first such statement, in the prelude's text, whose
+  path is `(prelude)`.
 
 ### Errors of what is imported
 

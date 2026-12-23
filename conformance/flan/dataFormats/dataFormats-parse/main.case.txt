@@ -291,10 +291,24 @@ program:1:44-86: Keyword argument `prelude` must be a `String`; got a value of c
 --
 exit 1
 
-$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: "+", itemName: @x)'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: "import {", itemName: @x)'
 --
 stderr:
-(prelude):1:2: Expected an expression.
+(prelude):1:9: Expected an identifier.
+--
+exit 1
+
+$ fvi --no-read 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "import base from core:base; unused const x = +")'
+--
+stderr:
+(prelude):1:29: A prelude has import statements only.
+--
+exit 1
+
+$ fvi --no-read 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "=> 1")'
+--
+stderr:
+(prelude):1:1: A prelude has import statements only.
 --
 exit 1
 

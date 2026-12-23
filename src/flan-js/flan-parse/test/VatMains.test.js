@@ -200,9 +200,16 @@ describe('FlanParser.parseImports()', () => {
     expect(/** @type {*} */ (program.span).path).toBe('q');
   });
 
-  test('refuses anything else', () => {
-    expect(() => FlanParser.parseImports('import base from core:base\n1'))
-      .toThrow();
+  test.each`
+    text                                          | at
+    ${'1'}                                        | ${'1:1'}
+    ${'import base from core:base\n1'}            | ${'2:1'}
+    ${'import base from core:base; unused const'} | ${'1:29'}
+    ${'import base from core:base; => 1'}         | ${'1:29'}
+    ${'/** Doc. */\nfn f() => 1'}                 | ${'2:1'}
+  `('refuses anything else, where it starts: $text', ({ text, at }) => {
+    expect(() => FlanParser.parseImports(text, '(prelude)'))
+      .toThrow(`(prelude):${at}: A prelude has import statements only.`);
   });
 });
 
