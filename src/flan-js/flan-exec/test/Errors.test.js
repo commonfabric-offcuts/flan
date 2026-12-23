@@ -501,6 +501,23 @@ describe('evaluation', () => {
     expect(frames.map(startOf)).toEqual([17n, 42n, 61n]);
   });
 
+  test('the stack has a frame for a call with no span, and those outside it', () => {
+    const text = 'fn f() { => [1][@x] }; fn g() => f(); '
+      + '=> try { => g() } catch (e) { => e.stack }';
+    const program = FlanAst.withoutSpans(
+      FlanParser.parseEvalProgram(text, 'program'));
+    const vat     = new Vat(StandardImports.of({}));
+    const stack   = /** @type {*} */ (
+      vat.prepareProgram(program).evaluateElseNull(envOf(vat)));
+    const frames  = [0, 1, 2, 3].map((i) => stack.getElseNull(i));
+
+    expect(stack.length).toBe(4);
+    expect(frames.map((f) => f.getElseNull('name')?.string ?? null))
+      .toEqual(['op []', 'f', 'g', null]);
+    expect(frames.map((f) => f.getElseNull('span').size))
+      .toEqual([1, 0, 0, 0]);
+  });
+
   test('an uncaught `Error` reaches the host as its carrier', () => {
     const error = thrown(() => run('throw #my.Oops@1(1)'));
 
@@ -536,6 +553,24 @@ describe('evaluation', () => {
     expect(() => coreVat.prepareExpression(node)
       .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment))
       .toThrow(/Cannot use keyword `nope` in a `throw`/);
+  });
+
+  test('a `Throw`\'s keywords which are no record are an error, located', () => {
+    const problem = /** @type {*} */ (FlanParser.parseExpression('#a@1(1)'));
+    const inner   = { path: 'p', start: 5, length: 1 };
+    const outer   = { path: 'p', start: 0, length: 9 };
+    const errorOf = (/** @type {?object} */ span) => {
+      const node = Throw.of(Literal.of(problem.value),
+        Literal.of(new FabricInt(1n), span), outer);
+
+      return thrown(() => coreVat.prepareExpression(node)
+        .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment));
+    };
+
+    expect(errorOf(inner).catalogMessage).toBe(
+      'Keyword arguments must be a `Record`; got a value of class `Int`.');
+    expect(errorOf(inner).span).toEqual(inner);
+    expect(errorOf(null).span).toEqual(outer);
   });
 
   test('a keyword which is not taken is reported before a wrong value', () => {

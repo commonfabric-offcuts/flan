@@ -2,7 +2,7 @@ import {
   FabricClass, FabricInt, FabricSymbol, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import { Class, FlanAst } from '@this/flan-ast';
+import { Block, Class, FlanAst } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
@@ -795,6 +795,25 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
       run(text);
     } catch (e) {
       expect(/** @type {*} */ (e).problem?.name).toBe(problem);
+    }
+  });
+
+  test('a superclass with no span which is no class is located at the class', () => {
+    const block = FlanAst.withoutSpans(
+      FlanParser.parseBlock('unused class B extends 5 {}'));
+    const span  = { path: 'p', start: 7, length: 20 };
+    const node  = Block.of([], null, { path: 'p', start: 0, length: 27 }, null,
+      [], [FlanAst.withSpan(block.funcs[0], span)]);
+
+    try {
+      coreVat.prepareExpression(node).evaluateElseNull(
+        new Vat(ImportSources.CORE).globalEnvironment);
+      throw new Error('Did not throw.');
+    } catch (e) {
+      const error = /** @type {*} */ (e);
+
+      expect(error.problem?.name).toBe('NotAClass');
+      expect(error.span).toEqual(span);
     }
   });
 

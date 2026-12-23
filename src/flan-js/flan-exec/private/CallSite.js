@@ -32,6 +32,9 @@ export class CallSite {
    */
   #builtIns;
 
+  /** @type {boolean} Whether the call is a program's outermost one. */
+  #isOutermost;
+
   /**
    * Constructs an instance.
    *
@@ -42,12 +45,16 @@ export class CallSite {
    *   methods which the call is made by; none by default.
    * @param {?CallSite} [written] The site of the call as written, or `null`
    *   (the default) for this one.
+   * @param {boolean} [isOutermost] Whether the call is a program's outermost
+   *   one, which its desugaring makes (`false` by default).
    */
-  constructor(span, name = null, builtIns = CallSite.NONE, written = null) {
-    this.#span     = span;
-    this.#name     = name;
-    this.#builtIns = builtIns;
-    this.#written  = written ?? this;
+  constructor(span, name = null, builtIns = CallSite.NONE, written = null,
+      isOutermost = false) {
+    this.#span        = span;
+    this.#name        = name;
+    this.#builtIns    = builtIns;
+    this.#written     = written ?? this;
+    this.#isOutermost = isOutermost;
     Object.freeze(this);
   }
 
@@ -61,6 +68,15 @@ export class CallSite {
    */
   get builtIns() {
     return this.#builtIns;
+  }
+
+  /**
+   * @returns {boolean} Whether the call is a program's outermost one, which its
+   * desugaring makes (see `VatMains`): what makes it is none of the program's
+   * text, and has no frame in a stack.
+   */
+  get isOutermost() {
+    return this.#isOutermost;
   }
 
   /** @returns {?string} The name of the method which is called, or `null`. */
@@ -84,7 +100,8 @@ export class CallSite {
     return ((this.#written !== this) || (this.#name === null))
       ? this
       : new CallSite(this.#span, this.#name,
-        [CallSite.builtInFrame(this.#name), ...this.#builtIns], this);
+        [CallSite.builtInFrame(this.#name), ...this.#builtIns], this,
+        this.#isOutermost);
   }
 
   /**
@@ -97,7 +114,7 @@ export class CallSite {
   calledBackInCheck() {
     return new CallSite(this.#span, this.#name,
       [CallSite.builtInFrame(CallSite.#CHECK_METHOD), ...this.#builtIns],
-      this);
+      this, this.#isOutermost);
   }
 
   /**

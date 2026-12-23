@@ -491,7 +491,8 @@ export class Translator {
             ? null
             : keywords.map((k, i) => ((i % 2) === 0)
               ? /** @type {string} */ (k)
-              : this.#translateExpression(/** @type {*} */ (k), inner, scope)));
+              : this.#translateExpression(/** @type {*} */ (k), inner, scope)),
+          this.#iotaPlan.isOutermostCall(node));
       }
 
       case 'message': {
@@ -1127,7 +1128,8 @@ export class Translator {
         (keywords === null)
           ? null
           : (this.#keywordListOf(keywords, path, scope)
-            ?? this.#translateExpression(keywords, path, scope)));
+            ?? this.#translateExpression(keywords, path, scope)),
+        this.#iotaPlan.isOutermostCall(node));
     } else if ((message.kind === 'literal')
         && (message.value.typeName === 'message')) {
       const value       = /** @type {*} */ (message.value);
@@ -1151,7 +1153,8 @@ export class Translator {
     }
 
     return new SendExec(target,
-      this.#translateExpression(message, path, scope), span);
+      this.#translateExpression(message, path, scope), span,
+      this.#iotaPlan.isOutermostCall(node));
   }
 
   /**
@@ -2260,7 +2263,8 @@ export class Translator {
   /**
    * Gets a block's translation as it is evaluated: as it is, or, where the
    * block's result must produce a value (a result not marked `=> ?`), checked
-   * that the block produces one (see `BlockResultExec`).
+   * that the block produces one (see `BlockResultExec`). An error of that is
+   * located at the result, or at the block if the result has no span.
    *
    * @param {Block} node The block.
    * @param {ExpressionExec} exec Its translation.
@@ -2271,7 +2275,8 @@ export class Translator {
     return ((node.result === null) || node.resultOpt)
       ? exec
       : new BlockResultExec(exec,
-        Translator.#spanOf(Translator.#statedResultOf(node), path));
+        Translator.#spanOf(Translator.#statedResultOf(node), path)
+          ?? Translator.#spanOf(node, path));
   }
 
   /**
