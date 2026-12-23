@@ -169,9 +169,10 @@ export class CaseUpdater {
    * commands.
    *
    * @param {object} file The `CaseFile`.
-   * @param {Array<{ status: ?number, stdout: Uint8Array, stderr: Uint8Array,
+   * @param {Array<?{ status: ?number, stdout: Uint8Array, stderr: Uint8Array,
    *   timedOut?: boolean }>} observations The outcomes, one per command, in
-   *   order.
+   *   order; `null` for a command which was not run, whose expectation stays as
+   *   it is written.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ text: string, changed: number, kept: Array<{ command:
    *   object, note: string }> }} The new text (the same as the old when
@@ -192,9 +193,15 @@ export class CaseUpdater {
     // From the last command backward, so that a splice never moves a span
     // still to be used.
     for (let i = commands.length - 1; i >= 0; i--) {
-      const command = commands[i];
-      const result  =
-        CaseUpdater.expectationOf(command, observations[i], file, quoted);
+      const command     = commands[i];
+      const observation = observations[i];
+
+      if (observation === null) {
+        continue;
+      }
+
+      const result =
+        CaseUpdater.expectationOf(command, observation, file, quoted);
 
       const newLines = result.lines;
 
