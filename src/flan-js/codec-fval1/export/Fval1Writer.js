@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricClass, FabricRecord, FabricUserObject
+  BaseFabricValue, FabricClass, FabricUserObject
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
@@ -7,6 +7,8 @@ import { IdentifierUtil } from '@this/text-syntax';
 import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
+
+import { IntfObjectWalk } from '#x/IntfObjectWalk';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
@@ -27,8 +29,8 @@ import {
  * manual's FVAL1 chapter, to an {@link IntfOutputSink}. An instance is the
  * state of one write. `Fval1Stringifier` is the entry point for FVAL1 text and
  * spans; this class is exported so that another form can use the layout and
- * differ only in how it writes a tag, how deep it writes, and whether it
- * writes the values FVAL1 has no form for (see the constructor), as the
+ * differ only in how it writes a tag, how deep it writes, and whether and how
+ * it writes the values FVAL1 has no form for (see the constructor), as the
  * `debug` writer (`@this/codec-debug`'s `DebugStringifier`) does to write every
  * value.
  *
@@ -50,18 +52,23 @@ export class Fval1Writer {
   #tagText;
 
   /**
-   * @type {boolean} Whether a value FVAL1 has no form for (an `iota` or a
-   * `object`) is written, in a form of the layout's own, or is a runtime
-   * error.
+   * @type {?(() => IntfObjectWalk)} Function that walks what is written, if a
+   * value FVAL1 has no form for (an `iota` or an `object`) is written, in a
+   * form of the layout's own; or `null` if one is a runtime error.
    */
-  #writesIdentity;
+  #walkObjects;
 
   /**
-   * @type {boolean} Whether to write an object's state, after its identity,
-   * if it has one to show (an object of a user-defined class): see the
-   * constructor.
+   * @type {?IntfObjectWalk} What {@link #walkObjects} returned, or `null` until
+   * the first `iota` or object is reached.
    */
-  #writesState;
+  #walk = null;
+
+  /**
+   * @type {?Map<BaseFabricValue, number>} The number of the label of each
+   * `iota` and object labeled so far, or `null` as {@link #walk} is.
+   */
+  #labels = null;
 
   /**
    * @type {string} One level of indentation of the indented form, as set by
@@ -87,26 +94,25 @@ export class Fval1Writer {
    *   which writes a pickle tag only if it fits the type tag syntax, and a
    *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
    *   `TagSyntax`), as itself, and throws a runtime error for any other.
-   * @param {boolean} [writesIdentity] Whether to write a value FVAL1 has no
-   *   form for, an `iota` or an `object`, by its class and its `iota`'s name
-   *   or number: `#Iota(<name>)`, `#OutputStream(stdout)`, `#Class(Int)`,
-   *   `#Point(<sequence>)` (see {@link #identity}). Default `false`, FVAL1's,
-   *   which throws a runtime error for one.
-   * @param {boolean} [writesState] Whether, writing an object of a
-   *   user-defined class (one with `stateEntries`), to write after its
-   *   identity its state, as a record of its instance variables:
-   *   `#Point(<sequence>) { ... }`. Default `false`: a host's
-   *   own rendering of results (tooling) shows it; a program's own `debug`
-   *   rendering does not.
+   * @param {?(() => IntfObjectWalk)} [walkObjects] Function that walks the
+   *   value to be written, to write the values FVAL1 has no form for; or
+   *   `null`, the default and FVAL1's, to throw a runtime error for one. It is
+   *   called once, when the first of them is reached, before that is written,
+   *   and so not at all for a value with none. An `iota` or an `object` is
+   *   written by its class and its `iota`'s name or number: `#Iota(<name>)`,
+   *   `#OutputStream(stdout)`, `#Class(Int)`, `#Point(<sequence>)` (see
+   *   {@link #identity}). One which the walk has a state for has that after it,
+   *   as a record: `#Point(<sequence>) { ... }`. One which the walk has as
+   *   repeated has a label, `#<n>=`, before it the first time, and is `#<n>`
+   *   alone each time after that, with `<n>` counting from `1` in the order
+   *   written.
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
-      tagText = Fval1Writer.#fval1TagText, writesIdentity = false,
-      writesState = false) {
-    this.#out            = out;
-    this.#maxDepth       = maxDepth;
-    this.#tagText        = tagText;
-    this.#writesIdentity = writesIdentity;
-    this.#writesState    = writesState;
+      tagText = Fval1Writer.#fval1TagText, walkObjects = null) {
+    this.#out         = out;
+    this.#maxDepth    = maxDepth;
+    this.#tagText     = tagText;
+    this.#walkObjects = walkObjects;
   }
 
   //
@@ -169,11 +175,6 @@ export class Fval1Writer {
   #compact(value, levels) {
     const out = this.#out;
 
-    if (this.#writesState && Fval1Writer.#hasState(value)) {
-      this.#stateful(value, null, levels);
-      return;
-    }
-
     switch (value.typeName) {
       case 'array': {
         Fval1Writer.#checkLevels(levels);
@@ -219,6 +220,12 @@ export class Fval1Writer {
           out.emit(SpanKind.BLOB, payload);
         }
         out.emit(SpanKind.DELIMITER, ']');
+        break;
+      }
+
+      case 'iota':
+      case 'object': {
+        this.#object(value, null, levels);
         break;
       }
 
@@ -277,11 +284,6 @@ export class Fval1Writer {
   #indented(value, indent, levels) {
     const out = this.#out;
 
-    if (this.#writesState && Fval1Writer.#hasState(value)) {
-      this.#stateful(value, indent, levels);
-      return;
-    }
-
     switch (value.typeName) {
       case 'array': {
         Fval1Writer.#checkLevels(levels);
@@ -316,6 +318,12 @@ export class Fval1Writer {
 
       case 'hash': {
         this.#indentedHash(value, indent);
+        break;
+      }
+
+      case 'iota':
+      case 'object': {
+        this.#object(value, indent, levels);
         break;
       }
 
@@ -599,25 +607,14 @@ export class Fval1Writer {
         out.emit(SpanKind.NULL, 'undefined');
         return;
       }
-
-      case 'iota': {
-        this.#identity(value, /** @type {FabricIota} */ (value), spaced);
-        return;
-      }
-
-      case 'object': {
-        this.#identity(
-          value, /** @type {FabricObject} */ (value).iota, spaced);
-        return;
-      }
     }
 
     throw FlanInternalError.unexpectedTypeName(value.typeName);
   }
 
   /**
-   * Writes a value FVAL1 has no form for, if this writer writes them: `#`
-   * and the name of its class, and in parentheses what tells the value from
+   * Writes what identifies a value FVAL1 has no form for: `#` and the name of
+   * its class, and in parentheses what tells the value from
    * others of its class. The class of a class is written `Class`, whatever
    * its metaclass. What tells the value from others is the name of its
    * `iota` if that has one, and otherwise the `iota`'s sequence number; but
@@ -626,18 +623,13 @@ export class Fval1Writer {
    * as it is if it is an identifier, and as a string otherwise.
    *
    * @param {BaseFabricValue} value The value, an `iota` or an `object`.
-   * @param {FabricIota} iota The value's `iota`: the value itself, or an
-   *   object's.
    * @param {boolean} spaced Whether the output is indented.
-   * @throws {FlanRuntimeError} Thrown if this writer does not write
-   *   them.
    */
-  #identity(value, iota, spaced) {
-    if (!this.#writesIdentity) {
-      throw FlanRuntimeError.fval1CannotWriteClass(value.className);
-    }
-
+  #identity(value, spaced) {
     const out       = this.#out;
+    const iota      = (value.typeName === 'iota')
+      ? /** @type {FabricIota} */ (value)
+      : /** @type {FabricObject} */ (value).iota;
     const className = (value instanceof FabricClass)
       ? FabricClass.CLASS.classNameString
       : value.className;
@@ -656,30 +648,56 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes an object of a user-defined class with its state: its identity,
-   * then a record of its instance variables (those holding `void` left
-   * out).
+   * Writes a value FVAL1 has no form for, an `iota` or an `object`, if this
+   * writer writes them: its label, if it is to have one, and then, unless it
+   * has been written already under that label, its identity and the state there
+   * is for it.
    *
-   * @param {*} value The object.
+   * @param {BaseFabricValue} value The value.
    * @param {?string} indent The indentation of the value's nesting level, or
    *   `null` for compact form.
-   * @param {number} levels How many more levels of nesting may open.
+   * @param {number} levels How many more levels of nesting may open here.
+   * @throws {FlanRuntimeError} Thrown if this writer does not write them.
    */
-  #stateful(value, indent, levels) {
-    const out     = this.#out;
-    const spaced  = (indent !== null);
-    const entries = /** @type {Array<[string, ?BaseFabricValue]>} */ (
-      value.stateEntries).filter(([, v]) => (v !== null));
-    const state   = new FabricRecord(
-      /** @type {Array<[string, BaseFabricValue]>} */ (entries));
+  #object(value, indent, levels) {
+    if (this.#walkObjects === null) {
+      throw FlanRuntimeError.fval1CannotWriteClass(value.className);
+    }
 
-    this.#identity(value, value.iota, spaced);
-    out.emit(SpanKind.WHITESPACE, ' ');
+    if (this.#walk === null) {
+      this.#walk   = this.#walkObjects();
+      this.#labels = new Map();
+    }
 
-    if (spaced) {
-      this.#indented(state, indent, levels);
-    } else {
-      this.#compact(state, levels);
+    const out    = this.#out;
+    const walk   = this.#walk;
+    const labels = /** @type {Map<BaseFabricValue, number>} */ (this.#labels);
+
+    if (walk.repeated.has(value)) {
+      const label = labels.get(value);
+
+      if (label !== undefined) {
+        out.emit(SpanKind.KEYWORD, `#${label}`);
+        return;
+      }
+
+      labels.set(value, labels.size + 1);
+      out.emit(SpanKind.KEYWORD, `#${labels.size}=`);
+    }
+
+    const spaced = (indent !== null);
+    const state  = walk.states.get(value);
+
+    this.#identity(value, spaced);
+
+    if (state !== undefined) {
+      out.emit(SpanKind.WHITESPACE, ' ');
+
+      if (spaced) {
+        this.#indented(state, indent, levels);
+      } else {
+        this.#compact(state, levels);
+      }
     }
   }
 
@@ -884,18 +902,6 @@ export class Fval1Writer {
    * staying on the form's single line.
    */
   static #HASH_CHARS_PER_LINE = 48;
-
-  /**
-   * Tells whether a value is an object with state to show: one of a
-   * user-defined class (see {@link #stateful}).
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {boolean} Whether it is.
-   */
-  static #hasState(value) {
-    return (value.typeName === 'object')
-      && (/** @type {*} */ (value).stateEntries !== undefined);
-  }
 
   /**
    * Makes FVAL1's output text of a tag: the tag itself, if it fits the type

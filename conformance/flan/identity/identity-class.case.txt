@@ -141,7 +141,7 @@ exit 2
 #
 
 $ fvi --no-read --write-format=debug:compact '[(1).class, "x".class, [1].class, (@Function).class, errors.messageOf.iota.class, intrinsics.iota().class]'
-[#Class(Int),#Class(String),#Class(Array),#Class(Symbol),#Class(Iota),#Class(Iota)]
+[#Class(Int),#Class(String),#Class(Array),#Class(Symbol),#1=#Class(Iota),#1]
 --
 
 #

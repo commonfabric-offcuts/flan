@@ -4,6 +4,6 @@ class Point {
 }
 const p = new Point()
 stdout.printStr(`${p.iota.sequence}\n`)
-debugger.inspectTo([p, { q: p }], stdout, layout: @compact)
-dataFormats.debug.write(stdout, [p, { q: p }], layout: @compact)
+debugger.inspectTo([1, { q: p }], stdout, layout: @compact)
+dataFormats.debug.write(stdout, [1, { q: p }], layout: @compact)
 debugger.inspectTo(p, stdout)
