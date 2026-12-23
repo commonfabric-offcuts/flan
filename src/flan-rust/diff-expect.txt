@@ -10,3 +10,22 @@
 expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
+
+# Known, and to be fixed in the Rust: a `string` does not convert to a `symbol`
+# there, or a `symbol` to a `string` (`"a" as Symbol`, `@a as String`). The
+# three entries are for the error, for a program which catches it and writes
+# its problem or its tag, and for the `void` which a direct call of `op as`
+# gives.
+expect string-as-symbol
+  status: any
+  tree stderr: /Cannot convert a value of class `(String` to class `Symbol|Symbol` to class `String)`/
+
+expect string-as-symbol-caught
+  input: /\bas (String|Symbol)\b/
+  status: any
+  tree stdout: /core\.problem\.NotConvertible@1/
+
+expect string-as-symbol-void
+  input: /"op as"\((String|Symbol)\)/
+  status: success to failure
+  tree stderr: /Cannot use an expression which produces `void`/

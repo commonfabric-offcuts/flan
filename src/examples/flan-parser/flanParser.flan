@@ -402,7 +402,7 @@ Makes a symbol of its text.
   * text: The text.
 * returns: The symbol.
 ---
-fn symbolOf(text :: String) :: Symbol => { (text): true }.keys()[0]
+fn symbolOf(text :: String) :: Symbol => text as Symbol
 
 ---
 Joins strings.
