@@ -1,0 +1,3 @@
+import { fval1 } from core:dataFormats
+
+fn main() => fn (stream) => fval1.readToEnd(stream)

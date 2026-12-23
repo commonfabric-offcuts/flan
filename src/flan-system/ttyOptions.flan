@@ -19,6 +19,28 @@ import { shownContentOf } from sys:moduleErrors
 import { colorModeOf, depthOf, needsBackground, widthOf } from sys:ttyPolicy
 
 ---
+The keys of the option's record, as a tool's `--help` lists them: two lines for
+each, indented to stand under the description of the option, which begins in
+column 29. There is no newline at the end.
+---
+export const HELP_KEYS = """
+                                color: `@auto` (default), `@none`, or a depth
+                                  (`@ansi16`, `@xterm256`, `@rgb`).
+                                colorMode: `@auto` (default), `@light`, or
+                                  `@dark`: which default palette.
+                                paletteOverrides: a palette record, laid
+                                  over the default palette.
+                                width: `@auto` (default: the terminal's),
+                                  `@none`, or 50 through 10000 columns.
+  -"""
+
+---
+What `--tty=none` comes to: every output is treated as not a terminal, with no
+color and no layout.
+---
+export const NOT_TERMINAL = { color: @none, notTerminal: true, width: @none }
+
+---
 The values of `color`.
 ---
 const COLORS = [@auto, @none, @ansi16, @xterm256, @rgb]

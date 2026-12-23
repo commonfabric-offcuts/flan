@@ -1,0 +1,20 @@
+class Source {
+  let left = [#0x[31], #0x[32]]
+
+  public readSome(unused max) {
+    if (left.length == 0) { return }
+    const next = left[0]
+    left = left[1..]
+    return next
+  }
+}
+
+class BadSource extends Source {
+  public "get location"() => [][@x]
+}
+
+const readAll = child(read("objectStreamChild.flan"))
+=> [
+  readAll(new Source()),
+  try { => readAll(new BadSource()) } catch (e) { => e.problem.tag }
+]

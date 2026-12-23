@@ -1,19 +1,12 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { BreakSignal } from '#p/BreakSignal';
-import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
-
-/**
- * @type {{ top: *, callSite: * }} The state of the chain of activations (see
- * `Frames`), whose call site a call records, as `CallExec` does.
- */
-const FRAMES = Frames.state;
 
 /**
  * The executable form of a call of a block's breaker which ends the block
@@ -81,7 +74,6 @@ export class LocalBreakExec {
     const arg = this.#arg;
 
     if (arg === null) {
-      FRAMES.callSite = this.#span;
       return this.#given(null);
     }
 
@@ -94,7 +86,6 @@ export class LocalBreakExec {
           arg.span);
       }
 
-      FRAMES.callSite = this.#span;
       return this.#given(value);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);

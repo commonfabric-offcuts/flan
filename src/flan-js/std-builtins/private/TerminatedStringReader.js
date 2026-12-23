@@ -54,7 +54,7 @@ export class TerminatedStringReader {
 
     /** @type {?PublicMark} */
     let activeMark = null;
-    let failed     = false;
+    let failure    = null;
 
     const releaseActive = () => {
       if (activeMark !== null) {
@@ -62,13 +62,7 @@ export class TerminatedStringReader {
 
         activeMark = null;
 
-        try {
-          m.release();
-        } catch (e) {
-          if (!failed) {
-            throw e;
-          }
-        }
+        StreamProtocol.release(m, failure);
       }
     };
 
@@ -146,7 +140,7 @@ export class TerminatedStringReader {
         return collector.finish();
       }
     } catch (e) {
-      failed = true;
+      failure = e;
       throw e;
     } finally {
       releaseActive();

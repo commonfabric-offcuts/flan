@@ -370,6 +370,9 @@ pub(crate) fn read_whole_value(
             unreachable!("read_whole_value only called for value formats")
         }
     };
+    if src.is_reader_gone() {
+        return Err(EvalError::ReaderGone);
+    }
     if src.is_interrupted() {
         return Err(EvalError::Interrupted);
     }
@@ -437,6 +440,9 @@ impl FormatReaderState {
                 unreachable!("ReaderKind::Value only holds value formats")
             }
         };
+        if src.is_reader_gone() {
+            return Err(EvalError::ReaderGone);
+        }
         if src.is_interrupted() {
             return Err(EvalError::Interrupted);
         }

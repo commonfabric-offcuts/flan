@@ -131,7 +131,6 @@ async function main() {
   const writeBuffer = new Uint8Array(Fvi.OUTPUT_BUFFER_SIZE * 3);
 
   const status = Fvi.run(fviArgs, {
-    version:         'memory',
     argv:            ['fvi', ...fviArgs],
     isTTY:           false,
     columns:         null,
@@ -165,6 +164,9 @@ async function main() {
 
       writes++;
       written += text.length;
+    },
+    openOutput: () => {
+      throw new Error('Unexpected output to a file.');
     },
     openSource: () => {
       const fd = openSync(input, 'r');

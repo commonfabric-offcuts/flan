@@ -99,8 +99,8 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 --
 
 #
-# Breakers pass through a `catch`: `return`, `break`, `continue`, a named
-# block's breaker, and `exit`, whose `finally` blocks still run.
+# Breakers pass through a `catch`: `return`, `break`, `continue`, and a named
+# block's breaker, whose `finally` blocks still run.
 #
 
 $ fvi --no-read --write-format=compact 'fn f() { try { return 1 } catch (unused e) { return 2 } }; f()'
@@ -111,8 +111,11 @@ $ fvi --no-read --write-format=compact 'let n = 0; while (true) { try { n += 1; 
 1
 --
 
+#
+# `exit` ends the run, and is no escape: neither a `catch` nor a `finally` runs.
+#
+
 $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { exit.break(3) } catch (unused e) { say(@caught) } finally { say(@fin) }'
-@fin
 --
 exit 3
 

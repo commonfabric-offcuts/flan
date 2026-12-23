@@ -508,3 +508,17 @@ $ flan --eval "$(cat exitInCall.flan)"
   }
 ]
 --
+
+#
+# A data format's `readToEnd` reads a forwarder for an object which has just
+# `readSome`, counting locations from the start of what it reads, as it does for
+# a plain stream. An error which the object's own `location` raises is an error
+# of the read.
+#
+
+$ flan --eval "$(cat child.flan read.flan objectStream.flan)"
+[
+  12,
+  @core.problem.IndexNotInt@1
+]
+--

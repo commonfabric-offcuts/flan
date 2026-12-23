@@ -311,8 +311,8 @@ describe('Vat', () => {
 
 describe('the exit breaker', () => {
   /**
-   * Evaluates an expression in a new vat, catching an escape by its exit
-   * breaker as a host does.
+   * Evaluates an expression in a new vat, catching what its exit breaker
+   * throws as a host does.
    *
    * @param {string} text The expression.
    * @returns {{ status: ?number, vat: Vat }} The exit status, or `null` if
@@ -360,7 +360,9 @@ describe('the exit breaker', () => {
     ['intrinsics.exit.break(3)', 3],
     ['intrinsics.exit.break(255)', 255],
     ['1 + { intrinsics.exit.break(4); => 2 }', 4],
-    ['(fn () => intrinsics.exit.break(5))()', 5]
+    ['(fn () => intrinsics.exit.break(5))()', 5],
+    ['block k { try { intrinsics.exit.break(6) } finally { break k } }', 6],
+    ['try { intrinsics.exit.break(7) } catch { } finally { intrinsics.exit.break(8) }', 7]
   ])('`%s` exits with status %p', (text, status) => {
     expect(run(text).status).toBe(status);
   });
@@ -395,7 +397,7 @@ describe('the exit breaker', () => {
     expect(vat.exitStatusOf(thrown)).toBe(null);
   });
 
-  test('an escape by one vat\'s exit breaker is not another\'s', () => {
+  test('an exit of one vat is not another\'s', () => {
     const one = new Vat(ImportSources.CORE);
     const two = new Vat(ImportSources.CORE);
     let thrown = null;

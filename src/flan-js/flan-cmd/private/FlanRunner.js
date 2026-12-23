@@ -1,7 +1,7 @@
 import {
   CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer, PartialLine,
   ProgramChecks, SpanLocations, StandardStreams, StreamStyles, TextInput,
-  TtyOptions, WriteFormat
+  TtyOptions
 } from '@this/cli-common';
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricString } from '@this/data-model';
@@ -63,43 +63,6 @@ export class FlanRunner {
 
   /** @type {CliTool} The tool, for usage errors and `--tty`. */
   static #TOOL = new CliTool('flan');
-
-  /** @type {string} Usage summary, for `--help`. */
-  static #USAGE = `flan: Run a Flan program
-
-Usage: flan [<option> ...]
-       flan [<option> ...] [--] <program-path> [<arg> ...]
-       flan [<option> ...] --eval [--] <program> [<arg> ...]
-       flan --help
-       flan --version
-
-With no program at a terminal, starts an interactive session. Otherwise reads
-the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\` takes
-<program> as the program's text, and runs it. A program which begins \`fval1:\`
-is the program's AST, as FVAL1. The arguments after the program are \`args\`
-(granted), as strings. Options come before the program; everything after it is
-an argument.
-
-Options:
-  --eval                    Take the program's text in place of its path,
-                            and print its last statement's value, if any.
-  --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
-                            running it; with \`=docs\`, with the text of its
-                            doc comments.
-  --tty=<record>            The tty options: a record in FVAL, \`@<path>\` to
-                            read the record from a file, or \`none\` to treat
-                            stdout and stderr as not terminals (no color and
-                            no layout). Keys, all optional:
-${TtyOptions.HELP_KEYS}
-                            They apply to what the program prints to \`stdout\`
-                            and \`stderr\` without saying how, and to what
-                            \`flan\` writes itself: the value \`--eval\` prints,
-                            the values of an interactive session, and the AST
-                            \`--debug-ast\` writes.
-
-Exit status: 0 on success; 1 if the program could not be read or parsed, or
-failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
-went away.`;
 
   /**
    * Parses command-line options for a terminal invocation where no program
@@ -173,6 +136,48 @@ went away.`;
   }
 
   /**
+   * @returns {string} Usage summary, for `--help`. It is made only then, since
+   * part of it is in system Flan.
+   */
+  static get #USAGE() {
+    return `flan: Run a Flan program
+
+Usage: flan [<option> ...]
+       flan [<option> ...] [--] <program-path> [<arg> ...]
+       flan [<option> ...] --eval [--] <program> [<arg> ...]
+       flan --help
+       flan --version
+
+With no program at a terminal, starts an interactive session. Otherwise reads
+the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\` takes
+<program> as the program's text, and runs it. A program which begins \`fval1:\`
+is the program's AST, as FVAL1. The arguments after the program are \`args\`
+(granted), as strings. Options come before the program; everything after it is
+an argument.
+
+Options:
+  --eval                    Take the program's text in place of its path,
+                            and print its last statement's value, if any.
+  --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
+                            running it; with \`=docs\`, with the text of its
+                            doc comments.
+  --tty=<record>            The tty options: a record in FVAL, \`@<path>\` to
+                            read the record from a file, or \`none\` to treat
+                            stdout and stderr as not terminals (no color and
+                            no layout). Keys, all optional:
+${TtyOptions.HELP_KEYS}
+                            They apply to what the program prints to \`stdout\`
+                            and \`stderr\` without saying how, and to what
+                            \`flan\` writes itself: the value \`--eval\` prints,
+                            the values of an interactive session, and the AST
+                            \`--debug-ast\` writes.
+
+Exit status: 0 on success; 1 if the program could not be read or parsed, or
+failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
+went away.`;
+  }
+
+  /**
    * Makes the printer of a program's AST on stdout: FVAL1 in the default
    * layout, styled and laid out per `--tty` and what the output is.
    *
@@ -186,7 +191,7 @@ went away.`;
    */
   static #astPrinterFor(tty, io, queryBackground) {
     try {
-      const record = tty.printOptions(WriteFormat.DEFAULT, {
+      const record = tty.printOptions({
         isTTY:   io.isTTY ?? false,
         columns: io.columns ?? null,
         env:     io.env ?? {},

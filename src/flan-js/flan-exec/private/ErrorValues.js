@@ -76,7 +76,8 @@ export class ErrorValues {
    * same with an `iota` of the vat's, now that the program can reach it, just
    * as if a built-in had raised it; and for any other, the error itself. An
    * error which ends the run has its stack captured the first time (see
-   * {@link #endingStackOf}).
+   * {@link #endingStackOf}), and one which arose in the system's own Flan code
+   * is located where the program called that, as an `Error`'s carrier is.
    *
    * @param {*} error The error.
    * @param {?IotaFactory} iotaFactory The factory of the vat's identities,
@@ -93,10 +94,18 @@ export class ErrorValues {
     if (ErrorValues.endsRun(error)) {
       if (!ErrorValues.#endingStacks.has(error)) {
         // The innermost function it leaves: where its stack is.
-        ErrorValues.#endingStacks.set(error, Frames.capture(
-          (error instanceof FlanSyntaxError)
-            ? error.callSpan
-            : /** @type {FlanRuntimeError} */ (error).span));
+        const isSyntax = (error instanceof FlanSyntaxError);
+        const stack    = Frames.capture(
+          isSyntax ? error.callSpan : error.span, error.builtIns);
+        const result   = (!isSyntax && Frames.isInSystem())
+          ? FlanRuntimeError.relocated(error, FabricError.reportSpanOf(stack))
+          : error;
+
+        ErrorValues.#endingStacks.set(result, stack);
+
+        if (result !== error) {
+          return result;
+        }
       }
 
       if (fromUnlocated) {
@@ -123,7 +132,7 @@ export class ErrorValues {
     const { name, facts } = error.problem;
     const problem = ErrorValues.problemValueOf(name, facts);
     const value   = new FabricError(iotaFactory.makeIota(), problem, null,
-      Frames.capture(error.span));
+      Frames.capture(error.span, error.builtIns));
 
     return value.carrier;
   }
@@ -167,9 +176,9 @@ export class ErrorValues {
   /**
    * Indicates whether something thrown ends the vat it was thrown in, with no
    * more of the vat's program run: an error which ends the run (see {@link
-   * #endsRun}), a failure of the engine, or any other error of which no
-   * `Error` is made (an internal error, say). A breaker's escape is none of
-   * these, a vat's `exit` included: it ends what it ends once each `finally`
+   * #endsRun}), a call of the vat's `exit`, a failure of the engine, or any
+   * other error of which no `Error` is made (an internal error, say). A
+   * breaker's escape is none of these: it ends what it ends once each `finally`
    * on its way has run.
    *
    * @param {*} thrown What was thrown.
@@ -279,7 +288,7 @@ export class ErrorValues {
   static #syntaxCarrierOf(error, iotaFactory) {
     const problem = ErrorValues.#syntaxProblemOf(error);
     const value   = new FabricError(iotaFactory.makeIota(), problem, null,
-      Frames.capture(error.callSpan));
+      Frames.capture(error.callSpan, error.builtIns));
 
     return value.carrier;
   }
@@ -407,7 +416,7 @@ export class ErrorValues {
     }
 
     return ErrorValues.makeError(problem, cause, stack,
-      Frames.state.callSite, iotaFactory);
+      Frames.state.callSite?.span ?? null, iotaFactory);
   }
 
   /**

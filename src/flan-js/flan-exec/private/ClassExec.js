@@ -5,6 +5,7 @@ import {
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
+import { CallSite } from '#p/CallSite';
 import { Cell } from '#p/Cell';
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
@@ -624,7 +625,7 @@ export class ClassExec {
       for (const run of runs) {
         // The definition is what calls each static constructor, so is its
         // call site (see `Frames`).
-        Frames.state.callSite = this.#span;
+        Frames.state.callSite = new CallSite(this.#span);
         /** @type {() => void} */ (run)();
       }
 
@@ -1003,12 +1004,15 @@ export class ClassExec {
       }
 
       if (superclass !== null) {
+        const site =
+          new CallSite(simple.superSpan, SuperConstruction.NEW_METHOD);
+
         try {
-          state.callSite = simple.superSpan;
+          state.callSite = site;
           SuperConstruction.superConstruct(obj, superclass, [],
             ClassExec.#NO_KEYWORDS);
         } catch (e) {
-          throw FlanRuntimeError.withSpan(e, simple.superSpan);
+          throw Frames.errorOfCall(e, site);
         }
       }
 

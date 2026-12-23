@@ -84,7 +84,7 @@ export class FabricTty {
         try {
           return impl(...args);
         } catch (e) {
-          throw FlanRuntimeError.forFunction(e, name);
+          throw FlanRuntimeError.forFunction(e, name, 'core:tty');
         }
       });
   }

@@ -214,11 +214,57 @@ fn write_all_unix_fd_interruptible(fd: i32, bytes: &[u8]) -> Result<(), (usize, 
     Ok(())
 }
 
+/// Tracks the last non-empty program write to a terminal stream outside an
+/// interactive session (`cli-common`'s `PartialLine`), so an error message can
+/// start on a line of its own there.
+struct BatchPartialLine {
+    stdout_is_tty: bool,
+    stderr_is_tty: bool,
+    allow_terminal: bool,
+    last_fd: Option<i32>,
+}
+
+impl BatchPartialLine {
+    fn new(stdout_is_tty: bool, stderr_is_tty: bool, allow_terminal: bool) -> Self {
+        Self {
+            stdout_is_tty,
+            stderr_is_tty,
+            allow_terminal,
+            last_fd: None,
+        }
+    }
+
+    fn note(&mut self, fd: i32, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        let is_tty = if fd == 1 {
+            self.stdout_is_tty
+        } else {
+            self.stderr_is_tty
+        };
+        if !is_tty {
+            return;
+        }
+        self.last_fd = if bytes.ends_with(b"\n") {
+            None
+        } else {
+            Some(fd)
+        };
+    }
+
+    fn take_fd(&mut self) -> Option<i32> {
+        let fd = self.last_fd.take();
+        if self.allow_terminal { fd } else { None }
+    }
+}
+
 struct StreamsInner {
     io: Box<dyn RawFdIo>,
     hold_stdout: bool,
     stdout_buf: Vec<u8>,
     partial: Option<PartialLineFlag>,
+    batch_partial: Option<BatchPartialLine>,
 }
 
 fn stream_name_for_fd(fd: i32) -> &'static str {
@@ -266,9 +312,15 @@ impl StreamsInner {
         }
     }
 
+    fn note_batch_partial(&mut self, fd: i32, bytes: &[u8]) {
+        if let Some(ref mut bp) = self.batch_partial {
+            bp.note(fd, bytes);
+        }
+    }
+
     fn write_text_interruptible(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
         if fd == 1 && self.hold_stdout {
-            return self.write_text(fd, bytes);
+            return self.write_text_inner(fd, bytes, true);
         }
         self.flush_held_before(fd, bytes)?;
         match self.io.write_fd_interruptible(fd, bytes) {
@@ -276,6 +328,7 @@ impl StreamsInner {
                 if let Some(ref flag) = self.partial {
                     flag.note_bytes(bytes);
                 }
+                self.note_batch_partial(fd, bytes);
                 Ok(())
             }
             Err((written, err)) => {
@@ -294,6 +347,7 @@ impl StreamsInner {
                 if let Some(ref flag) = self.partial {
                     flag.note_bytes(bytes);
                 }
+                self.note_batch_partial(fd, bytes);
                 Ok(())
             }
             Err((written, err)) => {
@@ -305,19 +359,35 @@ impl StreamsInner {
         }
     }
 
-    fn write_text(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+    fn write_text_inner(
+        &mut self,
+        fd: i32,
+        bytes: &[u8],
+        note_batch_partial: bool,
+    ) -> Result<(), StreamWriteError> {
         if let Some(ref flag) = self.partial {
             flag.note_bytes(bytes);
         }
         if fd == 1 && self.hold_stdout {
             self.stdout_buf.extend_from_slice(bytes);
             if self.stdout_buf.len() >= STDOUT_BATCH_LIMIT {
-                return self.flush_held_before(1, &[]);
+                self.flush_held_before(1, &[])?;
+            }
+            if note_batch_partial {
+                self.note_batch_partial(fd, bytes);
             }
             return Ok(());
         }
         self.flush_held_before(fd, bytes)?;
-        self.write_fd_tagged(fd, bytes)
+        self.write_fd_tagged(fd, bytes)?;
+        if note_batch_partial {
+            self.note_batch_partial(fd, bytes);
+        }
+        Ok(())
+    }
+
+    fn write_text(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        self.write_text_inner(fd, bytes, true)
     }
 
     fn flush(&mut self) -> Result<(), StreamWriteError> {
@@ -365,8 +435,30 @@ impl StandardStreams {
                 hold_stdout,
                 stdout_buf: Vec::new(),
                 partial,
+                batch_partial: None,
             })),
         }
+    }
+
+    /// Enables tracking of partial terminal lines for non-session runs
+    /// (`PartialLine`), so an uncaught error message starts on a line of its
+    /// own at a terminal (unless `allow_terminal` is `false`, as for
+    /// `--tty=none`).
+    pub fn with_batch_partial(
+        self,
+        stdout_is_tty: bool,
+        stderr_is_tty: bool,
+        allow_terminal: bool,
+    ) -> Self {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .batch_partial = Some(BatchPartialLine::new(
+            stdout_is_tty,
+            stderr_is_tty,
+            allow_terminal,
+        ));
+        self
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stdout` (`fd = 1`).
@@ -454,7 +546,7 @@ impl StandardStreams {
         msg.extend_from_slice(line.as_bytes());
         msg.push(b'\n');
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
-        match guard.write_text(2, &msg) {
+        match guard.write_text_inner(2, &msg, false) {
             Ok(()) => Ok(()),
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
             Err(StreamWriteError::Interrupted) => Ok(()),
@@ -473,13 +565,44 @@ impl StandardStreams {
         }
     }
 
-    /// Flushes any held-back `stdout` text before an input read (best-effort).
-    pub fn flush_stdout_before_read(&self) {
-        let _ = self
-            .inner
+    /// If the last non-empty program write to a terminal stream outside a
+    /// session did not end with `\n`, writes `\n` to that same stream (unless
+    /// `--tty=none` is in effect).
+    pub fn end_partial_line(&self) -> Result<(), u8> {
+        let mut guard = self.inner.lock().expect("streams mutex not poisoned");
+        let Some(fd) = guard
+            .batch_partial
+            .as_mut()
+            .and_then(BatchPartialLine::take_fd)
+        else {
+            return Ok(());
+        };
+        match guard.write_text_inner(fd, b"\n", false) {
+            Ok(()) | Err(StreamWriteError::Interrupted) => Ok(()),
+            Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
+            Err(StreamWriteError::Failed { stream, why }) => {
+                if stream.as_deref() == Some("stdout") {
+                    let report = format!("Cannot write to `stdout`: {why}.\n");
+                    if matches!(
+                        guard.write_stderr_direct(report.as_bytes()),
+                        Err(StreamWriteError::ReaderGone)
+                    ) {
+                        return Err(READER_GONE_STATUS);
+                    }
+                }
+                Err(WRITE_FAILED_STATUS)
+            }
+        }
+    }
+
+    /// Flushes any held-back `stdout` text before an input read, propagating
+    /// any write failure so the read raises `StreamWriteFailed` (or ends with
+    /// status `141` on `EPIPE`) instead of silently dropping buffered text.
+    pub fn flush_stdout_before_read(&self) -> Result<(), StreamWriteError> {
+        self.inner
             .lock()
             .expect("streams mutex not poisoned")
-            .flush();
+            .flush()
     }
 
     /// Flushes any held-back `stdout` at the end of a run, mapping `EPIPE` to
@@ -581,7 +704,9 @@ impl<P: FnMut() -> Vec<u8> + Send> ProcessStdinSource<P> {
 
 impl<P: FnMut() -> Vec<u8> + Send> ByteSource for ProcessStdinSource<P> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError> {
-        self.streams.flush_stdout_before_read();
+        self.streams
+            .flush_stdout_before_read()
+            .map_err(StreamReadError::FlushWrite)?;
         if buf.is_empty() {
             return Ok(0);
         }
@@ -731,7 +856,9 @@ struct OsFileReader {
 
 impl ByteSource for OsFileReader {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError> {
-        self.streams.flush_stdout_before_read();
+        self.streams
+            .flush_stdout_before_read()
+            .map_err(StreamReadError::FlushWrite)?;
         let Some(ref mut file) = self.file else {
             return Err(StreamReadError::failed("EBADF"));
         };
@@ -983,5 +1110,69 @@ mod tests {
         streams4.write_stdout_text(b"ignored").unwrap();
         assert_eq!(streams4.finish_run(RunStatus::ReaderGone), 141);
         assert!(state4.lock().unwrap().stderr.is_empty());
+    }
+
+    #[test]
+    fn batch_partial_line_tracks_only_terminal_streams_and_respects_tty_none() {
+        // Stdout is a terminal, stderr is not: a write to stderr neither counts
+        // nor resets stdout's partial line; empty writes also do not reset.
+        let state = Arc::new(Mutex::new(MockIoState::default()));
+        let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None)
+            .with_batch_partial(true, false, true);
+        streams.stdout_grant().write_text(b"abc").unwrap();
+        streams.stdout_grant().write_text(b"").unwrap();
+        streams.stderr_grant().write_text(b"log\n").unwrap();
+        assert_eq!(streams.end_partial_line(), Ok(()));
+        assert_eq!(streams.write_stderr_line("err"), Ok(()));
+        assert_eq!(state.lock().unwrap().stdout, b"abc\n");
+        assert_eq!(state.lock().unwrap().stderr, b"log\nerr\n");
+
+        // Stderr is the last terminal stream written: newline goes to stderr.
+        let state2 = Arc::new(Mutex::new(MockIoState::default()));
+        let streams2 = StandardStreams::with_io(Box::new(MockIo(state2.clone())), true, None)
+            .with_batch_partial(true, true, true);
+        streams2.stdout_grant().write_text(b"a\n").unwrap();
+        streams2.stderr_grant().write_text(b"b").unwrap();
+        assert_eq!(streams2.end_partial_line(), Ok(()));
+        assert_eq!(streams2.write_stderr_line("err"), Ok(()));
+        assert_eq!(state2.lock().unwrap().stdout, b"a\n");
+        assert_eq!(state2.lock().unwrap().stderr, b"b\nerr\n");
+
+        // With `--tty=none` (`allow_terminal = false`), no newline is written.
+        let state3 = Arc::new(Mutex::new(MockIoState::default()));
+        let streams3 = StandardStreams::with_io(Box::new(MockIo(state3.clone())), true, None)
+            .with_batch_partial(true, true, false);
+        streams3.stdout_grant().write_text(b"abc").unwrap();
+        assert_eq!(streams3.end_partial_line(), Ok(()));
+        assert_eq!(streams3.write_stderr_line("err"), Ok(()));
+        assert_eq!(state3.lock().unwrap().stdout, b"abc");
+        assert_eq!(state3.lock().unwrap().stderr, b"err\n");
+    }
+
+    #[test]
+    fn flush_stdout_before_read_propagates_ebadf_and_epipe() {
+        let state_ebadf = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::failed("EBADF")),
+            ..Default::default()
+        }));
+        let streams_ebadf = StandardStreams::with_io(Box::new(MockIo(state_ebadf)), true, None);
+        streams_ebadf.write_stdout_text(b"a").unwrap();
+        assert_eq!(
+            streams_ebadf.flush_stdout_before_read(),
+            Err(StreamWriteError::failed_on("stdout", "EBADF"))
+        );
+        // Held text was dropped on failure, so a second flush is a no-op.
+        assert_eq!(streams_ebadf.flush_stdout_before_read(), Ok(()));
+
+        let state_epipe = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::ReaderGone),
+            ..Default::default()
+        }));
+        let streams_epipe = StandardStreams::with_io(Box::new(MockIo(state_epipe)), true, None);
+        streams_epipe.write_stdout_text(b"a").unwrap();
+        assert_eq!(
+            streams_epipe.flush_stdout_before_read(),
+            Err(StreamWriteError::ReaderGone)
+        );
     }
 }

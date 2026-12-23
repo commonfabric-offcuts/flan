@@ -1118,13 +1118,35 @@ impl RuntimeMessageObject {
     }
 }
 
-/// A single captured stack frame (`{ span, name? }`) on an [`ErrorObject`].
+/// A single captured stack frame (`{ builtIn?, name?, span }`) on an
+/// [`ErrorObject`].
 #[derive(Clone, Debug)]
 pub struct RawStackFrame {
     /// Span of the expression or call site in this frame.
     pub span: Option<Span>,
-    /// Function name, or `None` for anonymous functions and top-level frames.
+    /// Function or method name, or `None` for anonymous functions, class code,
+    /// and top-level frames.
     pub name: Option<Wtf8String>,
+    /// Whether this frame is of a built-in method, built-in function, or
+    /// system Flan function.
+    pub built_in: bool,
+}
+
+impl RawStackFrame {
+    /// Creates a frame for a host-written built-in method or function, with
+    /// `builtIn: true`, its name, and its declaring import source as its span's
+    /// `path`.
+    pub fn built_in(name: impl Into<Wtf8String>, source: &str) -> Self {
+        Self {
+            span: Some(Span {
+                path: Some(source.to_string()),
+                start: None,
+                length: None,
+            }),
+            name: Some(name.into()),
+            built_in: true,
+        }
+    }
 }
 
 /// Representation of an [`ErrorObject`]'s stack: either raw captured frames
@@ -1238,12 +1260,12 @@ pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<W
     flan_data_model::render_problem_message(&projected)
 }
 
-/// First stack frame span preserving raw WTF-8 `path` (including unpaired
+/// Reportable stack frame span preserving raw WTF-8 `path` (including unpaired
 /// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
-struct FirstFrameSpan {
-    path: Option<Wtf8String>,
-    start: Option<usize>,
-    length: Option<usize>,
+pub(crate) struct FirstFrameSpan {
+    pub(crate) path: Option<Wtf8String>,
+    pub(crate) start: Option<usize>,
+    pub(crate) length: Option<usize>,
 }
 
 impl FirstFrameSpan {
@@ -1286,58 +1308,91 @@ impl FirstFrameSpan {
 }
 
 impl ErrorObject {
-    fn first_frame_span(&self) -> Option<FirstFrameSpan> {
+    /// Returns whether this error's problem carries its own location (such as
+    /// `NotWellFormed`), so an error report omits any outer span location.
+    pub fn is_self_located(&self) -> bool {
+        match &self.problem {
+            RuntimeValue::Data(Value::Pickle(p)) => flan_data_model::is_self_located_tag(p.tag()),
+            RuntimeValue::RuntimePickle(p) => flan_data_model::is_self_located_tag(&p.0),
+            _ => false,
+        }
+    }
+
+    /// Returns the span of the first stack frame which is not built in
+    /// (`FabricError#reportSpan`), or `None` if there is no such frame, its
+    /// span is empty, or this error's problem carries its own location.
+    pub(crate) fn report_frame_span(&self) -> Option<FirstFrameSpan> {
+        if self.is_self_located() {
+            return None;
+        }
         match &self.stack {
-            ErrorStack::Raw(frames) => frames.first().and_then(|f| {
-                f.span.as_ref().map(|sp| FirstFrameSpan {
-                    path: sp.path.as_deref().map(Wtf8String::from),
-                    start: sp.start,
-                    length: sp.length,
-                })
-            }),
-            ErrorStack::Value(arr) => {
-                let first = arr.get(0)?;
-                let Value::Record(frame_rec) = first else {
-                    return None;
-                };
-                let Value::Record(span_rec) = frame_rec.get(&Wtf8String::from("span"))? else {
-                    return None;
-                };
-                let path = match span_rec.get(&Wtf8String::from("path")) {
-                    Some(Value::String(s)) => Some(s.clone()),
-                    _ => None,
-                };
-                let start = match span_rec.get(&Wtf8String::from("start")) {
-                    Some(Value::Int(n)) => u64::try_from(n.as_bigint())
-                        .ok()
-                        .filter(|&v| v <= MAX_SAFE_SPAN_INT)
-                        .and_then(|v| usize::try_from(v).ok()),
-                    _ => None,
-                };
-                let length = match span_rec.get(&Wtf8String::from("length")) {
-                    Some(Value::Int(n)) => u64::try_from(n.as_bigint())
-                        .ok()
-                        .filter(|&v| v <= MAX_SAFE_SPAN_INT)
-                        .and_then(|v| usize::try_from(v).ok()),
-                    _ => None,
-                };
-                if path.is_none() && start.is_none() && length.is_none() {
+            ErrorStack::Raw(frames) => {
+                let first = frames.iter().find(|f| !f.built_in)?;
+                let sp = first.span.as_ref()?;
+                if sp.path.is_none() && sp.start.is_none() && sp.length.is_none() {
                     None
                 } else {
                     Some(FirstFrameSpan {
-                        path,
-                        start,
-                        length,
+                        path: sp.path.as_deref().map(Wtf8String::from),
+                        start: sp.start,
+                        length: sp.length,
                     })
                 }
+            }
+            ErrorStack::Value(arr) => {
+                let built_in_key = Wtf8String::from("builtIn");
+                let span_key = Wtf8String::from("span");
+                for item in arr.items() {
+                    let ArrayItem::Value { value, .. } = item else {
+                        continue;
+                    };
+                    let Value::Record(frame_rec) = value else {
+                        return None;
+                    };
+                    if frame_rec.get(&built_in_key).is_some() {
+                        continue;
+                    }
+                    let Value::Record(span_rec) = frame_rec.get(&span_key)? else {
+                        return None;
+                    };
+                    let path = match span_rec.get(&Wtf8String::from("path")) {
+                        Some(Value::String(s)) => Some(s.clone()),
+                        _ => None,
+                    };
+                    let start = match span_rec.get(&Wtf8String::from("start")) {
+                        Some(Value::Int(n)) => u64::try_from(n.as_bigint())
+                            .ok()
+                            .filter(|&v| v <= MAX_SAFE_SPAN_INT)
+                            .and_then(|v| usize::try_from(v).ok()),
+                        _ => None,
+                    };
+                    let length = match span_rec.get(&Wtf8String::from("length")) {
+                        Some(Value::Int(n)) => u64::try_from(n.as_bigint())
+                            .ok()
+                            .filter(|&v| v <= MAX_SAFE_SPAN_INT)
+                            .and_then(|v| usize::try_from(v).ok()),
+                        _ => None,
+                    };
+                    return if path.is_none() && start.is_none() && length.is_none() {
+                        None
+                    } else {
+                        Some(FirstFrameSpan {
+                            path,
+                            start,
+                            length,
+                        })
+                    };
+                }
+                None
             }
         }
     }
 
-    /// Returns the UTF-8 span of the first stack frame, if any (`FabricError.#firstSpan`),
-    /// returning `None` if the frame's path contains unpaired surrogates.
+    /// Returns the UTF-8 span of the first non-built-in stack frame, if any
+    /// (`FabricError#reportSpan`), returning `None` if the frame's path
+    /// contains unpaired surrogates or the problem is self-located.
     pub fn first_span(&self) -> Option<Span> {
-        self.first_frame_span()?.as_utf8_span()
+        self.report_frame_span()?.as_utf8_span()
     }
 
     /// Converts this `Error` into a [`RuntimeError`] when its problem is a
@@ -1350,9 +1405,7 @@ impl ErrorObject {
             return None;
         };
         let mut err = RuntimeError::thrown(p.clone());
-        if !err.is_self_located()
-            && let Some(frame_span) = self.first_frame_span()
-        {
+        if let Some(frame_span) = self.report_frame_span() {
             let sp = frame_span.as_utf8_span()?;
             err = err.with_span(sp);
         }
@@ -1362,15 +1415,9 @@ impl ErrorObject {
     /// Formats this uncaught `Error` using the shared problem catalog (for
     /// both pure-data pickles and runtime pickles with extra non-data fields),
     /// falling back to the compact `debug` form wrapped in `visible_of`,
-    /// prefixed with the first stack frame's location (preserving WTF-8 paths).
+    /// prefixed with the first non-built-in stack frame's location (preserving
+    /// WTF-8 paths).
     pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
-        let is_self_located = match &self.problem {
-            RuntimeValue::Data(Value::Pickle(p)) => {
-                p.tag().as_str() == Some("core.problem.NotWellFormed@1")
-            }
-            RuntimeValue::RuntimePickle(p) => p.0.as_str() == Some("core.problem.NotWellFormed@1"),
-            _ => false,
-        };
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
@@ -1381,7 +1428,7 @@ impl ErrorObject {
                         None => msg,
                     };
                 }
-                if let Some(frame_span) = self.first_frame_span()
+                if let Some(frame_span) = self.report_frame_span()
                     && let Some(loc) = frame_span.format_location(text, default_path)
                 {
                     return format!("{loc}: {msg}");
@@ -1392,8 +1439,7 @@ impl ErrorObject {
         let compact =
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
-        if !is_self_located
-            && let Some(frame_span) = self.first_frame_span()
+        if let Some(frame_span) = self.report_frame_span()
             && let Some(loc) = frame_span.format_location(text, default_path)
         {
             return format!("{loc}: {msg}");
@@ -1440,6 +1486,9 @@ impl ErrorObject {
                                 .expect("span keys fit MAX_SYMBOL_LENGTH"),
                         );
                         let mut frame_map = BTreeMap::new();
+                        if f.built_in {
+                            frame_map.insert(Wtf8String::from("builtIn"), Value::Boolean(true));
+                        }
                         if let Some(ref name) = f.name
                             && let Ok(sym) = Value::symbol(name.clone())
                         {
@@ -1483,6 +1532,20 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         let mut has_span = false;
         for (key, value) in &entries {
             match key.as_str() {
+                Some("builtIn") => {
+                    if !matches!(value.as_ref(), RuntimeValue::Data(Value::Boolean(true))) {
+                        let got = match value.as_ref() {
+                            RuntimeValue::Data(Value::Boolean(false)) => "`false`".to_string(),
+                            other => format!(
+                                "a value of class `{}`",
+                                content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                            ),
+                        };
+                        return Err(format!(
+                            "The `builtIn` of its element at index {index} must be `true`; got {got}."
+                        ));
+                    }
+                }
                 Some("name") => {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
                         return Err(format!(
@@ -1549,7 +1612,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     let unknown: Vec<&Wtf8String> = entries
                         .iter()
                         .map(|(k, _)| *k)
-                        .filter(|k| !matches!(k.as_str(), Some("name" | "span")))
+                        .filter(|k| !matches!(k.as_str(), Some("builtIn" | "name" | "span")))
                         .collect();
                     let list = flan_util::list_of(&unknown, "and");
                     return Err(if unknown.len() == 1 {
@@ -1703,6 +1766,19 @@ impl BuiltinFn {
             Self::GuardsOneOf => "oneOf",
             Self::GuardsUnion => "union",
             Self::TtyModeOf => "modeOf",
+        }
+    }
+
+    /// Returns the import source which declares this built-in function.
+    pub const fn source(self) -> &'static str {
+        match self {
+            Self::ErrorsLocationOf | Self::ErrorsMessageOf => "core:errors",
+            Self::GuardsArrayOf
+            | Self::GuardsExact
+            | Self::GuardsFrom
+            | Self::GuardsOneOf
+            | Self::GuardsUnion => "core:guards",
+            Self::TtyModeOf => "core:tty",
         }
     }
 

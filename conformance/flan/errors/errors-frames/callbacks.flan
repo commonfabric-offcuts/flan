@@ -1,0 +1,66 @@
+import { locationOf } from core:errors
+import { arrayOf, from } from core:guards
+import { modeOf } from core:tty
+
+---
+Prints the location of the error which a function throws, and the names of its
+stack's frames, but for those of this function and of what calls it.
+---
+fn show(what :: String, f :: Function) :: void {
+  try { f() } catch (e) {
+    const names = e.stack.map(fn (-, frame) {
+      const name = (frame[@name] ?? @"(none)").string
+
+      => `${frame[@builtIn]? ? "*" : ""}${name}`
+    })
+    const end   = names.locate("show") ?? names.length
+
+    stdout.printStr(`${what}: ${locationOf(e) ?? "nowhere"}: `)
+    stdout.printStr(`${names[..!end], array: { sep: ", " }}\n`)
+  }
+}
+
+---
+A class with a method of each kind which a built-in calls, each of which fails.
+---
+class Bad {
+  public "op ()"(-, -) { throw #bad@1(1) }
+  public "op +"(-) { throw #bad@1(2) }
+  public "op as"(-) { throw #bad@1(3) }
+  public accepts(-) { throw #bad@1(4) }
+  public assertAccepts(-) { throw #bad@1(5) }
+}
+
+const bad      = new Bad()
+const Direct   = bad
+const Elements = arrayOf(bad)
+const Tested   = from(fn test(-) { throw #bad@1(6) })
+
+fn fails(-, -) { throw #bad@1(0) }
+fn one(x) => x
+fn onlyInt(-, x :: Int) => x
+fn direct(x :: Direct) => x
+fn elements(x :: Elements) => x
+fn tested(x :: Tested) => x
+fn inMap(-, x :: Elements) => x
+
+show("map",              fn () => [1].map(fails))
+show("filter",           fn () => { a: 1 }.filter(fails))
+show("forEach",          fn () => "a".forEach(fails))
+show("object",           fn () => [1].map(bad))
+show("map in map",       fn () => [1].map(fn outer(-, x) => [x].map(fails)))
+show("+",                fn () => bad + 1)
+show("as",               fn () => bad as Int)
+show("spread",           fn () => [...bad])
+show("template",         fn () => `${[1], array: { map: fails, sep: "" }}`)
+show("guard, direct",    fn () => direct(1))
+show("guard, arrayOf()", fn () => elements([1]))
+show("guard, from()",    fn () => tested(1))
+show("guard, in map",    fn () => [[1]].map(inMap))
+show("guard, called",    fn () => Elements.accepts([1]))
+show("guard, const",     fn () { const x :: Elements = [1]; => x })
+show("count",            fn () => [1].map(one))
+show("argument guard",   fn () => ["a"].map(onlyInt))
+show("built-in",         fn () => [1].map(modeOf))
+show("result",           fn () => [1].filter(fn (-, x) => x))
+show("not callable",     fn () => [1].map(1))

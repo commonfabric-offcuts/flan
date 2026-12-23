@@ -75,8 +75,8 @@ pub enum EvalError {
     /// bypassing `catch` and `finally`.
     Interrupted,
     /// The program called `intrinsics.exit.break([status])`, ending the run
-    /// with the given exit status `0..=255` after running enclosing `finally`
-    /// blocks.
+    /// at once with the given exit status `0..=255`, bypassing `catch` and
+    /// `finally`.
     Exit(u8),
     /// A recognized built-in method or feature outside the currently
     /// implemented subset.

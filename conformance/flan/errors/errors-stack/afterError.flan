@@ -42,7 +42,7 @@ const all = [
 
 all.forEach(fn (-, f) {
   try { f() } catch (e) {
-    const at = e.stack[0]
+    const at = e.stack.filter(fn (-, frame) => !frame[@builtIn]?)[0]
     stdout.printStr(`${at[@name]}: ${locationOf(at[@span])}\n`)
   }
 })

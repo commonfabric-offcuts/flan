@@ -1,0 +1,67 @@
+#
+# The system Flan module `fviOptions` (`src/flan-system/fviOptions.flan`): the
+# reading of `fvi`'s command line, and its usage summary, as pure functions, run
+# directly through `flan`.
+# As with `ttyOptions` (see `systemFlan-ttyOptions`, whose header says how),
+# each command runs, with `flan --eval`, the program `compose.txt` makes of the
+# module, the modules which it imports, and a driver. These commands run only
+# through the shell.
+#
+# Each driver prints one line per row, in the order of its comments.
+#
+
+$ flan --eval "$(sh compose.txt exports.flan)"
+[@checkTogether,@optionsOf,@usage]
+--
+
+$ flan --eval "$(sh compose.txt options.flan)"
+{argFormat:@string,args:[],incrementalWrites:@auto,noRead:false,output:{append:false,option:"write-to",path:"-"},readFormat:{formatName:@fval1,hasVariants:false,toEnd:false},sources:[{name:"stdin",path:"-"}],writeFormat:{formatName:@fval1,print:{layout:@indented}}}
+{help:true}
+{version:true}
+{args:["--help"],program:"it"}
+{args:["a","--b"],program:"it"}
+{args:["--"],program:"-1"}
+{program:""}
+{args:["it","a"],loadFrom:"p.flan"}
+{argFormat:@json,args:["1"],program:"it"}
+{readFormat:{formatName:@json,hasVariants:false,toEnd:false}}
+{sources:[{name:"a",path:"a"},{name:"stdin",path:"-"}]}
+{sources:[{name:"--read-value #1",text:""},{name:"--read-value #2",text:"2"}]}
+{noRead:true,program:"1",sources:[]}
+{output:{append:false,option:"write-to",path:"out"}}
+{output:{append:true,option:"append-to",path:"out"}}
+{}
+{incrementalWrites:@on,writeFormat:{formatName:@json,print:{layout:@compact}}}
+{tty:"{ color: @rgb }"}
+{noRead:true,readFormat:{formatName:@fvj1,hasVariants:false,toEnd:false},sources:[]}
+--
+
+$ flan --eval "$(sh compose.txt refused.flan)"
+#sys.problem.BadUsage@1{why:"Unknown option: --nope"}
+#sys.problem.BadUsage@1{why:"`--read-from` needs a path."}
+#sys.problem.BadUsage@1{why:"`--write-to` needs a path."}
+#sys.problem.BadUsage@1{why:"`--no-read` takes no value."}
+#sys.problem.BadUsage@1{why:"`--incremental-writes` takes `on`, `off`, or `auto`."}
+#sys.problem.BadUsage@1{why:"Cannot repeat `--tty`."}
+#sys.problem.BadUsage@1{why:"Cannot combine `--read-value` with `--read-from`."}
+#sys.problem.BadUsage@1{why:"Unknown option: --nope"}
+#sys.problem.BadUsage@1{why:"Unknown read format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown write format: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown arg format: `nope`."}
+#sys.problem.BadUsage@1{why:"Cannot read `--load-from` from stdin."}
+#sys.problem.BadUsage@1{why:"Unknown arg format: `nope`."}
+#sys.problem.BadUsage@1{why:"`--no-read` needs an expression."}
+#sys.problem.BadUsage@1{why:"Cannot combine `--read-value` with `--read-format` variants."}
+#sys.problem.BadUsage@1{why:"Cannot repeat `--read-from` without the `multi` variant."}
+#sys.problem.BadUsage@1{why:"Cannot repeat `--read-from` without the `multi` variant."}
+@fine
+@fine
+@fine
+@fine
+--
+
+$ flan --eval "$(sh compose.txt usage.flan)"
+fvi: Fabric Value Inspector
+66
+79
+--

@@ -29,11 +29,12 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   `if`'s blocks.
 * **`finally`** is evaluated on every way out of the `try`: when the body
   (or the handler) finishes, when it throws, and when a breaker (`return`,
-  `break`, `continue`, `exit`) leaves through it. Its value goes nowhere, so
-  a `=>` in it is always an error. A `try` has a `catch`, a `finally`, or
-  both.
+  `break`, `continue`, or a named block's) leaves through it. It is not
+  evaluated where the run ends within the `try`, as below. Its value goes
+  nowhere, so a `=>` in it is always an error. A `try` has a `catch`, a
+  `finally`, or both.
 * **Breakers pass through.** A `catch` catches errors only: `return`,
-  `break`, `continue`, a named block's breaker, and `exit` go through a
+  `break`, `continue`, and a named block's breaker go through a
   `try` uncaught (its `finally`, if any, running on the way).
 * **An error past a limit ends the run.** A value or text past one of the
   implementation's [limits](../limits.md) (an `int` too large, text or an array
@@ -50,6 +51,9 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   [readiness](./initialization.md#readiness)).
 * **A failure of the engine ends the run** the same way: running out of stack,
   say (see [`EngineFailure`](./errors.md#enginefailure)).
+* **`exit` ends the run** the same way, though it is no error: no `catch` and no
+  `finally` runs (see [the exit
+  breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error which
@@ -91,15 +95,17 @@ $ flan
 @none
 ```
 
-**The stack** is captured when an error is made, as JS does it: the frames
-from the innermost out, each a record `{ span, name? }`, the span of what
-was being evaluated in the frame (in the first, where the error arose; in
-each later one, the call of the frame inside it) and the name of the
-function the frame is a call of, as a symbol (absent at the top of the
-program, for an anonymous function, and for a class's own code, below). What
-runs once the error has arisen, such as a `finally` on its way out, changes
-none of it. Making an error, with its stack, takes time in proportion to the
-depth of the calls; throwing an error already made does not.
+**The stack** is captured when an error is made, as JS does it: the frames from
+the innermost out, each a record `{ span, name?, builtIn? }`: the span of what
+was being evaluated in the frame (in the first, where the error arose; in each
+later one, the call of the frame inside it); the name of the function or method
+the frame is a call of, as a symbol (absent at the top of the program, for an
+anonymous function, and for a class's own code, below); and `builtIn`, which is
+`true` for a frame of [what is built in](#frames-of-what-is-built-in), and
+absent for any other. What runs once the error has arisen, such as a `finally`
+on its way out, changes none of it. Making an error, with its stack, takes time
+in proportion to the depth of the calls; throwing an error already made does
+not.
 
 ```console
 $ flan
@@ -139,10 +145,11 @@ these parts of a class, whatever code is in them (none of which has a name):
   call is the class's definition (for the ones of a superclass, run on the
   class's part, too).
 
-The outermost frame is the top of the program, and nothing else has one: not a
-call of a built-in function or method, nor a block. An error in a call itself,
-such as a wrong count of arguments or an argument which its guard does not
-accept, arises in the caller's frame.
+* A call of a built-in function or method (see
+  [below](#frames-of-what-is-built-in)).
+
+The outermost frame is the top of the program, and nothing else has one, such as
+a block.
 
 ```console
 $ flan
@@ -160,10 +167,11 @@ $ flan
 
 **An uncaught error** is reported as any runtime error is (see
 [Errors](./evaluation.md#errors)): at the span of the first frame of its stack
-(without a location if the stack is empty), with its problem's message, which is
-the errors catalog's for a system problem and the compact `debug` form of any
-other pickle. [`core:errors`](../../src/flan-system/skeletons/core/errors.flan)
-has the functions which render these, `messageOf()` and `locationOf()`.
+which is not built in (without a location if there is none), with its problem's
+message, which is the errors catalog's for a system problem and the compact
+`debug` form of any other pickle.
+[`core:errors`](../../src/flan-system/skeletons/core/errors.flan) has the
+functions which give these for an error, `messageOf()` and `locationOf()`.
 
 ```console
 $ flan
@@ -188,6 +196,84 @@ each one's problem).
 The errors past the implementation's limits, and the use of an object
 before it is ready, pass through every `try`, by design (above), and so do a program's own syntax errors, which arise before
 it runs.
+
+## Frames of what is built in
+
+Each call which a program makes of a built-in method or function has a frame,
+with these fields:
+
+* `builtIn`: `true`.
+* `name`: the name which it is called by. For a method, that is what a class
+  would define it as: `@with`, `@"get length"`, `@"op []"`, or `@"op new"` for a
+  constructor. For a function, it is the function's own, such as `@messageOf`.
+* `span`: the import source which declares it, as a `path`, such as `{ path:
+  "core:base" }`. A function written in Flan, as those of
+  [`core:options`](../../src/flan-system/core/options.flan) are, has the whole
+  span, and so do the other functions of its module which it calls, each of
+  which has a frame of its own.
+
+The names of a module's own functions, and the positions in it, change as the
+module does: they are for a person to read, and a program should not depend on
+them.
+
+```console
+$ flan
+> const e = try { => [1, 2].map(fn add(-, x) => x + "s") } catch (e) { => e }
+> e.stack.map(fn (-, frame) => [frame[@name] ?? "none", frame[@builtIn]?])
+[
+  [
+    @"infix +",
+    true
+  ],
+  [
+    @add,
+    false
+  ],
+  [
+    @map,
+    true
+  ],
+  [
+    "none",
+    false
+  ]
+]
+> import { locationOf } from core:errors
+> locationOf(e)
+"entry1@46+7"
+```
+
+As that shows, the frame is in one of two places:
+
+* **First**, for an error which the built-in itself finds, such as a wrong
+  argument, a value which it can't convert, or text which it can't parse. The
+  next frame has the span of the call.
+* **After the frame of what the built-in calls,** and before the one of the code
+  which called the built-in: as `map` calls the function which it is given, `+`
+  an object's method `op +`, `as` its `op as`, a [template](./templates.md) its
+  `map`, and a [guard](./guards.md) which was made of another one that one's
+  `accepts`. An error in how it makes that call, such as a function which takes
+  another count of arguments, is one which the built-in itself finds.
+
+A form which means a call of a method is one: an operator is a call of the
+[intrinsics object](./ast/intrinsics-object.md)'s, `"infix +"` say, a template
+is one of its `interpolate`, and an array or record literal with an expression
+in it is one or more. What a built-in does without the program's code, such as
+an operator's use of an `Int`'s own method, has no frame.
+
+An error in the call itself arises in the caller's frame, before there is one
+for what is called. That is so of:
+
+* An argument or a receiver which produces `void`, or arguments which have a
+  hole.
+* A method or getter which the receiver does not have, or a call of what can't
+  be called.
+* A wrong count of arguments, or a keyword which is unknown or missing, whatever
+  is called.
+* An argument which its [guard](./functions.md#argument-guards) does not accept.
+
+A `throw` calls nothing, and nor does a `new` of an `Error` as far as the stack
+goes: the first frame has the span of the `throw` or the `new`.
 
 ## Errors
 

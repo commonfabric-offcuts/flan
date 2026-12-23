@@ -15,9 +15,17 @@ fn show(error, ?source) :: void {
 
   fval1.write(stdout, line, layout: @compact)
 }
-// Located by its stack's first frame, after the value's source.
+// Located by its stack's first frame which is not built in, after the value's
+// source.
 show(errorOf([{ span: { path: "p", start: 3, length: 3 } }, { span: {} }]),
   "stdin")
+show(errorOf([
+  { builtIn: true, name: @map, span: { path: "core:base" } },
+  { builtIn: true, span: { path: "core:options", start: 1, length: 1 } },
+  { span: { path: "p", start: 0, length: 1 } }
+]), "stdin")
+// Every frame built in: not located.
+show(errorOf([{ builtIn: true, span: { path: "core:base" } }]), "stdin")
 // With `--no-read`, no source.
 show(errorOf([{ span: { start: 3, length: 3 } }]))
 // A first frame of another source: located there, by code points.

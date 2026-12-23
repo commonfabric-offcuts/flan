@@ -35,6 +35,36 @@ class BreakSignal {
 }
 
 /**
+ * What a call of an exit breaker's `break` throws to end its vat. It is no
+ * breaker's escape: as with a failure of the engine, no code of the vat's
+ * takes it, a `finally` included, and what runs the vat catches it (see {@link
+ * FabricBreaker#exitStatusOf}).
+ */
+class ExitSignal {
+  /** @type {FabricBreaker} The exit breaker whose `break` was called. */
+  breaker;
+
+  /** @type {number} The exit status. */
+  status;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {FabricBreaker} breaker The exit breaker whose `break` was called.
+   * @param {number} status The exit status.
+   */
+  constructor(breaker, status) {
+    this.breaker = breaker;
+    this.status  = status;
+    Object.freeze(this);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
  * A breaker, per the manual's runtime chapter: an `object` of class
  * `Breaker`, which a block with a breaker (`block <name> { ... }`, and the
  * blocks `while` and functions are made of) makes for its evaluation. Its
@@ -45,10 +75,10 @@ class BreakSignal {
  *
  * The **exit breaker** of a vat (the built-in object `exit`, which each vat
  * has its own of, in its intrinsics: `intrinsics.exit`) is made by
- * {@link FabricBreaker.makeExit} instead: the context which runs a program
- * catches its escape at the program's top ({@link #exitStatusOf}), and ends
- * the run with the status it is given, which its `break` checks is an `int`
- * from 0 to 255.
+ * {@link FabricBreaker.makeExit} instead: its `break`, given a status which it
+ * checks is an `int` from 0 to 255, ends the vat at once, running no `finally`,
+ * and the context which runs the vat's program gets the status ({@link
+ * #exitStatusOf}).
  */
 export class FabricBreaker extends FabricObject {
   /** @type {boolean} Whether the block which made this is unfinished. */
@@ -83,6 +113,11 @@ export class FabricBreaker extends FabricObject {
   // Instance members
   //
 
+  /** @returns {boolean} Whether the block which made this is unfinished. */
+  get active() {
+    return this.#active;
+  }
+
   /**
    * @returns {boolean} Whether this is a vat's exit breaker (see
    * {@link FabricBreaker.makeExit}).
@@ -108,26 +143,19 @@ export class FabricBreaker extends FabricObject {
   }
 
   /**
-   * Gets the exit status an escape by this breaker gives, if this is a
-   * vat's exit breaker and the given thrown value is an escape by it: what
-   * the context which runs a program catches at the program's top.
+   * Gets the exit status, if this is a vat's exit breaker and the given thrown
+   * value is what a call of its `break` threw: what the context which runs a
+   * program catches at the program's top.
    *
    * @param {*} thrown A value which was thrown.
-   * @returns {?number} The status, 0 through 255 (0 for an escape given no
-   *   value), or `null` if `thrown` is not an escape by this breaker or this
-   *   is not an exit breaker.
+   * @returns {?number} The status, 0 through 255 (0 for a call given none), or
+   *   `null` if `thrown` is not of this breaker's `break`, or this is not an
+   *   exit breaker.
    */
   exitStatusOf(thrown) {
-    const broken = this.#exit ? this.breakOf(thrown) : null;
-
-    if (broken === null) {
-      return null;
-    }
-
-    // Checked by `break` already.
-    return (broken.value === null)
-      ? 0
-      : Number(/** @type {FabricInt} */ (broken.value).value);
+    return ((thrown instanceof ExitSignal) && (thrown.breaker === this))
+      ? thrown.status
+      : null;
   }
 
   /**
@@ -140,8 +168,9 @@ export class FabricBreaker extends FabricObject {
 
   /**
    * The model method `break`: ends the evaluation of the block which
-   * made this breaker, which then produces the given value, or `void`. It
-   * never returns.
+   * made this breaker, which then produces the given value, or `void`; or, for
+   * a vat's exit breaker, ends the vat, with the given status. It never
+   * returns.
    *
    * @param {?BaseFabricValue} [value] The value to produce, or `null` (the
    *   default, which is also what no argument is) for `void`. An optional
@@ -155,21 +184,9 @@ export class FabricBreaker extends FabricObject {
       throw FlanRuntimeError.breakerFinished(this.#bindingName);
     }
 
-    if (this.#exit && (value !== null)) {
-      if (!(value instanceof FabricInt)) {
-        throw FlanRuntimeError.methodArgClass(
-          'break', 1, 'Int', value.className);
-      }
-
-      const status = value.value;
-
-      if ((status < 0n) || (status > FabricBreaker.MAX_EXIT_STATUS)) {
-        throw FlanRuntimeError.methodArgRange(
-          'break', 1, 0n, FabricBreaker.MAX_EXIT_STATUS, status);
-      }
-    }
-
-    throw new BreakSignal(this, value);
+    throw this.#exit
+      ? new ExitSignal(this, FabricBreaker.#statusFrom(value))
+      : new BreakSignal(this, value);
   }
 
   //
@@ -190,9 +207,9 @@ export class FabricBreaker extends FabricObject {
 
   /**
    * Makes a vat's exit breaker: a breaker bound to `exit`, whose `break`
-   * takes an exit status (an `int` from 0 to 255, or none for 0), and whose
-   * escape the context running a program catches at the program's top
-   * ({@link #exitStatusOf}).
+   * takes an exit status (an `int` from 0 to 255, or none for 0), and ends the
+   * vat with it, as the context running the program finds ({@link
+   * #exitStatusOf}).
    *
    * @param {FabricIota} iota The breaker's `iota`.
    * @returns {FabricBreaker} The breaker.
@@ -203,7 +220,8 @@ export class FabricBreaker extends FabricObject {
 
   /**
    * Gets the breaker whose escape a thrown value is, if it is one: what a
-   * call of any breaker's `break` throws.
+   * call of any breaker's `break` throws, but for a vat's exit breaker's, which
+   * is no escape.
    *
    * @param {*} thrown A value which was thrown.
    * @returns {?FabricBreaker} The breaker, or `null` if `thrown` is no
@@ -211,6 +229,31 @@ export class FabricBreaker extends FabricObject {
    */
   static escapeBreakerElseNull(thrown) {
     return (thrown instanceof BreakSignal) ? thrown.breaker : null;
+  }
+
+  /**
+   * Gets the exit status which a call of an exit breaker's `break` is given.
+   *
+   * @param {?BaseFabricValue} value The argument, or `null` for none.
+   * @returns {number} The status, 0 through 255.
+   * @throws {FlanRuntimeError} Thrown if `value` is not one.
+   */
+  static #statusFrom(value) {
+    if (value === null) {
+      return 0;
+    } else if (!(value instanceof FabricInt)) {
+      throw FlanRuntimeError.methodArgClass(
+        'break', 1, 'Int', value.className);
+    }
+
+    const status = value.value;
+
+    if ((status < 0n) || (status > FabricBreaker.MAX_EXIT_STATUS)) {
+      throw FlanRuntimeError.methodArgRange(
+        'break', 1, 0n, FabricBreaker.MAX_EXIT_STATUS, status);
+    }
+
+    return Number(status);
   }
 
   static {

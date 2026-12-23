@@ -1,0 +1,158 @@
+#
+# The frames of what is built in. A call of a built-in method or function has a
+# frame of its own, with `builtIn`, its name, and, as its span, the import source
+# which declares it. These programs print, for each of several errors, its
+# location, and the names of its stack's frames, from the innermost out through
+# the one of the function which holds the code: with a `*` before one which is
+# built in, and `(none)` for one with no name.
+#
+
+$ flan --eval 'try { => [1].with(@a, 1) } catch (e) { => e.stack }'
+[
+  {
+    builtIn: true,
+    name: @with,
+    span: {
+      path: "core:base"
+    }
+  },
+  {
+    span: {
+      length: 15,
+      path: "program",
+      start: 9
+    }
+  }
+]
+--
+
+#
+# Which errors have the built-in's frame first: those which it finds itself, and
+# not those which are about the call of it. The call of a form is that of the
+# method which it means.
+#
+
+$ flan own.flan
+argument: own.flan@806+15: *with, (none)
+keyword argument: own.flan@857+23: *locate, (none)
+other: own.flan@916+21: *write, (none)
+syntax error: nowhere: *parse, (none)
+breaker: own.flan@1025+17: *break, (none)
+function: own.flan@1078+9: *modeOf, (none)
+its keyword: own.flan@1123+41: *from, (none)
+constructor: own.flan@1200+12: *op new, (none)
+no instance: own.flan@1248+10: *op new, (none)
+operator: own.flan@1294+5: *infix /, (none)
+operand: own.flan@1335+7: *infix +, (none)
+operand's class: own.flan@1378+8: *infix +, (none)
+index: own.flan@1422+7: *op [], (none)
+slice: own.flan@1465+9: *op [..], (none)
+as: own.flan@1510+10: *infix as, (none)
+instanceof: own.flan@1556+14: *infix instanceof, (none)
+spread: own.flan@1610+1: *infix as, (none)
+argument spread: own.flan@1658+1: *infix as, (none)
+computed key: own.flan@1696+10: *record, (none)
+hole count: own.flan@1742+12: *emptyArray, (none)
+template: own.flan@1790+10: *interpolate, (none)
+pickle: own.flan@1836+7: *pickle, (none)
+message: own.flan@1879+14: *message, (none)
+applied message: own.flan@1929+19: *with, (none)
+guard's method: own.flan@1984+22: *assertAccepts, (none)
+--
+
+$ flan callers.flan
+void argument: callers.flan@728+6: (none)
+void receiver: callers.flan@773+8: (none)
+no method: callers.flan@816+8: (none)
+no getter: callers.flan@859+6: (none)
+no operator: callers.flan@900+2: (none)
+not callable: callers.flan@937+3: (none)
+not a class: callers.flan@975+9: (none)
+count: callers.flan@1019+12: (none)
+variadic count: callers.flan@1066+17: (none)
+record count: callers.flan@1118+21: (none)
+function count: callers.flan@1174+8: (none)
+own count: callers.flan@1217+7: (none)
+unknown keyword: callers.flan@1259+19: (none)
+missing keyword: callers.flan@1313+3: (none)
+arguments' hole: callers.flan@1356+6: (none)
+argument guard: callers.flan@1398+6: (none)
+throw: callers.flan@1438+13: (none)
+throw new: callers.flan@1493+18: (none)
+if: callers.flan@1552+1: (none)
+--
+
+#
+# Where a built-in calls the program's code, its frame is after the one of what
+# it calls, in front of the program's which called the built-in: a function which
+# a method is given, an operator's method, `op as`, a guard's method, and a
+# template's `map`. What is wrong with such a call is an error of the built-in's,
+# since that is what makes it.
+#
+
+$ flan callbacks.flan
+map: callbacks.flan@1154+15: fails, *map, (none)
+filter: callbacks.flan@1154+15: fails, *filter, (none)
+forEach: callbacks.flan@1154+15: fails, *forEach, (none)
+object: callbacks.flan@818+15: op (), *map, (none)
+map in map: callbacks.flan@1154+15: fails, *map, outer, *map, (none)
++: callbacks.flan@857+15: op +, *infix +, (none)
+as: callbacks.flan@897+15: op as, *infix as, (none)
+spread: callbacks.flan@897+15: op as, *infix as, (none)
+template: callbacks.flan@1154+15: fails, *interpolate, (none)
+guard, direct: callbacks.flan@983+15: assertAccepts, (none)
+guard, arrayOf(): callbacks.flan@937+15: accepts, *assertAccepts, (none)
+guard, from(): callbacks.flan@1117+15: test, *assertAccepts, (none)
+guard, in map: callbacks.flan@937+15: accepts, *assertAccepts, *map, (none)
+guard, called: callbacks.flan@937+15: accepts, *accepts, (none)
+guard, const: callbacks.flan@937+15: accepts, *assertAccepts, (none)
+count: callbacks.flan@2183+12: *map, (none)
+argument guard: callbacks.flan@2231+18: *map, (none)
+built-in: callbacks.flan@2285+15: *map, (none)
+result: callbacks.flan@2336+26: *filter, (none)
+not callable: callbacks.flan@2398+10: *map, (none)
+--
+
+#
+# A function of the system's which is written in Flan is built in too, and its
+# frames have the position in its source. Each function in the module has one.
+#
+
+$ flan system.flan
+argument: system.flan@680+25: *parse, (none)
+count: system.flan@733+8: (none)
+core:options, true, true
+--
+
+#
+# An error which another vat raised has the frames of that vat alone. That a vat
+# has ended is found by the call of it, whatever that is.
+#
+
+$ flan vat.flan
+raised in the vat: child@118+7: *infix +, fails
+map: child@118+7: *infix +, fails
+called back: vat.flan@1070+7: *infix +, back
+ends: vat.flan@1117+12: *op (), (none)
+ended: vat.flan@1168+14: *op (), (none)
+ended, called back: vat.flan@1221+21: *map, (none)
+--
+
+#
+# An uncaught error is located at the first frame which is not built in, here in
+# the function which `map` calls, and then at the call into a module.
+#
+
+$ flan --eval 'fn add(-, x) => x + "s"; => [1, 2].map(add)'
+--
+stderr:
+program:1:17-23: Cannot add a value of class `Int` and one of class `String`.
+--
+exit 1
+
+$ flan --eval 'import { parse } from core:options; fn f() => parse(5, []); => f()'
+--
+stderr:
+program:1:47-58: Argument 1 of `parse()` must be an options description: The description must be a `Record`.
+--
+exit 1

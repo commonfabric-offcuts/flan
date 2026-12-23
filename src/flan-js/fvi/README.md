@@ -1,12 +1,14 @@
 @this/fvi
 =========
 
-The `fvi` command-line tool, per `docs/tools/fvi.md`. `bin/fvi.js`
-is the tool's Node-facing layer, and the package exports `Fvi`, the tool
-itself, which runs against an I/O environment it is given, as the
-conformance tests run it. What it shares with the other command-line tools
-(the `--tty` option, the default palettes, the write formats, the terminal
-background query, and so on) is in `@this/cli-common`.
+The `fvi` command-line tool, per `docs/tools/fvi.md`. The tool itself is written
+in Flan, as the system program `src/flan-system/programs/fviMain.flan`. This
+package is its host: what that program needs of an implementation, which system
+Flan's `README.md` specifies ("What a host does for `fviMain`"). `bin/fvi.js` is
+the Node-facing layer, and the package exports `Fvi`, which runs the tool
+against an I/O environment it is given, as the conformance tests run it. What it
+shares with `flan` (the writes to stdout and stderr, the grants of a program,
+and so on) is in `@this/cli-common`.
 
 The manual's `docs/formats/style-demo.fval` is a value that exercises
 every span kind the stringifiers emit, for seeing a palette in situ:

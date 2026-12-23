@@ -1,0 +1,5 @@
+import { fval1 } from core:dataFormats
+// The module's functions, by name.
+const names = fviOptions().keys()
+
+fval1.write(stdout, names, layout: @compact)

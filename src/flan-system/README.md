@@ -21,14 +21,13 @@ writing it.
   an error the program raised as it ran (located in the program, after the
   input's source), for an error in reading the input, and for where in the
   program a span is; and the hint for an unbound `it` with `--no-read`.
-* `fviOptions.flan` -- `fvi`'s command line as data: the description of its
-  options which `core:options`' `parse()` takes, which `fvi` parses its
-  arguments by.
-* `moduleErrors.flan` -- The errors a module throws for its caller:
-  `raise()`, which throws a problem located at the call into the module
-  which calls it, as a built-in function's error is located at its call;
-  the modules in `core/` throw their problems with it. Also the quoting of a
-  string in the text of a problem, and of a message.
+* `fviFormats.flan` -- The values of `fvi`'s `--read-format`,
+  `--write-format`, and `--arg-format`, read into what `fvi` does with them.
+* `fviOptions.flan` -- `fvi`'s command line: the description of its options, the
+  reading of its arguments by that, all but what needs a file, and the usage
+  summary.
+* `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
+  of a message, for the modules in `core/` and `sys:`.
 * `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
   record, with the messages about what is wrong with it, and the palette which
   it and the facts about an output come to.
@@ -64,11 +63,12 @@ Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,
 which it runs in vats of their own (see [below](#programs)):
 
-* `programs/fviMain.flan` -- `fvi`'s top level: given the run's options
-  as data, it parses the user's program, makes its vat, opens the result file
-  and settles how the results are written, initializes the vat, reads the
-  input, runs the program against each value, and reports what goes wrong, with
-  the statuses `fvi` exits with.
+* `programs/fviMain.flan` -- `fvi`: it reads the command line, parses the
+  user's program, makes its vat, opens the result file and settles how the
+  results are written, initializes the vat, reads the input, runs the program
+  against each value, and reports what goes wrong, with the statuses `fvi`
+  exits with. What it needs of the implementation is
+  [below](#what-a-host-does-for-fvimain).
 
 In `skeletons/` are files which are written as modules are, but are for the docs
 alone, and never run (see [below](#skeletons)).
@@ -147,8 +147,8 @@ face" in
 The implementation makes a vat of it as `vats.make` makes one, initializes
 it with a grant, which gives the program's face, and calls the face's
 `run()`. The grant is a record of what the program may use, and the
-program uses only what the grant passes: it holds the program's data, as
-`options`, and whatever capabilities the implementation grants that
+program uses only what the grant passes: it holds the program's data, if it
+has any, as `options`, and whatever capabilities the implementation grants that
 program (streams, say). A program may import from the `core:` sources, as
 any program a vat runs may, and, as system Flan, from the `sys:` sources,
 the internal modules; and it names nothing else from outside itself: it declares `main`, so a free name is an unbound variable.
@@ -164,6 +164,249 @@ fn main(grant :: Record) :: Object {
   return new Face()
 }
 ```
+
+## What a host does for `fviMain`
+
+`programs/fviMain.flan` is `fvi`, all but what only an implementation can do.
+This section states that rest: what a **host**, the native part of an
+implementation's `fvi`, gives the program, does while it runs, and does after
+it. Two hosts which do it all behave alike to a user. The manual says what `fvi`
+as a whole does (its pages on [`fvi`](../../docs/tools/fvi.md) and [terminal
+output](../../docs/tools/terminal-output.md)).
+
+A host neither reads the command line nor writes a message of its own, but for
+the two messages stated here.
+
+### The run
+
+1. The host makes the grant (below).
+2. It makes a vat of system Flan of the program, as [above](#programs), calls
+   the vat's `init` with one argument, the grant, and calls `run()`, with no
+   arguments, on the face which that gives.
+3. When that call is over, however it ended, it ends the run (see [the end of
+   the run](#the-end-of-the-run)).
+
+The host's own frames and the program's are beneath the user's program, which is
+still to have the whole recursion depth which the
+[limits](../../docs/limits.md#recursion-depth) guarantee it.
+
+### The grant
+
+A record of exactly the entries in these two lists. All of them are always
+there. There may be no others: an object which `fviMain` passes on takes one of
+the identities of the user's vat, whose numbers a program can see
+(`intrinsics.iota()`, written in the `debug` format).
+
+`fviMain` passes these on to the user's program. Each is as the manual has it,
+and as `flan` grants it.
+
+* `argv`: the raw arguments, the program as the host names it first, and then
+  every argument. This is the only way the command line reaches `fviMain`.
+* `env`: the environment variables. How they and `argv` are made from bytes is
+  in [the grant](../../docs/flan/grant.md#from-the-command-line).
+* `stdin`, `stdout`, `stderr`: the standard streams, whose `isTerminal` and
+  `columns` are the facts about each, whatever the command line says.
+* `fileSystem`, `terminal`, `debugger`.
+
+It makes `args` itself, and passes that on too. These it keeps:
+
+* `vats`, as the manual has it. The vats it makes are of ordinary Flan, not of
+  system Flan.
+* `openResultFile`, `setStreamDefaults`, `noteContext`, `endPartialLine`: the
+  host's functions, each a function which takes positional arguments alone.
+
+#### `openResultFile(path, append, notTerminal)`
+
+Opens where the results go, and gives an `OutputStream` which writes there.
+
+* `path :: String`. `-` is the standard output. Anything else is a file's path,
+  and so `./-` is a file named `-`.
+* `append :: Boolean`. A file is created if it is not there. Otherwise, if this
+  is `false`, it is emptied as it is opened, and if it is `true`, every write
+  goes to its end as that then is. It means nothing for `-`.
+* `notTerminal :: Boolean`. Whether to treat every output of the run as not a
+  terminal, whatever it is (`--tty=none`).
+
+A file which cannot be opened is the error `FileOpenFailed`, just as from
+`fileSystem.openWrite()`. `fviMain` calls this once at most, before the user's
+program runs, and exits if it fails. It does not call it at all for `--help`,
+`--version`, or a mistake found before then.
+
+The stream:
+
+* Its `isTerminal` says truly whether what it writes to is a terminal, for a
+  file too (`/dev/tty`), unlike that of a stream which `fileSystem` opens. Its
+  `columns` is that terminal's width, if it reports one. With `notTerminal`,
+  they are `false` and `void`.
+* In messages, it is named `stdout` for `-`, and otherwise the path, as given:
+  ``Cannot write to `out.txt`: ENOSPC.``
+* For `-`, it is another stream than `stdout`. Closing either leaves the other
+  open, and what is written to the two comes out in the order it was written.
+* It has no style of its own: a value written with no `palette:` is plain, and
+  one with no `width:` is not laid out. (`fviMain` always gives a `width:`.)
+
+#### `setStreamDefaults(stdout, stderr)`
+
+Says how a value is printed to each standard stream where the program does not
+say. `fviMain` calls it once at most, before the user's program runs. Until
+then, a value would be plain, and not laid out.
+
+Each argument is a record:
+
+* `width`: an `Int`, a number of columns, or `@none`, for no limit.
+* `palettes`: absent, if the stream is not colored. Otherwise a record of one or
+  two palettes, each under its color mode, `light` or `dark`. A palette is a
+  record as a format's `write()` takes for `palette:`, each color in it being
+  one color.
+
+They bear on a value written to that stream, in whatever vat, by a data format's
+`write()` or by `debugger`'s `inspectTo()` and `format`, and on nothing else:
+not on `printStr()`, and not on the result file, which is another stream, for
+`-` too.
+
+* A value written with no `width:` has the stream's `width`.
+* One written with no `palette:` has the stream's palette, if it has one. Each
+  of the two is filled in by itself.
+* If `palettes` has two, which one is the stream's depends on the terminal's
+  background. The host asks the terminal, as `terminal.queryBackground()` does,
+  when a value first needs one of the two. The palette is that of the mode which
+  `core:tty`'s `modeOf()` gives for the answer, or `light` if there is none. It
+  asks once in a run at most, and the answer holds for both streams. What the
+  program asks of `terminal` itself has no part in this. With one palette, the
+  host asks nothing.
+* If the width which the value ends up with is no limit, whoever gave it, the
+  stream's palette is used without its `border`. (A border in a palette which
+  the program itself gives is an error there, as always.)
+
+#### `noteContext(subject, status)`
+
+Says how to report an error which ends the run without `fviMain`'s being able to
+report it (see [below](#an-error-which-fvimain-cannot-report)). `subject` is a
+`String`, possibly empty, already as a message shows it, and `status` is an
+`Int`. Each call replaces what the one before it said. Before the first, they
+are `""` and `2`.
+
+#### `endPartialLine()`
+
+Has the error message which `fviMain` is about to write start on a line of its
+own at a terminal.
+
+The host remembers the last text, or bytes, which the run wrote to a terminal
+through `stdout`, `stderr`, or the result file, whoever wrote it. Writing
+nothing (`""`) does not count. Nor does writing to an output which is not a
+terminal, or to a file which `fileSystem` opened. If what it remembers does not
+end with a newline (`U+000A`), this writes one where that went, and otherwise
+nothing. If `openResultFile` was given `true` for `notTerminal`, or has not been
+called, this does nothing.
+
+### The output
+
+What is written to the standard output, the standard error, and the result file
+goes out by these rules, whichever stream object, in whichever vat, it is
+written to.
+
+#### What is held back
+
+The host may hold back the text for one output, to write it in batches. That is
+the standard output, until `openResultFile` opens a file, and then that file, in
+place of it. All else is written at once: the standard error, always; the
+standard output, while the results go to a file; and a file which `fileSystem`
+opened.
+
+What is held is written out:
+
+* Before each time the host asks the system for more of `stdin`, or of a file
+  opened to read, whether `fviMain` reads it or the user's program. So a prompt
+  comes out before the wait for its answer, and each result before the wait for
+  more input.
+* Before a write to the standard output or the standard error, where that is not
+  the output held.
+* Before bytes are written to the held output (`writeBytes()`). The bytes are
+  then written at once.
+* When there is a lot of it. How much is not specified. 64 KiB is about right.
+* At the end of the run.
+
+It is not written out before a write to a file which `fileSystem` opened, nor
+before the terminal is asked for its background.
+
+Each piece of text is added to what is held whole, so that a batch never ends
+partway through one. A result which is not written incrementally is one piece.
+
+#### A write which fails
+
+* It is the error `StreamWriteFailed`, with the output's name (`stdout`,
+  `stderr`, or the path) and the host's error code alone.
+* It arises at the call which found it. That may be a later one than wrote the
+  text: a read, or a write to another output, whose writing out of what was held
+  fails. That read or write is then not done. A program can catch the error, and
+  go on.
+* Held text whose writing failed is dropped, and not tried again.
+
+#### A reader which has gone
+
+A write to the standard output or the standard error which finds its reader gone
+(`EPIPE`) ends the process at once, with status `141`, and says nothing. No more
+Flan runs, no `catch` or `finally` included, and [the end of the
+run](#the-end-of-the-run) is not done.
+
+There is one exception. If the text was held, and was being written out because
+something was to be written to the other of the two standard streams, that is
+written first, as far as it can be.
+
+For a result file, or a file which `fileSystem` opened, a reader's going away is
+a failure like any other.
+
+### The end of the run
+
+When `run()` is over, the host does these in order.
+
+1. **It settles the status:**
+   * If the program ended by its `exit`, that status.
+   * If `run()` returned, `0`.
+   * Otherwise the host reports the error, as below, and the status is the one
+     last given to `noteContext`.
+2. **It ends the vat.** So the vat of the user's program ends too, and every
+   file which `fileSystem` opened is closed.
+3. **It writes out what is held.** If that finds the reader gone, the status is
+   `141`, as above. If it fails otherwise, the host writes to the standard error
+   ``Cannot write to `<name>`: <code>.``, and the status is `1`, even if the
+   program gave another.
+4. **It closes the result file,** if it is a file.
+5. **It exits** with the status.
+
+A message which the host cannot write, here or below, is left unwritten, and the
+status is `1`, or `141` if the reader has gone.
+
+#### An error which `fviMain` cannot report
+
+Some errors cannot be caught in the vat they arise in: a failure of the engine,
+such as running out of stack, and going past a limit, such as text which is too
+long. One in the user's program ends only that program's vat, and `fviMain`
+reports it. But `fviMain` itself parses the user's program and the arguments,
+and reads the input, and so one may end its own vat. The host also reports an
+error which `run()` raises, such as a failure to write a message.
+
+The host does what `endPartialLine()` does, and then writes one line to the
+standard error. For an error which ended the vat, it is of what ended it, and
+not of the vat's having ended.
+
+* For a syntax error (text nested too deep, say), it is the error's message,
+  which begins with its location: ``stdin:1:513: Nesting too deep: more than 512
+  levels.``
+* For any other error, it is the message of the error's problem, after the
+  subject and `: ` if the subject is not empty: ``in.txt: Text too long: more
+  than <n> UTF-16 code units.``, or `The engine failed: the stack overflowed.`
+  There is no location, since it would be one in system Flan.
+
+### What `fviMain` does with these
+
+* It asks the terminal for its background itself, for the results, with
+  `terminal.queryBackground()`. If it does, it gives `setStreamDefaults` one
+  palette for each colored stream, and so the terminal is not asked again.
+* It calls `noteContext` before each thing which may end its vat, with the
+  status `2` until the user's program is about to run, and `1` from then on.
+* It exits with `exit` for every error which it reports, with its status, and
+  for the user's program's own `exit`.
 
 ## How an implementation uses them
 

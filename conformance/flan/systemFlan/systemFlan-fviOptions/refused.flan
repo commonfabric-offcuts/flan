@@ -1,0 +1,39 @@
+import { fval1 } from core:dataFormats
+const module = fviOptions()
+fn show(...args) :: void {
+  const problem = try {
+    const options = module[@optionsOf](args)
+
+    module[@checkTogether](options)
+    => @fine
+  } catch (e) {
+    => e.problem
+  }
+
+  fval1.write(stdout, problem, layout: @compact)
+}
+// What the parsing of the options finds.
+show("--nope")
+show("--read-from")
+show("--write-to=")
+show("--no-read=1")
+show("--incremental-writes=nope")
+show("--tty=none", "--tty=none")
+show("--read-from=a", "--read-value=1")
+show("--nope", "--help")
+// A value which is wrong, the first in an order of its own.
+show("--read-format=nope")
+show("--write-format=nope")
+show("--arg-format=nope")
+show("--load-from=-")
+show("--load-from=-", "--arg-format=nope")
+// What does not go together.
+show("--no-read")
+show("--read-value=1", "--read-format=json:multi")
+show("--read-from=a", "--read-from=b", "--read-format=json:whole-file")
+show("--read-from=a", "--read-from=b", "--read-format=flan-code")
+// What does.
+show("--no-read", "--load-from=p.flan")
+show("--no-read", "--read-format=json:multi", "1")
+show("--read-value=1", "--read-value=2", "--read-format=flan-code")
+show("--read-from=a", "--read-format=json:whole-file")

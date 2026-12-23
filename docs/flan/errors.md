@@ -138,7 +138,7 @@ line?, column? }`: `formatName` the format's name (`@fval1`, `@flanCode`,
 `column` where in the text it is, as the message gives them (each absent
 where the message has no such part). Its message is the syntax error's, location and all, and it is
 reported uncaught by that message alone, as it always was, not at a place in
-the program; its stack's first frame is the call which raised it.
+the program; its stack has the call which raised it.
 
 ```console
 $ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
@@ -933,11 +933,13 @@ against `[1]` each report ``Index must be an `Int`; got a value of class
 
 An error which a built-in method or function finds, such as an argument which it
 does not take, is located at the call of it, all of its text, and not at the
-argument. The message says which argument it is, by number, in the callee's own
-terms: ``Argument 1 of `.hash()` must be …``. The number is among the arguments
-which the callee is given. So an optional argument which produces `void` is not
-counted, and each element of a spread is: `{}.with(?void, 1, 2)` reports its
-argument 1, which is the `1`, at all of its text.
+argument (its stack [begins in the
+built-in](./try-and-throw.md#frames-of-what-is-built-in)). The message says
+which argument it is, by number, in the callee's own terms: ``Argument 1 of
+`.hash()` must be …``. The number is among the arguments which the callee is
+given. So an optional argument which produces `void` is not counted, and each
+element of a spread is: `{}.with(?void, 1, 2)` reports its argument 1, which is
+the `1`, at all of its text.
 
 The same goes for each form which means a call of a built-in method:
 
@@ -1165,7 +1167,9 @@ does not take ([`ThrowKeywordUnknown`](#throwkeywordunknown)), each of which
 produces `void` as the problem of a `throw`.``, located at the problem).
 
 An uncaught `Error` itself is reported as a runtime error is, at the span of
-its stack's first frame (with no location if its stack is empty), and with
+its stack's first frame which is not [built
+in](./try-and-throw.md#frames-of-what-is-built-in) (with no location if there is
+none), and with
 its problem's message: the catalog's for a system problem (an entry above
 which names its problem) and the compact `debug` form of any other pickle
 (`#my.Oops@1{x:1}`), and of a system problem whose facts the catalog cannot
@@ -1242,9 +1246,8 @@ and a `throw` of what cannot be thrown. Once one is raised, the run ends at
 once, running as little of the program as possible: no `Error` is made of it, no
 `catch` catches it, and no `finally` runs on its way out. Uncaught, each is
 reported as before. In a vat a program made, such an error ends the vat, and the
-controller which made it can catch that, as a
-[`VatEnded`](./vats.md#errors) error whose cause is an `Error`
-of the problem.
+vat which called it can catch that, as a [`VatEnded`](./vats.md#errors) error
+whose cause is an `Error` of the problem.
 
 What is past a stated limit is outside what is promised, and so is a failure of
 the engine (below). A program which could catch either could make its behavior

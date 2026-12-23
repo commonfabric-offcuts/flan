@@ -73,6 +73,7 @@ flan/docComments/docComments-attachment/main.case.txt: flan --debug-ast nested.f
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs sections.flan | fvi --write-format=com... [cba8528d] fvi: Not yet implemented
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs stubs.flan | fvi --write-format=compac... [8db79bbc] fvi: Not yet implemented
 flan/docComments/docComments-sections/main.case.txt: flan --debug-ast=docs optional.flan | fvi --write-format=com... [b08e2135] fvi: Not yet implemented
+flan/errors/errors-frames/main.case.txt: flan vat.flan [c45ddf7e] Grant `vats` is not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [668de34f] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [c0ff60eb] Serialized `fval1:` AST programs are not supported yet
 flan/errors/errors-throw/main.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [a127e5e9] Serialized `fval1:` AST programs are not supported yet
@@ -192,6 +193,7 @@ flan/variables/variables-assign-rejects.case.txt: flan --eval 'fval1: #core.flan
 flan/variables/variables-assign-rejects.case.txt: flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.f... [9c2219a2] Serialized `fval1:` AST programs are not supported yet
 flan/vats/vats-callbacks/main.case.txt: flan --eval "$(cat child.flan read.flan callbacks.flan)" [f21fa414] Grant `vats` is not supported yet
 flan/vats/vats-callbacks/main.case.txt: flan --eval "$(cat child.flan read.flan notCallable.flan)" [015f2aaf] Grant `vats` is not supported yet
+flan/vats/vats-callbacks/main.case.txt: flan --eval "$(cat read.flan whileInitializing.flan)" [ea8684b7] Grant `vats` is not supported yet
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat default.flan)" [cdadce2d] Grant `vats` is not supported yet
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat counter.flan)" [0ed76a52] Grant `vats` is not supported yet
 flan/vats/vats-calls/main.case.txt: flan --eval "$(cat init.flan)" [517356d4] Grant `vats` is not supported yet
@@ -249,12 +251,45 @@ flan/vats/vats-crossing/main.case.txt: flan --eval "$(cat child.flan error.flan)
 flan/vats/vats-crossing/main.case.txt: flan --eval "$(cat child.flan read.flan errorValues.flan)" [6d9a2a50] Grant `vats` is not supported yet
 flan/vats/vats-crossing/main.case.txt: flan --eval "$(cat ended.flan)" [a6518206] Grant `vats` is not supported yet
 flan/vats/vats-crossing/main.case.txt: flan --eval "$(cat exitInCall.flan)" [e12e236b] Grant `vats` is not supported yet
+flan/vats/vats-crossing/main.case.txt: flan --eval "$(cat child.flan read.flan objectStream.flan)" [26784a65] Grant `vats` is not supported yet
 flan/vats/vats-driver/main.case.txt: printf '1 2 3' | flan driver.flan [9f503d5a] Grant `vats` is not supported yet
 flan/vats/vats-ending/main.case.txt: flan --eval "$(cat running.flan)" [7eb1c3eb] Grant `vats` is not supported yet
 flan/vats/vats-ending/main.case.txt: flan --eval "$(cat end.flan)" [ab449055] Grant `vats` is not supported yet
 flan/vats/vats-ending/main.case.txt: flan --eval "$(cat reasons.flan)" [75ce0375] Grant `vats` is not supported yet
 flan/vats/vats-ending/main.case.txt: flan --eval "$(cat crossing.flan)" [99ac8b6e] Grant `vats` is not supported yet
 flan/vats/vats-ending/main.case.txt: flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).e... [ec8d8440] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [c2c3790a] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [2eaa80cd] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [fd141688] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [2fa5bf2b] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [c8a57472] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [5065a307] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [3c05f7d1] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit... [22b14806] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@overf... [c3b97acd] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@overf... [06034f2b] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@overf... [90765541] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [b7e47f1d] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [aa137d4c] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [93f372ba] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [bd724b1e] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [31561ec5] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [25973c8d] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '{ end:... [dcbda7eb] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [578f28af] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [b6997654] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [da1ccee9] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [f642579e] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [06c007a0] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [5d4dc513] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [91595f3f] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@exit'... [1649a7d2] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat name.flan vat.flan arrange.flan)" '@throw... [6e032127] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat escape.flan)" [55274ac7] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat readCleanup.flan)" [6d6f053a] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat readCleanup.flan)" release [a39c1517] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat readCleanup.flan)" readSome [109f6876] Grant `vats` is not supported yet
+flan/vats/vats-endingInCalls/main.case.txt: flan --eval "$(cat deep.flan)" [66c24364] Grant `vats` is not supported yet
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat child.flan caught.flan)" [56d23737] Grant `vats` is not supported yet
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat thrown.flan)" [d29db4e8] Grant `vats` is not supported yet
 flan/vats/vats-errors/main.case.txt: flan --eval "$(cat stack.flan)" [bc6fff42] Grant `vats` is not supported yet

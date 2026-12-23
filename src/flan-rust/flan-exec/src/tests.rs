@@ -1389,11 +1389,12 @@ fn named_blocks_breakers_while_try_throw_and_exit() {
         "10"
     );
 
-    // `intrinsics.exit.break` runs enclosing `finally`, bypasses `catch`, and returns `EvalError::Exit`.
+    // `intrinsics.exit.break` ends the run at once, bypassing `catch` and `finally`,
+    // and returns `EvalError::Exit` while preserving prior output.
     let (mut s, out) = new_session();
     let exit_err = s
         .eval(
-            "try { intrinsics.exit.break(7) } catch { stdout.printStr(\"NO\") } finally { stdout.printStr(\"FIN\") }",
+            "try { stdout.printStr(\"PRE\"); intrinsics.exit.break(7) } catch { stdout.printStr(\"NO\") } finally { stdout.printStr(\"FIN\") }",
             Some("prog"),
             ParseMode::Eval,
         )
@@ -1401,7 +1402,7 @@ fn named_blocks_breakers_while_try_throw_and_exit() {
     assert!(matches!(exit_err, EvalError::Exit(7)));
     assert_eq!(
         String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
-        "FIN"
+        "PRE"
     );
 }
 
@@ -4879,16 +4880,23 @@ fn system_flan_modules_core_options_core_tty_sys_and_loader_errors() {
         "program:1:1-38: Cannot import from `sys:moduleErrors`: no such source."
     );
 
-    // Every embedded `sys:` module loads cleanly into the session.
-    for name in ["moduleErrors", "ttyPolicy", "fviOptions", "fviErrors"] {
-        let rec = s
-            .load_system_module_for_test("sys", name)
-            .unwrap_or_else(|e| panic!("failed to load sys:{name}: {e}"))
-            .unwrap_or_else(|| panic!("sys:{name} missing"));
-        assert!(matches!(
-            rec,
-            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
-        ));
+    // Every embedded `core:` and `sys:` module loads cleanly into the session.
+    assert!(!crate::system_modules::EMBEDDED_CORE.is_empty());
+    assert!(!crate::system_modules::EMBEDDED_SYS.is_empty());
+    for (scheme, table) in [
+        ("core", crate::system_modules::EMBEDDED_CORE),
+        ("sys", crate::system_modules::EMBEDDED_SYS),
+    ] {
+        for &(name, _) in table {
+            let rec = s
+                .load_system_module_for_test(scheme, name)
+                .unwrap_or_else(|e| panic!("failed to load {scheme}:{name}: {e}"))
+                .unwrap_or_else(|| panic!("{scheme}:{name} missing"));
+            assert!(matches!(
+                rec,
+                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
+            ));
+        }
     }
 
     // Loader detects cycles, free variables, duplicate built-ins, and missing exports.
@@ -5586,6 +5594,150 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         .unwrap()
         .unwrap();
     assert_eq!(stringify_runtime_debug(&z, Layout::Compact).unwrap(), "122");
+}
+
+#[test]
+fn builtin_stack_frames_rules_and_location_of_error() {
+    // Rule 1: built-in method/function/operator/literal errors have the
+    // built-in frame first; `locationOf(e)` locates at the first non-built-in
+    // frame (or `void` for `NotWellFormed` / all-built-in stacks).
+    let src = r#"
+import { locationOf } from core:errors
+import { arrayOf, from } from core:guards
+import { modeOf } from core:tty
+import { parse } from core:options
+import { fval1 } from core:dataFormats
+
+fn summary(f) {
+  => try { f() } catch (e) {
+    const frames = e.stack.map(fn (-, fr) => [
+      fr[@builtIn]?,
+      fr[@name] ?? @"(none)",
+      fr[@builtIn]? ? fr[@span][@path] : "user"
+    ])
+    const end = frames.locate([false, @summary, "user"]) ?? frames.length
+    => [locationOf(e)?, frames[..!end]]
+  }
+}
+
+class Bad {
+  public "op +"(-) { throw #b@1(1) }
+  public "op as"(-) { throw #b@1(2) }
+  public accepts(-) { throw #b@1(3) }
+  public assertAccepts(-) { throw #b@1(4) }
+}
+const bad = new Bad()
+const gArrBad = arrayOf(bad)
+const gFromPred = from(fn pred(-) { throw #b@1(5) })
+const gPredGuard = from(fn p(unused y :: Int) => true)
+fn inMap(-, x :: gArrBad) => x
+fn directBad(x :: bad) => x
+fn one(x) => x
+
+=> [
+  summary(fn () => [1].with(@a, 1)),
+  summary(fn () => modeOf(5)),
+  summary(fn () => modeOf()),
+  summary(fn () => fval1.parse("[")),
+  summary(fn () => 1 + "a"),
+  summary(fn () => true + 1),
+  summary(fn () => !1),
+  summary(fn () => intrinsics.record(@a)),
+  summary(fn () => new Int(1)),
+  summary(fn () => new (1)()),
+  summary(fn () => [1].map(one)),
+  summary(fn () => [1].map(modeOf)),
+  summary(fn () => [[1]].map(inMap)),
+  summary(fn () => directBad(1)),
+  summary(fn () => bad + 1),
+  summary(fn () => [...bad]),
+  summary(fn () { const x :: gFromPred = 1; => x }),
+  summary(fn () { const x :: gPredGuard = "a"; => x }),
+  summary(fn () => parse({ options: {} }, 5)),
+  summary(fn () => parse(5)),
+  summary(fn () => (1).hash(@bogus)),
+  summary(fn () => (1).hash()),
+  summary(fn () => debugger.inspect(1, nope: 1)),
+  summary(fn () => debugger.inspect(1, layout: @bogus)),
+  summary(fn () => debugger.format.write(1, 2)),
+  summary(fn () => terminal.queryBackground(1))
+]
+"#;
+    let out = eval_debug(src, ParseMode::Eval).0.unwrap();
+    assert_eq!(
+        out,
+        concat!(
+            "[",
+            "[true,[[true,@with,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@modeOf,\"core:tty\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[false,[[true,@parse,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@\"infix +\",\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@\"infix +\",\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@\"op new\",\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@map,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@map,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@accepts,\"user\"],[true,@assertAccepts,\"core:base\"],[true,@map,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@assertAccepts,\"user\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"op +\",\"user\"],[true,@\"infix +\",\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"op as\",\"user\"],[true,@\"infix as\",\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@pred,\"user\"],[true,@assertAccepts,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@assertAccepts,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@parse,\"core:options\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@hash,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@inspect,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[true,@write,\"core:base\"],[false,@\"(none)\",\"user\"]]],",
+            "[true,[[false,@\"(none)\",\"user\"]]]",
+            "]"
+        )
+    );
+
+    // `builtIn` validation in `new Error(..., stack: ...)` and braced `throw`.
+    assert_eq!(
+        eval_err_msg(
+            "new Error(#a@1(1), stack: [{ builtIn: false, span: {} }])",
+            ParseMode::Eval,
+        ),
+        "e:1:1-57: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "new Error(#a@1(1), stack: [{ builtIn: 1, span: {} }])",
+            ParseMode::Eval,
+        ),
+        "e:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`."
+    );
+    assert_eq!(
+        eval_err_msg(
+            "throw { #a@1(1), stack: [{ builtIn: true, span: { path: \"core:base\" } }] }",
+            ParseMode::Eval,
+        ),
+        "#a@1(1)"
+    );
+    // Uncaught error thrown in system Flan locates at the program's call site.
+    assert_eq!(
+        eval_err_msg(
+            "import { parse } from core:options; fn f() => parse(5, []); => f()",
+            ParseMode::Eval,
+        ),
+        "e:1:47-58: Argument 1 of `parse()` must be an options description: The description must be a `Record`."
+    );
+    // Synchronous result-guard error in `try` does not double-pop `call_stack`.
+    assert_eq!(
+        eval_debug(
+            "class Bad { public assertAccepts() {} }; const b = new Bad(); fn f() :: b => 1; => try { => f() } catch (e) { => e.stack[0][@name] }",
+            ParseMode::Eval,
+        )
+        .0
+        .unwrap(),
+        "@f"
+    );
 }
 
 #[test]

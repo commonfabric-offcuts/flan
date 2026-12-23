@@ -15,10 +15,10 @@ import { MessageText } from '@this/text-syntax';
  */
 
 /**
- * @typedef {{ span: ?ErrorSpan, name: ?string }} RawFrame
+ * @typedef {{ span: ?ErrorSpan, name: ?string, builtIn: boolean }} RawFrame
  * One frame of a captured stack, before it is made a value: the span of the
- * part of the program being evaluated in it, and the name of the function
- * it is an activation of, or `null` for none.
+ * part of the program being evaluated in it; the name of the function it is an
+ * activation of, or `null` for none; and whether that is the system's own.
  */
 
 /**
@@ -32,9 +32,9 @@ import { MessageText } from '@this/text-syntax';
  *
  * Out of a program's evaluation, in JS, an error is carried by a
  * `FlanRuntimeError` ({@link #carrier}), made once per error, with the
- * problem's message and the span of the stack's first frame (none, for a
- * problem whose message carries its own location), so that a host reports
- * an uncaught error as it does any runtime error.
+ * problem's message and the span an error report locates it at
+ * ({@link #reportSpan}), so that a host reports an uncaught error as it does
+ * any runtime error.
  */
 export class FabricError extends FabricObject {
   /** @type {FabricPickle} The problem. */
@@ -96,15 +96,8 @@ export class FabricError extends FabricObject {
    */
   get carrier() {
     if (this.#carrier === null) {
-      // A problem whose message carries its own location (a syntax error's)
-      // is reported by its message alone.
-      const name = ProblemCatalog.nameOfTag(this.#problem.tag.string);
-      const span = ((name !== null) && ProblemCatalog.isSelfLocated(name))
-        ? null
-        : this.#firstSpan();
-
       this.#carrier = FlanRuntimeError.carrying(
-        FabricError.messageOf(this.#problem), span, this);
+        FabricError.messageOf(this.#problem), this.reportSpan, this);
     }
 
     return this.#carrier;
@@ -118,6 +111,35 @@ export class FabricError extends FabricObject {
   /** @returns {FabricPickle} The problem. */
   get problem() {
     return this.#problem;
+  }
+
+  /**
+   * @returns {?ErrorSpan} The span which a report of this error gives the
+   * location of: that of the stack's first frame which is not the system's own;
+   * or `null` if it has none, or the message carries its own location (as a
+   * syntax error's does), and so is the whole report.
+   */
+  get reportSpan() {
+    const name = ProblemCatalog.nameOfTag(this.#problem.tag.string);
+
+    if ((name !== null) && ProblemCatalog.isSelfLocated(name)) {
+      return null;
+    } else if (this.#frames !== null) {
+      return FabricError.reportSpanOf(this.#frames);
+    }
+
+    const frames = /** @type {FabricArray} */ (this.#stack).items();
+
+    while (frames.next()) {
+      const frame = frames.element;
+
+      if (!(frame instanceof FabricRecord)
+          || (frame.getElseNull('builtIn') === null)) {
+        return FabricError.#spanOfValue(frame);
+      }
+    }
+
+    return null;
   }
 
   /** @returns {FabricArray} The stack, as a value. */
@@ -150,23 +172,6 @@ export class FabricError extends FabricObject {
     return this.stack;
   }
 
-  /**
-   * Gets the span of the stack's first frame, for the carrier.
-   *
-   * @returns {?ErrorSpan} The span, or `null` for none.
-   */
-  #firstSpan() {
-    if (this.#frames !== null) {
-      return this.#frames[0]?.span ?? null;
-    }
-
-    const stack = /** @type {FabricArray} */ (this.#stack);
-
-    return (stack.length === 0)
-      ? null
-      : FabricError.#spanOfValue(stack.getElseNull(0));
-  }
-
   //
   // Static members
   //
@@ -184,6 +189,17 @@ export class FabricError extends FabricObject {
   static #SPAN_FIELD_CLASSES = new Map([
     ['length', 'Int'], ['path', 'String'], ['start', 'Int']
   ]);
+
+  /**
+   * Gets the span which the report of an error with a stack gives the location
+   * of: that of the first frame which is not the system's own.
+   *
+   * @param {ReadonlyArray<RawFrame>} frames The stack's frames.
+   * @returns {?ErrorSpan} The span, or `null` for none.
+   */
+  static reportSpanOf(frames) {
+    return frames.find((f) => !f.builtIn)?.span ?? null;
+  }
 
   /**
    * Gets a span back from its value (see {@link #spanValueOf}), as far as
@@ -245,10 +261,10 @@ export class FabricError extends FabricObject {
   /**
    * Checks a stack given as a value, as `new Error(...)` and a braced
    * `throw` take one, against what a stack holds: an `array` of frames,
-   * each a record of a `span` and, optionally, a `name`, a `symbol`; each
-   * span a record of a `path`, a `string`, and a `start` and a `length`,
-   * each an `int`, each of the three optional. So a stack is data, with
-   * nothing identity-bearing in it.
+   * each a record of a `span` and, optionally, a `name`, a `symbol`, and
+   * `builtIn`, which is `true`; each span a record of a `path`, a `string`,
+   * and a `start` and a `length`, each an `int`, each of the three optional. So
+   * a stack is data, with nothing identity-bearing in it.
    *
    * @param {FabricArray} stack The stack.
    * @returns {?string} What is wrong with it, as a sentence of its own, or
@@ -438,7 +454,15 @@ export class FabricError extends FabricObject {
     let hasSpan = false;
 
     for (const [key, value] of frame.entries()) {
-      if (key === 'name') {
+      if (key === 'builtIn') {
+        if (value !== FabricBoolean.TRUE) {
+          const got = (value instanceof FabricBoolean)
+            ? '`false`'
+            : `a value of class \`${MessageText.contentOf(value.className)}\``;
+
+          return `The \`builtIn\` of ${where} must be \`true\`; got ${got}.`;
+        }
+      } else if (key === 'name') {
         if (!(value instanceof FabricSymbol)) {
           return `The \`name\` of ${where} must be a \`Symbol\`; got a`
             + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
@@ -469,7 +493,7 @@ export class FabricError extends FabricObject {
         hasSpan = true;
       } else {
         const unknown = FabricError.#unknownKeysOf(frame,
-          (k) => ((k === 'name') || (k === 'span')));
+          (k) => ((k === 'builtIn') || (k === 'name') || (k === 'span')));
 
         return `${Where} has ${unknown}.`;
       }
@@ -479,8 +503,9 @@ export class FabricError extends FabricObject {
   }
 
   /**
-   * Makes one frame of a stack as a value: `{ span, name? }`, the span a
-   * record as the AST's spans are, `name` a symbol, and absent for none.
+   * Makes one frame of a stack as a value: `{ builtIn?, name?, span }`, the
+   * span a record as the AST's spans are, `name` a symbol, and absent for none,
+   * and `builtIn` `true`, and absent for a frame which is not the system's own.
    *
    * @param {RawFrame} frame The frame.
    * @returns {FabricRecord} The value.
@@ -488,6 +513,10 @@ export class FabricError extends FabricObject {
   static #frameValue(frame) {
     /** @type {Array<[string, BaseFabricValue]>} */
     const fields = [];
+
+    if (frame.builtIn) {
+      fields.push(['builtIn', FabricBoolean.TRUE]);
+    }
 
     if (frame.name !== null) {
       fields.push(['name', new FabricSymbol(frame.name)]);

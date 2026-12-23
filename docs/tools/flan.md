@@ -148,11 +148,11 @@ is one (`terminal.isPresent`), and its background color
 The program ends early with `intrinsics.exit`, its vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker):
 <code>intrinsics.exit.break(<i>status</i>)</code> ends the program at once,
-wherever it is called (inside functions, loops, and blocks), and `flan`
-exits with that status, an `int` from 0 to 255; `intrinsics.exit.break()`
-is status 0. What the program wrote before stays written, its open files
-are closed, and with `--eval` no value is printed. (A `flan` program is a
-plain program, so the bare name `exit` is not bound in it.)
+wherever it is called (inside functions, loops, and blocks), running no
+`finally`, and `flan` exits with that status, an `int` from 0 to 255;
+`intrinsics.exit.break()` is status 0. What the program wrote before stays
+written, its open files are closed, and with `--eval` no value is printed. (A
+`flan` program is a plain program, so the bare name `exit` is not bound in it.)
 
 ```console
 $ flan --eval 'stdout.printStr("partial\n"); intrinsics.exit.break(3); stdout.printStr("never\n")'; echo "status $?"
@@ -253,7 +253,9 @@ These keys edit it:
   `_` (without restoring a checkpoint). This is where stdout is a terminal.
   Where it is not, as in `flan > results.txt`, `Ctrl-C` ends the session, at any
   point, as it ends other programs: by the signal `SIGINT`, which a shell shows
-  as the status `130`.
+  as the status `130`. All of this is of an interactive session alone: a program
+  which `flan` runs is ended by `Ctrl-C` in that way wherever its stdout goes,
+  with no `catch` or `finally` run.
 * `Ctrl-D`: on an empty entry, exits the session with status 0. In an entry
   with anything in it, a line break or a space included, it deletes the
   character after the cursor, as Delete does, or does nothing with the cursor
@@ -449,6 +451,14 @@ Closed or ended, if the entry opened or made it:
 
 * Files, and child vats.
 
+Ended, because it was in the middle of a call when the entry stopped:
+
+* A child vat, whichever entry made it, and the vats beneath it. Its code was cut
+  off, and it has no checkpoint of its own. Its `.endReason` says what stopped
+  the entry: [`EndedByInterrupt`](../flan/errors.md#endedbyinterrupt) for
+  `Ctrl-C`, and [`EndedByController`](../flan/errors.md#endedbycontroller) for a
+  failure. A child which was not in the middle of a call is not ended.
+
 Closed, because a read of it was in progress when the entry stopped:
 
 * A `RewindableInputStream` or a `FormatReader`. A later read of it is the error
@@ -459,14 +469,13 @@ Left as the entry left it:
 
 * What was written to `stdout`, `stderr`, or a file.
 * What was read: the position of a stream, and the marks on it.
-* The state of a child vat made by an earlier entry.
+* The state of a child vat which an earlier entry made, and which goes on.
 * The vat's count of the `iota`s it has made, which the numbers in a printed
   object (`#P(12)`) come from.
 
-No checkpoint is restored if the code which fails is a function of the session's
-that another vat called. That ends the other vat, and the entry gets a
-[`VatEnded`](../flan/vats.md#errors) error, which is an ordinary one.
-What the function had assigned stays assigned.
+A failure in a function of the session's that a child vat called is the entry's
+own (see [vats](../flan/vats.md#errors)), and restores the checkpoint as any
+other does.
 
 ### Departures from a Flan program
 

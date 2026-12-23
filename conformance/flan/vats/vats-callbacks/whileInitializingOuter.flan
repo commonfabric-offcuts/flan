@@ -1,0 +1,2 @@
+const result = vats.make(inner).init(fn (x) => x + 10)
+=> result

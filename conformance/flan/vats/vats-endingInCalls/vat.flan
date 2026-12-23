@@ -1,0 +1,42 @@
+fn deep(n) => 1 + deep(n + 1)
+
+fn act(what) {
+  if (!(what instanceof Symbol)) { return what() ?? @ended }
+  if (what == @overflow) { return deep(0) }
+  if (what == @limit) { return 1 << 600000 }
+  if (what == @exit) { intrinsics.exit.break(3) }
+  throw #app.Failed@1 {}
+}
+
+fn reason(error) {
+  const cause = error.cause ?? @none
+  return (cause instanceof Symbol) ? error.problem.tag : cause.problem.tag
+}
+
+// Calls the first of the `path`'s functions, each this one of some vat, with
+// the rest; or at its end, does what is to end a vat.
+fn visit(depth, path, what) {
+  const here = `${name}${depth}`
+  try {
+    stdout.printStr(` ${here}`)
+    const got = ((path.length == 0)
+      ? act(what)
+      : path[0](depth + 1, path[1..], what))
+    stdout.printStr(` ${here}:returned`)
+    return got ?? @nothing
+  } catch (e) {
+    stdout.printStr(` ${here}:caught[${reason(e)}]`)
+    return @caught
+  } finally {
+    stdout.printStr(` ${here}:finally`)
+  }
+}
+
+fn make(childName) {
+  const vat = vats.make(
+    program, grant: { name: childName, :program, :stdout, :vats })
+  const face = vat.init()
+  return { :vat, make: face[@make], visit: face[@visit] }
+}
+
+fn main() => { :make, :visit }

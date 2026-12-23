@@ -1,6 +1,5 @@
 import {
-  FabricArray, FabricFunction, FabricInt, FabricRecord, FabricString,
-  IotaFactory, JsValueUtil
+  FabricFunction, FabricInt, FabricRecord, IotaFactory
 } from '@this/data-model';
 import {
   FlanArgError, FlanInternalError, FlanRuntimeError
@@ -33,25 +32,6 @@ describe('SystemFlan.coreSource()', () => {
     expect(() => SystemFlan.coreSource('nope')).toThrow(FlanArgError);
     expect(() => SystemFlan.coreSource('ttyPolicy')).toThrow(FlanArgError);
     expect(() => SystemFlan.coreSource('')).toThrow(FlanArgError);
-  });
-});
-
-describe('the module `fviOptions`', () => {
-  test('describes options `core:options` parses', () => {
-    const describe = /** @type {FabricFunction} */ (
-      SystemFlan.module('fviOptions').getElseNull('description'));
-    const description = /** @type {FabricRecord} */ (describe.call([]));
-    const parse = /** @type {FabricFunction} */ (
-      SystemFlan.coreSource('options').getElseNull('parse'));
-    const args = ['--no-read', '--read-format=json', 'it', '--help']
-      .map((a) => new FabricString(a));
-    const result = /** @type {FabricRecord} */ (
-      parse.call([description, new FabricArray(args)]));
-    const options = /** @type {FabricRecord} */ (result.getElseNull('options'));
-
-    expect([...options.keys()]).toStrictEqual(['noRead', 'readFormat']);
-    expect(JsValueUtil.fromFabric(result.getElseNull('args')))
-      .toStrictEqual(['it', '--help']);
   });
 });
 

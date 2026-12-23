@@ -1,0 +1,28 @@
+import { locationOf } from core:errors
+import { parse } from core:options
+
+---
+Prints the location of the error which a function throws, and the names of its
+stack's frames, but for those of this function and of what calls it.
+---
+fn show(what :: String, f :: Function) :: void {
+  try { f() } catch (e) {
+    const names = e.stack.map(fn (-, frame) {
+      const name = (frame[@name] ?? @"(none)").string
+
+      => `${frame[@builtIn]? ? "*" : ""}${name}`
+    })
+    const end   = names.locate("show") ?? names.length
+
+    stdout.printStr(`${what}: ${locationOf(e) ?? "nowhere"}: `)
+    stdout.printStr(`${names[..!end], array: { sep: ", " }}\n`)
+  }
+}
+
+show("argument", fn () => parse({ options: {} }, 5))
+show("count",    fn () => parse(5))
+
+const e = try { => parse({ options: {} }, 5) } catch (e) { => e }
+const span = e.stack[0][@span]
+
+stdout.printStr(`${span[@path]}, ${span[@start]?}, ${span[@length]?}\n`)

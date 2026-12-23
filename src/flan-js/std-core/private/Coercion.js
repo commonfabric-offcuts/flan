@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricClass, FabricUserClass, FabricUserObject
+  BaseFabricValue, FabricClass, FabricObject, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
@@ -105,7 +105,12 @@ export class Coercion {
       // arguments.
       const user = target.methodElseNull(name);
 
-      result = (user === null) ? null : user.call([arg]);
+      if (user === null) {
+        return null;
+      }
+
+      FabricObject.noteCallback();
+      result = user.call([arg]);
     } else {
       // The default, which gives no answer: we need not call it.
       return null;

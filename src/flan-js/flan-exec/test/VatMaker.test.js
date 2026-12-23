@@ -726,7 +726,7 @@ describe('VatMaker', () => {
 
         result.push([
           frame.getElseNull('name').string,
-          frame.getElseNull('span').getElseNull('start').value
+          frame.getElseNull('span').getElseNull('start')?.value ?? null
         ]);
       }
 
@@ -736,7 +736,8 @@ describe('VatMaker', () => {
     const first = causeOf();
 
     expect(first.problem.tag.string).toBe('core.problem.ArrayTooLong@1');
-    expect(framesOf(first)).toStrictEqual([['grow', 14n], ['go', 51n]]);
+    expect(framesOf(first)).toStrictEqual(
+      [['with', null], ['grow', 14n], ['go', 51n]]);
 
     // And so does every later call's.
     expect(framesOf(causeOf())).toStrictEqual(framesOf(first));

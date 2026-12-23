@@ -1,20 +1,20 @@
 import { StandardStreams } from '@this/cli-common';
 import { FlanArgError } from '@this/error';
 
-import { FviRunner } from '#p/FviRunner';
+import { FviHost } from '#p/FviHost';
 
 /**
  * The `fvi` command-line tool, per `docs/tools/fvi.md`, as a function
- * of its arguments and an I/O environment: {@link Fvi.run} parses the
- * arguments, reads the sources, evaluates, writes, and returns the exit status,
- * doing all its I/O through the object it is given, so that the same code runs
- * under Node (`bin/fvi.js`, which supplies real file descriptors and terminal
- * facts) and in-process in the tests (which supply strings). This is the one
- * implementation of the tool's option semantics.
+ * of its arguments and an I/O environment: {@link Fvi.run} runs it and returns
+ * the exit status, doing all its I/O through the object it is given, so that
+ * the same code runs under Node (`bin/fvi.js`, which supplies real file
+ * descriptors and terminal facts) and in-process in the tests (which supply
+ * strings). The tool itself is written in Flan, as the system program
+ * `fviMain`; this is what runs it.
  *
  * Exit status: 0 on success; 1 for a parse, evaluation, or input error; 2
  * for a usage error; 141 if a write finds the reader of stdout or stderr
- * gone. Each run is an instance of the private `FviRunner`.
+ * gone. Each run is an instance of the private `FviHost`.
  */
 export class Fvi {
   //
@@ -32,40 +32,39 @@ export class Fvi {
    *
    * @param {Array<string>} args The command-line arguments, without the
    *   executable and script.
-   * @param {object} io The I/O environment: `version` (string, for
-   *   `--version`); `argv` (the raw arguments of the invocation as the host
-   *   presents them, the program first and then `args`, for `argv` in its
-   *   grant); `isTTY` (whether stdout is a terminal); `columns` (the terminal's
-   *   width, or `null`); `stderrIsTTY` and `stderrColumns` (the same of stderr;
-   *   both optional, for no terminal); these facts are also what the program's
-   *   `stdout` and `stderr` give as `isTerminal` and `columns`; `env` (the
-   *   environment variables, for color detection and `env` in its grant);
-   *   `terminal` (optional: the controlling terminal, as the program's
-   *   `terminal` reaches it, `{ isPresent(), queryBackground() }`, the first
-   *   whether there is one and the second asking it for its background color as
-   *   `{ r, g, b }` or `null`, which `fvi` itself does for colored output to a
-   *   terminal, and at most once; without it, there is no terminal to ask);
-   *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`, or throws an
-   *   `Error` whose message is the host's error code if it cannot: `EPIPE` for
-   *   a reader gone); `writeBytes(fd, bytes)` (optional: writes a `Uint8Array`
-   *   as it is, failing as `write` does; without it, bytes a program writes to
-   *   `stdout` or `stderr` go as text, and must be UTF-8); `exit(status)`
-   *   (optional: ends the process at once with the status, which a write that
-   *   finds the reader of stdout or stderr gone calls; without it, such a write
-   *   fails as any other does, see `StandardStreams`); `openSource(path)`,
-   *   which opens an input (`-` for stdin) as `{ read(buffer), close() }`,
-   *   `read` filling the start of a `Uint8Array` and returning how many bytes
-   *   it read (`0` at the end), or throws an `Error` whose message says why it
-   *   could not be opened, and whose `code`, if it has one, is the host's error
-   *   code, such as `ENOENT`; and `openOutput(path, append)`, which opens a
-   *   file for the results of `--write-to` (emptied first) or, with `append`,
-   *   `--append-to` (its contents kept), creating it if absent, as `{
-   *   write(text), writeBytes(bytes), close(), isTTY, columns }` (`writeBytes`
-   *   optional, as for `io`, and both failing as `write` does; the last two as
-   *   for stdout, both optional, for a file that is no terminal), or throws an
-   *   `Error` as `openSource()` does. The output is written in batches, each
-   *   `write()` carrying many results, and all of it before `run()` returns or
-   *   throws.
+   * @param {object} io The I/O environment: `argv` (the raw arguments of the
+   *   invocation as the host presents them, the program first, whose name
+   *   begins the program's `argv`, and then `args`); `isTTY` (whether stdout is
+   *   a terminal); `columns` (the terminal's width, or `null`); `stderrIsTTY`
+   *   and `stderrColumns` (the same of stderr; both optional, for no terminal);
+   *   these facts are also what the program's `stdout` and `stderr` give as
+   *   `isTerminal` and `columns`; `env` (the environment variables, for color
+   *   detection and `env` in its grant); `terminal` (optional: the controlling
+   *   terminal, as the program's `terminal` reaches it, `{ isPresent(),
+   *   queryBackground() }`, the first whether there is one and the second
+   *   asking it for its background color as `{ r, g, b }` or `null`, which
+   *   `fvi` itself does for colored output to a terminal, and at most once;
+   *   without it, there is no terminal to ask); `write(fd, text)` (writes to
+   *   stdout, `1`, or stderr, `2`, or throws an `Error` whose message is the
+   *   host's error code if it cannot: `EPIPE` for a reader gone);
+   *   `writeBytes(fd, bytes)` (optional: writes a `Uint8Array` as it is,
+   *   failing as `write` does; without it, bytes a program writes to `stdout`
+   *   or `stderr` go as text, and must be UTF-8); `exit(status)` (optional:
+   *   ends the process at once with the status, which a write that finds the
+   *   reader of stdout or stderr gone calls; without it, such a write fails as
+   *   any other does, see `StandardStreams`); `openSource(path)`, which opens
+   *   an input (`-` for stdin) as `{ read(buffer), close() }`, `read` filling
+   *   the start of a `Uint8Array` and returning how many bytes it read (`0` at
+   *   the end), or throws an `Error` whose message says why it could not be
+   *   opened, and whose `code`, if it has one, is the host's error code, such
+   *   as `ENOENT`; and `openOutput(path, append)`, which opens a file for the
+   *   results of `--write-to` (emptied first) or, with `append`, `--append-to`
+   *   (its contents kept), creating it if absent, as `{ write(text),
+   *   writeBytes(bytes), close(), isTTY, columns }` (`writeBytes` optional, as
+   *   for `io`, and both failing as `write` does; the last two as for stdout,
+   *   both optional, for a file that is no terminal), or throws an `Error` as
+   *   `openSource()` does. The output is written in batches, each `write()`
+   *   carrying many results, and all of it before `run()` returns or throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {
@@ -80,13 +79,10 @@ export class Fvi {
 
     const streams = new StandardStreams(io);
 
-    /** @type {?FviRunner} */
-    let runner = null;
+    const host    = new FviHost(
+      [io.argv[0] ?? 'fvi', ...args], streams, Fvi.OUTPUT_BUFFER_SIZE);
 
-    return streams.run(() => {
-      runner = FviRunner.fromArgs(args, streams, Fvi.OUTPUT_BUFFER_SIZE);
-      return runner.run();
-    }, () => runner?.finish());
+    return streams.run(() => host.run(), () => host.finish());
   }
 
   static {
