@@ -525,7 +525,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             class_err.message,
-            "At `body.instanceMethods[0].resultGuard.guard`: Cannot use a mutable (`let`) variable as a guard: `x`."
+            "At `body.instanceMethods[0].resultGuard.guard`: Cannot use instance variable `x` in a method's guard."
         );
 
         // 4. OwnDeclarationUses
@@ -545,7 +545,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             unused_err.message,
-            "At `body.vars[0]`: Unused variable: `x`."
+            "At `body.vars[0]`: Unused variable `x`: use it, or mark it `unused`."
         );
     }
 
@@ -569,13 +569,13 @@ mod tests {
             "At `span.start`: `start` too large: more than 9007199254740991."
         );
 
-        let void_opt = program_from_value(&parse_fval(
-            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } } }",
+        let void_res = program_from_value(&parse_fval(
+            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } } }",
         ))
         .unwrap_err();
         assert_eq!(
-            void_opt.message,
-            "At `body`: `resultOpt` cannot be `true` when `resultGuard` is a `VoidGuard`."
+            void_res.message,
+            "At `body.expr`: Cannot give a result in this function."
         );
     }
 

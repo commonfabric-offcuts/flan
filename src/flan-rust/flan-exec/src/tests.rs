@@ -3036,8 +3036,9 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
 
     // A class constructor without `resultOpt: true` still permits a `void`
     // body, and a root span's path is inherited by child spans that lack one.
-    let ctor_ok = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @\"op new\", args: [] } } } }";
-    assert!(s.eval(ctor_ok, Some("program"), ParseMode::Eval).is_ok());
+    let ctor_ok = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @\"op new\", args: [] } } } }";
+    s.eval(ctor_ok, Some("program"), ParseMode::Eval)
+        .expect("constructor without resultOpt succeeds on void body");
 
     let rooted_err = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @nope, span: { start: 5, length: 4 } }, span: { path: \"from-root.flan\" } }";
     let err = s
