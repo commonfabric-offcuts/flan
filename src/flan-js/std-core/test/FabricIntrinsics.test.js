@@ -845,6 +845,39 @@ describe('FabricIntrinsics', () => {
       'Pickle tag must be a `Symbol`; got a value of class `String`.');
   });
 
+  test.each([
+    ['intrinsics.quantFrom(@m, 1)', '#quant[m: 1]'],
+    ['intrinsics.quantFrom(@m, 1.0)', '#quant[m: 1.0]'],
+    ['intrinsics.quantFrom(@m, nan)', '#quant[m: nan]'],
+    ['intrinsics.quantFrom(@m, -0.0)', '#quant[m: -0.0]'],
+    ['intrinsics.quantFrom(@"a b", 3)', '#quant["a b": 3]'],
+    ['intrinsics.quantFrom(@"", 3)', '#quant["": 3]'],
+    ['intrinsics.hashFrom(@fid1, #0x[0102])', '#0x[fid1: 0102]'],
+    ['intrinsics.hashFrom(@"a b", #0x[])', '#0x["a b":]'],
+    ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]']
+  ])('`%s` is what `%s` is', (call, literal) => {
+    const vat = newVat();
+
+    expect(evaluate(vat, call).equals(evaluate(vat, literal))).toBe(true);
+  });
+
+  test.each([
+    ['intrinsics.quantFrom("m", 1)',
+      'Quant unit must be a `Symbol`; got a value of class `String`.'],
+    ['intrinsics.quantFrom(@m, "1")',
+      'Quant value must be an `Int` or a `Float`; got a value of class '
+      + '`String`.'],
+    ['intrinsics.quantFrom(@m)', 'Method `.quantFrom()` takes 2 arguments; got 1.'],
+    ['intrinsics.hashFrom("m", #0x[])',
+      'Hash tag must be a `Symbol`; got a value of class `String`.'],
+    ['intrinsics.hashFrom(@m, "ab")',
+      'Hash payload must be a `Blob`; got a value of class `String`.'],
+    ['intrinsics.hashFrom(@m)',
+      'Method `.hashFrom()` takes 2 arguments; got 1.']
+  ])('`%s` is an error', (call, message) => {
+    expect(() => evaluate(newVat(), call)).toThrow(message);
+  });
+
   test('a pickle with an expression in it is a call of the method `pickle`', () => {
     const vat = newVat();
 

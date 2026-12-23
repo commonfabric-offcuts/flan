@@ -53,10 +53,11 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
   `1e0`. `-0` is the float negative zero. A number too large in magnitude for an
   IEEE 754 double (`1e400`) is a syntax error; one too small (`1e-400`) rounds
   to zero as a double does.
-* A string: `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate
-  pair written as two escapes is one character, and a lone surrogate is the
-  [unpaired surrogate](../../src/flan-system/skeletons/core/base/String.flan)
-  that FVAL writes as `\u{...}`.
+* A string: `string`. A `\uXXXX` escape is one UTF-16 code unit, so an escape of
+  a lead surrogate and one of a trail surrogate right after it are the one
+  character which the pair encodes. Any other surrogate is the [unpaired
+  surrogate](../../src/flan-system/skeletons/core/base/String.flan) that FVAL
+  writes as `\u{...}`.
 * An array: `array`, with no holes (JSON has none).
 * An object: `record`, with the keys as written. An object naming one key twice
   is a syntax error. A record's keys are symbols, at most 1024 code points
@@ -101,7 +102,11 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
   without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative
   zero as `-0`.
 * `float`, NaN or an infinity: a runtime error; JSON has no number for them.
-* `string`: a JSON string; see below for the escaping.
+* `string`: a JSON string; see below for the escaping. One with a [split
+  surrogate
+  pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)
+  is a runtime error, since its two halves would read back as the pair. So is a
+  record key with one.
 * `array`, with no holes: a JSON array.
 * `array`, with a hole: a runtime error.
 * `record`: a JSON object, keys in the record's order (code point order).
@@ -112,7 +117,7 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 
 In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
 characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where
-JSON has those escapes and as `\u00xx` (lowercase hex) otherwise; a lone
+JSON has those escapes and as `\u00xx` (lowercase hex) otherwise; an unpaired
 surrogate as `\uxxxx` (lowercase hex); and every other character, including
 `/`, DEL, and U+2028, as itself. This is the same escaping FVJ1 writes.
 

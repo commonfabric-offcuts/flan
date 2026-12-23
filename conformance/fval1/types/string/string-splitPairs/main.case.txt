@@ -1,0 +1,249 @@
+#
+# Split surrogate pairs: a lead surrogate directly before a trail one, as two
+# code points, which are never the one code point that UTF-16 encodes as the
+# pair. (The strings `"\u{d83d, de00}"` and `"😀"` stand for the two here.)
+#
+
+#
+# Escapes make one, in one escape or in two, or across a joined line of a
+# multi-line string, and what is written reads back as it.
+#
+
+$ fvi --write-format=compact < escapes.fval
+"\u{d83d,de00}"
+"\u{d83d,de00}"
+"\u{d83d,de00}"
+--
+
+$ fvi < within.fval | fvi
+[
+  "\u{d83d, de00}",
+  @"\u{d83d, de00}",
+  {
+    "\u{d83d, de00}": 1
+  }
+]
+--
+
+$ fvi --write-format=compact 'it as Array' < joined.fval
+["\u{d83d}","\u{de00}","😀"]
+--
+
+#
+# A run of characters written in one escape has both halves in it.
+#
+
+$ fvi --write-format=compact < runs.fval
+"\u{0,d83d,de00,7f}a\u{d83d,d83d,de00,de00}"
+--
+
+$ fvi < lines.fval
+"""
+\u{d83d, de00}
+\u{0, d83d, de00}
+-"""
+--
+
+#
+# `U+FFFF`, one or more, between the halves is itself.
+#
+
+$ fvi --no-read --write-format=compact 'const p = fn (x) => [x.length, x as Array]; p("\u{d83d, ffff, de00}"); p("\u{d83d, ffff, ffff, de00}"); p("\u{d83d, ffff}"); "\u{d83d, ffff, de00}" == "\u{d83d, de00}"'
+[3,["\u{d83d}","￿","\u{de00}"]]
+[4,["\u{d83d}","￿","￿","\u{de00}"]]
+[2,["\u{d83d}","￿"]]
+false
+--
+
+#
+# Length, indexes, slices, `forEach`, and `split`, by code point.
+#
+
+$ fvi --no-read --write-format=compact 'const s = "a\u{d83d, de00}b😀"; [s.length, s[1], s[2], s[4], s[1..2], s[..!2], s[2..], s as Array, s.split(""), s.split("\u{d83d}"), s.split("\u{d83d, de00}"), s.split("😀")]'
+[5,"\u{d83d}","\u{de00}","😀","\u{d83d,de00}","a\u{d83d}","\u{de00}b😀",["a","\u{d83d}","\u{de00}","b","😀"],["a","\u{d83d}","\u{de00}","b","😀"],["a","\u{de00}b😀"],["a","b😀"],["a\u{d83d,de00}b",""]]
+--
+
+$ fvi --no-read --write-format=compact 'let seen = []; "\u{d83d, de00}".forEach(fn (i, c) { seen = [...seen, [i, c]] }); seen'
+[[0,"\u{d83d}"],[1,"\u{de00}"]]
+--
+
+#
+# Searches find each half, and the two together, and not the pair.
+#
+
+$ fvi --no-read --write-format=compact 'const s = "a\u{d83d, de00}b"; [s.locate("\u{d83d}"), s.locate("\u{de00}"), s.locateSeq("\u{d83d, de00}"), s.locateLastSeq("\u{de00}b"), s.locate("😀") ?? @none, "a😀b".locateSeq("\u{d83d, de00}") ?? @none, s[1..].startsWith("\u{d83d}"), s[..2].endsWith("\u{de00}")]'
+[1,2,1,2,@none,@none,true,true]
+--
+
+#
+# Joining strings makes one, wherever they are joined.
+#
+
+$ fvi --no-read --write-format=compact '["\u{d83d}", "\u{de00}"] as String; `${"\u{d83d}"}\u{de00}`; `${["\u{d83d}", "\u{de00}"], array: { sep: "" }}`; `${["a"], array: { sep: "", open: "", close: "\u{d83d}" }}${"\u{de00}"}`; `${[], array: { sep: "", open: "\u{d83d}", close: "\u{de00}" }}`; "ab".map(fn (i, -) => (i == 0) ? "\u{d83d}" : "\u{de00}")'
+"\u{d83d,de00}"
+"\u{d83d,de00}"
+"\u{d83d,de00}"
+"a\u{d83d,de00}"
+"\u{d83d,de00}"
+"\u{d83d,de00}"
+--
+
+#
+# Width: each half counts none, as any unpaired surrogate does, so a template's
+# `maxWidth` keeps both with what is before them.
+#
+
+$ fvi --no-read --write-format=compact '["\u{d83d, de00}".displayWidth, "a\u{d83d, de00}b".displayWidth, "😀".displayWidth]; `${"ab\u{d83d, de00}cd", maxWidth: 3}|`; `${"ab\u{d83d, de00}", minWidth: 4}|`'
+[0,2,2]
+"ab\u{d83d,de00}c|"
+"ab\u{d83d,de00}  |"
+--
+
+#
+# Equality and order, by code point: a split pair is before `U+E000`, and so
+# before the pair.
+#
+
+$ fvi --no-read --write-format=compact 'const s = "\u{d83d, de00}"; [s == "😀", s == "\u{d83d}\u{de00}", s :<=>: "😀", s :<=>: "\u{e000}", s :<=>: "\u{d83d}", s :<=>: "\u{d83d, ffff}", s :<=>: "\u{d83d, ffff, de00}"]'
+[false,true,@"<",@"<",@">",@"<",@"<"]
+--
+
+#
+# In a symbol, a record key, a message, and a member's name.
+#
+
+$ fvi --no-read --write-format=compact 'const r = { "\u{d83d, de00}": 1, "😀": 2, "\u{d83d, ffff}": 3, "\u{d83d}": 4 }; r; r["\u{d83d, de00}"]; r[@"😀"]; @"\u{d83d, de00}".string.length; @"\u{d83d, de00}" == @"😀"; #."\u{d83d, de00}"("\u{d83d, de00}": 1)'
+{"\u{d83d}":4,"\u{d83d,de00}":1,"\u{d83d}￿":3,"😀":2}
+1
+2
+2
+false
+#."\u{d83d,de00}"("\u{d83d,de00}":1)
+--
+
+$ fvi --no-read '(1)."\u{d83d, de00}"'
+--
+stderr:
+program:1:1-20: Cannot get `."\u{d83d,de00}"` of a value of class `Int`.
+--
+exit 1
+
+$ fvi < duplicate.fval
+--
+stderr:
+stdin:1:24: Duplicate key: `\u{d83d,de00}`.
+--
+exit 1
+
+#
+# FVAL1 text with the halves side by side in it, which only a string can hold,
+# reads as what it says, and a column of a location counts each half.
+#
+
+$ fvi --no-read --write-format=compact 'dataFormats.fval1.parse("\"\u{d83d, de00}\"").length'
+2
+--
+
+$ fvi --no-read 'dataFormats.fval1.parse("\"\u{d83d, de00}\" ~")'
+--
+stderr:
+text:1:6: Unexpected character: `~`.
+--
+exit 1
+
+#
+# `flan` hashes one, as the three bytes of each half, whose digest this is:
+# not as the pair, and not as the halves with `U+FFFF` between them.
+#
+
+$ fvi --no-read --write-format=compact 'const h = fn (x) => x.hash(@flan); h("\u{d83d, de00}"); [h("\u{d83d, de00}") == h("😀"), h("\u{d83d, de00}") == h("\u{d83d, ffff, de00}"), h({ "\u{d83d, de00}": 1 }) == h({ "😀": 1 })]'
+#base64[flan:Pr8pMkniewyxqcFfqGma9p0vUvTeYP8p8qzI0ysHzRU]
+[false,false,false]
+--
+
+#
+# `fid1`, FVJ1, and JSON refuse one, wherever it is in the value: in a string,
+# a symbol, a record key, a message's name, or a keyword, and for `fid1`, a tag
+# or a unit too.
+#
+
+$ fvi --no-read --write-format=compact 'const why = fn (x) { try { x.hash(@fid1); return @hashed } catch (e) { return errors.messageOf(e) } }; why("\u{d83d, de00}"); why([{ a: @"\u{d83d, de00}" }]); why({ "\u{d83d, de00}": 1 }); why(#."\u{d83d, de00}"()); why(#.m("\u{d83d, de00}": 1)); why(#quant["\u{d83d, de00}": 1]); why("\u{d83d, ffff, de00}"); why("\u{de00, d83d}")'
+"Cannot hash a string with a split surrogate pair with `fid1`."
+"Cannot hash a string with a split surrogate pair with `fid1`."
+"Cannot hash a string with a split surrogate pair with `fid1`."
+"Cannot hash a string with a split surrogate pair with `fid1`."
+"Cannot hash a string with a split surrogate pair with `fid1`."
+"Cannot hash a string with a split surrogate pair with `fid1`."
+@hashed
+@hashed
+--
+
+$ fvi --no-read --write-format=fvj1 '["\u{d83d, de00}"]'
+--
+stderr:
+Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '@"\u{d83d, de00}"'
+--
+stderr:
+Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '{ "\u{d83d, de00}": 1 }'
+--
+stderr:
+Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '{ "/a": { "\u{d83d, de00}": null } }'
+--
+stderr:
+Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '#."\u{d83d, de00}"()'
+--
+stderr:
+Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '#.m("\u{d83d, de00}": 1)'
+--
+stderr:
+Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=json '"\u{d83d, de00}"'
+--
+stderr:
+Cannot write a string with a split surrogate pair as JSON.
+--
+exit 1
+
+$ fvi --no-read --write-format=json '{ "\u{d83d, de00}": null }'
+--
+stderr:
+Cannot write a string with a split surrogate pair as JSON.
+--
+exit 1
+
+$ fvi --no-read --write-format=json '"\u{d83d, ffff, de00}\u{de00, d83d}"'
+"\ud83d￿\ude00\ude00\ud83d"
+--
+
+#
+# In JSON and FVJ1 text, two escapes in a row for the halves are the pair, and a
+# surrogate which is itself in the text stays apart from what is beside it.
+#
+
+$ fvi --no-read --write-format=compact 'dataFormats.json.parse("[\"\\ud83d\\ude00\", \"\\ud83d\\ud83d\\ude00\", \"\\ud83d\u{de00}\", \"\u{d83d, de00}\"]"); dataFormats.fvj1.parse("fvj1:\"\\ud83d\\ude00\"")'
+["😀","\u{d83d}😀","\u{d83d,de00}","\u{d83d,de00}"]
+"😀"
+--

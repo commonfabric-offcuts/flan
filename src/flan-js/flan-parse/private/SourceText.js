@@ -1,4 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
 /**
@@ -22,10 +23,11 @@ export class SourceText {
   #text = '';
 
   /**
-   * @type {Array<number>} The index of every surrogate pair's second unit
-   * in {@link #text} up to {@link #scanned}, in order.
+   * @type {Array<number>} The index of every unit in {@link #text} up to
+   * {@link #scanned} which is not a code point more, in order: a surrogate
+   * pair's second unit, or a mark (see `FlanText`).
    */
-  #pairEnds = [];
+  #extraUnits = [];
 
   /** @type {number} How much of {@link #text} has been scanned for pairs. */
   #scanned = 0;
@@ -96,8 +98,8 @@ export class SourceText {
   positionOf(index) {
     this.#scanTo(this.#text.length);
 
-    // Each pair end before the position adds one code unit beyond the count.
-    const ends = this.#pairEnds;
+    // Each extra unit before the position is one beyond the count.
+    const ends = this.#extraUnits;
     let   k    = 0;
 
     while ((k < ends.length) && (ends[k] <= index + k)) {
@@ -126,8 +128,8 @@ export class SourceText {
   #codePointsBefore(position) {
     this.#scanTo(position);
 
-    // The number of pair ends below `position`, by binary search.
-    const ends = this.#pairEnds;
+    // The number of extra units below `position`, by binary search.
+    const ends = this.#extraUnits;
     let   lo   = 0;
     let   hi   = ends.length;
 
@@ -145,7 +147,7 @@ export class SourceText {
   }
 
   /**
-   * Scans the text for surrogate pairs, through a position.
+   * Scans the text for surrogate pairs and marks, through a position.
    *
    * @param {number} position The position, in UTF-16 code units.
    */
@@ -156,11 +158,12 @@ export class SourceText {
     for (let i = Math.max(this.#scanned, 1); i < end; i++) {
       const code = text.charCodeAt(i);
 
-      if ((code >= 0xdc00) && (code <= 0xdfff)) {
+      if (((code >= 0xdc00) && (code <= 0xdfff)) || (code === 0xffff)) {
         const prev = text.charCodeAt(i - 1);
 
-        if ((prev >= 0xd800) && (prev <= 0xdbff)) {
-          this.#pairEnds.push(i);
+        if ((prev >= 0xd800) && (prev <= 0xdbff)
+            && FlanText.startsClosing(text.slice(i))) {
+          this.#extraUnits.push(i);
         }
       }
     }

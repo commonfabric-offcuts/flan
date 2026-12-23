@@ -20,8 +20,9 @@ pub use stream::{
 };
 pub use syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 pub use writer::{
-    FormatMode, Layout, format_runtime_error, message_of, spans_debug, spans_fval1,
-    stringify_debug, stringify_fval1, write_value,
+    DEFAULT_DEBUG_MAX_DEPTH, DEFAULT_DEBUG_MAX_ITEMS, DEFAULT_DEBUG_MAX_LENGTH, DebugLimits,
+    FormatMode, Layout, format_runtime_error, message_of, spans_debug, spans_debug_with_limits,
+    spans_fval1, stringify_debug, stringify_debug_with_limits, stringify_fval1, write_value,
 };
 
 /// Cross-crate helpers shared with `flan-parse` and `flan-exec`.
@@ -36,7 +37,8 @@ pub mod internal {
         value_from_number_token, word_form_ahead,
     };
     pub use crate::writer::{
-        format_debug_tag, format_key, format_name, write_value_at_indent,
-        write_value_at_indent_step, write_value_at_indent_step_and_depth,
+        format_debug_tag, format_key, format_name, write_cut, write_cut_container,
+        write_value_at_indent, write_value_at_indent_step, write_value_at_indent_step_and_depth,
+        write_value_at_indent_step_and_depth_with_limits,
     };
 }

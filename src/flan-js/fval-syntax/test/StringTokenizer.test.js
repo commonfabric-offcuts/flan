@@ -102,6 +102,7 @@ describe('StringTokenizer', () => {
     expect(() => tokensOf(literal)).toThrow(message);
   });
 
+  // Each a literal, and its text in the form which `FlanText` defines.
   test('`readString()` decodes a whole literal', () => {
     const cases = [
       ['""', ''],
@@ -114,7 +115,9 @@ describe('StringTokenizer', () => {
       ['"a\\u{0}b\\u{dfff}c"', 'a\u{0}b\udfffc'],
       ['"\\u{41,42}"', 'AB'],
       ['"\\u{41 , 42,  43}x"', 'ABCx'],
-      ['"\\u{d83d, de00}"', '\u{1f600}'],
+      ['"\\u{d83d, de00}"', '\ud83d\uffff\ude00'],
+      ['"\\u{d83d}\\u{de00}"', '\ud83d\uffff\ude00'],
+      ['"\\u{d83d, ffff}\\u{de00}"', '\ud83d\uffff\uffff\ude00'],
       ['"\\u{0,dfff}\\u{41}"', '\u{0}\udfffA'],
       ['"x" trailing', 'x']
     ];

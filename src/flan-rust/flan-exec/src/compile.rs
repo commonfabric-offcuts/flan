@@ -72,7 +72,6 @@ pub(crate) struct IotaPlan {
 impl IotaPlan {
     /// Builds the `IotaPlan` for a program desugared for a vat
     /// (`IotaPlan.forDesugaring`).
-    #[allow(dead_code)]
     pub(crate) fn for_desugaring(vat_prog: &VatProgram) -> Self {
         let mut plan = Self::default();
         let init_ptr = vat_prog.init_fn() as *const CoreFunction;

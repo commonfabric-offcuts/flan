@@ -85,6 +85,10 @@ fn is_format_keyword(key: &str) -> bool {
     matches!(key, "layout" | "indent" | "prefixed" | "palette" | "width")
 }
 
+fn is_debug_limit_keyword(key: &str) -> bool {
+    matches!(key, "maxDepth" | "maxItems" | "maxLength")
+}
+
 /// Validates and cooks the `pieces` argument of `intrinsics.interpolate`,
 /// returning one cooked [`Wtf8String`] per piece (`TemplateRenderer.#piecesOf`).
 pub(crate) fn cook_pieces(
@@ -277,12 +281,15 @@ pub(crate) fn validate_hole_parts(
     let mut array_spec: Option<ArraySpec> = None;
     let mut format_options: BTreeMap<Wtf8String, RuntimeValue> = BTreeMap::new();
 
-    let has_format = directive.as_ref().and_then(directive_format).is_some();
+    let directive_fmt = directive.as_ref().and_then(directive_format);
+    let has_format = directive_fmt.is_some();
+    let is_debug = directive_fmt == Some(DataFormatKind::Debug);
     let unknown_keys: Vec<Wtf8String> = keywords
         .keys()
         .filter(|k| {
             !matches!(k.as_str(), Some("minWidth" | "maxWidth" | "array"))
                 && !(has_format && k.as_str().is_some_and(is_format_keyword))
+                && !(is_debug && k.as_str().is_some_and(is_debug_limit_keyword))
         })
         .cloned()
         .collect();
@@ -317,7 +324,10 @@ pub(crate) fn validate_hole_parts(
             Some("array") => {
                 array_spec = Some(parse_array_spec(kw_val, call_span, heap)?);
             }
-            Some(ks) if is_format_keyword(ks) && has_format => {
+            Some(ks)
+                if (is_format_keyword(ks) && has_format)
+                    || (is_debug_limit_keyword(ks) && is_debug) =>
+            {
                 format_options.insert(key.clone(), kw_val.clone());
             }
             _ => unreachable!("unknown template hole keywords already checked"),
@@ -466,7 +476,9 @@ fn parse_array_spec(
             }
             Some("map") => {
                 match v {
-                    RuntimeValue::Function(_) | RuntimeValue::BuiltinFn(_) => {}
+                    RuntimeValue::Function(_)
+                    | RuntimeValue::BuiltinFn(_)
+                    | RuntimeValue::Forwarder(_) => {}
                     RuntimeValue::UserObject(oh) => {
                         let obj = heap.user_object(oh.id);
                         if !obj.ready {

@@ -24,9 +24,11 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   `Program -> CoreProgram` lowering.
 * `flan-exec/`: runtime values (data values, `iota`, built-in classes and
   metaclasses, `intrinsics`, `stdout`/`stderr`, `stdin`, `fileSystem`,
-  `debugger`, `terminal`, user-defined classes, `core:guards`, and
-  `core:dataFormats` including `flanCode`), universal prelude, built-in
-  operators and core methods, and iterative evaluator with persistent `Session`.
+  `debugger`, `terminal`, `vats`/`Vat`/`Forwarder`, user-defined classes,
+  `core:guards`, and `core:dataFormats` including `flanCode`), universal
+  prelude, built-in operators and core methods, and iterative evaluator with
+  persistent `Session` (call-depth limits: 512 frames per vat and 4,096 frames
+  total across all vats).
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
   `flan-text-width`, `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`,
   `flan-parse`, and `flan-exec`.
