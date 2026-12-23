@@ -29,7 +29,7 @@ use flan::fval1::{
     FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
 };
 use flan::parse::{
-    ParseOptions, check_syntax_only, command_line_prelude_imports, lower_program,
+    CoreCheckOptions, ParseOptions, check_core_syntax, command_line_prelude_imports, lower_program,
     parse_program_with_options, prelude_scope_bindings,
 };
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, StreamStyles, TtyOptions};
@@ -541,15 +541,20 @@ fn run_debug_ast(
         }
     };
 
-    if let Err(e) = check_syntax_only(&program, &text, Some(&source_path), mode) {
+    let core_prog = lower_program(&program, &extra_prelude, None);
+    if let Err(e) = check_core_syntax(
+        &core_prog,
+        &text,
+        Some(&source_path),
+        CoreCheckOptions::default(),
+        &[],
+    ) {
         let msg = e.format_with_source(Some(&text), Some(&source_path));
         return match streams.write_stderr_line(&msg) {
             Ok(()) => 1,
             Err(code) => code,
         };
     }
-
-    let core_prog = lower_program(&program, &extra_prelude, None);
     let ast_value = match core_program_to_value(&core_prog) {
         Ok(v) => v,
         Err(e) => {

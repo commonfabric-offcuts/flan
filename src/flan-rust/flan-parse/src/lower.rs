@@ -119,6 +119,21 @@ fn opt_span(span: &Span) -> Option<Span> {
     non_empty_span(span.clone())
 }
 
+/// Result of lowering a REPL entry: the canonical [`CoreProgram`], the number
+/// of synthesized top-level blocks along the root block spine (`0` for a
+/// single-expression entry), and the index in [`CoreProgram::imports`] where
+/// the entry's own written imports begin.
+pub struct LoweredRepl {
+    /// Canonical core AST for the REPL entry.
+    pub program: CoreProgram,
+    /// Number of synthesized top-level blocks along the root spine (`0` if the
+    /// body is a single expression rather than a block).
+    pub top_block_depth: usize,
+    /// Index in `program.imports` of the first import written by this entry
+    /// (earlier imports come from the prelude or prior REPL namespaces).
+    pub written_import_start: usize,
+}
+
 /// Lowers a parsed surface [`Program`] into a canonical [`CoreProgram`].
 ///
 /// * `extra_prelude`: imports prepended after the universal prelude and before
@@ -132,6 +147,20 @@ pub fn lower_program(
     extra_prelude: &[ImportDecl],
     top_level_item: Option<Option<&Wtf8String>>,
 ) -> CoreProgram {
+    lower_program_inner(program, extra_prelude, top_level_item).program
+}
+
+/// Lowers a parsed REPL entry into a [`LoweredRepl`], recording the depth of
+/// synthesized top-level blocks and where written imports start.
+pub fn lower_repl_program(program: &Program, extra_prelude: &[ImportDecl]) -> LoweredRepl {
+    lower_program_inner(program, extra_prelude, None)
+}
+
+fn lower_program_inner(
+    program: &Program,
+    extra_prelude: &[ImportDecl],
+    top_level_item: Option<Option<&Wtf8String>>,
+) -> LoweredRepl {
     let mut lowerer = Lowerer::new(program.ident_names.clone());
 
     let written_imports: Vec<CoreImport> = program
@@ -154,7 +183,7 @@ pub fn lower_program(
 
     let is_top_level = top_level_item.is_some();
 
-    let (body, prog_span) = if let Some(item_name) = top_level_item {
+    let (body, prog_span, top_block_depth) = if let Some(item_name) = top_level_item {
         let lowered_stmts = lowerer.lower_statements(&program.statements);
         let stmt_spans: Vec<Option<Span>> = lowered_stmts.iter().map(stmt_span).collect();
         let body_span = span_covering_opts(&stmt_spans);
@@ -170,7 +199,7 @@ pub fn lower_program(
             &written_imports,
             extra_prelude,
         );
-        (body_expr, whole_span)
+        (body_expr, whole_span, 0)
     } else if program.is_single_expr {
         let Some(Statement::Expr(expr)) = program.statements.first() else {
             unreachable!("is_single_expr requires one expression statement");
@@ -183,7 +212,7 @@ pub fn lower_program(
             all_spans.push(body_span);
         }
         let whole_span = span_covering_opts(&all_spans);
-        (lowered, whole_span)
+        (lowered, whole_span, 0)
     } else {
         let lowered_stmts = lowerer.lower_statements(&program.statements);
         let lowered_res = program
@@ -199,17 +228,19 @@ pub fn lower_program(
             Some((e, o)) => (Some(e), o),
             None => (None, false),
         };
-        let block = block_of(lowered_stmts, res_expr, body_span.clone(), None, res_opt);
+        let (block, depth) =
+            block_of_with_depth(lowered_stmts, res_expr, body_span.clone(), None, res_opt);
         let mut all_spans: Vec<Option<Span>> =
             written_imports.iter().map(|i| i.span.clone()).collect();
         if body_span.is_some() {
             all_spans.push(body_span);
         }
         let whole_span = span_covering_opts(&all_spans);
-        (CoreExpr::Block(Box::new(block)), whole_span)
+        (CoreExpr::Block(Box::new(block)), whole_span, depth)
     };
 
-    let imports = resolve_imports(program, extra_prelude, written_imports, &body, is_top_level);
+    let (imports, written_import_start) =
+        resolve_imports(program, extra_prelude, written_imports, &body, is_top_level);
 
     let root_span = match (&program.path, prog_span) {
         (Some(p), Some(mut s)) => {
@@ -224,12 +255,16 @@ pub fn lower_program(
         (None, s) => s,
     };
 
-    CoreProgram {
-        imports,
-        body: Box::new(body),
-        exports: program.exports.clone(),
-        doc: program.doc.clone(),
-        span: root_span,
+    LoweredRepl {
+        program: CoreProgram {
+            imports,
+            body: Box::new(body),
+            exports: program.exports.clone(),
+            doc: program.doc.clone(),
+            span: root_span,
+        },
+        top_block_depth,
+        written_import_start,
     }
 }
 
@@ -239,7 +274,7 @@ fn resolve_imports(
     written_imports: Vec<CoreImport>,
     body: &CoreExpr,
     root_is_top_level_fn: bool,
-) -> Vec<CoreImport> {
+) -> (Vec<CoreImport>, usize) {
     let used = free_vars_of_expr(body, root_is_top_level_fn);
 
     let mut ns_bindings: HashMap<&Wtf8String, Vec<CoreImportBinding>> = HashMap::new();
@@ -310,8 +345,9 @@ fn resolve_imports(
     }
 
     // 3. Program's own written imports.
+    let written_start = result.len();
     result.extend(written_imports);
-    result
+    (result, written_start)
 }
 
 // ---------------------------------------------------------------------------
@@ -1863,10 +1899,8 @@ impl Lowerer {
                 let mut child_exprs: Vec<&'a Expr> = Vec::new();
                 for item in items {
                     match item {
-                        ArrayItem::Element(e) => {
-                            items_meta.push(ArrayItemMeta::Element {
-                                span: opt_span(e.span()),
-                            });
+                        ArrayItem::Element { expr: e, span: s } => {
+                            items_meta.push(ArrayItemMeta::Element { span: opt_span(s) });
                             child_exprs.push(e);
                         }
                         ArrayItem::OptionalElement { expr: e, span: s } => {
@@ -3104,6 +3138,18 @@ fn block_of(
     breaker_name: Option<Wtf8String>,
     result_opt: bool,
 ) -> CoreBlock {
+    block_of_with_depth(statements, result, span, breaker_name, result_opt).0
+}
+
+/// Like [`block_of`], also returning the number of synthesized blocks along
+/// the resulting block spine (`chunks.len() + 1`).
+fn block_of_with_depth(
+    statements: Vec<LoweredStmt>,
+    result: Option<CoreExpr>,
+    span: Option<Span>,
+    breaker_name: Option<Wtf8String>,
+    result_opt: bool,
+) -> (CoreBlock, usize) {
     struct Chunk {
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
@@ -3143,6 +3189,7 @@ fn block_of(
         }
     }
 
+    let depth = chunks.len() + 1;
     let has_result = result.is_some();
     let mut inner = CoreBlock {
         vars,
@@ -3192,7 +3239,7 @@ fn block_of(
         }
     }
 
-    inner
+    (inner, depth)
 }
 
 // ---------------------------------------------------------------------------
@@ -3712,7 +3759,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        ParseError, ParseMode, ParseOptions, check_syntax_only, parse_imports,
+        CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax, parse_imports,
         parse_program_with_options,
     };
 
@@ -3733,8 +3780,15 @@ mod tests {
         };
         let prog =
             parse_program_with_options(src, Some("test.flan"), mode, &prelude_scope, &empty, opts)?;
-        check_syntax_only(&prog, src, Some("test.flan"), mode)?;
-        Ok(lower_program(&prog, extra_prelude, top_level))
+        let core = lower_program(&prog, extra_prelude, top_level);
+        check_core_syntax(
+            &core,
+            src,
+            Some("test.flan"),
+            CoreCheckOptions::default(),
+            &[],
+        )?;
+        Ok(core)
     }
 
     #[test]

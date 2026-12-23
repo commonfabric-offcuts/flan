@@ -3667,7 +3667,7 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         "const a = [[1]]; => W(a) :==: W(#.m(...[], ...a).args)",
         "const k = { x: [1] }; => W(k) :==: W(#.m(...: k).keywords)",
         "const k = { x: [1] }; => W(k) :==: W(#.m(...: k, ...: {}).keywords)",
-        "const k = { x: 1 }.without(@x); => W(k) :==: W(#.m(...: k).keywords)",
+        "const k = { x: 1 }.without(@x); => W(k) :==: W(intrinsics.message(@m, [], k).keywords)",
         "const a = [[1]]; const k = { x: [1] }; const m = #.m(...a, ...: k); => [W(a) :==: W(m.args), W(k) :==: W(m.keywords)]",
     ] {
         let src = format!("{wrap_512}; {expr}");
@@ -3679,6 +3679,18 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         };
         assert_eq!(got.as_deref(), Some(expected), "failed for: {expr}");
     }
+    // `#.m(...: k)` lowers to `intrinsics.message(@m, [], {}.overlay(k as Record))`,
+    // and `{}.overlay(empty)` returns its `{}` receiver rather than `empty`, so
+    // an empty `k` is not the same object as `#.m(...: k).keywords` (matches JS).
+    assert_eq!(
+        eval_err_msg(
+            &format!(
+                "{wrap_512}; const k = {{ x: 1 }}.without(@x); => W(k) :==: W(#.m(...: k).keywords)"
+            ),
+            ParseMode::Eval,
+        ),
+        "e:1:110-142: Cannot compare the values: nesting too deep: more than 512 levels."
+    );
 
     // review-verify-11 item 4: keyword arguments build as the record literal of
     // the same entries (`record()`, whole-stretch evaluation order,

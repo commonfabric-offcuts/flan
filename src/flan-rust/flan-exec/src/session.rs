@@ -7,16 +7,21 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use flan_ast::ImportDecl;
+use flan_ast::core_ast::{
+    CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram, CoreVarDef,
+};
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink};
 use flan_parse::{
-    BindingInfo, BindingKind, ParseError, ParseMode, ScopeBindings, check_program, parse_program,
-    reference_text_of,
+    BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions, ParseError,
+    ParseMode, ScopeBindings, check_core_program, command_line_prelude_imports, lower_repl_program,
+    parse_program, reference_text_of,
 };
 use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
-use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_program};
+use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
 use crate::heap::{BreakerId, CheckpointLog, SessionHeap};
 use crate::problem_err;
 #[cfg(test)]
@@ -203,7 +208,6 @@ pub struct Session {
     prelude: HashMap<Wtf8String, RuntimeValue>,
     universal_prelude_scope: ScopeBindings,
     cli_prelude_scope: ScopeBindings,
-    cli_prelude_namespaces: HashMap<Wtf8String, Wtf8String>,
     grants: HashMap<Wtf8String, RuntimeValue>,
     grants_scope: ScopeBindings,
     top_level: HashMap<Wtf8String, TopLevelEntry>,
@@ -269,7 +273,6 @@ impl Session {
         );
 
         let mut cli_prelude_scope = universal_prelude_scope.clone();
-        let mut cli_prelude_namespaces = HashMap::new();
         for &ns in CLI_PRELUDE_NAMESPACES {
             cli_prelude_scope.insert(
                 Wtf8String::from(ns),
@@ -277,8 +280,6 @@ impl Session {
                     kind: BindingKind::Namespace,
                 },
             );
-            cli_prelude_namespaces
-                .insert(Wtf8String::from(ns), Wtf8String::from(format!("core:{ns}")));
         }
 
         let debugger = DebuggerHandle::new(debugger_id, debugger_format_id);
@@ -350,7 +351,6 @@ impl Session {
             prelude,
             universal_prelude_scope,
             cli_prelude_scope,
-            cli_prelude_namespaces,
             grants,
             grants_scope,
             top_level: HashMap::new(),
@@ -643,6 +643,47 @@ impl Session {
 
         let program = parse_program(source, path, mode, prelude_scope, top_scope)?;
 
+        let extra_prelude = match mode {
+            ParseMode::Eval => command_line_prelude_imports(),
+            ParseMode::Repl => {
+                let mut ex = Vec::new();
+                for &(ns, src) in COMMAND_LINE_PRELUDE_NAMESPACES {
+                    let key = Wtf8String::from(ns);
+                    if !self.top_level_scope.contains_key(&key) {
+                        ex.push(ImportDecl {
+                            namespace: Some(key),
+                            source: Wtf8String::from(src),
+                            bindings: Vec::new(),
+                            span: Span::default(),
+                        });
+                    }
+                }
+                let mut repl_ns: Vec<(&Wtf8String, &Wtf8String)> = self
+                    .top_level_namespaces
+                    .iter()
+                    .filter(|(ns, _)| {
+                        matches!(
+                            self.top_level_scope.get(*ns).map(|info| info.kind),
+                            Some(BindingKind::Namespace)
+                        )
+                    })
+                    .collect();
+                repl_ns.sort_by(|a, b| a.0.cmp(b.0));
+                for (ns, src) in repl_ns {
+                    ex.push(ImportDecl {
+                        namespace: Some(ns.clone()),
+                        source: src.clone(),
+                        bindings: Vec::new(),
+                        span: Span::default(),
+                    });
+                }
+                ex
+            }
+            ParseMode::Program | ParseMode::Module | ParseMode::TopLevel => Vec::new(),
+        };
+
+        let lowered = lower_repl_program(&program, &extra_prelude);
+
         let mut grants_with_auto = self.grants_scope.clone();
         if is_repl {
             grants_with_auto.insert(
@@ -653,87 +694,100 @@ impl Session {
             );
         }
 
-        check_program(
-            &program,
+        let check_opts = if is_repl {
+            CoreCheckOptions {
+                allow_unused_top_block_depth: lowered.top_block_depth,
+                allow_unused_imports: true,
+            }
+        } else {
+            CoreCheckOptions::default()
+        };
+
+        check_core_program(
+            &lowered.program,
             source,
             path,
-            mode,
+            check_opts,
             prelude_scope,
             &grants_with_auto,
             top_scope,
         )?;
 
+        self.eval_core_program(
+            &lowered.program,
+            Some(source),
+            path,
+            is_repl,
+            lowered.top_block_depth,
+            lowered.written_import_start,
+        )
+    }
+
+    /// Evaluates a checked canonical [`CoreProgram`] in this session.
+    pub fn eval_core_program(
+        &mut self,
+        program: &CoreProgram,
+        source: Option<&str>,
+        path: Option<&str>,
+        is_repl: bool,
+        top_block_depth: usize,
+        written_import_start: usize,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
         self.sources.clear_error_pins();
 
         let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
-        let attach_path = |sp: &Span| -> Span {
-            Span {
-                path: sp.path.clone().or_else(|| path.map(str::to_string)),
-                start: sp.start,
-                length: sp.length,
+        let effective_path = path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()));
+        let attach_path = |sp: Option<&Span>| -> Span {
+            match sp {
+                Some(s) => Span {
+                    path: s
+                        .path
+                        .clone()
+                        .or_else(|| effective_path.map(str::to_string)),
+                    start: s.start,
+                    length: s.length,
+                },
+                None => Span {
+                    path: effective_path.map(str::to_string),
+                    start: None,
+                    length: None,
+                },
             }
         };
 
-        // Resolve prelude and prior-REPL namespace references BEFORE the
-        // program's own `import` declarations, matching JS (`FlanRunner` /
-        // `FlanRepl` prepending `CommandLinePrelude.IMPORTS` ahead of the
-        // program's imports).
-        for r in &program.namespace_refs {
-            let src = if is_repl {
-                self.top_level_namespaces
-                    .get(&r.namespace)
-                    .or_else(|| self.cli_prelude_namespaces.get(&r.namespace))
-            } else {
-                self.cli_prelude_namespaces.get(&r.namespace)
-            }
-            .cloned()
-            .expect("namespace ref belongs to known namespace");
-            let ref_span = attach_path(&r.span);
-            if !is_known_core_source(&src) {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::ImportNoSource {
-                        source: src,
-                        span: Some(ref_span.clone()),
-                    })
-                    .with_span(ref_span),
-                ));
-            }
-            let val = self.resolve_core_binding_in_session(&src, &r.key)?;
-            let Some(val) = val else {
-                let reference = format!(
-                    "{}.{}",
-                    reference_text_of(&r.namespace),
-                    name_text_of_wtf8(&r.key)
-                );
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::ImportNoNamespaceName {
-                        reference: Wtf8String::from(reference),
-                        name: r.key.clone(),
-                        source: src,
-                        span: Some(ref_span.clone()),
-                    })
-                    .with_span(ref_span),
-                ));
-            };
-            resolved_imports.insert(r.name.clone(), val);
-        }
-
-        for imp in &program.imports {
-            let imp_span = attach_path(&imp.span);
+        for (imp_idx, imp) in program.imports.iter().enumerate() {
+            let imp_span = attach_path(imp.span.as_ref());
             if !is_known_core_source(&imp.source) {
+                let err_span = if imp.span.is_some() {
+                    imp_span
+                } else if let Some(first_b) = imp.bindings.first() {
+                    attach_path(first_var_ref_span(&program.body, &first_b.name).as_ref())
+                } else {
+                    imp_span
+                };
                 return Err(EvalError::Runtime(
                     problem_err(Problem::ImportNoSource {
                         source: imp.source.clone(),
-                        span: Some(imp_span.clone()),
+                        span: Some(err_span.clone()),
                     })
-                    .with_span(imp_span),
+                    .with_span(err_span),
                 ));
             }
             for b in &imp.bindings {
+                // Skip synthesized universal prelude imports when a prior REPL
+                // entry shadowed that name at top level.
+                if is_repl
+                    && imp_idx < written_import_start
+                    && imp.namespace.is_none()
+                    && self.top_level.contains_key(&b.name)
+                {
+                    continue;
+                }
                 let val = self.resolve_core_binding_in_session(&imp.source, &b.key)?;
                 let Some(val) = val else {
                     if let Some(ref ns) = imp.namespace {
-                        let ref_span = attach_path(&b.span);
+                        let use_span = first_var_ref_span(&program.body, &b.name);
+                        let ref_span = attach_path(use_span.as_ref().or(imp.span.as_ref()));
                         let reference =
                             format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
                         return Err(EvalError::Runtime(
@@ -759,7 +813,9 @@ impl Session {
             }
         }
 
-        let source_entry = self.sources.record(path, source, is_repl);
+        let source_entry = self
+            .sources
+            .record(effective_path, source.unwrap_or(""), is_repl);
         let compile_env = CompileEnv {
             imports: &resolved_imports,
             prelude: &self.prelude,
@@ -768,10 +824,11 @@ impl Session {
             auto_last_value: self.auto_last_value,
             last_value: self.last_value.as_ref(),
             is_repl,
+            top_block_depth,
             module_iota_source: None,
             module_exports: None,
         };
-        let code = compile_program(&program, source_entry, &compile_env);
+        let code = compile_core_program(program, source_entry, &compile_env);
 
         let fs_watermark = is_repl.then(|| self.file_system.watermark());
         let mut checkpoint = if is_repl {
@@ -799,7 +856,7 @@ impl Session {
             Ok(root_res) => {
                 if is_repl {
                     let underscore = Wtf8String::from("_");
-                    for imp in &program.imports {
+                    for imp in &program.imports[written_import_start..] {
                         if let Some(ref ns) = imp.namespace {
                             if ns == &underscore {
                                 self.auto_last_value = false;
@@ -934,4 +991,163 @@ impl Drop for Session {
     fn drop(&mut self) {
         self.file_system.close_all();
     }
+}
+
+/// Iteratively finds the first [`Span`] of a `VarRef` naming `target` inside
+/// `root` (including guard references), matching JS `Translator.#useSpanOf`.
+fn first_var_ref_span(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
+    enum Work<'a> {
+        Expr(&'a CoreExpr),
+        Func(&'a CoreFunction),
+        Class(&'a CoreClass),
+        VarDef(&'a CoreVarDef),
+        BlockDef(&'a CoreBlockDef),
+        Stmt(&'a CoreBlockStmt),
+    }
+
+    let mut stack = vec![Work::Expr(root)];
+    while let Some(item) = stack.pop() {
+        match item {
+            Work::Expr(expr) => match expr {
+                CoreExpr::VarRef(vr) => {
+                    if &vr.name == target && vr.span.is_some() {
+                        return vr.span.clone();
+                    }
+                }
+                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+                CoreExpr::Call(c) => {
+                    stack.push(Work::Expr(&c.message));
+                    stack.push(Work::Expr(&c.target));
+                }
+                CoreExpr::Message(m) => {
+                    for (_, v) in m.keywords.iter().rev() {
+                        stack.push(Work::Expr(v));
+                    }
+                    for a in m.args.iter().rev() {
+                        stack.push(Work::Expr(a));
+                    }
+                }
+                CoreExpr::VoidWrangler(vw) => {
+                    for op in vw.operands.iter().rev() {
+                        stack.push(Work::Expr(op));
+                    }
+                }
+                CoreExpr::Block(b) => {
+                    if let Some(ref res) = b.result {
+                        stack.push(Work::Expr(res));
+                    }
+                    for st in b.statements.iter().rev() {
+                        stack.push(Work::Stmt(st));
+                    }
+                    for f in b.funcs.iter().rev() {
+                        stack.push(Work::BlockDef(f));
+                    }
+                    for v in b.vars.iter().rev() {
+                        stack.push(Work::VarDef(v));
+                    }
+                }
+                CoreExpr::If(i) => {
+                    if let Some(ref eb) = i.else_branch {
+                        stack.push(Work::Expr(eb));
+                    }
+                    stack.push(Work::Expr(&i.then_branch));
+                    stack.push(Work::Expr(&i.test));
+                }
+                CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
+                CoreExpr::Try(t) => {
+                    if let Some(ref f) = t.finally_expr {
+                        stack.push(Work::Expr(f));
+                    }
+                    if let Some(ref h) = t.handler {
+                        stack.push(Work::Expr(h));
+                    }
+                    stack.push(Work::Expr(&t.body));
+                }
+                CoreExpr::Throw(t) => {
+                    if let Some(ref kw) = t.keywords {
+                        stack.push(Work::Expr(kw));
+                    }
+                    stack.push(Work::Expr(&t.problem));
+                }
+                CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
+                CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
+                CoreExpr::SuperConstruct(sc) => {
+                    if let Some(ref kw) = sc.keywords {
+                        stack.push(Work::Expr(kw));
+                    }
+                    stack.push(Work::Expr(&sc.args));
+                }
+                CoreExpr::Function(f) => stack.push(Work::Func(f)),
+                CoreExpr::Class(c) => stack.push(Work::Class(c)),
+            },
+            Work::VarDef(v) => {
+                if let Some(ref g) = v.guard
+                    && &g.name == target
+                    && g.span.is_some()
+                {
+                    return g.span.clone();
+                }
+                stack.push(Work::Expr(&v.expr));
+            }
+            Work::BlockDef(d) => match d {
+                CoreBlockDef::Function(f) => stack.push(Work::Func(f)),
+                CoreBlockDef::Class(c) => stack.push(Work::Class(c)),
+            },
+            Work::Stmt(st) => match st {
+                CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
+                CoreBlockStmt::VarSet(vs) => stack.push(Work::Expr(&vs.expr)),
+            },
+            Work::Func(f) => {
+                for a in &f.args {
+                    if let Some(ref g) = a.guard
+                        && &g.name == target
+                        && g.span.is_some()
+                    {
+                        return g.span.clone();
+                    }
+                }
+                if let Some(g) = f.result_guard_ref()
+                    && &g.name == target
+                    && g.span.is_some()
+                {
+                    return g.span.clone();
+                }
+                stack.push(Work::Expr(&f.expr));
+            }
+            Work::Class(c) => {
+                for v in &c.instance_vars {
+                    if let Some(ref g) = v.guard
+                        && &g.name == target
+                        && g.span.is_some()
+                    {
+                        return g.span.clone();
+                    }
+                }
+                for v in &c.static_vars {
+                    if let Some(ref g) = v.guard
+                        && &g.name == target
+                        && g.span.is_some()
+                    {
+                        return g.span.clone();
+                    }
+                }
+                for f in c.static_methods.iter().rev() {
+                    stack.push(Work::Func(f));
+                }
+                for f in c.static_funcs.iter().rev() {
+                    stack.push(Work::Func(f));
+                }
+                stack.push(Work::Func(&c.static_constructor));
+                for f in c.instance_methods.iter().rev() {
+                    stack.push(Work::Func(f));
+                }
+                for f in c.instance_funcs.iter().rev() {
+                    stack.push(Work::Func(f));
+                }
+                stack.push(Work::Func(&c.instance_constructor));
+                stack.push(Work::Expr(&c.superclass));
+            }
+        }
+    }
+    None
 }

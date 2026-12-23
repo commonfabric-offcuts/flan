@@ -534,7 +534,12 @@ pub struct ArrayIndexedEntry {
 /// One item in a computed array literal `[...]`.
 pub enum ArrayItem {
     /// Required element expression.
-    Element(Box<Expr>),
+    Element {
+        /// Element expression.
+        expr: Box<Expr>,
+        /// Full item span (including any enclosing parentheses).
+        span: Span,
+    },
     /// Optional element `?operand` (omitted if `void`).
     OptionalElement {
         /// Optional element expression.
@@ -571,8 +576,8 @@ impl ArrayItem {
     /// Returns the source span of this array item.
     pub fn span(&self) -> &Span {
         match self {
-            Self::Element(e) => e.span(),
-            Self::OptionalElement { span, .. }
+            Self::Element { span, .. }
+            | Self::OptionalElement { span, .. }
             | Self::LitHoles { span, .. }
             | Self::HoleRun { span, .. }
             | Self::Spread { span, .. } => span,
@@ -1190,7 +1195,7 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
         Expr::Array { items, .. } => {
             for item in mem::take(items) {
                 match item {
-                    ArrayItem::Element(e)
+                    ArrayItem::Element { expr: e, .. }
                     | ArrayItem::OptionalElement { expr: e, .. }
                     | ArrayItem::Spread { expr: e, .. } => stack.push(*e),
                     ArrayItem::HoleRun { count: e, .. } => stack.push(*e),

@@ -10,9 +10,10 @@ follow the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 the `*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and
 `CommandLinePrelude`.
 
-`flan-ast` holds an internal syntax tree (keeping operators and container
-literals as variants) rather than the manual's interoperable pickle AST of
-desugared calls; reading or writing serialized ASTs is not yet supported.
+`flan-parse` lowers parsed source to the canonical `flan_ast::core_ast`
+(`CoreProgram` / `CoreExpr`), and `flan-exec` checks and compiles that
+canonical AST directly. Reading serialized AST input files is not yet
+supported.
 
 * `source`: `SourceEntry` and `SourceStore`, retaining REPL entry sources so
   errors raised inside functions defined in earlier entries format with exact
@@ -22,10 +23,11 @@ desugared calls; reading or writing serialized ASTs is not yet supported.
   and `Clone` handles (`FuncHandle`, `BreakerHandle`), iterative mark-and-sweep
   cycle collection with per-collection container deduplication, and
   cell-identity `CheckpointLog` undo on `ends_run` errors.
-* `compile`: single-pass iterative compiler from `flan_ast::Program` into a
-  shared immutable `Rc<CodeUnit>` with indexed arenas, flat closure captures,
-  sibling-block slot reuse, in-place `let` cell promotion, 3-pass `FuncsRun`
-  grouping, and enclosing-scope guard resolution.
+* `compile`: single-pass iterative compiler from `flan_ast::core_ast::CoreProgram`
+  into a shared immutable `Rc<CodeUnit>` with indexed arenas, flat closure
+  captures, sibling-block slot reuse, in-place `let` cell promotion, 3-pass
+  `FuncsRun` / `DefRun` grouping, enclosing-scope guard resolution, and
+  record-chain fusion (`RecordChain`).
 * `vm`: unified iterative continuation-stack VM (`Vec<Cont>` + `Vec<CallFrame>`,
   `MAX_CALL_DEPTH = 512`), safe-point GC, and lazy argument-span resolution.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
