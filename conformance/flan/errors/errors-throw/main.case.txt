@@ -361,3 +361,10 @@ stderr:
 #a@1(1)
 --
 exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Throw@1 { keywords: #core.flan.ast.Literal@1 { value: { stack: [{ span: { path: "" } }] } }, problem: #core.flan.ast.Literal@1 { value: #a@1(1) } } }'
+--
+stderr:
+#a@1(1)
+--
+exit 1

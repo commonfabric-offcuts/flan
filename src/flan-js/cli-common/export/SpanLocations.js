@@ -41,7 +41,8 @@ export class SpanLocations {
    * Gets the message line for an error a program raised as it ran: a runtime
    * error which carries a span in the program is located by it
    * (`<location>: <message>`, the message without a location of its own);
-   * any other error is given by its message.
+   * any other error, one whose location would be empty included, is given by
+   * its message.
    *
    * @param {Error} error The error.
    * @param {?string} text The program's text, or `null` if the host does
@@ -53,7 +54,7 @@ export class SpanLocations {
     if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
       const location = SpanLocations.locationOf(text, path, error.span);
 
-      if (location !== null) {
+      if ((location !== null) && (location !== '')) {
         return `${location}: ${error.catalogMessage}`;
       }
     }
