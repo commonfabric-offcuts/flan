@@ -382,6 +382,11 @@ _what_ is one of the following, each used in the situation it describes:
     nothing between them (`1 2`), or a `,` between them. Always the
     `Unexpected token` form. (A stray `=` or compound assignment operator
     has errors of its own, below.)
+  * `end of statement`, or `` end of statement or `}` `` in a block or a class's
+    body -- after a statement or a member which does not end with an expression,
+    when something follows it on its line: an [import](./imports.md#imports), a
+    `let` with no value (`let ?x 1`), and a class's member. Always the
+    `Unexpected token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
     follows neither goes on with the expression nor is one of those: `` `)` ``

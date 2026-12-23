@@ -1,0 +1,17 @@
+import { flanCode, fval1 } from core:dataFormats
+
+---
+Makes a vat of a program's text, with this one's `fileSystem`, and gives its
+face.
+---
+fn faceOf(text :: String) => vats.make(
+  flanCode.parse(text), grant: { :fileSystem }).init()
+
+const isOwn = faceOf("=> fn (x) => x == fileSystem")
+const other = faceOf("=> [fileSystem, fn (f) => f(fileSystem)]")
+
+fval1.write(stdout, {
+  given:       isOwn(fileSystem),
+  givenBack:   other[0] == fileSystem,
+  givenOnward: other[1](isOwn)
+})

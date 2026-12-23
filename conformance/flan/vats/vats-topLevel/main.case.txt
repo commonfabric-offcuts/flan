@@ -54,14 +54,14 @@ $ flan --eval "$(cat face.flan noItem.flan)"
 $ flan --eval "$(cat face.flan extraItem.flan)"
 --
 stderr:
-program:11:1-16: Function `run` takes 0 arguments; got 1.
+program:12:1-16: Function `run` takes 0 arguments; got 1.
 --
 exit 1
 
 $ flan --eval "$(cat face.flan missingItem.flan)"
 --
 stderr:
-program:11:1-21: Function `run` takes 1 argument; got 0.
+program:12:1-21: Function `run` takes 1 argument; got 0.
 --
 exit 1
 
