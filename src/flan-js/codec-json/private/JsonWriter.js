@@ -90,7 +90,7 @@ export class JsonWriter {
       }
 
       case 'string': {
-        out.emit(SpanKind.STRING, JsonText.stringText(value.text));
+        out.emit(SpanKind.STRING, JsonText.stringText(value.text, 'json'));
         return;
       }
 
@@ -139,7 +139,7 @@ export class JsonWriter {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           first = false;
-          out.emit(SpanKind.KEY, JsonText.stringText(key));
+          out.emit(SpanKind.KEY, JsonText.stringText(key, 'json'));
           out.emit(SpanKind.PUNCTUATION, ':');
           this.#compact(value.getElseNull(key), levels - 1);
         }
@@ -202,7 +202,7 @@ export class JsonWriter {
           }
           first = false;
           out.newline(inner);
-          out.emit(SpanKind.KEY, JsonText.stringText(key));
+          out.emit(SpanKind.KEY, JsonText.stringText(key, 'json'));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
           this.#indented(value.getElseNull(key), inner, levels - 1);

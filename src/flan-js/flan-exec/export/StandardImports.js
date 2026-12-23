@@ -4,6 +4,7 @@ import {
 import { FlanArgError } from '@this/error';
 import { BuiltIns } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
+import { FlanText } from '@this/text-syntax';
 
 import { ImportSources } from '#x/ImportSources';
 
@@ -140,7 +141,7 @@ export class StandardImports {
         throw FlanArgError.mustBe('options.argv', 'Array<string>');
       }
 
-      builder.addElement(new FabricString(arg));
+      builder.addElement(new FabricString(FlanText.fromUtf16(arg)));
     }
 
     return builder.build();
@@ -168,7 +169,8 @@ export class StandardImports {
       entries
         .filter(([key, value]) => (typeof value === 'string')
           && ((typeof key !== 'string') || !FabricSymbol.isTooLong(key)))
-        .map(([key, value]) => [key, new FabricString(value)]));
+        .map(([key, value]) =>
+          [key, new FabricString(FlanText.fromUtf16(value))]));
   }
 
   static {

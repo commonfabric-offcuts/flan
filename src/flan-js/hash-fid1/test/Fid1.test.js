@@ -7,9 +7,13 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
+import { FlanText } from '@this/text-syntax';
 import { Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
+
+/** The text of a split surrogate pair, `d83d` and then `de00`. */
+const SPLIT_PAIR = FlanText.join('\ud83d', '\ude00');
 
 const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const stream = (value) => hex(Fid1.streamOf(value)).replace(/(..)/g, '$1 ').trim();
@@ -126,6 +130,31 @@ describe('Fid1', () => {
   test('coalesces hole runs and writes long counts as LEB128', () => {
     expect(stream(arr(hole(100), hole(200), int(1n))))
       .toBe('10 01 ac 02 26 01 01 00');
+  });
+
+  test.each`
+    label                 | value
+    ${'string'}           | ${str(SPLIT_PAIR)}
+    ${'long string'}      | ${str(`${'a'.repeat(100_000)}${SPLIT_PAIR}`)}
+    ${'symbol'}           | ${sym(SPLIT_PAIR)}
+    ${'record key'}       | ${rec({ [SPLIT_PAIR]: int(1n) })}
+    ${'pickle tag'}       | ${inst(SPLIT_PAIR, int(1n))}
+    ${'hash tag'}         | ${new FabricHash(sym(SPLIT_PAIR), blob(1))}
+    ${'quant unit'}       | ${quant(SPLIT_PAIR, int(1n))}
+    ${'message name'}     | ${msg(SPLIT_PAIR, [])}
+    ${'keyword'}          | ${msg('m', [], { [SPLIT_PAIR]: int(1n) })}
+    ${'string within'}    | ${arr(int(1n), rec({ a: arr(str(SPLIT_PAIR)) }))}
+  `('refuses a split surrogate pair: $label', ({ value }) => {
+    expect(() => Fid1.hash(value)).toThrow(new FlanRuntimeError(
+      'Cannot hash a string with a split surrogate pair with `fid1`.'));
+  });
+
+  test('encodes a lead surrogate, `U+FFFF`, and a trail one as those three', () => {
+    const text = FlanText.fromUtf16('\ud83d\uffff\ude00');
+
+    expect(stream(str(text))).toBe('24 09 ed a0 bd ef bf bf ed b8 80');
+    expect(stream(str(`${'a'.repeat(55)}${text}`)).slice(0, 5)).toBe('24 40');
+    expect(stream(str(`${'a'.repeat(56)}${text}`)).slice(0, 2)).toBe('f0');
   });
 
   test('writes strings of up to 64 UTF-8 bytes directly and longer ones hashed', () => {
@@ -288,14 +317,14 @@ describe('Fid1', () => {
 /**
  * Encodes text as WTF-8 by the definition, a code point at a time.
  *
- * @param {string} text The text.
+ * @param {string} text The text, with no split surrogate pair.
  * @returns {Array<number>} The bytes.
  */
 function referenceWtf8(text) {
   const result = [];
 
   // `for...of` yields each code point, an unpaired surrogate as its own.
-  for (const char of text) {
+  for (const char of /** @type {string} */ (FlanText.toUtf16ElseNull(text))) {
     const cp = char.codePointAt(0) ?? 0;
 
     if (cp < 0x80) {
@@ -509,7 +538,7 @@ function referenceStream(value) {
       }
 
       case 'string': {
-        text(v.value);
+        text(v.text);
         break;
       }
 
@@ -594,7 +623,7 @@ function generatorsOf(random) {
         ? String.fromCharCode(0x20 + below(0x5f))
         : pieces[below(pieces.length)];
     }
-    return result.slice(0, n);
+    return FlanText.fromUtf16(result.slice(0, n));
   };
   const blobValue = (n) =>
     new FabricBlob(Uint8Array.from({ length: n }, () => below(256)));

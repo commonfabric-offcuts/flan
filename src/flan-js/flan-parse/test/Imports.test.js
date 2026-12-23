@@ -250,6 +250,36 @@ describe('namespace imports', () => {
       .toStrictEqual([{ key: 'Function', name: 'ns.Function' }]);
   });
 
+  test('takes a later declaration to hide it only where that is in scope', () => {
+    for (const text of [
+      'fn f() { const x = ns.a; const ns = 1; => [x, ns] }; => f()',
+      'fn f() { fn g() => ns.a; const x = g(); fn ns() => 1; => [x, ns()] }; => f()',
+      'fn f() { fn g() { fn ns() => 1; => ns() }; fn h() => ns.a; => [g(), h()] }; => f()',
+      'class C { public m() => ns.a }; fn f() { const x = C; fn ns() => 1; => [x, ns()] }; => f()',
+      'fn f() { fn g() => [1, fn (ns) => ns.a]; fn ns() => 1; => [g(), ns()] }; => [f(), ns.b]'
+    ]) {
+      expect(() => FlanParser.parseProgram(`import ns from core:base\n${text}`))
+        .not.toThrow();
+    }
+  });
+
+  test.each`
+    text                                                       | at
+    ${'fn f() { fn g() => ns.a; fn ns() => 1; => g() }'}       | ${29}
+    ${'fn f() { fn g() => ns.a; class ns {}; => g() }'}        | ${32}
+    ${'fn f() { class C { public m() => ns.a }; unused fn ns() => 1; => C }'} | ${52}
+    ${'fn f() { fn g() => ns.a; fn h() => 1; fn ns() => 1; => g() }'} | ${42}
+    ${'class C { public m() => ns.a; const ns = 1 }'}          | ${37}
+    ${'class C { public m() => ns.a; static let ns = 1 }'}     | ${42}
+    ${'class C { public m() => ns.a; fn ns() => 1 }'}          | ${34}
+    ${'class C { public m() => ns.a; static class ns {} }'}    | ${44}
+    ${'class C { const x = ns.a; const ns = 1 }'}              | ${33}
+    ${'class C { class D { public m() => ns.a }; const ns = 1 }'} | ${49}
+  `('rejects a later declaration which would hide it: $text', ({ text, at }) => {
+    expect(() => FlanParser.parseProgram(`import ns from core:base\n${text}`))
+      .toThrow(`2:${at}: Cannot declare \`ns\`: it is used above as a namespace.`);
+  });
+
   test.each`
     text                                              | message
     ${'import ns from core:base\n=> ns'}              | ${'2:4: Cannot use namespace `ns` as a value; name one of its bindings, `ns.<name>`.'}

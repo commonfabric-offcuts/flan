@@ -10,3 +10,10 @@
 expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
+
+# The Rust makes one code point of a lead surrogate and a trail one after it,
+# where they are to stay two. This is to be fixed, for programs which may have
+# such a pair: those with a trail surrogate among them.
+expect split-surrogate-pairs
+  input: /\\u\{[^}]*\bd[c-f][0-9a-f]{2}\b/i
+  status: any

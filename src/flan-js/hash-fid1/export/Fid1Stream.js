@@ -7,18 +7,20 @@ import { Fid1Encoder } from '#p/Fid1Encoder';
 import { StreamCollector } from '#p/StreamCollector';
 
 /**
- * The `fid1` byte stream as a part for another hash algorithm to build on,
- * with the two things such an algorithm adds to it: a prefix, bytes fed
- * before the value's stream, which sets the algorithm's digests apart from
- * those of `fid1`; and identity, the encoding of an identity-bearing object,
- * which the `fid1` stream does not have. `@this/hash-flan`'s `FlanHash` is made
- * of this. With no prefix and without identity, the stream and the digest
- * are `Fid1`'s own.
+ * The `fid1` byte stream as a part for another hash algorithm to build on, with
+ * the two things such an algorithm adds to it: a prefix, bytes fed before the
+ * value's stream, which sets the algorithm's digests apart from those of
+ * `fid1`; and identity, the encoding of an identity-bearing object, which the
+ * `fid1` stream does not have, and with it that of a string with a split
+ * surrogate pair. `@this/hash-flan`'s `FlanHash` is made of this. With no
+ * prefix and without identity, the stream and the digest are `Fid1`'s own.
  *
  * With identity, an `iota` is fed as the tag byte `80` and its sequence
  * number as an integer payload (as an `int`'s is, after its tag byte), and an
  * `object` as the tag byte `81` and then its `iota`, so encoded. Neither
- * byte is one the hash byte format assigns.
+ * byte is one the hash byte format assigns. And a split surrogate pair is the
+ * three bytes of each half, which that format never makes, since to it the two
+ * are the pair.
  */
 export class Fid1Stream {
   //

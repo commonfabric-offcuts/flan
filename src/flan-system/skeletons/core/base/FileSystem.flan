@@ -23,8 +23,8 @@ open files when it makes the vat.
 * **The path.** A path is a string, which the evaluating context resolves, as
   relative to the current directory for `flan`. Nothing in it is expanded, and
   `-` is a file of that name, not the standard input or output. It has a form in
-  UTF-8, so one with an [unpaired surrogate](./String.flan#lone-surrogates)
-  names no file.
+  UTF-8, so one with an [unpaired
+  surrogate](./String.flan#overview-and-semantics) names no file.
 * **A file which cannot be opened** is the error
   [`FileOpenFailed`](../../../../../docs/flan/errors.md#fileopenfailed), located
   at the call, with the code which the host gives for why, such as `ENOENT` for

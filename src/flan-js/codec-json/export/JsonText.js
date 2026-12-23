@@ -1,3 +1,5 @@
+import { FlanRuntimeError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
 /**
@@ -47,17 +49,27 @@ export class JsonText {
   }
 
   /**
-   * Writes a string as a JSON string literal: `"` and `\` escaped as `\"`
-   * and `\\`, the control characters below U+0020 as `\b`, `\f`, `\n`, `\r`,
-   * and `\t` where JSON has those escapes and `\u00xx` (lowercase hex)
-   * otherwise, a lone surrogate as `\uxxxx` (lowercase hex), and every other
-   * character, including `/`, DEL, and U+2028, as itself. This is the
-   * escaping of ECMA-262 `QuoteJSONString`, which `JSON.stringify()` uses.
+   * Writes a string as a JSON string literal: `"` and `\` escaped as `\"` and
+   * `\\`, the control characters below U+0020 as `\b`, `\f`, `\n`, `\r`, and
+   * `\t` where JSON has those escapes and `\u00xx` (lowercase hex) otherwise,
+   * an unpaired surrogate as `\uxxxx` (lowercase hex), and every other
+   * character, including `/`, DEL, and U+2028, as itself. This is the escaping
+   * of ECMA-262 `QuoteJSONString`, which `JSON.stringify()` uses.
    *
-   * @param {string} string The string.
+   * @param {string} text The string's text, in the form `FlanText` defines.
+   * @param {string} formatName The name of the format it is written in, for an
+   *   error: `json` or `fvj1`.
    * @returns {string} The literal, quotes included.
+   * @throws {FlanRuntimeError} Thrown if the string has a split surrogate pair,
+   *   whose escapes would be read as the pair.
    */
-  static stringText(string) {
+  static stringText(text, formatName) {
+    const string = FlanText.toUtf16ElseNull(text);
+
+    if (string === null) {
+      throw FlanRuntimeError.cannotWriteSplitSurrogatePair(formatName);
+    }
+
     // Most strings have nothing to escape, and checking first is the
     // cheaper way to find that out.
     const content = JsonText.#NEEDS_ESCAPE.test(string)
