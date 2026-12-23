@@ -449,9 +449,22 @@ export class ProblemDocs {
       ['EndedByController', {
         doc:
           'A [vat](./vats.md) ended by its controller: by a call of '
-          + 'its `end()`, or because the vat which made it ended. It is seen '
+          + 'its `end()`, or because the vat which made it ended, or by an '
+          + '[interactive session](../tools/flan.md#checkpoints), one of '
+          + 'whose entries failed in the middle of a call of it. It is seen '
           + 'as a vat\'s `endReason`, and as the cause of a `VatEnded` '
           + 'error.'
+      }],
+
+      ['EndedByInterrupt', {
+        doc:
+          'A [vat](./vats.md) which `Ctrl-C` stopped in the middle of a call '
+          + 'of it, its `init()` included, in an [interactive '
+          + 'session](../tools/flan.md#checkpoints), the one place where a '
+          + 'program outlives an interrupt. A vat which ends because the one '
+          + 'which made it did has the problem '
+          + '[`EndedByController`](#endedbycontroller) instead. It is seen as '
+          + 'that one is.'
       }],
 
       ['EngineFailure', {

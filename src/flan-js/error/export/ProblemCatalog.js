@@ -577,6 +577,11 @@ export class ProblemCatalog {
       ['EndedByController', '',
         () => 'The vat was ended by its controller.'],
 
+      // A `Ctrl-C` in an interactive session, in the middle of a call of the
+      // vat: what ends that vat.
+      ['EndedByInterrupt', '',
+        () => 'The vat was ended by an interrupt.'],
+
       // An error the engine raised, not the language: what ends the vat it
       // arose in, as seen by the vat that called it.
       // `kind` is `stackOverflow`, which says no more, or `other`, with the

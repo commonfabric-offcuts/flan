@@ -81,13 +81,6 @@ export class VatHandle {
   #ending = null;
 
   /**
-   * @type {boolean} Whether {@link #init} is currently running; if a `Ctrl-C`
-   * interrupt skips its `catch`, a later access notices this and ends the vat
-   * with `VatInitFailed`.
-   */
-  #initializing = false;
-
-  /**
    * @type {?FabricPickle} The problem which ended the vat, as a value, made
    * when first asked for; `null` before then.
    */
@@ -125,13 +118,11 @@ export class VatHandle {
 
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
-    this.#checkInterruptedInit();
     return this.#ending !== null;
   }
 
   /** @returns {boolean} Whether the vat has been initialized. */
   get initialized() {
-    this.#checkInterruptedInit();
     return (this.#init === null) && (this.#ending === null);
   }
 
@@ -169,6 +160,17 @@ export class VatHandle {
       this.#end({ name: 'EndedByController', facts: {} });
     } else {
       this.#release();
+    }
+  }
+
+  /**
+   * Marks the vat as ended by an interrupt, if it has not ended, leaving what
+   * it holds for {@link #end} to release. So several vats may be marked before
+   * any ends the vats which it made.
+   */
+  markInterrupted() {
+    if (this.#ending === null) {
+      this.#ending = { name: 'EndedByInterrupt', facts: {} };
     }
   }
 
@@ -229,8 +231,6 @@ export class VatHandle {
    *   ended.
    */
   endReasonElseNull() {
-    this.#checkInterruptedInit();
-
     if (this.#ending === null) {
       return null;
     }
@@ -290,8 +290,6 @@ export class VatHandle {
    *   in which case the vat ends too (`VatInitFailed`).
    */
   init(args, keywords, callerIotas = this.#callerIotas) {
-    this.#checkInterruptedInit();
-
     if (this.#ending !== null) {
       throw this.#endedError();
     } else if (this.#init === null) {
@@ -301,10 +299,6 @@ export class VatHandle {
     const init    = this.#init;
     const program = /** @type {Program} */ (this.#program);
 
-    this.#init         = null;
-    this.#program      = null;
-    this.#initializing = true;
-
     try {
       const argError = VatMains.initErrorElseNull(program, args, keywords);
 
@@ -312,14 +306,9 @@ export class VatHandle {
         throw argError;
       }
 
-      const result = this.#invoke(init, args, keywords, callerIotas,
+      return this.#invoke(init, args, keywords, callerIotas,
         VatMains.isTopLevel(program));
-
-      this.#initializing = false;
-      return result;
     } catch (e) {
-      this.#initializing = false;
-
       // A vat whose initialization did not finish is in no state to run:
       // it ends, and the error reaches the caller.
       if (this.#ending === null) {
@@ -327,21 +316,6 @@ export class VatHandle {
       }
 
       throw e;
-    }
-  }
-
-  /**
-   * Ends the vat with `VatInitFailed` if an earlier {@link #init} call was
-   * interrupted mid-flight by `Ctrl-C` (skipping its `catch`), rather than
-   * being still in progress, as when what it calls calls back into the vat.
-   */
-  #checkInterruptedInit() {
-    if (this.#initializing && !Frames.isInCall(this.#side)) {
-      this.#initializing = false;
-
-      if (this.#ending === null) {
-        this.#end({ name: 'VatInitFailed', facts: {} });
-      }
     }
   }
 
@@ -399,6 +373,11 @@ export class VatHandle {
     state.callSite    = null;
     state.iotaFactory = null;
     state.vatCall     = { side, outer: vatCall };
+
+    // Only now has its initialization begun: a `Ctrl-C` while the arguments
+    // crossed leaves it still to be done.
+    this.#init    = null;
+    this.#program = null;
 
     let result;
 

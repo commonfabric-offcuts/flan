@@ -210,6 +210,7 @@ export class ReplSession {
       VatSides.settle();
 
       if (this.#shouldRollback(e)) {
+        VatSides.endInterrupted(vatCall);
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
 

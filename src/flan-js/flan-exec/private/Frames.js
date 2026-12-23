@@ -141,23 +141,6 @@ export class Frames {
   }
 
   /**
-   * Indicates whether a vat is in the middle of a call: whether one into it is
-   * being evaluated.
-   *
-   * @param {VatSide} side The vat.
-   * @returns {boolean} `true` if it is.
-   */
-  static isInCall(side) {
-    for (let call = Frames.state.vatCall; call !== null; call = call.outer) {
-      if (call.side === side) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /**
    * Captures the stack of an error which the built-in being called makes for
    * itself, with its own frame first.
    *
