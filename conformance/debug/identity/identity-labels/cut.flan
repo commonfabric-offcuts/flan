@@ -8,9 +8,9 @@ const outer = new Box(inner, 3)
 const i = inner.iota.sequence
 const o = outer.iota.sequence
 [
-  debugger.inspect(outer, layout: @compact, maxDepth: 1) == `#Box(${o}) {a:#Box(${i}) {...2 more},b:3}`,
-  debugger.inspect(outer, layout: @compact, maxDepth: 2) == `#Box(${o}) {a:#Box(${i}) {a:1,b:[...1 more]},b:3}`,
-  debugger.inspect(outer, layout: @compact, maxItems: 1) == `#Box(${o}) {a:#Box(${i}) {a:1,...1 more},...1 more}`,
-  debugger.inspect([outer], maxDepth: 1) == `[\n  #Box(${o}) { ... 2 more }\n]`,
-  debugger.inspect([[inner], inner], layout: @compact, maxDepth: 2) == `[[#1=#Box(${i}) {...2 more}],#1]`
+  debugger.inspect(outer, layout: @compact, maxDepth: 1) == `#Box(${o}) {a:#Box(${i}) {...size 2},b:3}`,
+  debugger.inspect(outer, layout: @compact, maxDepth: 2) == `#Box(${o}) {a:#Box(${i}) {a:1,b:[...size 1]},b:3}`,
+  debugger.inspect(outer, layout: @compact, maxItems: 1) == `#Box(${o}) {a:#Box(${i}) {a:1,...size 2},...size 2}`,
+  debugger.inspect([outer], maxDepth: 1) == `[\n  #Box(${o}) { ... size 2 }\n]`,
+  debugger.inspect([[inner], inner], layout: @compact, maxDepth: 2) == `[[#1=#Box(${i}) {...size 2}],#1]`
 ]

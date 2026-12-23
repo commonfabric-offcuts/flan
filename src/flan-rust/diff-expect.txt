@@ -51,7 +51,7 @@ expect labels-where-rust-fails
 # which it is to do too. So it writes in full what the JS cuts.
 expect cuts-in-output
   status: any
-  baseline stdout: /\.\.\. ?\d+ more|\(\.\.\.\)/
+  baseline stdout: /\.\.\. ?size \d+|\(\.\.\.\)/
 
 expect cuts-options
   status: any

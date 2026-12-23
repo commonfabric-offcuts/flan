@@ -158,19 +158,20 @@ describe('`Fval1Writer`, cutting a value short', () => {
     expect(write('[1, 2]', { maxItems: 2 })).toStrictEqual(
       ['[1,2]', '[\n  1,\n  2\n]']);
     expect(write('[1, 2, 3, 4]', { maxItems: 2 })).toStrictEqual(
-      ['[1,2,...2 more]', '[\n  1,\n  2,\n  ... 2 more\n]']);
+      ['[1,2,...size 4]', '[\n  1,\n  2,\n  ... size 4\n]']);
     expect(write('{ a: 1, b: 2 }', { maxItems: 2 })).toStrictEqual(
       ['{a:1,b:2}', '{\n  a: 1,\n  b: 2\n}']);
     expect(write('{ a: 1, b: 2, c: 3 }', { maxItems: 2 })).toStrictEqual(
-      ['{a:1,b:2,...1 more}', '{\n  a: 1,\n  b: 2,\n  ... 1 more\n}']);
+      ['{a:1,b:2,...size 3}', '{\n  a: 1,\n  b: 2,\n  ... size 3\n}']);
     expect(write('#T@1 [1, 2]', { maxItems: 1 })).toStrictEqual(
-      ['#T@1[1,...1 more]', '#T@1 [\n  1,\n  ... 1 more\n]']);
+      ['#T@1[1,...size 2]', '#T@1 [\n  1,\n  ... size 2\n]']);
   });
 
-  test('counts a run of holes as one item, and as its length in what is left', () => {
+  test('counts a run of holes as one item, and no hole in the size', () => {
     expect(write('[hole * 5, 1, 2]', { maxItems: 2 })[0])
-      .toBe('[hole*5,1,...1 more]');
-    expect(write('[1, hole * 5, 2]', { maxItems: 1 })[0]).toBe('[1,...6 more]');
+      .toBe('[hole*5,1,...size 2]');
+    expect(write('[1, hole * 5, 2]', { maxItems: 1 })[0]).toBe('[1,...size 2]');
+    expect(write('[[hole * 5]]', { maxDepth: 1 })[0]).toBe('[[...size 0]]');
   });
 
   test('counts the positional and keyword arguments of a message together', () => {
@@ -178,43 +179,43 @@ describe('`Fval1Writer`, cutting a value short', () => {
 
     expect(write(text, { maxItems: 4 })[0]).toBe('#.m(1,2,a:3,b:4)');
     expect(write(text, { maxItems: 3 })).toStrictEqual(
-      ['#.m(1,2,a:3,...1 more)', '#.m(\n  1,\n  2,\n  a: 3,\n  ... 1 more\n)']);
-    expect(write(text, { maxItems: 2 })[0]).toBe('#.m(1,2,...2 more)');
-    expect(write(text, { maxItems: 1 })[0]).toBe('#.m(1,...3 more)');
+      ['#.m(1,2,a:3,...size 4)', '#.m(\n  1,\n  2,\n  a: 3,\n  ... size 4\n)']);
+    expect(write(text, { maxItems: 2 })[0]).toBe('#.m(1,2,...size 4)');
+    expect(write(text, { maxItems: 1 })[0]).toBe('#.m(1,...size 4)');
   });
 
   test('cuts what is nested too deep, on one line', () => {
     const text = '[[1, 2], { a: 1 }, #T@1(1), #U@1 {}, [], {}, #.m(1), #.n()]';
 
     expect(write(text, { maxDepth: 1 })).toStrictEqual([
-      '[[...2 more],{...1 more},#T@1(...),#U@1(...),[],{},#.m(...1 more),#.n()]',
-      '[\n  [... 2 more],\n  { ... 1 more },\n  #T@1(...),\n  #U@1(...),\n'
-        + '  [],\n  {},\n  #.m(... 1 more),\n  #.n()\n]'
+      '[[...size 2],{...size 1},#T@1(...),#U@1(...),[],{},#.m(...size 1),#.n()]',
+      '[\n  [... size 2],\n  { ... size 1 },\n  #T@1(...),\n  #U@1(...),\n'
+        + '  [],\n  {},\n  #.m(... size 1),\n  #.n()\n]'
     ]);
     // A message is two levels.
     expect(write(text, { maxDepth: 2 })[0])
-      .toBe('[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(...1 more),#.n()]');
+      .toBe('[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(...size 1),#.n()]');
     expect(write(text, { maxDepth: 3 })[0])
       .toBe('[[1,2],{a:1},#T@1(1),#U@1{},[],{},#.m(1),#.n()]');
-    expect(write('#T@1 [1]', { maxDepth: 1 })[0]).toBe('#T@1[...1 more]');
+    expect(write('#T@1 [1]', { maxDepth: 1 })[0]).toBe('#T@1[...size 1]');
   });
 
   test('cuts a string by code points, saying so after its quotes', () => {
     expect(write('"abc"', { maxLength: 3 })[0]).toBe('"abc"');
     expect(write('{ a: "abcde" }', { maxLength: 3 })).toStrictEqual(
-      ['{a:"abc"(...2 more)}', '{\n  a: "abc"(... 2 more)\n}']);
+      ['{a:"abc"(...size 5)}', '{\n  a: "abc"(... size 5)\n}']);
     expect(write('"\u{1f600}\u{1f601}\u{1f602}x"', { maxLength: 2 })[0])
-      .toBe('"\u{1f600}\u{1f601}"(...2 more)');
+      .toBe('"\u{1f600}\u{1f601}"(...size 4)');
     expect(write('"\u{1f600}\u{1f601}"', { maxLength: 2 })[0])
       .toBe('"\u{1f600}\u{1f601}"');
   });
 
   test('writes a string which is cut on several lines if what is left has them', () => {
     expect(write('["ab\\ncd\\n"]', { maxLength: 4 })[1])
-      .toBe('[\n  """\n    ab\n    c\n    -"""(... 2 more)\n]');
+      .toBe('[\n  """\n    ab\n    c\n    -"""(... size 6)\n]');
     expect(write('"ab\\ncd"', { maxLength: 3 })[1])
-      .toBe('"""\nab\n"""(... 2 more)');
-    expect(write('"ab\\ncd"', { maxLength: 2 })[1]).toBe('"ab"(... 3 more)');
+      .toBe('"""\nab\n"""(... size 5)');
+    expect(write('"ab\\ncd"', { maxLength: 2 })[1]).toBe('"ab"(... size 5)');
   });
 
   test('cuts a `blob` by bytes, within its brackets', () => {
@@ -223,11 +224,11 @@ describe('`Fval1Writer`, cutting a value short', () => {
 
     expect(write(blob(6), { maxLength: 6 })[0]).toBe(blob(6));
     expect(write(blob(9), { maxLength: 6 })).toStrictEqual(
-      ['#0x[000000000000...3 more]', '#0x[00000000 0000 ... 3 more]']);
+      ['#0x[000000000000...size 9]', '#0x[00000000 0000 ... size 9]']);
     expect(write(blob(80), { maxLength: 32 })[1])
-      .toBe(`#0x[${line} ... 48 more]`);
+      .toBe(`#0x[${line} ... size 80]`);
     expect(write(blob(80), { maxLength: 36 })[1])
-      .toBe(`#0x[\n  ${line}\n  00000000\n  ... 44 more\n]`);
+      .toBe(`#0x[\n  ${line}\n  00000000\n  ... size 80\n]`);
   });
 
   test('writes what stands for a part as one `keyword` span', () => {
@@ -237,8 +238,8 @@ describe('`Fval1Writer`, cutting a value short', () => {
       .writeCompact(Fval1Parser.parseOne('["xy", 2]'));
     expect(out.spans.map((span) => [span.kind.name, span.text])).toStrictEqual([
       ['delimiter', '['], ['string', '"x"'], ['delimiter', '('],
-      ['keyword', '...1 more'], ['delimiter', ')'], ['punctuation', ','],
-      ['keyword', '...1 more'], ['delimiter', ']']
+      ['keyword', '...size 2'], ['delimiter', ')'], ['punctuation', ','],
+      ['keyword', '...size 2'], ['delimiter', ']']
     ]);
   });
 });

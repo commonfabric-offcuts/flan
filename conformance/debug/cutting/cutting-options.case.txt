@@ -9,23 +9,23 @@
 
 $ fvi --no-read 'fn nest(n) { let x = 0; let i = 0; while (i < n) { x = [x]; i += 1 }; return x }; `$debug{nest(50)}`; `$debug{nest(51)}`; `$debug{nest(5000)}` == `$debug{nest(51)}`'
 "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
-"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[...1 more]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
+"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[...size 1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"
 true
 --
 
 $ fvi --no-read 'fn list(n) { let x = []; while (x.length < n) { x = [...x, 1] }; return x }; [100, 101, 107].map(fn (-, n) => `$debug{list(n)}`[194..])'
 [
   ",1,1,1]",
-  ",1,1,1,...1 more]",
-  ",1,1,1,...7 more]"
+  ",1,1,1,...size 101]",
+  ",1,1,1,...size 107]"
 ]
 --
 
 $ fvi --no-read 'fn text(n) { let s = ""; let i = 0; while (i < n) { s = `${s}x`; i += 1 }; return s }; [1000, 1001, 1007].map(fn (-, n) => `$debug{text(n)}`[996..])'
 [
   "xxxxx\"",
-  "xxxxx\"(...1 more)",
-  "xxxxx\"(...7 more)"
+  "xxxxx\"(...size 1001)",
+  "xxxxx\"(...size 1007)"
 ]
 --
 
@@ -34,10 +34,10 @@ $ fvi --no-read 'fn text(n) { let s = ""; let i = 0; while (i < n) { s = `${s}x`
 #
 
 $ fvi --no-read 'import { debug } from core:dataFormats; const v = [1, 2, 3]; debug.write(stdout, v, layout: @compact, maxItems: 1); debugger.inspectTo(v, stdout, layout: @compact, maxItems: 1); debugger.format.write(stdout, v, layout: @compact, maxItems: 1); debugger.inspect(v, layout: @compact, maxItems: 1)'
-[1,...2 more]
-[1,...2 more]
-[1,...2 more]
-"[1,...2 more]"
+[1,...size 3]
+[1,...size 3]
+[1,...size 3]
+"[1,...size 3]"
 --
 
 #
@@ -45,7 +45,7 @@ $ fvi --no-read 'import { debug } from core:dataFormats; const v = [1, 2, 3]; de
 #
 
 $ fvi --no-read --write-format=debug:compact 'let x = []; while (x.length < 101) { x = [...x, 1] }; x'
-[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,...1 more]
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,...size 101]
 --
 
 $ fvi --no-read --write-format=debug:compact,full 'let x = []; while (x.length < 101) { x = [...x, 1] }; x'
@@ -79,7 +79,7 @@ exit 2
 #
 
 $ fvi --no-read 'let x = []; while (x.length < 150) { x = [...x, 1] }; try { throw #my.Oops@1(x) } catch (e) { => errors.messageOf(e)[195..] }'
-"1,1,1,1,1,1,1,1,...50 more]"
+"1,1,1,1,1,1,1,1,...size 150]"
 --
 
 #

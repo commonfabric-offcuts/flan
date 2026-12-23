@@ -254,7 +254,7 @@ describe('run()', () => {
 
       expect(result.status).toBe(0);
       expect(result.stdout).toMatch(/^x\n\[\n {2}\[\n/);
-      expect(result.stdout).toContain('[... 1 more]');
+      expect(result.stdout).toContain('[... size 1]');
       expect(result.stderr).toBe('');
     });
 

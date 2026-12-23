@@ -132,12 +132,12 @@ describe('FabricDebugger', () => {
       'debugger.inspectTo(x, stdout, ', 'debugger.format.write(stdout, x, '
     ]) {
       expect(printed(`const x = [1, 2, 3]; ${call}layout: @compact, maxItems: 1)`))
-        .toBe('[1,...2 more]\n');
+        .toBe('[1,...size 3]\n');
     }
 
     expect(printed('stdout.printStr(debugger.inspect([["ab"], 2], '
       + 'layout: @compact, maxDepth: 1, maxItems: 1, maxLength: 1))'))
-      .toBe('[[...1 more],...1 more]');
+      .toBe('[[...size 1],...size 2]');
   });
 
   test('`inspect` takes no style or writing keywords', () => {

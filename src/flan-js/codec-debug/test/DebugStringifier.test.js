@@ -241,7 +241,7 @@ describe('DebugStringifier nesting depth', () => {
   });
 
   test('cuts a value deeper than 50 levels, when given no limits', () => {
-    const cut = `${'['.repeat(51)}...1 more${']'.repeat(51)}`;
+    const cut = `${'['.repeat(51)}...size 1${']'.repeat(51)}`;
 
     expect(compact(arrays(50))).toBe(`${'['.repeat(50)}1${']'.repeat(50)}`);
     expect(compact(arrays(51))).toBe(cut);
@@ -255,9 +255,9 @@ describe('DebugStringifier limits', () => {
     const text = (n) => new FabricString('x'.repeat(n));
 
     expect(compact(ones(100))).toBe(`[${'1,'.repeat(99)}1]`);
-    expect(compact(ones(105))).toBe(`[${'1,'.repeat(100)}...5 more]`);
+    expect(compact(ones(105))).toBe(`[${'1,'.repeat(100)}...size 105]`);
     expect(compact(text(1000))).toBe(`"${'x'.repeat(1000)}"`);
-    expect(compact(text(1005))).toBe(`"${'x'.repeat(1000)}"(...5 more)`);
+    expect(compact(text(1005))).toBe(`"${'x'.repeat(1000)}"(...size 1005)`);
   });
 
   test('are the ones given, in every entry point', () => {
@@ -266,12 +266,12 @@ describe('DebugStringifier limits', () => {
     const sink   = new TextSink();
 
     DebugStringifier.write(value, 'compact', sink, 2, false, limits);
-    expect(sink.text).toBe('[1,2,...1 more]');
+    expect(sink.text).toBe('[1,2,...size 3]');
     expect(DebugStringifier.stringify(value, 'compact', 2, false, limits))
-      .toBe('[1,2,...1 more]');
+      .toBe('[1,2,...size 3]');
     expect(Span.textOf(
       DebugStringifier.spans(value, 'compact', 2, false, limits)))
-      .toBe('[1,2,...1 more]');
+      .toBe('[1,2,...size 3]');
     expect(() => DebugStringifier.stringify(value, 'compact', 2, false,
       // @ts-expect-error: a number for the limits, on purpose
       5)).toThrow(FlanArgError);
@@ -284,9 +284,9 @@ describe('DebugStringifier limits', () => {
       value, 'compact', 2, false, new CutLimits(depth, items, length));
 
     expect(text(3, 9, 9)).toBe('[[[#1=#OutputStream(stdout)]],[#1],#1,[#1]]');
-    expect(text(2, 9, 9)).toBe('[[[...1 more]],[#1=#OutputStream(stdout)],#1,[#1]]');
-    expect(text(1, 9, 9)).toBe('[[...1 more],[...1 more],#OutputStream(stdout),[...1 more]]');
-    expect(text(2, 2, 9)).toBe('[[[...1 more]],[#OutputStream(stdout)],...2 more]');
+    expect(text(2, 9, 9)).toBe('[[[...size 1]],[#1=#OutputStream(stdout)],#1,[#1]]');
+    expect(text(1, 9, 9)).toBe('[[...size 1],[...size 1],#OutputStream(stdout),[...size 1]]');
+    expect(text(2, 2, 9)).toBe('[[[...size 1]],[#OutputStream(stdout)],...size 4]');
   });
 
   test('stop a value whose shared parts would make its text too long', () => {
@@ -299,7 +299,7 @@ describe('DebugStringifier limits', () => {
     const text = DebugStringifier.stringify(
       value, 'compact', 2, false, new CutLimits(10, 100, 1000));
 
-    expect(text.split('...2 more').length).toBe(1025);
+    expect(text.split('...size 2').length).toBe(1025);
   });
 });
 

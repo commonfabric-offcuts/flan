@@ -1762,7 +1762,7 @@ describe('a value nested too deep to write', () => {
   });
 
   test('is written in the `debug` form, cut short, or in full with the variant `full`', () => {
-    const cut = `${'['.repeat(51)}...1 more${']'.repeat(51)}`;
+    const cut = `${'['.repeat(51)}...size 1${']'.repeat(51)}`;
 
     for (const [variants, text] of [['compact', cut], ['compact,full', `[${deep}]`]]) {
       const result = run(

@@ -188,8 +188,8 @@ begins with `#0x`. Flan does not read a label.
 
 ## Cutting large values short
 
-The form writes a large value only in part, and in place of the rest, how much
-more there is. There are three limits, each of which a keyword argument of the
+The form writes a large value only in part, and in place of the rest, the size
+of the whole. There are three limits, each of which a keyword argument of the
 same name sets, to a positive `int`, or to `@none` for no limit:
 
 * `maxDepth`: the levels of nesting, `50` by default. A level is what it is for
@@ -209,17 +209,20 @@ and those of a
 render a value, and so does a [template](../flan/templates.md)'s `$debug{...}`.
 `fvi` has `--write-format=debug:full`, which sets all three to `@none`.
 
-What is left out is written as <code>... <i>n</i> more</code>, or in the compact
-layout, <code>...<i>n</i> more</code>:
+In place of what is left out is <code>... size <i>n</i></code>, or in the
+compact layout, <code>...size <i>n</i></code>. _n_ is the size of the whole
+value, what is written of it included, and is what the value's own `.size`
+gives: the elements of an array, with no hole counted; the entries of a record
+(or of an object's state); the code points of a `string`; or the bytes of a
+`blob`. For a message, which has no `.size`, it is the number of its arguments,
+positional and keyword ones together.
 
-* In an array, a record, a state, or a message, it is the last member. _n_ is
-  the number of elements (each hole counted), entries, or arguments left out.
+* In an array, a record, a state, or a message, it is the last member.
 * One which is nested too deep has nothing else between its brackets, unless it
   is empty, when it is written in full. A pickle nested too deep has just `...`
   in place of its payload, in parentheses.
 * After a `string`, it is in parentheses, outside the quotes, since within them
-  it would be text of the string's. In a `blob`, it is before the `]`. _n_ is
-  the number of code points or bytes left out.
+  it would be text of the string's. In a `blob`, it is before the `]`.
 
 ```console
 $ flan
@@ -228,16 +231,16 @@ $ flan
 [
   1,
   2,
-  ... 2 more
+  ... size 4
 ]
 > debug.write(stdout, { a: [1, 2], b: { c: [] }, d: #T@1(5) }, maxDepth: 1)
 {
-  a: [... 2 more],
-  b: { ... 1 more },
+  a: [... size 2],
+  b: { ... size 1 },
   d: #T@1(...)
 }
 > `$debug{["abcdefgh", #0x[0102030405]], maxLength: 3}`
-"[\"abc\"(...5 more),#0x[010203...2 more]]"
+"[\"abc\"(...size 8),#0x[010203...size 5]]"
 ```
 
 Nothing else in the form has a `...` outside quotes, and none of these is the

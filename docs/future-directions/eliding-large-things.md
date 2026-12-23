@@ -3,7 +3,7 @@ Eliding large things
 
 The [`debug` form](../formats/debug.md#cutting-large-values-short) cuts a large
 value short, by its depth, its number of items, and the length of its strings
-and `blob`s, and states how much it left out. What is still to come:
+and `blob`s, and states the size of what it cut. What is still to come:
 
 * **A limit on the text as a whole.** A value can be within each limit and have
   an enormous text all the same, since each of 100 items may have 100 of its
