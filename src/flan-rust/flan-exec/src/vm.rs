@@ -42,14 +42,30 @@ use crate::runtime_value::{
 use crate::session::{EvalError, InterruptSource};
 use crate::source::{SourceEntry, stamp_span};
 use crate::system_iotas;
+use crate::system_modules::{
+    PendingModuleEval, finish_system_module_eval, format_module_eval_error,
+};
 use crate::templates::{
     MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements,
     parse_hole, push_checked_utf16, render_value_by_directive, sep_before, utf16_len,
 };
-use crate::vats::{VatId, VatTable};
+use crate::vat_crossing::{
+    InternalCrossing, PendingVatMake, VatMakeStep, abort_vat_make, advance_vat_make,
+    begin_vat_make, cross_args, cross_value, end_all_children_of, end_vat_tree,
+    finish_vat_make_init, make_vat_ended_error,
+};
+use crate::vats::{
+    ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
+    VatsHandle,
+};
 
-/// Maximum nested function call depth (`Problem::EngineFailure { kind: "stackOverflow" }`).
+/// Maximum nested function call depth within a single vat
+/// (`Problem::EngineFailure { kind: "stackOverflow" }`).
 pub(crate) const MAX_CALL_DEPTH: usize = 512;
+
+/// Maximum total nested call frames across all vats on the shared VM stack
+/// (`Problem::EngineFailure { kind: "stackOverflow" }`).
+pub(crate) const MAX_TOTAL_CALL_DEPTH: usize = 4096;
 
 /// One local variable slot in a [`CallFrame`].
 #[derive(Clone, Debug)]
@@ -195,6 +211,7 @@ impl CallBuiltIns {
 
 /// Active activation frame on the VM call stack.
 pub(crate) struct CallFrame {
+    pub(crate) vat_id: VatId,
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
     pub(crate) class_env: Option<ClassEnv>,
@@ -204,6 +221,45 @@ pub(crate) struct CallFrame {
     pub(crate) built_ins: Vec<RawStackFrame>,
     pub(crate) ctor_call_span: Option<Span>,
     pub(crate) locals: Vec<LocalSlot>,
+}
+
+/// Target of a coercion (`x as T`): either a local `Class` or a `Forwarder`
+/// standing for a remote class.
+#[derive(Clone)]
+enum CoercionTarget {
+    Class(ClassObject),
+    Forwarder(ForwarderHandle),
+}
+
+impl CoercionTarget {
+    fn to_value(&self) -> RuntimeValue {
+        match self {
+            Self::Class(c) => RuntimeValue::Class(c.clone()),
+            Self::Forwarder(f) => RuntimeValue::Forwarder(f.clone()),
+        }
+    }
+
+    fn target_name(&self) -> Wtf8String {
+        match self {
+            Self::Class(c) => c.name_wtf8(),
+            Self::Forwarder(f) => f
+                .iota_name()
+                .cloned()
+                .unwrap_or_else(|| Wtf8String::from("Forwarder")),
+        }
+    }
+
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
+        match self {
+            Self::Class(ClassObject::UserClass(uh) | ClassObject::UserMetaclass(uh)) => {
+                marker.mark_user_class(uh.id);
+            }
+            Self::Class(_) => {}
+            Self::Forwarder(f) => {
+                marker.mark_value(&RuntimeValue::Forwarder(f.clone()));
+            }
+        }
+    }
 }
 
 /// Active non-local control-flow transfer being unwound across continuations.
@@ -222,6 +278,10 @@ enum UnwindReason {
     },
     /// Catchable `Error` (`try`/`catch` intercepts; `finally` runs on the way out).
     Error(Arc<ErrorObject>),
+    /// Unwinding out of an ended vat without running any `catch`/`finally`
+    /// inside ended vats until reaching a live caller vat (or returning
+    /// `host_err` to the host).
+    EndedVat(Option<EvalError>),
 }
 
 impl UnwindReason {
@@ -233,12 +293,9 @@ impl UnwindReason {
                 marker.mark_opt_value(val);
             }
             Self::Error(err) => {
-                let mut cur: Option<&ErrorObject> = Some(err.as_ref());
-                while let Some(e) = cur {
-                    marker.mark_value(&e.problem);
-                    cur = e.cause.as_deref();
-                }
+                marker.mark_value(&RuntimeValue::Error(Arc::clone(err)));
             }
+            Self::EndedVat(_) => {}
         }
     }
 }
@@ -610,6 +667,20 @@ impl GuardEvalCont {
 }
 
 /// Explicit heap-allocated continuation frames.
+struct VatMakeModuleCont {
+    state: PendingVatMake,
+    pending: PendingModuleEval,
+    saved_call_base: usize,
+    call_span: Span,
+    call_built_ins: CallBuiltIns,
+}
+
+struct VatMakeInitCont {
+    state: PendingVatMake,
+    extra_roots: Vec<RuntimeValue>,
+    saved_call_base: usize,
+}
+
 enum Cont {
     /// Executing a statement slice inside a block.
     Block {
@@ -702,18 +773,54 @@ enum Cont {
     /// Continuation driving iterative built-in `Guard` checking (`.accepts`,
     /// `.assertAccepts`, `union`, `arrayOf`, `from`, user-object members).
     GuardEval(Box<GuardEvalCont>),
-    /// Continuation after a user-defined `val."op as"(target_cls)` coercion call.
+    /// Continuation after checking `target_fwd."op instanceof from"(val)` at
+    /// step 1 of `val as target_fwd`.
+    CoercionAfterTargetInstanceOf {
+        val: RuntimeValue,
+        target_fwd: ForwarderHandle,
+        err_span: Span,
+    },
+    /// Continuation after a user-defined or forwarded `val."op as"(target)`
+    /// coercion call.
     CoercionAfterOpAs {
         val: RuntimeValue,
-        target_cls: ClassObject,
+        target: CoercionTarget,
         err_span: Span,
     },
-    /// Continuation after a user-defined `target_cls."op as from"(val)` coercion call.
+    /// Continuation after a user-defined or forwarded `target."op as from"(val)`
+    /// coercion call.
     CoercionAfterOpAsFrom {
         from_class_name: Wtf8String,
-        target_cls: ClassObject,
+        target: CoercionTarget,
         err_span: Span,
     },
+    /// Continuation verifying `target_fwd."op instanceof from"(ans)` after a
+    /// coercion side returned `ans`.
+    CoercionVerifyInstanceOf {
+        ans: RuntimeValue,
+        method_name: &'static str,
+        target_name: Wtf8String,
+        err_span: Span,
+    },
+    /// Boundary for a cross-vat call (`vat.init(...)` or `forwarder.m(...)`).
+    VatCall {
+        caller_vat: VatId,
+        callee_vat: VatId,
+        is_init: bool,
+        callee_call_base: usize,
+        call_span: Span,
+        call_built_ins: Vec<RawStackFrame>,
+        /// Caller-side built-in frames for errors about making the call itself
+        /// (`CallBuiltIns::for_call`), used when a forwarder call fails before
+        /// any Flan code of `callee_vat` runs.
+        caller_for_call_built_ins: Vec<RawStackFrame>,
+    },
+    /// Continuation after evaluating an uncached system Flan module during
+    /// `vats.make()` on the active VM.
+    VatMakeModule(Box<VatMakeModuleCont>),
+    /// Continuation after evaluating a desugared vat program to its `init`
+    /// closure during `vats.make()` on the active VM.
+    VatMakeInit(Box<VatMakeInitCont>),
     /// Continuation after evaluating a class's superclass expression.
     MakeClassSuper {
         class_code_id: ClassCodeId,
@@ -974,17 +1081,40 @@ impl Cont {
             Self::GuardEval(ge) => {
                 ge.trace_gc(marker);
             }
-            Self::CoercionAfterOpAs {
-                val, target_cls, ..
+            Self::CoercionAfterTargetInstanceOf {
+                val, target_fwd, ..
             } => {
                 marker.mark_value(val);
-                if let ClassObject::UserClass(uh) | ClassObject::UserMetaclass(uh) = target_cls {
-                    marker.mark_user_class(uh.id);
+                marker.mark_value(&RuntimeValue::Forwarder(target_fwd.clone()));
+            }
+            Self::CoercionAfterOpAs { val, target, .. } => {
+                marker.mark_value(val);
+                target.trace_gc(marker);
+            }
+            Self::CoercionAfterOpAsFrom { target, .. } => {
+                target.trace_gc(marker);
+            }
+            Self::CoercionVerifyInstanceOf { ans, .. } => {
+                marker.mark_value(ans);
+            }
+            Self::VatCall {
+                caller_vat,
+                callee_vat,
+                ..
+            } => {
+                marker.mark_vat_id(*caller_vat);
+                marker.mark_vat_id(*callee_vat);
+            }
+            Self::VatMakeModule(st) => {
+                st.state.trace_gc(marker);
+                for r in &st.pending.extra_roots {
+                    marker.mark_value(r);
                 }
             }
-            Self::CoercionAfterOpAsFrom { target_cls, .. } => {
-                if let ClassObject::UserClass(uh) | ClassObject::UserMetaclass(uh) = target_cls {
-                    marker.mark_user_class(uh.id);
+            Self::VatMakeInit(st) => {
+                st.state.trace_gc(marker);
+                for r in &st.extra_roots {
+                    marker.mark_value(r);
                 }
             }
             Self::MakeClassSuper { after, .. } => {
@@ -1100,6 +1230,7 @@ pub(crate) struct Vm<'a> {
     heap: &'a mut SessionHeap,
     vats: &'a mut VatTable,
     current_vat: VatId,
+    is_repl: bool,
     top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
     last_value: &'a Option<RuntimeValue>,
     extra_gc_roots: &'a [RuntimeValue],
@@ -1120,6 +1251,7 @@ impl<'a> Vm<'a> {
         heap: &'a mut SessionHeap,
         vats: &'a mut VatTable,
         current_vat: VatId,
+        is_repl: bool,
         top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
         last_value: &'a Option<RuntimeValue>,
         extra_gc_roots: &'a [RuntimeValue],
@@ -1133,12 +1265,14 @@ impl<'a> Vm<'a> {
             heap,
             vats,
             current_vat,
+            is_repl,
             top_level,
             last_value,
             extra_gc_roots,
             checkpoint,
             interrupt,
             call_stack: vec![CallFrame {
+                vat_id: current_vat,
                 code,
                 func_id: None,
                 class_env: None,
@@ -1213,7 +1347,7 @@ impl<'a> Vm<'a> {
         let err = attach_span_stamped(err, span);
         if let EvalError::Runtime(ref re) = err {
             if re.is_of_call()
-                || is_missing_method_problem(re, is_intrinsics)
+                || is_missing_method_problem(re, is_intrinsics, name.as_str())
                 || built_ins.is_callback
             {
                 self.settle_err_built_ins(built_ins.for_call.clone());
@@ -1224,6 +1358,22 @@ impl<'a> Vm<'a> {
         err
     }
 
+    /// Returns the `call_stack` base index of the currently active vat call
+    /// (`0` when running at the root).
+    fn active_vat_call_base(&self) -> usize {
+        for cont in self.cont_stack.iter().rev() {
+            match cont {
+                Cont::VatCall {
+                    callee_call_base, ..
+                } => return *callee_call_base,
+                Cont::VatMakeModule(st) => return st.saved_call_base,
+                Cont::VatMakeInit(st) => return st.saved_call_base,
+                _ => {}
+            }
+        }
+        0
+    }
+
     /// Relocates an uncaught runtime error arising inside system Flan (called
     /// from user code) to the first non-built-in frame's span, matching JS
     /// `ErrorValues.carrierOf` / `FlanRuntimeError.relocated`.
@@ -1232,10 +1382,14 @@ impl<'a> Vm<'a> {
         re: RuntimeError,
         built_ins: Vec<RawStackFrame>,
     ) -> RuntimeError {
+        let base = self.active_vat_call_base();
         if !re.is_self_located()
             && re.span().is_some()
             && self.is_internal_frame()
-            && self.call_stack.first().is_some_and(|f| !f.code.is_internal)
+            && self
+                .call_stack
+                .get(base)
+                .is_some_and(|f| !f.code.is_internal)
         {
             let frames = self.capture_stack(re.span().cloned(), built_ins);
             let report_span = frames
@@ -1330,8 +1484,10 @@ impl<'a> Vm<'a> {
         let call_stack = &self.call_stack;
         let cont_stack = &self.cont_stack;
         let checkpoint = self.checkpoint.as_deref();
+        let current_vat = self.current_vat;
 
         self.heap.collect_garbage_with_vats(self.vats, |marker| {
+            marker.mark_vat_id(current_vat);
             for entry in top_level.values() {
                 match &entry.slot {
                     TopLevelSlot::Val(v) => marker.mark_opt_value(v),
@@ -1343,6 +1499,7 @@ impl<'a> Vm<'a> {
                 marker.mark_value(root);
             }
             for frame in call_stack {
+                marker.mark_vat_id(frame.vat_id);
                 marker.mark_code_unit(&frame.code);
                 if let Some(fid) = frame.func_id {
                     marker.mark_func(fid);
@@ -1828,7 +1985,7 @@ impl<'a> Vm<'a> {
                         cb,
                     );
                 }
-                RuntimeValue::UserObject(_) => {
+                RuntimeValue::UserObject(_) | RuntimeValue::Forwarder(_) => {
                     let cb = mode.callback_built_ins();
                     self.cont_stack.push(Cont::GuardEval(Box::new(
                         GuardEvalCont::UserAcceptsResult {
@@ -2060,6 +2217,7 @@ impl<'a> Vm<'a> {
             return_breaker,
         });
         self.call_stack.push(CallFrame {
+            vat_id: self.current_vat,
             code: st.code,
             func_id: st.func_id,
             class_env: st.class_env,
@@ -2134,11 +2292,11 @@ impl<'a> Vm<'a> {
         span: Option<Span>,
         built_ins: Vec<RawStackFrame>,
     ) -> Vec<RawStackFrame> {
+        let base = self.active_vat_call_base();
         // Simple constructors (which carry `call_site: None` at `idx > 0`) are
         // transparent in stack traces, matching JS `ClassExec` (which runs them
         // without pushing an activation frame onto `Frames`).
-        let visible: Vec<&CallFrame> = self
-            .call_stack
+        let visible: Vec<&CallFrame> = self.call_stack[base..]
             .iter()
             .enumerate()
             .filter(|(i, f)| *i == 0 || f.call_site.is_some())
@@ -2146,11 +2304,13 @@ impl<'a> Vm<'a> {
             .collect();
         let Some(top_idx) = visible.len().checked_sub(1) else {
             let mut frames = built_ins;
-            frames.push(RawStackFrame {
-                span,
-                name: None,
-                built_in: false,
-            });
+            if base == 0 || span.as_ref().is_some_and(span_non_empty) {
+                frames.push(RawStackFrame {
+                    span,
+                    name: None,
+                    built_in: false,
+                });
+            }
             return frames;
         };
         let frame_name = |frame: &CallFrame| -> Option<Wtf8String> {
@@ -2196,10 +2356,74 @@ impl<'a> Vm<'a> {
         ))
     }
 
-    fn has_try_handler(&self) -> bool {
-        self.cont_stack
-            .iter()
-            .any(|c| matches!(c, Cont::TryCatch { .. } | Cont::TryFinally { .. }))
+    fn has_try_or_vat_handler(&self) -> bool {
+        self.cont_stack.iter().any(|c| {
+            matches!(
+                c,
+                Cont::TryCatch { .. }
+                    | Cont::TryFinally { .. }
+                    | Cont::VatCall { .. }
+                    | Cont::VatMakeModule(_)
+                    | Cont::VatMakeInit(_)
+            )
+        })
+    }
+
+    fn end_interrupted_vats(&mut self) {
+        let mut interrupted: Vec<VatId> = Vec::new();
+        for cont in self.cont_stack.iter().rev() {
+            if let Cont::VatCall { callee_vat, .. } = cont
+                && *callee_vat != VatId::ROOT
+                && !interrupted.contains(callee_vat)
+            {
+                interrupted.push(*callee_vat);
+            }
+        }
+        // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
+        // before releasing any children so nested call-chain vats do not get
+        // overwritten with `EndedByController`.
+        for &vid in &interrupted {
+            self.vats.mark_interrupted(vid);
+        }
+        // Pass 2: release each marked vat and end its idle descendants with
+        // `EndedByController`.
+        for &vid in &interrupted {
+            end_vat_tree(
+                self.vats,
+                self.heap,
+                vid,
+                VatEnding::new(Problem::EndedByInterrupt {}, Vec::new()),
+            );
+        }
+    }
+
+    fn end_active_child_vats_on_repl_failure(&mut self) {
+        let mut active: Vec<VatId> = Vec::new();
+        for cont in self.cont_stack.iter().rev() {
+            if let Cont::VatCall { callee_vat, .. } = cont
+                && *callee_vat != VatId::ROOT
+                && !active.contains(callee_vat)
+            {
+                active.push(*callee_vat);
+            }
+        }
+        for vid in active {
+            end_vat_tree(
+                self.vats,
+                self.heap,
+                vid,
+                VatEnding::new(Problem::EndedByController {}, Vec::new()),
+            );
+        }
+    }
+
+    /// Drops continuations across ended vats without running any of their code
+    /// (`catch` or `finally`) until reaching the nearest `Cont::VatCall` whose
+    /// `caller_vat` is still live, raising `VatEnded` for that call's
+    /// `callee_vat` in `caller_vat`. If no live caller vat remains, propagates
+    /// `host_err` to the host.
+    fn unwind_ended_vat(&mut self, host_err: Option<EvalError>) -> Result<VmAction, EvalError> {
+        self.unwind(UnwindReason::EndedVat(host_err))
     }
 
     fn finish_all_active_breakers(&mut self) {
@@ -2221,6 +2445,12 @@ impl<'a> Vm<'a> {
                         self.heap.settle_cell(cid);
                     }
                 }
+                Cont::VatMakeModule(st) => {
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                }
+                Cont::VatMakeInit(st) => {
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                }
                 _ => {}
             }
         }
@@ -2231,10 +2461,78 @@ impl<'a> Vm<'a> {
         self.interrupt.is_some_and(InterruptSource::is_set)
     }
 
+    /// Handles an error raised during a cross-vat forwarder call before any
+    /// Flan code of the target vat has run (missing method, wrong arity or
+    /// keywords, argument guard rejection, `instanceof` on a non-class, or a
+    /// built-in method on the target failing on its own).
+    ///
+    /// Such an error belongs to the call in the calling vat: this pops the
+    /// forwarder `Cont::VatCall` (and any in-flight guard continuations above
+    /// it), restores `self.current_vat` to the caller, appends the caller's
+    /// call-site built-in frames after any callee built-in frames, and attaches
+    /// the caller's `call_span`. Normal error handling then captures the
+    /// caller's stack (and allocates the `Error` in the caller vat).
+    fn unwind_forwarder_boundary_error(
+        &mut self,
+        re: &mut RuntimeError,
+        built_ins: &mut Vec<RawStackFrame>,
+    ) {
+        if re.ends_run() || re.span().is_some() {
+            return;
+        }
+        loop {
+            let Some(vat_pos) = self.cont_stack.iter().rposition(|c| {
+                matches!(
+                    c,
+                    Cont::VatCall { .. } | Cont::VatMakeModule(_) | Cont::VatMakeInit(_)
+                )
+            }) else {
+                return;
+            };
+            let Cont::VatCall {
+                caller_vat,
+                callee_vat,
+                is_init,
+                callee_call_base,
+                ..
+            } = self.cont_stack[vat_pos]
+            else {
+                return;
+            };
+            if is_init || self.call_stack.len() != callee_call_base {
+                return;
+            }
+            if self.vats.is_ended(caller_vat) || self.vats.is_ended(callee_vat) {
+                return;
+            }
+            self.cont_stack.truncate(vat_pos + 1);
+            let Some(Cont::VatCall {
+                caller_vat,
+                call_span,
+                caller_for_call_built_ins,
+                ..
+            }) = self.cont_stack.pop()
+            else {
+                unreachable!();
+            };
+            self.current_vat = caller_vat;
+            built_ins.extend(caller_for_call_built_ins);
+            if span_non_empty(&call_span) {
+                *re = re.clone().with_span(call_span);
+                return;
+            }
+        }
+    }
+
     fn run_loop(&mut self, mut action: VmAction) -> Result<Option<RuntimeValue>, EvalError> {
         let mut steps: u32 = 0;
         loop {
             if (steps & 1023) == 0 && self.is_interrupted() {
+                if self.is_repl {
+                    self.end_interrupted_vats();
+                } else {
+                    end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                }
                 self.finish_all_active_breakers();
                 return Err(EvalError::Interrupted);
             }
@@ -2254,36 +2552,100 @@ impl<'a> Vm<'a> {
             };
             match step_res {
                 Ok(next) => action = next,
-                Err(EvalError::Runtime(mut re)) if !re.ends_run() && self.has_try_handler() => {
-                    if re.span().is_none()
-                        && let Some(sp) = self.enclosing_span_in_current_frame()
-                    {
-                        re = re.with_span(sp);
-                    }
-                    let built_ins = self.pending_built_ins.take().unwrap_or_default();
-                    let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
-                    let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                    let err_obj = self.make_error_object(problem, None, stack);
-                    match self.unwind(UnwindReason::Error(err_obj)) {
-                        Ok(next) => action = next,
-                        Err(e) => {
-                            self.finish_all_active_breakers();
-                            return Err(e);
+                Err(EvalError::Runtime(mut re)) => {
+                    let mut built_ins = self.pending_built_ins.take().unwrap_or_default();
+                    self.unwind_forwarder_boundary_error(&mut re, &mut built_ins);
+                    if !re.ends_run() && self.has_try_or_vat_handler() {
+                        if re.span().is_none()
+                            && let Some(sp) = self.enclosing_span_in_current_frame()
+                        {
+                            re = re.with_span(sp);
                         }
+                        let stack =
+                            ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
+                        let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
+                        let err_obj = self.make_error_object(problem, None, stack);
+                        match self.unwind(UnwindReason::Error(err_obj)) {
+                            Ok(next) => action = next,
+                            Err(e) => {
+                                self.finish_all_active_breakers();
+                                return Err(e);
+                            }
+                        }
+                    } else {
+                        let is_engine_failure =
+                            re.problem().tag().as_str() == Some("core.problem.EngineFailure@1");
+                        if re.span().is_none()
+                            && !(re.ends_run() && is_engine_failure)
+                            && let Some(sp) = self.enclosing_span_in_current_frame()
+                        {
+                            re = re.with_span(sp);
+                        }
+                        if re.ends_run() && self.current_vat != VatId::ROOT {
+                            let stack = if is_engine_failure {
+                                Vec::new()
+                            } else {
+                                self.capture_stack(re.span().cloned(), built_ins)
+                            };
+                            let ending = VatEnding::from_runtime_error(&re, stack);
+                            end_vat_tree(self.vats, self.heap, self.current_vat, ending);
+                            match self.unwind_ended_vat(Some(EvalError::Runtime(re))) {
+                                Ok(next) => {
+                                    action = next;
+                                    continue;
+                                }
+                                Err(e) => {
+                                    self.finish_all_active_breakers();
+                                    return Err(e);
+                                }
+                            }
+                        }
+                        if re.ends_run() && self.current_vat == VatId::ROOT {
+                            if self.is_repl {
+                                self.end_active_child_vats_on_repl_failure();
+                            } else {
+                                end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                            }
+                        }
+                        let re = self.relocate_if_system_error(re, built_ins);
+                        self.finish_all_active_breakers();
+                        return Err(EvalError::Runtime(re));
                     }
                 }
-                Err(EvalError::Runtime(mut re)) => {
-                    if re.span().is_none()
-                        && !(re.ends_run()
-                            && re.problem().tag().as_str() == Some("core.problem.EngineFailure@1"))
-                        && let Some(sp) = self.enclosing_span_in_current_frame()
-                    {
-                        re = re.with_span(sp);
+                Err(EvalError::Exit(code)) => {
+                    self.pending_built_ins = None;
+                    if self.current_vat != VatId::ROOT {
+                        let ending = VatEnding::new(
+                            Problem::Exited {
+                                status: BigInt::from(code),
+                            },
+                            Vec::new(),
+                        );
+                        end_vat_tree(self.vats, self.heap, self.current_vat, ending);
+                        match self.unwind_ended_vat(Some(EvalError::Exit(code))) {
+                            Ok(next) => {
+                                action = next;
+                                continue;
+                            }
+                            Err(e) => {
+                                self.finish_all_active_breakers();
+                                return Err(e);
+                            }
+                        }
                     }
-                    let built_ins = self.pending_built_ins.take().unwrap_or_default();
-                    let re = self.relocate_if_system_error(re, built_ins);
+                    end_all_children_of(self.vats, self.heap, VatId::ROOT);
                     self.finish_all_active_breakers();
-                    return Err(EvalError::Runtime(re));
+                    return Err(EvalError::Exit(code));
+                }
+                Err(EvalError::Interrupted) => {
+                    self.pending_built_ins = None;
+                    if self.is_repl {
+                        self.end_interrupted_vats();
+                    } else {
+                        end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                    }
+                    self.finish_all_active_breakers();
+                    return Err(EvalError::Interrupted);
                 }
                 Err(e) => {
                     self.pending_built_ins = None;
@@ -3026,11 +3388,134 @@ impl<'a> Vm<'a> {
                     try_expr_id,
                     finally_block,
                 } => {
+                    if matches!(reason, UnwindReason::EndedVat(_))
+                        || self.vats.is_ended(self.current_vat)
+                    {
+                        continue;
+                    }
                     self.cont_stack.push(Cont::FinallyResume {
                         try_expr_id,
                         pending: FinallyPending::Unwind(reason),
                     });
                     return Ok(VmAction::Eval(finally_block));
+                }
+                Cont::VatCall {
+                    caller_vat,
+                    callee_vat,
+                    is_init,
+                    callee_call_base,
+                    call_span,
+                    call_built_ins,
+                    ..
+                } => {
+                    self.call_stack.truncate(callee_call_base);
+                    self.current_vat = caller_vat;
+                    match reason {
+                        UnwindReason::EndedVat(host_err) => {
+                            if is_init && !self.vats.is_ended(callee_vat) {
+                                end_vat_tree(
+                                    self.vats,
+                                    self.heap,
+                                    callee_vat,
+                                    VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
+                                );
+                            }
+                            if !self.vats.is_ended(caller_vat) {
+                                let caller_stack =
+                                    self.capture_stack(Some(call_span), call_built_ins);
+                                let err_obj = make_vat_ended_error(
+                                    caller_vat,
+                                    callee_vat,
+                                    self.vats,
+                                    caller_stack,
+                                );
+                                reason = UnwindReason::Error(err_obj);
+                            } else {
+                                reason = UnwindReason::EndedVat(host_err);
+                            }
+                        }
+                        UnwindReason::Error(err_obj) => {
+                            if self.vats.is_ended(caller_vat) {
+                                if is_init && !self.vats.is_ended(callee_vat) {
+                                    end_vat_tree(
+                                        self.vats,
+                                        self.heap,
+                                        callee_vat,
+                                        VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
+                                    );
+                                }
+                                reason = UnwindReason::EndedVat(None);
+                                continue;
+                            }
+                            let crossed = cross_value(
+                                &RuntimeValue::Error(err_obj),
+                                callee_vat,
+                                caller_vat,
+                                self.vats,
+                                None,
+                            );
+                            let RuntimeValue::Error(ref crossed_arc) = crossed else {
+                                unreachable!("crossing Error always returns Error");
+                            };
+                            let crossed_arc = Arc::clone(crossed_arc);
+                            if is_init && !self.vats.is_ended(callee_vat) {
+                                end_vat_tree(
+                                    self.vats,
+                                    self.heap,
+                                    callee_vat,
+                                    VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
+                                );
+                            }
+                            reason = UnwindReason::Error(crossed_arc);
+                        }
+                        UnwindReason::Breaker { id, val } => {
+                            if is_init && !self.vats.is_ended(callee_vat) {
+                                end_vat_tree(
+                                    self.vats,
+                                    self.heap,
+                                    callee_vat,
+                                    VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
+                                );
+                            }
+                            let entry = self.heap.breaker(id);
+                            let owner_vat = entry.owner_vat;
+                            if self.vats.is_ended(owner_vat) || !entry.active {
+                                if !self.vats.is_ended(caller_vat) {
+                                    let caller_stack =
+                                        self.capture_stack(Some(call_span), call_built_ins);
+                                    let err_obj = make_vat_ended_error(
+                                        caller_vat,
+                                        callee_vat,
+                                        self.vats,
+                                        caller_stack,
+                                    );
+                                    reason = UnwindReason::Error(err_obj);
+                                } else {
+                                    reason = UnwindReason::EndedVat(None);
+                                }
+                            } else {
+                                reason = UnwindReason::Breaker { id, val };
+                            }
+                        }
+                        other => reason = other,
+                    }
+                }
+                Cont::VatMakeModule(st) => {
+                    self.call_stack.truncate(st.saved_call_base);
+                    self.current_vat = st.state.caller_vat;
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                    if let UnwindReason::Error(err_obj) = reason {
+                        let inner_err = match err_obj.to_runtime_error() {
+                            Some(re) => EvalError::Runtime(re),
+                            None => EvalError::Thrown(err_obj),
+                        };
+                        return Err(format_module_eval_error(&st.pending, inner_err));
+                    }
+                }
+                Cont::VatMakeInit(st) => {
+                    self.call_stack.truncate(st.saved_call_base);
+                    self.current_vat = st.state.caller_vat;
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
                 }
                 _ => {}
             }
@@ -3044,6 +3529,7 @@ impl<'a> Vm<'a> {
                 };
                 Ok(VmAction::Uncaught(err))
             }
+            UnwindReason::EndedVat(host_err) => Err(host_err.unwrap_or(EvalError::Interrupted)),
             UnwindReason::Return(val)
             | UnwindReason::LocalBreak { val, .. }
             | UnwindReason::Breaker { val, .. } => Ok(VmAction::Value(val)),
@@ -3770,64 +4256,115 @@ impl<'a> Vm<'a> {
             }
             Cont::GuardCheckAfter { after } => self.finish_guard_after(after),
             Cont::GuardEval(ge) => self.resume_guard_eval(*ge, val),
+            Cont::CoercionAfterTargetInstanceOf {
+                val: orig_val,
+                target_fwd,
+                err_span,
+            } => {
+                if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
+                    return Ok(VmAction::Value(Some(orig_val)));
+                }
+                self.start_coercion_after_instanceof(
+                    orig_val,
+                    CoercionTarget::Forwarder(target_fwd),
+                    err_span,
+                )
+            }
             Cont::CoercionAfterOpAs {
                 val: orig_val,
-                target_cls,
+                target,
                 err_span,
             } => match val {
-                None => self.start_coercion_from(orig_val, target_cls, err_span),
-                Some(res) => {
-                    if !target_cls.is_instance(&res) {
-                        return Err(self.with_builtin_frame(
-                            EvalError::Runtime(
-                                problem_err(Problem::AsWrongResult {
-                                    method_name: Wtf8String::from("op as"),
-                                    to_class_name: target_cls.name_wtf8(),
-                                    class_name: res.class_name_wtf8(),
-                                })
-                                .with_span(err_span),
-                            ),
-                            "infix as",
-                            "core:base",
-                        ));
-                    }
-                    Ok(VmAction::Value(Some(res)))
-                }
+                None => self.start_coercion_from(orig_val, target, err_span),
+                Some(res) => self.verify_coercion_result(res, "op as", target, err_span),
             },
             Cont::CoercionAfterOpAsFrom {
                 from_class_name,
-                target_cls,
+                target,
                 err_span,
             } => match val {
                 None => Err(self.with_builtin_frame(
                     EvalError::Runtime(
                         problem_err(Problem::NotConvertible {
                             class_name: from_class_name,
-                            to_class_name: target_cls.name_wtf8(),
+                            to_class_name: target.target_name(),
                         })
                         .with_span(err_span),
                     ),
                     "infix as",
                     "core:base",
                 )),
-                Some(res) => {
-                    if !target_cls.is_instance(&res) {
-                        return Err(self.with_builtin_frame(
-                            EvalError::Runtime(
-                                problem_err(Problem::AsWrongResult {
-                                    method_name: Wtf8String::from("op as from"),
-                                    to_class_name: target_cls.name_wtf8(),
-                                    class_name: res.class_name_wtf8(),
-                                })
-                                .with_span(err_span),
-                            ),
-                            "infix as",
-                            "core:base",
-                        ));
-                    }
-                    Ok(VmAction::Value(Some(res)))
-                }
+                Some(res) => self.verify_coercion_result(res, "op as from", target, err_span),
             },
+            Cont::CoercionVerifyInstanceOf {
+                ans,
+                method_name,
+                target_name,
+                err_span,
+            } => {
+                if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
+                    return Ok(VmAction::Value(Some(ans)));
+                }
+                Err(self.with_builtin_frame(
+                    EvalError::Runtime(
+                        problem_err(Problem::AsWrongResult {
+                            method_name: Wtf8String::from(method_name),
+                            to_class_name: target_name,
+                            class_name: ans.class_name_wtf8(),
+                        })
+                        .with_span(err_span),
+                    ),
+                    "infix as",
+                    "core:base",
+                ))
+            }
+            Cont::VatCall {
+                caller_vat,
+                callee_vat,
+                callee_call_base,
+                ..
+            } => {
+                self.call_stack.truncate(callee_call_base);
+                self.current_vat = caller_vat;
+                if self.vats.is_ended(caller_vat) {
+                    return self.unwind_ended_vat(None);
+                }
+                let crossed = val.map(|v| cross_value(&v, callee_vat, caller_vat, self.vats, None));
+                Ok(VmAction::Value(crossed))
+            }
+            Cont::VatMakeModule(st) => {
+                self.call_stack.truncate(st.saved_call_base);
+                let rec = val.expect("module exports record result is never void");
+                if let Err(err) =
+                    finish_system_module_eval(&st.pending, rec, self.vats, st.state.child_id)
+                {
+                    abort_vat_make(st.state.child_id, self.vats, self.heap);
+                    self.current_vat = st.state.caller_vat;
+                    let make_name = Wtf8String::from("make");
+                    return Err(self.finish_builtin_call_err(
+                        err,
+                        &st.call_span,
+                        &make_name,
+                        "core:base",
+                        false,
+                        &st.call_built_ins,
+                    ));
+                }
+                self.continue_vat_make(
+                    st.state,
+                    st.saved_call_base,
+                    st.call_span,
+                    st.call_built_ins,
+                )
+            }
+            Cont::VatMakeInit(st) => {
+                self.call_stack.truncate(st.saved_call_base);
+                self.current_vat = st.state.caller_vat;
+                let init_fn =
+                    val.expect("desugared VatProgram body always evaluates to init Function");
+                let vat_obj = finish_vat_make_init(st.state, init_fn, self.vats);
+                Ok(VmAction::Value(Some(RuntimeValue::Vat(vat_obj))))
+            }
             Cont::MakeClassSuper {
                 class_code_id,
                 super_span,
@@ -3858,8 +4395,18 @@ impl<'a> Vm<'a> {
                 if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = v {
                     return self.dispatch_user_class_op(uh.clone(), op_name, Vec::new(), span);
                 }
+                if let RuntimeValue::Forwarder(ref fwd) = v {
+                    return self.start_forwarder_call(
+                        fwd.clone(),
+                        Wtf8String::from(op_name),
+                        Vec::new(),
+                        BTreeMap::new(),
+                        span,
+                        CallBuiltIns::none(),
+                    );
+                }
                 let out = eval_unary(op, &v).map_err(|e| {
-                    let is_missing = is_missing_method_problem(&e, false);
+                    let is_missing = is_missing_method_problem(&e, false, Some(op_name));
                     let err = EvalError::Runtime(e.with_span(span));
                     if is_missing {
                         err
@@ -3894,17 +4441,56 @@ impl<'a> Vm<'a> {
                 let rv = require_val(val, "a method argument", span_or(&right_span, &span))?;
                 let infix_name = binary_op_infix_name(op);
                 if op == BinaryOp::As {
-                    let RuntimeValue::Class(ref target_cls) = rv else {
-                        let out = eval_as(&left_val, &rv).map_err(|e| {
-                            self.with_builtin_frame(
-                                EvalError::Runtime(e.with_span(span)),
-                                "infix as",
-                                "core:base",
-                            )
-                        })?;
-                        return Ok(VmAction::Value(Some(out)));
-                    };
-                    return self.start_coercion(left_val, target_cls.clone(), span);
+                    match &rv {
+                        RuntimeValue::Class(target_cls) => {
+                            return self.start_coercion(
+                                left_val,
+                                CoercionTarget::Class(target_cls.clone()),
+                                span,
+                            );
+                        }
+                        RuntimeValue::Forwarder(target_fwd) => {
+                            return self.start_coercion(
+                                left_val,
+                                CoercionTarget::Forwarder(target_fwd.clone()),
+                                span,
+                            );
+                        }
+                        _ => {
+                            let out = eval_as(&left_val, &rv).map_err(|e| {
+                                self.with_builtin_frame(
+                                    EvalError::Runtime(e.with_span(span)),
+                                    "infix as",
+                                    "core:base",
+                                )
+                            })?;
+                            return Ok(VmAction::Value(Some(out)));
+                        }
+                    }
+                }
+                if op == BinaryOp::InstanceOf
+                    && let RuntimeValue::Forwarder(ref target_fwd) = rv
+                {
+                    return self.start_forwarder_call(
+                        target_fwd.clone(),
+                        Wtf8String::from("op instanceof from"),
+                        vec![left_val],
+                        BTreeMap::new(),
+                        span,
+                        CallBuiltIns::single("infix instanceof", "core:base"),
+                    );
+                }
+                if let RuntimeValue::Forwarder(ref fwd) = left_val
+                    && let Some(op_name) = binary_op_method_name(op)
+                {
+                    return self.start_forwarder_call(
+                        fwd.clone(),
+                        Wtf8String::from(op_name),
+                        vec![rv],
+                        BTreeMap::new(),
+                        span,
+                        CallBuiltIns::single(infix_name, "core:base"),
+                    );
                 }
                 if let RuntimeValue::UserObject(ref oh) = left_val
                     && let Some(op_name) = binary_op_method_name(op)
@@ -4044,6 +4630,28 @@ impl<'a> Vm<'a> {
                         BTreeMap::new(),
                         span,
                     );
+                }
+                if let RuntimeValue::Forwarder(ref fwd) = recv
+                    && !matches!(name.as_str(), Some("class" | "iota"))
+                {
+                    let mut get_buf = Wtf8Buf::new();
+                    get_buf.push_str("get ");
+                    get_buf.push_wtf8(&name);
+                    let get_name = get_buf.into_string();
+                    return self.start_forwarder_call(
+                        fwd.clone(),
+                        get_name,
+                        Vec::new(),
+                        BTreeMap::new(),
+                        span,
+                        CallBuiltIns::none(),
+                    );
+                }
+                if let RuntimeValue::Vat(ref vh) = recv
+                    && matches!(name.as_str(), Some("children" | "ended" | "endReason"))
+                {
+                    let out = self.eval_vat_getter(vh, &name);
+                    return Ok(VmAction::Value(out));
                 }
                 let out = eval_getter(&recv, &name).map_err(|e| attach_span_stamped(e, &span))?;
                 Ok(VmAction::Value(out))
@@ -4296,8 +4904,18 @@ impl<'a> Vm<'a> {
                 if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = receiver {
                     return self.dispatch_user_class_op(uh.clone(), "op []", vec![kv], span);
                 }
+                if let RuntimeValue::Forwarder(ref fwd) = receiver {
+                    return self.start_forwarder_call(
+                        fwd.clone(),
+                        Wtf8String::from("op []"),
+                        vec![kv],
+                        BTreeMap::new(),
+                        span,
+                        CallBuiltIns::none(),
+                    );
+                }
                 let out = eval_index(&receiver, &kv).map_err(|e| {
-                    let is_missing = is_missing_method_problem(&e, false);
+                    let is_missing = is_missing_method_problem(&e, false, Some("op []"));
                     let err = EvalError::Runtime(e.with_span(span));
                     if is_missing {
                         err
@@ -4900,6 +5518,131 @@ impl<'a> Vm<'a> {
             };
         }
 
+        if let RuntimeValue::Forwarder(ref fwd) = recv {
+            let call_name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
+            let is_universal = matches!(
+                call_name.as_str(),
+                Some(
+                    "get class" | "get iota" | "hash" | "op :==:" | "op :<=>:" | "op ==" | "op <=>"
+                )
+            );
+            if !is_universal {
+                return self.start_forwarder_call(
+                    fwd.clone(),
+                    call_name,
+                    pos_args,
+                    keywords,
+                    span,
+                    built_ins,
+                );
+            }
+            let next_iota_id = &mut self
+                .vats
+                .get_mut(self.current_vat)
+                .expect("active vat present")
+                .next_iota_id;
+            let out = eval_method_call(
+                &recv,
+                &call_name,
+                &pos_args,
+                &keywords,
+                next_iota_id,
+                self.heap,
+                self.interrupt,
+            )
+            .map_err(|e| {
+                self.finish_builtin_call_err(e, &span, &call_name, "core:base", false, &built_ins)
+            })?;
+            return Ok(VmAction::Value(out));
+        }
+
+        if let RuntimeValue::Vats(ref vh) = recv
+            && method_name.as_ref().and_then(|n| n.as_str()) == Some("make")
+        {
+            let make_name = Wtf8String::from("make");
+            check_positional_count(&make_name, 1, Some(1), pos_args.len()).map_err(|e| {
+                self.settle_err_built_ins(built_ins.for_call.clone());
+                EvalError::Runtime(e.with_span(span.clone()))
+            })?;
+            check_allowed_keywords(&make_name, &keywords, &["grant"]).map_err(|e| {
+                self.settle_err_built_ins(built_ins.for_call.clone());
+                EvalError::Runtime(e.with_span(span.clone()))
+            })?;
+            let grant_val = keywords.get(&Wtf8String::from("grant"));
+            return self.start_vat_make(vh.clone(), &pos_args[0], grant_val, span, built_ins);
+        }
+
+        if let RuntimeValue::Vat(ref vh) = recv
+            && let Some(ref mname) = method_name
+        {
+            match mname.as_str() {
+                Some("init") => {
+                    return self.start_vat_init(vh.clone(), pos_args, keywords, span, built_ins);
+                }
+                Some("end") => {
+                    check_positional_count(mname, 0, Some(0), pos_args.len()).map_err(|e| {
+                        self.settle_err_built_ins(built_ins.for_call.clone());
+                        EvalError::Runtime(e.with_span(span.clone()))
+                    })?;
+                    check_no_keywords(mname, &keywords).map_err(|e| {
+                        self.settle_err_built_ins(built_ins.for_call.clone());
+                        EvalError::Runtime(e.with_span(span.clone()))
+                    })?;
+                    end_vat_tree(
+                        self.vats,
+                        self.heap,
+                        vh.target_vat(),
+                        VatEnding::new(Problem::EndedByController {}, Vec::new()),
+                    );
+                    if self.vats.is_ended(self.current_vat) {
+                        return self.unwind_ended_vat(None);
+                    }
+                    return Ok(VmAction::Value(None));
+                }
+                Some("reap") => {
+                    check_positional_count(mname, 1, Some(1), pos_args.len()).map_err(|e| {
+                        self.settle_err_built_ins(built_ins.for_call.clone());
+                        EvalError::Runtime(e.with_span(span.clone()))
+                    })?;
+                    check_no_keywords(mname, &keywords).map_err(|e| {
+                        self.settle_err_built_ins(built_ins.for_call.clone());
+                        EvalError::Runtime(e.with_span(span.clone()))
+                    })?;
+                    self.eval_vat_reap(vh, &pos_args[0]).map_err(|e| {
+                        self.finish_builtin_call_err(
+                            e,
+                            &span,
+                            mname,
+                            "core:base",
+                            false,
+                            &built_ins,
+                        )
+                    })?;
+                    return Ok(VmAction::Value(None));
+                }
+                Some("get children" | "get ended" | "get endReason") => {
+                    check_positional_count(mname, 0, Some(0), pos_args.len()).map_err(|e| {
+                        self.settle_err_built_ins(built_ins.for_call.clone());
+                        EvalError::Runtime(e.with_span(span.clone()))
+                    })?;
+                    check_no_keywords(mname, &keywords).map_err(|e| {
+                        self.settle_err_built_ins(built_ins.for_call.clone());
+                        EvalError::Runtime(e.with_span(span.clone()))
+                    })?;
+                    let getter = Wtf8String::from(
+                        mname
+                            .as_str()
+                            .expect("checked")
+                            .strip_prefix("get ")
+                            .expect("checked"),
+                    );
+                    let out = self.eval_vat_getter(vh, &getter);
+                    return Ok(VmAction::Value(out));
+                }
+                _ => {}
+            }
+        }
+
         if let RuntimeValue::Breaker(ref bh) = recv
             && method_name.as_ref().and_then(|n| n.as_str()) == Some("break")
         {
@@ -5158,10 +5901,36 @@ impl<'a> Vm<'a> {
                 && pos_args.len() == 2
                 && keywords.is_empty()
             {
-                if rest == "as"
-                    && let RuntimeValue::Class(ref target_cls) = pos_args[1]
+                if rest == "as" {
+                    match &pos_args[1] {
+                        RuntimeValue::Class(target_cls) => {
+                            return self.start_coercion(
+                                pos_args[0].clone(),
+                                CoercionTarget::Class(target_cls.clone()),
+                                span,
+                            );
+                        }
+                        RuntimeValue::Forwarder(target_fwd) => {
+                            return self.start_coercion(
+                                pos_args[0].clone(),
+                                CoercionTarget::Forwarder(target_fwd.clone()),
+                                span,
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+                if rest == "instanceof"
+                    && let RuntimeValue::Forwarder(ref target_fwd) = pos_args[1]
                 {
-                    return self.start_coercion(pos_args[0].clone(), target_cls.clone(), span);
+                    return self.start_forwarder_call(
+                        target_fwd.clone(),
+                        Wtf8String::from("op instanceof from"),
+                        vec![pos_args[0].clone()],
+                        BTreeMap::new(),
+                        span,
+                        CallBuiltIns::single("infix instanceof", "core:base"),
+                    );
                 }
                 if let Some((infix_name, op_name)) = match rest {
                     "+" => Some(("infix +", "op +")),
@@ -5193,6 +5962,16 @@ impl<'a> Vm<'a> {
                             op_name,
                             pos_args[1].clone(),
                             span,
+                        );
+                    }
+                    if let RuntimeValue::Forwarder(ref fwd) = pos_args[0] {
+                        return self.start_forwarder_call(
+                            fwd.clone(),
+                            Wtf8String::from(op_name),
+                            vec![pos_args[1].clone()],
+                            BTreeMap::new(),
+                            span,
+                            CallBuiltIns::single(infix_name, "core:base"),
                         );
                     }
                 }
@@ -5815,7 +6594,12 @@ impl<'a> Vm<'a> {
         } else {
             (arg_guards, result_guard)
         };
-        if self.call_stack.len() >= MAX_CALL_DEPTH {
+        let per_vat_depth = self
+            .call_stack
+            .iter()
+            .filter(|f| f.vat_id == self.current_vat)
+            .count();
+        if per_vat_depth >= MAX_CALL_DEPTH || self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
             return Err(EvalError::Runtime(
                 problem_err(Problem::EngineFailure {
                     kind: Wtf8String::from("stackOverflow"),
@@ -5914,6 +6698,7 @@ impl<'a> Vm<'a> {
             return_breaker,
         });
         self.call_stack.push(CallFrame {
+            vat_id: self.current_vat,
             code: callee_code,
             func_id,
             class_env,
@@ -5928,19 +6713,437 @@ impl<'a> Vm<'a> {
     }
 
     // -----------------------------------------------------------------------
+    // Cross-vat calls (`Forwarder` and `Vat`)
+    // -----------------------------------------------------------------------
+
+    fn eval_vat_getter(&mut self, vh: &VatObjHandle, name: &Wtf8String) -> Option<RuntimeValue> {
+        let target = vh.target_vat();
+        match name.as_str() {
+            Some("ended") => Some(RuntimeValue::Data(Value::Boolean(
+                self.vats.is_ended(target),
+            ))),
+            Some("endReason") => self
+                .vats
+                .get(target)
+                .and_then(|v| v.ending.as_ref())
+                .map(|e| RuntimeValue::Data(Value::Pickle(e.end_reason().clone()))),
+            Some("children") => {
+                let child_ids = self
+                    .vats
+                    .get(target)
+                    .map(|v| v.children_ids())
+                    .unwrap_or_default();
+                let owner_vat = vh.vat_id();
+                let vat_state = self
+                    .vats
+                    .get_mut(owner_vat)
+                    .expect("controller vat present");
+                let child_handles =
+                    vh.resolve_children(&child_ids, &mut || vat_state.alloc_iota_id());
+                let mut builder = RuntimeArrayBuilder::new();
+                for ch in child_handles {
+                    builder
+                        .push(RuntimeValue::Vat(ch))
+                        .expect("children array fits limit");
+                }
+                Some(builder.finish().expect("children array fits limit"))
+            }
+            _ => None,
+        }
+    }
+
+    fn eval_vat_reap(
+        &mut self,
+        parent_vh: &VatObjHandle,
+        child_arg: &RuntimeValue,
+    ) -> Result<(), EvalError> {
+        let RuntimeValue::Vat(child_vh) = child_arg else {
+            return Err(EvalError::Runtime(arg_wrong_class(
+                &Wtf8String::from("reap"),
+                1,
+                &["Vat"],
+                child_arg.class_name().as_ref(),
+            )));
+        };
+        let parent_vat = parent_vh.target_vat();
+        let child_vat = child_vh.target_vat();
+        let is_child = self
+            .vats
+            .get(parent_vat)
+            .is_some_and(|v| v.children_ids().contains(&child_vat));
+        if !is_child {
+            return Err(EvalError::Runtime(problem_err(Problem::NotAChildVat {})));
+        }
+        if !self.vats.is_ended(child_vat) {
+            return Err(EvalError::Runtime(problem_err(Problem::VatNotEnded {})));
+        }
+        if let Some(pv) = self.vats.get(parent_vat) {
+            pv.reap_child(child_vat);
+        }
+        parent_vh.drop_cached_child(child_vat);
+        self.vats.note_weak_alloc();
+        Ok(())
+    }
+
+    fn start_vat_make(
+        &mut self,
+        vats_handle: VatsHandle,
+        program_val: &RuntimeValue,
+        grant_val: Option<&RuntimeValue>,
+        call_span: Span,
+        call_built_ins: CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let make_name = Wtf8String::from("make");
+        let state = begin_vat_make(
+            &vats_handle,
+            program_val,
+            grant_val,
+            self.current_vat,
+            false,
+            self.heap,
+            self.vats,
+        )
+        .map_err(|e| {
+            self.finish_builtin_call_err(
+                e,
+                &call_span,
+                &make_name,
+                "core:base",
+                false,
+                &call_built_ins,
+            )
+        })?;
+        let saved_call_base = self.call_stack.len();
+        self.continue_vat_make(state, saved_call_base, call_span, call_built_ins)
+    }
+
+    fn continue_vat_make(
+        &mut self,
+        mut state: PendingVatMake,
+        saved_call_base: usize,
+        call_span: Span,
+        call_built_ins: CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let make_name = Wtf8String::from("make");
+        let step = match advance_vat_make(&mut state, self.vats, self.heap) {
+            Ok(step) => step,
+            Err(err) => {
+                self.current_vat = state.caller_vat;
+                return Err(self.finish_builtin_call_err(
+                    err,
+                    &call_span,
+                    &make_name,
+                    "core:base",
+                    false,
+                    &call_built_ins,
+                ));
+            }
+        };
+        let child_id = state.child_id;
+        match step {
+            VatMakeStep::EvalModule(pending) => {
+                let code = Rc::clone(&pending.code);
+                let root_expr = code.root_expr;
+                let frame_size = code.root_frame_size as usize;
+                self.cont_stack
+                    .push(Cont::VatMakeModule(Box::new(VatMakeModuleCont {
+                        state,
+                        pending,
+                        saved_call_base,
+                        call_span,
+                        call_built_ins,
+                    })));
+                self.call_stack.push(CallFrame {
+                    vat_id: child_id,
+                    code,
+                    func_id: None,
+                    class_env: None,
+                    method_name: None,
+                    call_site: None,
+                    is_outermost: false,
+                    built_ins: Vec::new(),
+                    ctor_call_span: None,
+                    locals: vec![LocalSlot::Val(None); frame_size],
+                });
+                self.current_vat = child_id;
+                Ok(VmAction::Eval(root_expr))
+            }
+            VatMakeStep::EvalInit { code, extra_roots } => {
+                let root_expr = code.root_expr;
+                let frame_size = code.root_frame_size as usize;
+                self.cont_stack
+                    .push(Cont::VatMakeInit(Box::new(VatMakeInitCont {
+                        state,
+                        extra_roots,
+                        saved_call_base,
+                    })));
+                self.call_stack.push(CallFrame {
+                    vat_id: child_id,
+                    code,
+                    func_id: None,
+                    class_env: None,
+                    method_name: None,
+                    call_site: None,
+                    is_outermost: false,
+                    built_ins: Vec::new(),
+                    ctor_call_span: None,
+                    locals: vec![LocalSlot::Val(None); frame_size],
+                });
+                self.current_vat = child_id;
+                Ok(VmAction::Eval(root_expr))
+            }
+        }
+    }
+
+    fn start_vat_init(
+        &mut self,
+        vh: VatObjHandle,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_span: Span,
+        built_ins: CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let caller_vat = self.current_vat;
+        let callee_vat = vh.target_vat();
+        let mut call_built_ins = built_ins.for_call.clone();
+        if !built_ins.is_callback {
+            call_built_ins.insert(0, RawStackFrame::built_in("init", "core:base"));
+        }
+
+        if self.vats.is_ended(caller_vat) {
+            return self.unwind_ended_vat(None);
+        }
+        if self.vats.is_ended(callee_vat) {
+            let caller_stack = self.capture_stack(Some(call_span), call_built_ins);
+            let err_obj = make_vat_ended_error(caller_vat, callee_vat, self.vats, caller_stack);
+            return self.unwind(UnwindReason::Error(err_obj));
+        }
+
+        // Check depth ceiling before entering child vat.
+        if self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::EngineFailure {
+                    kind: Wtf8String::from("stackOverflow"),
+                    message: None,
+                })
+                .ending_run(),
+            ));
+        }
+
+        let init_state = self
+            .vats
+            .get_mut(callee_vat)
+            .map(|v| std::mem::replace(&mut v.init_state, VatInitState::Started));
+        let Some(VatInitState::Pending {
+            declares_main,
+            is_top_level,
+            init_fn,
+        }) = init_state
+        else {
+            return Err(self.finish_builtin_call_err(
+                EvalError::Runtime(problem_err(Problem::VatAlreadyInitialized {})),
+                &call_span,
+                &Wtf8String::from("init"),
+                "core:base",
+                false,
+                &built_ins,
+            ));
+        };
+
+        // Validate arguments against `VatMains::init_error`.
+        let kw_keys: Vec<Wtf8String> = keywords.keys().cloned().collect();
+        if let Some(arg_err) =
+            flan_parse::init_error_for_flags(declares_main, is_top_level, pos_args.len(), &kw_keys)
+        {
+            end_vat_tree(
+                self.vats,
+                self.heap,
+                callee_vat,
+                VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
+            );
+            return Err(self.finish_builtin_call_err(
+                EvalError::Runtime(arg_err),
+                &call_span,
+                &Wtf8String::from("init"),
+                "core:base",
+                false,
+                &built_ins,
+            ));
+        }
+
+        let (in_args, in_kw) = if is_top_level {
+            let mut ic = InternalCrossing::default();
+            cross_args(
+                &pos_args,
+                &keywords,
+                caller_vat,
+                callee_vat,
+                self.vats,
+                Some(&mut ic),
+            )
+        } else {
+            cross_args(
+                &pos_args, &keywords, caller_vat, callee_vat, self.vats, None,
+            )
+        };
+
+        self.cont_stack.push(Cont::VatCall {
+            caller_vat,
+            callee_vat,
+            is_init: true,
+            callee_call_base: self.call_stack.len(),
+            call_span,
+            call_built_ins,
+            caller_for_call_built_ins: Vec::new(),
+        });
+        self.current_vat = callee_vat;
+
+        self.dispatch_call_with_built_ins(
+            init_fn,
+            None,
+            in_args,
+            in_kw,
+            Span::default(),
+            CallBuiltIns::none(),
+        )
+    }
+
+    fn start_forwarder_call(
+        &mut self,
+        fwd: ForwarderHandle,
+        method_name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_span: Span,
+        built_ins: CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let caller_vat = self.current_vat;
+        let callee_vat = fwd.origin_vat();
+        let caller_for_call_built_ins = built_ins.for_call.clone();
+        let mut call_built_ins = built_ins.for_call.clone();
+        if !built_ins.is_callback {
+            call_built_ins.insert(0, RawStackFrame::built_in(method_name.clone(), "core:base"));
+        }
+
+        if self.vats.is_ended(caller_vat) {
+            return self.unwind_ended_vat(None);
+        }
+        if self.vats.is_ended(callee_vat) {
+            let caller_stack = self.capture_stack(Some(call_span), call_built_ins);
+            let err_obj = make_vat_ended_error(caller_vat, callee_vat, self.vats, caller_stack);
+            return self.unwind(UnwindReason::Error(err_obj));
+        }
+
+        if self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::EngineFailure {
+                    kind: Wtf8String::from("stackOverflow"),
+                    message: None,
+                })
+                .ending_run(),
+            ));
+        }
+
+        let Some(origin) = self
+            .vats
+            .lookup_origin(callee_vat, IdentityKey::Forwarder(fwd.uid()))
+            .cloned()
+        else {
+            let caller_stack = self.capture_stack(Some(call_span), call_built_ins);
+            let err_obj = make_vat_ended_error(caller_vat, callee_vat, self.vats, caller_stack);
+            return self.unwind(UnwindReason::Error(err_obj));
+        };
+
+        let (in_args, in_kw) = cross_args(
+            &pos_args, &keywords, caller_vat, callee_vat, self.vats, None,
+        );
+
+        self.cont_stack.push(Cont::VatCall {
+            caller_vat,
+            callee_vat,
+            is_init: false,
+            callee_call_base: self.call_stack.len(),
+            call_span,
+            call_built_ins,
+            caller_for_call_built_ins,
+        });
+        self.current_vat = callee_vat;
+
+        let dispatch_name = if method_name.as_str() == Some("op ()") {
+            None
+        } else {
+            Some(method_name)
+        };
+        self.dispatch_call_with_built_ins(
+            origin,
+            dispatch_name,
+            in_args,
+            in_kw,
+            Span::default(),
+            CallBuiltIns::none(),
+        )
+    }
+
+    // -----------------------------------------------------------------------
     // User-defined classes, object construction, method dispatch, coercion
     // -----------------------------------------------------------------------
 
     fn start_coercion(
         &mut self,
         val: RuntimeValue,
-        target_cls: ClassObject,
+        target: CoercionTarget,
         err_span: Span,
     ) -> Result<VmAction, EvalError> {
-        if target_cls.is_instance(&val) {
-            return Ok(VmAction::Value(Some(val)));
+        match &target {
+            CoercionTarget::Class(target_cls) => {
+                if target_cls.is_instance(&val) {
+                    return Ok(VmAction::Value(Some(val)));
+                }
+                self.start_coercion_after_instanceof(val, target, err_span)
+            }
+            CoercionTarget::Forwarder(target_fwd) => {
+                let fwd = target_fwd.clone();
+                self.cont_stack.push(Cont::CoercionAfterTargetInstanceOf {
+                    val: val.clone(),
+                    target_fwd: fwd.clone(),
+                    err_span: err_span.clone(),
+                });
+                self.start_forwarder_call(
+                    fwd,
+                    Wtf8String::from("op instanceof from"),
+                    vec![val],
+                    BTreeMap::new(),
+                    err_span,
+                    CallBuiltIns::single("infix as", "core:base"),
+                )
+            }
         }
+    }
+
+    fn start_coercion_after_instanceof(
+        &mut self,
+        val: RuntimeValue,
+        target: CoercionTarget,
+        err_span: Span,
+    ) -> Result<VmAction, EvalError> {
         let op_as = Wtf8String::from("op as");
+        if let RuntimeValue::Forwarder(ref fwd) = val {
+            let target_arg = target.to_value();
+            let fwd_cloned = fwd.clone();
+            self.cont_stack.push(Cont::CoercionAfterOpAs {
+                val,
+                target,
+                err_span: err_span.clone(),
+            });
+            return self.start_forwarder_call(
+                fwd_cloned,
+                op_as,
+                vec![target_arg],
+                BTreeMap::new(),
+                err_span,
+                CallBuiltIns::single("infix as", "core:base"),
+            );
+        }
         if let RuntimeValue::UserObject(ref oh) = val {
             let obj = self.heap.user_object(oh.id);
             if !obj.ready {
@@ -5963,11 +7166,11 @@ impl<'a> Vm<'a> {
                 .method_table
                 .contains_key(&op_as)
             {
-                let target_arg = RuntimeValue::Class(target_cls.clone());
+                let target_arg = target.to_value();
                 let oh_cloned = oh.clone();
                 self.cont_stack.push(Cont::CoercionAfterOpAs {
                     val,
-                    target_cls,
+                    target,
                     err_span: err_span.clone(),
                 });
                 return self.dispatch_user_object_method_with_built_ins(
@@ -5979,7 +7182,7 @@ impl<'a> Vm<'a> {
                     CallBuiltIns::single("infix as", "core:base"),
                 );
             }
-            return self.start_coercion_from(val, target_cls, err_span);
+            return self.start_coercion_from(val, target, err_span);
         }
         if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = val {
             let cls = self.heap.user_class(uh.id);
@@ -5998,11 +7201,11 @@ impl<'a> Vm<'a> {
                 ));
             }
             if cls.static_method_table.contains_key(&op_as) {
-                let target_arg = RuntimeValue::Class(target_cls.clone());
+                let target_arg = target.to_value();
                 let uh_cloned = uh.clone();
                 self.cont_stack.push(Cont::CoercionAfterOpAs {
                     val,
-                    target_cls,
+                    target,
                     err_span: err_span.clone(),
                 });
                 return self.dispatch_user_class_method_with_built_ins(
@@ -6014,12 +7217,15 @@ impl<'a> Vm<'a> {
                     CallBuiltIns::single("infix as", "core:base"),
                 );
             }
-            return self.start_coercion_from(val, target_cls, err_span);
+            return self.start_coercion_from(val, target, err_span);
         }
-        if matches!(target_cls, ClassObject::UserClass(_)) {
-            return self.start_coercion_from(val, target_cls, err_span);
+        if matches!(
+            target,
+            CoercionTarget::Class(ClassObject::UserClass(_)) | CoercionTarget::Forwarder(_)
+        ) {
+            return self.start_coercion_from(val, target, err_span);
         }
-        let target_val = RuntimeValue::Class(target_cls);
+        let target_val = target.to_value();
         let converted = eval_as(&val, &target_val).map_err(|e| {
             self.with_builtin_frame(
                 EvalError::Runtime(e.with_span(err_span)),
@@ -6033,10 +7239,28 @@ impl<'a> Vm<'a> {
     fn start_coercion_from(
         &mut self,
         val: RuntimeValue,
-        target_cls: ClassObject,
+        target: CoercionTarget,
         err_span: Span,
     ) -> Result<VmAction, EvalError> {
-        if let ClassObject::UserClass(ref target_uh) = target_cls {
+        let op_as_from = Wtf8String::from("op as from");
+        if let CoercionTarget::Forwarder(ref target_fwd) = target {
+            let from_class_name = val.class_name_wtf8();
+            let fwd_cloned = target_fwd.clone();
+            self.cont_stack.push(Cont::CoercionAfterOpAsFrom {
+                from_class_name,
+                target,
+                err_span: err_span.clone(),
+            });
+            return self.start_forwarder_call(
+                fwd_cloned,
+                op_as_from,
+                vec![val],
+                BTreeMap::new(),
+                err_span,
+                CallBuiltIns::single("infix as", "core:base"),
+            );
+        }
+        if let CoercionTarget::Class(ClassObject::UserClass(ref target_uh)) = target {
             let cls = self.heap.user_class(target_uh.id);
             if !cls.ready {
                 return Err(self.with_builtin_frame(
@@ -6052,13 +7276,12 @@ impl<'a> Vm<'a> {
                     "core:base",
                 ));
             }
-            let op_as_from = Wtf8String::from("op as from");
             if cls.static_method_table.contains_key(&op_as_from) {
                 let from_class_name = val.class_name_wtf8();
                 let target_uh_cloned = target_uh.clone();
                 self.cont_stack.push(Cont::CoercionAfterOpAsFrom {
                     from_class_name,
-                    target_cls,
+                    target,
                     err_span: err_span.clone(),
                 });
                 return self.dispatch_user_class_method_with_built_ins(
@@ -6075,13 +7298,61 @@ impl<'a> Vm<'a> {
             EvalError::Runtime(
                 problem_err(Problem::NotConvertible {
                     class_name: val.class_name_wtf8(),
-                    to_class_name: target_cls.name_wtf8(),
+                    to_class_name: target.target_name(),
                 })
                 .with_span(err_span),
             ),
             "infix as",
             "core:base",
         ))
+    }
+
+    fn verify_coercion_result(
+        &mut self,
+        res: RuntimeValue,
+        method_name: &'static str,
+        target: CoercionTarget,
+        err_span: Span,
+    ) -> Result<VmAction, EvalError> {
+        match target {
+            CoercionTarget::Class(target_cls) => {
+                if !target_cls.is_instance(&res) {
+                    return Err(self.with_builtin_frame(
+                        EvalError::Runtime(
+                            problem_err(Problem::AsWrongResult {
+                                method_name: Wtf8String::from(method_name),
+                                to_class_name: target_cls.name_wtf8(),
+                                class_name: res.class_name_wtf8(),
+                            })
+                            .with_span(err_span),
+                        ),
+                        "infix as",
+                        "core:base",
+                    ));
+                }
+                Ok(VmAction::Value(Some(res)))
+            }
+            CoercionTarget::Forwarder(target_fwd) => {
+                let target_name = target_fwd
+                    .iota_name()
+                    .cloned()
+                    .unwrap_or_else(|| Wtf8String::from("Forwarder"));
+                self.cont_stack.push(Cont::CoercionVerifyInstanceOf {
+                    ans: res.clone(),
+                    method_name,
+                    target_name,
+                    err_span: err_span.clone(),
+                });
+                self.start_forwarder_call(
+                    target_fwd,
+                    Wtf8String::from("op instanceof from"),
+                    vec![res],
+                    BTreeMap::new(),
+                    err_span,
+                    CallBuiltIns::single("infix as", "core:base"),
+                )
+            }
+        }
     }
 
     fn start_make_class(
@@ -6859,29 +8130,41 @@ impl<'a> Vm<'a> {
                 }
             }
             Cont::FnReturn { .. }
+            | Cont::VatCall { .. }
+            | Cont::VatMakeModule(_)
+            | Cont::VatMakeInit(_)
             | Cont::GuardCheckAfter { .. }
             | Cont::GuardEval(_)
+            | Cont::CoercionAfterTargetInstanceOf { .. }
             | Cont::CoercionAfterOpAs { .. }
             | Cont::CoercionAfterOpAsFrom { .. }
+            | Cont::CoercionVerifyInstanceOf { .. }
             | Cont::FinishConstruct { .. }
             | Cont::CollectionIter(_) => None,
         }
     }
 
     /// Walks `cont_stack` within the current call frame (stopping at
-    /// `Cont::FnReturn` or `GuardAfter::FnReturnDone`, and falling back to the
-    /// enclosing function's or program's locating span, never the caller's;
-    /// transparent default-pass constructors whose initializers have finished
-    /// forward to the enclosing call's frame).
+    /// `Cont::VatCall`, `Cont::FnReturn`, or `GuardAfter::FnReturnDone`, and
+    /// falling back to the enclosing function's or program's locating span,
+    /// never the caller's; transparent default-pass constructors whose
+    /// initializers have finished forward to the enclosing call's frame).
     fn enclosing_span_in_current_frame(&self) -> Option<Span> {
+        let base = self.active_vat_call_base();
         let mut frame_idx = self.call_stack.len().checked_sub(1)?;
+        if frame_idx < base {
+            return None;
+        }
         for cont in self.cont_stack.iter().rev() {
             match cont {
+                Cont::VatCall { .. } | Cont::VatMakeModule(_) | Cont::VatMakeInit(_) => {
+                    return None;
+                }
                 Cont::FnReturn { func_code_id, .. }
                 | Cont::GuardCheckAfter {
                     after: GuardAfter::FnReturnDone { func_code_id, .. },
                 } => {
-                    if frame_idx > 0 && self.call_stack[frame_idx].call_site.is_none() {
+                    if frame_idx > base && self.call_stack[frame_idx].call_site.is_none() {
                         frame_idx -= 1;
                         continue;
                     }
@@ -6890,7 +8173,7 @@ impl<'a> Vm<'a> {
                     return span_non_empty(sp).then(|| stamp_span(sp, &frame.code.source));
                 }
                 _ => {
-                    if frame_idx > 0 && self.call_stack[frame_idx].call_site.is_none() {
+                    if frame_idx > base && self.call_stack[frame_idx].call_site.is_none() {
                         continue;
                     }
                     if let Some(sp) = self.cont_enclosing_span(cont, frame_idx) {
@@ -7780,7 +9063,11 @@ fn binary_op_infix_name(op: BinaryOp) -> &'static str {
 /// missing method). On `intrinsics`, `ClassLacksMethod` and
 /// `NotAClass(instanceof)` arise *inside* an `infix ...` method rather than
 /// before it.
-fn is_missing_method_problem(re: &RuntimeError, is_intrinsics: bool) -> bool {
+fn is_missing_method_problem(
+    re: &RuntimeError,
+    is_intrinsics: bool,
+    method_name: Option<&str>,
+) -> bool {
     let tag = re.problem().tag().as_str();
     match tag {
         Some(
@@ -7796,6 +9083,8 @@ fn is_missing_method_problem(re: &RuntimeError, is_intrinsics: bool) -> bool {
                 && let Some(Value::Symbol(op)) = rec.get(&Wtf8String::from("operator"))
             {
                 op.as_str() == Some("new")
+                    || (op.as_str() == Some("instanceof")
+                        && !(is_intrinsics && method_name == Some("infix instanceof")))
             } else {
                 false
             }

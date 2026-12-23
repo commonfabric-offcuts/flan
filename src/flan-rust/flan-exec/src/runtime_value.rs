@@ -27,8 +27,8 @@ use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
-    BreakerHandle, FuncHandle, GuardHandle, SessionHeap, UserClassHandle, UserClassId,
-    UserObjectHandle, UserObjectId,
+    BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
+    UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
 use crate::session::EvalError;
@@ -37,7 +37,7 @@ use crate::streams::{
     stream_object_name,
 };
 use crate::system_iotas;
-use crate::vats::VatId;
+use crate::vats::{ForwarderHandle, VatId, VatObjHandle, VatsHandle};
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -678,8 +678,8 @@ struct OutputStreamState {
 #[derive(Clone)]
 pub struct OutputStreamHandle {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     name: Wtf8String,
     state: Arc<Mutex<OutputStreamState>>,
 }
@@ -734,8 +734,8 @@ impl OutputStreamHandle {
     ) -> Self {
         Self {
             id,
-            vat_id,
             uid: 0,
+            vat_id,
             name: name.into(),
             state: Arc::new(Mutex::new(OutputStreamState {
                 closed: false,
@@ -746,15 +746,26 @@ impl OutputStreamHandle {
         }
     }
 
-    /// Returns this stream's unique remade-capability UID (`0` for native
-    /// streams with non-internal iotas).
-    pub const fn uid(&self) -> u64 {
-        self.uid
+    /// Remakes this output stream in another vat, sharing the underlying
+    /// [`OutputStreamState`] (writer, closed state, terminal metadata).
+    pub(crate) fn remake(&self, id: i64, uid: u64, vat_id: VatId) -> Self {
+        Self {
+            id,
+            uid,
+            vat_id,
+            name: self.name.clone(),
+            state: Arc::clone(&self.state),
+        }
     }
 
     /// Returns this stream's unique sequence number.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns the vat that owns this stream handle.
@@ -1879,9 +1890,10 @@ impl BuiltinFn {
 #[derive(Clone, Debug)]
 pub struct DebuggerHandle {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     format_id: i64,
+    format_uid: u64,
 }
 
 impl DebuggerHandle {
@@ -1895,21 +1907,38 @@ impl DebuggerHandle {
     pub const fn in_vat(id: i64, vat_id: VatId, format_id: i64) -> Self {
         Self {
             id,
-            vat_id,
             uid: 0,
+            vat_id,
             format_id,
+            format_uid: 0,
         }
     }
 
-    /// Returns this debugger's unique remade-capability UID (`0` for native
-    /// debuggers with non-internal iotas).
-    pub const fn uid(&self) -> u64 {
-        self.uid
+    /// Remakes a `Debugger` handle in another vat with explicit IDs and UIDs.
+    pub(crate) const fn remake(
+        id: i64,
+        uid: u64,
+        format_id: i64,
+        format_uid: u64,
+        vat_id: VatId,
+    ) -> Self {
+        Self {
+            id,
+            uid,
+            vat_id,
+            format_id,
+            format_uid,
+        }
     }
 
     /// Returns this debugger's iota sequence ID.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns the vat that owns this debugger handle.
@@ -1922,9 +1951,10 @@ impl DebuggerHandle {
     pub const fn format(&self) -> DebuggerFormatHandle {
         DebuggerFormatHandle {
             id: self.format_id,
+            uid: self.format_uid,
             vat_id: self.vat_id,
-            uid: self.uid,
             debugger_id: self.id,
+            debugger_uid: self.uid,
         }
     }
 }
@@ -1934,20 +1964,21 @@ impl DebuggerHandle {
 #[derive(Clone, Debug)]
 pub struct DebuggerFormatHandle {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     debugger_id: i64,
+    debugger_uid: u64,
 }
 
 impl DebuggerFormatHandle {
-    /// Returns this format's unique remade-capability UID (`0` for native
-    /// formats with non-internal iotas).
-    pub const fn uid(&self) -> u64 {
-        self.uid
-    }
     /// Returns this format's iota sequence ID.
     pub const fn id(&self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub const fn uid(&self) -> u64 {
+        self.uid
     }
 
     /// Returns the vat that owns this debugger format handle.
@@ -1955,9 +1986,15 @@ impl DebuggerFormatHandle {
         self.vat_id
     }
 
-    /// Returns the iota sequence ID of the `Debugger` this format belongs to.
-    pub const fn debugger_id(&self) -> i64 {
-        self.debugger_id
+    /// Returns the owning [`DebuggerHandle`] of this format.
+    pub(crate) const fn debugger(&self) -> DebuggerHandle {
+        DebuggerHandle {
+            id: self.debugger_id,
+            uid: self.debugger_uid,
+            vat_id: self.vat_id,
+            format_id: self.id,
+            format_uid: self.uid,
+        }
     }
 }
 
@@ -1991,8 +2028,8 @@ impl TerminalFacility for NoTerminalFacility {
 
 struct TerminalInner {
     id: i64,
-    vat_id: VatId,
     uid: u64,
+    vat_id: VatId,
     facility: Option<Arc<dyn TerminalFacility>>,
     present: std::sync::OnceLock<bool>,
 }
@@ -2024,23 +2061,36 @@ impl TerminalHandle {
         Self {
             inner: Arc::new(TerminalInner {
                 id,
-                vat_id,
                 uid: 0,
+                vat_id,
                 facility,
                 present: std::sync::OnceLock::new(),
             }),
         }
     }
 
-    /// Returns this terminal handle's unique remade-capability UID (`0` for
-    /// native terminals with non-internal iotas).
-    pub fn uid(&self) -> u64 {
-        self.inner.uid
+    /// Remakes this `Terminal` handle in another vat sharing the underlying
+    /// host [`TerminalFacility`] with a fresh `is_present` cache.
+    pub(crate) fn remake(&self, id: i64, uid: u64, vat_id: VatId) -> Self {
+        Self {
+            inner: Arc::new(TerminalInner {
+                id,
+                uid,
+                vat_id,
+                facility: self.inner.facility.clone(),
+                present: std::sync::OnceLock::new(),
+            }),
+        }
     }
 
     /// Returns this terminal object's iota sequence ID.
     pub fn id(&self) -> i64 {
         self.inner.id
+    }
+
+    /// Returns this handle's disambiguating UID (non-zero for internal remakes).
+    pub fn uid(&self) -> u64 {
+        self.inner.uid
     }
 
     /// Returns the vat that owns this terminal handle.
@@ -2116,6 +2166,12 @@ pub enum RuntimeValue {
     DebuggerFormat(DebuggerFormatHandle),
     /// A `Terminal` grant object (`terminal`).
     Terminal(TerminalHandle),
+    /// A `Vats` grant object (`vats`).
+    Vats(VatsHandle),
+    /// A `Vat` controller handle object.
+    Vat(VatObjHandle),
+    /// A `Forwarder` object standing for an object of another vat.
+    Forwarder(ForwarderHandle),
     /// A `FormatReader` object created by `DataFormat.reader()`.
     FormatReader(FormatReaderHandle),
     /// A user-defined `Function` closure stored in the session heap.
@@ -2182,19 +2238,42 @@ impl RuntimeValue {
             }
             Self::DataFormat(x) => matches!(other, Self::DataFormat(y) if x == y),
             Self::BuiltinFn(x) => matches!(other, Self::BuiltinFn(y) if x == y),
-            Self::OutputStream(x) => matches!(other, Self::OutputStream(y) if x.id == y.id),
-            Self::InputStream(x) => matches!(other, Self::InputStream(y) if x.id() == y.id()),
+            Self::OutputStream(x) => {
+                matches!(other, Self::OutputStream(y) if x.id == y.id && x.uid == y.uid && x.vat_id == y.vat_id)
+            }
+            Self::InputStream(x) => {
+                matches!(other, Self::InputStream(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
             Self::RewindableInputStream(x) => {
-                matches!(other, Self::RewindableInputStream(y) if x.id() == y.id())
+                matches!(other, Self::RewindableInputStream(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
             }
-            Self::StreamMark(x) => matches!(other, Self::StreamMark(y) if x.id() == y.id()),
-            Self::FileSystem(x) => matches!(other, Self::FileSystem(y) if x.id() == y.id()),
-            Self::Debugger(x) => matches!(other, Self::Debugger(y) if x.id() == y.id()),
+            Self::StreamMark(x) => {
+                matches!(other, Self::StreamMark(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+            }
+            Self::FileSystem(x) => {
+                matches!(other, Self::FileSystem(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Debugger(x) => {
+                matches!(other, Self::Debugger(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
             Self::DebuggerFormat(x) => {
-                matches!(other, Self::DebuggerFormat(y) if x.id() == y.id())
+                matches!(other, Self::DebuggerFormat(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
             }
-            Self::Terminal(x) => matches!(other, Self::Terminal(y) if x.id() == y.id()),
-            Self::FormatReader(x) => matches!(other, Self::FormatReader(y) if x.id() == y.id()),
+            Self::Terminal(x) => {
+                matches!(other, Self::Terminal(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Vats(x) => {
+                matches!(other, Self::Vats(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Vat(x) => {
+                matches!(other, Self::Vat(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
+            }
+            Self::Forwarder(x) => {
+                matches!(other, Self::Forwarder(y) if x.uid() == y.uid())
+            }
+            Self::FormatReader(x) => {
+                matches!(other, Self::FormatReader(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+            }
             Self::Function(x) => matches!(other, Self::Function(y) if x.id == y.id),
             Self::Breaker(x) => matches!(other, Self::Breaker(y) if x.id == y.id),
             Self::Error(x) => matches!(other, Self::Error(y) if Arc::ptr_eq(x, y)),
@@ -2272,6 +2351,9 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Debugger(d) => write!(f, "Debugger({d:?})")?,
                 RuntimeValue::DebuggerFormat(df) => write!(f, "DebuggerFormat({df:?})")?,
                 RuntimeValue::Terminal(t) => write!(f, "Terminal({t:?})")?,
+                RuntimeValue::Vats(v) => write!(f, "Vats({v:?})")?,
+                RuntimeValue::Vat(v) => write!(f, "Vat({v:?})")?,
+                RuntimeValue::Forwarder(fwd) => write!(f, "Forwarder({fwd:?})")?,
                 RuntimeValue::FormatReader(r) => write!(f, "FormatReader({r:?})")?,
                 RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
                 RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
@@ -2560,6 +2642,9 @@ impl RuntimeValue {
             Self::Debugger(_) => ClassObject::Class(BuiltinClass::Debugger),
             Self::DebuggerFormat(_) => ClassObject::Class(BuiltinClass::DebuggerFormat),
             Self::Terminal(_) => ClassObject::Class(BuiltinClass::Terminal),
+            Self::Vats(_) => ClassObject::Class(BuiltinClass::Vats),
+            Self::Vat(_) => ClassObject::Class(BuiltinClass::Vat),
+            Self::Forwarder(_) => ClassObject::Class(BuiltinClass::Forwarder),
             Self::FormatReader(_) => ClassObject::Class(BuiltinClass::FormatReader),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
             Self::Breaker(_) => ClassObject::Class(BuiltinClass::Breaker),
@@ -2603,6 +2688,9 @@ impl RuntimeValue {
             | Self::Debugger(_)
             | Self::DebuggerFormat(_)
             | Self::Terminal(_)
+            | Self::Vats(_)
+            | Self::Vat(_)
+            | Self::Forwarder(_)
             | Self::FormatReader(_)
             | Self::Function(_)
             | Self::Breaker(_)
@@ -2633,6 +2721,9 @@ impl RuntimeValue {
                 | Self::Debugger(_)
                 | Self::DebuggerFormat(_)
                 | Self::Terminal(_)
+                | Self::Vats(_)
+                | Self::Vat(_)
+                | Self::Forwarder(_)
                 | Self::FormatReader(_)
                 | Self::Function(_)
                 | Self::Breaker(_)
@@ -2657,6 +2748,8 @@ impl RuntimeValue {
             Self::Debugger(_) => Some(Wtf8String::from("debugger")),
             Self::DebuggerFormat(_) => Some(Wtf8String::from("debuggerFormat")),
             Self::Terminal(_) => Some(Wtf8String::from("terminal")),
+            Self::Vats(_) => Some(Wtf8String::from("vats")),
+            Self::Forwarder(fwd) => fwd.iota_name().cloned(),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
             Self::UserObject(oh) => oh.class.iota_name.clone(),
@@ -2720,6 +2813,17 @@ impl RuntimeValue {
                 t.id(),
                 t.vat_id(),
                 Some(Wtf8String::from("terminal")),
+            )),
+            Self::Vats(v) => Some(IotaObject::in_vat(
+                v.id(),
+                v.vat_id(),
+                Some(Wtf8String::from("vats")),
+            )),
+            Self::Vat(v) => Some(IotaObject::in_vat(v.id(), v.vat_id(), None)),
+            Self::Forwarder(fwd) => Some(IotaObject::in_vat(
+                fwd.id(),
+                fwd.vat_id(),
+                fwd.iota_name().cloned(),
             )),
             Self::FormatReader(r) => Some(IotaObject::in_vat(r.id(), r.vat_id(), None)),
             Self::Function(f) => Some(IotaObject::in_vat(f.iota, f.vat_id, f.name.clone())),
@@ -2798,6 +2902,13 @@ impl RuntimeValue {
                 Wtf8String::from("Terminal"),
                 BuiltinClass::Terminal.id(),
                 t.id(),
+            )),
+            Self::Vats(v) => Some((Wtf8String::from("Vats"), BuiltinClass::Vats.id(), v.id())),
+            Self::Vat(v) => Some((Wtf8String::from("Vat"), BuiltinClass::Vat.id(), v.id())),
+            Self::Forwarder(fwd) => Some((
+                Wtf8String::from("Forwarder"),
+                BuiltinClass::Forwarder.id(),
+                fwd.id(),
             )),
             Self::FormatReader(r) => Some((
                 Wtf8String::from("FormatReader"),
@@ -3063,7 +3174,25 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 CmpVal::Runtime(RuntimeValue::Terminal(x)),
                 CmpVal::Runtime(RuntimeValue::Terminal(y)),
             ) => {
-                if x.id() != y.id() {
+                if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Vats(x)), CmpVal::Runtime(RuntimeValue::Vats(y))) => {
+                if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (CmpVal::Runtime(RuntimeValue::Vat(x)), CmpVal::Runtime(RuntimeValue::Vat(y))) => {
+                if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::Forwarder(x)),
+                CmpVal::Runtime(RuntimeValue::Forwarder(y)),
+            ) => {
+                if x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
@@ -3908,28 +4037,67 @@ pub fn stringify_runtime_fval1(
 }
 
 /// Identity key for `debug` label tracking (`ObjectWalk`), distinguishing an
-/// `Iota` from the object whose `iota` it is, and agreeing with
+/// `Iota` from the object whose `iota` it is, disambiguating internal remade
+/// capabilities and `Forwarder` handles by `uid`, and agreeing with
 /// [`RuntimeValue::same_identity`].
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-struct IdentityKey {
-    vat_id: VatId,
-    id: i64,
-    is_iota: bool,
+enum IdentityKey {
+    Iota(VatId, i64),
+    BuiltinClass(BuiltinClass),
+    BuiltinMetaclass(BuiltinClass),
+    SharedObject(i64),
+    UserClass(UserClassId),
+    UserMetaclass(UserClassId),
+    UserObject(UserObjectId),
+    Func(FuncId),
+    Breaker(BreakerId),
+    Guard(GuardId),
+    Error(usize),
+    Capability(VatId, i64, u64),
+    Forwarder(u64),
 }
 
 impl RuntimeValue {
     fn identity_key(&self) -> Option<IdentityKey> {
         match self {
-            Self::Iota(iota) => Some(IdentityKey {
-                vat_id: iota.vat_id,
-                id: iota.id,
-                is_iota: true,
-            }),
-            _ => self.object_iota().map(|iota| IdentityKey {
-                vat_id: iota.vat_id,
-                id: iota.id,
-                is_iota: false,
-            }),
+            Self::Data(_)
+            | Self::RuntimeArray(_)
+            | Self::RuntimeRecord(_)
+            | Self::RuntimePickle(_)
+            | Self::RuntimeMessage(_) => None,
+            Self::Iota(iota) => Some(IdentityKey::Iota(iota.vat_id, iota.id)),
+            Self::Class(ClassObject::Class(c)) => Some(IdentityKey::BuiltinClass(*c)),
+            Self::Class(ClassObject::Metaclass(c)) => Some(IdentityKey::BuiltinMetaclass(*c)),
+            Self::Class(ClassObject::UserClass(h)) => Some(IdentityKey::UserClass(h.id)),
+            Self::Class(ClassObject::UserMetaclass(h)) => Some(IdentityKey::UserMetaclass(h.id)),
+            Self::Intrinsics { id, vat_id, exit } => {
+                if exit.is_some() {
+                    Some(IdentityKey::Capability(*vat_id, *id, 0))
+                } else {
+                    Some(IdentityKey::SharedObject(*id))
+                }
+            }
+            Self::DataFormat(df) => Some(IdentityKey::SharedObject(df.iota_id())),
+            Self::BuiltinFn(bf) => Some(IdentityKey::SharedObject(bf.iota_id())),
+            Self::OutputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), s.uid())),
+            Self::InputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), s.uid())),
+            Self::RewindableInputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), 0)),
+            Self::StreamMark(m) => Some(IdentityKey::Capability(m.vat_id(), m.id(), 0)),
+            Self::FileSystem(fs) => Some(IdentityKey::Capability(fs.vat_id(), fs.id(), fs.uid())),
+            Self::Debugger(d) => Some(IdentityKey::Capability(d.vat_id(), d.id(), d.uid())),
+            Self::DebuggerFormat(df) => {
+                Some(IdentityKey::Capability(df.vat_id(), df.id(), df.uid()))
+            }
+            Self::Terminal(t) => Some(IdentityKey::Capability(t.vat_id(), t.id(), t.uid())),
+            Self::Vats(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
+            Self::Vat(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
+            Self::Forwarder(fwd) => Some(IdentityKey::Forwarder(fwd.uid())),
+            Self::FormatReader(r) => Some(IdentityKey::Capability(r.vat_id(), r.id(), 0)),
+            Self::Function(f) => Some(IdentityKey::Func(f.id)),
+            Self::Breaker(b) => Some(IdentityKey::Breaker(b.id)),
+            Self::Error(e) => Some(IdentityKey::Error(Arc::as_ptr(e) as usize)),
+            Self::UserObject(oh) => Some(IdentityKey::UserObject(oh.id)),
+            Self::Guard(gh) => Some(IdentityKey::Guard(gh.id)),
         }
     }
 }
@@ -5011,6 +5179,16 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
         RuntimeValue::Terminal(t) => {
             let name = Wtf8String::from("terminal");
             emit_identity_str("Terminal", Some(&name), t.id(), indented, sink);
+        }
+        RuntimeValue::Vats(v) => {
+            let name = Wtf8String::from("vats");
+            emit_identity_str("Vats", Some(&name), v.id(), indented, sink);
+        }
+        RuntimeValue::Vat(v) => {
+            emit_identity_str("Vat", None, v.id(), indented, sink);
+        }
+        RuntimeValue::Forwarder(fwd) => {
+            emit_identity_str("Forwarder", fwd.iota_name(), fwd.id(), indented, sink);
         }
         RuntimeValue::FormatReader(r) => {
             emit_identity_str("FormatReader", None, r.id(), indented, sink);

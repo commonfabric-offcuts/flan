@@ -315,6 +315,17 @@ fn parse_imports_inner<'a>(
             },
         ))));
     }
+    if let Some(p) = path {
+        let path_str = p.to_string();
+        for imp in &mut parser.imports {
+            imp.span.path = Some(path_str.clone());
+            for binding in &mut imp.bindings {
+                if binding.span.start.is_some() {
+                    binding.span.path = Some(path_str.clone());
+                }
+            }
+        }
+    }
     Ok(parser.imports)
 }
 
