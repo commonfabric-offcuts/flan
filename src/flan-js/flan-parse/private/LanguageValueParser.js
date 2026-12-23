@@ -191,22 +191,19 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {FlanExpression|OptItem|WithoutItem} The value.
    */
   _impl_parseIndexedValue() {
-    const mark = this._prot_mark();
-    let   hole = false;
-
-    try {
+    const isHole = this._prot_lookAhead(() => {
       const first = this._prot_next();
 
-      if ((first.kind === 'word') && (first.text === 'hole')) {
-        const next = this._prot_next();
-
-        hole = next.isPunctuation(',') || next.isPunctuation(']');
+      if ((first.kind !== 'word') || (first.text !== 'hole')) {
+        return false;
       }
-    } finally {
-      mark.reset();
-    }
 
-    if (hole) {
+      const next = this._prot_next();
+
+      return next.isPunctuation(',') || next.isPunctuation(']');
+    });
+
+    if (isHole) {
       this._prot_next();
       return WithoutItem.INSTANCE;
     }

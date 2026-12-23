@@ -1021,11 +1021,9 @@ export class LanguageParser extends LanguageValueParser {
    * shorthand entry), a key and a `:`, a
    * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
    * a block otherwise. The key is read as a record's is, in a tag's place.
-   * Consumes nothing: the tokens are read past a mark, which is then reset,
-   * and what the tokenizer noted of them is forgotten (see
-   * `StatementTokenizer`'s `forgetAhead()`), so that a block's first token is
-   * read as an ordinary one, whatever followed it (`{ x.y + 1 }` begins with
-   * `x`, `.`, and `y`), and a sign after a line break which ends its first
+   * Consumes nothing (see {@link #_prot_lookAhead}): a block's first token is
+   * then read as an ordinary one, whatever followed it (`{ x.y + 1 }` begins
+   * with `x`, `.`, and `y`), and a sign after a line break which ends its first
    * statement as a number's, and a record's key is read in a tag's place
    * again.
    *
@@ -1033,48 +1031,45 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff a block follows.
    */
   _impl_blockAhead() {
-    const mark = this._prot_mark();
+    return this._prot_lookAhead(() => {
+      try {
+        const first = this._prot_nextInTagPlace();
 
-    try {
-      const first = this._prot_nextInTagPlace();
-
-      if (first.isPunctuation('}') || first.isPunctuation('...')
-          || first.isPunctuation(':')) {
-        return false;
-      } else if (first.isPunctuation('(')) {
-        return !this.#colonAfterParentheses();
-      }
-
-      switch (first.kind) {
-        case 'word': {
-          const next = this._prot_next();
-
-          return !(next.isPunctuation(':')
-            || (LanguageParser.#isIdentifier(first)
-              && !LanguageParser.#isReservedWord(first.text)
-              && (next.isPunctuation(',') || next.isPunctuation('}'))));
+        if (first.isPunctuation('}') || first.isPunctuation('...')
+            || first.isPunctuation(':')) {
+          return false;
+        } else if (first.isPunctuation('(')) {
+          return !this.#colonAfterParentheses();
         }
 
-        case 'number':
-        case 'string': {
-          return !this._prot_next().isPunctuation(':');
-        }
+        switch (first.kind) {
+          case 'word': {
+            const next = this._prot_next();
 
-        default: {
+            return !(next.isPunctuation(':')
+              || (LanguageParser.#isIdentifier(first)
+                && !LanguageParser.#isReservedWord(first.text)
+                && (next.isPunctuation(',') || next.isPunctuation('}'))));
+          }
+
+          case 'number':
+          case 'string': {
+            return !this._prot_next().isPunctuation(':');
+          }
+
+          default: {
+            return true;
+          }
+        }
+      } catch (e) {
+        // Text that does not tokenize: whichever it is, parsing it reports
+        // the error, and a block's parse is the general one.
+        if (e instanceof FlanSyntaxError) {
           return true;
         }
+        throw e;
       }
-    } catch (e) {
-      // Text that does not tokenize: whichever it is, parsing it reports
-      // the error, and a block's parse is the general one.
-      if (e instanceof FlanSyntaxError) {
-        return true;
-      }
-      throw e;
-    } finally {
-      mark.reset();
-      this._prot_tokenizer.forgetAhead();
-    }
+    });
   }
 
   /**
@@ -2589,9 +2584,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff so.
    */
   #colonAhead(commaEnds) {
-    const mark = this._prot_mark();
-
-    try {
+    return this._prot_lookAhead(() => {
       for (let depth = 0; /*empty*/; /*empty*/) {
         const token = this.#nextPastTemplate();
 
@@ -2616,9 +2609,7 @@ export class LanguageParser extends LanguageValueParser {
           }
         }
       }
-    } finally {
-      mark.reset();
-    }
+    });
   }
 
   /**
@@ -2634,14 +2625,10 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} `true` iff the `?` is a presence test.
    */
   #presenceTestAhead() {
-    const mark = this._prot_mark();
-
-    try {
+    return this._prot_lookAhead(() => {
       this._prot_next();
       return !LanguageParser.#startsOperand(this._prot_next());
-    } finally {
-      mark.reset();
-    }
+    });
   }
 
   /**
@@ -2745,17 +2732,13 @@ export class LanguageParser extends LanguageValueParser {
 
     // Looking ahead makes the token after this one the stream's latest, where
     // reading an expression which begins with this one starts from it again.
-    const stream = this._prot_stream;
+    this._prot_stream.resetToken();
 
-    stream.resetToken();
+    const result = this._prot_lookAhead(() => {
+      this._prot_next();
+      return this._prot_peek().isPunctuation(':');
+    });
 
-    const mark = stream.mark();
-
-    this._prot_next();
-
-    const result = this._prot_peek().isPunctuation(':');
-
-    mark.reset();
     this._prot_next();
 
     return result;
@@ -5372,9 +5355,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {?string} The name, or `null` if what follows begins none.
    */
   #nameAheadElseNull() {
-    const mark = this._prot_mark();
-
-    try {
+    return this._prot_lookAhead(() => {
       const token = this._prot_next();
 
       if (token.kind === 'word') {
@@ -5396,9 +5377,7 @@ export class LanguageParser extends LanguageValueParser {
           && this._prot_next().isPunctuation(')'))
         ? /** @type {string} */ (nameToken.value)
         : null;
-    } finally {
-      mark.reset();
-    }
+    });
   }
 
   /**

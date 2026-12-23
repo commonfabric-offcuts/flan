@@ -1,3 +1,4 @@
+import { Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricInt, FabricPickle, FabricRecord, FabricString
 } from '@this/data-model';
@@ -345,6 +346,33 @@ describe('FlanParser', () => {
         expect(() => parse('export const a = 1')).toThrow(
           'Cannot use `export` except at the top level of a module');
       }
+    });
+  });
+
+  describe('a line which begins with a sign', () => {
+    // Each has a `~` where one statement ends, and the next begins with a sign.
+    // Each is read ahead of before it is parsed: for a conditional's `:`, for
+    // what a `{` begins, for whether an array's item is an indexed entry, for
+    // whether a `?` is a presence test, or for a function's name.
+    test.each`
+      source
+      ${'x ? (fn () { a~-1 as Float }) : 5'}
+      ${'x ? (fn () { a~+1 }) : 5'}
+      ${'x ? (if (x) { a?~-1 as Float }) : 5'}
+      ${'x ? [(while (x) { a~-1 as Float })] : 5'}
+      ${'x ? (try { a() } catch { `${a}`~-1 as Float }) : 5'}
+      ${'x ? (y ? (fn () { a~-1 as Float }) : 6) : 5'}
+      ${'x ? ({ a~-1 as Float }) : 5'}
+      ${'[1: x, 2: { a~-1 as Float }]'}
+      ${'(fn f() { (a)~-1 as Float; => { a~-1 as Float } })'}
+      ${'{ a~-1 as Float; => x ? (fn () { a~-1 as Float }) : 5 }'}
+    `('begins a statement: $source', ({ source }) => {
+      // The nodes keep what they hold private, so their text is compared.
+      const parsed = (/** @type {string} */ separator) =>
+        Fval1Stringifier.stringify(
+          FlanParser.parseEvalProgram(source.replaceAll('~', separator)));
+
+      expect(parsed('\n')).toBe(parsed(';'));
     });
   });
 
