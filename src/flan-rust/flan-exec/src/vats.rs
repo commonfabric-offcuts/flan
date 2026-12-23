@@ -3072,4 +3072,279 @@ const before = intrinsics.iota().sequence
             );
         }
     }
+
+    #[test]
+    fn forwarder_format_reader_gc_roots_stream_marks_and_identities_under_forced_gc() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+class Mark {
+  let released = 0
+  public rewind() {}
+  public release() { released += 1 }
+}
+
+class Source {
+  let chunks = [#0x[313020], #0x[3230]]
+  let marks = []
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() {
+    let i = 0
+    while (i < 30) { i = (fn (x) => x + 1)(i) }
+    const m = new Mark()
+    marks = [...marks, m]
+    return m
+  }
+  public readSome(unused max) {
+    let i = 0
+    while (i < 30) { i = (fn (x) => x + 1)(i) }
+    if (chunks.length == 0) { return }
+    const next = chunks[0]
+    chunks = chunks[1..]
+    return next
+  }
+  public readBytes(n) => (n == 2) ? #0x[3130] : #0x[3230]
+  public markCount() => marks.length
+}
+
+const child = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main() => fn (src) {
+    let s = src
+    const r = fval1.reader(s)
+    // Drop the direct reference to `s`; only `r` keeps the Forwarder alive.
+    s = 0
+    let i = 0
+    while (i < 60) { i = (fn (x) => x + 1)(i) }
+    const a = r.read()
+    const b = r.read()
+    const c = r.read() ?? @eof
+    return [a, b, c, intrinsics.iota().sequence]
+  }
+""")).init()
+
+const srcObj = new Source()
+const res = child(srcObj)
+=> [res, srcObj.markCount(), intrinsics.iota().sequence]
+"#;
+        let mut results = Vec::new();
+        for mode in [
+            TestGcMode::Disabled,
+            TestGcMode::Normal,
+            TestGcMode::ForceEveryAlloc,
+        ] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            results.push((mode, rendered));
+        }
+        assert_eq!(
+            results[0].1, results[1].1,
+            "Disabled vs Normal differed: {:?}",
+            results
+        );
+        assert_eq!(
+            results[0].1, results[2].1,
+            "Disabled vs ForceEveryAlloc differed: {:?}",
+            results
+        );
+        assert!(
+            results[0].1.starts_with("[[10,20,@eof,"),
+            "unexpected result: {}",
+            results[0].1
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_cleanup_nonlocal_break_and_location_fallback() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let log = []
+class ThrowMark {
+  public release() {
+    log = [...log, @releaseThrow]
+    throw #app.ReleaseErr@1 {}
+  }
+}
+class ThrowSource {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new ThrowMark()
+  public readSome(unused n) {
+    log = [...log, @readThrow]
+    throw #app.ReadErr@1 {}
+  }
+}
+class BreakMark {
+  public release() { log = [...log, @releaseBreak] }
+}
+class BreakSource {
+  const brk
+  constructor(b) { brk = b }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new BreakMark()
+  public readSome(unused n) {
+    log = [...log, @readBreak]
+    brk.break(@escaped)
+  }
+}
+class NoLoc {
+  let done = false
+  public readSome(unused n) {
+    if (done) { return }
+    done = true
+    return #0x[3432]
+  }
+}
+class BadLoc {
+  public "get location"() => [][@x]
+  public readSome(unused n) => void
+}
+
+const child = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main() => {
+    whole: fn (s) => try { => fval1.readToEnd(s) } catch (e) { => e.problem.tag },
+    series: fn (s) => try { => fval1.reader(s).read() } catch (e) { => e.problem.tag },
+    withBreak: fn (mk) => block out {
+      fval1.reader(mk(breaker out)).read()
+      => @none
+    }
+  }
+""")).init()
+
+=> [
+  child[@series](new ThrowSource()),
+  child[@withBreak](fn (b) => new BreakSource(b)),
+  child[@whole](new NoLoc()),
+  child[@series](new NoLoc()),
+  child[@whole](new BadLoc()),
+  log
+]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(
+            rendered,
+            "[@app.ReadErr@1,@escaped,42,@core.problem.ObjectLacksMethod@1,@core.problem.IndexNotInt@1,[@readThrow,@releaseThrow,@readBreak,@releaseBreak]]"
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_nested_reads_bounded_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .name("fwd-stream-1mib".to_string())
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                // Case 1: immediate recursion inside `readSome` (pure
+                // continuation-stack path). `v` pushes 2 frames per cycle vs
+                // root's 1 so `v` hits `MAX_CALL_DEPTH` first.
+                // Case 2: multi-chunk recursion inside `readSome` (first chunk
+                // returns `[`, second chunk recurses), exercising both
+                // `ParseValueMultiChunk` (< 4) and continuation-stack fallback
+                // (>= 4) on a 1 MiB native stack.
+                let src = r#"
+import { flanCode } from core:dataFormats
+
+class Mark {
+  public rewind() {}
+  public release() {}
+}
+
+class Recur {
+  let childRead = 0
+  public set(f) { childRead = f }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new Mark()
+  public readSome(unused n) => childRead()
+}
+
+class MultiChunkRecur {
+  let childRead = 0
+  let step = 0
+  public set(f) { childRead = f }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new Mark()
+  public readSome(unused n) {
+    step += 1
+    if ((step % 2) == 1) {
+      return #0x[5b]
+    }
+    return childRead()
+  }
+}
+
+const rec1 = new Recur()
+const v1 = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn step() => fval1.reader(s).read()
+  fn main() => fn () => step()
+"""), grant: { s: rec1 })
+const r1 = v1.init()
+rec1.set(r1)
+const res1 = try { r1(); => @ok } catch (e) { => [v1.ended, e.cause.problem.tag] }
+
+const rec2 = new MultiChunkRecur()
+const v2 = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn step() => fval1.reader(s).read()
+  fn main() => fn () => step()
+"""), grant: { s: rec2 })
+const r2 = v2.init()
+rec2.set(r2)
+const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.cause.problem.tag] }
+
+=> [res1, res2]
+"#;
+                let mut session = crate::Session::with_streams(
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                );
+                let val = session
+                    .eval(src, None, ParseMode::Program)
+                    .expect("eval")
+                    .expect("non-void");
+                let rendered = session
+                    .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                    .expect("stringify");
+                assert_eq!(
+                    rendered,
+                    "[[true,@core.problem.EngineFailure@1],[true,@core.problem.EngineFailure@1]]"
+                );
+            })
+            .expect("spawn 1MiB thread");
+        handle
+            .join()
+            .expect("1MiB thread completed without stack overflow");
+    }
 }

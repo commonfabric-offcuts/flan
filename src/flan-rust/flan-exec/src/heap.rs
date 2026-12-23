@@ -1642,6 +1642,24 @@ fn trace_runtime_value<'a, 'v>(
                 weak.mark_capability(r.vat_id(), r.id(), 0, ephemeron_stack);
                 weak.mark_iota(r.vat_id(), r.id(), ephemeron_stack);
             }
+            match r.stream_ref() {
+                crate::formats::reader::ReaderStream::Rewindable(s) => {
+                    if weak.active {
+                        weak.mark_capability(s.vat_id(), s.id(), 0, ephemeron_stack);
+                        weak.mark_iota(s.vat_id(), s.id(), ephemeron_stack);
+                    }
+                }
+                crate::formats::reader::ReaderStream::Forwarder(f) => {
+                    if track_live_vats {
+                        live_vats.insert(f.origin_vat());
+                    }
+                    if weak.active {
+                        weak.mark_capability(f.vat_id(), f.id(), f.uid(), ephemeron_stack);
+                        weak.mark_iota(f.vat_id(), f.id(), ephemeron_stack);
+                        weak.mark_forwarder(f.uid(), ephemeron_stack);
+                    }
+                }
+            }
         }
         RuntimeValue::Vats(v) => {
             if track_live_vats {
