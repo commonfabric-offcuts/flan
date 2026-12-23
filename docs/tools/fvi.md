@@ -960,7 +960,10 @@ A program prints with the
 and `stderr`, which are the standard output and the standard error of the
 process, whatever the output options are: with `--write-to` or `--append-to`,
 the results go to the file and what is printed to `stdout` still goes to the
-standard output.
+standard output. A program which closes one of them [closes
+it](../../src/flan-system/skeletons/core/base/OutputStream.flan#closing-a-standard-stream)
+for `fvi` too: for the results, if they go to the standard output, or for
+`fvi`'s messages.
 
 What is printed and the results come out in the order they are produced, under
 either `--incremental-writes` setting: text printed while an expression is

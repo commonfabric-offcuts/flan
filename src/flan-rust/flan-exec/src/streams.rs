@@ -469,6 +469,14 @@ impl InputStreamHandle {
             .close();
     }
 
+    /// Returns whether this stream has been closed.
+    pub fn is_closed(&self) -> bool {
+        self.state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .is_closed()
+    }
+
     /// Fails with `StreamClosed` if this stream is closed.
     pub fn check_open(&self) -> Result<(), RuntimeError> {
         self.state

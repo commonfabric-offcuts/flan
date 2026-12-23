@@ -65,6 +65,9 @@ export class RunOutput {
    */
   #notTerminal = false;
 
+  /** @type {boolean} Whether the program has closed `stdout`. */
+  #isStdoutClosed = false;
+
   /**
    * @type {() => ?{ r: number, g: number, b: number }} Asks the terminal for
    * its background color, once: later calls give the first answer.
@@ -105,9 +108,11 @@ export class RunOutput {
   /**
    * Ends the line which the last text written to a terminal left partway
    * through, if it did, for an error message to start on a line of its own.
+   * Does nothing if the program has closed `stderr`, since there is then no
+   * message.
    */
   endPartialLine() {
-    if (this.#isOpen && !this.#notTerminal) {
+    if (this.#isOpen && !this.#notTerminal && !this.#streams.isStderrClosed) {
       this.#partialLine.end();
     }
   }
@@ -130,7 +135,8 @@ export class RunOutput {
   }
 
   /**
-   * Opens the result file, whose text is held from then on.
+   * Opens the result file, whose text is held from then on. One which is
+   * stdout is closed once the program closes `stdout`.
    *
    * @param {string} path Its path, or `-` for stdout.
    * @param {boolean} append Whether to add to the end of the file, rather than
@@ -160,8 +166,16 @@ export class RunOutput {
     const isTTY = Boolean(facts.isTTY);
     const place = (path === '-') ? this.#stdout : this.#filePlace(isTTY);
 
-    return RunOutput.#sinkFor(
+    const sink     = RunOutput.#sinkFor(
       place, isTTY && !notTerminal, facts.columns, (format) => format);
+    const isClosed = () => (path === '-') && this.#isStdoutClosed;
+
+    return Object.freeze({
+      ...sink,
+      get closed() {
+        return isClosed();
+      }
+    });
   }
 
   /**
@@ -179,9 +193,20 @@ export class RunOutput {
     const columns = (fd === 1) ? io.columns : io.stderrColumns;
     let   fill    = (/** @type {PrintFormat} */ format) => format;
 
+    const close = () => {
+      if (fd === 1) {
+        this.#isStdoutClosed = true;
+      } else {
+        this.#streams.closeStderr();
+      }
+    };
+
     return {
-      sink:        RunOutput.#sinkFor(
-        place, place.isTTY, columns, (format) => fill(format)),
+      sink:        Object.freeze({
+        ...RunOutput.#sinkFor(
+          place, place.isTTY, columns, (format) => fill(format)),
+        close
+      }),
       setDefaults: (defaults) => {
         fill = this.#fillerOf(defaults);
       }

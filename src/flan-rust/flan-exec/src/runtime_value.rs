@@ -700,6 +700,11 @@ impl OutputStreamHandle {
         }
     }
 
+    /// Returns whether this stream has been closed.
+    pub fn is_closed(&self) -> bool {
+        self.state.lock().expect("stream mutex not poisoned").closed
+    }
+
     /// Resolves the stream's default `(Option<Palette>, RenderWidth)` for a
     /// formatted write, failing with [`Problem::StreamClosed`] if the stream is
     /// already closed (without querying any terminal).

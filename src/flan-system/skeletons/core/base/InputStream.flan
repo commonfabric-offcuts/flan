@@ -49,9 +49,11 @@ export class InputStream extends Object {
   ---
   Closes the stream, so that a read of it is an error from then on. What was
   read from the input but not yet given to the program is lost. Closing a closed
-  stream does nothing. Any input stream may be closed, `stdin` included. The
-  evaluating context closes any which a file system opened and which is still
-  open when the program ends.
+  stream does nothing. Any input stream may be closed, `stdin` included, though
+  an interactive session of `flan`'s
+  [ends](../../../../../docs/tools/flan.md#printing-errors-and-leaving) once an
+  entry closes `stdin`. The evaluating context closes any which a file system
+  opened and which is still open when the program ends.
 
   ```console
   $ printf 'abc' | flan --eval 'stdin.close(); stdin.readByte()'

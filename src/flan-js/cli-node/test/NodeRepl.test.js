@@ -10,6 +10,13 @@ import { URL, fileURLToPath } from 'node:url';
 
 import { NodeRepl } from '#x/NodeRepl';
 
+/**
+ * @type {string} The start of the message with which a session ends once the
+ * program has closed a standard stream.
+ */
+const STREAMS_REQUIRED = 'Exiting: Flan\'s interactive mode requires all of '
+  + '`stdin`, `stdout`, and `stderr` to be open.';
+
 /** @type {string} The path of the `flan` CLI, in its package's `bin/`. */
 const FLAN = fileURLToPath(
   new URL('../../flan-cmd/bin/flan.js', import.meta.url));
@@ -664,6 +671,73 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       'Cannot read from this reader of `stdin`: a read of it was stopped.'
       + ' Make a new one.');
     expect(res.output).toContain('"second line"\r\n');
+  });
+
+  describe('once the program has closed a standard stream', () => {
+    /**
+     * Runs a session which is to end by itself, with status 1 and the terminal
+     * restored, and gives what it wrote once the last entry began to run.
+     *
+     * @param {...string} entries The entries, the last of which ends the
+     *   session.
+     * @returns {string} The output, with `\n` for each line break.
+     */
+    const outputOfLast = (...entries) => {
+      const res = runFlanPty(['--tty=none'], entries.map(
+        (entry) => ({ send: `${entry}\r`, wait: 0.35 })));
+
+      expect(res.status).toBe(1);
+      expect(res.ttyRestored).toBe(true);
+
+      // Leaving the prompt, to run an entry, turns the terminal's modes off.
+      return res.output.split('\x1b[?2004l\x1b[>4;0m').at(-1)
+        .replaceAll('\r\n', '\n');
+    };
+
+    test.each([
+      ['stdin.close()', '`stdin` is'],
+      ['stdout.close()', '`stdout` is'],
+      ['stdout.close(); stdin.close()', '`stdin` and `stdout` are']
+    ])('ends, saying what is closed: `%s`', (entry, what) => {
+      expect(outputOfLast(entry))
+        .toBe(`${STREAMS_REQUIRED} ${what} now closed.\n`);
+    });
+
+    test.each([
+      'stderr.close()',
+      'stderr.close(); [1][@x]',
+      'stdin.close(); stdout.close(); stderr.close()'
+    ])('ends silently if `stderr` is closed: `%s`', (entry) => {
+      expect(outputOfLast(entry)).toBe('');
+    });
+
+    test('ends after the entry\'s failure', () => {
+      expect(outputOfLast('stdout.printStr("a"); stdout.close(); [1][@x]'))
+        .toBe('a\nentry1:1:39-45: Index must be an `Int`; got a value of class '
+          + `\`Symbol\`.\n${STREAMS_REQUIRED} \`stdout\` is now closed.\n`);
+    });
+
+    test('ends after `Ctrl-C`', () => {
+      const res = runFlanPty(['--tty=none'], [
+        { send: 'stdin.close(); while (true) {}\r', wait: 0.35 },
+        { send: '\x03', wait: 0.35 }
+      ]);
+
+      expect(res.status).toBe(1);
+      expect(res.ttyRestored).toBe(true);
+      expect(res.output).toContain('Interrupted.\r\n'
+        + 'Note: Checkpoint restored from before this entry.\r\n'
+        + `${STREAMS_REQUIRED} \`stdin\` is now closed.\r\n`);
+    });
+
+    test('ends if a child vat closed it', () => {
+      expect(outputOfLast(
+        'const v = vats.make(dataFormats.flanCode.parse('
+          + '"fn main() => fn () { stdout.close() }"), grant: { :stdout })',
+        'const f = v.init()',
+        'f()'
+      )).toBe(`${STREAMS_REQUIRED} \`stdout\` is now closed.\n`);
+    });
   });
 
   test('applies `--tty` colors in interactive output', () => {

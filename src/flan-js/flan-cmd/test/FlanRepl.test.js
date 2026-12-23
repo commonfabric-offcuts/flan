@@ -5,6 +5,13 @@ import { Utf8 } from '@this/util';
 import { FlanCmd } from '#x/FlanCmd';
 import { FlanRepl } from '#x/FlanRepl';
 
+/**
+ * @type {string} The start of the message with which a session ends once the
+ * program has closed a standard stream.
+ */
+const STREAMS_REQUIRED = 'Exiting: Flan\'s interactive mode requires all of '
+  + '`stdin`, `stdout`, and `stderr` to be open.';
+
 beforeAll(async () => {
   await Flan.init();
 });
@@ -117,6 +124,71 @@ describe('FlanRepl', () => {
     expect(take().stdout).toMatch(/^#Point\(\d+\) \{\n  x: 7\n\}\n$/);
 
     repl.close();
+  });
+
+  describe('with a standard stream closed', () => {
+    test.each([
+      ['stdin.close()', '', `${STREAMS_REQUIRED} \`stdin\` is now closed.\n`],
+      [
+        'stdout.close(); 7', '',
+        'Cannot write to `stdout`: it is closed.\n'
+          + `${STREAMS_REQUIRED} \`stdout\` is now closed.\n`
+      ],
+      [
+        'stdout.printStr("a"); stdout.close(); stdin.close()', 'a',
+        `\n${STREAMS_REQUIRED} \`stdin\` and \`stdout\` are now closed.\n`
+      ],
+      ['stderr.close(); 7', '7\n', ''],
+      ['stderr.close(); stdout.close(); [1][@x]', '', '']
+    ])('ends the session, with status 1: `%s`', (entry, stdout, stderr) => {
+      const { repl, take } = makeRepl();
+
+      expect(repl.evaluate(entry).exitStatus).toBe(1);
+      expect(repl.closed).toBe(true);
+      expect(take()).toEqual({ stdout, stderr });
+    });
+
+    test('ends it whatever the checkpoint restored', () => {
+      const { repl, take } = makeRepl();
+
+      expect(repl.evaluate('stdin.close(); (fn f(n) => f(n + 1))(0)').exitStatus)
+        .toBe(1);
+      expect(take().stderr).toBe(
+        'The engine failed: the stack overflowed.\n'
+          + 'Note: Checkpoint restored from before this entry.\n'
+          + `${STREAMS_REQUIRED} \`stdin\` is now closed.\n`);
+    });
+
+    test('ends it if a later entry hides the name', () => {
+      const { repl } = makeRepl();
+
+      repl.evaluate('const io = [stdout]; stdout = 5');
+      expect(repl.evaluate('io[0].close()').exitStatus).toBe(1);
+    });
+
+    test('leaves the status to `intrinsics.exit`, with no message', () => {
+      const { repl, take } = makeRepl();
+
+      expect(repl.evaluate('stdout.close(); intrinsics.exit.break(3)').exitStatus)
+        .toBe(3);
+      expect(take()).toEqual({ stdout: '', stderr: '' });
+    });
+
+    test('closes the files which are open', () => {
+      const { repl, events } = makeRepl();
+
+      repl.evaluate('const f = fileSystem.openWrite("x")');
+      repl.evaluate('stdout.close()');
+      expect(events).toEqual(['open x', 'close x']);
+    });
+
+    test('does not take the end of the input for a closing', () => {
+      const { repl } = makeRepl();
+
+      expect(repl.evaluate('stdin.readAll(); stdin.readByte()').exitStatus)
+        .toBeNull();
+      repl.close();
+    });
   });
 
   test('provides the command-line prelude and applies `--tty` colors', () => {

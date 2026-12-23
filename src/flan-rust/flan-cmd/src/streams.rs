@@ -265,6 +265,7 @@ struct StreamsInner {
     stdout_buf: Vec<u8>,
     partial: Option<PartialLineFlag>,
     batch_partial: Option<BatchPartialLine>,
+    stderr_closed: bool,
 }
 
 fn stream_name_for_fd(fd: i32) -> &'static str {
@@ -284,6 +285,9 @@ fn tag_stream_error(fd: i32, err: StreamWriteError) -> StreamWriteError {
 
 impl StreamsInner {
     fn write_fd_tagged(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        if fd == 2 && self.stderr_closed {
+            return Ok(());
+        }
         self.io
             .write_fd(fd, bytes)
             .map_err(|e| tag_stream_error(fd, e))
@@ -302,8 +306,12 @@ impl StreamsInner {
             Ok(()) => Ok(()),
             Err(StreamWriteError::ReaderGone) => {
                 // Deliver what the waiting write to the other healthy stream
-                // was about to write before ending with status 141.
-                if waiting_fd != 1 && !waiting_bytes.is_empty() {
+                // was about to write before ending with status 141, unless the
+                // program already closed `stderr`.
+                if waiting_fd != 1
+                    && !(waiting_fd == 2 && self.stderr_closed)
+                    && !waiting_bytes.is_empty()
+                {
                     let _ = self.io.write_fd(waiting_fd, waiting_bytes);
                 }
                 Err(StreamWriteError::ReaderGone)
@@ -321,6 +329,10 @@ impl StreamsInner {
     fn write_text_interruptible(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
         if fd == 1 && self.hold_stdout {
             return self.write_text_inner(fd, bytes, true);
+        }
+        if fd == 2 && self.stderr_closed {
+            self.flush_held_before(2, &[])?;
+            return Ok(());
         }
         self.flush_held_before(fd, bytes)?;
         match self.io.write_fd_interruptible(fd, bytes) {
@@ -341,6 +353,10 @@ impl StreamsInner {
     }
 
     fn write_bytes_interruptible(&mut self, fd: i32, bytes: &[u8]) -> Result<(), StreamWriteError> {
+        if fd == 2 && self.stderr_closed {
+            self.flush_held_before(2, &[])?;
+            return Ok(());
+        }
         self.flush_held_before(fd, bytes)?;
         match self.io.write_fd_interruptible(fd, bytes) {
             Ok(()) => {
@@ -365,6 +381,10 @@ impl StreamsInner {
         bytes: &[u8],
         note_batch_partial: bool,
     ) -> Result<(), StreamWriteError> {
+        if fd == 2 && self.stderr_closed {
+            self.flush_held_before(2, &[])?;
+            return Ok(());
+        }
         if let Some(ref flag) = self.partial {
             flag.note_bytes(bytes);
         }
@@ -436,6 +456,7 @@ impl StandardStreams {
                 stdout_buf: Vec::new(),
                 partial,
                 batch_partial: None,
+                stderr_closed: false,
             })),
         }
     }
@@ -459,6 +480,24 @@ impl StandardStreams {
             allow_terminal,
         ));
         self
+    }
+
+    /// Notes that the program closed `stderr`: subsequent tool writes to
+    /// `stderr` write nothing and do not fail.
+    pub fn close_stderr(&self) {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .stderr_closed = true;
+    }
+
+    /// Returns whether the program has closed `stderr` for this run.
+    #[cfg(test)]
+    pub fn is_stderr_closed(&self) -> bool {
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .stderr_closed
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stdout` (`fd = 1`).
@@ -492,7 +531,8 @@ impl StandardStreams {
     }
 
     /// Returns a [`StreamWriter`] handle targeting `stderr` (`fd = 2`) backed by
-    /// the run's shared [`StyleProvider`].
+    /// the run's shared [`StyleProvider`]. Closing the program's `stderr` closes
+    /// `stderr` for the tool too.
     pub fn stderr_grant_styled(&self, styles: Arc<dyn StyleProvider>) -> Box<dyn StreamWriter> {
         Box::new(GrantStreamWriter {
             streams: self.clone(),
@@ -567,7 +607,8 @@ impl StandardStreams {
 
     /// If the last non-empty program write to a terminal stream outside a
     /// session did not end with `\n`, writes `\n` to that same stream (unless
-    /// `--tty=none` is in effect).
+    /// `--tty=none` is in effect or `stderr` is closed, since no message will
+    /// follow).
     pub fn end_partial_line(&self) -> Result<(), u8> {
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
         let Some(fd) = guard
@@ -577,6 +618,9 @@ impl StandardStreams {
         else {
             return Ok(());
         };
+        if guard.stderr_closed {
+            return Ok(());
+        }
         match guard.write_text_inner(fd, b"\n", false) {
             Ok(()) | Err(StreamWriteError::Interrupted) => Ok(()),
             Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
@@ -667,6 +711,12 @@ impl StreamWriter for GrantStreamWriter {
                 .flush()
         } else {
             Ok(())
+        }
+    }
+
+    fn close(&mut self) {
+        if self.fd == 2 {
+            self.streams.close_stderr();
         }
     }
 
@@ -1147,6 +1197,19 @@ mod tests {
         assert_eq!(streams3.write_stderr_line("err"), Ok(()));
         assert_eq!(state3.lock().unwrap().stdout, b"abc");
         assert_eq!(state3.lock().unwrap().stderr, b"err\n");
+
+        // Once `stderr` is closed, `end_partial_line()` writes nothing on
+        // either stream because no error message follows.
+        let state4 = Arc::new(Mutex::new(MockIoState::default()));
+        let streams4 = StandardStreams::with_io(Box::new(MockIo(state4.clone())), true, None)
+            .with_batch_partial(true, true, true);
+        streams4.stdout_grant().write_text(b"a").unwrap();
+        streams4.stderr_grant().close();
+        assert_eq!(streams4.end_partial_line(), Ok(()));
+        assert_eq!(streams4.write_stderr_line("err"), Ok(()));
+        assert_eq!(streams4.finish_run(RunStatus::Exit(1)), 1);
+        assert_eq!(state4.lock().unwrap().stdout, b"a");
+        assert!(state4.lock().unwrap().stderr.is_empty());
     }
 
     #[test]
