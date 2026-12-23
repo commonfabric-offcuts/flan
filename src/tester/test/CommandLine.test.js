@@ -1,3 +1,4 @@
+import { CaseFile } from 'flan-tester/conformance/CaseFile.js';
 import { CommandLine } from 'flan-tester/conformance/CommandLine.js';
 
 /**
@@ -62,7 +63,48 @@ describe('recognize()', () => {
     expect(CommandLine.endsInQuote('cat x \\\n  | wc')).toBe(false);
   });
 
+  describe('given the case which the command is of', () => {
+    const file = CaseFile.parse('area/area-what.case.txt', [
+      'p.flan:', 'const x = "$HOME"', '', '=> x', '', '', '--',
+      'bytes.txt: values', '#0x[ff]', '--',
+      'nul.txt: values', '#0x[00]', '--',
+      '$ flan p.flan', '--', ''
+    ].join('\n'), (text) => Uint8Array.of(text.includes('ff') ? 0xff : 0x00));
+
+    test.each([
+      ['flan --eval "$(cat p.flan)"', []],
+      ['flan --eval \\\n  "$(cat p.flan)"', []],
+      ['A=1 flan --eval "$(cat p.flan)" a \'b c\' < p.flan | quote', ['a', 'b c']]
+    ])('takes `cat` of a file as the program in `%s`', (text, rest) => {
+      // The newlines at the end go, and nothing in the text is expanded.
+      expect(CommandLine.recognize(text, file)?.args).toStrictEqual(
+        ['--eval', 'const x = "$HOME"\n\n=> x', ...rest]);
+    });
+
+    test.each([
+      'flan --eval "$(cat other.flan)"',
+      'flan --eval "$(cat bytes.txt)"',
+      'flan --eval "$(cat nul.txt)"',
+      'flan --eval "$(cat p.flan p.flan)"',
+      'flan --eval "$(cat  p.flan)"',
+      'flan --eval "$(cat ./p.flan)"',
+      'flan --eval "$(cat p.flan) "',
+      'flan --eval "$(cat p.flan)"x',
+      'flan --eval x"$(cat p.flan)"',
+      'flan --eval $(cat p.flan)',
+      'flan --eval -- "$(cat p.flan)"',
+      'flan "$(cat p.flan)"',
+      'flan < "$(cat p.flan)"',
+      'fvi "$(cat p.flan)"',
+      'fvi --eval "$(cat p.flan)"',
+      '"$(cat p.flan)"'
+    ])('does not recognize the expansion in `%s`', (text) => {
+      expect(CommandLine.recognize(text, file)).toBeNull();
+    });
+  });
+
   test.each([
+    'flan --eval "$(cat p)"',
     'fvi $(cat p)',
     'fvi "$(cat p)"',
     'fvi "a$(cat p.fval)b"',
