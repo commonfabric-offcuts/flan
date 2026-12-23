@@ -6,22 +6,6 @@
 # What was written before stays written.
 #
 
-four.fval:
-1 2 3 4
---
-
-early.flan:
-it == 3 ? exit.break(6) : it
---
-
-plain.flan:
-exit.break(1)
---
-
-imported.flan:
-1
---
-
 $ flan --eval 'import { Breaker } from core:base; [intrinsics.exit.class.name, intrinsics.exit.class == Breaker, intrinsics.exit.iota :<: intrinsics.iota()]'
 [
   @Breaker,
@@ -63,7 +47,7 @@ exit 3
 # `while`, inside a named block.
 #
 
-$ flan --eval 'import { debug } from core:dataFormats; fn check(n) { if (n == 2) { intrinsics.exit.break(7) }; return n }; block k { let i = 0; while (true) { debug.write(stdout, check(i)); i = i + 1 }; break k }'
+$ flan --eval "$(cat fromInside.flan)"
 0
 1
 --

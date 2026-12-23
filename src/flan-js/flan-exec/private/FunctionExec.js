@@ -2,7 +2,7 @@ import {
   FabricArray, FabricClass, FabricFunction, FabricRecord
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FabricGuard } from '@this/std-core';
+import { FabricForwarder, FabricGuard } from '@this/std-core';
 
 import { CallSite } from '#p/CallSite';
 import { ErrorValues } from '#p/ErrorValues';
@@ -974,6 +974,17 @@ export class FunctionExec {
 
       try {
         guard.assertAccepts(value);
+      } finally {
+        state.isCheckingArg = false;
+      }
+    } else if (guard instanceof FabricForwarder) {
+      // Noted likewise, for an error of the cross-vat call (see `VatSides`).
+      const state = Frames.state;
+
+      state.isCheckingArg = true;
+
+      try {
+        FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1).call(guard, value);
       } finally {
         state.isCheckingArg = false;
       }

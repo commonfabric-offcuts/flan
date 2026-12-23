@@ -1,0 +1,86 @@
+import { RewindableInputStream, Vat } from core:base
+import { flanCode } from core:dataFormats
+import { arrayOf } from core:guards
+import { parse } from core:options
+
+---
+Makes a vat of a program's text.
+---
+fn vatOf(text :: String) => vats.make(flanCode.parse(text))
+
+---
+Makes a vat whose face is a function, ends it, and gives the function.
+
+* args:
+  * how: How it ends: by its controller (`@end`), or by what a call of the
+    function does (`@exit`, or `@limit` for an error which ends the run).
+---
+fn ended(how :: Symbol) {
+  const vat = vatOf("""
+    => fn (how) {
+      if (how == @exit) { intrinsics.exit.break(3) }
+      return 1 << 600_000
+    }
+    """)
+  const f   = vat.init()
+
+  if (how == @end) {
+    vat.end()
+  } else {
+    try { f(how) } catch { }
+  }
+
+  return f
+}
+
+---
+Makes a vat whose initialization has failed.
+---
+fn failed() :: Vat {
+  const vat = vatOf("=> [1][@x]")
+
+  try { vat.init() } catch { }
+
+  return vat
+}
+
+---
+Makes a stream which is closed.
+---
+fn closed() :: RewindableInputStream {
+  const stream = new RewindableInputStream(fileSystem.openRead("passedOn.flan"))
+
+  stream.close()
+
+  return stream
+}
+
+const use = vats.make(
+  flanCode.readToEnd(fileSystem.openRead("passedOnChild.flan"))).init()
+
+---
+Prints what the other vat finds as it does each of some things to what this one
+passes on to it.
+---
+fn show(what :: String, thing, ...acts) :: void {
+  acts.map(fn (-, act) {
+    const lines = use(thing, act)
+
+    stdout.printStr(`${what}, ${act}: ${lines, array: { sep: "\n  " }}\n`)
+    return @done
+  })
+}
+
+// Forwarders for functions of vats which have ended.
+show("ended", ended(@end), @call, @getter, @instanceof, @map, @operator, @guard)
+show("exited", ended(@exit), @call)
+show("past a limit", ended(@limit), @call)
+
+// A `Vat`, whose own method finds the error.
+show("failed", failed(), @init)
+
+// Other built-in objects, and a function of the system's, written in Flan.
+show("guard", arrayOf(Int), @guard)
+show("closed stream", closed(), @read)
+show("function", fn (x) => x, @getter)
+show("parse()", parse, @parse)

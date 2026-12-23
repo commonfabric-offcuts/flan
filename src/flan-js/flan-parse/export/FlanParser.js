@@ -185,12 +185,9 @@ export class FlanParser {
     const parser = FlanParser.#parserOf(source, path, {});
 
     parser.openImports([], FlanParser.#preludeOf([]));
+    parser.openPrelude();
 
-    const { imports, statements, result } = parser.parseBlockBody(null);
-
-    if ((result !== null) || (statements.length !== 0)) {
-      throw FlanSyntaxError.preludeNotImports(path);
-    }
+    const { imports } = parser.parseBlockBody(null);
 
     return (path === null)
       ? imports
@@ -638,6 +635,11 @@ export class FlanParser {
         locationOf(found.span));
     }
 
+    // The rules of classes which the parser itself finds broken come first.
+    if (parser.classProblem !== null) {
+      throw parser.classProblem;
+    }
+
     const classProblem =
       ClassChecks.firstOf(/** @type {*} */ (root), builtIns);
 
@@ -654,6 +656,10 @@ export class FlanParser {
     if (ownUse !== null) {
       throw FlanSyntaxError.ownDeclarationUse(
         OwnDeclarationUses.messageOf(ownUse), locationOf(ownUse.span));
+    }
+
+    if (parser.unusedProblem !== null) {
+      throw parser.unusedProblem;
     }
 
     const unused = UnusedBindings.firstOf(/** @type {*} */ (root),

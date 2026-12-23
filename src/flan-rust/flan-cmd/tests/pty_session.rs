@@ -1184,16 +1184,12 @@ mod unix_tests {
             let m1 = log.len();
             master_file
                 .write_all(
-                    b"let kept = 1; let a = [0]; let i = 0; while (i < 18) { a = [...a, ...a]; i += 1 }; a\r",
+                    b"let kept = 1; let a = 0; let k = 0; while (k < 3) { let r = []; while (r.length < 100) { r = [...r, a] }; a = r; k += 1 }; a\r",
                 )
                 .unwrap();
-            assert!(
-                read_until(master, &mut log, m1, "0", Duration::from_secs(5)),
-                "huge array did not begin streaming for {extra_args:?}"
-            );
             // Wait until the result array itself has started streaming (past the echoed entry).
             assert!(
-                read_until(master, &mut log, m1, "\r\n  ", Duration::from_secs(5)),
+                read_until(master, &mut log, m1, "[\r\n  [", Duration::from_secs(5)),
                 "huge array result lines did not stream for {extra_args:?}"
             );
             let m1_int = log.len();
@@ -1224,7 +1220,7 @@ mod unix_tests {
                 String::from_utf8_lossy(&log[m2..])
             );
             assert!(
-                String::from_utf8_lossy(&log[m2..]).contains("262144"),
+                String::from_utf8_lossy(&log[m2..]).contains("100"),
                 "bindings or `_` lost after interrupted print for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log[m2..])
             );
@@ -1299,11 +1295,11 @@ mod unix_tests {
         let m4 = log.len();
         master_file
             .write_all(
-                b"let arr = [0]; let i = 0; while (i < 18) { arr = [...arr, ...arr]; i += 1 }; arr\r",
+                b"let arr = 0; let k = 0; while (k < 3) { let r = []; while (r.length < 100) { r = [...r, arr] }; arr = r; k += 1 }; arr\r",
             )
             .unwrap();
         assert!(
-            read_until(master, &mut log, m4, "[\r\n  0,", Duration::from_secs(5)),
+            read_until(master, &mut log, m4, "[\r\n  [", Duration::from_secs(5)),
             "dumb huge array did not start streaming: {:?}",
             String::from_utf8_lossy(&log[m4..])
         );
@@ -1332,7 +1328,7 @@ mod unix_tests {
                 master,
                 &mut log,
                 m5,
-                "\r\n262144\r\n> ",
+                "\r\n100\r\n> ",
                 Duration::from_secs(5)
             ),
             "dumb `_` not kept after interrupted print: {:?}",

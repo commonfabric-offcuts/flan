@@ -30,5 +30,5 @@ pub use parser::{
 };
 pub use vat_mains::{
     EMIT_NAME, MAIN_NAME, VatProgram, declares_main, free_variable_occurrences, init_error,
-    is_top_level, vat_program_of,
+    init_error_for_flags, is_top_level, vat_program_of,
 };

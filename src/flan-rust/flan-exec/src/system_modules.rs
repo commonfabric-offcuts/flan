@@ -21,7 +21,7 @@ use flan_parse::{
 use flan_util::{Wtf8String, content_of_wtf8, name_text_of_wtf8};
 
 use crate::builtins::{builtin_core_record, lookup_source_binding};
-use crate::compile::{CompileEnv, TopLevelEntry, compile_core_program};
+use crate::compile::{CodeUnit, CompileEnv, TopLevelEntry, compile_core_program};
 use crate::heap::SessionHeap;
 use crate::problem_err;
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
@@ -73,8 +73,33 @@ impl ModuleLibrary {
     }
 }
 
+/// A system Flan module compiled and ready to evaluate on the active VM (all
+/// of its transitive dependencies are already cached in `current_vat`).
+pub(crate) struct PendingModuleEval {
+    pub(crate) scheme: String,
+    pub(crate) name: String,
+    pub(crate) source_path: String,
+    pub(crate) text: String,
+    pub(crate) code: Rc<CodeUnit>,
+    pub(crate) extra_roots: Vec<RuntimeValue>,
+}
+
+/// Next step needed to load a system Flan module in `current_vat`.
+pub(crate) enum ModuleLoadStep {
+    /// The module is already cached in `current_vat.module_records`.
+    Cached(RuntimeValue),
+    /// A leaf module must be evaluated on the active VM; once evaluated, pass
+    /// its result record to [`finish_system_module_eval`].
+    EvalNext(PendingModuleEval),
+}
+
 /// Loads (or returns the cached) merged record for `<scheme>:<name>` in
 /// `current_vat`, returning `Ok(None)` if no module exists for `(scheme, name)`.
+///
+/// Only called before a top-level VM starts (from `Session`). While a VM is
+/// already running (during `vats.make()`), callers drive
+/// [`next_system_module_step`] and [`finish_system_module_eval`] directly on
+/// the active VM's continuation stack so there is never a nested `Vm::run_root`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn load_source(
     scheme: &str,
@@ -88,37 +113,89 @@ pub(crate) fn load_source(
     if !vats.module_library().has(scheme, name) {
         return Ok(None);
     }
-    let mut chain = Vec::new();
-    let rec = load_recursive(
-        scheme,
-        name,
-        &mut chain,
-        heap,
-        vats,
-        current_vat,
-        top_level,
-        last_value,
-    )?;
-    Ok(Some(rec))
+    loop {
+        match next_system_module_step(scheme, name, vats, current_vat)? {
+            ModuleLoadStep::Cached(rec) => return Ok(Some(rec)),
+            ModuleLoadStep::EvalNext(pending) => {
+                let run_res = Vm::run_root(
+                    Rc::clone(&pending.code),
+                    heap,
+                    vats,
+                    current_vat,
+                    false,
+                    top_level,
+                    last_value,
+                    &pending.extra_roots,
+                    None,
+                    None,
+                )
+                .map_err(|e| format_module_eval_error(&pending, e))?;
+                let rec = run_res
+                    .value
+                    .expect("module exports record result is never void");
+                finish_system_module_eval(&pending, rec, vats, current_vat)?;
+            }
+        }
+    }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn load_recursive(
+/// Formats an evaluation error thrown while evaluating a system Flan module
+/// into the `SystemFlanError` reported by the module loader.
+pub(crate) fn format_module_eval_error(pending: &PendingModuleEval, err: EvalError) -> EvalError {
+    system_flan_error(
+        &pending.source_path,
+        err.format_with_source(Some(&pending.text), Some(&pending.source_path)),
+    )
+}
+
+/// Finishes loading `pending` once the active VM has evaluated `pending.code`
+/// to `module_record`, merging built-in `core:` bindings and caching the result
+/// in `current_vat.module_records`.
+pub(crate) fn finish_system_module_eval(
+    pending: &PendingModuleEval,
+    module_record: RuntimeValue,
+    vats: &mut VatTable,
+    current_vat: VatId,
+) -> Result<RuntimeValue, EvalError> {
+    let built_in = if pending.scheme == "core" {
+        builtin_core_record(&pending.name)
+    } else {
+        None
+    };
+    let merged = merge_module_with_builtin(&pending.source_path, built_in, module_record)?;
+    if let Some(vat) = vats.get_mut(current_vat) {
+        vat.module_records
+            .insert(pending.source_path.clone(), merged.clone());
+    }
+    Ok(merged)
+}
+
+/// Computes the next step needed to load `<scheme>:<name>` in `current_vat`:
+/// either returns its cached exports record or compiles the deepest uncached
+/// transitive dependency ready for evaluation on the active VM.
+pub(crate) fn next_system_module_step(
+    scheme: &str,
+    name: &str,
+    vats: &VatTable,
+    current_vat: VatId,
+) -> Result<ModuleLoadStep, EvalError> {
+    let mut chain = Vec::new();
+    next_step_recursive(scheme, name, &mut chain, vats, current_vat)
+}
+
+fn next_step_recursive(
     scheme: &str,
     name: &str,
     chain: &mut Vec<String>,
-    heap: &mut SessionHeap,
-    vats: &mut VatTable,
+    vats: &VatTable,
     current_vat: VatId,
-    top_level: &HashMap<Wtf8String, TopLevelEntry>,
-    last_value: &Option<RuntimeValue>,
-) -> Result<RuntimeValue, EvalError> {
+) -> Result<ModuleLoadStep, EvalError> {
     let source_path = format!("{scheme}:{name}");
     if let Some(cached) = vats
         .get(current_vat)
         .and_then(|v| v.module_records.get(&source_path))
     {
-        return Ok(cached.clone());
+        return Ok(ModuleLoadStep::Cached(cached.clone()));
     }
 
     if let Some(at) = chain.iter().position(|s| s == &source_path) {
@@ -176,7 +253,7 @@ fn load_recursive(
     })?;
 
     chain.push(source_path.clone());
-    let res = resolve_and_eval_module(
+    let res = prepare_module_step(
         scheme,
         name,
         &source_path,
@@ -185,29 +262,15 @@ fn load_recursive(
         lowered.top_block_depth,
         &prelude_vals,
         chain,
-        heap,
         vats,
         current_vat,
-        top_level,
-        last_value,
     );
     chain.pop();
-
-    let module_record = res?;
-    let built_in = if scheme == "core" {
-        builtin_core_record(name)
-    } else {
-        None
-    };
-    let merged = merge_module_with_builtin(&source_path, built_in, module_record)?;
-    if let Some(vat) = vats.get_mut(current_vat) {
-        vat.module_records.insert(source_path, merged.clone());
-    }
-    Ok(merged)
+    res
 }
 
 #[allow(clippy::too_many_arguments)]
-fn resolve_and_eval_module(
+fn prepare_module_step(
     scheme: &str,
     name: &str,
     source_path: &str,
@@ -216,12 +279,9 @@ fn resolve_and_eval_module(
     top_block_depth: usize,
     prelude_vals: &HashMap<Wtf8String, RuntimeValue>,
     chain: &mut Vec<String>,
-    heap: &mut SessionHeap,
-    vats: &mut VatTable,
+    vats: &VatTable,
     current_vat: VatId,
-    top_level: &HashMap<Wtf8String, TopLevelEntry>,
-    last_value: &Option<RuntimeValue>,
-) -> Result<RuntimeValue, EvalError> {
+) -> Result<ModuleLoadStep, EvalError> {
     let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
 
     for imp in &program.imports {
@@ -252,17 +312,12 @@ fn resolve_and_eval_module(
                 let key_str = b.key.as_str().unwrap_or("");
                 let is_self_naked = scheme == "core" && key_str == name;
                 if !is_self_naked && vats.module_library().has("core", key_str) {
-                    let rec = load_recursive(
-                        "core",
-                        key_str,
-                        chain,
-                        heap,
-                        vats,
-                        current_vat,
-                        top_level,
-                        last_value,
-                    )?;
-                    resolved_imports.insert(b.name.clone(), rec);
+                    match next_step_recursive("core", key_str, chain, vats, current_vat)? {
+                        ModuleLoadStep::Cached(rec) => {
+                            resolved_imports.insert(b.name.clone(), rec);
+                        }
+                        step @ ModuleLoadStep::EvalNext(_) => return Ok(step),
+                    }
                 } else if let Some(bi) = builtin_core_record(key_str) {
                     resolved_imports.insert(b.name.clone(), bi);
                 } else {
@@ -289,16 +344,12 @@ fn resolve_and_eval_module(
             if !is_own && !from_path.is_empty() && vats.module_library().has(from_scheme, from_path)
             {
                 if loaded_other_module.is_none() {
-                    loaded_other_module = Some(load_recursive(
-                        from_scheme,
-                        from_path,
-                        chain,
-                        heap,
-                        vats,
-                        current_vat,
-                        top_level,
-                        last_value,
-                    )?);
+                    match next_step_recursive(from_scheme, from_path, chain, vats, current_vat)? {
+                        ModuleLoadStep::Cached(rec) => {
+                            loaded_other_module = Some(rec);
+                        }
+                        step @ ModuleLoadStep::EvalNext(_) => return Ok(step),
+                    }
                 }
                 let rec = loaded_other_module.as_ref().expect("loaded above");
                 let Some(val) = lookup_source_binding(rec, &b.key) else {
@@ -392,29 +443,16 @@ fn resolve_and_eval_module(
 
     // Keep this module's imported values rooted during evaluation in case GC
     // triggers mid-load (already-cached module records are rooted via `vats`).
-    let extra_roots: Vec<RuntimeValue> = resolved_imports.values().cloned().collect();
+    let extra_roots: Vec<RuntimeValue> = resolved_imports.into_values().collect();
 
-    let run_res = Vm::run_root(
+    Ok(ModuleLoadStep::EvalNext(PendingModuleEval {
+        scheme: scheme.to_string(),
+        name: name.to_string(),
+        source_path: source_path.to_string(),
+        text: text.to_string(),
         code,
-        heap,
-        vats,
-        current_vat,
-        top_level,
-        last_value,
-        &extra_roots,
-        None,
-        None,
-    )
-    .map_err(|e| {
-        system_flan_error(
-            source_path,
-            e.format_with_source(Some(text), Some(source_path)),
-        )
-    })?;
-
-    Ok(run_res
-        .value
-        .expect("module exports record result is never void"))
+        extra_roots,
+    }))
 }
 
 fn module_universal_prelude() -> (ScopeBindings, HashMap<Wtf8String, RuntimeValue>) {

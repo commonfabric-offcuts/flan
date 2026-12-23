@@ -133,6 +133,13 @@ describe.each(Generators.PROGRAMS.map((g) => g.name))(
         }
       }
 
+      if (name === 'texts') {
+        // These are made to run, and to say what they made: see
+        // `splitSurrogatePairs.test.js`.
+        expect(ran).toBe(count);
+        return;
+      }
+
       // Well under what each generator does (from 7% running to 38%, and at
       // most 29% with one message), and well over what one does whose programs
       // share a mistake. The programs of `malformed-programs` are made not to

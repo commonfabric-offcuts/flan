@@ -84,9 +84,12 @@ within a symbol's limit of 1024 code points (below).
 
 * Text carried as bytes is well-formed UTF-8, with no byte order mark. Defined
   in: [Text encoding](./formats/fval1/README.md#text-encoding).
-* A `string` holds any code points from `0` through `10ffff`, unpaired
-  surrogates included. Defined in:
+* A `string` holds any code points from `0` through `10ffff`, in any order,
+  unpaired surrogates included. Defined in:
   [`string`](../src/flan-system/skeletons/core/base/String.flan#overview-and-semantics).
+* A string with a split surrogate pair, or a value with one in it, cannot be
+  written as FVJ1 or JSON, or hashed with `fid1`. Defined in: [split surrogate
+  pairs](../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs).
 * A `\u{...}` escape holds one or more code points, each of one or more hex
   digits and at most `10ffff`. Defined in:
   [`string`](../src/flan-system/skeletons/core/base/String.flan#fval1-syntax).
@@ -510,8 +513,11 @@ carry its state from one time round to the next.
   reported as `Unterminated string.` at the end of the input if the input
   ends before the literal passes the bound on strings, and otherwise is a
   syntax error for its length (below), as soon as it passes it.
-* **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code
-  units, about 537 million, and every string here is held to that bound:
+* **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code units,
+  about 537 million, and every string here is held to that bound (in which a
+  [split surrogate
+  pair](../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)
+  counts as three):
   * A token whose text would be longer is a syntax error, located at the token's
     start: `Token too long: more than 536870888 UTF-16 code units.` For a string
     literal, the text is the literal as written, quotes and escapes included, so

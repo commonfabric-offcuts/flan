@@ -2173,7 +2173,8 @@ With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
   names, or takes with the others as `all`: `calls` (calls and messages, with
   arguments of every form), `functions` (functions of every form, and calls of
   them), `control` (nested blocks, loops, `try`s, `throw`s, and imports),
-  `collections` (templates, spreads, slices, and the collections' methods), and
+  `collections` (templates, spreads, slices, and the collections' methods),
+  `texts` (each way of making text of text, with split surrogate pairs), and
   `malformed-programs` (programs of the others with a token or two changed,
   and programs with two errors, so that which one is reported is compared).
 * A program is run in three modes, `eval` (as the argument of `--eval`),

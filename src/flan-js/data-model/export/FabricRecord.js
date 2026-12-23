@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { StringUtil } from '@this/util';
+import { FlanText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
@@ -63,7 +63,7 @@ export class FabricRecord extends BaseFabricValue {
       }
 
       if (sorted && (i !== 0)
-          && (StringUtil.compareStrings(list[i - 1][0], key) >= 0)) {
+          && (FlanText.compare(list[i - 1][0], key) >= 0)) {
         sorted = false;
       }
     }
@@ -72,7 +72,7 @@ export class FabricRecord extends BaseFabricValue {
     // next to each other, and the last one's value is the one the map keeps.
     const inOrder = sorted
       ? list
-      : [...list].sort((a, b) => StringUtil.compareStrings(a[0], b[0]));
+      : [...list].sort((a, b) => FlanText.compare(a[0], b[0]));
     const properties = new Map();
 
     for (const [key, value] of inOrder) {
@@ -233,7 +233,7 @@ export class FabricRecord extends BaseFabricValue {
 
       const [otherKey, otherValue] =
         /** @type {[string, BaseFabricValue]} */ (next.value);
-      const result = StringUtil.compareStrings(key, otherKey)
+      const result = FlanText.compare(key, otherKey)
         || value.compare(otherValue);
 
       if (result !== 0) {

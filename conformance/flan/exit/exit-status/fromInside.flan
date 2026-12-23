@@ -1,0 +1,18 @@
+import { debug } from core:dataFormats
+
+fn check(n) {
+  if (n == 2) { intrinsics.exit.break(7) }
+
+  return n
+}
+
+block k {
+  let i = 0
+
+  while (true) {
+    debug.write(stdout, check(i))
+    i = i + 1
+  }
+
+  break k
+}

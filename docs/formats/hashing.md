@@ -6,10 +6,9 @@ Every value has a hash: a
 identifies it by content. Two values that are
 [equal](../flan/comparing.md#equality) have the same hash, whatever
 their source text looked like, and a hash depends on nothing but the value. Flan
-defines three hash algorithms: `fid1`, which hashes every value of the data
-model; `flan`, which hashes those and the [identity-bearing
-objects](../flan/values.md#identity-bearing-objects) of the runtime
-library as well; and `sha256`, which hashes a
+defines three hash algorithms: `fid1`, which hashes every value which the Common
+Fabric [`labs`](https://github.com/commonfabric/labs) project's data model has
+too; `flan`, which hashes every value; and `sha256`, which hashes a
 [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) value's content
 alone.
 
@@ -65,15 +64,18 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 * A **string** (format [section
   4.4](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#44-string))
   is fed as its UTF-8 bytes, generalized so that an [unpaired
-  surrogate](./fval1/README.md#text-encoding) is encoded as the three
-  bytes its code unit value would take (the WTF-8 generalization; a string with
-  no unpaired surrogate encodes exactly as UTF-8). When those bytes number 64 or
+  surrogate](./fval1/README.md#text-encoding) is encoded as the three bytes its
+  code unit value would take (the WTF-8 generalization; a string with no
+  unpaired surrogate encodes exactly as UTF-8). When those bytes number 64 or
   fewer, the string is fed in the **direct form**, the tag `24`, the byte count
   as a length, and the bytes; when they number more than 64, in the **hashed
   form**, the tag `f0` and the 32-byte SHA-256 of the bytes, with no length. The
   two forms have different tags, so they cannot collide. Every string the stream
   carries, including record keys, tags, and names, uses this rule, each string
-  on its own.
+  on its own. A string with a [split surrogate
+  pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)
+  has no encoding, since the format's strings are UTF-16, in which the two
+  halves are the pair, and so any value with one in it has no `fid1` hash.
 
 ### Encoding by type
 
@@ -133,13 +135,16 @@ The format's cycle references ([section
 4.19](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#419-cycles))
 and refusals ([section
 8](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#8-rejected-values))
-do not arise: a value in this language is a tree. Every value of the data model
-has a `fid1` hash.
+do not arise: a value in this language is a tree.
 
-`fid1` hashes data. An [identity-bearing
-object](../flan/values.md#identity-bearing-objects) is not data and
-has no row above, so hashing one with `fid1`, or a value with one anywhere
-inside it, is a runtime error naming the object's class; [the `flan`
+`fid1` hashes data which `labs` can represent, and so refuses two things. A
+string or a name with a [split surrogate
+pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
+anywhere in the value, is a runtime error (see [stream
+conventions](#stream-conventions)). And an [identity-bearing
+object](../flan/values.md#identity-bearing-objects) is not data and has no row
+above, so hashing one with `fid1`, or a value with one anywhere inside it, is a
+runtime error naming the object's class; [the `flan`
 algorithm](#the-flan-algorithm) hashes those.
 
 ```console
@@ -268,13 +273,21 @@ value with identity-bearing objects inside it. Its result is a `hash` tagged
 stream:
 
 1. The five bytes `66 6c 61 6e 3a`, which are `flan:` in ASCII.
-2. The value's stream as [`fid1`](#the-fid1-algorithm) defines it, with two
-   more rows in its table of types:
+2. The value's stream as [`fid1`](#the-fid1-algorithm) defines it, with
+   strings which have a split surrogate pair as well (below), and with two more
+   rows in its table of types:
 
 | Type     | Tag byte | Payload                                              |
 |:---------|:---------|:-----------------------------------------------------|
 | `iota`   | `80`     | the integer payload of `.sequence`                   |
 | `object` | `81`     | `.iota` as a complete value (`80` and its payload)   |
+
+A string's bytes are, for every string, the generalized UTF-8 encoding of its
+code points, one after another: for each surrogate which is a code point of its
+own, the three bytes which its value would take, whatever is beside it. So a
+split surrogate pair is six bytes (`"\u{d83d, de00}"` is
+`24 06 ed a0 bd ed b8 80`), where the code point which UTF-16 encodes as the
+pair is four (`"😀"` is `24 04 f0 9f 98 80`).
 
 Everything else in the stream is `fid1`'s, the hashed form of a string longer
 than 64 bytes included, whose inner digest is of the string's bytes alone.
@@ -347,6 +360,9 @@ entry2:1:1-19: Cannot hash a value of class `String` with `sha256`.
 * `` Cannot hash a value of class `<class>` with `<name>`. `` -- The
   algorithm is not defined for the value's class, as `sha256` is defined only for
   `blob`, and `fid1` only for data.
+* ``Cannot hash a string with a split surrogate pair with `fid1`.`` -- A string
+  in the value has one, or a name does: a symbol, a record key, a tag, a unit, a
+  message's name, or a keyword.
 * The [general method errors](../flan/errors.md#runtime-error-catalog) apply to
   `.hash()`: the wrong argument count or an argument that is not a
   symbol.
@@ -367,7 +383,8 @@ entry2:1:1-19: Cannot hash a value of class `String` with `sha256`.
   the digest of both algorithms.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * [WTF-8](https://wtf-8.codeberg.page/): the encoding of strings with
-  unpaired surrogates in the stream.
+  unpaired surrogates in the stream, and, as the encoding on which it is based,
+  the generalized UTF-8 of the `flan` stream.
 * The [DWARF standard, version 5](https://dwarfstd.org/doc/DWARF5.pdf),
   section 7.6, Variable Length Data: unsigned LEB128.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the

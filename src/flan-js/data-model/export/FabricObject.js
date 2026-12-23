@@ -1,6 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
-import { StringUtil } from '@this/util';
+import { FlanText, MessageText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
@@ -128,7 +127,7 @@ export class FabricObject extends BaseFabricValue {
    */
   _impl_compare(other) {
     const obj    = /** @type {FabricObject} */ (other);
-    const byName = StringUtil.compareStrings(this.className, obj.className);
+    const byName = FlanText.compare(this.className, obj.className);
 
     if (byName !== 0) {
       return byName;

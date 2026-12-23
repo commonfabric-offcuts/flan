@@ -1,5 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
-import { StringUtil } from '@this/util';
+import { FlanText } from '@this/text-syntax';
 
 import { MethodCaller } from '#p/MethodCaller';
 
@@ -88,7 +88,7 @@ export class KeywordListExec {
 
         if (value !== null) {
           if (sorted && (entries.length !== 0)
-              && (StringUtil.compareStrings(
+              && (FlanText.compare(
                 entries[entries.length - 1][0], piece.key) > 0)) {
             sorted = false;
           }
@@ -106,7 +106,7 @@ export class KeywordListExec {
     }
 
     if (!sorted) {
-      entries.sort((a, b) => StringUtil.compareStrings(a[0], b[0]));
+      entries.sort((a, b) => FlanText.compare(a[0], b[0]));
     }
 
     return new Map(entries);

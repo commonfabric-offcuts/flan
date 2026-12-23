@@ -1,4 +1,5 @@
 import { FlanArgError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
@@ -112,14 +113,14 @@ export class JsValueUtil {
       }
 
       case 'string': {
-        return FabricString.from(value);
+        return new FabricString(FlanText.fromUtf16(value));
       }
 
       case 'symbol': {
         const name = Symbol.keyFor(value);
 
         if (name !== undefined) {
-          return new FabricSymbol(name);
+          return new FabricSymbol(FlanText.fromUtf16(name));
         }
         break;
       }

@@ -41,6 +41,13 @@ $ fvi --no-read 'import { debug } from core:dataFormats; const v = [1, 2, 3]; de
 "[1,...size 3]"
 --
 
+$ flan --eval 'import { debug } from core:dataFormats; const v = [1, 2, 3]; debug.write(stdout, v, layout: @compact, maxItems: 1); debugger.inspectTo(v, stdout, layout: @compact, maxItems: 1); debugger.format.write(stdout, v, layout: @compact, maxItems: 1); => debugger.inspect(v, layout: @compact, maxItems: 1)'
+[1,...size 3]
+[1,...size 3]
+[1,...size 3]
+"[1,...size 3]"
+--
+
 #
 # `fvi`'s variant `full` sets each limit to `@none`.
 #
@@ -134,6 +141,27 @@ program:1:41-75: Method `.write()` takes no keyword argument `maxItems`.
 exit 1
 
 $ fvi --no-read '`$fval1{1, maxItems: 5}`'
+--
+stderr:
+program:1:1-24: Template hole 1: directive `fval1` takes no keyword argument `maxItems`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspect(1, maxItems: 0)'
+--
+stderr:
+program:1:1-32: Keyword argument `maxItems` must be a positive integer or `@none`; got 0.
+--
+exit 1
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, maxItems: 5)'
+--
+stderr:
+program:1:41-75: Method `.write()` takes no keyword argument `maxItems`.
+--
+exit 1
+
+$ flan --eval '`$fval1{1, maxItems: 5}`'
 --
 stderr:
 program:1:1-24: Template hole 1: directive `fval1` takes no keyword argument `maxItems`.

@@ -11,35 +11,25 @@ expect not-supported-yet
   status: any
   tree stderr: / (is|are) not supported yet\b/
 
-# The Rust writes no labels in the `debug` form (see "Labels" in
-# `docs/formats/debug.md`), which it is to do. So where the JS labels an object,
-# the Rust writes it out each time, and ends the run where objects lead back to
-# one another or hold too much between them.
-expect labels-in-output
+# The Rust makes one code point of a lead surrogate and a trail one after it,
+# where they are to stay two. This is to be fixed, for programs which may have
+# such a pair: those with a trail surrogate among them.
+expect split-surrogate-pairs
+  input: /\\u\{[^}]*\bd[c-f][0-9a-f]{2}\b/i
   status: any
-  baseline stdout: /#1=/
 
-expect labels-in-message
+# The Rust has no limits on the whole text of the `debug` form yet (see "The limit
+# on the whole text" in `docs/formats/debug.md`), which it is to have. So it
+# writes in full what the JS stops, or runs out of the time which the comparison
+# gives it, and does not take the keyword arguments which say where to stop.
+expect text-limit-in-output
   status: any
-  baseline stderr: /#1=/
+  baseline stdout: /\.\.\. ?cut at \d+/
 
-expect labels-where-rust-fails
-  status: success to failure
-  tree stderr: /The engine failed: the stack overflowed\.|: its text would be more than /
-
-# Nor does the Rust cut a large value short in the `debug` form, or take the
-# keyword arguments which say where (see "Cutting large values short" there),
-# which it is to do too. So it writes in full what the JS cuts.
-expect cuts-in-output
+expect text-limit-option
   status: any
-  baseline stdout: /\.\.\. ?(size|cut at) \d+|\(\.\.\.\)/
+  tree stderr: /takes no keyword arguments? `max(Text|Lines)`/
 
-expect cuts-options
-  status: any
-  tree stderr: /takes no keyword arguments? `max(Depth|Items|Length|Text|Lines)`/
-
-# Without the limits on the whole text, the Rust runs out of the time which the
-# comparison gives it.
-expect cuts-where-rust-is-slow
+expect text-limit-where-rust-is-slow
   source: /debug\/cutting\/cutting-(text|lines)/
   status: success to failure
