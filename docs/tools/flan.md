@@ -426,6 +426,31 @@ exits with _status_. Nothing typed after what ends the session is evaluated:
 what the session has read of it by then is dropped, and the rest is left for
 whatever reads the terminal next.
 
+A session reads its entries from `stdin`, and writes to `stdout` and `stderr`,
+so with one of them closed it cannot go on. Just before each prompt, if the
+program has closed any of them, the session leaves in the same way, but with
+status 1. If `stderr` is open, it first writes a message there which names what
+is closed, such as one of these:
+
+<pre>
+Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open. `stdout` is now closed.
+Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr` to be open. `stdin` and `stdout` are now closed.
+</pre>
+
+* It does not matter what closed the stream: a function which closes what it
+  reads, given `stdin`, or a child vat which was granted the stream, does.
+* It does not matter how the entry ended. A failure or `Ctrl-C` reopens nothing.
+  An entry which calls `intrinsics.exit.break()` ends the session itself, with
+  the status it gives.
+* Within the entry, a closed stream is as it is
+  [in a
+  program](../../src/flan-system/skeletons/core/base/OutputStream.flan#closing-a-standard-stream):
+  after `stdout.close()`, printing the entry's value is the error ``Cannot write
+  to `stdout`: it is closed.``, and after `stderr.close()`, no message is
+  written.
+* The end of the input is not a closing. After a `Ctrl-D` which an entry's read
+  of `stdin` met, the session goes on.
+
 Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
 but for a signal which arrives while the session asks the terminal for its
 background color, as it starts, which leaves the terminal as [asking the
@@ -471,6 +496,8 @@ Left as the entry left it:
 
 * What was written to `stdout`, `stderr`, or a file.
 * What was read: the position of a stream, and the marks on it.
+* A stream which the entry closed. If it is `stdin`, `stdout`, or `stderr`, the
+  [session ends](#printing-errors-and-leaving).
 * The state of a child vat which an earlier entry made, and which goes on.
 * The vat's count of the `iota`s it has made, which the numbers in a printed
   object (`#P(12)`) come from.
@@ -539,11 +566,13 @@ these explicit departures:
 The exit status is `0` when the program runs to its end (or an interactive
 session ends normally); `1` when the program cannot be read or does not parse
 (or, given as an AST, is not one), uses a variable that is not bound, or fails
-as it runs, a write of its output which fails included; `2` for a usage error
-(an unknown or malformed option, or no program where one is required), or `1` if
-its message cannot be written, as for any write which fails; `141` when a write
-finds that the reader of stdout or stderr has gone away, which ends the run at
-once, whatever status it was to end with (see [writes which
+as it runs, a write of its output which fails included, or when an interactive
+session [ends because a standard stream is
+closed](#printing-errors-and-leaving); `2` for a usage error (an unknown or
+malformed option, or no program where one is required), or `1` if its message
+cannot be written, as for any write which fails; `141` when a write finds that
+the reader of stdout or stderr has gone away, which ends the run at once,
+whatever status it was to end with (see [writes which
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
 and whatever the program or session gives
 <code>intrinsics.exit.break(<i>status</i>)</code>, which ends it early (0 to

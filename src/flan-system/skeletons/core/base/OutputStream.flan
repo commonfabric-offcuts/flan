@@ -157,8 +157,10 @@ $ flan --eval 'stderr.close(); [1][@x]'; echo "status $?"
 status 1
 ```
 
-An interactive session of `flan`'s is an exception. It goes on writing its
-prompts, its values, and its messages whatever an entry closes.
+In an interactive session of `flan`'s, this is so for the rest of the entry
+which closes the stream, and then the session
+[ends](../../../../../docs/tools/flan.md#printing-errors-and-leaving), as it
+does if an entry closes `stdin`.
 
 ## What the methods share
 

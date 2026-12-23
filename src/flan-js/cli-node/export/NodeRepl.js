@@ -90,7 +90,8 @@ export class NodeRepl {
   /**
    * Runs an interactive session on the given streams (by default
    * `process.stdin` and `process.stdout`), returning the exit status once the
-   * user exits via Ctrl-D, double Ctrl-C, `/exit`, or `intrinsics.exit.break`.
+   * user exits via Ctrl-D, double Ctrl-C, `/exit`, or `intrinsics.exit.break`,
+   * or an entry's evaluation ends the session otherwise.
    *
    * @param {ReplSessionDriver} session The runtime-neutral session to drive.
    * @param {{
