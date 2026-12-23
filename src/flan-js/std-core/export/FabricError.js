@@ -90,6 +90,18 @@ export class FabricError extends FabricObject {
   //
 
   /**
+   * @returns {ReadonlyArray<RawFrame>} The frames which the stack begins with
+   * that are the system's own, innermost first: none for a stack which was
+   * given as a value.
+   */
+  get builtInFrames() {
+    const frames = this.#frames ?? [];
+    const end    = frames.findIndex((f) => !f.builtIn);
+
+    return (end === -1) ? frames : frames.slice(0, end);
+  }
+
+  /**
    * @returns {RuntimeError} The `FlanRuntimeError` which carries this error
    * out of a program's evaluation, made the first time it is needed, so that
    * throwing an error again throws the same one.

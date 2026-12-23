@@ -54,6 +54,52 @@ own code: @core.problem.ClassLacksGetter@1
 --
 
 #
+# So it is for what the other vat passes on, and did not make: a forwarder for a
+# function of a vat which has ended, however it ended, or a built-in object. The
+# error is of the vat which makes the call, as it would be of the one between if
+# that made it.
+#
+
+$ flan passedOn.flan
+ended, @call: @core.problem.VatEnded@1
+  *op ()
+  - passedOnChild.flan@1113+8
+ended, @getter: @core.problem.VatEnded@1
+  *get nope
+  - passedOnChild.flan@1148+10
+ended, @instanceof: @core.problem.VatEnded@1
+  *infix instanceof
+  - passedOnChild.flan@1224+18
+ended, @map: @core.problem.VatEnded@1
+  *map
+  - passedOnChild.flan@1269+14
+ended, @operator: @core.problem.VatEnded@1
+  *infix +
+  - passedOnChild.flan@1310+9
+ended, @guard: @core.problem.VatEnded@1
+  - passedOnChild.flan@1385+25
+exited, @call: @core.problem.VatEnded@1
+  *op ()
+  - passedOnChild.flan@1113+8
+past a limit, @call: @core.problem.VatEnded@1
+  *op ()
+  - passedOnChild.flan@1113+8
+failed, @init: @core.problem.VatEnded@1
+  *init
+  - passedOnChild.flan@1185+12
+guard, @guard: @core.problem.NotAccepted@1
+  - passedOnChild.flan@1385+25
+closed stream, @read: @core.problem.StreamClosed@1
+  *readToEnd
+  - passedOnChild.flan@1437+22
+function, @getter: @core.problem.ObjectLacksMethod@1
+  - passedOnChild.flan@1148+10
+parse(), @parse: @core.problem.ArgNotWellFormed@1
+  *parse
+  - passedOnChild.flan@1346+12
+--
+
+#
 # Uncaught, such an error is reported where the call is.
 #
 
