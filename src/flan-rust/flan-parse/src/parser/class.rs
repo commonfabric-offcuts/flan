@@ -94,6 +94,8 @@ impl<'a> Parser<'a> {
         doc: Option<Wtf8String>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        // The class's own parts are read in line mode, whatever is around it.
+        let saved_line_mode = self.lexer.save_line_mode();
         let first_pos = first.pos;
         let first_word_str = first.text(self.src());
         let is_final = first_word_str == "final";
@@ -136,6 +138,7 @@ impl<'a> Parser<'a> {
                 name,
                 name_span,
                 doc,
+                saved_line_mode,
             });
             return Ok(Step::Call(Task::Operand {
                 in_list: false,
@@ -154,7 +157,15 @@ impl<'a> Parser<'a> {
         });
 
         self.open_class_body(
-            first_pos, first_word, is_final, name, name_span, doc, superclass, stack,
+            first_pos,
+            first_word,
+            is_final,
+            name,
+            name_span,
+            doc,
+            saved_line_mode,
+            superclass,
+            stack,
         )
     }
 
@@ -167,6 +178,7 @@ impl<'a> Parser<'a> {
         name: Option<Wtf8String>,
         name_span: Option<Span>,
         doc: Option<Wtf8String>,
+        saved_line_mode: LineModeState,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -186,6 +198,7 @@ impl<'a> Parser<'a> {
             name,
             name_span,
             doc,
+            saved_line_mode,
             Box::new(operand.expr),
             stack,
         )
@@ -200,11 +213,11 @@ impl<'a> Parser<'a> {
         name: Option<Wtf8String>,
         name_span: Option<Span>,
         doc: Option<Wtf8String>,
+        saved_line_mode: LineModeState,
         superclass: Box<Expr>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         let open_brace = self.expect_punct("{", None)?;
-        let saved_line_mode = self.lexer.save_line_mode();
 
         // Push the class's own name scope, then an empty member scope, matching
         // `LanguageParser.#parseClassRest`.

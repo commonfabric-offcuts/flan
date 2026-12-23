@@ -3075,9 +3075,10 @@ pub(crate) fn check_core_classes_in_expr(
                         let mark = checker.scope.mark();
                         stack.push(Frame::RestoreScope(mark));
 
-                        // Declare all `vars` and `funcs` in scope before
-                        // checking any guard, initializer, fn, or class body
-                        // (matching JS `ClassChecks.#analyze`).
+                        // Check member-name collisions for all declarations in
+                        // the block; each variable enters scope only after its
+                        // own guard and initializer, and functions enter scope
+                        // after all variables (matching JS `ClassChecks`).
                         for v in &b.vars {
                             let cls = &checker.active_classes[class_idx];
                             let is_static = cls.part.is_static();
@@ -3114,7 +3115,6 @@ pub(crate) fn check_core_classes_in_expr(
                                     true,
                                 );
                             }
-                            checker.scope.push(v.name.clone(), ScopeBinding::Local);
                         }
                         for f in &b.funcs {
                             if let Some(n) = f.name() {
@@ -3151,7 +3151,6 @@ pub(crate) fn check_core_classes_in_expr(
                                         true,
                                     );
                                 }
-                                checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
                         }
 
@@ -3166,8 +3165,14 @@ pub(crate) fn check_core_classes_in_expr(
                         for f in b.funcs.iter().rev() {
                             stack.push(Frame::BlockDef(f, here));
                         }
+                        for f in &b.funcs {
+                            if let Some(n) = f.name() {
+                                stack.push(Frame::ShadowLocal(n.clone()));
+                            }
+                        }
                         for v in b.vars.iter().rev() {
                             let vspan = opt_span_or(v.span.as_ref(), here);
+                            stack.push(Frame::ShadowLocal(v.name.clone()));
                             stack.push(Frame::Expr(&v.expr, vspan));
                             if let Some(ref g) = v.guard {
                                 stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
@@ -3325,20 +3330,18 @@ pub(crate) fn check_core_classes_in_expr(
                         for f in b.funcs.iter().rev() {
                             stack.push(Frame::BlockDef(f, here));
                         }
-                        for v in b.vars.iter().rev() {
-                            let vspan = opt_span_or(v.span.as_ref(), here);
-                            stack.push(Frame::Expr(&v.expr, vspan));
-                            if let Some(ref g) = v.guard {
-                                stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
-                            }
-                        }
                         for f in &b.funcs {
                             if let Some(n) = f.name() {
                                 stack.push(Frame::ShadowLocal(n.clone()));
                             }
                         }
-                        for v in &b.vars {
+                        for v in b.vars.iter().rev() {
+                            let vspan = opt_span_or(v.span.as_ref(), here);
                             stack.push(Frame::ShadowLocal(v.name.clone()));
+                            stack.push(Frame::Expr(&v.expr, vspan));
+                            if let Some(ref g) = v.guard {
+                                stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
+                            }
                         }
                         if let Some(ref brk) = b.breaker_name {
                             stack.push(Frame::ShadowLocal(brk.clone()));
