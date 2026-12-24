@@ -3156,6 +3156,106 @@ fn sparse_huge_arrays_reject_holes_without_dense_allocation() {
 }
 
 #[test]
+fn collection_changes_keep_order_and_holes() {
+    for (value, change, expected) in [
+        // The last record which has a key gives its value.
+        (
+            "{ a: 1, b: 1 }",
+            "x.overlay({ a: 2 }, { b: 3 })",
+            "{a:2,b:3}",
+        ),
+        (
+            "{ a: 1, b: Int }",
+            "x.overlay({ b: 2 }, { b: 3 })",
+            "{a:1,b:3}",
+        ),
+        (
+            "{ a: 1, b: 1 }",
+            "x.overlay({ a: Int }, { c: 3 })",
+            "{a:#Class(Int),b:1,c:3}",
+        ),
+        ("{ a: 1, b: 1 }", "x.with(@a, 2)", "{a:2,b:1}"),
+        ("{ a: 1, b: 1 }", "x.with(@a, Int)", "{a:#Class(Int),b:1}"),
+        ("{ a: Int, b: 1 }", "x.with(@a, 2)", "{a:2,b:1}"),
+        ("{ a: Int, b: 1 }", "x.without(@a)", "{b:1}"),
+        // `map` keeps holes, wherever they are.
+        (
+            "[1, 2]",
+            "[...intrinsics.emptyArray(2), ...x, ...intrinsics.emptyArray(3)].map(fn (i, y) => i + y)",
+            "[hole*2,3,5,hole*3]",
+        ),
+        (
+            "[1, 2]",
+            "x.concat(intrinsics.emptyArray(1)).map(fn (unused i, y) => y)",
+            "[1,2,hole]",
+        ),
+        // `filter` leaves them out, even if it keeps every element.
+        (
+            "[1, 2]",
+            "x.concat(intrinsics.emptyArray(1), x).filter(fn (unused i, unused y) => true)",
+            "[1,2,1,2]",
+        ),
+        (
+            "[1, Int]",
+            "x.concat(intrinsics.emptyArray(1)).filter(fn (unused i, unused y) => true)",
+            "[1,#Class(Int)]",
+        ),
+    ] {
+        let src = format!("const change = fn (x) => {change}\n=> change({value})");
+        let (rendered, _) = eval_debug(&src, ParseMode::Program);
+        assert_eq!(rendered.as_deref(), Some(expected), "{src}");
+    }
+}
+
+#[test]
+fn array_walks_keep_what_they_hold_through_a_collection_at_every_allocation() {
+    // In each, nothing but the walk refers to the array it walks, or to what
+    // it has collected so far, and the functions called allocate.
+    let make = r#"
+        const make = fn (n) => fn () => (fn () => n)()
+        const holes = intrinsics.emptyArray(2)
+    "#;
+    let cases = [
+        (
+            r#"
+                let sum = 0
+                [make(1), make(2), ...holes, make(3)].forEach(fn (i, f) { sum += f() * (i + 1) })
+                => sum
+            "#,
+            "20",
+        ),
+        (
+            r#"
+                const makeNext = fn (i, f) => make(i + ((i == 0) ? f : f()))
+                const call = fn (unused i, f) => f()
+                => [7, make(1), make(2), ...holes, make(3)].map(makeNext).map(call)
+            "#,
+            "[7,2,4,hole*2,8]",
+        ),
+        (
+            r#"
+                const call = fn (unused i, f) => f()
+                const isKept = fn (unused i, f) => f() != 2
+                => [make(1), make(2), ...holes, make(3), make(4)].filter(isKept).map(call)
+            "#,
+            "[1,3,4]",
+        ),
+    ];
+
+    for (body, expected) in cases {
+        let (mut session, _) = new_session();
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        let src = format!("{make}{body}");
+        let res = session
+            .eval(&src, Some("program"), ParseMode::Program)
+            .unwrap_or_else(|e| panic!("{}", session.format_error(&e, Some(&src), None)))
+            .expect("non-void");
+        let rendered = stringify_runtime_debug(&res, Layout::Compact).unwrap();
+        assert_eq!(rendered, expected, "{body}");
+    }
+}
+
+#[test]
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique

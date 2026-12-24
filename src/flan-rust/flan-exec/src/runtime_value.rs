@@ -959,189 +959,134 @@ impl Drop for SparseRuntimeArray {
     }
 }
 
-/// Builder for arrays of [`RuntimeValue`] that collapses to a pure
-/// [`FabricArray`] whenever all present elements are [`RuntimeValue::Data`].
-#[derive(Default)]
-pub(crate) struct RuntimeArrayBuilder {
-    passthrough: Option<RuntimeValue>,
-    len: usize,
-    entries: Vec<(usize, RuntimeValue)>,
-    all_data: bool,
+/// Builder for arrays of [`RuntimeValue`]. It holds plain data for as long as
+/// every element put in it is data, so that making one array of data from
+/// another copies no value into a [`RuntimeValue`] and back.
+pub(crate) enum RuntimeArrayBuilder {
+    /// Elements which are all data.
+    Data(FabricArrayBuilder),
+    /// Elements of any kind, once one which isn't data has been put in.
+    Runtime(SparseRuntimeArray),
 }
 
 impl RuntimeArrayBuilder {
+    /// Creates an empty builder.
     pub(crate) fn new() -> Self {
-        Self {
-            passthrough: None,
-            len: 0,
-            entries: Vec::new(),
-            all_data: true,
+        Self::Data(FabricArrayBuilder::new())
+    }
+
+    /// Creates an empty builder with room for `size` elements, not counting
+    /// holes, while they are all data.
+    pub(crate) fn with_capacity(size: usize) -> Self {
+        Self::Data(FabricArrayBuilder::with_capacity(size))
+    }
+
+    /// Returns the length so far, holes included.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Data(builder) => builder.len(),
+            Self::Runtime(array) => array.len(),
         }
     }
 
-    pub(crate) fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
-        self.passthrough
-            .iter()
-            .chain(self.entries.iter().map(|(_, v)| v))
-    }
-
-    fn materialize_passthrough(&mut self) {
-        let Some(arr) = self.passthrough.take() else {
-            return;
-        };
-        match &arr {
-            RuntimeValue::Data(Value::Array(a)) => {
-                for item in a.items() {
-                    if let ArrayItem::Value { index, value } = item {
-                        self.entries
-                            .push((index, RuntimeValue::Data(value.clone())));
-                    }
-                }
-                self.len = a.len();
-            }
-            RuntimeValue::RuntimeArray(a) => {
-                for (index, val) in a.entries() {
-                    if !matches!(val, RuntimeValue::Data(_)) {
-                        self.all_data = false;
-                    }
-                    self.entries.push((*index, val.clone()));
-                }
-                self.len = a.len();
-            }
-            _ => unreachable!("passthrough holds an Array"),
+    /// Returns the elements so far, each with its index, for the collector to
+    /// mark; or none if they are all data, which has nothing to mark.
+    pub(crate) fn entries_to_mark(&self) -> &[(usize, RuntimeValue)] {
+        match self {
+            Self::Data(_) => &[],
+            Self::Runtime(array) => array.entries(),
         }
     }
 
+    /// Appends one element.
     pub(crate) fn push(&mut self, value: RuntimeValue) -> Result<(), RuntimeError> {
-        self.materialize_passthrough();
-        if self.len >= MAX_ARRAY_LENGTH {
+        let len = self.len();
+        if len >= MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
-        if !matches!(value, RuntimeValue::Data(_)) {
-            self.all_data = false;
+        match (&mut *self, value) {
+            (Self::Data(builder), RuntimeValue::Data(value)) => builder.push_value(value)?,
+            (Self::Data(builder), value) => {
+                let mut entries: Vec<_> = mem::take(builder)
+                    .into_entries()
+                    .into_iter()
+                    .map(|(i, v)| (i, RuntimeValue::Data(v)))
+                    .collect();
+                entries.push((len, value));
+                *self = Self::Runtime(SparseRuntimeArray {
+                    len: len + 1,
+                    entries,
+                });
+            }
+            (Self::Runtime(array), value) => {
+                array.entries.push((len, value));
+                array.len += 1;
+            }
         }
-        self.entries.push((self.len, value));
-        self.len += 1;
         Ok(())
     }
 
+    /// Appends `count` holes.
     pub(crate) fn push_holes(&mut self, count: usize) -> Result<(), RuntimeError> {
-        if count == 0 {
-            return Ok(());
+        match self {
+            Self::Data(builder) => builder.push_holes(count as u64)?,
+            Self::Runtime(array) => {
+                array.len = array
+                    .len
+                    .checked_add(count)
+                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
+                    .ok_or_else(RuntimeError::array_too_long)?;
+            }
         }
-        self.materialize_passthrough();
-        let new_len = self
-            .len
-            .checked_add(count)
-            .filter(|&n| n <= MAX_ARRAY_LENGTH)
-            .ok_or_else(RuntimeError::array_too_long)?;
-        self.len = new_len;
         Ok(())
     }
 
+    /// Appends the elements and holes of `arr`.
     pub(crate) fn extend_from_runtime(&mut self, arr: &RuntimeValue) -> Result<(), RuntimeError> {
-        let add_len = match arr {
-            RuntimeValue::Data(Value::Array(a)) => a.len(),
-            RuntimeValue::RuntimeArray(a) => a.len(),
-            _ => unreachable!("extend_from_runtime expects an Array"),
-        };
-        if add_len == 0 {
-            return Ok(());
-        }
-        if self.len == 0 && self.passthrough.is_none() {
-            self.passthrough = Some(arr.clone());
-            self.len = add_len;
-            return Ok(());
-        }
-        self.materialize_passthrough();
         match arr {
             RuntimeValue::Data(Value::Array(a)) => {
-                let new_len = self
-                    .len
-                    .checked_add(a.len())
-                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
-                    .ok_or_else(RuntimeError::array_too_long)?;
-                let base = self.len;
                 for item in a.items() {
-                    if let ArrayItem::Value { index, value } = item {
-                        self.entries
-                            .push((base + index, RuntimeValue::Data(value.clone())));
+                    match item {
+                        ArrayItem::Value { value, .. } => {
+                            self.push(RuntimeValue::Data(value.clone()))?;
+                        }
+                        ArrayItem::Holes { count, .. } => self.push_holes(count)?,
                     }
                 }
-                self.len = new_len;
-                Ok(())
             }
             RuntimeValue::RuntimeArray(a) => {
-                let new_len = self
-                    .len
-                    .checked_add(a.len())
-                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
-                    .ok_or_else(RuntimeError::array_too_long)?;
-                let base = self.len;
-                for (index, val) in a.entries() {
-                    if !matches!(val, RuntimeValue::Data(_)) {
-                        self.all_data = false;
-                    }
-                    self.entries.push((base + *index, val.clone()));
+                let start = self.len();
+                for (index, value) in a.entries() {
+                    self.push_holes(start + index - self.len())?;
+                    self.push(value.clone())?;
                 }
-                self.len = new_len;
-                Ok(())
+                self.push_holes(start + a.len() - self.len())?;
             }
             _ => unreachable!("extend_from_runtime expects an Array"),
         }
+        Ok(())
     }
 
+    /// Makes an array of length `len` from its elements by index.
     pub(crate) fn from_sparse_map(
         len: usize,
         map: BTreeMap<usize, RuntimeValue>,
     ) -> Result<RuntimeValue, RuntimeError> {
-        if len > MAX_ARRAY_LENGTH {
-            return Err(RuntimeError::array_too_long());
+        let mut builder = Self::new();
+        for (index, value) in map {
+            builder.push_holes(index - builder.len())?;
+            builder.push(value)?;
         }
-        let all_data = map.values().all(|v| matches!(v, RuntimeValue::Data(_)));
-        let entries: Vec<(usize, RuntimeValue)> = map.into_iter().collect();
-        let builder = Self {
-            passthrough: None,
-            len,
-            entries,
-            all_data,
-        };
+        builder.push_holes(len - builder.len())?;
         builder.finish()
     }
 
-    pub(crate) fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
-        if let Some(arr) = self.passthrough.take() {
-            return Ok(arr);
-        }
-        if !self.all_data {
-            self.all_data = self
-                .entries
-                .iter()
-                .all(|(_, v)| matches!(v, RuntimeValue::Data(_)));
-        }
-        if self.all_data {
-            let mut builder = FabricArrayBuilder::new();
-            let mut cursor = 0usize;
-            for (index, val) in self.entries {
-                if index > cursor {
-                    builder.push_holes((index - cursor) as u64)?;
-                }
-                let RuntimeValue::Data(v) = val else {
-                    unreachable!()
-                };
-                builder.push_value(v)?;
-                cursor = index + 1;
-            }
-            if self.len > cursor {
-                builder.push_holes((self.len - cursor) as u64)?;
-            }
-            Ok(RuntimeValue::Data(Value::Array(builder.build())))
-        } else {
-            Ok(RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray {
-                len: self.len,
-                entries: self.entries,
-            })))
-        }
+    /// Finishes building, and returns the array.
+    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
+        Ok(match self {
+            Self::Data(builder) => RuntimeValue::Data(Value::Array(builder.build())),
+            Self::Runtime(array) => RuntimeValue::RuntimeArray(Arc::new(array)),
+        })
     }
 }
 
@@ -5591,7 +5536,7 @@ fn emit_identity_wtf8(
 mod tests {
     use std::cmp::Ordering;
 
-    use flan_data_model::{FabricArray, FabricArrayBuilder, IntraCompare, Value};
+    use flan_data_model::{FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, Value};
     use std::sync::Arc;
 
     use flan_fval1::Layout;
@@ -5599,7 +5544,7 @@ mod tests {
 
     use super::{
         BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder,
-        RuntimeRecordBuilder, RuntimeValue, stringify_runtime_debug,
+        RuntimeRecordBuilder, RuntimeValue, SparseRuntimeArray, stringify_runtime_debug,
     };
     use crate::heap::{BreakerHandle, BreakerId};
     use crate::methods::record_map;
@@ -5840,6 +5785,105 @@ mod tests {
                     "{start:?} then {sequence:?}"
                 );
             });
+        }
+    }
+
+    #[test]
+    fn array_builder_makes_plain_data_just_when_all_is_data() {
+        #[derive(Debug)]
+        enum Op {
+            Push(RuntimeValue),
+            PushHoles(usize),
+            Extend(Vec<Option<RuntimeValue>>),
+        }
+
+        let one = || RuntimeValue::Data(Value::int(1));
+        let two = || RuntimeValue::Data(Value::int(2));
+        let object = || RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int));
+        /// Makes an array of the given slots without the builder.
+        fn array_of(slots: &[Option<RuntimeValue>]) -> RuntimeValue {
+            let data: Option<Vec<Option<Value>>> = slots
+                .iter()
+                .map(|slot| match slot {
+                    None => Some(None),
+                    Some(RuntimeValue::Data(v)) => Some(Some(v.clone())),
+                    Some(_) => None,
+                })
+                .collect();
+            match data {
+                Some(data) => {
+                    RuntimeValue::Data(Value::Array(FabricArray::from_slots(data).unwrap()))
+                }
+                None => RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray {
+                    len: slots.len(),
+                    entries: slots
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, slot)| Some((i, slot.clone()?)))
+                        .collect(),
+                })),
+            }
+        }
+        let ops = [
+            Op::Push(one()),
+            Op::Push(object()),
+            Op::PushHoles(0),
+            Op::PushHoles(2),
+            Op::Extend(vec![]),
+            Op::Extend(vec![Some(one()), Some(two())]),
+            Op::Extend(vec![None, Some(two()), None]),
+            Op::Extend(vec![None, Some(object()), None, Some(one()), None]),
+        ];
+
+        for_each_sequence(&ops, 4, |sequence| {
+            let mut builder = RuntimeArrayBuilder::new();
+            let mut slots: Vec<Option<RuntimeValue>> = Vec::new();
+            for op in sequence {
+                match op {
+                    Op::Push(value) => {
+                        builder.push(value.clone()).unwrap();
+                        slots.push(Some(value.clone()));
+                    }
+                    Op::PushHoles(count) => {
+                        builder.push_holes(*count).unwrap();
+                        slots.extend(vec![None; *count]);
+                    }
+                    Op::Extend(more) => {
+                        builder.extend_from_runtime(&array_of(more)).unwrap();
+                        slots.extend(more.iter().cloned());
+                    }
+                }
+                assert_eq!(builder.len(), slots.len(), "{sequence:?}");
+            }
+
+            // The debug form shows which kind of array it is.
+            let expected = format!("{:?}", array_of(&slots));
+            let got = builder.finish().unwrap();
+            assert_eq!(format!("{got:?}"), expected, "{sequence:?}");
+
+            let by_index = slots
+                .iter()
+                .enumerate()
+                .filter_map(|(i, slot)| Some((i, slot.clone()?)))
+                .collect();
+            let got = RuntimeArrayBuilder::from_sparse_map(slots.len(), by_index).unwrap();
+            assert_eq!(format!("{got:?}"), expected, "{sequence:?}, by index");
+        });
+    }
+
+    #[test]
+    fn array_builder_stops_at_the_longest_length() {
+        for value in [RuntimeValue::Data(Value::int(1)), test_intrinsics()] {
+            let mut builder = RuntimeArrayBuilder::new();
+            builder.push(value.clone()).unwrap();
+            assert!(builder.push_holes(MAX_ARRAY_LENGTH).is_err());
+            assert!(builder.push_holes(usize::MAX).is_err());
+            builder.push_holes(MAX_ARRAY_LENGTH - 1).unwrap();
+            builder.push_holes(0).unwrap();
+            assert!(builder.push_holes(1).is_err());
+            assert!(builder.push(RuntimeValue::Data(Value::int(2))).is_err());
+            assert!(builder.push(test_intrinsics()).is_err());
+            assert_eq!(builder.len(), MAX_ARRAY_LENGTH);
         }
     }
 

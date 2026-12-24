@@ -1316,7 +1316,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Intrinsics { .. }, Some("array")) => {
             check_no_keywords(name, keywords)?;
-            let mut builder = RuntimeArrayBuilder::new();
+            let mut builder = RuntimeArrayBuilder::with_capacity(args.len());
             for arg in args {
                 builder.push(arg.clone())?;
             }
@@ -2136,7 +2136,7 @@ pub(crate) fn eval_method_call(
             if (array_len(target) as u64) + (args.len() as u64) > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            let mut builder = RuntimeArrayBuilder::new();
+            let mut builder = RuntimeArrayBuilder::with_capacity(array_size(target) + args.len());
             builder.extend_from_runtime(target)?;
             for arg in args {
                 builder.push(arg.clone())?;
@@ -2173,7 +2173,8 @@ pub(crate) fn eval_method_call(
             if total_len > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            let mut builder = RuntimeArrayBuilder::new();
+            let size = array_size(target) + args.iter().map(array_size).sum::<usize>();
+            let mut builder = RuntimeArrayBuilder::with_capacity(size);
             builder.extend_from_runtime(target)?;
             for arg in args {
                 builder.extend_from_runtime(arg)?;
@@ -3215,6 +3216,18 @@ pub(crate) fn array_get(val: &RuntimeValue, index: usize) -> Option<RuntimeValue
     match val {
         RuntimeValue::Data(Value::Array(a)) => a.get(index).cloned().map(RuntimeValue::Data),
         RuntimeValue::RuntimeArray(a) => a.get(index).cloned(),
+        _ => unreachable!(),
+    }
+}
+
+/// Returns the `pos`-th element of an array, not counting holes, and its index;
+/// or `None` if it has no more than `pos` elements.
+pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize, RuntimeValue)> {
+    match val {
+        RuntimeValue::Data(Value::Array(a)) => a
+            .present_at(pos)
+            .map(|(index, value)| (index, RuntimeValue::Data(value.clone()))),
+        RuntimeValue::RuntimeArray(a) => a.entries().get(pos).cloned(),
         _ => unreachable!(),
     }
 }

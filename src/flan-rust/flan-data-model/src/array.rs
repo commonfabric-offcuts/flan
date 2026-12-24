@@ -292,6 +292,15 @@ impl FabricArrayBuilder {
         Self::default()
     }
 
+    /// Creates an empty builder with room for `size` elements, not counting
+    /// holes.
+    pub fn with_capacity(size: usize) -> Self {
+        Self {
+            len: 0,
+            state: BuilderState::Dense(Vec::with_capacity(size)),
+        }
+    }
+
     /// Returns the builder's current length, holes included.
     pub fn len(&self) -> usize {
         self.len
@@ -335,12 +344,19 @@ impl FabricArrayBuilder {
             return Err(RuntimeError::array_too_long());
         }
         if let BuilderState::Dense(values) = &mut self.state {
-            let dense = std::mem::take(values);
-            let entries: Vec<(usize, Value)> = dense.into_iter().enumerate().collect();
+            let entries = std::mem::take(values).into_iter().enumerate().collect();
             self.state = BuilderState::Sparse(entries);
         }
         self.len = new_len as usize;
         Ok(())
+    }
+
+    /// Gives up building, and returns the elements so far, each with its index.
+    pub fn into_entries(self) -> Vec<(usize, Value)> {
+        match self.state {
+            BuilderState::Dense(values) => values.into_iter().enumerate().collect(),
+            BuilderState::Sparse(entries) => entries,
+        }
     }
 
     /// Finishes building and returns the immutable [`FabricArray`].
