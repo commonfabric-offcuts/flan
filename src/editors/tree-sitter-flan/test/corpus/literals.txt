@@ -128,19 +128,72 @@ Symbols, blobs, hashes, and quants
       (quant_literal
         (quant_prefix)
         unit: (quant_unit)
-        value: (signed_number
-          (int_literal)))
+        value: (int_literal))
       (quant_literal
         (quant_prefix)
         unit: (quant_unit)
-        value: (signed_number
-          (float_literal)))
+        value: (unary_expression
+          argument: (float_literal)))
       (quant_literal
         (quant_prefix)
         unit: (quoted_tag
           (string_content))
-        value: (signed_number
-          (float_literal))))))
+        value: (float_literal)))))
+
+==================
+Quants and hashes with expressions in them
+==================
+
+#quant[(unit): n * 2]
+#hash[fid1: #0x[0102]]
+#hash["Odd Tag": b[..!32]]
+#hash[(h.tag): h.blob]
+#hash@1(1)
+
+---
+
+(source_file
+  (expression_statement
+    (quant_literal
+      (quant_prefix)
+      unit: (parenthesized_expression
+        (identifier))
+      value: (binary_expression
+        left: (identifier)
+        right: (int_literal))))
+  (expression_statement
+    (hash_literal
+      (hash_prefix)
+      tag: (hash_tag)
+      blob: (hex_literal
+        (byte_prefix)
+        (hex_digits))))
+  (expression_statement
+    (hash_literal
+      (hash_prefix)
+      tag: (quoted_tag
+        (string_content))
+      blob: (slice_expression
+        object: (identifier)
+        end: (int_literal))))
+  (expression_statement
+    (hash_literal
+      (hash_prefix)
+      tag: (parenthesized_expression
+        (member_expression
+          object: (identifier)
+          property: (member_name
+            (member_identifier))))
+      blob: (member_expression
+        object: (identifier)
+        property: (member_name
+          (member_identifier)))))
+  (expression_statement
+    (pickle_literal
+      tag: (pickle_tag)
+      payload: (pickle_payload
+        (parenthesized_expression
+          (int_literal))))))
 
 ==================
 Pickles and messages

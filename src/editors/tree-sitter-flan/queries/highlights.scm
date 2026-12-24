@@ -196,6 +196,7 @@
 
 (byte_prefix) @punctuation.special
 (quant_prefix) @punctuation.special
+(hash_prefix) @punctuation.special
 (message_prefix) @punctuation.special
 (ident_form "#ident" @punctuation.special)
 (pickle_literal "#" @punctuation.special tag: (parenthesized_expression))
