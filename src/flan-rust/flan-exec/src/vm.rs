@@ -3497,27 +3497,25 @@ impl<'a> Vm<'a> {
                                     VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
                                 );
                             }
-                            let entry = self.heap.breaker(id);
-                            let owner_vat = entry.owner_vat;
-                            if self.vats.is_ended(owner_vat) || !entry.active {
-                                if !self.vats.is_ended(caller_vat) {
-                                    let caller_stack = self.capture_stack(
-                                        Some(self.span_at(call_site)),
-                                        call_built_ins,
-                                    );
-                                    let err_obj = make_vat_ended_error(
-                                        caller_vat,
-                                        callee_vat,
-                                        self.vats,
-                                        caller_stack,
-                                    );
-                                    reason = UnwindReason::Error(err_obj);
-                                } else {
-                                    reason = UnwindReason::EndedVat(None);
-                                }
+                            // The block of a vat which has ended can't be left. That's found
+                            // where a call into such a vat is, and by no vat in between.
+                            let owner_vat = self.heap.breaker(id).owner_vat;
+                            reason = if !self.vats.is_ended(owner_vat) {
+                                UnwindReason::Breaker { id, val }
+                            } else if self.vats.is_ended(caller_vat) {
+                                UnwindReason::EndedVat(None)
+                            } else if self.vats.is_ended(callee_vat) {
+                                let caller_stack = self
+                                    .capture_stack(Some(self.span_at(call_site)), call_built_ins);
+                                UnwindReason::Error(make_vat_ended_error(
+                                    caller_vat,
+                                    callee_vat,
+                                    self.vats,
+                                    caller_stack,
+                                ))
                             } else {
-                                reason = UnwindReason::Breaker { id, val };
-                            }
+                                UnwindReason::Breaker { id, val }
+                            };
                         }
                         other => reason = other,
                     }

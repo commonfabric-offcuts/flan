@@ -1,0 +1,24 @@
+import { flanCode } from core:dataFormats
+
+---
+Makes a vat of a program's text.
+---
+fn vatOf(text) => vats.make(
+  flanCode.parse(text), grant: { :stdout })
+
+const owner   = vatOf("fn main() => fn (f) => block b { f(breaker b); => 1 }")
+const between = vatOf("""
+  fn main() => fn (f) {
+    try { return f() } catch { stdout.printStr("caught between\\n") } finally {
+      stdout.printStr("finally between\\n")
+    }
+  }
+  """)
+const giveBreaker = owner.init()
+const call        = between.init()
+
+try {
+  giveBreaker(fn (b) {
+    call(fn () { try { b.break() } finally { owner.end() } })
+  })
+} catch (e) { stdout.printStr(`caught by the caller: ${e.problem.tag}\n`) }
