@@ -71,12 +71,12 @@ reject-6.flan:
 #quant [x:]
 -- no-newline
 
-$ fvi --no-read --load-from=reject-6.flan
+$ flan reject-6.flan
 --
 stderr:
 reject-6.flan:1:11: Unexpected token `]`; expected an expression.
 --
-exit 2
+exit 1
 
 reject-7.flan:
 #quant(1)

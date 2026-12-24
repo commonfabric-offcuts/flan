@@ -17,8 +17,8 @@ use crate::class_checks::CLASS_METHOD_NAMES;
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
 use super::{
-    BinderKind, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret, ReturnContext, Step,
-    Task, reference_text_of,
+    BinderKind, ClassScope, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret,
+    ReturnContext, Step, Task, reference_text_of,
 };
 
 /// Active member being parsed inside a [`ParseFrame::ClassBody`].
@@ -227,6 +227,11 @@ impl<'a> Parser<'a> {
         self.decl_scopes.push_scope();
         self.decl_scopes.insert(own_name, DeclKind::Class);
         self.decl_scopes.push_scope();
+        self.class_scopes.push(ClassScope {
+            start: open_brace.pos,
+            depth: self.decl_scopes.depth(),
+            assignments: Vec::new(),
+        });
 
         let outer_this = self.this_allowed;
         let outer_in_class = self.in_class;
@@ -552,6 +557,11 @@ impl<'a> Parser<'a> {
                             format!("Cannot declare `{}` twice.", reference_text_of(&var_name)),
                         ));
                     }
+                    self.check_not_namespace(
+                        &var_name,
+                        name_tok.pos,
+                        self.class_scopes.last().map(|s| s.start),
+                    )?;
                     let name_span = self.span_from(name_tok.pos);
                     let (guard, opt) =
                         self.parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
@@ -653,6 +663,11 @@ impl<'a> Parser<'a> {
                                     ),
                                 ));
                             }
+                            self.check_not_namespace(
+                                &var_name,
+                                name_tok.pos,
+                                self.class_scopes.last().map(|s| s.start),
+                            )?;
                             let name_span = self.span_from(name_tok.pos);
                             let (guard, opt) = self
                                 .parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
@@ -1039,6 +1054,32 @@ impl<'a> Parser<'a> {
     }
 
     fn finish_class_body(&mut self, mut state: ClassBodyState) -> Result<Step, ParseError> {
+        let scope = self
+            .class_scopes
+            .pop()
+            .expect("balanced class_scopes stack");
+        for assignment in scope.assignments {
+            if let Some(member_kind) = self.decl_scopes.get_in_current(&assignment.name) {
+                self.check_assignable(
+                    &assignment.text,
+                    Some(member_kind),
+                    assignment.first_pos,
+                    assignment.mark_pos,
+                )?;
+            } else if let Some(around) = self.class_scopes.last_mut()
+                && assignment.depth < around.depth
+            {
+                around.assignments.push(assignment);
+            } else {
+                self.check_assignable(
+                    &assignment.text,
+                    assignment.kind,
+                    assignment.first_pos,
+                    assignment.mark_pos,
+                )?;
+            }
+        }
+
         self.lexer
             .restore_line_mode(state.saved_line_mode, state.open_brace_pos);
         self.nesting -= 1;
@@ -1063,7 +1104,7 @@ impl<'a> Parser<'a> {
         if let Some(ref ctor) = state.constructor
             && (!state.var_inits.is_empty() || state.vars.iter().any(|v| v.guard.is_some()))
         {
-            self.check_initializer_names(&state.var_inits, ctor, &state.vars)?;
+            self.check_initializer_names(&state.var_inits, ctor, &state.vars);
         }
 
         let class_span = self.span_from(state.first_pos);
@@ -1101,7 +1142,7 @@ impl<'a> Parser<'a> {
             state.var_inits,
             var_span,
             &class_span,
-        )?;
+        );
         let static_constructor =
             build_static_constructor(state.static_block, state.static_inits, static_span);
 
@@ -1146,11 +1187,11 @@ impl<'a> Parser<'a> {
     }
 
     fn check_initializer_names(
-        &self,
+        &mut self,
         inits: &[AssignStmt],
         ctor: &FnDef,
         vars: &[ClassVarDecl],
-    ) -> Result<(), ParseError> {
+    ) {
         let init_names: HashSet<&Wtf8String> = inits.iter().map(|s| &s.name).collect();
         let ivar_names: HashSet<&Wtf8String> = vars
             .iter()
@@ -1165,7 +1206,7 @@ impl<'a> Parser<'a> {
             .collect();
 
         if arg_decls.is_empty() {
-            return Ok(());
+            return;
         }
 
         for v in vars {
@@ -1183,7 +1224,7 @@ impl<'a> Parser<'a> {
                     )
                 };
                 let cp = g.span.start.or(v.span.start).unwrap_or(0);
-                return Err(self.syn_msg_cp(cp, msg));
+                self.note_class_problem(cp, msg);
             }
         }
 
@@ -1211,21 +1252,21 @@ impl<'a> Parser<'a> {
                         "an instance variable's initializer".to_string()
                     };
                     let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                    return Err(self.syn_msg_cp(
+                    self.note_class_problem(
                         cp,
                         format!(
                             "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
                         ),
-                    ));
+                    );
                 } else if !is_member {
                     let shown = reference_text_of(&ref_name);
                     let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                    return Err(self.syn_msg_cp(
+                    self.note_class_problem(
                         cp,
                         format!(
                             "Cannot use instance variable `{shown}` in an initializer: only the constructor assigns it."
                         ),
-                    ));
+                    );
                 }
             }
 
@@ -1240,58 +1281,61 @@ impl<'a> Parser<'a> {
                     .map(|v| &v.name)
                     .chain(mcls.static_funcs.iter().filter_map(|f| f.name.as_ref()))
                     .collect();
-                let check_fn_guards = |f: &FnDef,
-                                       skip_own_static: bool|
-                 -> Result<(), ParseError> {
-                    for p in &f.params {
-                        if let Some(ref g) = p.guard
-                            && ivar_arg_decls.contains(&g.name)
-                            && g.name != own_name
-                            && (!skip_own_static || !own_static.contains(&g.name))
-                        {
-                            let cp = g.span.start.or(init.span.start).unwrap_or(0);
-                            return Err(self.syn_msg_cp(
-                                cp,
-                                format!(
-                                    "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                    reference_text_of(&g.name),
-                                    reference_text_of(&init.name),
-                                ),
-                            ));
-                        }
-                    }
-                    if let Some(ref rg) = f.result_guard {
-                        let g = match rg {
-                            ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => {
-                                Some(g)
+                let mut first_problem: Option<(usize, String)> = None;
+                let check_fn_guards =
+                    |f: &FnDef,
+                     skip_own_static: bool,
+                     first_problem: &mut Option<(usize, String)>| {
+                        for p in &f.params {
+                            if let Some(ref g) = p.guard
+                                && ivar_arg_decls.contains(&g.name)
+                                && g.name != own_name
+                                && (!skip_own_static || !own_static.contains(&g.name))
+                                && first_problem.is_none()
+                            {
+                                let cp = g.span.start.or(init.span.start).unwrap_or(0);
+                                *first_problem = Some((
+                                    cp,
+                                    format!(
+                                        "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                        reference_text_of(&g.name),
+                                        reference_text_of(&init.name),
+                                    ),
+                                ));
                             }
-                            ResultGuard::Void(_) => None,
-                        };
-                        if let Some(g) = g
-                            && ivar_arg_decls.contains(&g.name)
-                            && g.name != own_name
-                            && (!skip_own_static || !own_static.contains(&g.name))
-                        {
-                            let cp = g.span.start.or(init.span.start).unwrap_or(0);
-                            return Err(self.syn_msg_cp(
-                                cp,
-                                format!(
-                                    "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                    reference_text_of(&g.name),
-                                    reference_text_of(&init.name),
-                                ),
-                            ));
                         }
-                    }
-                    Ok(())
-                };
+                        if let Some(ref rg) = f.result_guard {
+                            let g = match rg {
+                                ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => {
+                                    Some(g)
+                                }
+                                ResultGuard::Void(_) => None,
+                            };
+                            if let Some(g) = g
+                                && ivar_arg_decls.contains(&g.name)
+                                && g.name != own_name
+                                && (!skip_own_static || !own_static.contains(&g.name))
+                                && first_problem.is_none()
+                            {
+                                let cp = g.span.start.or(init.span.start).unwrap_or(0);
+                                *first_problem = Some((
+                                    cp,
+                                    format!(
+                                        "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                                        reference_text_of(&g.name),
+                                        reference_text_of(&init.name),
+                                    ),
+                                ));
+                            }
+                        }
+                    };
 
-                check_fn_guards(&mcls.instance_constructor, false)?;
+                check_fn_guards(&mcls.instance_constructor, false, &mut first_problem);
                 for m in &mcls.instance_methods {
-                    check_fn_guards(m, false)?;
+                    check_fn_guards(m, false, &mut first_problem);
                 }
                 for f in &mcls.instance_funcs {
-                    check_fn_guards(f, false)?;
+                    check_fn_guards(f, false, &mut first_problem);
                 }
 
                 // Superclass and static constructor run as the member class is made.
@@ -1302,11 +1346,12 @@ impl<'a> Parser<'a> {
                     }
                 }
                 if !make_targets.is_empty() {
-                    if let Some((ref_name, ref_span)) =
-                        first_free_occurrence_in(&mcls.superclass, &make_targets)
+                    if first_problem.is_none()
+                        && let Some((ref_name, ref_span)) =
+                            first_free_occurrence_in(&mcls.superclass, &make_targets)
                     {
                         let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                        return Err(self.syn_msg_cp(
+                        first_problem = Some((
                             cp,
                             format!(
                                 "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
@@ -1315,11 +1360,12 @@ impl<'a> Parser<'a> {
                             ),
                         ));
                     }
-                    if let Some((ref_name, ref_span)) =
-                        first_free_occurrence_in(&mcls.static_constructor.body, &make_targets)
+                    if first_problem.is_none()
+                        && let Some((ref_name, ref_span)) =
+                            first_free_occurrence_in(&mcls.static_constructor.body, &make_targets)
                     {
                         let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                        return Err(self.syn_msg_cp(
+                        first_problem = Some((
                             cp,
                             format!(
                                 "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
@@ -1329,11 +1375,12 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     for sv in &mcls.static_vars {
-                        if let Some(ref g) = sv.guard
+                        if first_problem.is_none()
+                            && let Some(ref g) = sv.guard
                             && make_targets.contains(&g.name)
                         {
                             let cp = g.span.start.or(init.span.start).unwrap_or(0);
-                            return Err(self.syn_msg_cp(
+                            first_problem = Some((
                                 cp,
                                 format!(
                                     "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
@@ -1344,26 +1391,27 @@ impl<'a> Parser<'a> {
                         }
                     }
                     for sm in &mcls.static_methods {
-                        check_fn_guards(sm, true)?;
+                        check_fn_guards(sm, true, &mut first_problem);
                     }
                     for sf in &mcls.static_funcs {
-                        check_fn_guards(sf, true)?;
+                        check_fn_guards(sf, true, &mut first_problem);
                     }
+                }
+                if let Some((cp, msg)) = first_problem {
+                    self.note_class_problem(cp, msg);
                 }
             }
         }
-
-        Ok(())
     }
 
     fn build_instance_constructor(
-        &self,
+        &mut self,
         construct: Option<FnDef>,
         vars: &[ClassVarDecl],
         var_inits: Vec<AssignStmt>,
         var_span: Option<Span>,
         class_span: &Span,
-    ) -> Result<FnDef, ParseError> {
+    ) -> FnDef {
         let wrap_inits = |sets: Vec<AssignStmt>,
                           inits: Vec<AssignStmt>,
                           body: Expr,
@@ -1431,7 +1479,7 @@ impl<'a> Parser<'a> {
                 var_span.unwrap_or_else(|| class_span.clone()),
                 true,
             );
-            return Ok(FnDef {
+            return FnDef {
                 name: None,
                 name_span: None,
                 params: vec![
@@ -1462,7 +1510,7 @@ impl<'a> Parser<'a> {
                 binds_own_name: false,
                 body: Box::new(full),
                 span: class_span.clone(),
-            });
+            };
         };
 
         let ivars: HashMap<&Wtf8String, &ClassVarDecl> = vars
@@ -1510,33 +1558,31 @@ impl<'a> Parser<'a> {
                     None => format!("?{shown}"),
                     Some(g) => format!("{shown} :: ?{}", reference_text_of(&g.name)),
                 };
-                return Err(self.syn_msg_cp(
+                self.note_class_problem(
                     err_cp,
                     format!(
                         "Cannot bind instance variable `{shown}` to an optional argument: declare it `{kw} {opt_form}`."
                     ),
-                ));
-            }
-            if param.unused {
-                return Err(self.syn_msg_cp(
+                );
+            } else if param.unused {
+                self.note_unused_problem(
                     err_cp,
                     format!(
                         "Cannot mark `{}` unused: it is used.",
                         reference_text_of(pname)
                     ),
-                ));
-            }
-            if var.mutable
+                );
+            } else if var.mutable
                 && let Some(&init_sp) = init_spans.get(pname)
             {
                 let cp = init_sp.start.or(ctor_span.start).unwrap_or(0);
-                return Err(self.syn_msg_cp(
+                self.note_class_problem(
                     cp,
                     format!(
                         "Cannot assign instance variable `{}` twice.",
                         reference_text_of(pname)
                     ),
-                ));
+                );
             }
 
             let mut base_buf = Wtf8Buf::new();
@@ -1610,7 +1656,7 @@ impl<'a> Parser<'a> {
             true
         };
 
-        Ok(FnDef {
+        FnDef {
             name: None,
             name_span: None,
             params: new_params,
@@ -1622,7 +1668,7 @@ impl<'a> Parser<'a> {
             binds_own_name: false,
             body: Box::new(full),
             span: ctor_span,
-        })
+        }
     }
 }
 
@@ -2449,7 +2495,12 @@ pub(super) fn rewrite_all_state_refs(
                             }
                         }
                     }
-                    Expr::Pickle { tag, payload, .. } => {
+                    Expr::Pickle { tag, payload, .. }
+                    | Expr::PairForm {
+                        tag,
+                        value: payload,
+                        ..
+                    } => {
                         stack.push(MutWork::Expr(payload.as_mut()));
                         if let PickleTag::Computed(t) = tag {
                             stack.push(MutWork::Expr(t.as_mut()));
@@ -2786,7 +2837,12 @@ fn push_expr_children<'a, T>(
                 }
             }
         }
-        Expr::Pickle { tag, payload, .. } => {
+        Expr::Pickle { tag, payload, .. }
+        | Expr::PairForm {
+            tag,
+            value: payload,
+            ..
+        } => {
             stack.push(wrap(payload));
             if let PickleTag::Computed(t) = tag {
                 stack.push(wrap(t));

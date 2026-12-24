@@ -20,7 +20,7 @@ true
 # The calls which they are, and their spans.
 #
 
-$ fvi --no-read 'dataFormats.flanCode.parse("#quant[(u): n * 2]", form: @expression).payload[@body]'
+$ flan --eval 'dataFormats.flanCode.parse("#quant[(u): n * 2]", form: @expression).payload[@body]'
 #core.flan.ast.Call@1 {
   message: #core.flan.ast.Message@1 {
     args: [
@@ -68,7 +68,7 @@ $ fvi --no-read 'dataFormats.flanCode.parse("#quant[(u): n * 2]", form: @express
 }
 --
 
-$ fvi --no-read 'dataFormats.flanCode.parse("#hash[fid1: (b)]", form: @expression).payload[@body]'
+$ flan --eval 'dataFormats.flanCode.parse("#hash[fid1: (b)]", form: @expression).payload[@body]'
 #core.flan.ast.Call@1 {
   message: #core.flan.ast.Message@1 {
     args: [
@@ -101,42 +101,42 @@ $ fvi --no-read 'dataFormats.flanCode.parse("#hash[fid1: (b)]", form: @expressio
 # The parts are of the classes which the methods take.
 #
 
-$ fvi --no-read '#quant[m: "1"]'
+$ flan --eval '#quant[m: "1"]'
 --
 stderr:
 program:1:1-14: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read '#quant[("m"): 1]'
+$ flan --eval '#quant[("m"): 1]'
 --
 stderr:
 program:1:1-16: Quant unit must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read '[1, #hash[fid1: "0102"]]'
+$ flan --eval '[1, #hash[fid1: "0102"]]'
 --
 stderr:
 program:1:5-23: Hash payload must be a `Blob`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read '#hash[(null): #0x[]]'
+$ flan --eval '#hash[(null): #0x[]]'
 --
 stderr:
 program:1:1-20: Hash tag must be a `Symbol`; got a value of class `Null`.
 --
 exit 1
 
-$ fvi --no-read '#quant[m: void]'
+$ flan --eval '#quant[m: void]'
 --
 stderr:
 program:1:11-14: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read '#hash[(void): #0x[]]'
+$ flan --eval '#hash[(void): #0x[]]'
 --
 stderr:
 program:1:8-11: Cannot use an expression which produces `void` as a method argument.
@@ -147,120 +147,125 @@ exit 1
 # After the `:` is one expression, which ends at the `]`.
 #
 
-$ fvi --no-read '#quant[m: 1, 2]'
+$ flan --eval '#quant[m: 1, 2]'
 --
 stderr:
 program:1:12: Unexpected token `,`; expected `]`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#quant[m: 1..2]'
+$ flan --eval '#quant[m: 1..2]'
 --
 stderr:
 program:1:12: Unexpected token `..`; expected `]`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#quant[m: ...[1]]'
+$ flan --eval '#quant[m: ...[1]]'
 --
 stderr:
 program:1:11: Unexpected token `...`; expected an expression.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#quant[m: ?1]'
+$ flan --eval '#quant[m: ?1]'
 --
 stderr:
 program:1:11: Unexpected token `?`; expected an expression.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#hash[fid1:]'
+$ flan --eval '#hash[fid1:]'
 --
 stderr:
 program:1:12: Unexpected token `]`; expected an expression.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#hash[fid1 #0x[00]]'
+$ flan --eval '#hash[fid1 #0x[00]]'
 --
 stderr:
 program:1:12: Unexpected token `#`; expected `:`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#hash[]'
+$ flan --eval '#hash[]'
 --
 stderr:
 program:1:7: Unexpected token `]`; expected a tag.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#hash[: #0x[00]]'
+$ flan --eval '#hash[: #0x[00]]'
 --
 stderr:
 program:1:7: Unexpected token `:`; expected a tag.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#quant[m: -1 ** 2]'
+$ flan --eval '#quant[m: -1 ** 2]'
 --
 stderr:
 program:1:14: Cannot use a signed operand as the base of `**` without parentheses.
 --
-exit 2
+exit 1
 
 #
 # The word `hash` begins the form where it is the whole of what follows the `#`,
 # as `quant` does. Otherwise it is a pickle's tag.
 #
 
-$ fvi --no-read '#hash(1)'
+$ flan --eval '#hash(1)'
 --
 stderr:
 program:1:6: Unexpected token `(`; expected `[`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#hash + 1'
+$ flan --eval '#hash + 1'
 --
 stderr:
 program:1:7: Unexpected token `+`; expected `[`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read --write-format=compact '[#hash@1(1), #hash.x@1 [1]]'
-[#hash@1(1),#hash.x@1[1]]
+$ flan --eval '[#hash@1(1), #hash.x@1 [1]]'
+[
+  #hash@1(1),
+  #hash.x@1 [
+    1
+  ]
+]
 --
 
-$ fvi --no-read '#"hash"(1).tag'
+$ flan --eval '#"hash"(1).tag'
 @hash
 --
 
-$ fvi --no-read '#hashes(1)'
+$ flan --eval '#hashes(1)'
 --
 stderr:
 program:1:2: The pickle tag `hashes` must be quoted: write `#"hashes"`.
 --
-exit 2
+exit 1
 
 #
 # The forms with digits have no expression in them.
 #
 
-$ fvi --no-read '#0x[(@fid1): 0102]'
+$ flan --eval '#0x[(@fid1): 0102]'
 --
 stderr:
 program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read '#base64[fid1: (b)]'
+$ flan --eval '#base64[fid1: (b)]'
 --
 stderr:
 program:1:15: Unexpected token `(`; expected base64 digits or `]`.
 --
-exit 2
+exit 1
 
 #
 # FVAL1 has none of it: no expression in a `quant`, and no `#hash[...]`.
