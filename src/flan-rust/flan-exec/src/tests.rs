@@ -6774,7 +6774,8 @@ fn collection_marks_the_values_which_continuations_hold() {
     // In each element, something calls `work()` while a function which nothing else holds
     // waits in a continuation: as the receiver of a call, an argument, a keyword argument, the
     // arguments applied beside keywords, an operand, the receiver of an index, or what's
-    // being coerced; and, for `checked`, as what a guard is checking.
+    // being coerced; and, for `checked`, as what a guard is checking. (`?[][[fn () => 0].length]`
+    // is `void`, with something made since the last collection.)
     let src = r#"
 // Returns a function which nothing else holds.
 fn make(n) => fn () => n
@@ -6793,7 +6794,7 @@ class Held {
 
   public value() => f()
   public "op +"(n) => f() + n
-  public "op as"(unused cls) { work(0); void }
+  public "op as"(unused cls) => ?[][[fn () => 0].length]
 }
 
 class Target {
@@ -6807,7 +6808,7 @@ class Target {
 
 class Slow {
   public accepts(unused value) => work(0) == 0
-  public assertAccepts(unused value) { work(0); void }
+  public assertAccepts(unused value) => ?[][[fn () => 0].length]
 }
 
 const slow = new Slow()
