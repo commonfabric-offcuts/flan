@@ -172,7 +172,11 @@ impl Wtf8Buf {
     pub fn push_str(&mut self, s: &str) {
         match &mut self.form {
             BufForm::Ascii(text) if s.is_ascii() => text.push_str(s),
-            _ => self.widen().extend(s.chars().map(u32::from)),
+            _ => {
+                let wide = self.widen();
+                wide.reserve(s.chars().count());
+                wide.extend(s.chars().map(u32::from));
+            }
         }
     }
 
@@ -588,9 +592,9 @@ impl From<&str> for Wtf8String {
         if s.is_ascii() {
             Self::from_ascii(s)
         } else {
-            let mut cps = Vec::with_capacity(s.chars().count());
-            cps.extend(s.chars().map(u32::from));
-            Self::from_wide(cps)
+            let mut buf = Wtf8Buf::new();
+            buf.push_str(s);
+            buf.into_string()
         }
     }
 }
