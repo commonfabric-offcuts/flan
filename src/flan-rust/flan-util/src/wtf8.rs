@@ -19,7 +19,7 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 /// First surrogate code point (`U+D800`).
 const SURROGATE_START: u32 = 0xd800;
@@ -33,11 +33,19 @@ pub const MAX_CODE_POINT: u32 = 0x10_ffff;
 /// Returns the number of UTF-16 code units encoded in a well-formed UTF-8 or
 /// WTF-8 byte slice (1 per 1..=3-byte sequence, 2 per 4-byte sequence).
 pub fn wtf8_utf16_len(bytes: &[u8]) -> usize {
+    if bytes.is_ascii() {
+        return bytes.len();
+    }
+
+    // A chunk is short enough that a `u8` holds its count, at most 2 for each
+    // byte, which lets the compiler count many bytes at a time.
     let mut units = 0usize;
-    for &b in bytes {
-        if (b & 0xc0) != 0x80 {
-            units += 1 + usize::from(b >= 0xf0);
+    for chunk in bytes.chunks(127) {
+        let mut chunk_units = 0u8;
+        for &b in chunk {
+            chunk_units += u8::from((b & 0xc0) != 0x80) + u8::from(b >= 0xf0);
         }
+        units += usize::from(chunk_units);
     }
     units
 }
@@ -265,7 +273,8 @@ enum Wtf8Inner {
     },
     Heap {
         bytes: Box<[u8]>,
-        index: CodePointIndex,
+        /// The index, made when it is first needed.
+        index: OnceLock<CodePointIndex>,
     },
 }
 
@@ -301,8 +310,9 @@ static ASCII_WTF8: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
 ///
 /// Cloning is O(1) via reference-counted storage. Ordering (`Ord`) compares raw
 /// generalized UTF-8 bytes, which equals code point lexicographical order. A
-/// long string is made with a code-point index, shared by its clones, so that
-/// `text[i]` and finding the ends of `text[a..b]` are O(1).
+/// long string has a code-point index, shared by its clones, so that `text[i]`
+/// and finding the ends of `text[a..b]` are O(1). It is made when it is first
+/// needed: a string which is only written, or joined to another, has none.
 #[derive(Clone)]
 pub struct Wtf8String {
     inner: Arc<Wtf8Inner>,
@@ -358,11 +368,10 @@ impl Wtf8String {
                 }),
             };
         }
-        let index = CodePointIndex::build(bytes);
         Self {
             inner: Arc::new(Wtf8Inner::Heap {
                 bytes: Box::from(bytes),
-                index,
+                index: OnceLock::new(),
             }),
         }
     }
@@ -386,11 +395,10 @@ impl Wtf8String {
                 }),
             };
         }
-        let index = CodePointIndex::build(&bytes);
         Self {
             inner: Arc::new(Wtf8Inner::Heap {
                 bytes: bytes.into_boxed_slice(),
-                index,
+                index: OnceLock::new(),
             }),
         }
     }
@@ -487,10 +495,12 @@ impl Wtf8String {
                     bytes.iter().filter(|&&b| (b & 0xc0) != 0x80).count()
                 }
             }
-            Wtf8Inner::Heap { bytes, index } => match index {
-                CodePointIndex::Ascii => bytes.len(),
-                CodePointIndex::Checkpoints { cp_len, .. } => *cp_len,
-            },
+            Wtf8Inner::Heap { bytes, index } => {
+                match index.get_or_init(|| CodePointIndex::build(bytes)) {
+                    CodePointIndex::Ascii => bytes.len(),
+                    CodePointIndex::Checkpoints { cp_len, .. } => *cp_len,
+                }
+            }
         }
     }
 
@@ -517,19 +527,21 @@ impl Wtf8String {
                 }
                 pos
             }
-            Wtf8Inner::Heap { bytes, index: idx } => match idx {
-                CodePointIndex::Ascii => index.min(bytes.len()),
-                CodePointIndex::Checkpoints { cp_len, offsets } => {
-                    if index >= *cp_len {
-                        return bytes.len();
+            Wtf8Inner::Heap { bytes, index: idx } => {
+                match idx.get_or_init(|| CodePointIndex::build(bytes)) {
+                    CodePointIndex::Ascii => index.min(bytes.len()),
+                    CodePointIndex::Checkpoints { cp_len, offsets } => {
+                        if index >= *cp_len {
+                            return bytes.len();
+                        }
+                        let mut pos = offsets[index / INDEX_STRIDE];
+                        for _ in 0..(index % INDEX_STRIDE) {
+                            pos += sequence_len(bytes[pos]);
+                        }
+                        pos
                     }
-                    let mut pos = offsets[index / INDEX_STRIDE];
-                    for _ in 0..(index % INDEX_STRIDE) {
-                        pos += sequence_len(bytes[pos]);
-                    }
-                    pos
                 }
-            },
+            }
         }
     }
 
@@ -555,7 +567,7 @@ impl Wtf8String {
             }
             Wtf8Inner::Heap { bytes, index: idx } => {
                 let target = byte_offset.min(bytes.len());
-                match idx {
+                match idx.get_or_init(|| CodePointIndex::build(bytes)) {
                     CodePointIndex::Ascii => target,
                     CodePointIndex::Checkpoints { cp_len, offsets } => {
                         if target == bytes.len() {
@@ -1033,6 +1045,28 @@ mod tests {
         assert_eq!(s.slice_code_points(0, 10), s);
         assert_eq!(s.slice_code_points(2, 2), Wtf8String::empty());
         assert_eq!(s.slice_code_points(3, 1), Wtf8String::empty());
+    }
+
+    #[test]
+    fn counts_utf16_units_at_every_length() {
+        // Text of each width of code point, split surrogate pairs, and a mix.
+        let patterns: [&[u32]; 6] = [
+            &[0x61],
+            &[0xe9],
+            &[0x4e2d],
+            &[0x1f600],
+            &[0xd83d, 0xde00],
+            &[0x61, 0x1f600, 0xe9, 0xd83d, 0xde00, 0x4e2d, 0x1f600],
+        ];
+
+        for pattern in patterns {
+            for len in 0..300 {
+                let cps: Vec<u32> = pattern.iter().copied().cycle().take(len).collect();
+                let expected: usize = cps.iter().map(|&cp| 1 + usize::from(cp > 0xffff)).sum();
+                let text = Wtf8String::from_code_points(cps).unwrap();
+                assert_eq!(text.utf16_len(), expected, "{pattern:x?} to {len}");
+            }
+        }
     }
 
     #[test]
