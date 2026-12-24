@@ -16,8 +16,9 @@ pub use ast_from_value::{
     check_core_node_for_ast, expr_from_value, node_from_value, program_from_value,
 };
 pub use check::{
-    BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,
-    check_core_program, check_core_syntax, check_core_syntax_with_origin, check_core_unbound,
+    BindingError, BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,
+    check_core_bindings, check_core_program, check_core_syntax, check_core_syntax_with_origin,
+    check_core_unbound,
 };
 pub use lower::{
     COMMAND_LINE_PRELUDE_NAMESPACES, LoweredRepl, UNIVERSAL_PRELUDE_CLASS_NAMES,

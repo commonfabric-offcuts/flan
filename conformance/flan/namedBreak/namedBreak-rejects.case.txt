@@ -204,6 +204,13 @@ program:1:7: Cannot use `it` as both a block's name and a variable's name where 
 --
 exit 2
 
+$ flan --eval 'dataFormats.flanCode.parse("block it { => 1 }", form: @topLevel, itemName: @it)'
+--
+stderr:
+text:1:7: Cannot use `it` as both a block's name and a variable's name where both are in scope.
+--
+exit 1
+
 #
 # `break` takes at most one value.
 #
