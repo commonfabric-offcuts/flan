@@ -11,8 +11,7 @@ use std::collections::BTreeMap;
 use flan_data_model::{ArrayItem, Problem, Value};
 use flan_text_width::{display_width_wtf8, truncate_wtf8_to_width};
 use flan_util::{
-    EscapeError, EscapeErrorKind, Span, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes,
-    list_of,
+    EscapeError, Span, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes, list_of,
 };
 use num_bigint::{BigInt, Sign};
 
@@ -147,14 +146,14 @@ pub(crate) fn cook_pieces(
 }
 
 fn escape_why(err: &EscapeError) -> Wtf8String {
-    match &err.kind {
-        EscapeErrorKind::Brace => Wtf8String::from("Expected `{` after `\\u`."),
-        EscapeErrorKind::Unicode => Wtf8String::from("Invalid `\\u{...}` escape."),
-        EscapeErrorKind::Range { hex } => {
+    match err {
+        EscapeError::Brace => Wtf8String::from("Expected `{` after `\\u`."),
+        EscapeError::Unicode => Wtf8String::from("Invalid `\\u{...}` escape."),
+        EscapeError::Range { hex } => {
             Wtf8String::from(format!("Code point out of range: `\\u{{{hex}}}`."))
         }
-        EscapeErrorKind::End => Wtf8String::from("A `\\` ends it."),
-        EscapeErrorKind::Escape { ch } => {
+        EscapeError::End => Wtf8String::from("A `\\` ends it."),
+        EscapeError::Escape { ch } => {
             let mut buf = Wtf8Buf::from("Invalid escape: `\\");
             buf.push_wtf8(ch);
             buf.push_str("`.");

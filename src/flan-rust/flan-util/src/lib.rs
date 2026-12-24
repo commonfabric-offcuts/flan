@@ -41,7 +41,7 @@ pub use message_text::{
     visible_of_wtf8, visible_of_wtf8_bytes,
 };
 pub use source_name::{SOURCE_PRELUDE, SOURCE_PROGRAM, SOURCE_STDIN, SOURCE_TEXT, source_entry};
-pub use string_escapes::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
+pub use string_escapes::{EscapeError, cook_str_escapes, cook_string_escapes};
 pub use wtf8::{
     InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, decode_wtf8_next, exceeds_utf16_len,
     is_wtf8_boundary, locate_last_seq, locate_seq, wtf8_utf16_len,

@@ -6,7 +6,7 @@ use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
 use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
 use flan_util::{
-    EscapeErrorKind, Wtf8Buf, Wtf8String, cook_string_escapes, visible_of, visible_of_wtf8,
+    EscapeError, Wtf8Buf, Wtf8String, cook_string_escapes, visible_of, visible_of_wtf8,
 };
 
 /// Metadata produced by scanning a template literal's opening delimiter
@@ -1159,18 +1159,18 @@ impl<'a> StatementLexer<'a> {
         let text = text.into_string();
         if let Err(err) = cook_string_escapes(&text) {
             let loc = self.location_at(pos);
-            let syn = match err.kind {
-                EscapeErrorKind::Brace => SyntaxError::expected("`{` after `\\u`", loc),
-                EscapeErrorKind::Unicode => SyntaxError::new("Invalid `\\u{...}` escape.", loc),
-                EscapeErrorKind::Range { hex } => SyntaxError::new(
+            let syn = match err {
+                EscapeError::Brace => SyntaxError::expected("`{` after `\\u`", loc),
+                EscapeError::Unicode => SyntaxError::new("Invalid `\\u{...}` escape.", loc),
+                EscapeError::Range { hex } => SyntaxError::new(
                     format!("Code point out of range: `\\u{{{}}}`.", visible_of(&hex)),
                     loc,
                 ),
-                EscapeErrorKind::Escape { ch } => SyntaxError::new(
+                EscapeError::Escape { ch } => SyntaxError::new(
                     format!("Invalid escape: `\\{}`.", visible_of_wtf8(&ch)),
                     loc,
                 ),
-                EscapeErrorKind::End => SyntaxError::new("Unterminated template.", loc),
+                EscapeError::End => SyntaxError::new("Unterminated template.", loc),
             };
             return Err(syn);
         }
