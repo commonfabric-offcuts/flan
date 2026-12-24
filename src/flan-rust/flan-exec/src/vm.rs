@@ -1425,6 +1425,7 @@ impl<'a> Vm<'a> {
         &self.frame().code.source
     }
 
+    /// Returns `span`, which is of the current frame's code, with the path of its source.
     #[inline]
     fn stamp(&self, span: &Span) -> Span {
         stamp_span(span, self.cur_source())
@@ -4996,8 +4997,8 @@ impl<'a> Vm<'a> {
         } else {
             ("a keyword argument", &kw_args[idx - pos_args.len()].2)
         };
-        // An argument of a message literal which has no span leaves the error to what's
-        // around the message, and doesn't put it at the message.
+        // The error of a message literal's argument with no span gets the span of what's
+        // around the message (`enclosing_span_in_current_frame()`), and not the message's.
         let span = if matches!(expr, CompiledExpr::MessageLiteral { .. }) {
             arg_span
         } else {

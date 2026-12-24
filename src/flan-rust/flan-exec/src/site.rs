@@ -6,7 +6,7 @@ use crate::compile::{
     AssignGuardMode, ClassCodeId, CodeUnit, CompiledStmt, ExprId, FuncCodeId, MemberGuardMode,
     StmtId,
 };
-use crate::source::span_or;
+use crate::source::{NO_SPAN, span_or};
 
 /// A place where a call is made, or where an error is if one arises, in the code of a
 /// call frame: the one which makes the call.
@@ -37,14 +37,8 @@ impl CodeUnit {
     /// Returns the span at `site`, as it was compiled: without the path of the source.
     /// It's empty if the code has none there.
     pub(crate) fn span_at(&self, site: Site) -> &Span {
-        static NONE: Span = Span {
-            path: None,
-            start: None,
-            length: None,
-        };
-
         match site {
-            Site::Nowhere => &NONE,
+            Site::Nowhere => &NO_SPAN,
             Site::OwnCall => unreachable!("the call of a frame is in its caller's code"),
             Site::Expr(id) => self.exprs[id.0 as usize].span(),
             Site::Stmt(id) => self.stmts[id.0 as usize].check_span(),

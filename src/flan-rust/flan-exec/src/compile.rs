@@ -25,7 +25,7 @@ use flan_util::{Span, Wtf8String};
 
 use crate::heap::CellId;
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
-use crate::source::{SourceEntry, span_non_empty};
+use crate::source::{NO_SPAN, SourceEntry, span_non_empty};
 use crate::system_iotas;
 
 /// Index into [`CodeUnit::exprs`].
@@ -760,12 +760,6 @@ impl CompiledExpr {
     /// Returns the expression's own span as it was compiled, without the path of its
     /// source. It's empty for one which can't be the place of an error.
     pub(crate) fn span(&self) -> &Span {
-        static NONE: Span = Span {
-            path: None,
-            start: None,
-            length: None,
-        };
-
         match self {
             Self::Var { span, .. }
             | Self::Unary { span, .. }
@@ -798,7 +792,7 @@ impl CompiledExpr {
             | Self::Void
             | Self::MakeFn(_)
             | Self::MakeClass(_)
-            | Self::RecordChain { .. } => &NONE,
+            | Self::RecordChain { .. } => &NO_SPAN,
         }
     }
 }

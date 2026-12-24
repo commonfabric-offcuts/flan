@@ -138,6 +138,13 @@ pub(crate) fn stamp_span(span: &Span, source: &SourceEntry) -> Span {
     }
 }
 
+/// The span which states nothing.
+pub(crate) static NO_SPAN: Span = Span {
+    path: None,
+    start: None,
+    length: None,
+};
+
 /// Returns whether `span` states anything.
 pub(crate) fn span_non_empty(span: &Span) -> bool {
     span.path.is_some() || span.start.is_some() || span.length.is_some()
