@@ -87,7 +87,7 @@ A command with every expectation
 $ fvi it < value.fval
 -- < value.fval
 stderr:
-stdin:1:3: Expected `,` or `]`.
+(stdin):1:3: Expected `,` or `]`.
 --
 exit 1
 

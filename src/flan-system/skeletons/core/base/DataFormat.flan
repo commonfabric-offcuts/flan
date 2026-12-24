@@ -56,7 +56,7 @@ true
 > show(json, [true])
 [true]
 > show(@json, [true])
-entry10:1:1-19: The value must be accepted by `DataFormat`; got a value of class `Symbol`.
+(entry #10):1:1-19: The value must be accepted by `DataFormat`; got a value of class `Symbol`.
 ```
 
 ## What the methods share

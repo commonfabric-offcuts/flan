@@ -118,9 +118,9 @@ export final class Error extends Object {
   $ flan
   > const e = new Error(#"app.NoUser" { id: 7 })
   > throw e
-  entry1:1:11-44: #app.NoUser{id:7}
+  (entry #1):1:11-44: #app.NoUser{id:7}
   > new Error("no user 7")
-  entry3:1:1-22: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `String`.
+  (entry #3):1:1-22: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `String`.
   ```
 
   * args:

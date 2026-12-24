@@ -113,13 +113,13 @@ Examples:
 
 ```console
 $ fvi <<<'#. m()'
-stdin:1:3: Expected a message name.
+(stdin):1:3: Expected a message name.
 
 $ fvi <<<'#.m(k: 1, 2)'
-stdin:1:11: Cannot put a positional argument after a keyword argument.
+(stdin):1:11: Cannot put a positional argument after a keyword argument.
 
 $ fvi <<<'#.m(k: 1, k: 2)'
-stdin:1:11: Cannot give the keyword argument `k` twice.
+(stdin):1:11: Cannot give the keyword argument `k` twice.
 ```
 
 ## Canonical output syntax
@@ -216,9 +216,9 @@ $ flan
 > #.m(?void, k: ?void)
 #.m()
 > #.(1)()
-entry8:1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
+(entry #8):1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
 > #.m(1, ...[hole])
-entry9:1:1-17: Arguments must not have holes; index 1 is a hole.
+(entry #9):1:1-17: Arguments must not have holes; index 1 is a hole.
 ```
 
 ## Applying a message
@@ -277,11 +277,11 @@ $ flan
   7
 ]
 > [1](*1)
-entry7:1:6: Message to apply must be a `Message`; got a value of class `Int`.
+(entry #7):1:6: Message to apply must be a `Message`; got a value of class `Int`.
 > [1](*#.nope())
-entry8:1:1-14: Cannot call `.nope()` on a value of class `Array`.
+(entry #8):1:1-14: Cannot call `.nope()` on a value of class `Array`.
 > [1].concat(*#.nope())
-entry9:1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.
+(entry #9):1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.
 ```
 
 ## What the methods share

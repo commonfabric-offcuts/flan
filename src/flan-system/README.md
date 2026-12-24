@@ -412,8 +412,8 @@ standard error. For an error which ended the vat, it is of what ended it, and
 not of the vat's having ended.
 
 * For a syntax error (text nested too deep, say), it is the error's message,
-  which begins with its location: ``stdin:1:513: Nesting too deep: more than 512
-  levels.``
+  which begins with its location: ``(stdin):1:513: Nesting too deep: more than
+  512 levels.``
 * For any other error, it is the message of the error's problem, after the
   subject and `: ` if the subject is not empty: ``in.txt: Text too long: more
   than <n> UTF-16 code units.``, or `The engine failed: the stack overflowed.`

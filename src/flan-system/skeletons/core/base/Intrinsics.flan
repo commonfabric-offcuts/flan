@@ -125,7 +125,7 @@ $ flan
 > intrinsics."infix =="("a", "a")
 true
 > intrinsics."infix =="(1)
-entry2:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+(entry #2):1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 
 The operators' methods are named for them with `infix ` before them, not `op `,
@@ -234,7 +234,7 @@ export final class Intrinsics extends Object {
     hole * 3
   ]
   > intrinsics.emptyArray(-1)
-  entry2:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+  (entry #2):1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
   ```
 
   * args:
@@ -404,7 +404,7 @@ export final class Intrinsics extends Object {
   > intrinsics."infix +"(2, 3)
   5
   > intrinsics."infix +"("a", "b")
-  entry2:1:1-30: Cannot call `."op +"()` on a value of class `String`.
+  (entry #2):1:1-30: Cannot call `."op +"()` on a value of class `String`.
   ```
 
   * args:
@@ -713,7 +713,7 @@ export final class Intrinsics extends Object {
   > intrinsics."infix =="(nan, nan)
   false
   > intrinsics."infix =="(1, 1.0)
-  entry3:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
+  (entry #3):1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
   ```
 
   * args:
@@ -824,7 +824,7 @@ export final class Intrinsics extends Object {
   > intrinsics."infix as"(4.0, Int)
   4
   > intrinsics."infix as"("4", Int)
-  entry2:1:1-31: Cannot convert a value of class `String` to class `Int`.
+  (entry #2):1:1-31: Cannot convert a value of class `String` to class `Int`.
   ```
 
   * args:
@@ -849,7 +849,7 @@ export final class Intrinsics extends Object {
   > intrinsics."infix instanceof"(1, Value)
   true
   > intrinsics."infix instanceof"(1, 2)
-  entry2:1:1-35: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+  (entry #2):1:1-35: Cannot use `instanceof` with a value of class `Int`: it is not a class.
   ```
 
   * args:
@@ -900,7 +900,7 @@ export final class Intrinsics extends Object {
   > intrinsics.hashFrom(h.tag, h.blob) == h
   true
   > intrinsics.hashFrom("fid1", #0x[00])
-  entry4:1:1-36: Hash tag must be a `Symbol`; got a value of class `String`.
+  (entry #4):1:1-36: Hash tag must be a `Symbol`; got a value of class `String`.
   ```
 
   * args:
@@ -1070,7 +1070,7 @@ export final class Intrinsics extends Object {
   > intrinsics.quantFrom(@"a b", 1.5) == #quant["a b": 1.5]
   true
   > intrinsics.quantFrom("epochDay", 1)
-  entry3:1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
+  (entry #3):1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.
   ```
 
   * args:

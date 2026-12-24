@@ -66,10 +66,10 @@ printed
   a: 2
 }
 > { => 1; 2 }
-entry7:1:9: Cannot use a `=>` statement except as the last of a block.
+(entry #7):1:9: Cannot use a `=>` statement except as the last of a block.
 
 $ fvi --no-read '1; => 2'
-program:1:4: Cannot use a `=>` statement outside a block.
+(program):1:4: Cannot use a `=>` statement outside a block.
 ```
 
 **A stated result must be used.** A `=>` statement, or a `break` with a
@@ -91,7 +91,7 @@ $ flan
 > fn sign(n) {
 |   if (n < 0) { => @neg } else { => @pos }
 | }
-entry1:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function's result, use `return`.
+(entry #1):2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function's result, use `return`.
 ```
 
 ## Keyword forms
@@ -167,7 +167,7 @@ $ flan
 > (if (false) {} else { => 3 }).class.name
 @Int
 > if (1) { => 2 }
-entry8:1:5: If test must be a `Boolean`; got a value of class `Int`.
+(entry #8):1:5: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 ## Named blocks and `break`
@@ -312,7 +312,7 @@ $ flan
 > v
 @value
 > continue
-entry5:1:1: Cannot use `continue` outside a loop.
+(entry #5):1:1: Cannot use `continue` outside a loop.
 
 $ printf '3 1 4' | flan --eval 'import { RewindableInputStream } from core:base
 import { debug, fval1 } from core:dataFormats

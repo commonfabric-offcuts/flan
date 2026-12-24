@@ -46,7 +46,7 @@ export final class ValueFormat extends DataFormat {
   * args:
     * text: The text. A `blob` is decoded as UTF-8.
     * path: What to call the text in the location of a syntax error; by default,
-      `"text"`.
+      `"(text)"`.
   * returns: The value.
   ---
   public parse(
@@ -122,7 +122,7 @@ export final class ValueFormat extends DataFormat {
   > json.write(stdout, { a: [1.5, "x"] }, layout: @compact)
   {"a":[1.5,"x"]}
   > json.write(stdout, { a: @x })
-  entry3:1:1-29: Cannot write a value of class `Symbol` as JSON.
+  (entry #3):1:1-29: Cannot write a value of class `Symbol` as JSON.
   > jsonc.write(stdout, [true], prefixed: true)
   // -*- jsonc -*-
   [

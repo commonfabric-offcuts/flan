@@ -52,7 +52,7 @@ $ flan
 > 1 :==: 1.0
 false
 > 1 == 1.0
-entry2:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
+(entry #2):1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
 > nan :==: nan
 true
 > nan == nan
@@ -298,7 +298,7 @@ false
 > #quant[m: nan] == #quant[m: nan]
 false
 > #quant[m: nan] <=> #quant[m: 1]
-entry5:1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
+(entry #5):1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
 > [-0.0] == [0.0]
 false
 > [-0.0] < [0.0]
@@ -383,9 +383,9 @@ false
 > "a" :<=>: 1
 @">"
 > "a"."op :<=>:"(1)
-entry3:1:1-17: Cannot compare a value of class `String` with one of class `Int`.
+(entry #3):1:1-17: Cannot compare a value of class `String` with one of class `Int`.
 > (1)."op !="(2)
-entry4:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
+(entry #4):1:1-14: Cannot call `."op !="()` on a value of class `Int`.
 ```
 
 ## Errors
@@ -411,13 +411,13 @@ cases:
 ```console
 $ flan
 > "abc" != @abc
-entry1:1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
+(entry #1):1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
 > #quant[m: 1.0] == #quant[s: 1.0]
-entry2:1:1-32: Cannot compare quants of different units: `m`, `s`.
+(entry #2):1:1-32: Cannot compare quants of different units: `m`, `s`.
 > #quant[m: 1] == #quant[m: 1.0]
-entry3:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+(entry #3):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 > 1 :!=: intrinsics.iota().name
-entry4:1:8-29: Cannot use an expression which produces `void` as a method argument.
+(entry #4):1:8-29: Cannot use an expression which produces `void` as a method argument.
 ```
 
 ## Comparisons past the limit
@@ -513,7 +513,7 @@ false
 > [x] :==: [x]
 true
 > [hole, x, 1] :==: [1, y, hole]
-entry7:1:1-30: Cannot compare the values: nesting too deep: more than 512 levels.
+(entry #7):1:1-30: Cannot compare the values: nesting too deep: more than 512 levels.
 Note: Checkpoint restored from before this entry.
 ```
 

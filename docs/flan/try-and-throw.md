@@ -117,14 +117,14 @@ $ flan
     name: @f,
     span: {
       length: 13,
-      path: "entry1",
+      path: "(entry #1)",
       start: 9
     }
   },
   {
     span: {
       length: 3,
-      path: "entry2",
+      path: "(entry #2)",
       start: 9
     }
   }
@@ -160,9 +160,9 @@ $ flan
 > import { locationOf } from core:errors
 > e.stack.map(fn (-, frame) => locationOf(frame[@span]))
 [
-  "entry1@30+13",
-  "entry2@45+8",
-  "entry3@19+13"
+  "(entry #1)@30+13",
+  "(entry #2)@45+8",
+  "(entry #3)@19+13"
 ]
 ```
 
@@ -177,7 +177,7 @@ functions which give these for an error, `messageOf()` and `locationOf()`.
 ```console
 $ flan
 > throw #my.Oops@1 { x: 1 }
-entry1:1:1-25: #my.Oops@1{x:1}
+(entry #1):1:1-25: #my.Oops@1{x:1}
 ```
 
 **What a `catch` catches:** a `catch` catches every `Error` a `throw`
@@ -241,7 +241,7 @@ $ flan
 ]
 > import { locationOf } from core:errors
 > locationOf(e)
-"entry1@46+7"
+"(entry #1)@46+7"
 ```
 
 As that shows, the frame is in one of two places:

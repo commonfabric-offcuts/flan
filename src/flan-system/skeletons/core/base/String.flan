@@ -85,7 +85,7 @@ errors. FVAL1 writes it and reads it back, and
 ```console
 $ flan
 > "\u{d83d, de00}".hash(@fid1)
-entry1:1:1-28: Cannot hash a string with a split surrogate pair with `fid1`.
+(entry #1):1:1-28: Cannot hash a string with a split surrogate pair with `fid1`.
 > { "\u{d83d, de00}": 1 }.hash(@flan) == { "😀": 1 }.hash(@flan)
 false
 ```
@@ -253,13 +253,13 @@ Each of these is a syntax error:
 
 ```console
 $ fvi <<<$'"""\n-"""'
-stdin:2:1: Cannot use `-` to end a multi-line string with no lines.
+(stdin):2:1: Cannot use `-` to end a multi-line string with no lines.
 
 $ fvi <<<$'"""\none line\\\n-"""'
-stdin:3:1: Cannot use `-` to end a multi-line string whose last line ends with `\`.
+(stdin):3:1: Cannot use `-` to end a multi-line string whose last line ends with `\`.
 
 $ fvi <<<$'"""\none line\n-""""'
-stdin:3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
+(stdin):3:1: Cannot begin a line of a multi-line string with `-` and 4 quotes; the string opens with 3.
 ```
 
 ## Canonical output syntax

@@ -695,7 +695,7 @@ export final class Array extends Value {
     a: 1
   }
   > [1, 256] as Blob
-  entry4:1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
+  (entry #4):1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
   ```
 
   * args:

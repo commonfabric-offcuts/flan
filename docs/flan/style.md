@@ -246,7 +246,7 @@ top: 1
 right: 0
 bottom: 0
 left: 2
-program:32:4-32: The value must be accepted by `Side`; got a value of class `Symbol`.
+(program):32:4-32: The value must be accepted by `Side`; got a value of class `Symbol`.
 ```
 
 ## Classes

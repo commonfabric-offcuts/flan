@@ -69,7 +69,7 @@ $ flan
 > errors.messageOf.class == F
 true
 > json = 1
-entry5:1:1: Cannot bind import `json`.
+(entry #5):1:1: Cannot bind import `json`.
 ```
 
 ## Sources
@@ -178,7 +178,7 @@ $ flan
   }
 }
 > import { nope } from core:options
-entry4:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
+(entry #4):1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 ```
 
 ### `sys:`
@@ -195,7 +195,7 @@ program has such a source.
 ```console
 $ flan
 > import { parse } from sys:options
-entry1:1:1-33: Cannot import from `sys:options`: no such source.
+(entry #1):1:1-33: Cannot import from `sys:options`: no such source.
 ```
 
 ### Which context offers which sources
@@ -239,7 +239,7 @@ $ flan
 > formats.json.write(stdout, [1.5], layout: @compact)
 [1.5]
 > formats
-entry3:1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+(entry #3):1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
 ```
 
 ## Modules
@@ -305,7 +305,7 @@ The syntax errors of a module's text, each located at its `export` (or
 ```console
 $ flan
 > export const a = 1
-entry1:1:1: Cannot use `export` except at the top level of a module.
+(entry #1):1:1: Cannot use `export` except at the top level of a module.
 ```
 
 ## The universal prelude
@@ -358,7 +358,7 @@ top is the same error as in text.
 ```console
 $ flan
 > const String = 1
-entry1:1:7: Cannot declare `String` twice.
+(entry #1):1:7: Cannot declare `String` twice.
 ```
 
 ## The command-line prelude
@@ -402,7 +402,7 @@ before those it writes:
 ```console
 $ flan
 > const dataFormats = 1
-entry1:1:7: Cannot declare `dataFormats` twice.
+(entry #1):1:7: Cannot declare `dataFormats` twice.
 > fn f(dataFormats) => dataFormats + 1
 > f(1)
 2
@@ -451,16 +451,16 @@ a namespace import, at the reference which names it):
 ```console
 $ flan --eval 'stdout.printStr("not printed\n")
 import { nope } from core:base'
-program:2:1: Cannot use `import` except at the top of a program, before its other statements.
+(program):2:1: Cannot use `import` except at the top of a program, before its other statements.
 
 $ flan --eval 'import { nope } from core:base
 stdout.printStr("not printed\n")
 => nope'
-program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+(program):1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 
 $ flan --eval 'stdout.printStr("not printed\n")
 => dataFormats.yaml'
-program:2:4-19: Cannot import `dataFormats.yaml`: `core:dataFormats` has no `yaml`.
+(program):2:4-19: Cannot import `dataFormats.yaml`: `core:dataFormats` has no `yaml`.
 ```
 
 `fvi` and `flan` report them as they report an unbound variable: located in

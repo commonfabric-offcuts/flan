@@ -61,7 +61,7 @@ $ flan
 > a.sequence < b.sequence
 true
 > iota()
-entry5:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
+(entry #5):1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 ```
 
 ## Sequence numbers

@@ -11,7 +11,8 @@ type Span = { path :: ?String, start :: ?Int, length :: ?Int }
 
 * `path`: the source's path as it was used when the source was
   read, or, for a program with no file, the name that its syntax errors give
-  it (for `fvi`, `program`).
+  it, such as `(program)` (see [the names of
+  sources](../errors.md#the-names-of-sources)).
 * `start`: the node's first character, counted in code points from
   the start of the source, starting at `0`.
 * `length`: the number of code points the node's text takes.

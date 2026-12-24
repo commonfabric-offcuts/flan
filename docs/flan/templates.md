@@ -140,9 +140,9 @@ $ flan
 > `$$${1} $5 $${x}`
 "$1 $5 ${x}"
 > `a ${void} b`
-entry6:1:6-9: Cannot use an expression which produces `void` as a method argument.
+(entry #6):1:6-9: Cannot use an expression which produces `void` as a method argument.
 > `a ${1, minWidth: 5, maxWidth: 2} b`
-entry7:1:1-36: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
+(entry #7):1:1-36: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
 
 $ flan
 > `$quote{"a\"b"}`
@@ -162,9 +162,9 @@ $ flan
 }
 -"""
 > `$quote{5}`
-entry6:1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
+(entry #6):1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
 > `$nope{5}`
-entry7:1:1-10: Template hole 1: unknown directive `nope`.
+(entry #7):1:1-10: Template hole 1: unknown directive `nope`.
 ```
 
 ````scala
@@ -203,7 +203,7 @@ a
 b
 -"""
 > `cost: \$5`
-entry4:1:8: Invalid escape: `\$`.
+(entry #4):1:8: Invalid escape: `\$`.
 ```
 
 ## Rendering an array
@@ -255,9 +255,9 @@ $ flan
 > `${names, array: { sep: ", " }, maxWidth: 7}`
 "ann, bo"
 > `${[1, hole, 3], array: { sep: "," }}`
-entry9:1:1-38: Template hole 1: keyword `array` needs an `array` with no holes; index 1 is a hole.
+(entry #9):1:1-38: Template hole 1: keyword `array` needs an `array` with no holes; index 1 is a hole.
 > `${[1], array: { lastSep: "," }}`
-entry10:1:1-33: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+(entry #10):1:1-33: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
 ```
 
 ## Errors

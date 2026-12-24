@@ -1108,7 +1108,7 @@ $ flan
 |   return add(x, x)
 | }
 > twice("a", "b")
-entry4:1:1-15: Function `twice` takes 1 argument; got 2.
+(entry #4):1:1-15: Function `twice` takes 1 argument; got 2.
 ```
 
 * An entry starts on a line beginning with `> `, and each further line of it

@@ -88,7 +88,7 @@ $ flan
 > area(3, 4)
 12
 > area(3, "4")
-entry4:1:1-12: The value must be accepted by `Int`; got a value of class `String`.
+(entry #4):1:1-12: The value must be accepted by `Int`; got a value of class `String`.
 > let last :: ?Int
 > last?
 false
@@ -96,7 +96,7 @@ false
 > last
 5
 > fn f(?x :: Int) => x?
-entry9:1:6: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+(entry #9):1:6: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
 ```
 
 ## Names in a guard
@@ -196,7 +196,7 @@ $ flan
 8
 > limit = 5
 > reserve(8)
-entry7:1:1-10: The value must be accepted by `WithinLimit`; got a value of class `Int`.
+(entry #7):1:1-10: The value must be accepted by `WithinLimit`; got a value of class `Int`.
 ```
 
 So `n :: WithinLimit` does not state that `n` is of some type. It states that

@@ -96,14 +96,14 @@ $ flan
 > (fn (first, ...rest) { => `${first}, ${rest}, ${k}` })(1, 2, 3)
 "1, [2,3], 10"
 > add(1)
-entry7:1:1-6: Function takes 2 arguments; got 1.
+(entry #7):1:1-6: Function takes 2 arguments; got 1.
 > const greet = fn (name, ?greeting) => `${greeting ?? "hello"}, ${name}`
 > greet("Flan")
 "hello, Flan"
 > greet("Flan", "hi")
 "hi, Flan"
 > greet()
-entry11:1:1-7: Function takes 1 or 2 arguments; got 0.
+(entry #11):1:1-7: Function takes 1 or 2 arguments; got 0.
 > const f = fn (a, ?b, ...rest) => `${a}, ${b?}, ${rest}`
 > f(1)
 "1, false, []"
@@ -166,7 +166,7 @@ $ flan
 > keyed(1, key: 2)
 @ok
 > keyed(1)
-entry11:1:1-8: Function requires the keyword argument `key`.
+(entry #11):1:1-8: Function requires the keyword argument `key`.
 ```
 
 ## Keyword arguments
@@ -201,7 +201,7 @@ $ flan
 > box(1, :unit, :?label)
 "1 by 1 @mm: tile"
 > box(1)
-entry7:1:1-6: Function requires the keyword argument `unit`.
+(entry #7):1:1-6: Function requires the keyword argument `unit`.
 ```
 
 A keyword may also be **computed**:
@@ -296,7 +296,7 @@ $ flan
 > (fn () { return })() ?? @none
 @none
 > return 1
-entry7:1:1: Cannot use `return` outside a function.
+(entry #7):1:1: Cannot use `return` outside a function.
 ```
 
 A named `break` reaches out of a function: a function made inside a
@@ -314,9 +314,9 @@ $ flan
 @out
 > const late = block k { => fn () { break k 1 } }
 > late()
-entry2:1:35-43: Cannot `break`: its block has finished.
+(entry #2):1:35-43: Cannot `break`: its block has finished.
 > while (true) { const stop = fn () { break @done }; stop() }
-entry4:1:37: Cannot use `break` here: no loop encloses it in this function.
+(entry #4):1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
 ## Unknown keywords and keys
@@ -344,9 +344,9 @@ and is checked by the same rule in its turn:
 $ flan
 > import { debug } from core:dataFormats
 > debug.write(stdout, 1, palette: { int: { zz: 1 }, nope: {}, also: 5 })
-entry2:1:1-70: Print option `palette` must be a palette record: Unknown span kinds: `also` and `nope`.
+(entry #2):1:1-70: Print option `palette` must be a palette record: Unknown span kinds: `also` and `nope`.
 > debug.write(stdout, 1, palette: { int: { bold: 1, zz: 1 } })
-entry3:1:1-60: Print option `palette` must be a palette record: `style` has unrecognized option `zz`.
+(entry #3):1:1-60: Print option `palette` must be a palette record: `style` has unrecognized option `zz`.
 ```
 
 ## Argument guards
@@ -399,7 +399,7 @@ $ flan
 > double(21)
 42
 > double("x")
-entry3:1:1-11: The value must be accepted by `Int`; got a value of class `String`.
+(entry #3):1:1-11: The value must be accepted by `Int`; got a value of class `String`.
 > fn greet(name :: String, prefix :: ?String) :: String => (
 |   `${prefix ?? "hi"} ${name}`
 | )
@@ -408,7 +408,7 @@ entry3:1:1-11: The value must be accepted by `Int`; got a value of class `String
 > greet("Flan", "hello")
 "hello Flan"
 > greet("Flan", 1)
-entry7:1:1-16: The value must be accepted by `String`; got a value of class `Int`.
+(entry #7):1:1-16: The value must be accepted by `String`; got a value of class `Int`.
 > class PositiveInt {
 |   public accepts(x) :: Boolean => (x instanceof Int) && (x > 0)
 |   public assertAccepts(x) :: void {
@@ -425,7 +425,7 @@ entry7:1:1-16: The value must be accepted by `String`; got a value of class `Int
 > take(count: 3)
 3
 > take(count: -1)
-entry8:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
+(entry #8):5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
 ```
 
 ## Result guards
@@ -488,16 +488,16 @@ $ flan
 42
 > fn bad(x) :: Int => x
 > bad("oops")
-entry3:1:14-16: The value must be accepted by `Int`; got a value of class `String`.
+(entry #3):1:14-16: The value must be accepted by `Int`; got a value of class `String`.
 > fn maybe(flag) :: Int {
 |   if (flag) { return 7 }
 | }
 > maybe(true)
 7
 > maybe(false)
-entry5:1:19-21: Cannot return `void` from this function.
+(entry #5):1:19-21: Cannot return `void` from this function.
 > fn f() :: Int { return }
-entry8:1:17: Cannot use `return` without a value in this function.
+(entry #8):1:17: Cannot use `return` without a value in this function.
 ```
 
 ### Optional result guards
@@ -538,10 +538,10 @@ false
 > nameOf({})?
 false
 > nameOf({ name: 12 })
-entry5:1:31-36: The value must be accepted by `String`; got a value of class `Int`.
+(entry #5):1:31-36: The value must be accepted by `String`; got a value of class `Int`.
 > fn ageOf(user :: Record) :: ?Int { => user[@age] }
 > ageOf({})
-entry9:1:39-48: Cannot use an expression which produces `void` as the result of this block.
+(entry #9):1:39-48: Cannot use an expression which produces `void` as the result of this block.
 > fn markedAgeOf(user :: Record) :: ?Int { => ?user[@age] }
 > markedAgeOf({})?
 false
@@ -584,11 +584,11 @@ $ flan
 > total
 7
 > fn f() :: void => 1
-entry7:1:16: Cannot give a result in this function.
+(entry #7):1:16: Cannot give a result in this function.
 > fn f() :: void { return 1 }
-entry8:1:18: Cannot return a value from this function.
+(entry #8):1:18: Cannot return a value from this function.
 > fn f(x :: void) {}
-entry9:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
+(entry #9):1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 ```
 
 ## Function statements
@@ -667,9 +667,9 @@ false
 > { fn add(x :: Int) :: Int => start + x; => add(1) }
 101
 > twice(2); fn twice(x :: Int) :: Int => x * 2
-entry6:1:1-5: Unbound variable: `twice`.
+(entry #6):1:1-5: Unbound variable: `twice`.
 > const f = 1; fn f() :: Int => 2
-entry7:1:17: Cannot declare `f` twice.
+(entry #7):1:17: Cannot declare `f` twice.
 ```
 
 ## Errors

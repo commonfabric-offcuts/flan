@@ -94,7 +94,7 @@ $ flan
 42
 > const w = vats.make(dataFormats.flanCode.parse("=> 21 * 2"))
 > w.init(1)
-entry4:1:1-9: Method `.init()` takes 0 arguments; got 1.
+(entry #4):1:1-9: Method `.init()` takes 0 arguments; got 1.
 > w.endReason
 #core.problem.VatInitFailed@1 {}
 ```
@@ -325,7 +325,7 @@ $ flan --eval 'const child = vats.make(
   dataFormats.flanCode.parse("fn main() => fn (f) => f()"))
 const call = child.init()
 => try { => call(fn () => 1 << 600000) } catch { => @caught }'
-program:4:27-37: `int` too large: more than 524288 bits.
+(program):4:27-37: `int` too large: more than 524288 bits.
 ```
 
 The page of [`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan#ending)
@@ -376,7 +376,8 @@ replay gives a vat its input again, from a log. The input is:
   terminal, and its `.columns`; and whether there is a terminal, and how it
   answers a query, if it does in the time allowed.
 * The program's text, and the names which its host gives the program and its
-  streams, as spans' `path`s hold them (`program`, a file's path, `stdin`).
+  streams, as spans' `path`s hold them (`(program)`, a file's path,
+  `(stdin)`).
 * What
   [`core:implementation`](../../src/flan-system/skeletons/core/implementation.flan)
   holds: the build's name and version, and the figures of the implementation's

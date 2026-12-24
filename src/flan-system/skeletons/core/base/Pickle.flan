@@ -139,10 +139,10 @@ Examples:
 
 ```console
 $ fvi <<<'#"Odd Tag"(1)'
-stdin:1:2: Cannot use the pickle tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `"Odd Tag"` in FVAL1: it is not a valid type tag.
 
 $ fvi <<<'#widget(1)'
-stdin:1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.
 ```
 
 ## Canonical output syntax
@@ -266,7 +266,7 @@ $ flan
 > #(@Tag@1)(x.length)
 #Tag@1(2)
 > #widget(1)
-entry6:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
+(entry #6):1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 ```
 
 ## What the methods share

@@ -397,7 +397,7 @@ $ fvi < value.fval
 $ fvi --read-format=fval1:whole-file < reject.fval
 --
 stderr:
-stdin:1:3: Expected `,` or `]`.
+(stdin):1:3: Expected `,` or `]`.
 --
 exit 1
 

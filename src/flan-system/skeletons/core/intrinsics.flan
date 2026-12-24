@@ -26,7 +26,7 @@ $ flan
 > coreIntrinsics."infix +"(1, 2)
 3
 > coreIntrinsics.iota()
-entry3:1:1-21: Cannot call `.iota()` on `intrinsics`: it has no such method.
+(entry #3):1:1-21: Cannot call `.iota()` on `intrinsics`: it has no such method.
 > coreIntrinsics == intrinsics
 false
 ```

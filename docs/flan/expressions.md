@@ -83,9 +83,9 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   > #ident("two words") + 1
   6
   > #ident("three little words")
-  entry6:1:1-28: Unbound variable: `#ident("three little words")`.
+  (entry #6):1:1-28: Unbound variable: `#ident("three little words")`.
   > #ident(it)
-  entry7:1:8: Unexpected token `it`; expected a string.
+  (entry #7):1:8: Unexpected token `it`; expected a string.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
@@ -441,7 +441,7 @@ $ flan
   x: 1
 }
 > new Int(1)
-entry2:1:1-10: Cannot make an instance of class `Int` with `new`.
+(entry #2):1:1-10: Cannot make an instance of class `Int` with `new`.
 ```
 
 ## Examples
