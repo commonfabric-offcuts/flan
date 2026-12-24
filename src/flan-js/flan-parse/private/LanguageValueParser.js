@@ -118,8 +118,7 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Constructs an instance.
    *
-   * @param {string|Iterator<string>} source The text to parse, or an iterator
-   *   of chunks delivering it; see `CharStream`.
+   * @param {string} source The text to parse.
    * @param {?string} [path] The file path or other designation of the source,
    *   carried into syntax errors' locations; `null` if the source has none.
    * @param {{ origin?: object }} [options] The read options, per
@@ -127,11 +126,9 @@ export class LanguageValueParser extends BaseValueParser {
    *   starts at, for a text which continues a longer one.
    */
   constructor(source, path = null, options = {}) {
-    const sourceText = new SourceText();
+    super(source, path, options);
 
-    super(sourceText.chunksOf(source), path, options);
-
-    this.#sourceText = sourceText;
+    this.#sourceText = new SourceText(source);
 
     const tokenizer = this._prot_tokenizer;
 

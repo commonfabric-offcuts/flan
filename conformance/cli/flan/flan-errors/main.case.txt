@@ -27,6 +27,28 @@ bad-utf8.txt:4:2: Invalid UTF-8 byte sequence at byte 8.
 --
 exit 1
 
+#
+# That is the error even after a syntax error, as the text is all read before
+# any of it is parsed.
+#
+syntax-and-utf8.txt: values
+"1 +\n]\n" #0x [ff]
+--
+
+$ flan syntax-and-utf8.txt
+--
+stderr:
+syntax-and-utf8.txt:3:1: Invalid UTF-8 byte sequence at byte 6.
+--
+exit 1
+
+$ flan - < syntax-and-utf8.txt
+--
+stderr:
+(stdin):3:1: Invalid UTF-8 byte sequence at byte 6.
+--
+exit 1
+
 $ flan runtime.flan
 before
 --

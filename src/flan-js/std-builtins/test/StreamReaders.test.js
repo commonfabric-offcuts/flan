@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricBlob, FabricBoolean, FabricInt, FabricRecord,
+  FabricArray, FabricBlob, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
   FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
@@ -10,7 +10,7 @@ import {
   FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
 } from '@this/std-core';
-import { Utf8 } from '@this/util';
+import { StringUtil, Utf8 } from '@this/util';
 
 import { StreamProtocol } from '#p/StreamProtocol';
 import { TerminatedStringReader } from '#p/TerminatedStringReader';
@@ -394,7 +394,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
           const { stream: rText } = rewindableStream(lBytes, chunking);
 
-          expect(WholeStreamReader.readRestText(rText)).toBe(line);
+          expect(WholeStreamReader.readRestText(rText).text).toBe(line);
         }
       });
     }
@@ -510,6 +510,18 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           }
         }
       }
+    });
+  });
+
+  describe('`flanCode`', () => {
+    test('is held to the bound on strings, as text read as one string is', () => {
+      const text = 'const a = 1\n=> a';
+      const read = () => format('flanCode')._model_readToEnd(
+        rewindableStream(text, 4).stream);
+
+      expect(() => StringUtil._testing_withMaxLength(10, read))
+        .toThrow('Text too long: more than 10 UTF-16 code units.');
+      expect(read()).toBeInstanceOf(FabricPickle);
     });
   });
 

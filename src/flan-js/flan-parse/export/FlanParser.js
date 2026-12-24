@@ -73,8 +73,7 @@ export class FlanParser {
    * {@link #parseTopLevelProgram}). A `const` declaration is a statement and
    * not an expression, so its text is a syntax error here.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {{ docs?: boolean }} [options] The parse options (see the class
@@ -105,8 +104,7 @@ export class FlanParser {
    * it has one, under the given name; each expression statement emits its
    * value, unless it produces `void`. Its imports are around the function.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {?string} [itemName] The name the value the program runs
@@ -200,8 +198,7 @@ export class FlanParser {
    * (see {@link #parseBlock}), the program's body. Its prelude is the
    * universal one (see {@link #preludeOf}).
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {{ origin?: object, docs?: boolean }} [options] The read and
@@ -244,8 +241,7 @@ export class FlanParser {
    * may define (see `ClassChecks.firstOf()`). It is the library's alone: no
    * program can ask for it.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The source's designation, for error locations;
    *   `null` if it has none.
    * @param {{ origin?: object, docs?: boolean,
@@ -289,8 +285,7 @@ export class FlanParser {
    * but last are syntax errors too; an empty text is a block with no
    * statements.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {{ origin?: object, docs?: boolean }} [options] The read and
@@ -320,8 +315,7 @@ export class FlanParser {
    * declare their names again; a namespace import among them binds what
    * the program's references to it name, as the program's own do.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {ReadonlyArray<Import>} [prelude] The given prelude's imports,
@@ -343,8 +337,7 @@ export class FlanParser {
    * expression may be a `Block`, as that of a `while` is, so a program's body
    * does not tell whether it was written as one.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
+   * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {ReadonlyArray<Import>} [prelude] The given prelude's imports,
@@ -372,7 +365,7 @@ export class FlanParser {
    * definitions and imports are not flagged as unused (because later entries
    * may read them).
    *
-   * @param {string|Iterator<string>} source The entry's text.
+   * @param {string} source The entry's text.
    * @param {?string} [path] The designation of the source for error
    *   locations, or `null` (the default) for none.
    * @param {ReadonlyMap<string, string>} [priorBindings] The session's prior
@@ -462,7 +455,7 @@ export class FlanParser {
    * Parses the text of a program as {@link #parseEvalProgram} does, and tells
    * whether its body is one expression as written.
    *
-   * @param {string|Iterator<string>} source The text.
+   * @param {string} source The text.
    * @param {?string} path The source's designation, or `null` for none.
    * @param {ReadonlyArray<Import>} prelude The given prelude's imports.
    * @param {{ docs?: boolean }} options The parse options.
@@ -602,14 +595,17 @@ export class FlanParser {
    * read options go to the stream (see `CharStream.optionsFrom()`), and
    * `docs` (see the class header) to the parser.
    *
-   * @param {string|Iterator<string>} source The text.
+   * @param {string} source The text.
    * @param {?string} path The source's path, or `null` for none.
    * @param {{ docs?: boolean }} options The options.
    * @returns {LanguageParser} The parser.
-   * @throws {FlanArgError} Thrown if `docs` is not a `boolean`.
+   * @throws {FlanArgError} Thrown if `source` is not a string, or `docs` is
+   *   not a `boolean`.
    */
   static #parserOf(source, path, options) {
-    if ((typeof options !== 'object') || (options === null)) {
+    if (typeof source !== 'string') {
+      throw FlanArgError.mustBe('source', 'string');
+    } else if ((typeof options !== 'object') || (options === null)) {
       throw FlanArgError.mustBe('options', 'object');
     }
 

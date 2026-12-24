@@ -25,13 +25,23 @@ file](../../../../../docs/tools/flan.md) is, and produces its
 (its imports, and its body, a `Block`), as a value, with the spans of its nodes
 counted from where the read starts and its own span's `path` [the name of the
 stream's source](./InputStream.flan#the-name-of-the-source), which the nodes
-inside it inherit. Like other formats' `readToEnd`, it parses incrementally as
-input arrives, leaving the input at its end on success; a syntax error may be
-reported before the end of the input, and how much of the input a failed read
-took is unspecified. `flanCode` has no `.reader()` method: a program is never
-one of a series. Text which is not a well-formed program is a [syntax
+inside it inherit. `flanCode` has no `.reader()` method: a program is never one
+of a series. Text which is not a well-formed program is a [syntax
 error](../../../../../docs/flan/errors.md#syntax-errors), located in the input
 as a whole, as a value format's is.
+
+The input is read to its end before any of it is parsed, whatever is in it. So:
+
+* If the stream fails, as when its source does, or when the read passes a mark's
+  [limit](./RewindableInputStream.flan#mark), that is the error, whatever was
+  read before.
+* Otherwise, the input is at its end after the read, whether the text is
+  well-formed or not. If the input has an invalid UTF-8 byte sequence, wherever
+  it is, that is the error, rather than a syntax error of the text before it.
+
+The exception is text longer than a [string can
+be](../../../../../docs/limits.md#sizes), which is an error as soon as that much
+has been read.
 
 ```console
 $ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin).tag'

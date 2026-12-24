@@ -356,7 +356,7 @@ fn eval_read_to_end(
             Ok(Some(RuntimeValue::Data(val)))
         }
         DataFormatKind::String => {
-            let text = read_whole_text(stream)?;
+            let (text, _) = read_whole_text(stream, df.name())?;
             Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
                 text,
             )))))

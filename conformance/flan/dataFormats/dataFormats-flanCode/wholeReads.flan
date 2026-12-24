@@ -1,0 +1,60 @@
+import { flanCode, fval1 } from core:dataFormats
+
+---
+A stream of some pieces, each a `blob` which one read gives, or a string, for
+which a read throws an error. It notes how many reads there were.
+---
+class Pieces {
+  const pieces
+  let   count = 0
+
+  constructor(p :: Array) { pieces = p }
+
+  public "get count"() => count
+
+  public readSome(-) {
+    const ?piece = pieces[count]
+
+    count += 1
+
+    if ((piece ?? null) instanceof String) {
+      throw #test.SourceFailed@1(piece)
+    }
+
+    return ?piece
+  }
+}
+
+// The read is another vat's, so that it calls the stream's own methods.
+const read = vats.make(flanCode.parse("""
+  import { flanCode } from core:dataFormats
+
+  => fn (stream) {
+    => try {
+      => flanCode.readToEnd(stream).tag
+    } catch (e) {
+      => e.problem
+    }
+  }
+  """)).init()
+
+const good = #0x[3d3e20310a]   // "=> 1\n"
+const bad  = #0x[78202b205d0a] // "x + ]\n"
+const not  = #0x[ff]
+const fail = "Oh no."
+
+fn show(name, pieces) {
+  const stream = new Pieces(pieces)
+  const result = read(stream)
+
+  stdout.printStr(`${name} (${stream.count} reads):\n  `)
+  fval1.write(stdout, result, layout: @compact)
+}
+
+show("A program", [good])
+show("A syntax error, and then more", [bad, good, good])
+show("A syntax error, and then a bad byte", [bad, good, not, good])
+show("A bad byte, and then more", [not, good, bad])
+show("A sequence cut short", [good, #0x[e282]])
+show("A syntax error, and then a failure", [bad, good, fail, good])
+show("A bad byte, and then a failure", [good, not, good, fail, good])
