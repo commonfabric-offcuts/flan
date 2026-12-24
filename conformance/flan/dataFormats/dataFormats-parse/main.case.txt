@@ -298,14 +298,14 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "import base from core:base; unused const x = +")'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "import base from core:base; unused const x = +")'
 --
 stderr:
 (prelude):1:29: A prelude has import statements only.
 --
 exit 1
 
-$ fvi --no-read 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "=> 1")'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "=> 1")'
 --
 stderr:
 (prelude):1:1: A prelude has import statements only.

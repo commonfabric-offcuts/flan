@@ -1935,6 +1935,8 @@ mod tests {
             exports: Vec::new(),
             doc: None,
             span: None,
+            deferred_class_problem: None,
+            deferred_unused_problem: None,
         };
         let run_init_body = |use_plan: bool| -> Result<Option<RuntimeValue>, crate::EvalError> {
             let plain_vat = vat_program_of(make_anon_ref_prog()).expect("plain vat_program_of");
@@ -1957,6 +1959,8 @@ mod tests {
                 exports: Vec::new(),
                 doc: None,
                 span: None,
+                deferred_class_problem: None,
+                deferred_unused_problem: None,
             };
             // Re-point plan to the moved init_fn inside `call_init.body`.
             let moved_init_ptr = match call_init.body.as_ref() {

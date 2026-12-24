@@ -657,6 +657,24 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", payload: "));
                     stack.push(AstDebugTask::PickleTag(tag));
                 }
+                Expr::PairForm {
+                    kind,
+                    tag,
+                    value,
+                    span,
+                } => {
+                    let prefix = match kind {
+                        crate::PairFormKind::Quant => "Quant { unit: ",
+                        crate::PairFormKind::Hash => "Hash { tag: ",
+                    };
+                    f.write_str(prefix)?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(value));
+                    stack.push(AstDebugTask::Str(", value: "));
+                    stack.push(AstDebugTask::PickleTag(tag));
+                }
                 Expr::MessageLiteral {
                     name, args, span, ..
                 } => {
