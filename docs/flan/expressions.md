@@ -105,10 +105,17 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   `hole * 3`, is a hole run's count as in FVAL1; a number literal with
   anything applied to it is not a count (`[hole * 3 .class]` is a syntax
   error).
-* The **key positions** are a record key and a pickle's tag. A word there
-  is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
-  `@value`), so an expression there is written in parentheses, as a
-  **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
+* The **key positions** are a record key, a pickle's tag, a `quant`'s unit, and
+  the tag of the form `#hash[...]`. A word there is the key or the tag itself,
+  as in FVAL1 (`{ value: 1 }` has the key `@value`), so an expression there is
+  written in parentheses, as a **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`,
+  `#quant[(u): 1]`, `#hash[(t): b]`.
+* After the `:` of a
+  [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax) or
+  of the form
+  [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
+  is an expression, written as it stands, which ends at the `]`:
+  `#quant[epochDay: day + 1]`, `#hash[fid1: b[..!32]]`.
 * The **arguments** of a method call or a call, and the key of a bracket
   form, each hold an expression (or, among arguments, a spread entry, an
   optional argument, or a keyword argument, below),
@@ -143,8 +150,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   (`#Tag@1 [...it]`), and among a method call's or a call's arguments: not
   as a record's key or value (`{ a: ...it }` is a syntax error), not in a
   hole count, not between the parentheses of a pickle's payload, not in a
-  `blob`,
-  `hash`, or `quant` value, not as an expression of its own, and not in a
+  `blob`, `hash`, or `quant`, not as an expression of its own, and not in a
   bracket form, whose brackets hold one expression (`it[...k]` is a
   syntax error; the method call takes a spread, `it."op []"(...k)`).
 * Among a method call's or a call's arguments, a spread entry is an
@@ -225,8 +231,8 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   followed by `:`, `[x: 1]`, is a syntax error, an index needing
   parentheses, `[(x): 1]`.)
 * Nothing else in a literal holds an expression: not the digits of a `blob`
-  or `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
-  number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
+  or `hash` value, nor the tag before them (`#0x[fid1: (b)]` and `#0x[(t): 01]`
+  are syntax errors), and not
   the text of a string or of a quoted symbol or tag (a string has no
   interpolation).
 * A compound literal (an array, a record, or a pickle) is a **value** when each
@@ -243,7 +249,10 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   position: an expression there which is a literal by itself is just that value,
   so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
   parentheses being syntax only), and any other makes the pickle a computed
-  value. A computed value is evaluated left to right; the calls it is made of
+  value. A `quant` and a `#hash[...]` are the same: a value if what is after the
+  `:` is by itself a literal of a number, or of a `blob`, and the unit or the
+  tag is no part, and otherwise a computed value. A computed value is evaluated
+  left to right; the calls it is made of
   are on [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty

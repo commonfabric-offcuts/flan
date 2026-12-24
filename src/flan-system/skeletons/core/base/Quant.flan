@@ -10,9 +10,8 @@ A `quant` ("quantity"), a number with a unit, which names what the number counts
 or measures.
 
 A program writes one as a literal, such as `#quant[epochDay: 20000]` or
-`#quant[si.meter@1: 1.5]`. Neither part of that can be an expression: to make
-one of a unit and a number which it computes, a program calls
-[`intrinsics.quantFrom()`](./Intrinsics.flan#quantfrom).
+`#quant[si.meter@1: 1.5]`, or with an expression for either part, as in
+`#quant[(u): n * 2]` (see [Flan syntax](#flan-syntax)).
 
 ## Overview and semantics
 
@@ -179,10 +178,10 @@ $ fvi --write-format=compact <<<'[#quant[epochDay: 7], #quant[si.meter@1: -1_000
 ## Flan syntax
 
 Flan extends the FVAL1 syntax of a `quant` in its unit, as it does a hash's
-tag:
+tag, and in its value:
 
 ```
-quant ::= "#" "quant" "[" tag ":" number "]"
+quant ::= "#" "quant" "[" (tag | part) ":" expression "]"
 tag   ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -190,19 +189,35 @@ tag   ::= (component ".")* component ("@" version)? | string
   no version (`com.example.furlong`), or an arbitrary double-quoted
   [`string`](./String.flan) (`"abc def"`, `""`), whose content is the unit. Such
   a `quant` is a value like any other, but FVAL1 cannot write it.
-* Nothing in a `quant` is a value position: neither the unit nor the value
-  may be a [part](../../../../../docs/flan/expressions.md#expressions),
-  and a `(` in either place is a syntax error. The value is a number literal, a
-  single token, so `#quant[si.meter@1: -5]` is the number `-5`, not an operation
-  on `5`. The method [`intrinsics.quantFrom()`](./Intrinsics.flan#quantfrom)
-  makes a `quant` from a unit and a number computed by expressions.
+* The unit may be a
+  [part](../../../../../docs/flan/expressions.md#expressions), an expression in
+  parentheses, as a pickle's tag may: `#quant[(u): 1]`. The parentheses are
+  required, since a word there is the unit itself. It takes a
+  [`symbol`](./Symbol.flan), whose string is the unit, and any symbol will do.
+* The value is an expression, with no need of parentheses, which must give a
+  number, of either type: `#quant[epochDay: day + 1]`. One which is a number
+  literal by itself, in parentheses or not, is just that number, so
+  `#quant[epochDay: 7]` and `#quant[epochDay: (7)]` are values, as in FVAL1. A
+  number literal is a single token, so `#quant[si.meter@1: -5]` is the number
+  `-5`, not an operation on `5`.
+* Any other `quant` is a call of the [intrinsics object](./Intrinsics.flan)'s
+  method [`.quantFrom()`](./Intrinsics.flan#quantfrom) with its unit and its
+  value: `#quant[m: n * 2]` means `intrinsics.quantFrom(@m, n * 2)`, but with
+  the intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax).
+  So its unit is evaluated before its value, and a runtime error in either is
+  located as a call's: at the whole `quant`.
 
 ```console
 $ flan
 > #quant["abc def": -5]
 #quant["abc def": -5]
-> #quant[si.meter@1: (1)]
-entry2:1:20: Unexpected token `(`; expected a number.
+> const day = 20_000
+> #quant[epochDay: day + 1]
+#quant[epochDay: 20001]
+> #quant[(@com.example.furlong): 3.0 / 2.0]
+#quant[com.example.furlong: 1.5]
+> #quant[epochDay: "7"]
+entry5:1:1-21: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 ```
 
 ## What the methods share

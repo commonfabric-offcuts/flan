@@ -58,7 +58,9 @@ chapter specifies them. The additions:
   a pickle's tag hold an expression only in parentheses, `{ (k): 1 }`,
   `#(t)(1)`, since a word there is the key or the tag itself; and the
   parentheses of the payload of a pickle hold an expression
-  (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). A literal with any
+  (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). So does what follows the `:`
+  of a `quant`, whose unit may be an expression in parentheses
+  (`#quant[(u): n * 2]`). A literal with any
   expression in it other than a literal value is a **computed value**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
   reserved ones is a syntax error inside a literal, nothing follows a value
@@ -69,6 +71,12 @@ chapter specifies them. The additions:
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)'s
   arguments are written as a call's, and hold expressions, so a message is
   always made as it is evaluated (`#.m(it)`, `#.(name)(...args, (k): 1)`).
+* **A `hash` of a `blob`.** <code>#hash[<i>tag</i>: <i>blob</i>]</code> is a
+  `hash` whose payload is an expression's value, a `blob`, and whose tag may be
+  an expression in parentheses: `#hash[fid1: b]`, `#hash[(t): b]` (see
+  [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)).
+  FVAL1 has no such form: there, `hash` after a `#` is a pickle's tag, and not a
+  valid one.
 * **`delete` entries.** In a record literal, the reserved word `delete` may
   stand in place of a property's value, `{ a: 1, a: delete }`, meaning that
   the record has no property with that key, as the

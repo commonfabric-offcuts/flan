@@ -7,7 +7,7 @@ is, and a payload, which is any value.
 
 A program writes one as `#Donut@2 { filled: false }`, or `#Count@1(5)` for a
 payload which is not an array or a record, or makes one of a computed tag with
-[`intrinsics.pickle()`](./Intrinsics.flan#pickle).
+[`intrinsics.pickleFrom()`](./Intrinsics.flan#picklefrom).
 
 ## Overview and semantics
 
@@ -209,9 +209,9 @@ tag         ::= (component ".")+ component ("@" version)?
   syntax](../../../../../docs/flan/values.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
-  followed by an identifier other than `base64` and `quant` (which begin
-  forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget` alone, is
-  a syntax error, whatever follows it
+  followed by an identifier other than `base64`, `hash`, and `quant` (which
+  begin forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget`
+  alone, is a syntax error, whatever follows it
   (``The pickle tag `widget` must be quoted: write `#"widget"`.``). Such a
   tag is written quoted: `#"widget"(1)`.
 * The tag may be a
@@ -229,12 +229,12 @@ tag         ::= (component ".")+ component ("@" version)?
   `#Tag@1 { size: it.length }`.
 * A pickle with an expression in it (in its tag or its payload) is a call
   of the [intrinsics object](./Intrinsics.flan)'s
-  method [`.pickle()`](./Intrinsics.flan#pickle) with its tag and its payload:
-  `#Tag@1(it.length)` means `intrinsics.pickle(@Tag@1, it.length)`, and
-  `#(t) [1, it]` means `intrinsics.pickle(t, [1, it])`, but with the intrinsics
-  object itself, whatever a program binds the name `intrinsics` to. So its tag
-  is evaluated before its payload, and a runtime error in either is located as a
-  call's: at the whole pickle.
+  method [`.pickleFrom()`](./Intrinsics.flan#picklefrom) with its tag and its
+  payload: `#Tag@1(it.length)` means `intrinsics.pickleFrom(@Tag@1, it.length)`,
+  and `#(t) [1, it]` means `intrinsics.pickleFrom(t, [1, it])`, but with the
+  intrinsics object itself, whatever a program binds the name `intrinsics` to.
+  So its tag is evaluated before its payload, and a runtime error in either is
+  located as a call's: at the whole pickle.
 * A getter call or a bracket form written after a pickle applies to the
   pickle, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since a pickle has no bracket form.
