@@ -300,7 +300,10 @@ export class NodeRepl {
     /**
      * Stops the process, for `Ctrl-Z`, as a terminal does in cooked mode, with
      * the terminal as it was before the session, and has the session go on when
-     * the process does.
+     * the process does. Until the session has the terminal again, a signal
+     * which ends the process does so by default: the process may go on in the
+     * background, only to be stopped as it sets the terminal's mode, and a
+     * listener would not run then.
      */
     const suspend = () => {
       if (!realStdio) {
@@ -317,6 +320,8 @@ export class NodeRepl {
 
         if (!closed) {
           enterPromptMode();
+          process.on('SIGTERM', onFatalSignal);
+          process.on('SIGHUP', onFatalSignal);
           onKeys(keys);
         }
       };
@@ -324,6 +329,8 @@ export class NodeRepl {
       heldKeys = [];
       /** @type {EntryEditor} */ (entry).leave();
       leavePromptMode();
+      process.off('SIGTERM', onFatalSignal);
+      process.off('SIGHUP', onFatalSignal);
       process.on('SIGCONT', resume);
 
       // Nothing stops a process whose group has no shell to start it again. The
