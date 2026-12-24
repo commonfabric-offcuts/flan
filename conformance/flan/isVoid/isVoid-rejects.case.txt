@@ -12,14 +12,14 @@
 $ fvi --no-read '1 + ?x'
 --
 stderr:
-program:1:5: Unexpected token `?`; expected an expression.
+(program):1:5: Unexpected token `?`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read '??x'
 --
 stderr:
-program:1:1: Unexpected token `??`; expected an expression.
+(program):1:1: Unexpected token `??`; expected an expression.
 --
 exit 2
 
@@ -31,7 +31,7 @@ exit 2
 $ fvi --no-read 'x? ?? 1'
 --
 stderr:
-program:1:4: Cannot mix `?` with `??` without parentheses.
+(program):1:4: Cannot mix `?` with `??` without parentheses.
 --
 exit 2
 
@@ -43,21 +43,21 @@ exit 2
 $ fvi --no-read 'const x = 1; x?.class.name'
 --
 stderr:
-program:1:16: Cannot use `.` after a `?` test without parentheses.
+(program):1:16: Cannot use `.` after a `?` test without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'const x = [1]; x?[0]'
 --
 stderr:
-program:1:18: Cannot use `[` after a `?` test without parentheses.
+(program):1:18: Cannot use `[` after a `?` test without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'const x = 1; x?(1)'
 --
 stderr:
-program:1:16: Cannot use `(` after a `?` test without parentheses.
+(program):1:16: Cannot use `(` after a `?` test without parentheses.
 --
 exit 2
 
@@ -69,7 +69,7 @@ exit 2
 $ fvi --no-read 'const x = 1; x ? 1'
 --
 stderr:
-program:1:19: Expected `:`.
+(program):1:19: Expected `:`.
 --
 exit 2
 
@@ -81,14 +81,14 @@ exit 2
 $ fvi --no-read 'while (true) { break }?'
 --
 stderr:
-program:1:23: Cannot use a `while` as an operand without parentheses.
+(program):1:23: Cannot use a `while` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { break ? }'
 --
 stderr:
-program:1:24: Unexpected token `}`; expected an expression.
+(program):1:24: Unexpected token `}`; expected an expression.
 --
 exit 2
 
@@ -100,14 +100,14 @@ exit 2
 $ fvi --no-read 'unbound?'
 --
 stderr:
-program:1:1-7: Unbound variable: `unbound`.
+(program):1:1-7: Unbound variable: `unbound`.
 --
 exit 2
 
 $ flan --eval 'unbound?'
 --
 stderr:
-program:1:1-7: Unbound variable: `unbound`.
+(program):1:1-7: Unbound variable: `unbound`.
 --
 exit 1
 
@@ -121,14 +121,14 @@ exit 1
 $ fvi --no-read '[][5].length?'
 --
 stderr:
-program:1:1-12: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1-12: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read '[stdout.printStr("")][0]?'
 --
 stderr:
-program:1:2-20: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-20: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -139,6 +139,6 @@ exit 1
 $ fvi --no-read 'const x = 1; x.length?'
 --
 stderr:
-program:1:14-21: Cannot get `.length` of a value of class `Int`.
+(program):1:14-21: Cannot get `.length` of a value of class `Int`.
 --
 exit 1

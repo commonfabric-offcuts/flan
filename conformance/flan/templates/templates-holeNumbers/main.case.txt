@@ -6,49 +6,49 @@
 $ flan --eval '`${1} $nope{2}`'
 --
 stderr:
-program:1:1-15: Template hole 2: unknown directive `nope`.
+(program):1:1-15: Template hole 2: unknown directive `nope`.
 --
 exit 1
 
 $ flan --eval '`${1} ${2, foo: 3}`'
 --
 stderr:
-program:1:1-19: Template hole 2: a hole without a directive takes no keyword argument `foo`.
+(program):1:1-19: Template hole 2: a hole without a directive takes no keyword argument `foo`.
 --
 exit 1
 
 $ flan --eval '`$quote{"a"}$quote{"b"}$quote{3}$quote{4}`'
 --
 stderr:
-program:1:1-42: Template hole 3: directive `quote` needs a `String`; got a value of class `Int`.
+(program):1:1-42: Template hole 3: directive `quote` needs a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${1}${2, maxWidth: 3, minWidth: 4}`'
 --
 stderr:
-program:1:1-36: Template hole 2: keyword argument `maxWidth` must not be less than `minWidth` (`4`); got `3`.
+(program):1:1-36: Template hole 2: keyword argument `maxWidth` must not be less than `minWidth` (`4`); got `3`.
 --
 exit 1
 
 $ flan --eval '`${1}${2, array: { sep: "," }}`'
 --
 stderr:
-program:1:1-31: Template hole 2: keyword `array` needs an `Array`; got a value of class `Int`.
+(program):1:1-31: Template hole 2: keyword `array` needs an `Array`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${1}${[2, hole], array: { sep: "," }}`'
 --
 stderr:
-program:1:1-39: Template hole 2: keyword `array` needs an `array` with no holes; index 1 is a hole.
+(program):1:1-39: Template hole 2: keyword `array` needs an `array` with no holes; index 1 is a hole.
 --
 exit 1
 
 $ flan --eval '`${1}${[2], array: { map: fn (-, -) => ?void, sep: "," }}`'
 --
 stderr:
-program:1:1-58: Template hole 2: keyword `array`'s `map` must give a value; got `void` for index 0.
+(program):1:1-58: Template hole 2: keyword `array`'s `map` must give a value; got `void` for index 0.
 --
 exit 1
 
@@ -67,7 +67,7 @@ exit 1
 $ flan --eval '`${1}${2}${`${3}$nope{4}`}`'
 --
 stderr:
-program:1:12-25: Template hole 2: unknown directive `nope`.
+(program):1:12-25: Template hole 2: unknown directive `nope`.
 --
 exit 1
 

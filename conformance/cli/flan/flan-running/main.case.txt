@@ -140,7 +140,7 @@ ran
 $ flan --eval '1; => 2; 3'
 --
 stderr:
-program:1:10: Cannot use a `=>` statement except as the last of a block.
+(program):1:10: Cannot use a `=>` statement except as the last of a block.
 --
 exit 1
 

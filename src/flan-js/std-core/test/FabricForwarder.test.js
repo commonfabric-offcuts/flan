@@ -38,3 +38,17 @@ describe('callerElseNull()', () => {
     expect(calls.map(([name]) => name)).toStrictEqual(['op ()', 'op ()']);
   });
 });
+
+describe('.sourceName', () => {
+  test('is the forwarder\'s name, without one of its own', () => {
+    expect(forwarderOf([]).sourceName).toBe('far');
+  });
+
+  test('is the one given', () => {
+    const forwarder = new FabricForwarder(
+      new IotaFactory().makeIota('far'), null, () => null, 'source');
+
+    expect(forwarder.sourceName).toBe('source');
+    expect(forwarder.name).toBe('far');
+  });
+});

@@ -238,7 +238,7 @@ fn fvi_starts_error_on_fresh_line_at_terminal_and_respects_tty_none_and_closed_s
     assert_eq!(st.code(), Some(1));
     let norm = out.replace("\r\n", "\n");
     assert!(
-        norm.starts_with("part\nprogram:1:26-32:"),
+        norm.starts_with("part\n(program):1:26-32:"),
         "expected newline between partial line and error; got {norm:?}"
     );
 
@@ -252,7 +252,7 @@ fn fvi_starts_error_on_fresh_line_at_terminal_and_respects_tty_none_and_closed_s
     assert_eq!(st.code(), Some(1));
     let norm = out.replace("\r\n", "\n");
     assert!(
-        norm.starts_with("partprogram:1:26-32:"),
+        norm.starts_with("part(program):1:26-32:"),
         "expected no inserted newline under --tty=none; got {norm:?}"
     );
 

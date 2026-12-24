@@ -104,35 +104,35 @@ true
 $ flan --eval 'unused class B extends 5 {}'
 --
 stderr:
-program:1:24: Cannot use `extends` with a value of class `Int`: it is not a class.
+(program):1:24: Cannot use `extends` with a value of class `Int`: it is not a class.
 --
 exit 1
 
 $ flan --eval 'final class A {}; unused class B extends A {}'
 --
 stderr:
-program:1:42: Cannot extend class `A`: it is final.
+(program):1:42: Cannot extend class `A`: it is final.
 --
 exit 1
 
 $ flan --eval 'unused class B extends Int {}'
 --
 stderr:
-program:1:24-26: Cannot extend class `Int`: it is final.
+(program):1:24-26: Cannot extend class `Int`: it is final.
 --
 exit 1
 
 $ flan --eval 'class A {}; unused class B extends A.class {}'
 --
 stderr:
-program:1:36-42: Cannot extend class `metaclass A`: it is final.
+(program):1:36-42: Cannot extend class `metaclass A`: it is final.
 --
 exit 1
 
 $ flan --eval 'unused class B extends Error {}'
 --
 stderr:
-program:1:24-28: Cannot extend class `Error`: it is final.
+(program):1:24-28: Cannot extend class `Error`: it is final.
 --
 exit 1
 
@@ -144,14 +144,14 @@ exit 1
 $ flan --eval 'unused class B extends Value {}'
 --
 stderr:
-program:1:24-28: Cannot extend class `Value`: it is sealed.
+(program):1:24-28: Cannot extend class `Value`: it is sealed.
 --
 exit 1
 
 $ flan --eval 'unused class B extends Any {}'
 --
 stderr:
-program:1:24-26: Cannot extend class `Any`: it is sealed.
+(program):1:24-26: Cannot extend class `Any`: it is sealed.
 --
 exit 1
 
@@ -172,7 +172,7 @@ $ flan --eval 'class A { const x; constructor(x) { super() }; public m() => [sup
 $ flan --eval 'fn f() => ?void; unused class B extends f() {}'
 --
 stderr:
-program:1:41-43: Cannot use an expression which produces `void` as a class's superclass.
+(program):1:41-43: Cannot use an expression which produces `void` as a class's superclass.
 --
 exit 1
 
@@ -184,14 +184,14 @@ exit 1
 $ flan --eval 'unused class A extends B {}; class B {}'
 --
 stderr:
-program:1:24: Cannot use `B` before its definition is evaluated.
+(program):1:24: Cannot use `B` before its definition is evaluated.
 --
 exit 1
 
 $ flan --eval 'class A extends A {}'
 --
 stderr:
-program:1:17: Cannot use `A` before its definition is evaluated.
+(program):1:17: Cannot use `A` before its definition is evaluated.
 --
 exit 1
 
@@ -208,35 +208,35 @@ $ flan --eval 'try { unused class A extends B {}; class B {} } catch (e) { => e.
 $ flan --eval 'class A {}; class B extends A { public m() => super.zork() }; => new B().m()'
 --
 stderr:
-program:1:47-58: Cannot call `super.zork()`: class `A` has no such method.
+(program):1:47-58: Cannot call `super.zork()`: class `A` has no such method.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { public m() => super.zork }; => new B().m()'
 --
 stderr:
-program:1:47-56: Cannot call `super.zork`: class `A` has no such method.
+(program):1:47-56: Cannot call `super.zork`: class `A` has no such method.
 --
 exit 1
 
 $ flan --eval 'class A { unused const x; constructor(x) {} }; class B extends A { constructor() { super() } }; => new B()'
 --
 stderr:
-program:1:84-90: Function takes 1 argument; got 0.
+(program):1:84-90: Function takes 1 argument; got 0.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A {}; => new B(1)'
 --
 stderr:
-program:1:38-45: Method `."op new"()` takes 0 arguments; got 1.
+(program):1:38-45: Method `."op new"()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ flan --eval 'class B extends Object {}; => new B(1)'
 --
 stderr:
-program:1:31-38: Method `."op new"()` takes 0 arguments; got 1.
+(program):1:31-38: Method `."op new"()` takes 0 arguments; got 1.
 --
 exit 1
 
@@ -245,28 +245,28 @@ exit 1
 $ flan --eval 'class A {}; class B extends A {}; => new B(k: 1, j: 2)'
 --
 stderr:
-program:1:38-54: Method `."op new"()` takes no keyword arguments `j` and `k`.
+(program):1:38-54: Method `."op new"()` takes no keyword arguments `j` and `k`.
 --
 exit 1
 
 $ flan --eval 'class B extends Object {}; => new B(k: 1, j: 2)'
 --
 stderr:
-program:1:31-47: Method `."op new"()` takes no keyword arguments `j` and `k`.
+(program):1:31-47: Method `."op new"()` takes no keyword arguments `j` and `k`.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { super(k: 1, j: 2) } }; => new B()'
 --
 stderr:
-program:1:49-65: Method `."op new"()` takes no keyword arguments `j` and `k`.
+(program):1:49-65: Method `."op new"()` takes no keyword arguments `j` and `k`.
 --
 exit 1
 
 $ flan --eval 'class A { constructor(k: -) {} }; => new A(z: 1, k: 2, a: 3)'
 --
 stderr:
-program:1:38-60: Function takes no keyword arguments `a` and `z`.
+(program):1:38-60: Function takes no keyword arguments `a` and `z`.
 --
 exit 1
 
@@ -277,21 +277,21 @@ exit 1
 $ flan --eval 'super.x'
 --
 stderr:
-program:1:1: Cannot use `super` outside a class's body.
+(program):1:1: Cannot use `super` outside a class's body.
 --
 exit 1
 
 $ flan --eval 'class A { public m() => super.m() }; => new A().m()'
 --
 stderr:
-program:1:25-33: Cannot call `super.m()`: class `Object` has no such method.
+(program):1:25-33: Cannot call `super.m()`: class `Object` has no such method.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { public m() => super }'
 --
 stderr:
-program:1:47: Cannot use `super` except as `super(...)` or `super.<name>`.
+(program):1:47: Cannot use `super` except as `super(...)` or `super.<name>`.
 --
 exit 1
 
@@ -301,14 +301,14 @@ $ flan --eval 'class A {}; unused class B extends A { unused const z = super.foo
 $ flan --eval 'class A {}; class B extends A { public m() { super() } }'
 --
 stderr:
-program:1:46: Cannot call `super(...)` outside the constructor.
+(program):1:46: Cannot call `super(...)` outside the constructor.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { static public m() => super() }'
 --
 stderr:
-program:1:54: Cannot call `super(...)` outside the constructor.
+(program):1:54: Cannot call `super(...)` outside the constructor.
 --
 exit 1
 
@@ -325,21 +325,21 @@ $ flan --eval 'class A {}; class B extends A { const x; constructor(x) {}; publi
 $ flan --eval 'class A { unused const n; constructor(n) {} }; class B extends A { constructor() {} }; => new B()'
 --
 stderr:
-program:1:68-83: Function takes 1 argument; got 0.
+(program):1:68-83: Function takes 1 argument; got 0.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor(x) { if (x) { super() } } }'
 --
 stderr:
-program:1:33: The constructor does not call `super(...)` on every path.
+(program):1:33: The constructor does not call `super(...)` on every path.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { super(); super() } }'
 --
 stderr:
-program:1:58: Cannot call `super(...)` twice.
+(program):1:58: Cannot call `super(...)` twice.
 --
 exit 1
 
@@ -352,14 +352,14 @@ exit 1
 $ flan --eval 'class A {}; class B extends A { constructor() { const f = fn () => super(); f() } }'
 --
 stderr:
-program:1:68: Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.
+(program):1:68: Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { while (true) { super() } } }'
 --
 stderr:
-program:1:64: Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.
+(program):1:64: Cannot call `super(...)` here: a constructor calls it only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
@@ -384,21 +384,21 @@ $ flan --eval 'class A {}; unused class B extends A { constructor() { unused con
 $ flan --eval 'class A {}; class B extends A { public m() { super.x = 1 } }'
 --
 stderr:
-program:1:46: Cannot assign to `super.x`.
+(program):1:46: Cannot assign to `super.x`.
 --
 exit 1
 
 $ flan --eval 'const extends = 1'
 --
 stderr:
-program:1:7: Cannot declare `extends`: it is a reserved word.
+(program):1:7: Cannot declare `extends`: it is a reserved word.
 --
 exit 1
 
 $ flan --eval 'extends'
 --
 stderr:
-program:1:1: Cannot use `extends` except after `class` or a class's name.
+(program):1:1: Cannot use `extends` except after `class` or a class's name.
 --
 exit 1
 

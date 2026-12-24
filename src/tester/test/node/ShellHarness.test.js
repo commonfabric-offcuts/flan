@@ -148,7 +148,7 @@ describe('ShellHarness.isExpectedUnsupportedFailure', () => {
       .toBe(false);
     expect(ShellHarness.isExpectedUnsupportedFailure(
       { text: 'flan --eval "1 / 0"' },
-      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('program:1:1: Division by zero.\n') }))
+      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('(program):1:1: Division by zero.\n') }))
       .toBe(false);
     expect(ShellHarness.isExpectedUnsupportedFailure(
       { text: 'flan --eval "stdout.printStr(\\"not supported yet\\")"' },

@@ -125,7 +125,7 @@ $ flan --debug-ast --eval 'x[1..!2]'
   },
   span: {
     length: 8,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -163,7 +163,7 @@ $ flan --debug-ast --eval 'x[..2]'
   },
   span: {
     length: 6,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

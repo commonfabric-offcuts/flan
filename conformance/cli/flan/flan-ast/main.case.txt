@@ -151,7 +151,7 @@ $ flan --eval $'\t\n\r fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Li
 $ flan --eval $'\xc2\xa0fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 5 } }'
 --
 stderr:
-program:1:1: Unexpected character: `\u{a0}`.
+(program):1:1: Unexpected character: `\u{a0}`.
 --
 exit 1
 
@@ -171,7 +171,7 @@ exit 1
 $ flan --eval '/* c */ fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 7 } }'
 --
 stderr:
-program:1:9: Cannot use the format prefix `fval1:` in an expression.
+(program):1:9: Cannot use the format prefix `fval1:` in an expression.
 --
 exit 1
 
@@ -281,7 +281,7 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
 --
 stderr:
-program: At the root: Expected a `Program`; got a `VarSet`.
+(program): At the root: Expected a `Program`; got a `VarSet`.
 --
 exit 1
 
@@ -292,14 +292,14 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1, span: { length: -1 } } }'
 --
 stderr:
-program: At `body.span.length`: Expected a non-negative `int`; got a value of class `Int`.
+(program): At `body.span.length`: Expected a non-negative `int`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1, span: { start: 9007199254740992 } } }'
 --
 stderr:
-program: At `body.span.start`: `start` too large: more than 9007199254740991.
+(program): At `body.span.start`: `start` too large: more than 9007199254740991.
 --
 exit 1
 
@@ -316,7 +316,7 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } }] } }'
 --
 stderr:
-program: At `body.statements[0].then.result`: Cannot use a `=>` statement in an `if` whose value is not used.
+(program): At `body.statements[0].then.result`: Cannot use a `=>` statement in an `if` whose value is not used.
 --
 exit 1
 
@@ -328,20 +328,20 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Literal@1 { value: 5 }, span: { length: 9, start: 0 }, target: #core.flan.ast.Literal@1 { value: 1 } } }'
 --
 stderr:
-program@0+9: Message to apply must be a `Message`; got a value of class `Int`.
+(program)@0+9: Message to apply must be a `Message`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [], name: @message }, target: #core.flan.ast.Message@1 { args: [], name: @foo } }, span: { length: 12, start: 0 }, target: #core.flan.ast.Literal@1 { value: 1 } } }'
 --
 stderr:
-program@0+12: Cannot call `.message()` on a value of class `Message`.
+(program)@0+12: Cannot call `.message()` on a value of class `Message`.
 --
 exit 1
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.If@1 { span: { length: 5, start: 2 }, test: #core.flan.ast.Literal@1 { value: 1 }, then: #core.flan.ast.Literal@1 { value: 2 } } }'
 --
 stderr:
-program@2+5: If test must be a `Boolean`; got a value of class `Int`.
+(program)@2+5: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1

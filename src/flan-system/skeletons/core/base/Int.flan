@@ -206,7 +206,7 @@ export final class Int extends Value {
   > 6 * 7
   42
   > 6 * 7.0
-  entry2:1:1-7: Cannot multiply a value of class `Int` and one of class `Float`.
+  (entry #2):1:1-7: Cannot multiply a value of class `Int` and one of class `Float`.
   ```
 
   * args:
@@ -229,7 +229,7 @@ export final class Int extends Value {
   > 0 ** 0
   1
   > 2 ** -1
-  entry3:1:1-7: Exponent must not be negative; got `-1`.
+  (entry #3):1:1-7: Exponent must not be negative; got `-1`.
   ```
 
   * args:
@@ -306,7 +306,7 @@ export final class Int extends Value {
   > 7 / -2
   -3
   > 7 / 0
-  entry4:1:1-5: Division by zero.
+  (entry #4):1:1-5: Division by zero.
   ```
 
   * args:
@@ -395,7 +395,7 @@ export final class Int extends Value {
   > 5 as Float
   5.0
   > 9007199254740993 as Float
-  entry2:1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+  (entry #2):1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
   ```
 
   * args:

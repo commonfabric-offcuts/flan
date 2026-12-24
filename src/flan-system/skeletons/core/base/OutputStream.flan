@@ -78,7 +78,7 @@ $ flan --eval 'stdout.printStr("warning: ", style: { bold: true, color: "red" })
 ^[[2;38;2;136;136;136mlines^[[0m
 
 $ flan --eval 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
-program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
+(program):1:1-59: Method `.printStr()` takes no keyword argument `color`.
 ```
 
 A keyword other than `style`, a value of the wrong class, or a record which is
@@ -189,7 +189,7 @@ export final class OutputStream extends Object {
 
   ```console
   $ flan --eval 'stdout.close(); stdout.printStr("Hello!\n")'
-  program:1:17-43: Cannot write to `stdout`: it is closed.
+  (program):1:17-43: Cannot write to `stdout`: it is closed.
   ```
   ---
   public close() :: void {

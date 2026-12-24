@@ -47,7 +47,7 @@ $ fvi --no-read --write-format=compact '`$`code$``; `a$$`; `$$`; `$$$``'
 $ flan --eval '`a$`'
 --
 stderr:
-program:1:5: Unterminated template.
+(program):1:5: Unterminated template.
 --
 exit 1
 
@@ -78,63 +78,63 @@ no newline at the end |
 $ flan --eval '`ab\q`'
 --
 stderr:
-program:1:4: Invalid escape: `\q`.
+(program):1:4: Invalid escape: `\q`.
 --
 exit 1
 
 $ flan --eval 'const x = 1; `a\${x}`'
 --
 stderr:
-program:1:16: Invalid escape: `\$`.
+(program):1:16: Invalid escape: `\$`.
 --
 exit 1
 
 $ flan --eval '`a\`'
 --
 stderr:
-program:1:3: Invalid escape: `\``.
+(program):1:3: Invalid escape: `\``.
 --
 exit 1
 
 $ flan --eval '`a\$`b`'
 --
 stderr:
-program:1:3: Invalid escape: `\$`.
+(program):1:3: Invalid escape: `\$`.
 --
 exit 1
 
 $ flan --eval '`a\😀b`'
 --
 stderr:
-program:1:3: Invalid escape: `\😀`.
+(program):1:3: Invalid escape: `\😀`.
 --
 exit 1
 
 $ flan --eval '`\u41`'
 --
 stderr:
-program:1:2: Expected `{` after `\u`.
+(program):1:2: Expected `{` after `\u`.
 --
 exit 1
 
 $ flan --eval '`x\u{ 41}`'
 --
 stderr:
-program:1:3: Invalid `\u{...}` escape.
+(program):1:3: Invalid `\u{...}` escape.
 --
 exit 1
 
 $ flan --eval '`\u{41,}`'
 --
 stderr:
-program:1:2: Invalid `\u{...}` escape.
+(program):1:2: Invalid `\u{...}` escape.
 --
 exit 1
 
 $ flan --eval '`\u{110000}`'
 --
 stderr:
-program:1:2: Code point out of range: `\u{110000}`.
+(program):1:2: Code point out of range: `\u{110000}`.
 --
 exit 1
 
@@ -170,13 +170,13 @@ $ flan --eval '[intrinsics.interpolate(["x\\ty"]), intrinsics.interpolate(["\\u{
 $ flan --eval 'intrinsics.interpolate(["ok", "a\\q"], { value: 1 })'
 --
 stderr:
-program:1:1-52: Template piece 1 has an invalid escape: Invalid escape: `\q`.
+(program):1:1-52: Template piece 1 has an invalid escape: Invalid escape: `\q`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.interpolate(["a\\"])'
 --
 stderr:
-program:1:1-31: Template piece 0 has an invalid escape: A `\` ends it.
+(program):1:1-31: Template piece 0 has an invalid escape: A `\` ends it.
 --
 exit 1

@@ -50,20 +50,20 @@ true
 $ flan --eval 'class B { unused static const K = 1 }; new (B.class)()'
 --
 stderr:
-program:1:40-54: Cannot make an instance of class `metaclass B` with `new`.
+(program):1:40-54: Cannot make an instance of class `metaclass B` with `new`.
 --
 exit 1
 
 $ flan --eval 'class B { static public s() => 1 }; B.class.s()'
 --
 stderr:
-program:1:37-47: Cannot call `.s()` on `metaclass B`: it has no such method.
+(program):1:37-47: Cannot call `.s()` on `metaclass B`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'class B { static public s() => 1 }; B.class.k'
 --
 stderr:
-program:1:37-45: Cannot get `.k` of `metaclass B`: it has no such getter.
+(program):1:37-45: Cannot get `.k` of `metaclass B`: it has no such getter.
 --
 exit 1

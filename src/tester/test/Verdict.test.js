@@ -14,11 +14,11 @@ describe('classOf()', () => {
     ${out(1, '1', 'e')}                         | ${out(1, '2', 'e')}                         | ${'both fail; stdout differs'}
     ${out(1, '1', 'e')}                         | ${out(1, '2', 'f')}                         | ${'both fail; stdout and stderr differ'}
     ${out(0, '1', 'w')}                         | ${out(0, '1', 'v')}                         | ${'stderr differs'}
-    ${out(1, '', 'fvi: stdin:1:2: Bad.\n')}     | ${out(1, '', 'fvi: stdin:1:2: Worse.\n')}   | ${'both fail with different messages'}
-    ${out(1, '', 'fvi: stdin:1:2: Bad.\n')}     | ${out(1, '', 'fvi: stdin:1:6: Bad.\n')}     | ${'stderr differs only in column number (shifted by +4)'}
-    ${out(1, '', 'fvi: stdin:3:9: Bad.\n')}     | ${out(1, '', 'fvi: stdin:3:8: Bad.\n')}     | ${'stderr differs only in column number (shifted by -1)'}
+    ${out(1, '', 'fvi: (stdin):1:2: Bad.\n')}     | ${out(1, '', 'fvi: (stdin):1:2: Worse.\n')}   | ${'both fail with different messages'}
+    ${out(1, '', 'fvi: (stdin):1:2: Bad.\n')}     | ${out(1, '', 'fvi: (stdin):1:6: Bad.\n')}     | ${'stderr differs only in column number (shifted by +4)'}
+    ${out(1, '', 'fvi: (stdin):3:9: Bad.\n')}     | ${out(1, '', 'fvi: (stdin):3:8: Bad.\n')}     | ${'stderr differs only in column number (shifted by -1)'}
     ${out(1, '', 'a:1:2: x\nb:1:2: y\n')}       | ${out(1, '', 'a:1:3: x\nb:1:2: y\n')}       | ${'stderr differs only in column numbers'}
-    ${out(1, '', 'fvi: stdin:1:2: Bad.\n')}     | ${out(1, '', 'fvi: stdin:2:2: Bad.\n')}     | ${'stderr differs only in line and column numbers'}
+    ${out(1, '', 'fvi: (stdin):1:2: Bad.\n')}     | ${out(1, '', 'fvi: (stdin):2:2: Bad.\n')}     | ${'stderr differs only in line and column numbers'}
   `('classes a difference as `$expected`', ({ a, b, expected }) => {
     expect(Verdict.classOf(a, b)).toBe(expected);
   });

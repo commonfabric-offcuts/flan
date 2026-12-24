@@ -51,35 +51,35 @@ $ fvi --no-read --write-format=compact --load-from=consistent.flan
 $ fvi --no-read 'intrinsics."infix :<:"(1)'
 --
 stderr:
-program:1:1-25: Method `."infix :<:"()` takes 2 arguments; got 1.
+(program):1:1-25: Method `."infix :<:"()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix :<=:"()'
 --
 stderr:
-program:1:1-25: Method `."infix :<=:"()` takes 2 arguments; got 0.
+(program):1:1-25: Method `."infix :<=:"()` takes 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix :>:"(1, 2, 3)'
 --
 stderr:
-program:1:1-31: Method `."infix :>:"()` takes 2 arguments; got 3.
+(program):1:1-31: Method `."infix :>:"()` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix :>=:"(1, intrinsics.iota().name)'
 --
 stderr:
-program:1:28-49: Cannot use an expression which produces `void` as a method argument.
+(program):1:28-49: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix :<:"(intrinsics.iota().name, 1)'
 --
 stderr:
-program:1:24-45: Cannot use an expression which produces `void` as a method argument.
+(program):1:24-45: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -95,6 +95,6 @@ $ fvi --no-read --write-format=compact '[1 :<: 1.0, 1.0 :<: 1]'
 $ fvi --no-read '1 < 1.0'
 --
 stderr:
-program:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1

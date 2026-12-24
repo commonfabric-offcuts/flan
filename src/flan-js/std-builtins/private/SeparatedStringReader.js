@@ -114,12 +114,15 @@ export class SeparatedStringReader {
   #readFast() {
     const stream = /** @type {FabricRewindableInputStream} */ (this.#stream);
     const state  = stream.rewindState;
-    const path   = stream.name;
+    const path   = stream.sourceName;
     const max    = StringUtil.MAX_LENGTH;
 
-    state.checkOpen(path);
+    // The stream's own name is for an error of the stream itself.
+    const { name } = stream;
 
-    const first = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+    state.checkOpen(name);
+
+    const first = state.peekAt(0, StreamProtocol.BLOCK_SIZE, name);
 
     if (first === null) {
       this.#afterCR = false;
@@ -192,7 +195,7 @@ export class SeparatedStringReader {
     state.consume(first.length);
 
     for (;;) {
-      const view = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+      const view = state.peekAt(0, StreamProtocol.BLOCK_SIZE, name);
 
       if (view === null) {
         this.#owed = false;
@@ -231,7 +234,7 @@ export class SeparatedStringReader {
    */
   #readPublic() {
     const stream    = this.#stream;
-    const path      = stream.name;
+    const path      = stream.sourceName;
     const origin    = StreamProtocol.getLocation(stream);
     const collector = new TextCollector(origin, path);
     let   piece     = StreamProtocol.FIRST_PIECE_SIZE;

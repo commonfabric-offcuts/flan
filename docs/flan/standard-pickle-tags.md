@@ -39,7 +39,7 @@ $ fvi --write-format=compact <<<'#KeyPair@1(1)'
 #KeyPair@1(1)
 
 $ fvi --write-format=fvj1 <<<'#KeyPair@1(1)'
-stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Int`.
+(stdin): Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Int`.
 ```
 
 Only these two tags are standard pickle tags: another version

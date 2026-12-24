@@ -36,14 +36,14 @@ $ fvi --no-read --write-format=compact '[Int.assertAccepts(1)?, try { => Int.ass
 $ fvi --no-read 'Int.assertAccepts(1.5)'
 --
 stderr:
-program:1:1-22: The value must be accepted by `Int`; got a value of class `Float`.
+(program):1:1-22: The value must be accepted by `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi --no-read 'class Point {}; Point.assertAccepts(stdout)'
 --
 stderr:
-program:1:17-43: The value must be accepted by `Point`; got a value of class `OutputStream`.
+(program):1:17-43: The value must be accepted by `Point`; got a value of class `OutputStream`.
 --
 exit 1
 
@@ -55,28 +55,28 @@ exit 1
 $ fvi --no-read 'Int.accepts()'
 --
 stderr:
-program:1:1-13: Method `.accepts()` takes 1 argument; got 0.
+(program):1:1-13: Method `.accepts()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'Int.assertAccepts(1, 2)'
 --
 stderr:
-program:1:1-23: Method `.assertAccepts()` takes 1 argument; got 2.
+(program):1:1-23: Method `.assertAccepts()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read 'Int.accepts(void)'
 --
 stderr:
-program:1:13-16: Cannot use an expression which produces `void` as a method argument.
+(program):1:13-16: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'Int.assertAccepts(void)'
 --
 stderr:
-program:1:19-22: Cannot use an expression which produces `void` as a method argument.
+(program):1:19-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -87,7 +87,7 @@ exit 1
 $ fvi --no-read '5.accepts(1)'
 --
 stderr:
-program:1:1-12: Cannot call `.accepts()` on a value of class `Int`.
+(program):1:1-12: Cannot call `.accepts()` on a value of class `Int`.
 --
 exit 1
 
@@ -100,14 +100,14 @@ exit 1
 $ fvi --no-read 'class Point { static public accepts(x) => true }'
 --
 stderr:
-program:1:22: Cannot define static method `accepts`: every class has a method of that name.
+(program):1:22: Cannot define static method `accepts`: every class has a method of that name.
 --
 exit 2
 
 $ fvi --no-read 'class Point { static public assertAccepts(x) => true }'
 --
 stderr:
-program:1:22: Cannot define static method `assertAccepts`: every class has a method of that name.
+(program):1:22: Cannot define static method `assertAccepts`: every class has a method of that name.
 --
 exit 2
 

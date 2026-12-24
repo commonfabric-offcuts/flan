@@ -52,7 +52,7 @@ null
 > "a" ?? stdout.printStr("not printed\n")
 "a"
 > i.name ?? [1][@x]
-entry8:1:11-17: Index must be an `Int`; got a value of class `Symbol`.
+(entry #8):1:11-17: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -198,11 +198,11 @@ true
 > yes
 true
 > 1 :==: 2 :==: false
-entry7:1:10: Cannot chain comparison operators.
+(entry #7):1:10: Cannot chain comparison operators.
 > intrinsics.iota().name ?? 1 :==: 1
-entry8:1:29: Cannot mix `??` with `:==:` without parentheses.
+(entry #8):1:29: Cannot mix `??` with `:==:` without parentheses.
 > 1 :==: [1][@x]
-entry9:1:8-14: Index must be an `Int`; got a value of class `Symbol`.
+(entry #9):1:8-14: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 An error from the function, or from the second operand, names the call by
@@ -304,9 +304,9 @@ $ flan
 > 1 - -1
 2
 > 1 / 0
-entry12:1:1-5: Division by zero.
+(entry #12):1:1-5: Division by zero.
 > 1 + 2 == 3
-entry13:1:7: Cannot mix `+` with `==` without parentheses.
+(entry #13):1:7: Cannot mix `+` with `==` without parentheses.
 ```
 
 ## Boolean operators
@@ -336,7 +336,7 @@ true
 > false && ((1 / 0) == 1)
 false
 > true && 5
-entry5:1:9: If test must be a `Boolean`; got a value of class `Int`.
+(entry #5):1:9: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 `&&` binds tighter than `||`, and each joins from the left: `a || b && c`
@@ -363,7 +363,7 @@ $ flan
 > false ? [][9] : @fine
 @fine
 > 1 ? 2 : 3
-entry4:1:1: If test must be a `Boolean`; got a value of class `Int`.
+(entry #4):1:1: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 It binds loosest of all the operators: the test is a whole expression of any
@@ -435,7 +435,7 @@ $ flan
 > ~5
 -6
 > 1 & 2 == 2
-entry7:1:7: Cannot mix `&` with `==` without parentheses.
+(entry #7):1:7: Cannot mix `&` with `==` without parentheses.
 ```
 
 ## The coercion operator `as`
@@ -521,9 +521,9 @@ $ flan
 > (2 as Float) / 4.0
 0.5
 > 1.5 as Int
-entry5:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(entry #5):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
 > "5" as Int
-entry6:1:1-10: Cannot convert a value of class `String` to class `Int`.
+(entry #6):1:1-10: Cannot convert a value of class `String` to class `Int`.
 > "foo" as Symbol
 @foo
 > @foo as String
@@ -585,7 +585,7 @@ $ flan
 > [..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String
 "aBc"
 > [...5]
-entry5:1:5: Cannot convert a value of class `Int` to class `Array`.
+(entry #5):1:5: Cannot convert a value of class `Int` to class `Array`.
 ```
 
 ## The instance-test operator `instanceof`
@@ -631,11 +631,11 @@ true
 > (4.0 as Int) instanceof Int
 true
 > 1 instanceof Int == true
-entry7:1:18: Cannot chain comparison operators.
+(entry #7):1:18: Cannot chain comparison operators.
 > !true instanceof Boolean
-entry8:1:7: Cannot mix `!` with `instanceof` without parentheses.
+(entry #8):1:7: Cannot mix `!` with `instanceof` without parentheses.
 > !true == false
-entry9:1:7: Cannot mix `!` with `==` without parentheses.
+(entry #9):1:7: Cannot mix `!` with `==` without parentheses.
 ```
 
 ## Prefix operators
@@ -734,7 +734,7 @@ true
 > ~~5
 5
 > !1
-entry7:1:1-2: Cannot call `."op !"()` on a value of class `Int`.
+(entry #7):1:1-2: Cannot call `."op !"()` on a value of class `Int`.
 
 $ flan
 > -1
@@ -771,7 +771,7 @@ $ flan
 > -1 .class.name
 @Int
 > -x.class.name
-entry7:1:1-13: Cannot call `."op -"()` on a value of class `Symbol`.
+(entry #7):1:1-13: Cannot call `."op -"()` on a value of class `Symbol`.
 > ~[1, 2].length
 -3
 
@@ -784,9 +784,9 @@ true
 > !(i.name ?? false)
 true
 > !i.name
-entry5:1:1-7: Cannot use an expression which produces `void` as the receiver of a method call.
+(entry #5):1:1-7: Cannot use an expression which produces `void` as the receiver of a method call.
 > !i.name ?? true
-entry6:1:9: Cannot mix `!` with `??` without parentheses.
+(entry #6):1:9: Cannot mix `!` with `??` without parentheses.
 ```
 
 ## Operator clusters

@@ -157,6 +157,6 @@ $ flan parse.flan --write-to=a --append-to=b --bogus --eval=1
 $ flan --eval 'import { parse } from core:options; parse({ options: { out: { long: "out", takes: "a path" } } }, ["--out"])'
 --
 stderr:
-program:1:37-108: `--out` needs a path.
+(program):1:37-108: `--out` needs a path.
 --
 exit 1

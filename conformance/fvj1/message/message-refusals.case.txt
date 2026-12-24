@@ -18,7 +18,7 @@ refusal-1.fval:
 $ fvi --write-format=fvj1 < refusal-1.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `Message@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
+(stdin): Cannot write a pickle tagged `Message@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
 --
 exit 1
 
@@ -29,6 +29,6 @@ refusal-2.fval:
 $ fvi --write-format=fvj1 < refusal-2.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `Message@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
+(stdin): Cannot write a pickle tagged `Message@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
 --
 exit 1

@@ -51,7 +51,7 @@ $ flan --eval "$(cat staticConstructors.flan)"
 $ flan --eval 'class A { static { if (this.name == @B) { this.m() } }; static public m() => 1 }; A.m(); unused class B extends A {}'
 --
 stderr:
-program:1:43-50: Cannot use class `B` before its initialization is complete.
+(program):1:43-50: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 

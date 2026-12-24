@@ -12,42 +12,42 @@ value.fval:
 $ fvi --no-read '{ (1): 1 }'
 --
 stderr:
-program:1:1-10: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:1-10: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '{ ([]): 1 }'
 --
 stderr:
-program:1:1-11: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Array`.
+(program):1:1-11: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '#("Abc@1")(1)'
 --
 stderr:
-program:1:1-13: Pickle tag must be a `Symbol`; got a value of class `String`.
+(program):1:1-13: Pickle tag must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '#(1)(1)'
 --
 stderr:
-program:1:1-7: Pickle tag must be a `Symbol`; got a value of class `Int`.
+(program):1:1-7: Pickle tag must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '[hole * ("2")]'
 --
 stderr:
-program:1:1-14: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
+(program):1:1-14: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[hole * (2.0)]'
 --
 stderr:
-program:1:1-14: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.
+(program):1:1-14: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -58,21 +58,21 @@ $ fvi --no-read '[hole * (0)]'
 $ fvi --no-read '[hole * (-3)]'
 --
 stderr:
-program:1:1-13: Argument 1 of `.emptyArray()` must not be negative; got `-3`.
+(program):1:1-13: Argument 1 of `.emptyArray()` must not be negative; got `-3`.
 --
 exit 1
 
 $ fvi '[(it[5])]' < value.fval
 --
 stderr:
-stdin: program:1:3-7: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:3-7: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '{ a: (it.x) }' < value.fval
 --
 stderr:
-stdin: program:1:7-10: Cannot get `.x` of a value of class `Array`.
+(stdin): (program):1:7-10: Cannot get `.x` of a value of class `Array`.
 --
 exit 1
 
@@ -84,35 +84,35 @@ exit 1
 $ fvi '#T@1(it["a"])' < value.fval
 --
 stderr:
-stdin: program:1:6-12: Index must be an `Int`; got a value of class `String`.
+(stdin): (program):1:6-12: Index must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi '[[(it[5])]]' < value.fval
 --
 stderr:
-stdin: program:1:4-8: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:4-8: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '[([(it[5])][0])]' < value.fval
 --
 stderr:
-stdin: program:1:5-9: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:5-9: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '[(it[5])].length' < value.fval
 --
 stderr:
-stdin: program:1:3-7: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:3-7: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi '[1].hash([(it[5])])' < value.fval
 --
 stderr:
-stdin: program:1:12-16: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:12-16: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -122,7 +122,7 @@ exit 1
 $ fvi '[(it[7]), (it[5])]' < value.fval
 --
 stderr:
-stdin: program:1:3-7: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:3-7: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -132,7 +132,7 @@ exit 1
 $ fvi --no-read '[(it)]'
 --
 stderr:
-program:1:3-4: Unbound variable: `it` (there is no input with `--no-read`).
+(program):1:3-4: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
@@ -143,7 +143,7 @@ exit 2
 $ fvi --no-read '#T@1(x)'
 --
 stderr:
-program:1:6: Unbound variable: `x`.
+(program):1:6: Unbound variable: `x`.
 --
 exit 2
 
@@ -155,27 +155,27 @@ exit 2
 $ flan --eval '[1, void, 2]'
 --
 stderr:
-program:1:5-8: Cannot use an expression which produces `void` as a method argument.
+(program):1:5-8: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ flan --eval '[void * 3]'
 --
 stderr:
-program:1:2-5: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-5: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ flan --eval '[0: void]'
 --
 stderr:
-program:1:5-8: Cannot use an expression which produces `void` as a method argument.
+(program):1:5-8: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ flan --eval 'hole'
 --
 stderr:
-program:1:1: Unexpected word: `hole`.
+(program):1:1: Unexpected word: `hole`.
 --
 exit 1

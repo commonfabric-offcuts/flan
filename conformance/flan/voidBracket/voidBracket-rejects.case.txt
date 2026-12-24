@@ -11,7 +11,7 @@
 $ fvi --no-read 'const r = { a: 1 }; r[?@a]'
 --
 stderr:
-program:1:23: Unexpected token `?`; expected an expression.
+(program):1:23: Unexpected token `?`; expected an expression.
 --
 exit 2
 
@@ -23,7 +23,7 @@ exit 2
 $ fvi --no-read '1; ?{ a: 1 }[@b]'
 --
 stderr:
-program:1:4: Unexpected token `?`; expected an expression.
+(program):1:4: Unexpected token `?`; expected an expression.
 --
 exit 2
 
@@ -35,28 +35,28 @@ exit 2
 $ flan --eval 'const r = { a: 1 }; => ?r[@a] ?? 1'
 --
 stderr:
-program:1:31: Cannot use `??` in an operand marked with `?` without parentheses.
+(program):1:31: Cannot use `??` in an operand marked with `?` without parentheses.
 --
 exit 1
 
 $ flan --eval 'fn f() { return ?1 + 2 }; => f()'
 --
 stderr:
-program:1:20: Cannot use `+` in an operand marked with `?` without parentheses.
+(program):1:20: Cannot use `+` in an operand marked with `?` without parentheses.
 --
 exit 1
 
 $ flan --eval '=> ?true ? 1 : 2'
 --
 stderr:
-program:1:10: Cannot use `?` in an operand marked with `?` without parentheses.
+(program):1:10: Cannot use `?` in an operand marked with `?` without parentheses.
 --
 exit 1
 
 $ flan --eval 'fn f() { return ? }; => f()'
 --
 stderr:
-program:1:19: Unexpected token `}`; expected an expression.
+(program):1:19: Unexpected token `}`; expected an expression.
 --
 exit 1
 
@@ -67,7 +67,7 @@ exit 1
 $ flan --eval 'while (true) { continue ?1 }'
 --
 stderr:
-program:1:25: Cannot give a value to `continue`.
+(program):1:25: Cannot give a value to `continue`.
 --
 exit 1
 
@@ -79,21 +79,21 @@ exit 1
 $ fvi --no-read '{ a: 1 }[1]'
 --
 stderr:
-program:1:1-11: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:1-11: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5[0]'
 --
 stderr:
-program:1:1-4: Cannot index a value of class `Int`.
+(program):1:1-4: Cannot index a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '(void)[0]'
 --
 stderr:
-program:1:1-9: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(program):1:1-9: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
@@ -104,6 +104,6 @@ exit 1
 $ flan --eval 'fn f() => ?{ a: 1 }[@b]; => [f()]'
 --
 stderr:
-program:1:30-32: Cannot use an expression which produces `void` as a method argument.
+(program):1:30-32: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

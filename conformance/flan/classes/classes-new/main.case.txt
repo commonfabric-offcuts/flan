@@ -38,14 +38,14 @@ $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: true, name: @map, span: 
 $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: false, span: {} }])'
 --
 stderr:
-program:1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`.
+(program):1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`.
 --
 exit 1
 
 $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: 1, span: {} }])'
 --
 stderr:
-program:1:1-56: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`.
+(program):1:1-56: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`.
 --
 exit 1
 
@@ -95,28 +95,28 @@ $ fvi --no-read --write-format=compact --load-from=likeThrown.flan
 $ fvi --no-read 'new Error(1)'
 --
 stderr:
-program:1:1-12: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `Int`.
+(program):1:1-12: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error()'
 --
 stderr:
-program:1:1-11: Method `."op new"()` takes 1 argument; got 0.
+(program):1:1-11: Method `."op new"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), cause: 3)'
 --
 stderr:
-program:1:1-28: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
+(program):1:1-28: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: 3)'
 --
 stderr:
-program:1:1-28: Keyword argument `stack` must be an `Array`; got a value of class `Int`.
+(program):1:1-28: Keyword argument `stack` must be an `Array`; got a value of class `Int`.
 --
 exit 1
 
@@ -126,77 +126,77 @@ exit 1
 $ fvi --no-read 'new Error(#p@1(1), stack: [1])'
 --
 stderr:
-program:1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `Record`; got a value of class `Int`.
+(program):1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ name: @f }])'
 --
 stderr:
-program:1:1-41: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has no `span`.
+(program):1:1-41: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has no `span`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, name: "f" }])'
 --
 stderr:
-program:1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `String`.
+(program):1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout }])'
 --
 stderr:
-program:1:1-54: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has an unknown key, `out`.
+(program):1:1-54: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has an unknown key, `out`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout, aa: 1 }])'
 --
 stderr:
-program:1:1-61: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `aa` and `out`.
+(program):1:1-61: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `aa` and `out`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { at: stdout } }])'
 --
 stderr:
-program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has an unknown key, `at`.
+(program):1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has an unknown key, `at`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { zz: 1, at: stdout } }])'
 --
 stderr:
-program:1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `at` and `zz`.
+(program):1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `at` and `zz`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { start: "3" } }])'
 --
 stderr:
-program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `Int`; got a value of class `String`.
+(program):1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: 3 }])'
 --
 stderr:
-program:1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `Record`; got a value of class `Int`.
+(program):1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), what: 3)'
 --
 stderr:
-program:1:1-27: Method `."op new"()` takes no keyword argument `what`.
+(program):1:1-27: Method `."op new"()` takes no keyword argument `what`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), what: 3, stack: [], aa: 4)'
 --
 stderr:
-program:1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
+(program):1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
 --
 exit 1
 
@@ -206,21 +206,21 @@ exit 1
 $ flan --eval 'new Error(#p@1(1), cause: 3, bogus: 1)'
 --
 stderr:
-program:1:1-38: Method `."op new"()` takes no keyword argument `bogus`.
+(program):1:1-38: Method `."op new"()` takes no keyword argument `bogus`.
 --
 exit 1
 
 $ flan --eval 'new Error(#p@1(1), zork: 1, cause: 3)'
 --
 stderr:
-program:1:1-37: Method `."op new"()` takes no keyword argument `zork`.
+(program):1:1-37: Method `."op new"()` takes no keyword argument `zork`.
 --
 exit 1
 
 $ flan --eval 'new Error(#p@1(1), stack: 1, cause: 3)'
 --
 stderr:
-program:1:1-38: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
+(program):1:1-38: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
 --
 exit 1
 
@@ -241,7 +241,7 @@ $ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } fro
 $ fvi --no-read 'new Int(1)'
 --
 stderr:
-program:1:1-10: Cannot make an instance of class `Int` with `new`.
+(program):1:1-10: Cannot make an instance of class `Int` with `new`.
 --
 exit 1
 
@@ -252,7 +252,7 @@ $ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (-, v) { 
 $ fvi --no-read 'new stdout()'
 --
 stderr:
-program:1:1-12: Cannot use `new` with a value of class `OutputStream`: it is not a class.
+(program):1:1-12: Cannot use `new` with a value of class `OutputStream`: it is not a class.
 --
 exit 1
 
@@ -264,35 +264,35 @@ exit 1
 $ fvi --no-read 'new'
 --
 stderr:
-program:1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
+(program):1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
 --
 exit 2
 
 $ fvi --no-read 'new 5()'
 --
 stderr:
-program:1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
+(program):1:1: A `new` must be followed by a class, as a name or in parentheses, and its arguments: `new <class>(<args>)`.
 --
 exit 2
 
 $ fvi --no-read 'new base.Error'
 --
 stderr:
-program:1:1: A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`.
+(program):1:1: A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`.
 --
 exit 2
 
 $ fvi --no-read 'const r = { c: 1 }; new r[@c](1)'
 --
 stderr:
-program:1:21: A `new`'s class must be a name or be in parentheses: write `new (<class>)(<args>)`.
+(program):1:21: A `new`'s class must be a name or be in parentheses: write `new (<class>)(<args>)`.
 --
 exit 2
 
 $ fvi --no-read 'const new = 1'
 --
 stderr:
-program:1:7: Cannot declare `new`: it is a reserved word.
+(program):1:7: Cannot declare `new`: it is a reserved word.
 --
 exit 2
 
@@ -341,7 +341,7 @@ $ flan --debug-ast --eval 'new base.Error(#p@1(1))'
   ],
   span: {
     length: 23,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

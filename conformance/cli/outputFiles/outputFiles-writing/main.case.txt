@@ -72,7 +72,7 @@ $ fvi --incremental-writes=off --write-format=json:compact --write-to=whole.txt 
 [1.5]
 --
 stderr:
-stdin: Cannot write a value of class `Int` as JSON.
+(stdin): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -83,7 +83,7 @@ $ fvi --incremental-writes=on --write-format=json:compact \
 [2.5,
 -- no-newline
 stderr:
-stdin: Cannot write a value of class `Int` as JSON.
+(stdin): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 

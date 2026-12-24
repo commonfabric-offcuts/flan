@@ -46,56 +46,56 @@ $ fvi --no-read --write-format=compact --load-from=agrees.flan
 $ fvi --no-read '(1)."op :<=>:"(2.0)'
 --
 stderr:
-program:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '(1.0)."op :<=>:"(2)'
 --
 stderr:
-program:1:1-19: Cannot compare a value of class `Float` with one of class `Int`.
+(program):1:1-19: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"a"."op :<=>:"(@a)'
 --
 stderr:
-program:1:1-18: Cannot compare a value of class `String` with one of class `Symbol`.
+(program):1:1-18: Cannot compare a value of class `String` with one of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read '[1]."op :<=>:"(1)'
 --
 stderr:
-program:1:1-17: Cannot compare a value of class `Array` with one of class `Int`.
+(program):1:1-17: Cannot compare a value of class `Array` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'null."op :<=>:"(undefined)'
 --
 stderr:
-program:1:1-26: Cannot compare a value of class `Null` with one of class `Undefined`.
+(program):1:1-26: Cannot compare a value of class `Null` with one of class `Undefined`.
 --
 exit 1
 
 $ fvi --no-read 'stdin."op :<=>:"(stdin.iota)'
 --
 stderr:
-program:1:1-28: Cannot compare a value of class `InputStream` with one of class `Iota`.
+(program):1:1-28: Cannot compare a value of class `InputStream` with one of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read 'stdin.iota."op :<=>:"(stdin)'
 --
 stderr:
-program:1:1-28: Cannot compare a value of class `Iota` with one of class `InputStream`.
+(program):1:1-28: Cannot compare a value of class `Iota` with one of class `InputStream`.
 --
 exit 1
 
 $ fvi --no-read '{}."op :<=>:"([])'
 --
 stderr:
-program:1:1-17: Cannot compare a value of class `Record` with one of class `Array`.
+(program):1:1-17: Cannot compare a value of class `Record` with one of class `Array`.
 --
 exit 1
 
@@ -106,35 +106,35 @@ exit 1
 $ fvi --no-read '(1)."op :<:"(2)'
 --
 stderr:
-program:1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
+(program):1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :<=:"(2)'
 --
 stderr:
-program:1:1-16: Cannot call `."op :<=:"()` on a value of class `Int`.
+(program):1:1-16: Cannot call `."op :<=:"()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :>:"(2)'
 --
 stderr:
-program:1:1-15: Cannot call `."op :>:"()` on a value of class `Int`.
+(program):1:1-15: Cannot call `."op :>:"()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :>=:"(2)'
 --
 stderr:
-program:1:1-16: Cannot call `."op :>=:"()` on a value of class `Int`.
+(program):1:1-16: Cannot call `."op :>=:"()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '[1]."op :<:"([2])'
 --
 stderr:
-program:1:1-17: Cannot call `."op :<:"()` on a value of class `Array`.
+(program):1:1-17: Cannot call `."op :<:"()` on a value of class `Array`.
 --
 exit 1
 
@@ -145,20 +145,20 @@ exit 1
 $ fvi --no-read '(1)."op :<=>:"()'
 --
 stderr:
-program:1:1-16: Method `."op :<=>:"()` takes 1 argument; got 0.
+(program):1:1-16: Method `."op :<=>:"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :<=>:"(1, 2)'
 --
 stderr:
-program:1:1-20: Method `."op :<=>:"()` takes 1 argument; got 2.
+(program):1:1-20: Method `."op :<=>:"()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '(1)."op :<=>:"(intrinsics.iota().name)'
 --
 stderr:
-program:1:16-37: Cannot use an expression which produces `void` as a method argument.
+(program):1:16-37: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

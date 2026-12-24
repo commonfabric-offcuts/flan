@@ -19,7 +19,7 @@ $ flan --eval 'try { => [1].with(@a, 1) } catch (e) { => e.stack }'
   {
     span: {
       length: 15,
-      path: "program",
+      path: "(program)",
       start: 9
     }
   }
@@ -146,13 +146,13 @@ ended, called back: vat.flan@1221+21: *map, (none)
 $ flan --eval 'fn add(-, x) => x + "s"; => [1, 2].map(add)'
 --
 stderr:
-program:1:17-23: Cannot add a value of class `Int` and one of class `String`.
+(program):1:17-23: Cannot add a value of class `Int` and one of class `String`.
 --
 exit 1
 
 $ flan --eval 'import { parse } from core:options; fn f() => parse(5, []); => f()'
 --
 stderr:
-program:1:47-58: Argument 1 of `parse()` must be an options description: The description must be a `Record`.
+(program):1:47-58: Argument 1 of `parse()` must be an options description: The description must be a `Record`.
 --
 exit 1

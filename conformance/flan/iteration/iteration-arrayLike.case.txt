@@ -60,20 +60,20 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'let n = 0; it.forEach(f
 $ fvi --no-read '"ab".keys(1)'
 --
 stderr:
-program:1:1-12: Method `.keys()` takes 0 arguments; got 1.
+(program):1:1-12: Method `.keys()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '"a".forEach(5)'
 --
 stderr:
-program:1:1-14: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
+(program):1:1-14: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].forEach(fn (v) => v)'
 --
 stderr:
-program:1:1-28: Function takes 1 argument; got 2.
+(program):1:1-28: Function takes 1 argument; got 2.
 --
 exit 1

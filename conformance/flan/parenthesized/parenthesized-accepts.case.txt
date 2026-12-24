@@ -46,21 +46,21 @@ $ fvi --write-format=compact '([1, 2].length).class.name; ("x".displayWidth); (#
 $ fvi '(it[5])[0]' < array.fval
 --
 stderr:
-stdin: program:1:1-10: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(stdin): (program):1:1-10: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi '(it)[@x]' < array.fval
 --
 stderr:
-stdin: program:1:1-8: Index must be an `Int`; got a value of class `Symbol`.
+(stdin): (program):1:1-8: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi '("x".displayWidth)[0]' < array.fval
 --
 stderr:
-stdin: program:1:1-21: Cannot index a value of class `Int`.
+(stdin): (program):1:1-21: Cannot index a value of class `Int`.
 --
 exit 1
 
@@ -74,7 +74,7 @@ $ fvi --no-read '((1)).class.name'
 $ fvi --no-read '(it).class.name'
 --
 stderr:
-program:1:2-3: Unbound variable: `it` (there is no input with `--no-read`).
+(program):1:2-3: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 

@@ -8,42 +8,42 @@
 $ fvi --no-read '1 ? 2 : 3'
 --
 stderr:
-program:1:1: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:1: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'void ? 1 : 2'
 --
 stderr:
-program:1:1-4: Cannot use an expression which produces `void` as an if test.
+(program):1:1-4: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
 $ fvi --no-read '{ 1; => @b } ? 1 : 2'
 --
 stderr:
-program:1:1-12: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:1-12: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'true ? 1'
 --
 stderr:
-program:1:9: Expected `:`.
+(program):1:9: Expected `:`.
 --
 exit 2
 
 $ fvi --no-read 'true ? 1 :'
 --
 stderr:
-program:1:11: Expected an expression.
+(program):1:11: Expected an expression.
 --
 exit 2
 
 $ fvi --no-read 'true ? : 1'
 --
 stderr:
-program:1:8: Unexpected token `:`; expected an expression operator or end of statement.
+(program):1:8: Unexpected token `:`; expected an expression operator or end of statement.
 --
 exit 2
 
@@ -55,7 +55,7 @@ exit 2
 $ fvi --no-read 'true ? 1 :<: 2'
 --
 stderr:
-program:1:15: Expected `:`.
+(program):1:15: Expected `:`.
 --
 exit 2
 
@@ -66,7 +66,7 @@ exit 2
 $ fvi --no-read 'true ? if (true) { => 1 } : 2'
 --
 stderr:
-program:1:8: Cannot use an `if` as an operand without parentheses.
+(program):1:8: Cannot use an `if` as an operand without parentheses.
 --
 exit 2
 

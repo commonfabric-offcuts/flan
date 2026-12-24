@@ -52,14 +52,14 @@ exit 1
 $ flan --eval 'it'
 --
 stderr:
-program:1:1-2: Unbound variable: `it`.
+(program):1:1-2: Unbound variable: `it`.
 --
 exit 1
 
 $ flan --eval '[1, 2][@x]'
 --
 stderr:
-program:1:1-10: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:1-10: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -75,7 +75,7 @@ exit 1
 $ flan --eval -
 --
 stderr:
-program:1:2: Expected an expression.
+(program):1:2: Expected an expression.
 --
 exit 1
 

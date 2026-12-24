@@ -54,14 +54,14 @@ v
 $ fvi --no-read '[?1 + 1]'
 --
 stderr:
-program:1:5: Cannot use `+` in an operand marked with `?` without parentheses.
+(program):1:5: Cannot use `+` in an operand marked with `?` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '{ a: ?void ?? 1 }'
 --
 stderr:
-program:1:12: Cannot use `??` in an operand marked with `?` without parentheses.
+(program):1:12: Cannot use `??` in an operand marked with `?` without parentheses.
 --
 exit 2
 
@@ -72,20 +72,20 @@ exit 2
 $ fvi --no-read '{ b: 1, ?a: 1 }'
 --
 stderr:
-program:1:9: Unexpected token `?`; expected a record key.
+(program):1:9: Unexpected token `?`; expected a record key.
 --
 exit 2
 
 $ fvi --no-read '[...?x]'
 --
 stderr:
-program:1:5: Unexpected token `?`; expected an expression.
+(program):1:5: Unexpected token `?`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read '[hole * ?2]'
 --
 stderr:
-program:1:9: Unexpected token `?`; expected a number.
+(program):1:9: Unexpected token `?`; expected a number.
 --
 exit 2

@@ -621,7 +621,8 @@ export class VatSides {
     const forwarder = new FabricForwarder(
       to.iotaFactory.makeIota(name), originSide,
       (method, args, keywords) =>
-        VatSides.call(forwarder, method, args, keywords, to));
+        VatSides.call(forwarder, method, args, keywords, to),
+      (origin instanceof FabricInputStream) ? origin.sourceName : null);
 
     originSide.setOrigin(forwarder, origin);
 

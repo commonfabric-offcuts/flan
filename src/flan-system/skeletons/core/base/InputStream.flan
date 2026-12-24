@@ -32,6 +32,17 @@ reads](./RewindableInputStream.flan#mixing-reads)).
 A program which is to read in one format and then go back wraps the stream in a
 [`RewindableInputStream`](./RewindableInputStream.flan).
 
+### The name of the source
+
+A stream has a name, its `iota`'s: `stdin`, or for a file, the file's path. An
+error of the stream itself calls it that. What is read from it is text from a
+source, which a syntax error's location and a span name: for a file, by its path
+again, and for the standard input, which has none, by `(stdin)` (see [the names
+of sources](../../../../../docs/flan/errors.md#the-names-of-sources)). A
+[`RewindableInputStream`](./RewindableInputStream.flan) has the source of the
+stream which it wraps, and a stream which crosses into another
+[vat](../../../../../docs/flan/vats.md) has the same one there.
+
 ## What the methods share
 
 * **The end of the input.** At the end of the input, a read produces `void`, but
@@ -57,7 +68,7 @@ export class InputStream extends Object {
 
   ```console
   $ printf 'abc' | flan --eval 'stdin.close(); stdin.readByte()'
-  program:1:16-31: Cannot read from `stdin`: it is closed.
+  (program):1:16-31: Cannot read from `stdin`: it is closed.
   ```
   ---
   public close() :: void {

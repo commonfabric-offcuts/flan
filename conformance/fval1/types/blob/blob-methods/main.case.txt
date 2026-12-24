@@ -30,7 +30,7 @@ $ fvi 'it[-1] ?? @none' < value-1.fval
 $ fvi it.tag < value-1.fval
 --
 stderr:
-stdin: program:1:1-6: Cannot get `.tag` of a value of class `Blob`.
+(stdin): (program):1:1-6: Cannot get `.tag` of a value of class `Blob`.
 --
 exit 1
 
@@ -99,6 +99,6 @@ false
 $ fvi --no-read '#0x[00ff10][@a]'
 --
 stderr:
-program:1:1-15: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:1-15: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1

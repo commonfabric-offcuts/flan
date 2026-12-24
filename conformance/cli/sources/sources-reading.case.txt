@@ -63,7 +63,7 @@ $ fvi --read-from=- --read-from=one.fval --read-from=- --write-format=compact < 
 1
 --
 stderr:
-stdin: Cannot read from `stdin`: it is closed.
+(stdin): Cannot read from `stdin`: it is closed.
 --
 exit 1
 
@@ -72,7 +72,7 @@ $ fvi --read-format=string --read-from=- --read-from=- --write-format=compact < 
 ""
 --
 stderr:
-stdin: Cannot read from `stdin`: it is closed.
+(stdin): Cannot read from `stdin`: it is closed.
 --
 exit 1
 

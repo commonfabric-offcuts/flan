@@ -14,13 +14,13 @@ true
 $ fvi --no-read 'intrinsics.record(@a)'
 --
 stderr:
-program:1:1-21: Method `.record()` takes an even number of arguments; got 1.
+(program):1:1-21: Method `.record()` takes an even number of arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.record(@a, 1, 2, 3)'
 --
 stderr:
-program:1:1-30: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:1-30: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1

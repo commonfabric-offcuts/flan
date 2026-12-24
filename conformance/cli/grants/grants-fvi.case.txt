@@ -80,7 +80,7 @@ single.fval:
 $ fvi --read-format=fval1:whole-file --write-format=compact '[it, stdin.readByte()]' < single.fval
 --
 stderr:
-stdin: program:1:6-21: Cannot read from `stdin`: it is closed.
+(stdin): (program):1:6-21: Cannot read from `stdin`: it is closed.
 --
 exit 1
 
@@ -93,7 +93,7 @@ $ fvi --read-from=- --read-from=three.fval --write-format=compact 'it == 3 ? std
 2
 --
 stderr:
-three.fval: program:1:11-26: Cannot read from `stdin`: it is closed.
+three.fval: (program):1:11-26: Cannot read from `stdin`: it is closed.
 --
 exit 1
 

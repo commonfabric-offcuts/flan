@@ -18,7 +18,7 @@ $ fvi --no-read --write-format=compact --load-from=element.flan
 $ fvi --read-format=fval1:whole-file < element.flan
 --
 stderr:
-stdin:1:5: Unexpected token `(`; expected a value.
+(stdin):1:5: Unexpected token `(`; expected a value.
 --
 exit 1
 
@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact --load-from=holeCount.flan
 $ fvi --read-format=fval1:whole-file < holeCount.flan
 --
 stderr:
-stdin:1:9: Unexpected token `(`; expected a number.
+(stdin):1:9: Unexpected token `(`; expected a number.
 --
 exit 1
 
@@ -48,7 +48,7 @@ $ fvi --no-read --write-format=compact --load-from=recordKey.flan
 $ fvi --read-format=fval1:whole-file < recordKey.flan
 --
 stderr:
-stdin:1:3: Unexpected token `(`; expected a record key.
+(stdin):1:3: Unexpected token `(`; expected a record key.
 --
 exit 1
 
@@ -63,7 +63,7 @@ $ fvi --no-read --write-format=compact --load-from=recordValue.flan
 $ fvi --read-format=fval1:whole-file < recordValue.flan
 --
 stderr:
-stdin:1:6: Unexpected token `(`; expected a value.
+(stdin):1:6: Unexpected token `(`; expected a value.
 --
 exit 1
 
@@ -78,7 +78,7 @@ $ fvi --no-read --write-format=compact --load-from=pickleTag.flan
 $ fvi --read-format=fval1:whole-file < pickleTag.flan
 --
 stderr:
-stdin:1:2: Unexpected token `(`; expected a tag.
+(stdin):1:2: Unexpected token `(`; expected a tag.
 --
 exit 1
 
@@ -93,7 +93,7 @@ $ fvi --no-read --write-format=compact --load-from=picklePayload.flan
 $ fvi --read-format=fval1:whole-file < picklePayload.flan
 --
 stderr:
-stdin:1:8: Unexpected token `.`; expected `)`.
+(stdin):1:8: Unexpected token `.`; expected `)`.
 --
 exit 1
 
@@ -108,6 +108,6 @@ $ fvi --no-read --write-format=compact --load-from=nested.flan
 $ fvi --read-format=fval1:whole-file < nested.flan
 --
 stderr:
-stdin:1:9: Unexpected token `(`; expected a value.
+(stdin):1:9: Unexpected token `(`; expected a value.
 --
 exit 1

@@ -8,56 +8,56 @@
 $ fvi --no-read '1 & 2 == 2'
 --
 stderr:
-program:1:7: Cannot mix `&` with `==` without parentheses.
+(program):1:7: Cannot mix `&` with `==` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 == 2 & 3'
 --
 stderr:
-program:1:8: Cannot mix `==` with `&` without parentheses.
+(program):1:8: Cannot mix `==` with `&` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 + 2 & 3'
 --
 stderr:
-program:1:7: Cannot mix `+` with `&` without parentheses.
+(program):1:7: Cannot mix `+` with `&` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 & 2 && true'
 --
 stderr:
-program:1:7: Cannot mix `&` with `&&` without parentheses.
+(program):1:7: Cannot mix `&` with `&&` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '2 ** 3 << 1'
 --
 stderr:
-program:1:8: Cannot mix `**` with `<<` without parentheses.
+(program):1:8: Cannot mix `**` with `<<` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 | 2 ?? 3'
 --
 stderr:
-program:1:7: Cannot mix `|` with `??` without parentheses.
+(program):1:7: Cannot mix `|` with `??` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 >>> 2'
 --
 stderr:
-program:1:5: Unexpected token `>`; expected an expression.
+(program):1:5: Unexpected token `>`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read '1 & '
 --
 stderr:
-program:1:5: Expected an expression.
+(program):1:5: Expected an expression.
 --
 exit 2
 
@@ -70,34 +70,34 @@ exit 2
 $ fvi --no-read '1 & 2.5'
 --
 stderr:
-program:1:1-7: Cannot bitwise-and a value of class `Int` and one of class `Float`.
+(program):1:1-7: Cannot bitwise-and a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 << "2"'
 --
 stderr:
-program:1:1-8: Cannot shift a value of class `Int` and one of class `String`.
+(program):1:1-8: Cannot shift a value of class `Int` and one of class `String`.
 --
 exit 1
 
 $ fvi --no-read '1.5 | 2'
 --
 stderr:
-program:1:1-7: Cannot call `."op |"()` on a value of class `Float`.
+(program):1:1-7: Cannot call `."op |"()` on a value of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 << 1000000000000'
 --
 stderr:
-program:1:1-18: `int` too large: more than 524288 bits.
+(program):1:1-18: `int` too large: more than 524288 bits.
 --
 exit 1
 
 $ fvi --no-read '1 >> -1000000000000'
 --
 stderr:
-program:1:1-19: `int` too large: more than 524288 bits.
+(program):1:1-19: `int` too large: more than 524288 bits.
 --
 exit 1

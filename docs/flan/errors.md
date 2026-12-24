@@ -123,8 +123,9 @@ A syntax error's message has the form
 where _line_ and _column_ locate the problem in the text and _message_ is
 one of the syntax error texts: those [below](#general-and-token-errors),
 and those on each construct's page.
-When the text came from a named source, such as a file, the message begins
-with that name and a colon instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
+When the text came from a source which has a name, such as a file (see [the
+names of sources](#the-names-of-sources)), the message begins with that name and
+a colon instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
 <i>message</i></code>. The location (path if any, line, and column) is also
 available to a program as data, apart from the message.
 
@@ -147,7 +148,7 @@ $ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem 
   formatName: @fval1,
   line: 1,
   message: "Expected a value.",
-  path: "text"
+  path: "(text)"
 }
 ```
 
@@ -240,6 +241,31 @@ token is quoted whole: in hex, the `-1` of `#0x[01 -1]` is a number. Whitespace
 and comments between tokens are not tokens. A character which begins no token
 at all (such as `'`, `$`, or a lone `=`) is an error in itself.
 
+### The names of sources
+
+A file is named by its path, as it was given. A thing which has no name of its
+own, and which the system has to call something, has a name in parentheses, so
+that it is not taken for a name which someone gave, such as a file's. So these
+are the names of the sources which have none, in a location, in a
+[span](./ast/spans.md)'s `path`, and in the `path` of a problem:
+
+* `(program)`: the program which a command line gives the text of, as
+  `flan --eval` and `fvi` take one.
+* `(stdin)`: the text of the standard input. The stream which it is read from is
+  an object with a name of its own, `stdin`, which an error of the stream
+  itself has: ``Cannot read from `stdin`: it is closed.``
+* `(text)`: the text given to a data format's `parse()`, with no `path`.
+* `(prelude)`: the `prelude` given to `flanCode.parse()`.
+* <code>(entry #<i>N</i>)</code>: the N-th entry of an [interactive
+  session](../tools/flan.md#interactive-session).
+* <code>(argument #<i>N</i>)</code>: the N-th argument of a program which `fvi`
+  runs, where it reads [arguments](../tools/fvi.md#arguments) as values.
+* <code>(value #<i>N</i>)</code>: the value of `fvi`'s N-th `--read-value`.
+
+The names of an anonymous function and class, `(anonymous)`, and of a
+[guard](../../src/flan-system/skeletons/core/guards.flan#naming) with none,
+such as `(union guard)`, are of the same kind.
+
 ### Location
 
 The location is a 1-based line and column within the text being parsed.
@@ -285,10 +311,10 @@ first.
 
 ```console
 $ flan --eval 'f(k: 1, k: 2 blorp)'
-program:1:9: Cannot give the keyword argument `k` twice.
+(program):1:9: Cannot give the keyword argument `k` twice.
 
 $ flan --eval 'f(k: 1, x blorp)'
-program:1:9: Cannot put a positional argument after a keyword argument.
+(program):1:9: Cannot put a positional argument after a keyword argument.
 ```
 
 In the first, the second `k:` can't be right, whatever comes after it. In the
@@ -938,8 +964,8 @@ its own is located by the nearest part around it which has one: the function it
 is in, say, or the whole program where nothing nearer has one. So `[it[@x]]`,
 `it.hash(it[@x])`, `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]`
 against `[1]` each report ``Index must be an `Int`; got a value of class
-`Symbol`.`` located at `it[@x]`: `program:1:2-7`, `program:1:9-14`,
-`program:1:27-32`, and `program:1:11-16`.
+`Symbol`.`` located at `it[@x]`: `(program):1:2-7`, `(program):1:9-14`,
+`(program):1:27-32`, and `(program):1:11-16`.
 
 An error which a built-in method or function finds, such as an argument which it
 does not take, is located at the call of it, all of its text, and not at the
@@ -1119,8 +1145,8 @@ Some objects' methods raise several of these, as follows:
   such as `EIO` (the POSIX name of the error), so that the message is the same
   wherever the tool runs. Each is located at the method call. Input which
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
-  format's syntax error, located in the input as a whole and named by the
-  stream's name, as `stdin:2:5:` (see [mixing
+  format's syntax error, located in the input as a whole and named by its
+  source, as `(stdin):2:5:` (see [mixing
   reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
   Each runtime error here has a problem, listed under [the problems of options
   and I/O](#the-problems-of-options-and-io); a syntax error does not yet.
@@ -1134,8 +1160,8 @@ Some objects' methods raise several of these, as follows:
   other keyword. Each is located at the method call. Text
   which `parse` cannot parse in its format, a `blob` which is not well-formed
   UTF-8, and text holding no value or more than one, are the format's syntax
-  errors, located in the text and named by the `path` keyword argument (`text`
-  without it), as `text:1:3:` (see [parsing
+  errors, located in the text and named by the `path` keyword argument (`(text)`
+  without it), as `(text):1:3:` (see [parsing
   text](../../src/flan-system/skeletons/core/dataFormats.flan#parsing-text)).
 * The messages of the [file
   system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
@@ -1460,31 +1486,31 @@ has a location only when it comes from a method call:
 
 ## In `fvi`
 
-The `fvi` tool names each input (`stdin`, a file path, or
-<code>--read-value #<i>N</i></code>) as the source path, and reports a
-language-level error on stderr as one line, which begins with where the error
-is: for a syntax error in the input,
-<code><i>source</i>:<i>line</i>:<i>column</i>: <i>message</i></code>; and for a
-runtime error, <code><i>source</i>:
+The `fvi` tool names each input (`(stdin)`, a file path, or <code>(value
+#<i>N</i>)</code>) as the source path, and reports a language-level error on
+stderr as one line, which begins with where the error is: for a syntax error in
+the input, <code><i>source</i>:<i>line</i>:<i>column</i>: <i>message</i></code>;
+and for a runtime error, <code><i>source</i>:
 <i>program</i>:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i></code>
 (or <code>-<i>endLine</i>:<i>endColumn</i></code> for a part which crosses
-lines; see [Runtime errors](#runtime-errors)), where _program_ is `program`, or
-the program file's path, and the lines and columns are of the program's text
+lines; see [Runtime errors](#runtime-errors)), where _program_ is `(program)`,
+or the program file's path, and the lines and columns are of the program's text
 (with `--no-read`, there is no <code><i>source</i>: </code>). A program that
 does not parse is a usage error, reported as
-<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>, and one which
+<code>(program):<i>line</i>:<i>column</i>: <i>message</i></code>, and one which
 mentions a variable that nothing binds as
-<code>program:<i>line</i>:<i>column</i>-<i>endColumn</i>: <i>message</i></code>,
-the variable's extent; in both, with the file's path in place of `program` when
-the program is loaded from a file (`--load-from`), and with no pointer to
-`--help`, which is for errors in the options. An input whose read fails partway,
-as with an I/O error, is reported at the input, as <code><i>source</i>: Cannot
-read: <i>code</i>.</code>, where _code_ is the host's error code alone, such as
-`EIO`; a file an option names (`--load-from`, <code>--tty=@<i>path</i></code>)
-is reported the same way, as that option's usage error (<code>fvi: --load-from:
-<i>path</i>: Cannot read: <i>code</i>.</code>). A message with a position to
-cite has no `fvi:` before it; `fvi:` begins only those with nothing to locate,
-such as a usage error in the options or a file that cannot be opened (<code>fvi:
-<i>path</i>: Cannot open file: <i>code</i>.</code>, with the host's error code
-alone, such as `ENOENT`, or `Cannot open file.` if the host gives none). See the
-[`fvi` manual](../tools/fvi.md).
+<code>(program):<i>line</i>:<i>column</i>-<i>endColumn</i>:
+<i>message</i></code>, the variable's extent; in both, with the file's path in
+place of `(program)` when the program is loaded from a file (`--load-from`), and
+with no pointer to `--help`, which is for errors in the options. An input whose
+read fails partway, as with an I/O error, is reported at the input, as
+<code><i>source</i>: Cannot read: <i>code</i>.</code>, where _code_ is the
+host's error code alone, such as `EIO`; a file an option names (`--load-from`,
+<code>--tty=@<i>path</i></code>) is reported the same way, as that option's
+usage error (<code>fvi: --load-from: <i>path</i>: Cannot read:
+<i>code</i>.</code>). A message with a position to cite has no `fvi:` before it;
+`fvi:` begins only those with nothing to locate, such as a usage error in the
+options or a file that cannot be opened (<code>fvi: <i>path</i>: Cannot open
+file: <i>code</i>.</code>, with the host's error code alone, such as `ENOENT`,
+or `Cannot open file.` if the host gives none). See the [`fvi`
+manual](../tools/fvi.md).

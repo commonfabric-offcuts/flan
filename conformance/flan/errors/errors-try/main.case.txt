@@ -39,7 +39,7 @@ $ fvi --no-read --write-format=compact '(try { 1 } catch (unused e) { => 2 }) ??
 $ fvi --no-read 'try { 1 } catch (e) { => 2 } ?? @none'
 --
 stderr:
-program:1:30: Cannot use a `try` as an operand without parentheses.
+(program):1:30: Cannot use a `try` as an operand without parentheses.
 --
 exit 2
 
@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 @fin
 --
 stderr:
-program:1:57-69: #a@1(1)
+(program):1:57-69: #a@1(1)
 --
 exit 1
 
@@ -77,7 +77,7 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 @fin
 --
 stderr:
-program:1:101-107: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:101-107: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -128,7 +128,7 @@ exit 3
 $ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; try { => deep(600) :==: deep(600) } catch (unused e) { => @caught }'
 --
 stderr:
-program:1:93-116: Cannot compare the values: nesting too deep: more than 512 levels.
+(program):1:93-116: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -170,7 +170,7 @@ exit 1
 $ fvi --no-read --write-format=compact 'let s = ""; let i = 0; while (i < 600) { s = `${s}[`; i += 1 }; try { => dataFormats.json.parse(s) } catch (unused e) { => @caught }'
 --
 stderr:
-text:1:513: Nesting too deep: more than 512 levels.
+(text):1:513: Nesting too deep: more than 512 levels.
 --
 exit 1
 
@@ -205,14 +205,14 @@ $ fvi --no-read --write-format=compact 'const e1 = try { => [1][@x] } catch (e) 
 $ fvi --no-read 'try { throw #a@1(1) } catch (e) { e = 1 }'
 --
 stderr:
-program:1:35: Cannot bind catch name `e`.
+(program):1:35: Cannot bind catch name `e`.
 --
 exit 2
 
 $ fvi --no-read 'try { throw #a@1(1) } catch (unused e) { 1 }; e'
 --
 stderr:
-program:1:47: Unbound variable: `e`.
+(program):1:47: Unbound variable: `e`.
 --
 exit 2
 
@@ -286,7 +286,7 @@ $ flan --debug-ast --eval 'try { => 1 } catch (unused e) { => 2 } finally { 3 }'
   },
   span: {
     length: 52,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

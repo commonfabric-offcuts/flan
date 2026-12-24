@@ -145,7 +145,7 @@ $ flan --debug-ast --eval 'f(1, k: x, :y)'
   },
   span: {
     length: 14,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -307,7 +307,7 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
   },
   span: {
     length: 11,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -371,7 +371,7 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
   },
   span: {
     length: 37,
-    path: "program",
+    path: "(program)",
     start: 7
   }
 }

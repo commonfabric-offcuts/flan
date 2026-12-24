@@ -7,105 +7,105 @@
 $ fvi --write-format=json --read-value='1'
 --
 stderr:
---read-value #1: Cannot write a value of class `Int` as JSON.
+(value #1): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --write-format=jsonc --read-value='1'
 --
 stderr:
---read-value #1: Cannot write a value of class `Int` as JSON.
+(value #1): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='{ a: [null, { b: 1 }] }'
 --
 stderr:
---read-value #1: Cannot write a value of class `Int` as JSON.
+(value #1): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='undefined'
 --
 stderr:
---read-value #1: Cannot write a value of class `Undefined` as JSON.
+(value #1): Cannot write a value of class `Undefined` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='@sym'
 --
 stderr:
---read-value #1: Cannot write a value of class `Symbol` as JSON.
+(value #1): Cannot write a value of class `Symbol` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='#0x [01]'
 --
 stderr:
---read-value #1: Cannot write a value of class `Blob` as JSON.
+(value #1): Cannot write a value of class `Blob` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='#base64 [fid1: AQID]'
 --
 stderr:
---read-value #1: Cannot write a value of class `Hash` as JSON.
+(value #1): Cannot write a value of class `Hash` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='#T@1(null)'
 --
 stderr:
---read-value #1: Cannot write a value of class `Pickle` as JSON.
+(value #1): Cannot write a value of class `Pickle` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='#EpochDay@1(7)'
 --
 stderr:
---read-value #1: Cannot write a value of class `Pickle` as JSON.
+(value #1): Cannot write a value of class `Pickle` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='#quant[epochDay: 7]'
 --
 stderr:
---read-value #1: Cannot write a value of class `Quant` as JSON.
+(value #1): Cannot write a value of class `Quant` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='nan'
 --
 stderr:
---read-value #1: Cannot write the float `nan` as JSON.
+(value #1): Cannot write the float `nan` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='infinity'
 --
 stderr:
---read-value #1: Cannot write the float `infinity` as JSON.
+(value #1): Cannot write the float `infinity` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='[-infinity]'
 --
 stderr:
---read-value #1: Cannot write the float `-infinity` as JSON.
+(value #1): Cannot write the float `-infinity` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='[hole, 1.0]'
 --
 stderr:
---read-value #1: Cannot write an array with holes as JSON.
+(value #1): Cannot write an array with holes as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='[1.0, hole * 2]'
 --
 stderr:
---read-value #1: Cannot write an array with holes as JSON.
+(value #1): Cannot write an array with holes as JSON.
 --
 exit 1
 
@@ -118,7 +118,7 @@ $ fvi --write-format=json --read-value='1.0' --read-value='2' --read-value='3.0'
 1
 --
 stderr:
---read-value #2: Cannot write a value of class `Int` as JSON.
+(value #2): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -126,7 +126,7 @@ $ fvi --write-format=json --read-value='[1.0, 2.0]' 'it[0]; it.length; it[1]'
 1
 --
 stderr:
---read-value #1: Cannot write a value of class `Int` as JSON.
+(value #1): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -137,20 +137,20 @@ exit 1
 $ fvi --read-format=fvj1 --write-format=json --read-value='fvj1:{"/BigInt@1":"AQ"}'
 --
 stderr:
---read-value #1: Cannot write a value of class `Int` as JSON.
+(value #1): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --read-format=fvj1 --write-format=json --read-value='fvj1:{"/SpecialNumber@1":"NaN"}'
 --
 stderr:
---read-value #1: Cannot write the float `nan` as JSON.
+(value #1): Cannot write the float `nan` as JSON.
 --
 exit 1
 
 $ fvi --read-format=fvj1 --write-format=json --read-value='fvj1:[{"/hole":1}]'
 --
 stderr:
---read-value #1: Cannot write an array with holes as JSON.
+(value #1): Cannot write an array with holes as JSON.
 --
 exit 1

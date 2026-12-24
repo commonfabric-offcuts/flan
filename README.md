@@ -65,7 +65,7 @@ $ flan
   9
 ]
 > square("x")
-entry5:1:1-11: The value must be accepted by `Int`; got a value of class `String`.
+(entry #5):1:1-11: The value must be accepted by `Int`; got a value of class `String`.
 ```
 
 Classes define their own methods and operators:

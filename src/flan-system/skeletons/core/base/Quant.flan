@@ -62,7 +62,7 @@ $ fvi --write-format=fvj1 <<<'[#quant[epochNsec: 1700000000000000000], #quant[du
 fvj1:[{"/EpochNsec@1":"F5ec_jYqAAA"},{"/DurationDay@1":"_w"}]
 
 $ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.0]'
-stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
+(stdin): Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
 ```
 
 Two `quant`s are
@@ -147,10 +147,10 @@ for the data model and for implementation-specific use.
 
 ```console
 $ fvi <<<'#quant(1)'
-stdin:1:7: Unexpected token `(`; expected `[`.
+(stdin):1:7: Unexpected token `(`; expected `[`.
 
 $ fvi <<<'#quant["a b": 1]'
-stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
+(stdin):1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 ```
 
 ## Canonical output syntax
@@ -217,7 +217,7 @@ $ flan
 > #quant[(@com.example.furlong): 3.0 / 2.0]
 #quant[com.example.furlong: 1.5]
 > #quant[epochDay: "7"]
-entry5:1:1-21: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+(entry #5):1:1-21: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 ```
 
 ## What the methods share

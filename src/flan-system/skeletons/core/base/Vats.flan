@@ -44,7 +44,7 @@ $ flan
 > errors.messageOf(e)
 "Unbound variable: `zork`."
 > errors.locationOf(e.problem.payload[@span], text)
-"text:2:18-21"
+"(text):2:18-21"
 
 $ flan
 > const text = "it + rate\nit * tax"
@@ -61,7 +61,7 @@ $ flan
 > errors.messageOf(e)
 "Unbound variable: `tax`."
 > errors.locationOf(e.problem.payload[@span], text)
-"text:2:6-8"
+"(text):2:6-8"
 ```
 ---
 export final class Vats extends Object {
@@ -81,7 +81,7 @@ export final class Vats extends Object {
   > vats.make(program, grant: { width: 21 }).init()
   42
   > vats.make(program, grant: { height: 21 })
-  entry3:1:1-41: Unbound variable: `width`.
+  (entry #3):1:1-41: Unbound variable: `width`.
   ```
 
   * args:

@@ -164,6 +164,12 @@ fn forwarder_for(
         return existing;
     }
     let name = origin.object_iota().and_then(|i| i.name);
+    let source_name = match &origin {
+        RuntimeValue::InputStream(s) => Some(s.source_name().clone()),
+        RuntimeValue::RewindableInputStream(s) => Some(s.source_name().clone()),
+        RuntimeValue::Forwarder(f) => f.source_name().cloned(),
+        _ => None,
+    };
     let id = if internal.is_some() {
         system_iotas::INTERNAL_ID
     } else {
@@ -172,7 +178,14 @@ fn forwarder_for(
             .alloc_iota_id()
     };
     let uid = vats.alloc_uid();
-    let fwd = RuntimeValue::Forwarder(ForwarderHandle::new(id, uid, to, name, origin_vat));
+    let fwd = RuntimeValue::Forwarder(ForwarderHandle::new(
+        id,
+        uid,
+        to,
+        name,
+        origin_vat,
+        source_name,
+    ));
     vats.insert_origin(origin_vat, fwd.clone(), origin.clone());
     store_local_value(to, origin, fwd.clone(), vats, internal);
     fwd

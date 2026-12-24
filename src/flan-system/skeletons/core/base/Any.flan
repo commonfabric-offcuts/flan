@@ -67,7 +67,7 @@ export class Any {
   > { a: 1, b: 2 }.hash(@fid1) == { b: 2, a: 1 }.hash(@fid1)
   true
   > "abc".hash(@florp)
-  entry3:1:1-18: Unknown hash algorithm: `florp`.
+  (entry #3):1:1-18: Unknown hash algorithm: `florp`.
   ```
 
   * args:
@@ -121,7 +121,7 @@ export class Any {
   > nan."op :<=>:"(nan)
   @"=="
   > (1)."op :<=>:"(2.0)
-  entry3:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
+  (entry #3):1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
   ```
 
   * args:
@@ -175,7 +175,7 @@ export class Any {
   > nan."op =="(nan)
   false
   > "a"."op =="(@a)
-  entry3:1:1-15: Cannot compare a value of class `String` with one of class `Symbol`.
+  (entry #3):1:1-15: Cannot compare a value of class `String` with one of class `Symbol`.
   ```
 
   * args:
@@ -207,7 +207,7 @@ export class Any {
   > true."op as"(Int) ?? "no answer"
   "no answer"
   > true as Int
-  entry3:1:1-11: Cannot convert a value of class `Boolean` to class `Int`.
+  (entry #3):1:1-11: Cannot convert a value of class `Boolean` to class `Int`.
   ```
 
   * args:

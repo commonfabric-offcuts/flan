@@ -7,21 +7,21 @@
 $ fvi --no-read 'if (true) { try { => 1 } catch (e) { => 2 } }'
 --
 stderr:
-program:1:22: Cannot use a `=>` statement in a `try` whose value is not used.
+(program):1:22: Cannot use a `=>` statement in a `try` whose value is not used.
 --
 exit 2
 
 $ flan --eval 'fn f() { try { => 1 } catch (e) { => 2 } }'
 --
 stderr:
-program:1:19: Cannot use a `=>` statement in a `try` whose value is not used; to give the function's result, use `return`.
+(program):1:19: Cannot use a `=>` statement in a `try` whose value is not used; to give the function's result, use `return`.
 --
 exit 1
 
 $ fvi --no-read 'try { => 1 } catch (e) { => 2 } finally { => 3 }'
 --
 stderr:
-program:1:46: Cannot use a `=>` statement in the `finally` of a `try`, whose value is never used.
+(program):1:46: Cannot use a `=>` statement in the `finally` of a `try`, whose value is never used.
 --
 exit 2
 
@@ -33,34 +33,34 @@ exit 2
 $ fvi --no-read 'try { => 1 }'
 --
 stderr:
-program:1:1: A `try` must be followed by a `catch`, a `finally`, or both.
+(program):1:1: A `try` must be followed by a `catch`, a `finally`, or both.
 --
 exit 2
 
 $ fvi --no-read 'catch (e) { => 1 }'
 --
 stderr:
-program:1:1: Cannot use `catch` except after the `}` of a `try`'s block, on the same line.
+(program):1:1: Cannot use `catch` except after the `}` of a `try`'s block, on the same line.
 --
 exit 2
 
 $ fvi --no-read 'finally { 1 }'
 --
 stderr:
-program:1:1: Cannot use `finally` except after the `}` of a `try`'s block, on the same line.
+(program):1:1: Cannot use `finally` except after the `}` of a `try`'s block, on the same line.
 --
 exit 2
 
 $ fvi --no-read 'const try = 1'
 --
 stderr:
-program:1:7: Cannot declare `try`: it is a reserved word.
+(program):1:7: Cannot declare `try`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const throw = 1'
 --
 stderr:
-program:1:7: Cannot declare `throw`: it is a reserved word.
+(program):1:7: Cannot declare `throw`: it is a reserved word.
 --
 exit 2

@@ -49,14 +49,14 @@ exit 1
 $ fvi --no-read '(1 + @a /* A comment. */ + 2)'
 --
 stderr:
-program:1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
+(program):1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read '(1 + @a    + 2)'
 --
 stderr:
-program:1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
+(program):1:2-7: Cannot add a value of class `Int` and one of class `Symbol`.
 --
 exit 1
 

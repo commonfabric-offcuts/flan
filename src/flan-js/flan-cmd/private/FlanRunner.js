@@ -6,7 +6,7 @@ import {
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricString } from '@this/data-model';
 import {
-  FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError
+  FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError, SourceName
 } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 import { StandardImports, Vat, VatMaker } from '@this/flan-exec';
@@ -43,19 +43,6 @@ export class FlanRunner {
    * one before the prefix is read as Flan, which rejects the prefix.
    */
   static #AST_REGEX = /^[ \t\n\r]*fval1:/;
-
-  /**
-   * @type {string} The name a program given with `--eval` has in locations
-   * and spans, as `fvi` names the program it is given.
-   */
-  static #EVAL_NAME = 'program';
-
-  /**
-   * @type {string} The name stdin has in locations and spans, when the
-   * program is read from it (`-`), as `fvi` names stdin.
-   */
-  static #STDIN_NAME = 'stdin';
-
 
   /**
    * @type {PrintFormat} The format `--eval` prints the program's value in:
@@ -374,10 +361,10 @@ went away.`;
    */
   static #programOf(program, evaluate, io, stdin) {
     if (evaluate) {
-      return { text: program, name: FlanRunner.#EVAL_NAME };
+      return { text: program, name: SourceName.PROGRAM };
     }
 
-    const name = (program === '-') ? FlanRunner.#STDIN_NAME : program;
+    const name = (program === '-') ? SourceName.STDIN : program;
     let   input;
 
     try {

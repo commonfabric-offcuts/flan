@@ -15,21 +15,21 @@
 $ flan --eval 'const public = 1'
 --
 stderr:
-program:1:7: Cannot declare `public`: it is a reserved word.
+(program):1:7: Cannot declare `public`: it is a reserved word.
 --
 exit 1
 
 $ flan --eval 'fn (this) => 1'
 --
 stderr:
-program:1:5: Cannot declare `this`: it is a reserved word.
+(program):1:5: Cannot declare `this`: it is a reserved word.
 --
 exit 1
 
 $ flan --eval 'this'
 --
 stderr:
-program:1:1: Cannot use `this` outside a class's code.
+(program):1:1: Cannot use `this` outside a class's code.
 --
 exit 1
 
@@ -42,21 +42,21 @@ $ flan --eval 'unused const a = class A {}'
 $ flan --eval '[final]'
 --
 stderr:
-program:1:7: Unexpected token `]`; expected `class`.
+(program):1:7: Unexpected token `]`; expected `class`.
 --
 exit 1
 
 $ flan --eval 'public f() => 1'
 --
 stderr:
-program:1:1: Cannot use `public` except to begin a method in a class's body.
+(program):1:1: Cannot use `public` except to begin a method in a class's body.
 --
 exit 1
 
 $ flan --eval 'final fn f() => 1'
 --
 stderr:
-program:1:7: Unexpected token `fn`; expected `class`.
+(program):1:7: Unexpected token `fn`; expected `class`.
 --
 exit 1
 
@@ -69,35 +69,35 @@ exit 1
 $ flan --eval 'class A { var x = 1 }'
 --
 stderr:
-program:1:11: Unexpected token `var`; expected a class member (`const`, `let`, `constructor`, `public`, `fn`, `class`, `final`, or `static`) or `}`.
+(program):1:11: Unexpected token `var`; expected a class member (`const`, `let`, `constructor`, `public`, `fn`, `class`, `final`, or `static`) or `}`.
 --
 exit 1
 
 $ flan --eval 'class A { constructor() {}; constructor() {} }'
 --
 stderr:
-program:1:29: Cannot define a class's constructor twice.
+(program):1:29: Cannot define a class's constructor twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(x) { return } }'
 --
 stderr:
-program:1:20: Cannot use `return` in a constructor.
+(program):1:20: Cannot use `return` in a constructor.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; const x = 2 }'
 --
 stderr:
-program:1:30: Cannot declare `x` twice.
+(program):1:30: Cannot declare `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; fn x() => 1 }'
 --
 stderr:
-program:1:24: Cannot declare `x` twice.
+(program):1:24: Cannot declare `x` twice.
 --
 exit 1
 
@@ -109,35 +109,35 @@ exit 1
 $ flan --eval 'class A { public m() => 1; public m() => 2 }'
 --
 stderr:
-program:1:28: Cannot define method `m` twice.
+(program):1:28: Cannot define method `m` twice.
 --
 exit 1
 
 $ flan --eval 'class A { final public m() => 1; final public m() => 2 }'
 --
 stderr:
-program:1:40: Cannot define method `m` twice.
+(program):1:40: Cannot define method `m` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; public x() => x }'
 --
 stderr:
-program:1:24: Cannot name method `x` like an instance variable.
+(program):1:24: Cannot name method `x` like an instance variable.
 --
 exit 1
 
 $ flan --eval 'class A { public hash() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `hash`: every object has a method of that name.
+(program):1:11: Cannot define method `hash`: every object has a method of that name.
 --
 exit 1
 
 $ flan --eval 'class A { public iota() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `iota`: every object has a method of that name.
+(program):1:11: Cannot define method `iota`: every object has a method of that name.
 --
 exit 1
 
@@ -149,7 +149,7 @@ exit 1
 $ flan --eval 'class A { public class() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `class`: every object has a method of that name.
+(program):1:11: Cannot define method `class`: every object has a method of that name.
 --
 exit 1
 
@@ -164,49 +164,49 @@ exit 1
 $ flan --eval 'class A { const y = x; const x = 1 }'
 --
 stderr:
-program:1:21: Cannot use instance variable `x` before it is assigned.
+(program):1:21: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class A { const x; const y = x * 2; constructor(x) {} }'
 --
 stderr:
-program:1:30: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
+(program):1:30: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(x) {}; const y = x * 2 }'
 --
 stderr:
-program:1:49: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
+(program):1:49: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { const x; const y = (fn () => x)(); constructor(x) {} }'
 --
 stderr:
-program:1:40: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
+(program):1:40: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { const x; const y = x; constructor() { x = 1 } }'
 --
 stderr:
-program:1:30: Cannot use instance variable `x` before it is assigned.
+(program):1:30: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'const n = 1; class A { const y = n; constructor(n) {} }'
 --
 stderr:
-program:1:34: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
+(program):1:34: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
 --
 exit 1
 
 $ flan --eval 'class A { const y = h(); fn h() => 1 }'
 --
 stderr:
-program:1:21: Cannot use helper function `h` before every instance variable is assigned.
+(program):1:21: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
@@ -221,56 +221,56 @@ exit 1
 $ flan --eval 'class A { const x = 1; constructor(x) {} }'
 --
 stderr:
-program:1:11: Cannot assign instance variable `x` twice.
+(program):1:11: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(?x) {} }'
 --
 stderr:
-program:1:32: Cannot bind instance variable `x` to an optional argument: declare it `const ?x`.
+(program):1:32: Cannot bind instance variable `x` to an optional argument: declare it `const ?x`.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { const x = a } }'
 --
 stderr:
-program:1:43: Cannot declare `x` in the constructor: it is an instance variable's name.
+(program):1:43: Cannot declare `x` in the constructor: it is an instance variable's name.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { const y = a; x = y; let ?x = a } }'
 --
 stderr:
-program:1:62: Cannot declare `x` in the constructor: it is an instance variable's name.
+(program):1:62: Cannot declare `x` in the constructor: it is an instance variable's name.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { x = a; fn f() => 1; fn x() => f() } }'
 --
 stderr:
-program:1:60: Cannot declare `x` in the constructor: it is an instance variable's name.
+(program):1:60: Cannot declare `x` in the constructor: it is an instance variable's name.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; constructor() { if (x == 1) { class x {} } } }'
 --
 stderr:
-program:1:60: Cannot declare `x` in the constructor: it is an instance variable's name.
+(program):1:60: Cannot declare `x` in the constructor: it is an instance variable's name.
 --
 exit 1
 
 $ flan --eval 'class A { class I {}; constructor(a, k: ?I) {} }'
 --
 stderr:
-program:1:42: Cannot declare `I` in the constructor: it is a member class's name.
+(program):1:42: Cannot declare `I` in the constructor: it is a member class's name.
 --
 exit 1
 
 $ flan --eval 'class A { class I {}; constructor() { void; const #ident("I") = 1 } }'
 --
 stderr:
-program:1:51: Cannot declare `I` in the constructor: it is a member class's name.
+(program):1:51: Cannot declare `I` in the constructor: it is a member class's name.
 --
 exit 1
 
@@ -283,56 +283,56 @@ exit 1
 $ flan --eval 'class A { const x }'
 --
 stderr:
-program:1:11: Instance variable `x` has no initializer, and no constructor assigns it.
+(program):1:11: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor() {} }'
 --
 stderr:
-program:1:11: Instance variable `x` has no initializer, and no constructor assigns it.
+(program):1:11: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
 --
 stderr:
-program:1:20: Instance variable `x` is not assigned on every path through the constructor.
+(program):1:20: Instance variable `x` is not assigned on every path through the constructor.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { x = 1; x = 2 } }'
 --
 stderr:
-program:1:44: Cannot assign instance variable `x` twice.
+(program):1:44: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 }; x = 2 } }'
 --
 stderr:
-program:1:55: Cannot assign instance variable `x` twice.
+(program):1:55: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; constructor() { x = 2 } }'
 --
 stderr:
-program:1:40: Cannot assign instance variable `x` twice.
+(program):1:40: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(x) { x = 1 } }'
 --
 stderr:
-program:1:37: Cannot bind argument `x`.
+(program):1:37: Cannot bind argument `x`.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(a) { while (true) { x = 1; break } } }'
 --
 stderr:
-program:1:52: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+(program):1:52: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
@@ -345,7 +345,7 @@ exit 1
 $ flan --eval 'class A { const x; constructor(a) { const f = fn () { x = 1 }; f(); x = 2 } }'
 --
 stderr:
-program:1:55: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+(program):1:55: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
@@ -359,7 +359,7 @@ exit 1
 $ flan --eval 'class A { const x; const y; constructor(a) { y = x; x = a } }'
 --
 stderr:
-program:1:50: Cannot use instance variable `x` before it is assigned.
+(program):1:50: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
@@ -381,7 +381,7 @@ $ flan --eval 'unused class A { unused const x; constructor(a) { unused const f 
 $ flan --eval 'class A { const x; constructor(a) { x = h(a) }; fn h(v) => v }'
 --
 stderr:
-program:1:41: Cannot use helper function `h` before every instance variable is assigned.
+(program):1:41: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
@@ -392,14 +392,14 @@ exit 1
 $ flan --eval 'class A { const x; constructor(x) {}; public m() { x = 1 } }'
 --
 stderr:
-program:1:52: Cannot assign to instance variable `x` outside the constructor.
+(program):1:52: Cannot assign to instance variable `x` outside the constructor.
 --
 exit 1
 
 $ flan --eval 'class A { const x; constructor(x) {}; fn h() { x = 1 } }'
 --
 stderr:
-program:1:48: Cannot assign to instance variable `x` outside the constructor.
+(program):1:48: Cannot assign to instance variable `x` outside the constructor.
 --
 exit 1
 
@@ -412,14 +412,14 @@ exit 1
 $ flan --eval 'class A { unused const x = void }; new A()'
 --
 stderr:
-program:1:28-31: Cannot use an expression which produces `void` as the value of an instance variable.
+(program):1:28-31: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1
 
 $ flan --eval 'class A { unused const x; constructor() { x = void } }; new A()'
 --
 stderr:
-program:1:47-50: Cannot use an expression which produces `void` as the value of an instance variable.
+(program):1:47-50: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1
 
@@ -431,13 +431,13 @@ exit 1
 $ flan --eval 'class A { unused static const x = void }; A'
 --
 stderr:
-program:1:35-38: Cannot use an expression which produces `void` as the value of a static variable.
+(program):1:35-38: Cannot use an expression which produces `void` as the value of a static variable.
 --
 exit 1
 
 $ flan --eval 'class A { unused static const x; static { x = void } }; A'
 --
 stderr:
-program:1:47-50: Cannot use an expression which produces `void` as the value of a static variable.
+(program):1:47-50: Cannot use an expression which produces `void` as the value of a static variable.
 --
 exit 1

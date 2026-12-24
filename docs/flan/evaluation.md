@@ -199,7 +199,7 @@ $ fvi --write-format=compact 'it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z"
 
 $ flan
 > [1, stdout.printStr("")]
-entry1:1:5-23: Cannot use an expression which produces `void` as a method argument.
+(entry #1):1:5-23: Cannot use an expression which produces `void` as a method argument.
 > intrinsics.iota().name ?? "(unnamed)"
 "(unnamed)"
 > const r = { a: 1 }
@@ -208,7 +208,7 @@ entry1:1:5-23: Cannot use an expression which produces `void` as a method argume
 > [1, hole, 3][1] ?? @hole
 @hole
 > const v = r[@b]
-entry6:1:11-15: Cannot use an expression which produces `void` as the value of a `const`.
+(entry #6):1:11-15: Cannot use an expression which produces `void` as the value of a `const`.
 ```
 
 ## Errors

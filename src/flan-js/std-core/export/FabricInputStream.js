@@ -68,6 +68,16 @@ export class FabricInputStream extends FabricObject {
   }
 
   /**
+   * @returns {?string} What the locations of text read from the stream name its
+   * source by, or `null` for nothing. It is the stream's name (a file's is its
+   * path), but for a source which has a name of its own, as the standard input
+   * does. It is the same for a stream made again from this one.
+   */
+  get sourceName() {
+    return this.state.sourceName ?? this.name;
+  }
+
+  /**
    * Internal: for `FabricRewindableInputStream` and `@this/std-builtins` only.
    *
    * @returns {InputStreamState} The shared mutable byte-reading state.
@@ -236,10 +246,12 @@ export class FabricInputStream extends FabricObject {
    * share the same buffered bytes and closed state.
    *
    * @param {ByteSource} source Where the bytes come from.
+   * @param {?string} [sourceName] The source's name, if it is not that of the
+   *   stream (see {@link #sourceName}), or `null`.
    * @returns {InputStreamState} The shared state.
    */
-  static makeState(source) {
-    return new InputStreamState(source);
+  static makeState(source, sourceName = null) {
+    return new InputStreamState(source, sourceName);
   }
 
   static {

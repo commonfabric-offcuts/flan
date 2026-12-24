@@ -18,14 +18,14 @@ $ fvi --no-read --write-format=compact 'import { guards: gs } from core:; import
 $ fvi --no-read 'import { Guard } from core:base; new Guard()'
 --
 stderr:
-program:1:34-44: Cannot make an instance of class `Guard` with `new`.
+(program):1:34-44: Cannot make an instance of class `Guard` with `new`.
 --
 exit 1
 
 $ fvi --no-read 'import { Guard } from core:base; unused class Sub extends Guard {}'
 --
 stderr:
-program:1:59-63: Cannot extend class `Guard`: it is final.
+(program):1:59-63: Cannot extend class `Guard`: it is final.
 --
 exit 1
 
@@ -54,21 +54,21 @@ $ fvi --no-read --write-format=compact --load-from=partialSpans.flan
 $ fvi --no-read 'import { exact } from core:guards; const Light = exact(@light); Light.assertAccepts(@dark)'
 --
 stderr:
-program:1:65-90: The value must be accepted by `(exact guard)`; got a value of class `Symbol`.
+(program):1:65-90: The value must be accepted by `(exact guard)`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; const Light = exact(@light, name: @Light); Light.assertAccepts(@dark)'
 --
 stderr:
-program:1:79-104: The value must be accepted by `Light`; got a value of class `Symbol`.
+(program):1:79-104: The value must be accepted by `Light`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; const Light = exact(@light, span: { path: "app.flan", start: 10, length: 5 }); Light.assertAccepts(@dark)'
 --
 stderr:
-program:1:115-140: The value must be accepted by the guard made at `app.flan@10+5`; got a value of class `Symbol`.
+(program):1:115-140: The value must be accepted by the guard made at `app.flan@10+5`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -99,7 +99,7 @@ $ fvi --no-read --write-format=compact --load-from=arrayOf.flan
 $ fvi --no-read 'import { arrayOf } from core:guards; const Ints = arrayOf(Int); Ints.assertAccepts([1, hole, 2])'
 --
 stderr:
-program:1:65-96: The value must be accepted by `(array guard)`; got a value of class `Array`.
+(program):1:65-96: The value must be accepted by `(array guard)`; got a value of class `Array`.
 --
 exit 1
 
@@ -118,7 +118,7 @@ $ fvi --no-read --write-format=compact --load-from=asGuards.flan
 $ fvi --no-read 'import { oneOf } from core:guards; const Mode = oneOf(@light, @dark, span: { path: "app.flan", start: 5, length: 12 }); fn setMode(m :: Mode) => m; setMode(@auto)'
 --
 stderr:
-program:1:149-162: The value must be accepted by the guard made at `app.flan@5+12`; got a value of class `Symbol`.
+(program):1:149-162: The value must be accepted by the guard made at `app.flan@5+12`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -126,7 +126,7 @@ exit 1
 $ fvi --no-read 'import { union } from core:guards; const IntOrStr = union(Int, String, name: @IntOrStr); fn bad() :: IntOrStr => true; bad()'
 --
 stderr:
-program:1:102-109: The value must be accepted by `IntOrStr`; got a value of class `Boolean`.
+(program):1:102-109: The value must be accepted by `IntOrStr`; got a value of class `Boolean`.
 --
 exit 1
 
@@ -134,14 +134,14 @@ exit 1
 $ fvi --no-read 'import { arrayOf } from core:guards; const Ints = arrayOf(Int); const xs :: Ints = [1, "x"]; xs'
 --
 stderr:
-program:1:77-80: The value must be accepted by `(array guard)`; got a value of class `Array`.
+(program):1:77-80: The value must be accepted by `(array guard)`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read 'import { from } from core:guards; const Pos = from(fn (n) => (n instanceof Int) && (n > 0), name: @Pos); let n :: Pos = 1; n = -5; n'
 --
 stderr:
-program:1:124-129: The value must be accepted by `Pos`; got a value of class `Int`.
+(program):1:124-129: The value must be accepted by `Pos`; got a value of class `Int`.
 --
 exit 1
 
@@ -154,42 +154,42 @@ $ fvi --no-read --write-format=compact --load-from=customParts.flan
 $ fvi --no-read 'import { union } from core:guards; union()'
 --
 stderr:
-program:1:36-42: Function `union` takes at least 1 argument; got 0.
+(program):1:36-42: Function `union` takes at least 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { oneOf } from core:guards; oneOf()'
 --
 stderr:
-program:1:36-42: Function `oneOf` takes at least 1 argument; got 0.
+(program):1:36-42: Function `oneOf` takes at least 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'import { union } from core:guards; union(Int, 42)'
 --
 stderr:
-program:1:36-49: Argument 2 of `union()` must be a guard; got a value of class `Int`.
+(program):1:36-49: Argument 2 of `union()` must be a guard; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'import { arrayOf } from core:guards; arrayOf("not a guard")'
 --
 stderr:
-program:1:38-59: Argument 1 of `arrayOf()` must be a guard; got a value of class `String`.
+(program):1:38-59: Argument 1 of `arrayOf()` must be a guard; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'import { arrayOf } from core:guards; class OnlyAccepts { public accepts(unused x) => true }; arrayOf(new OnlyAccepts())'
 --
 stderr:
-program:1:94-119: Argument 1 of `arrayOf()` must be a guard; got a value of class `OnlyAccepts`.
+(program):1:94-119: Argument 1 of `arrayOf()` must be a guard; got a value of class `OnlyAccepts`.
 --
 exit 1
 
 $ fvi --no-read 'import { from } from core:guards; from(42)'
 --
 stderr:
-program:1:35-42: Argument 1 of `from()` must be a value which can be called; got a value of class `Int`.
+(program):1:35-42: Argument 1 of `from()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
@@ -197,35 +197,35 @@ exit 1
 $ fvi --no-read 'import { exact } from core:guards; exact(1, name: 42)'
 --
 stderr:
-program:1:36-53: Keyword argument `name` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:36-53: Keyword argument `name` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'import { union } from core:guards; union(Int, String, span: 42)'
 --
 stderr:
-program:1:36-63: Keyword argument `span` must be a `Record`; got a value of class `Int`.
+(program):1:36-63: Keyword argument `span` must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'import { oneOf } from core:guards; oneOf(@a, @b, span: { path: 1 })'
 --
 stderr:
-program:1:36-67: Keyword argument `span` must be a span record: `path` must be a `string`.
+(program):1:36-67: Keyword argument `span` must be a span record: `path` must be a `string`.
 --
 exit 1
 
 $ fvi --no-read 'import { arrayOf } from core:guards; arrayOf(Int, span: { start: -1 })'
 --
 stderr:
-program:1:38-70: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+(program):1:38-70: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
 --
 exit 1
 
 $ fvi --no-read 'import { from } from core:guards; from(fn (-) => true, span: { length: "3" })'
 --
 stderr:
-program:1:35-77: Keyword argument `span` must be a span record: `length` must be an `int`, not negative.
+(program):1:35-77: Keyword argument `span` must be a span record: `length` must be an `int`, not negative.
 --
 exit 1
 
@@ -236,7 +236,7 @@ exit 1
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { start: 9007199254740992 })'
 --
 stderr:
-program:1:36-78: Keyword argument `span` must be a span record: `start` too large: more than 9007199254740991.
+(program):1:36-78: Keyword argument `span` must be a span record: `start` too large: more than 9007199254740991.
 --
 exit 1
 
@@ -247,28 +247,28 @@ $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { path: "p", 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { line: 3 })'
 --
 stderr:
-program:1:36-62: Keyword argument `span` must be a span record: It has an unknown key, `line`.
+(program):1:36-62: Keyword argument `span` must be a span record: It has an unknown key, `line`.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { line: 3, column: 4 })'
 --
 stderr:
-program:1:36-73: Keyword argument `span` must be a span record: It has unknown keys, `column` and `line`.
+(program):1:36-73: Keyword argument `span` must be a span record: It has unknown keys, `column` and `line`.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, name: @One, span: { start: -1 })'
 --
 stderr:
-program:1:36-76: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+(program):1:36-76: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, other: 2)'
 --
 stderr:
-program:1:36-53: Function `exact` takes no keyword argument `other`.
+(program):1:36-53: Function `exact` takes no keyword argument `other`.
 --
 exit 1
 
@@ -281,14 +281,14 @@ $ fvi --no-read --write-format=compact 'import { from } from core:guards; const 
 $ fvi --no-read 'import { from } from core:guards; const Bad = from(fn (-) => 1); Bad.accepts(0)'
 --
 stderr:
-program:1:66-79: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
+(program):1:66-79: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'import { from } from core:guards; const Bad = from(fn (-) {}); Bad.assertAccepts(0)'
 --
 stderr:
-program:1:64-83: The result of the function given to `from()` must be a `Boolean`; got `void`.
+(program):1:64-83: The result of the function given to `from()` must be a `Boolean`; got `void`.
 --
 exit 1
 

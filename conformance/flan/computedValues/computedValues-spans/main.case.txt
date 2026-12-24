@@ -85,7 +85,7 @@ $ flan --debug-ast --eval 'f(1 /* c */, ...xs)'
   },
   span: {
     length: 19,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

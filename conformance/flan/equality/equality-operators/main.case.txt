@@ -160,34 +160,34 @@ false
 $ fvi --no-read '1 :==: intrinsics.iota().name'
 --
 stderr:
-program:1:8-29: Cannot use an expression which produces `void` as a method argument.
+(program):1:8-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().name :!=: 1'
 --
 stderr:
-program:1:1-22: Cannot use an expression which produces `void` as a method argument.
+(program):1:1-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '1 :==: [1][5]'
 --
 stderr:
-program:1:8-13: Cannot use an expression which produces `void` as a method argument.
+(program):1:8-13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '[1][5] :==: 1'
 --
 stderr:
-program:1:1-6: Cannot use an expression which produces `void` as a method argument.
+(program):1:1-6: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'nope :==: 1'
 --
 stderr:
-program:1:1-4: Unbound variable: `nope`.
+(program):1:1-4: Unbound variable: `nope`.
 --
 exit 2

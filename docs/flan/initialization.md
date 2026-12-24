@@ -304,7 +304,7 @@ $ flan
 |   static fn h() :: Int => K
 |   static const J = h()
 | }
-entry1:4:20: Cannot use static helper function `h` before every static variable is assigned.
+(entry #1):4:20: Cannot use static helper function `h` before every static variable is assigned.
 ```
 
 ### Static member classes
@@ -357,7 +357,7 @@ $ flan
 |   static public start() :: Int => 1
 |   static public first() :: Int => FIRST
 | }
-entry3:2:24-35: Cannot use class `Counter` before its initialization is complete.
+(entry #3):2:24-35: Cannot use class `Counter` before its initialization is complete.
 Note: Checkpoint restored from before this entry.
 ```
 

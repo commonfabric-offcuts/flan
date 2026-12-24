@@ -94,9 +94,9 @@ $ flan
 | ---
 |
 | const b = 2
-entry1:2:1: Cannot have a blank line between a doc comment and what it documents.
+(entry #1):2:1: Cannot have a blank line between a doc comment and what it documents.
 > 1 --- 2
-entry2:1:6: Expected a line break after the opening dashes of a doc comment.
+(entry #2):1:6: Expected a line break after the opening dashes of a doc comment.
 ```
 
 ## Arguments and result
@@ -112,8 +112,8 @@ The line for an error in reading the input, by its problem.
 
 * args:
   * problem: The problem: a pickle, `core.problem.<name>@1`.
-  * source: The name of the input source (`stdin`, a file's path, or
-    `--read-value #<n>`).
+  * source: The name of the input source (`(stdin)`, a file's path, or
+    `(value #<n>)`).
 * returns: The formatted message.
 ---
 unused fn inputErrorLine(problem :: Pickle, source :: String) :: String => (
@@ -183,7 +183,7 @@ $ flan
 |   * c: The second.
 | ---
 | fn add(a :: Int, b :: Int) :: Int => a + b
-entry1:6:5: Expected the argument `b` in `* args:`; got `c`.
+(entry #1):6:5: Expected the argument `b` in `* args:`; got `c`.
 ```
 
 ## Errors

@@ -22,7 +22,7 @@ true
 $ fvi --no-read 'intrinsics.array(...[1, hole])'
 --
 stderr:
-program:1:21-29: Arguments must not have holes; index 1 is a hole.
+(program):1:21-29: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
@@ -45,34 +45,34 @@ $ fvi --no-read --write-format=compact --load-from=empty.flan
 $ fvi --no-read 'intrinsics.emptyArray("3")'
 --
 stderr:
-program:1:1-26: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
+(program):1:1-26: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.emptyArray(-1)'
 --
 stderr:
-program:1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+(program):1:1-25: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.emptyArray(4294967296)'
 --
 stderr:
-program:1:1-33: Array too long: more than 4294967295 elements.
+(program):1:1-33: Array too long: more than 4294967295 elements.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.emptyArray()'
 --
 stderr:
-program:1:1-23: Method `.emptyArray()` takes 1 argument; got 0.
+(program):1:1-23: Method `.emptyArray()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.emptyArray(1, 2)'
 --
 stderr:
-program:1:1-27: Method `.emptyArray()` takes 1 argument; got 2.
+(program):1:1-27: Method `.emptyArray()` takes 1 argument; got 2.
 --
 exit 1

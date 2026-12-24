@@ -201,9 +201,12 @@ export class FabricFormatReader extends FabricObject {
    */
   #readValueFast(stream, parser) {
     const state = stream.rewindState;
-    const path  = stream.name;
+    const path  = stream.sourceName;
 
-    state.checkOpen(path);
+    // The stream's own name is for an error of the stream itself.
+    const { name } = stream;
+
+    state.checkOpen(name);
 
     let series = this.#series;
 
@@ -227,7 +230,7 @@ export class FabricFormatReader extends FabricObject {
         originBytes: state.position
       };
       series.reader = new (/** @type {*} */ (parser))(
-        ValueStreamReader.textChunksFast(state, series, path), path,
+        ValueStreamReader.textChunksFast(state, series, name), path,
         { origin });
       this.#series = series;
     }

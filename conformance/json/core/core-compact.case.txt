@@ -42,7 +42,7 @@ int.fval:
 $ fvi --write-format=json:compact < int.fval
 --
 stderr:
-stdin: Cannot write a value of class `Int` as JSON.
+(stdin): Cannot write a value of class `Int` as JSON.
 --
 exit 1
 

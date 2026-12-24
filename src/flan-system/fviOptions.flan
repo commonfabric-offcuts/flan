@@ -182,13 +182,13 @@ fn sourcesOf(given :: Record) :: Array {
     return []
   } else if (values?) {
     return values.map(fn (index, text) => {
-      name: `--read-value #${index + 1}`,
+      name: `(value #${index + 1})`,
       :text
     })
   }
 
   return (given[@readFrom] ?? ["-"]).map(fn (-, path) => {
-    name: (path == "-") ? "stdin" : path,
+    name: (path == "-") ? "(stdin)" : path,
     :path
   })
 }

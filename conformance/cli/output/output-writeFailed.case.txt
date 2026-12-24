@@ -25,7 +25,7 @@ exit 1
 $ fvi --no-read 'stdout.writeBytes(#0x[41])' 1< /dev/null
 --
 stderr:
-program:1:1-26: Cannot write to `stdout`: EBADF.
+(program):1:1-26: Cannot write to `stdout`: EBADF.
 --
 exit 1
 
@@ -35,7 +35,7 @@ exit 1
 $ printf '1 2' | fvi it 1< /dev/null
 --
 stderr:
-stdin: Cannot write to `stdout`: EBADF.
+(stdin): Cannot write to `stdout`: EBADF.
 --
 exit 1
 

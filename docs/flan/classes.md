@@ -1411,9 +1411,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 ```console
 $ flan
 > class A { const x; constructor(a) { if (a) { x = 1 } } }
-entry1:1:20: Instance variable `x` is not assigned on every path through the constructor.
+(entry #1):1:20: Instance variable `x` is not assigned on every path through the constructor.
 > class A { const x; public x() => x }
-entry2:1:20: Cannot name method `x` like an instance variable.
+(entry #2):1:20: Cannot name method `x` like an instance variable.
 ```
 
 ## Not yet

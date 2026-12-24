@@ -49,28 +49,28 @@ $ fvi --no-read --write-format=compact 'import { DataFormat, ValueFormat } from 
 $ fvi --no-read 'new base.DataFormat()'
 --
 stderr:
-program:1:1-21: Cannot make an instance of class `DataFormat` with `new`.
+(program):1:1-21: Cannot make an instance of class `DataFormat` with `new`.
 --
 exit 1
 
 $ fvi --no-read 'new base.ValueFormat()'
 --
 stderr:
-program:1:1-22: Cannot make an instance of class `ValueFormat` with `new`.
+(program):1:1-22: Cannot make an instance of class `ValueFormat` with `new`.
 --
 exit 1
 
 $ fvi --no-read 'import { DataFormat } from core:base; class F extends DataFormat {}; F'
 --
 stderr:
-program:1:55-64: Cannot extend class `DataFormat`: it is sealed.
+(program):1:55-64: Cannot extend class `DataFormat`: it is sealed.
 --
 exit 1
 
 $ fvi --no-read 'import { ValueFormat } from core:base; class F extends ValueFormat {}; F'
 --
 stderr:
-program:1:56-66: Cannot extend class `ValueFormat`: it is final.
+(program):1:56-66: Cannot extend class `ValueFormat`: it is final.
 --
 exit 1
 
@@ -86,7 +86,7 @@ $ flan --eval 'import { DataFormat } from core:base; import { json } from core:d
 $ flan --eval 'import { DataFormat } from core:base; fn nameOf(f :: DataFormat) => f.name; nameOf({ name: @json })'
 --
 stderr:
-program:1:77-99: The value must be accepted by `DataFormat`; got a value of class `Record`.
+(program):1:77-99: The value must be accepted by `DataFormat`; got a value of class `Record`.
 --
 exit 1
 
@@ -98,7 +98,7 @@ exit 1
 $ fvi --no-read 'import { json } from core:dataFormats; [json].hash(@fid1)'
 --
 stderr:
-program:1:40-57: Cannot hash a value of class `ValueFormat` with `fid1`.
+(program):1:40-57: Cannot hash a value of class `ValueFormat` with `fid1`.
 --
 exit 1
 
@@ -109,7 +109,7 @@ $ fvi --no-read --write-format=compact 'import { json, jsonc } from core:dataFor
 $ fvi --no-read 'import { yaml } from core:dataFormats; yaml'
 --
 stderr:
-program:1:1-37: Cannot import `yaml` from `core:dataFormats`: it has no `yaml`.
+(program):1:1-37: Cannot import `yaml` from `core:dataFormats`: it has no `yaml`.
 --
 exit 2
 
@@ -121,35 +121,35 @@ exit 2
 $ flan --eval 'import { debug } from core:dataFormats; debug.readToEnd(stdin)' < /dev/null
 --
 stderr:
-program:1:41-62: Cannot call `.readToEnd()` on `debug`: it has no such method.
+(program):1:41-62: Cannot call `.readToEnd()` on `debug`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin)' < /dev/null
 --
 stderr:
-program:1:41-57: Cannot call `.read()` on `fval1`: it has no such method.
+(program):1:41-57: Cannot call `.read()` on `fval1`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.reader(stdin)' < /dev/null
 --
 stderr:
-program:1:44-65: Cannot call `.reader()` on `flanCode`: it has no such method.
+(program):1:44-65: Cannot call `.reader()` on `flanCode`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.write(stdout, "x")'
 --
 stderr:
-program:1:42-66: Cannot call `.write()` on `string`: it has no such method.
+(program):1:42-66: Cannot call `.write()` on `string`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.write(stdout, 1)'
 --
 stderr:
-program:1:44-68: Cannot call `.write()` on `flanCode`: it has no such method.
+(program):1:44-68: Cannot call `.write()` on `flanCode`: it has no such method.
 --
 exit 1
 
@@ -161,42 +161,42 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdout)'
 --
 stderr:
-program:1:41-60: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `OutputStream`.
+(program):1:41-60: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(1)'
 --
 stderr:
-program:1:41-55: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `Int`.
+(program):1:41-55: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdout)'
 --
 stderr:
-program:1:41-63: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
+(program):1:41-63: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin)' < /dev/null
 --
 stderr:
-program:1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
+(program):1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdin, 1)' < /dev/null
 --
 stderr:
-program:1:41-61: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `InputStream`.
+(program):1:41-61: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `InputStream`.
 --
 exit 1
 
 $ flan --eval 'import { json } from core:dataFormats; json.write(errors.messageOf, 1)'
 --
 stderr:
-program:1:40-70: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Function`.
+(program):1:40-70: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Function`.
 --
 exit 1
 
@@ -208,14 +208,14 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, format: @json)' < /dev/null
 --
 stderr:
-program:1:41-74: Method `.reader()` takes no keyword argument `format`.
+(program):1:41-74: Method `.reader()` takes no keyword argument `format`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, format: @json)'
 --
 stderr:
-program:1:41-77: Method `.write()` takes no keyword argument `format`.
+(program):1:41-77: Method `.write()` takes no keyword argument `format`.
 --
 exit 1
 

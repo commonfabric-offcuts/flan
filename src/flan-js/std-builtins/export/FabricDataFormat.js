@@ -2,7 +2,9 @@ import {
   BaseFabricValue, FabricBlob, FabricClass, FabricObject, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import {
+  FlanArgError, FlanRuntimeError, FlanSyntaxError, SourceName
+} from '@this/error';
 import {
   FabricForwarder, FabricInputStream, FabricOutputStream,
   FabricRewindableInputStream
@@ -140,12 +142,6 @@ export class FabricDataFormat extends FabricObject {
   static #NO_OPTIONS = new FabricRecord([]);
 
   /**
-   * @type {string} The designation of the text a `parse` parses, when the
-   * call names none with the keyword argument `path`.
-   */
-  static #DEFAULT_PARSE_PATH = 'text';
-
-  /**
    * @type {?(() => ?IotaFactory)} Provider of the current vat's `IotaFactory`
    * during evaluation (registered once by `@this/flan-exec`'s `Frames`).
    */
@@ -238,7 +234,7 @@ export class FabricDataFormat extends FabricObject {
    * source, from the method's arguments: the text is a `string` as it is,
    * or a `blob` decoded as UTF-8 (an invalid sequence being a syntax error
    * located in it, as a stream's is); the designation is the keyword
-   * argument `path`, a `string`, or with no such keyword, `text`. A syntax
+   * argument `path`, a `string`, or with no such keyword, `(text)`. A syntax
    * error in the text is located in it, under that designation, as one in a
    * stream's input is under the stream's name.
    *
@@ -270,7 +266,7 @@ export class FabricDataFormat extends FabricObject {
     const value = keywords?.get('path') ?? null;
 
     if (value === null) {
-      return FabricDataFormat.#DEFAULT_PARSE_PATH;
+      return SourceName.TEXT;
     } else if (!(value instanceof FabricString)) {
       throw FlanRuntimeError.optionClass(
         'path', ['String'], value.className, 'keyword');

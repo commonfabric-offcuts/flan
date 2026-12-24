@@ -9,7 +9,7 @@ tru
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-stdin:1:1: Unexpected word: `tru`.
+(stdin):1:1: Unexpected word: `tru`.
 --
 exit 1
 
@@ -20,6 +20,6 @@ truefalse
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-stdin:1:1: Unexpected word: `truefalse`.
+(stdin):1:1: Unexpected word: `truefalse`.
 --
 exit 1

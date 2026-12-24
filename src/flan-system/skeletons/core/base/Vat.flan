@@ -88,7 +88,7 @@ export final class Vat extends Object {
   > const f = v.init()
   > v.end()
   > f(5)
-  entry5:1:1-4: The vat has ended: The vat was ended by its controller.
+  (entry #5):1:1-4: The vat has ended: The vat was ended by its controller.
   ```
   ---
   public end() :: void {
@@ -155,7 +155,7 @@ export final class Vat extends Object {
   > add(5)
   15
   > v.init(20)
-  entry5:1:1-10: Cannot initialize a vat twice.
+  (entry #5):1:1-10: Cannot initialize a vat twice.
   ```
 
   * args:
@@ -184,7 +184,7 @@ export final class Vat extends Object {
   1
   > const c = v.children[0]
   > v.reap(c)
-  entry6:1:1-9: Cannot reap a vat which has not ended.
+  (entry #6):1:1-9: Cannot reap a vat which has not ended.
   > c.end()
   > v.reap(c)
   > v.children

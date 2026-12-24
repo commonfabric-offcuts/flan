@@ -524,7 +524,7 @@ fn read_whole_text(
     host: &mut dyn ForwarderHost,
 ) -> Result<(String, StreamOrigin), PendingFailure> {
     let mut origin = call_get_location_else_default(fwd, host)?;
-    let mut collector = TextCollector::with_format(origin, fwd.iota_name(), format_name);
+    let mut collector = TextCollector::with_format(origin, fwd.source_name(), format_name);
     let mut first = true;
     loop {
         if host.is_interrupted() {
@@ -568,7 +568,7 @@ fn read_to_end_inner(
             .map(|(text, _)| Some(RuntimeValue::Data(Value::String(Wtf8String::from(text))))),
         DataFormatKind::FlanCode => {
             let (text, origin) = read_whole_text(&fwd, DataFormatKind::FlanCode.name(), host)?;
-            parse_flan_code_text(&text, fwd.iota_name(), origin)
+            parse_flan_code_text(&text, fwd.source_name(), origin)
                 .map(|val| Some(RuntimeValue::Data(val)))
                 .map_err(|e| match e {
                     EvalError::Runtime(re) => PendingFailure::Runtime(re),
@@ -604,7 +604,7 @@ fn read_to_end_inner(
                     Err(e) => Err(PendingFailure::Runtime(map_stream_parse_error(
                         e,
                         df.name(),
-                        fwd.iota_name(),
+                        fwd.source_name(),
                     ))),
                 }
             }
@@ -841,7 +841,7 @@ fn read_series_value(
         Ok(pair) => pair,
         Err(e) => {
             let failure =
-                PendingFailure::Runtime(map_stream_parse_error(e, df.name(), fwd.iota_name()));
+                PendingFailure::Runtime(map_stream_parse_error(e, df.name(), fwd.source_name()));
             let final_err = src.release_remaining(Some(failure)).expect("had error");
             return Err(final_err);
         }
@@ -886,7 +886,7 @@ fn read_separated_string(
         return Ok(None);
     }
     let origin = call_get_location(fwd, host)?;
-    let mut collector = TextCollector::new(origin, fwd.iota_name());
+    let mut collector = TextCollector::new(origin, fwd.source_name());
     let mut piece = FIRST_PIECE_SIZE;
     let mut first = true;
 
@@ -972,7 +972,7 @@ fn read_terminated_string(
     host: &mut dyn ForwarderHost,
 ) -> Result<Option<String>, PendingFailure> {
     let origin = call_get_location(fwd, host)?;
-    let mut collector = TextCollector::new(origin, fwd.iota_name());
+    let mut collector = TextCollector::new(origin, fwd.source_name());
     let mut piece = FIRST_PIECE_SIZE;
     let mut first = true;
 

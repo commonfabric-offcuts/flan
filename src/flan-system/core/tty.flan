@@ -268,9 +268,9 @@ wrong value](../../../docs/flan/functions.md#unknown-keywords-and-keys).
 $ flan
 > import { resolvePalette } from core:tty
 > resolvePalette({ int: { color: "bogus" } }, @rgb)
-entry2:1:1-49: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+(entry #2):1:1-49: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 > resolvePalette({}, @none)
-entry3:1:1-25: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
+(entry #3):1:1-25: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
 ```
 
 ## References

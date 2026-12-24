@@ -76,7 +76,7 @@ $ flan
 > label(order)
 "3 caramel flans"
 > order[@count] + "1"
-entry6:1:1-19: Cannot add a value of class `Int` and one of class `String`.
+(entry #6):1:1-19: Cannot add a value of class `Int` and one of class `String`.
 ```
 
 Given the path of a program, `flan` runs it, with the rest of the command line

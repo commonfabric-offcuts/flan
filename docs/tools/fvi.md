@@ -236,7 +236,7 @@ stdin, and is closed with it (see [Expressions](#expressions)).
 $ printf 'a\n' | fvi --read-format=string --write-format=compact --read-from=- --read-from=-
 "a"
 ""
-stdin: Cannot read from `stdin`: it is closed.
+(stdin): Cannot read from `stdin`: it is closed.
 ```
 
 ### Reading exactly one value
@@ -342,7 +342,7 @@ $ printf 'const x = 1
 @core.flan.ast.Program@1
 
 $ printf 'x y' | fvi --read-format=flan-code
-stdin:1:3: Unexpected token `y`; expected an expression operator or end of statement.
+(stdin):1:3: Unexpected token `y`; expected an expression operator or end of statement.
 
 $ fvi --read-format=flan-code:multi < /dev/null
 fvi: `flan-code` does not take the `multi` variant (it reads a whole program).
@@ -386,15 +386,15 @@ reading one value); and with `flan-code`, each is parsed as a program, whose AST
 is the value, as [Flan code](#reading-flan-code) is read.
 An argument that does not parse is a usage error naming the argument's position,
 found before any input is read, and located in the argument's text:
-``argument #2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
-argument is a whole item, and is accepted with no arguments to describe.
+``(argument #2):1:1: Unexpected word: `x`.`` The option takes no variants, since
+an argument is a whole item, and is accepted with no arguments to describe.
 
 ```console
 $ fvi --no-read --write-format=compact 'args' one '[2]'
 ["one","[2]"]
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'args' one '[2]'
-argument #1:1:1: Unexpected word: `one`.
+(argument #1):1:1: Unexpected word: `one`.
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'args' '"one"' '[2]'
 ["one",[2]]
@@ -621,7 +621,7 @@ of its statements, is a usage error, found before any input is read.
 $ fvi 'it[0] + 1' <<<$'[1]\n[2]\n[]\n[4]'
 2
 3
-stdin: program:1:1-5: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:1-5: Cannot use an expression which produces `void` as a method argument.
 ```
 
 ### Loading the program from a file
@@ -653,7 +653,7 @@ without a path, the option repeated, and a file that cannot be opened:
 <code>fvi: --load-from: <i>path</i>: Cannot open file: <i>code</i>.</code> A
 program that does not parse, or whose text is not UTF-8, is the usage error a
 program on the command line which does not parse would give
-(<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>), located in the
+(<code>(program):<i>line</i>:<i>column</i>: <i>message</i></code>), located in the
 file instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
 <i>message</i></code>.
 
@@ -848,7 +848,7 @@ $ fvi --write-format=json <<<'{ a: 1.0, b: [true, "x"] }'
 }
 
 $ fvi --write-format=json <<<'{ a: 1 }'
-stdin: Cannot write a value of class `Int` as JSON.
+(stdin): Cannot write a value of class `Int` as JSON.
 ```
 
 ### Writing to a file
@@ -941,10 +941,10 @@ is written as the openers of its first 512 levels, and a JSON array with an
 
 ```console
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
-[1.5,--read-value #1: Cannot write a value of class `Int` as JSON.
+[1.5,(value #1): Cannot write a value of class `Int` as JSON.
 
 $ fvi --incremental-writes=off --write-format=json:compact --read-value='[1.5, 2]' 2>&1
---read-value #1: Cannot write a value of class `Int` as JSON.
+(value #1): Cannot write a value of class `Int` as JSON.
 ```
 
 With `on`, `fvi` never holds a result's whole text, so the text of a result
@@ -1163,9 +1163,9 @@ an expression that cannot be parsed. Each is reported as one line on stderr,
 which begins with that position, with no `fvi:` and no pointer to `--help`:
 
 <pre>
-argument #<i>N</i>:<i>line</i>:<i>column</i>: <i>message</i>        (an argument that does not
+(argument #<i>N</i>):<i>line</i>:<i>column</i>: <i>message</i>      (an argument that does not
                                                  parse)
-argument #<i>N</i>: <i>message</i>                    (one which the engine fails
+(argument #<i>N</i>): <i>message</i>                  (one which the engine fails
                                                  in parsing)
 <i>program</i>:<i>line</i>:<i>column</i>: <i>message</i>            (a syntax error in the
                                                  expression)
@@ -1191,10 +1191,11 @@ stderr:
                                                             and column)
 </pre>
 
-_source_ names the input: `stdin`, the path given to `--read-from`, or
-<code>--read-value #<i>N</i></code> for the N-th `--read-value` option; with
-`--no-read` there is no source, and the runtime-error form has no
-<code><i>source</i>:</code> part. _program_ is `program`, or the path given to
+_source_ names the input: `(stdin)`, the path given to `--read-from`, or
+<code>(value #<i>N</i>)</code> for the N-th `--read-value` option (see [the
+names of sources](../flan/errors.md#the-names-of-sources)); with `--no-read`
+there is no source, and the runtime-error form has no
+<code><i>source</i>:</code> part. _program_ is `(program)`, or the path given to
 `--load-from`, and the lines and columns locate the extent of the part of the
 program's text where the error arose, from its first character through its last;
 a part which crosses lines ends <code>-<i>endLine</i>:<i>endColumn</i></code>,
@@ -1207,17 +1208,17 @@ parsing the program, an argument, or the input, in evaluating the program, or in
 writing a result, has no line and column, and is reported with the message of
 the problem [`EngineFailure`](../flan/errors.md#enginefailure), whose entry
 states what is promised of it: for running out of stack, as a program whose
-recursion is too deep does, this implementation reports
-<code><i>source</i>: The engine failed: the stack overflowed.</code>. In parsing
-an argument, <code>argument #<i>N</i></code> is in place of _source_; in parsing
-the program, there is nothing in its place; and for both, the exit status is a
-usage error's. A program that does not parse is reported with a usage error's
-exit status, but located rather than begun with `fvi:`, and with no second line:
-<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>, the same
+recursion is too deep does, this implementation reports <code><i>source</i>: The
+engine failed: the stack overflowed.</code>. In parsing an argument,
+<code>(argument #<i>N</i>)</code> is in place of _source_; in parsing the
+program, there is nothing in its place; and for both, the exit status is a usage
+error's. A program that does not parse is reported with a usage error's exit
+status, but located rather than begun with `fvi:`, and with no second line:
+<code>(program):<i>line</i>:<i>column</i>: <i>message</i></code>, the same
 _message_ the errors page specifies; for a program loaded with `--load-from`,
 the location is <code><i>path</i>:<i>line</i>:<i>column</i></code>. An
 argument's value that does not parse (`--arg-format`) is reported the same way,
-located in the argument (<code>argument #<i>N</i>:<i>line</i>:<i>column</i>:
+located in the argument (<code>(argument #<i>N</i>):<i>line</i>:<i>column</i>:
 <i>message</i></code>).
 
 ## Typical shell usage

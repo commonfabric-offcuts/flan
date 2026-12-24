@@ -87,7 +87,7 @@ $ fvi --no-read --write-format=compact --load-from=instanceof.flan
 $ fvi --no-read 'Any."op instanceof from"()'
 --
 stderr:
-program:1:1-26: Method `."op instanceof from"()` takes 1 argument; got 0.
+(program):1:1-26: Method `."op instanceof from"()` takes 1 argument; got 0.
 --
 exit 1
 
@@ -127,7 +127,7 @@ $ fvi --no-read --write-format=compact --load-from=fromIntrinsics.flan
 $ fvi --no-read 'import { NoSuchClass } from core:base; NoSuchClass'
 --
 stderr:
-program:1:1-37: Cannot import `NoSuchClass` from `core:base`: it has no `NoSuchClass`.
+(program):1:1-37: Cannot import `NoSuchClass` from `core:base`: it has no `NoSuchClass`.
 --
 exit 2
 
@@ -148,13 +148,13 @@ $ fvi --no-read --write-format=debug:compact '[(1).class, "x".class, [1].class, 
 $ fvi --no-read 'errors.messageOf."get class"(1)'
 --
 stderr:
-program:1:1-31: Method `."get class"()` takes 0 arguments; got 1.
+(program):1:1-31: Method `."get class"()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'stdout.class()'
 --
 stderr:
-program:1:1-14: Cannot call `.class()` on `stdout`: it has no such method.
+(program):1:1-14: Cannot call `.class()` on `stdout`: it has no such method.
 --
 exit 1

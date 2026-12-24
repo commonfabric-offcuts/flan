@@ -100,14 +100,14 @@ $ flan --eval 'fn f(x) => x; => f(@result)'
 $ fvi --no-read 'f(); unused fn f() => 1'
 --
 stderr:
-program:1:1: Unbound variable: `f`.
+(program):1:1: Unbound variable: `f`.
 --
 exit 2
 
 $ fvi --no-read 'fn a() => b(); unused const x = 1; unused fn b() => 2; a()'
 --
 stderr:
-program:1:11: Unbound variable: `b`.
+(program):1:11: Unbound variable: `b`.
 --
 exit 2
 
@@ -119,28 +119,28 @@ exit 2
 $ fvi --no-read 'fn f() => 1; fn f() => 2'
 --
 stderr:
-program:1:17: Cannot declare `f` twice.
+(program):1:17: Cannot declare `f` twice.
 --
 exit 2
 
 $ fvi --no-read 'const f = 1; fn f() => 2'
 --
 stderr:
-program:1:17: Cannot declare `f` twice.
+(program):1:17: Cannot declare `f` twice.
 --
 exit 2
 
 $ fvi --no-read 'fn f() => 1; const f = 2'
 --
 stderr:
-program:1:20: Cannot declare `f` twice.
+(program):1:20: Cannot declare `f` twice.
 --
 exit 2
 
 $ flan --eval '{ fn g() => 1; g(); fn g() => 2 }'
 --
 stderr:
-program:1:24: Cannot declare `g` twice.
+(program):1:24: Cannot declare `g` twice.
 --
 exit 1
 

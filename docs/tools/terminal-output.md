@@ -239,7 +239,7 @@ At a terminal:
 ```console
 $ flan --eval 'stdout.printStr("partial"); [1][@x]'
 partial
-program:1:29-35: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:29-35: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 ## Palette overrides

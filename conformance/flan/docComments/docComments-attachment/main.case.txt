@@ -278,7 +278,7 @@ $ flan --debug-ast=docs --eval -- "$(cat commandLine.txt)"
     """,
   span: {
     length: 14,
-    path: "program",
+    path: "(program)",
     start: 39
   }
 }
@@ -303,7 +303,7 @@ $ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.as
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, doc: @nope }'
 --
 stderr:
-program: At `doc`: Expected a `string`; got a value of class `Symbol`.
+(program): At `doc`: Expected a `string`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -324,7 +324,7 @@ $ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.as
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, resultDoc: 1 } }'
 --
 stderr:
-program: At `body.resultDoc`: Expected a `string`; got a value of class `Int`.
+(program): At `body.resultDoc`: Expected a `string`; got a value of class `Int`.
 --
 exit 1
 

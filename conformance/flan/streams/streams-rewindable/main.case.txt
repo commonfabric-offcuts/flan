@@ -54,42 +54,42 @@ $ fvi --no-read --write-format=debug:compact 'const r = new base.RewindableInput
 $ flan --eval 'import { InputStream } from core:base; unused class Sub extends InputStream {}' < empty.txt
 --
 stderr:
-program:1:65-75: Cannot extend class `InputStream`: it is sealed.
+(program):1:65-75: Cannot extend class `InputStream`: it is sealed.
 --
 exit 1
 
 $ flan --eval 'import { RewindableInputStream } from core:base; unused class Sub extends RewindableInputStream {}' < empty.txt
 --
 stderr:
-program:1:75-95: Cannot extend class `RewindableInputStream`: it is final.
+(program):1:75-95: Cannot extend class `RewindableInputStream`: it is final.
 --
 exit 1
 
 $ flan --eval 'import { StreamMark } from core:base; unused class Sub extends StreamMark {}' < empty.txt
 --
 stderr:
-program:1:64-73: Cannot extend class `StreamMark`: it is final.
+(program):1:64-73: Cannot extend class `StreamMark`: it is final.
 --
 exit 1
 
 $ flan --eval 'import { StreamMark } from core:base; new StreamMark()' < empty.txt
 --
 stderr:
-program:1:39-54: Cannot make an instance of class `StreamMark` with `new`.
+(program):1:39-54: Cannot make an instance of class `StreamMark` with `new`.
 --
 exit 1
 
 $ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(1)' < empty.txt
 --
 stderr:
-program:1:50-77: Argument 1 of `."op new"()` must be an `InputStream`; got a value of class `Int`.
+(program):1:50-77: Argument 1 of `."op new"()` must be an `InputStream`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(stdin, z: 1, a: 2)' < empty.txt
 --
 stderr:
-program:1:50-93: Method `."op new"()` takes no keyword arguments `a` and `z`.
+(program):1:50-93: Method `."op new"()` takes no keyword arguments `a` and `z`.
 --
 exit 1
 
@@ -125,8 +125,8 @@ $ flan locations.flan < badUtf8.txt
     column: 1,
     line: 1
   },
-  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
-  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  "(stdin):1:1: Invalid UTF-8 byte sequence at byte 0.",
+  "(stdin):1:1: Invalid UTF-8 byte sequence at byte 0.",
   #0x[ff],
   {
     byte: 1,
@@ -221,14 +221,14 @@ $ flan zeroLimit.flan < alpha.txt
 $ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); r.mark(maxBytes: "x")' < alpha.txt
 --
 stderr:
-program:1:94-114: Keyword argument `maxBytes` must be an `Int`; got a value of class `String`.
+(program):1:94-114: Keyword argument `maxBytes` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); r.mark(maxBytes: -1)' < alpha.txt
 --
 stderr:
-program:1:94-113: Keyword argument `maxBytes` must not be negative; got `-1`.
+(program):1:94-113: Keyword argument `maxBytes` must not be negative; got `-1`.
 --
 exit 1
 
@@ -298,21 +298,21 @@ $ flan readSome.flan < alpha.txt
 $ flan --eval 'stdin.readSome("x")' < alpha.txt
 --
 stderr:
-program:1:1-19: Argument 1 of `.readSome()` must be an `Int`; got a value of class `String`.
+(program):1:1-19: Argument 1 of `.readSome()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'stdin.readSome(-1)' < alpha.txt
 --
 stderr:
-program:1:1-18: Argument 1 of `.readSome()` must not be negative; got `-1`.
+(program):1:1-18: Argument 1 of `.readSome()` must not be negative; got `-1`.
 --
 exit 1
 
 $ flan --eval 'stdin.close(); stdin.readSome(1)' < alpha.txt
 --
 stderr:
-program:1:16-32: Cannot read from `stdin`: it is closed.
+(program):1:16-32: Cannot read from `stdin`: it is closed.
 --
 exit 1
 
@@ -421,14 +421,14 @@ $ printf '1 {"a": 2}\nline\n@sym' | flan --eval "$(cat sharedByReaders.flan)"
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin)' < nums.txt
 --
 stderr:
-program:1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
+(program):1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.reader(stdin, split: @newlineTerminated)' < nums.txt
 --
 stderr:
-program:1:42-88: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
+(program):1:42-88: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
 --
 exit 1
 

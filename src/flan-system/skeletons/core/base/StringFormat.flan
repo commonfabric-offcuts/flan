@@ -44,7 +44,7 @@ export final class StringFormat extends DataFormat {
     * text: The text. A `string` is the result as it is, and a `blob` is
       decoded.
     * path: What to call the text in the location of a syntax error; by default,
-      `"text"`.
+      `"(text)"`.
   * returns: The string.
   ---
   public parse(

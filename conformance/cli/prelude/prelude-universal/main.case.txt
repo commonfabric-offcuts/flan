@@ -68,21 +68,21 @@ $ fvi --no-read 'base.OutputStream.name'
 $ fvi --no-read 'const String = 1'
 --
 stderr:
-program:1:7: Cannot declare `String` twice.
+(program):1:7: Cannot declare `String` twice.
 --
 exit 2
 
 $ fvi --no-read 'fn Error() => 1; 2'
 --
 stderr:
-program:1:4: Cannot declare `Error` twice.
+(program):1:4: Cannot declare `Error` twice.
 --
 exit 2
 
 $ fvi --no-read 'import { Int } from core:base; 1'
 --
 stderr:
-program:1:10: Cannot declare `Int` twice.
+(program):1:10: Cannot declare `Int` twice.
 --
 exit 2
 
@@ -156,7 +156,7 @@ $ flan --debug-ast --eval '1 as Float'
   ],
   span: {
     length: 10,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -181,7 +181,7 @@ $ flan --eval "$(cat astIntrinsics.fval1)"
 $ flan --eval "$(cat astDeclares.fval1)"
 --
 stderr:
-program: At `body`: Cannot declare `Float` twice.
+(program): At `body`: Cannot declare `Float` twice.
 --
 exit 1
 

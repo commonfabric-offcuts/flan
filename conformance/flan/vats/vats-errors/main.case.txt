@@ -160,28 +160,28 @@ $ flan --eval "$(cat child.flan exit.flan)"
 $ flan --eval 'vats.make(1)'
 --
 stderr:
-program:1:1-12: Argument 1 of `.make()` must be a `Program`: At the root: Expected a Flan AST node; got a value of class `Int`.
+(program):1:1-12: Argument 1 of `.make()` must be a `Program`: At the root: Expected a Flan AST node; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => x"))'
 --
 stderr:
-program:1:1-55: Unbound variable: `x`.
+(program):1:1-55: Unbound variable: `x`.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("import { nope } from core:base\n=> nope"))'
 --
 stderr:
-program:1:1-80: Cannot import `nope` from `core:base`: it has no `nope`.
+(program):1:1-80: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1\n=> 2"))'
 --
 stderr:
-program:1:1-61: Argument 1 of `.make()` must be a `Program`: A program which declares `main` has no result of its own.
+(program):1:1-61: Argument 1 of `.make()` must be a `Program`: A program which declares `main` has no result of its own.
 --
 exit 1
 
@@ -216,7 +216,7 @@ $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { nope } from 
   source: "core:base",
   span: {
     length: 30,
-    path: "text",
+    path: "(text)",
     start: 0
   }
 }
@@ -241,7 +241,7 @@ $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn main() => x")) } c
   reference: "x",
   span: {
     length: 1,
-    path: "text",
+    path: "(text)",
     start: 13
   }
 }
@@ -250,7 +250,7 @@ $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn main() => x")) } c
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("let G = Int; const x :: G = 1; => x"))'
 --
 stderr:
-program:1:1-76: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:1-76: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 

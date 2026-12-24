@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact '[stdin.class.name, stdout.class.name, st
 $ fvi --no-read 'vats'
 --
 stderr:
-program:1:1-4: Unbound variable: `vats`.
+(program):1:1-4: Unbound variable: `vats`.
 --
 exit 2
 
@@ -63,7 +63,7 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.write(stdout, [1.5], la
 --
 
 $ fvi --no-read --write-format=compact 'try { [1][@x] } catch (e) { => [errors.messageOf(e), errors.locationOf(e)] }'
-["Index must be an `Int`; got a value of class `Symbol`.","program@6+7"]
+["Index must be an `Int`; got a value of class `Symbol`.","(program)@6+7"]
 --
 
 $ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexNotInt@1 { className: @Symbol })]'
@@ -80,14 +80,14 @@ $ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@lo
 $ fvi --no-read 'dataFormats'
 --
 stderr:
-program:1:1: Cannot use namespace `dataFormats` as a value; name one of its bindings, `dataFormats.<name>`.
+(program):1:1: Cannot use namespace `dataFormats` as a value; name one of its bindings, `dataFormats.<name>`.
 --
 exit 2
 
 $ fvi --no-read 'dataFormats.yaml'
 --
 stderr:
-program:1:1-16: Cannot import `dataFormats.yaml`: `core:dataFormats` has no `yaml`.
+(program):1:1-16: Cannot import `dataFormats.yaml`: `core:dataFormats` has no `yaml`.
 --
 exit 2
 
@@ -97,14 +97,14 @@ exit 2
 $ fvi --no-read 'json'
 --
 stderr:
-program:1:1-4: Unbound variable: `json`.
+(program):1:1-4: Unbound variable: `json`.
 --
 exit 2
 
 $ fvi --no-read 'core'
 --
 stderr:
-program:1:1-4: Unbound variable: `core`; import what is used from a `core:` source, such as `import { json } from core:dataFormats`.
+(program):1:1-4: Unbound variable: `core`; import what is used from a `core:` source, such as `import { json } from core:dataFormats`.
 --
 exit 2
 
@@ -120,21 +120,21 @@ $ fvi --no-read 'const stdout = 1; stdout'
 $ fvi --no-read 'const dataFormats = @mine; dataFormats'
 --
 stderr:
-program:1:7: Cannot declare `dataFormats` twice.
+(program):1:7: Cannot declare `dataFormats` twice.
 --
 exit 2
 
 $ flan --eval 'const errors = []; => errors'
 --
 stderr:
-program:1:7: Cannot declare `errors` twice.
+(program):1:7: Cannot declare `errors` twice.
 --
 exit 1
 
 $ flan --eval 'import { tty } from core:; => 1'
 --
 stderr:
-program:1:10: Cannot declare `tty` twice.
+(program):1:10: Cannot declare `tty` twice.
 --
 exit 1
 
@@ -201,7 +201,7 @@ $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
   ],
   span: {
     length: 38,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -232,7 +232,7 @@ exit 1
 $ flan - < unimported.flan
 --
 stderr:
-stdin:1:1-11: Unbound variable: `dataFormats`.
+(stdin):1:1-11: Unbound variable: `dataFormats`.
 --
 exit 1
 

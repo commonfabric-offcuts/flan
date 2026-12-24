@@ -21,14 +21,14 @@ $ fvi --no-read --load-from=instance-writes.flan --write-format=compact
 $ flan --eval 'class C { let x :: Int = "no"; public get() => x }; => new C()'
 --
 stderr:
-program:1:20-22: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:20-22: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { let x :: Int = 1; public set(v) { x = v }; public get() => x }; const c = new C(); c.set("no"); => c.get()'
 --
 stderr:
-program:1:45-49: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:45-49: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -44,28 +44,28 @@ $ fvi --no-read --load-from=ctor-writes.flan --write-format=compact
 $ flan --eval 'class C { let x :: Int = 0; constructor(x) {}; public get() => x }'
 --
 stderr:
-program:1:11: Cannot assign instance variable `x` twice.
+(program):1:11: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class C { let x :: Int; constructor(?x) {}; public get() => x }'
 --
 stderr:
-program:1:37: Cannot bind instance variable `x` to an optional argument: declare it `let x :: ?Int`.
+(program):1:37: Cannot bind instance variable `x` to an optional argument: declare it `let x :: ?Int`.
 --
 exit 1
 
 $ flan --eval 'class C { let x :: Int; constructor(x) {}; public get() => x }; => new C("no")'
 --
 stderr:
-program:1:37: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:37: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { let x :: Int; constructor(f) { if (f) { x = 1 } else { x = "no" } }; public get() => x }; => new C(false)'
 --
 stderr:
-program:1:66-73: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:66-73: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -82,14 +82,14 @@ $ fvi --no-read --load-from=ctor-kinds-and-super.flan --write-format=compact
 $ flan --eval 'class C { let x :: Int = 1; constructor() { super(); x = "s" }; public get() => x }; => new C()'
 --
 stderr:
-program:1:54-60: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:54-60: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class Base { let x :: Int; constructor(x) {}; public get() => x }; class Sub extends Base { constructor(a) { super(a) } }; => new Sub("no")'
 --
 stderr:
-program:1:40: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:40: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -105,14 +105,14 @@ $ fvi --no-read --load-from=static-writes.flan --write-format=compact
 $ flan --eval 'class S { static let x :: Int = "no"; static public get() => x }; => S'
 --
 stderr:
-program:1:27-29: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:27-29: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class S { static let x :: Int; static { x = "no" }; static public get() => x }; => S'
 --
 stderr:
-program:1:41-48: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:41-48: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -158,56 +158,56 @@ $ fvi --no-read --load-from=custom-guard.flan --write-format=compact
 $ flan --eval 'class C { let x :: void = 1; public get() => x }; => C'
 --
 stderr:
-program:1:20: Cannot use `void` as a declaration guard.
+(program):1:20: Cannot use `void` as a declaration guard.
 --
 exit 1
 
 $ flan --eval 'class C { static let x :: ?void; static public get() => ?x }; => C'
 --
 stderr:
-program:1:28: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
+(program):1:28: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
 --
 exit 1
 
 $ flan --eval 'class C { let ?x :: Int }; => C'
 --
 stderr:
-program:1:15: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:15: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
 $ flan --eval 'class C { static let ?x :: ?Int = 1 }; => C'
 --
 stderr:
-program:1:22: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:22: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
 $ flan --eval 'class C { let G :: G = 1; public get() => G }; => C'
 --
 stderr:
-program:1:20: Cannot use instance variable `G` before it is assigned.
+(program):1:20: Cannot use instance variable `G` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class C { let x :: G = 1; constructor(unused G) {}; public get() => x }; => C'
 --
 stderr:
-program:1:20: Cannot use `G` in a guard: the constructor declares an argument of that name.
+(program):1:20: Cannot use `G` in a guard: the constructor declares an argument of that name.
 --
 exit 1
 
 $ flan --eval 'class C { let G = Int; let x :: G = 1; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:33: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:33: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
 $ flan --eval 'class C { static let G = Int; static let x :: G = 1; static public get() => [G, x] }; => C'
 --
 stderr:
-program:1:47: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:47: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 

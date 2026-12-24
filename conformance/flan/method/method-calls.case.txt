@@ -19,56 +19,56 @@ $ fvi --write-format=compact 'it.class.name; it.hash(@fid1)' < value-1.fval
 $ fvi 'it.hash(@md5)' < value-1.fval
 --
 stderr:
-stdin: program:1:1-13: Unknown hash algorithm: `md5`.
+(stdin): (program):1:1-13: Unknown hash algorithm: `md5`.
 --
 exit 1
 
 $ fvi 'it.hash()' < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Method `.hash()` takes 1 argument; got 0.
+(stdin): (program):1:1-9: Method `.hash()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi 'it.hash(@a, @b)' < value-1.fval
 --
 stderr:
-stdin: program:1:1-15: Method `.hash()` takes 1 argument; got 2.
+(stdin): (program):1:1-15: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi 'it.hash(1)' < value-1.fval
 --
 stderr:
-stdin: program:1:1-10: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
+(stdin): (program):1:1-10: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it.hash({ a: 1 })' < value-1.fval
 --
 stderr:
-stdin: program:1:1-17: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Record`.
+(stdin): (program):1:1-17: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Record`.
 --
 exit 1
 
 $ fvi it.hash < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: Cannot get `.hash` of a value of class `Array`.
+(stdin): (program):1:1-7: Cannot get `.hash` of a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it.length()' < value-1.fval
 --
 stderr:
-stdin: program:1:1-11: Cannot call `.length()` on a value of class `Array`.
+(stdin): (program):1:1-11: Cannot call `.length()` on a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it.class()' < value-1.fval
 --
 stderr:
-stdin: program:1:1-10: Cannot call `.class()` on a value of class `Array`.
+(stdin): (program):1:1-10: Cannot call `.class()` on a value of class `Array`.
 --
 exit 1
 
@@ -101,35 +101,35 @@ $ fvi --write-format=compact \
 $ fvi 'it.hash("fid1")' < value-2.fval
 --
 stderr:
-stdin: program:1:1-15: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.
+(stdin): (program):1:1-15: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi 'it.hash([1])' < value-2.fval
 --
 stderr:
-stdin: program:1:1-12: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Array`.
+(stdin): (program):1:1-12: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it.hash(null)' < value-2.fval
 --
 stderr:
-stdin: program:1:1-13: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Null`.
+(stdin): (program):1:1-13: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Null`.
 --
 exit 1
 
 $ fvi 'it.hash(@"")' < value-2.fval
 --
 stderr:
-stdin: program:1:1-12: Unknown hash algorithm: ``.
+(stdin): (program):1:1-12: Unknown hash algorithm: ``.
 --
 exit 1
 
 $ fvi 'it.hash(@FID1)' < value-2.fval
 --
 stderr:
-stdin: program:1:1-14: Unknown hash algorithm: `FID1`.
+(stdin): (program):1:1-14: Unknown hash algorithm: `FID1`.
 --
 exit 1
 
@@ -148,14 +148,14 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-3.fval
 $ fvi 'it.hash(@fid1, 1)' < value-3.fval
 --
 stderr:
-stdin: program:1:1-17: Method `.hash()` takes 1 argument; got 2.
+(stdin): (program):1:1-17: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi 'it.hash(#0x [ff])' < value-3.fval
 --
 stderr:
-stdin: program:1:1-17: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Blob`.
+(stdin): (program):1:1-17: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Blob`.
 --
 exit 1
 
@@ -176,7 +176,7 @@ $ fvi --write-format=compact \
 $ fvi 'it.hash(#T@1(1))' < value-4.fval
 --
 stderr:
-stdin: program:1:1-16: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Pickle`.
+(stdin): (program):1:1-16: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Pickle`.
 --
 exit 1
 
@@ -195,7 +195,7 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-5.fval
 $ fvi 'it.hash(1.5)' < value-5.fval
 --
 stderr:
-stdin: program:1:1-12: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Float`.
+(stdin): (program):1:1-12: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Float`.
 --
 exit 1
 
@@ -249,35 +249,35 @@ value-9.fval:
 $ fvi it.constructor < value-9.fval
 --
 stderr:
-stdin: program:1:1-14: Cannot get `.constructor` of a value of class `Array`.
+(stdin): (program):1:1-14: Cannot get `.constructor` of a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it.get(0)' < value-9.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot call `.get()` on a value of class `Array`.
+(stdin): (program):1:1-9: Cannot call `.get()` on a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it.toString()' < value-9.fval
 --
 stderr:
-stdin: program:1:1-13: Cannot call `.toString()` on a value of class `Array`.
+(stdin): (program):1:1-13: Cannot call `.toString()` on a value of class `Array`.
 --
 exit 1
 
 $ fvi it.bogus < value-9.fval
 --
 stderr:
-stdin: program:1:1-8: Cannot get `.bogus` of a value of class `Array`.
+(stdin): (program):1:1-8: Cannot get `.bogus` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '(1).length()'
 --
 stderr:
-program:1:1-12: Cannot call `.length()` on a value of class `Int`.
+(program):1:1-12: Cannot call `.length()` on a value of class `Int`.
 --
 exit 1
 
@@ -301,34 +301,34 @@ $ fvi --write-format=compact 'it."op []"(0); it[0]; it."length"; it.length' < va
 $ fvi 'it."constructor"' < value-10.fval
 --
 stderr:
-stdin: program:1:1-16: Cannot get `.constructor` of a value of class `Array`.
+(stdin): (program):1:1-16: Cannot get `.constructor` of a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it."op []"' < value-10.fval
 --
 stderr:
-stdin: program:1:1-10: Cannot get `."op []"` of a value of class `Array`.
+(stdin): (program):1:1-10: Cannot get `."op []"` of a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it."no such"' < value-10.fval
 --
 stderr:
-stdin: program:1:1-12: Cannot get `."no such"` of a value of class `Array`.
+(stdin): (program):1:1-12: Cannot get `."no such"` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '(1)."op []"(0)'
 --
 stderr:
-program:1:1-14: Cannot index a value of class `Int`.
+(program):1:1-14: Cannot index a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it.(' < value-10.fval
 --
 stderr:
-program:1:4: Unexpected token `(`; expected an identifier or a string.
+(program):1:4: Unexpected token `(`; expected an identifier or a string.
 --
 exit 2

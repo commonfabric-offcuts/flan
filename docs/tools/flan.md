@@ -47,9 +47,9 @@ statement](../flan/functions.md#function-statements) is no expression). The path
 program's text itself, and `-` is then just that text.
 
 The program's name, which locations and the AST's spans give, is the path as
-given; `stdin` for a program read from stdin, as `fvi` names stdin; and
-`program` for one given with `--eval`, as `fvi` names the program it is
-given.
+given; `(stdin)` for a program read from stdin, as `fvi` names stdin; and
+`(program)` for one given with `--eval`, as `fvi` names the program it is
+given (see [the names of sources](../flan/errors.md#the-names-of-sources)).
 
 A program may also be given as its AST (see [below](#running-an-ast)): text
 which begins with the [FVAL1](../formats/fval1/README.md) format prefix
@@ -166,7 +166,7 @@ status 3
 $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
-stdin:2:21-36: Cannot read from `stdin`: it is closed.
+(stdin):2:21-36: Cannot read from `stdin`: it is closed.
 $ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read()[1], r.read()[@a]]'
 [
   2,
@@ -367,11 +367,11 @@ echoed by the terminal, and a read of `stdin` in the entry may read it; one
 which the entry does not read reaches the next prompt, which drops it.
 
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
-to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
-and so on, and runtime errors inside functions defined by earlier entries
+to `stderr` without ending the session. Entries are named `(entry #1)`, `(entry
+#2)`, and so on, and runtime errors inside functions defined by earlier entries
 locate back to the entry that defined them. When an entry raises an ordinary
-runtime error (one a `try` block could catch), it unwinds normally: mutations
-to earlier `let` variables, opened files, created child vats, and I/O that ran
+runtime error (one a `try` block could catch), it unwinds normally: mutations to
+earlier `let` variables, opened files, created child vats, and I/O that ran
 before the error remain, while the failing entry's new top-level declarations
 and imports are not committed.
 
@@ -383,7 +383,7 @@ $ flan
 > total
 5
 > add("x")
-entry2:1:25-34: Cannot add a value of class `Int` and one of class `String`.
+(entry #2):1:25-34: Cannot add a value of class `Int` and one of class `String`.
 > total
 6
 > _ * 2
@@ -405,7 +405,7 @@ left off, with no newline before it.
 $ flan
 > stdout.printStr("partial"); [1][@x]
 partial
-entry1:1:29-35: Index must be an `Int`; got a value of class `Symbol`.
+(entry #1):1:29-35: Index must be an `Int`; got a value of class `Symbol`.
 > stdout.printStr("partial")
 partial
 > stdout.printStr("partial "); 1
@@ -612,21 +612,21 @@ flan: Missing program path (use `flan -` to read a program from stdin).
 Try `flan --help`.
 ```
 
-A message with a position to cite begins with it, in the forms the
-[errors page](../flan/errors.md#location) gives, and has no `flan:` before it;
-only a message with nothing to locate (a usage error, or a file that cannot be
-opened, <code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>) begins
-with `flan:`. A program whose read fails partway, as with an I/O error, is
-reported as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`stdin` for
-`-`). In both, _code_ is the host's error code alone, such as `ENOENT` or `EIO`;
-a host that gives none leaves it out (`Cannot open file.`). Runtime errors are
-located at the extent of the part of the program where they arose:
+A message with a position to cite begins with it, in the forms the [errors
+page](../flan/errors.md#location) gives, and has no `flan:` before it; only a
+message with nothing to locate (a usage error, or a file that cannot be opened,
+<code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>) begins with
+`flan:`. A program whose read fails partway, as with an I/O error, is reported
+as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`). In
+both, _code_ is the host's error code alone, such as `ENOENT` or `EIO`; a host
+that gives none leaves it out (`Cannot open file.`). Runtime errors are located
+at the extent of the part of the program where they arose:
 
 ```console
 $ flan --eval '[1, 2][@x]'
-program:1:1-10: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:1-10: Index must be an `Int`; got a value of class `Symbol`.
 $ flan --eval 'it'
-program:1:1-2: Unbound variable: `it`.
+(program):1:1-2: Unbound variable: `it`.
 ```
 
 A failure of the engine in parsing the program, in running it, or in writing its
@@ -641,12 +641,12 @@ The engine failed: the stack overflowed.
 ```
 
 Input which a reader cannot read is a syntax error located in the
-input, as `fvi` locates one, `stdin` and the line and column from where the
+input, as `fvi` locates one, `(stdin)` and the line and column from where the
 rewindable stream started:
 
 ```console
 $ printf '1\n[2, ]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read(), r.read()]'
-stdin:2:3: Trailing comma not allowed.
+(stdin):2:3: Trailing comma not allowed.
 ```
 
 ## Running an AST
@@ -674,7 +674,7 @@ text's is. A value which is not a Flan AST, or whose root is not a
 
 ```console
 $ flan --eval 'fval1: #core.flan.ast.Literal@1 { value: 1 }'
-program: At the root: Expected a `Program`; got a `Literal`.
+(program): At the root: Expected a `Program`; got a `Literal`.
 ```
 
 The AST's spans point into the source it was parsed from, which `flan` does
@@ -685,7 +685,7 @@ the path being the source's as the AST names it (or else the program's name):
 
 ```console
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
-stdin@3+7: Index must be an `Int`; got a value of class `Symbol`.
+(stdin)@3+7: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 ## Writing the AST
@@ -715,7 +715,7 @@ $ flan --debug-ast --eval 'x'
   },
   span: {
     length: 1,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

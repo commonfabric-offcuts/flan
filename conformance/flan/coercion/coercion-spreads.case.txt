@@ -150,7 +150,7 @@ $ flan --debug-ast --eval '[...xs, ...[1]]'
   },
   span: {
     length: 15,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -200,7 +200,7 @@ $ flan --debug-ast --eval '{ ...r }'
   },
   span: {
     length: 8,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -260,7 +260,7 @@ $ flan --debug-ast --eval 'f(...xs)'
   },
   span: {
     length: 8,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -341,7 +341,7 @@ $ flan --debug-ast --eval 'f(...: r)'
   },
   span: {
     length: 9,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

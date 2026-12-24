@@ -138,7 +138,7 @@ export class ShellHarness {
    * location, if any, and what it says up to that.
    */
   static #UNSUPPORTED_REGEX =
-    /^(?:\S+?:\d+:\d+(?:-[\d:]+)?: )?(.*?\bnot (?:supported yet|yet implemented)\b)/i;
+    /^(?:(?:\([^)]*\)|\S+?):\d+:\d+(?:-[\d:]+)?: )?(.*?\bnot (?:supported yet|yet implemented)\b)/i;
 
   /**
    * Parses a `--timeout=<seconds>` value into milliseconds for {@link #run}.

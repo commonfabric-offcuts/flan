@@ -29,7 +29,7 @@ $ fvi --no-read --load-from=calls.flan --write-format=compact
 $ flan --eval 'class C { unused fn h() => 1 }; => new C().h()'
 --
 stderr:
-program:1:36-46: Cannot call `.h()` on `C`: it has no such method.
+(program):1:36-46: Cannot call `.h()` on `C`: it has no such method.
 --
 exit 1
 

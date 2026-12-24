@@ -26,7 +26,7 @@ $ fvi --read-format=jsonc --write-format=compact < onlyComments.jsonc
 $ fvi --read-format=jsonc:whole-file < onlyComments.jsonc
 --
 stderr:
-stdin:3:1: Expected a value; found none.
+(stdin):3:1: Expected a value; found none.
 --
 exit 1
 
@@ -47,42 +47,42 @@ $ fvi --read-format=jsonc --write-format=compact --read-value='"// not a comment
 $ fvi --read-format=jsonc --read-value='[1, 2,]'
 --
 stderr:
---read-value #1:1:7: Unexpected token `]`; expected a value.
+(value #1):1:7: Unexpected token `]`; expected a value.
 --
 exit 1
 
 $ fvi --read-format=jsonc --read-value="{'a': 1}"
 --
 stderr:
---read-value #1:1:2: Unexpected character: `'`.
+(value #1):1:2: Unexpected character: `'`.
 --
 exit 1
 
 $ fvi --read-format=jsonc < hashComment.jsonc
 --
 stderr:
-stdin:1:1: Unexpected character: `#`.
+(stdin):1:1: Unexpected character: `#`.
 --
 exit 1
 
 $ fvi --read-format=jsonc < unterminated.jsonc
 --
 stderr:
-stdin:1:1: Unterminated block comment.
+(stdin):1:1: Unterminated block comment.
 --
 exit 1
 
 $ fvi --read-format=jsonc --read-value='[1, /* never ends'
 --
 stderr:
---read-value #1:1:5: Unterminated block comment.
+(value #1):1:5: Unterminated block comment.
 --
 exit 1
 
 $ fvi --read-format=jsonc --read-value='/ 1'
 --
 stderr:
---read-value #1:1:1: Unexpected character: `/`.
+(value #1):1:1: Unexpected character: `/`.
 --
 exit 1
 
@@ -93,7 +93,7 @@ exit 1
 $ fvi --read-format=json --write-format=compact < value-1.jsonc
 --
 stderr:
-stdin:1:1: Unexpected character: `/`.
+(stdin):1:1: Unexpected character: `/`.
 --
 exit 1
 

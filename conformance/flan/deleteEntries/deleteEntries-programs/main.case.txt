@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact --load-from=entry.flan
 $ fvi --read-format=fval1:whole-file < entry.flan
 --
 stderr:
-stdin:1:18: Unexpected word: `delete`.
+(stdin):1:18: Unexpected word: `delete`.
 --
 exit 1
 
@@ -30,7 +30,7 @@ only.flan:
 $ fvi --read-format=fval1:whole-file < only.flan
 --
 stderr:
-stdin:1:6: Unexpected word: `delete`.
+(stdin):1:6: Unexpected word: `delete`.
 --
 exit 1
 
@@ -45,7 +45,7 @@ $ fvi --no-read --write-format=compact --load-from=nested.flan
 $ fvi --read-format=fval1:whole-file < nested.flan
 --
 stderr:
-stdin:1:26: Unexpected word: `delete`.
+(stdin):1:26: Unexpected word: `delete`.
 --
 exit 1
 

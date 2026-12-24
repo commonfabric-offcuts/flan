@@ -40,14 +40,14 @@ printed
 $ fvi --no-read 'fn f(...r) => r; f(?1 + 1)'
 --
 stderr:
-program:1:23: Cannot use `+` in an operand marked with `?` without parentheses.
+(program):1:23: Cannot use `+` in an operand marked with `?` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'fn f(...r) => r; f(?void ?? 1)'
 --
 stderr:
-program:1:26: Cannot use `??` in an operand marked with `?` without parentheses.
+(program):1:26: Cannot use `??` in an operand marked with `?` without parentheses.
 --
 exit 2
 
@@ -58,7 +58,7 @@ exit 2
 $ fvi --no-read 'fn f(...r) => r; f(?)'
 --
 stderr:
-program:1:21: Unexpected token `)`; expected an expression.
+(program):1:21: Unexpected token `)`; expected an expression.
 --
 exit 2
 
@@ -70,7 +70,7 @@ exit 2
 $ fvi --no-read 'fn f(a) => a; f(?void)'
 --
 stderr:
-program:1:15-22: Function `f` takes 1 argument; got 0.
+(program):1:15-22: Function `f` takes 1 argument; got 0.
 --
 exit 1
 

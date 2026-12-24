@@ -124,14 +124,14 @@ false
 $ fvi --no-read '(1)."\u{d83d, de00}"'
 --
 stderr:
-program:1:1-20: Cannot get `."\u{d83d,de00}"` of a value of class `Int`.
+(program):1:1-20: Cannot get `."\u{d83d,de00}"` of a value of class `Int`.
 --
 exit 1
 
 $ fvi < duplicate.fval
 --
 stderr:
-stdin:1:24: Duplicate key: `\u{d83d,de00}`.
+(stdin):1:24: Duplicate key: `\u{d83d,de00}`.
 --
 exit 1
 
@@ -147,7 +147,7 @@ $ fvi --no-read --write-format=compact 'dataFormats.fval1.parse("\"\u{d83d, de00
 $ fvi --no-read 'dataFormats.fval1.parse("\"\u{d83d, de00}\" ~")'
 --
 stderr:
-text:1:6: Unexpected character: `~`.
+(text):1:6: Unexpected character: `~`.
 --
 exit 1
 
@@ -297,7 +297,7 @@ $ flan --eval 'import { json, fvj1 } from core:dataFormats; import { messageOf }
     "\u{d83d, de00}"
   ],
   "😀",
-  "text:1:8: Invalid `\\u` escape; four hex digits must follow.",
+  "(text):1:8: Invalid `\\u` escape; four hex digits must follow.",
   "Cannot write a string with a split surrogate pair as JSON.",
   "Cannot write a value of class `OutputStream` as JSON.",
   "Cannot write a string with a split surrogate pair as FVJ1.",

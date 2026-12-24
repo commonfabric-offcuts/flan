@@ -104,42 +104,42 @@ $ flan --eval 'dataFormats.flanCode.parse("#hash[fid1: (b)]", form: @expression)
 $ flan --eval '#quant[m: "1"]'
 --
 stderr:
-program:1:1-14: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+(program):1:1-14: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval '#quant[("m"): 1]'
 --
 stderr:
-program:1:1-16: Quant unit must be a `Symbol`; got a value of class `String`.
+(program):1:1-16: Quant unit must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval '[1, #hash[fid1: "0102"]]'
 --
 stderr:
-program:1:5-23: Hash payload must be a `Blob`; got a value of class `String`.
+(program):1:5-23: Hash payload must be a `Blob`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval '#hash[(null): #0x[]]'
 --
 stderr:
-program:1:1-20: Hash tag must be a `Symbol`; got a value of class `Null`.
+(program):1:1-20: Hash tag must be a `Symbol`; got a value of class `Null`.
 --
 exit 1
 
 $ flan --eval '#quant[m: void]'
 --
 stderr:
-program:1:11-14: Cannot use an expression which produces `void` as a method argument.
+(program):1:11-14: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ flan --eval '#hash[(void): #0x[]]'
 --
 stderr:
-program:1:8-11: Cannot use an expression which produces `void` as a method argument.
+(program):1:8-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -150,63 +150,63 @@ exit 1
 $ flan --eval '#quant[m: 1, 2]'
 --
 stderr:
-program:1:12: Unexpected token `,`; expected `]`.
+(program):1:12: Unexpected token `,`; expected `]`.
 --
 exit 1
 
 $ flan --eval '#quant[m: 1..2]'
 --
 stderr:
-program:1:12: Unexpected token `..`; expected `]`.
+(program):1:12: Unexpected token `..`; expected `]`.
 --
 exit 1
 
 $ flan --eval '#quant[m: ...[1]]'
 --
 stderr:
-program:1:11: Unexpected token `...`; expected an expression.
+(program):1:11: Unexpected token `...`; expected an expression.
 --
 exit 1
 
 $ flan --eval '#quant[m: ?1]'
 --
 stderr:
-program:1:11: Unexpected token `?`; expected an expression.
+(program):1:11: Unexpected token `?`; expected an expression.
 --
 exit 1
 
 $ flan --eval '#hash[fid1:]'
 --
 stderr:
-program:1:12: Unexpected token `]`; expected an expression.
+(program):1:12: Unexpected token `]`; expected an expression.
 --
 exit 1
 
 $ flan --eval '#hash[fid1 #0x[00]]'
 --
 stderr:
-program:1:12: Unexpected token `#`; expected `:`.
+(program):1:12: Unexpected token `#`; expected `:`.
 --
 exit 1
 
 $ flan --eval '#hash[]'
 --
 stderr:
-program:1:7: Unexpected token `]`; expected a tag.
+(program):1:7: Unexpected token `]`; expected a tag.
 --
 exit 1
 
 $ flan --eval '#hash[: #0x[00]]'
 --
 stderr:
-program:1:7: Unexpected token `:`; expected a tag.
+(program):1:7: Unexpected token `:`; expected a tag.
 --
 exit 1
 
 $ flan --eval '#quant[m: -1 ** 2]'
 --
 stderr:
-program:1:14: Cannot use a signed operand as the base of `**` without parentheses.
+(program):1:14: Cannot use a signed operand as the base of `**` without parentheses.
 --
 exit 1
 
@@ -218,14 +218,14 @@ exit 1
 $ flan --eval '#hash(1)'
 --
 stderr:
-program:1:6: Unexpected token `(`; expected `[`.
+(program):1:6: Unexpected token `(`; expected `[`.
 --
 exit 1
 
 $ flan --eval '#hash + 1'
 --
 stderr:
-program:1:7: Unexpected token `+`; expected `[`.
+(program):1:7: Unexpected token `+`; expected `[`.
 --
 exit 1
 
@@ -245,7 +245,7 @@ $ flan --eval '#"hash"(1).tag'
 $ flan --eval '#hashes(1)'
 --
 stderr:
-program:1:2: The pickle tag `hashes` must be quoted: write `#"hashes"`.
+(program):1:2: The pickle tag `hashes` must be quoted: write `#"hashes"`.
 --
 exit 1
 
@@ -256,14 +256,14 @@ exit 1
 $ flan --eval '#0x[(@fid1): 0102]'
 --
 stderr:
-program:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
+(program):1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 --
 exit 1
 
 $ flan --eval '#base64[fid1: (b)]'
 --
 stderr:
-program:1:15: Unexpected token `(`; expected base64 digits or `]`.
+(program):1:15: Unexpected token `(`; expected base64 digits or `]`.
 --
 exit 1
 
@@ -278,7 +278,7 @@ sum.fval:
 $ fvi --read-format=fval1:whole-file < sum.fval
 --
 stderr:
-stdin:1:13: Unexpected token `+`; expected `]`.
+(stdin):1:13: Unexpected token `+`; expected `]`.
 --
 exit 1
 
@@ -289,6 +289,6 @@ ofBlob.fval:
 $ fvi --read-format=fval1:whole-file < ofBlob.fval
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `hash` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `hash` in FVAL1: it is not a valid type tag.
 --
 exit 1

@@ -67,14 +67,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '[intrinsics.iota().name ?? intrinsics.iota().name]'
 --
 stderr:
-program:1:2-49: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-49: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '(intrinsics.iota().name ?? intrinsics.iota().name).class.name'
 --
 stderr:
-program:1:1-56: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1-56: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -180,14 +180,14 @@ $ fvi --write-format=compact 'intrinsics.iota().name ?? it; it ?? 0' < series.fv
 $ fvi --no-read '[1][5].length ?? 2'
 --
 stderr:
-program:1:1-13: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1-13: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read 'stdout.x ?? 2'
 --
 stderr:
-program:1:1-8: Cannot get `.x` of `stdout`: it has no such getter.
+(program):1:1-8: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
@@ -199,21 +199,21 @@ exit 1
 $ fvi --no-read 'intrinsics.iota().name ?? stdout.x'
 --
 stderr:
-program:1:27-34: Cannot get `.x` of `stdout`: it has no such getter.
+(program):1:27-34: Cannot get `.x` of `stdout`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().name ?? intrinsics.iota().name ?? [1][@x]'
 --
 stderr:
-program:1:53-59: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:53-59: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().name ?? (1).x ?? 2'
 --
 stderr:
-program:1:27-31: Cannot get `.x` of a value of class `Int`.
+(program):1:27-31: Cannot get `.x` of a value of class `Int`.
 --
 exit 1
 
@@ -225,7 +225,7 @@ $ fvi --no-read --write-format=compact '1 ?? [1][5]; stdout.iota.name ?? stdout.
 $ fvi --no-read '[intrinsics.iota().name ?? { a: [1][5] }]'
 --
 stderr:
-program:1:33-38: Cannot use an expression which produces `void` as a method argument.
+(program):1:33-38: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -237,7 +237,7 @@ exit 1
 $ fvi --no-read 'intrinsics.iota().name ??   /* why */   [1][@x]   '
 --
 stderr:
-program:1:41-47: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:41-47: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

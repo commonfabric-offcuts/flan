@@ -75,7 +75,7 @@ export class ValueStreamReader {
    * @returns {?BaseFabricValue} The value, or `null` (`void`) at EOF.
    */
   static readNextPublic(stream, parser) {
-    const path   = stream.name;
+    const path   = stream.sourceName;
     const origin = StreamProtocol.getLocation(stream);
 
     /**
@@ -284,10 +284,13 @@ export class ValueStreamReader {
    *
    * @param {RewindableState} state The state.
    * @param {FastSeries} series The active series.
-   * @param {?string} path Stream name for errors, or `null`.
+   * @param {?string} name The stream's name, for an error of the stream itself,
+   *   or `null`.
    * @yields {string} Non-empty decoded text chunks.
    */
-  static *textChunksFast(state, series, path) {
+  static *textChunksFast(state, series, name) {
+    const { path } = series;
+
     const decoder = new Utf8Decoder();
     let   chars   = 0;
     let   piece   = StreamProtocol.FIRST_PIECE_SIZE;
@@ -299,7 +302,7 @@ export class ValueStreamReader {
       }
 
       const at   = series.fed - series.bytes;
-      const view = state.peekAt(at, piece, path);
+      const view = state.peekAt(at, piece, name);
 
       if (view === null) {
         decoder.finish();

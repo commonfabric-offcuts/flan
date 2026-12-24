@@ -83,13 +83,13 @@ $ fvi --write-format=compact 'it.hash(@flan); [it, it.length].hash(@flan)' \
 $ fvi --no-read '(1).hash(@Flan)'
 --
 stderr:
-program:1:1-15: Unknown hash algorithm: `Flan`.
+(program):1:1-15: Unknown hash algorithm: `Flan`.
 --
 exit 1
 
 $ fvi --no-read '(1).hash("flan")'
 --
 stderr:
-program:1:1-16: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.
+(program):1:1-16: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.
 --
 exit 1

@@ -51,7 +51,7 @@ $ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof Stri
 $ fvi --no-read '1 instanceof Int == true'
 --
 stderr:
-program:1:18: Cannot chain comparison operators.
+(program):1:18: Cannot chain comparison operators.
 --
 exit 2
 
@@ -63,7 +63,7 @@ exit 2
 $ fvi --no-read '!true instanceof Boolean'
 --
 stderr:
-program:1:7: Cannot mix `!` with `instanceof` without parentheses.
+(program):1:7: Cannot mix `!` with `instanceof` without parentheses.
 --
 exit 2
 
@@ -80,14 +80,14 @@ $ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanc
 $ fvi --no-read '1 instanceof 2'
 --
 stderr:
-program:1:1-14: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+(program):1:1-14: Cannot use `instanceof` with a value of class `Int`: it is not a class.
 --
 exit 1
 
 $ fvi --no-read '1 instanceof stdout'
 --
 stderr:
-program:1:1-19: Cannot use `instanceof` with a value of class `OutputStream`: it is not a class.
+(program):1:1-19: Cannot use `instanceof` with a value of class `OutputStream`: it is not a class.
 --
 exit 1
 
@@ -98,7 +98,7 @@ $ fvi --no-read --write-format=compact 'try { => 1 instanceof @Int } catch (e) {
 $ fvi --no-read '5."op instanceof from"(1)'
 --
 stderr:
-program:1:1-25: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+(program):1:1-25: Cannot use `instanceof` with a value of class `Int`: it is not a class.
 --
 exit 1
 
@@ -109,14 +109,14 @@ exit 1
 $ fvi --no-read 'const instanceof = 1'
 --
 stderr:
-program:1:7: Cannot declare `instanceof`: it is a reserved word.
+(program):1:7: Cannot declare `instanceof`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '[instanceof]'
 --
 stderr:
-program:1:2: Unexpected word: `instanceof`.
+(program):1:2: Unexpected word: `instanceof`.
 --
 exit 2
 
@@ -154,7 +154,7 @@ $ flan --debug-ast --eval 'x instanceof y'
   },
   span: {
     length: 14,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

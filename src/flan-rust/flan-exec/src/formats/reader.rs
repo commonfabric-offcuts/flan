@@ -40,10 +40,10 @@ pub(crate) enum AnyInputStream<'a> {
 }
 
 impl<'a> AnyInputStream<'a> {
-    pub(crate) fn name(&self) -> &'a Wtf8String {
+    pub(crate) fn source_name(&self) -> &'a Wtf8String {
         match self {
-            Self::Plain(s) => s.name(),
-            Self::Rewindable(s) => s.name(),
+            Self::Plain(s) => s.source_name(),
+            Self::Rewindable(s) => s.source_name(),
         }
     }
 }
@@ -279,7 +279,7 @@ pub(super) fn index_of_break(bytes: &[u8], newline: bool) -> Option<usize> {
 
 /// Reads the whole rest of `stream` as one UTF-8 string (`string.readToEnd`).
 pub(crate) fn read_whole_text(stream: AnyInputStream<'_>) -> Result<String, EvalError> {
-    let path = stream.name();
+    let path = stream.source_name();
     let origin = match stream {
         AnyInputStream::Plain(s) => {
             s.check_open()?;
@@ -348,7 +348,7 @@ pub(super) fn parse_flan_code_text(
 
 /// Reads the whole rest of `stream` as one Flan program (`flanCode.readToEnd`).
 pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, EvalError> {
-    let path = stream.name();
+    let path = stream.source_name();
     let origin = match stream {
         AnyInputStream::Plain(s) => {
             s.check_open()?;
@@ -412,7 +412,7 @@ pub(crate) fn read_whole_value(
     df: DataFormatKind,
     stream: AnyInputStream<'_>,
 ) -> Result<Value, EvalError> {
-    let path = stream.name();
+    let path = stream.source_name();
     let origin = match stream {
         AnyInputStream::Plain(s) => {
             s.check_open()?;
@@ -498,7 +498,7 @@ impl FormatReaderState {
     fn read_value(&mut self, df: DataFormatKind) -> Result<Option<Value>, EvalError> {
         let stream = self.rewindable();
         let origin = stream.checked_origin()?;
-        let path = stream.name();
+        let path = stream.source_name();
         let mut src = RewindableChunkSource::new(stream);
         let res = parse_value_next(df, &mut src, origin);
         if src.is_reader_gone() {
@@ -519,7 +519,7 @@ impl FormatReaderState {
         }
         let stream = self.rewindable().clone();
         stream.check_open()?;
-        let path = stream.name().clone();
+        let path = stream.source_name().clone();
         let Some(first) = stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
             self.after_cr = false;
             self.owed = false;
@@ -595,7 +595,7 @@ impl FormatReaderState {
     fn read_terminated(&mut self, newline: bool) -> Result<Option<String>, EvalError> {
         let stream = self.rewindable().clone();
         stream.check_open()?;
-        let path = stream.name().clone();
+        let path = stream.source_name().clone();
         let Some(first) = stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
             return Ok(None);
         };

@@ -16,21 +16,21 @@
 $ fvi --no-read '(fn f(x) => x)(1, 2)'
 --
 stderr:
-program:1:1-20: Function `f` takes 1 argument; got 2.
+(program):1:1-20: Function `f` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '(fn (x, -) => x)(1)'
 --
 stderr:
-program:1:1-19: Function takes 2 arguments; got 1.
+(program):1:1-19: Function takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '(fn g(-, ...r) => r)()'
 --
 stderr:
-program:1:1-22: Function `g` takes at least 1 argument; got 0.
+(program):1:1-22: Function `g` takes at least 1 argument; got 0.
 --
 exit 1
 
@@ -41,7 +41,7 @@ exit 1
 $ fvi --no-read '(fn (xs) => xs[@x])([1])'
 --
 stderr:
-program:1:13-18: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:13-18: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -54,28 +54,28 @@ exit 1
 $ fvi --no-read 'fn (x, x) => x'
 --
 stderr:
-program:1:8: Cannot declare `x` twice.
+(program):1:8: Cannot declare `x` twice.
 --
 exit 2
 
 $ fvi --no-read 'fn (if) => 1'
 --
 stderr:
-program:1:5: Cannot declare `if`: it is a reserved word.
+(program):1:5: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'fn (...a, b) => 1'
 --
 stderr:
-program:1:11: Unexpected token `b`; expected a keyword argument or `)`.
+(program):1:11: Unexpected token `b`; expected a keyword argument or `)`.
 --
 exit 2
 
 $ fvi --no-read 'fn (x) 1'
 --
 stderr:
-program:1:8: Unexpected token `1`; expected `{` or `=>`.
+(program):1:8: Unexpected token `1`; expected `{` or `=>`.
 --
 exit 2
 
@@ -86,7 +86,7 @@ exit 2
 $ fvi --no-read 'fn () {}.x'
 --
 stderr:
-program:1:9: Cannot use a `fn` as an operand without parentheses.
+(program):1:9: Cannot use a `fn` as an operand without parentheses.
 --
 exit 2
 
@@ -97,7 +97,7 @@ exit 2
 $ fvi --no-read 'const fn = 1; fn'
 --
 stderr:
-program:1:7: Cannot declare `fn`: it is a reserved word.
+(program):1:7: Cannot declare `fn`: it is a reserved word.
 --
 exit 2
 
@@ -109,7 +109,7 @@ exit 2
 $ fvi --no-read 'const f = fn () { break }; while (true) { f() }'
 --
 stderr:
-program:1:19: Cannot use `break` outside a loop.
+(program):1:19: Cannot use `break` outside a loop.
 --
 exit 2
 
@@ -123,7 +123,7 @@ exit 2
 $ fvi --no-read 'const late = block k { => fn () { break k 1 } }; late()'
 --
 stderr:
-program:1:35-43: Cannot `break`: its block has finished.
+(program):1:35-43: Cannot `break`: its block has finished.
 --
 exit 1
 
@@ -135,7 +135,7 @@ exit 1
 $ fvi --no-read 'fn late() { if (false) { return }; => #ident("break return") }; late().break(1)'
 --
 stderr:
-program:1:65-79: Cannot return: its function call has finished.
+(program):1:65-79: Cannot return: its function call has finished.
 --
 exit 1
 
@@ -149,28 +149,28 @@ exit 1
 $ fvi --no-read '(fn f(a, ?-) => a)()'
 --
 stderr:
-program:1:1-20: Function `f` takes 1 or 2 arguments; got 0.
+(program):1:1-20: Function `f` takes 1 or 2 arguments; got 0.
 --
 exit 1
 
 $ fvi --no-read '(fn f(a, ?-) => a)(1, 2, 3)'
 --
 stderr:
-program:1:1-27: Function `f` takes 1 or 2 arguments; got 3.
+(program):1:1-27: Function `f` takes 1 or 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read '(fn (?a, ?-, ?-) => a)(1, 2, 3, 4)'
 --
 stderr:
-program:1:1-34: Function takes 0 through 3 arguments; got 4.
+(program):1:1-34: Function takes 0 through 3 arguments; got 4.
 --
 exit 1
 
 $ fvi --no-read '(fn g(-, ?-, ...r) => r)()'
 --
 stderr:
-program:1:1-26: Function `g` takes at least 1 argument; got 0.
+(program):1:1-26: Function `g` takes at least 1 argument; got 0.
 --
 exit 1
 
@@ -182,14 +182,14 @@ exit 1
 $ fvi --no-read '(fn (?a) => a + 1)()'
 --
 stderr:
-program:1:13: Cannot use an expression which produces `void` as a method argument.
+(program):1:13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '(fn (?a) => [a])()'
 --
 stderr:
-program:1:14: Cannot use an expression which produces `void` as a method argument.
+(program):1:14: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -201,35 +201,35 @@ exit 1
 $ fvi --no-read 'fn (?a, b) => 1'
 --
 stderr:
-program:1:9: Cannot put the required argument `b` after an optional one.
+(program):1:9: Cannot put the required argument `b` after an optional one.
 --
 exit 2
 
 $ fvi --no-read 'fn (?a, ?a) => 1'
 --
 stderr:
-program:1:10: Cannot declare `a` twice.
+(program):1:10: Cannot declare `a` twice.
 --
 exit 2
 
 $ fvi --no-read 'fn (...?a) => 1'
 --
 stderr:
-program:1:8: Unexpected token `?`; expected an identifier.
+(program):1:8: Unexpected token `?`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn (??a) => 1'
 --
 stderr:
-program:1:5: Unexpected token `??`; expected an identifier.
+(program):1:5: Unexpected token `??`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn (?a b) => 1'
 --
 stderr:
-program:1:8: Unexpected token `b`; expected `,` or `)`.
+(program):1:8: Unexpected token `b`; expected `,` or `)`.
 --
 exit 2
 
@@ -241,28 +241,28 @@ exit 2
 $ fvi --no-read 'return 1'
 --
 stderr:
-program:1:1: Cannot use `return` outside a function.
+(program):1:1: Cannot use `return` outside a function.
 --
 exit 2
 
 $ fvi --no-read 'fn () { return => 1 }'
 --
 stderr:
-program:1:16: Cannot use a `=>` after `return`: write `return <value>`.
+(program):1:16: Cannot use a `=>` after `return`: write `return <value>`.
 --
 exit 2
 
 $ fvi --no-read 'fn () { return.class.name }'
 --
 stderr:
-program:1:15: Cannot use a `return` as an operand without parentheses.
+(program):1:15: Cannot use a `return` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'const return = 1'
 --
 stderr:
-program:1:7: Cannot declare `return`: it is a reserved word.
+(program):1:7: Cannot declare `return`: it is a reserved word.
 --
 exit 2
 
@@ -276,28 +276,28 @@ exit 2
 $ fvi --no-read 'while (true) { (fn () { break })() }'
 --
 stderr:
-program:1:25: Cannot use `break` here: no loop encloses it in this function.
+(program):1:25: Cannot use `break` here: no loop encloses it in this function.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { const skip = fn () { continue }; skip() }'
 --
 stderr:
-program:1:37: Cannot use `continue` here: no loop encloses it in this function.
+(program):1:37: Cannot use `continue` here: no loop encloses it in this function.
 --
 exit 2
 
 $ fvi --no-read 'const late = while (true) { break fn () { break } }; late()'
 --
 stderr:
-program:1:43: Cannot use `break` here: no loop encloses it in this function.
+(program):1:43: Cannot use `break` here: no loop encloses it in this function.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { [1].forEach(fn (i, v) { while (false) {}; break }) }'
 --
 stderr:
-program:1:58: Cannot use `break` here: no loop encloses it in this function.
+(program):1:58: Cannot use `break` here: no loop encloses it in this function.
 --
 exit 2
 

@@ -200,7 +200,7 @@ $ flan
 > Error."op new"(#my.P@1(2)).problem
 #my.P@1(2)
 > new Int(1)
-entry3:1:1-10: Cannot make an instance of class `Int` with `new`.
+(entry #3):1:1-10: Cannot make an instance of class `Int` with `new`.
 > try { => new Int(1) } catch (e) { => e.problem }
 #core.problem.NotConstructable@1 {
   className: @Int
@@ -275,7 +275,7 @@ export final class Class extends Object {
   $ flan
   > Int.assertAccepts(1)
   > Int.assertAccepts("a")
-  entry2:1:1-22: The value must be accepted by `Int`; got a value of class `String`.
+  (entry #2):1:1-22: The value must be accepted by `Int`; got a value of class `String`.
   ```
 
   * args:
@@ -378,7 +378,7 @@ export final class Class extends Object {
   > Error."op new"(#my.Problem@1(5)).problem
   #my.Problem@1(5)
   > new Int(5)
-  entry3:1:1-10: Cannot make an instance of class `Int` with `new`.
+  (entry #3):1:1-10: Cannot make an instance of class `Int` with `new`.
   ```
 
   * args:

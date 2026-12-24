@@ -117,7 +117,7 @@ $ flan --eval 'fn f(x :: Symbol) :: String => x as String; => [f("a b" as Symbol
 $ fvi --no-read 'fn f(x :: Symbol) => x; f("a")'
 --
 stderr:
-program:1:25-30: The value must be accepted by `Symbol`; got a value of class `String`.
+(program):1:25-30: The value must be accepted by `Symbol`; got a value of class `String`.
 --
 exit 1
 
@@ -156,7 +156,7 @@ $ fvi --no-read --write-format=compact 'let s = "\u{d83d, de00}"; while (s.lengt
 $ flan --eval 'let s = "a"; while (s.length < 1024) { s = `${s}${s}` }; => `${s}a` as Symbol'
 --
 stderr:
-program:1:61-77: `symbol` too long: more than 1024 code points.
+(program):1:61-77: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
@@ -174,35 +174,35 @@ $ flan --eval 'let s = "a"; while (s.length < 1024) { s = `${s}${s}` }; => try {
 $ fvi --no-read '5 as Symbol'
 --
 stderr:
-program:1:1-11: Cannot convert a value of class `Int` to class `Symbol`.
+(program):1:1-11: Cannot convert a value of class `Int` to class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read '["a", "b"] as Symbol'
 --
 stderr:
-program:1:1-20: Cannot convert a value of class `Array` to class `Symbol`.
+(program):1:1-20: Cannot convert a value of class `Array` to class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read '@ab as Array'
 --
 stderr:
-program:1:1-12: Cannot convert a value of class `Symbol` to class `Array`.
+(program):1:1-12: Cannot convert a value of class `Symbol` to class `Array`.
 --
 exit 1
 
 $ fvi --no-read '[...@ab]'
 --
 stderr:
-program:1:5-7: Cannot convert a value of class `Symbol` to class `Array`.
+(program):1:5-7: Cannot convert a value of class `Symbol` to class `Array`.
 --
 exit 1
 
 $ fvi --no-read '{ ...@ab }'
 --
 stderr:
-program:1:6-8: Cannot convert a value of class `Symbol` to class `Record`.
+(program):1:6-8: Cannot convert a value of class `Symbol` to class `Record`.
 --
 exit 1
 
@@ -213,6 +213,6 @@ exit 1
 $ fvi --no-read '"a" as ?Symbol'
 --
 stderr:
-program:1:8: Unexpected token `?`; expected an expression.
+(program):1:8: Unexpected token `?`; expected an expression.
 --
 exit 2

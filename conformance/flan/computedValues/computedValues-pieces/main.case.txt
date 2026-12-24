@@ -26,21 +26,21 @@ $ flan --eval '{ a: 1, (2): stdout.printStr("x") ?? 3, b: stdout.printStr("y") ?
 xy
 -- no-newline
 stderr:
-program:1:1-70: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:1-70: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '{ a: 1, ...{ b: 2 }, (3): 4 }'
 --
 stderr:
-program:1:22-27: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:22-27: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '(fn (...: k) => k)(a: 1, (2): 3)'
 --
 stderr:
-program:1:19-32: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:19-32: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -52,28 +52,28 @@ exit 1
 $ flan --eval 'const r = {}; { ...r, (5): 1 + 2 }'
 --
 stderr:
-program:1:23-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:23-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const r = {}; { ...r, (5): r.size, ...r }'
 --
 stderr:
-program:1:23-33: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:23-33: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const r = {}; { ...r, a: 1, (5): { b: [1] }[@b] /* one */ .length /* two */ , ...r }'
 --
 stderr:
-program:1:23-65: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:23-65: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const r = {}; { ...r, (5): "x" as String }'
 --
 stderr:
-program:1:23-40: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:23-40: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -148,7 +148,7 @@ $ flan --debug-ast --eval '[10, hole, 30?]'
   },
   span: {
     length: 15,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -253,7 +253,7 @@ $ flan --debug-ast --eval '{ a: delete, b: 1 + 2 /* c */ , c: delete }'
   },
   span: {
     length: 43,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -269,28 +269,28 @@ $ flan --debug-ast --eval '{ a: delete, b: 1 + 2 /* c */ , c: delete }'
 $ flan --eval 'const n = 1; { (n): ?2 }'
 --
 stderr:
-program:1:14-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:14-24: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const n = 1; { a: 1, ...{ b: 2 }, (n): ?void, c: 3 }'
 --
 stderr:
-program:1:35-44: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:35-44: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const n = 1; (fn (...: k) => k)(a: 1, (n): ?2)'
 --
 stderr:
-program:1:39-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:39-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'const n = @a; [1, (n): ?2]'
 --
 stderr:
-program:1:15-26: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
+(program):1:15-26: Argument 1 of `.with()` must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -302,7 +302,7 @@ $ flan --eval 'const n = 4294967295; [1, hole * n, stdout.printStr("x") ?? 2]'
 x
 -- no-newline
 stderr:
-program:1:23-62: Array too long: more than 4294967295 elements.
+(program):1:23-62: Array too long: more than 4294967295 elements.
 --
 exit 1
 
@@ -413,7 +413,7 @@ $ flan --debug-ast --eval '[hole, (x), 1, (y + 1), hole]'
   },
   span: {
     length: 29,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

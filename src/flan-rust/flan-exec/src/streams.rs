@@ -230,19 +230,30 @@ impl FileOpener for NoFileOpener {
 
 pub(crate) struct InputStreamState {
     source: Box<dyn ByteSource>,
+    source_name: Option<Wtf8String>,
     is_terminal: bool,
     closed: bool,
     eof: bool,
 }
 
 impl InputStreamState {
-    pub(crate) fn new(source: Box<dyn ByteSource>, is_terminal: bool, closed: bool) -> Self {
+    pub(crate) fn new(
+        source: Box<dyn ByteSource>,
+        source_name: Option<Wtf8String>,
+        is_terminal: bool,
+        closed: bool,
+    ) -> Self {
         Self {
             source,
+            source_name,
             is_terminal,
             closed,
             eof: false,
         }
+    }
+
+    pub(crate) fn source_name(&self) -> Option<&Wtf8String> {
+        self.source_name.as_ref()
     }
 
     pub(crate) fn is_closed(&self) -> bool {
@@ -401,6 +412,7 @@ pub struct InputStreamHandle {
     uid: u64,
     vat_id: VatId,
     name: Wtf8String,
+    source_name: Wtf8String,
     state: Arc<Mutex<InputStreamState>>,
 }
 
@@ -421,7 +433,33 @@ impl InputStreamHandle {
         source: Box<dyn ByteSource>,
         is_terminal: bool,
     ) -> Self {
-        Self::new_in_vat(id, VatId::ROOT, name, source, is_terminal)
+        Self::new_with_source_name(id, name, None, source, is_terminal)
+    }
+
+    /// Creates an open input stream backed by `source` with an optional
+    /// distinct text source name (e.g., `"(stdin)"` for `stdin`).
+    pub fn new_with_source_name(
+        id: i64,
+        name: impl Into<Wtf8String>,
+        source_name: Option<Wtf8String>,
+        source: Box<dyn ByteSource>,
+        is_terminal: bool,
+    ) -> Self {
+        let name = name.into();
+        let resolved_source_name = source_name.clone().unwrap_or_else(|| name.clone());
+        Self {
+            id,
+            uid: 0,
+            vat_id: VatId::ROOT,
+            name,
+            source_name: resolved_source_name,
+            state: Arc::new(Mutex::new(InputStreamState::new(
+                source,
+                source_name,
+                is_terminal,
+                false,
+            ))),
+        }
     }
 
     /// Creates an open input stream owned by `vat_id`.
@@ -432,13 +470,16 @@ impl InputStreamHandle {
         source: Box<dyn ByteSource>,
         is_terminal: bool,
     ) -> Self {
+        let name = name.into();
         Self {
             id,
             uid: 0,
             vat_id,
-            name: name.into(),
+            source_name: name.clone(),
+            name,
             state: Arc::new(Mutex::new(InputStreamState::new(
                 source,
+                None,
                 is_terminal,
                 false,
             ))),
@@ -448,13 +489,28 @@ impl InputStreamHandle {
     /// Creates an initially-closed input stream (used for `stdin` when `flan -`
     /// has already read the program from standard input).
     pub fn new_closed(id: i64, name: impl Into<Wtf8String>, is_terminal: bool) -> Self {
+        Self::new_closed_with_source_name(id, name, None, is_terminal)
+    }
+
+    /// Creates an initially-closed input stream with an optional distinct text
+    /// source name (e.g., `"(stdin)"` for `stdin`).
+    pub fn new_closed_with_source_name(
+        id: i64,
+        name: impl Into<Wtf8String>,
+        source_name: Option<Wtf8String>,
+        is_terminal: bool,
+    ) -> Self {
+        let name = name.into();
+        let resolved_source_name = source_name.clone().unwrap_or_else(|| name.clone());
         Self {
             id,
             uid: 0,
             vat_id: VatId::ROOT,
-            name: name.into(),
+            name,
+            source_name: resolved_source_name,
             state: Arc::new(Mutex::new(InputStreamState::new(
                 Box::new(EmptyByteSource),
+                source_name,
                 is_terminal,
                 true,
             ))),
@@ -462,13 +518,21 @@ impl InputStreamHandle {
     }
 
     /// Remakes this input stream in another vat, sharing the underlying
-    /// [`InputStreamState`] (buffered bytes, EOF, and closed state).
+    /// [`InputStreamState`] (buffered bytes, source name, EOF, and closed state).
     pub(crate) fn remake(&self, id: i64, uid: u64, vat_id: VatId) -> Self {
+        let source_name = self
+            .state
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .source_name()
+            .cloned()
+            .unwrap_or_else(|| self.name.clone());
         Self {
             id,
             uid,
             vat_id,
             name: self.name.clone(),
+            source_name,
             state: Arc::clone(&self.state),
         }
     }
@@ -488,9 +552,15 @@ impl InputStreamHandle {
         self.vat_id
     }
 
-    /// Returns this stream's name (`stdin`, a file path, etc.).
+    /// Returns this stream's own object name (`stdin`, a file path, etc.).
     pub fn name(&self) -> &Wtf8String {
         &self.name
+    }
+
+    /// Returns the name by which text read from this stream is located
+    /// (`(stdin)` for standard input, otherwise the stream's own name).
+    pub fn source_name(&self) -> &Wtf8String {
+        &self.source_name
     }
 
     /// Returns whether this stream reads from a terminal.
@@ -1188,6 +1258,7 @@ pub struct RewindableInputStreamHandle {
     id: i64,
     vat_id: VatId,
     name: Wtf8String,
+    source_name: Wtf8String,
     state: Arc<Mutex<RewindableState>>,
 }
 
@@ -1208,6 +1279,7 @@ impl RewindableInputStreamHandle {
             id,
             vat_id: stream.vat_id(),
             name: stream.name().clone(),
+            source_name: stream.source_name().clone(),
             state: Arc::new(Mutex::new(RewindableState::new(stream.shared_state()))),
         }
     }
@@ -1219,6 +1291,7 @@ impl RewindableInputStreamHandle {
             id,
             vat_id: stream.vat_id,
             name: stream.name.clone(),
+            source_name: stream.source_name.clone(),
             state: Arc::clone(&stream.state),
         }
     }
@@ -1233,9 +1306,15 @@ impl RewindableInputStreamHandle {
         self.vat_id
     }
 
-    /// Returns this stream's name (inherited from the wrapped stream).
+    /// Returns this stream's own object name (inherited from the wrapped stream).
     pub fn name(&self) -> &Wtf8String {
         &self.name
+    }
+
+    /// Returns the name by which text read from this stream is located
+    /// (inherited from the wrapped stream).
+    pub fn source_name(&self) -> &Wtf8String {
+        &self.source_name
     }
 
     /// Returns whether this stream reads from a terminal.

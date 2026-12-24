@@ -13,7 +13,7 @@ $ flan
 > messageOf(e)
 "Index must be an `Int`; got a value of class `Symbol`."
 > locationOf(e)
-"entry2@19+7"
+"(entry #2)@19+7"
 > locationOf({ start: 3, length: 3 }, "ab\ncdef")
 "2:1-3"
 ```
@@ -83,7 +83,7 @@ errors](../../../../docs/flan/errors.md#runtime-errors)):
 $ flan
 > import { messageOf } from core:errors
 > messageOf(1)
-entry2:1:1-12: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
+(entry #2):1:1-12: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
 ```
 ---
 
@@ -132,7 +132,7 @@ $ flan
 "a.flan:2:1-3"
 > const e = try { => [1].with(@a, 2) } catch (e) { => e }
 > locationOf(e)
-"entry4@19+15"
+"(entry #4)@19+15"
 > locationOf(e.stack[0][@span])
 "core:base"
 ```

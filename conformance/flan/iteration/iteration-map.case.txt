@@ -80,69 +80,69 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (-,
 $ fvi --no-read '"ab".map(fn (-, -) => "xy")'
 --
 stderr:
-program:1:1-27: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
+(program):1:1-27: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
 --
 exit 1
 
 $ fvi --no-read '"ab".map(fn (-, -) => 1)'
 --
 stderr:
-program:1:1-24: The result of the function given to `.map()` must be a one-code-point `string`; got a value of class `Int`.
+(program):1:1-24: The result of the function given to `.map()` must be a one-code-point `string`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"ab".map(fn (-, -) => ?{}[@a])'
 --
 stderr:
-program:1:1-30: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
+(program):1:1-30: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (-, -) => 256)'
 --
 stderr:
-program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.
+(program):1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got `256`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (-, -) => -1)'
 --
 stderr:
-program:1:1-28: The result of the function given to `.map()` must be an `int` from 0 to 255; got `-1`.
+(program):1:1-28: The result of the function given to `.map()` must be an `int` from 0 to 255; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (-, -) => "x")'
 --
 stderr:
-program:1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got a value of class `String`.
+(program):1:1-29: The result of the function given to `.map()` must be an `int` from 0 to 255; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].map(fn (-, -) => ?{}[@a])'
 --
 stderr:
-program:1:1-33: The result of the function given to `.map()` must be an `int` from 0 to 255; got `void`.
+(program):1:1-33: The result of the function given to `.map()` must be an `int` from 0 to 255; got `void`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }.map(5)'
 --
 stderr:
-program:1:1-15: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
+(program):1:1-15: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '[1].map(fn (v) => v)'
 --
 stderr:
-program:1:1-20: Function takes 1 argument; got 2.
+(program):1:1-20: Function takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '[1].map()'
 --
 stderr:
-program:1:1-9: Method `.map()` takes 1 argument; got 0.
+(program):1:1-9: Method `.map()` takes 1 argument; got 0.
 --
 exit 1

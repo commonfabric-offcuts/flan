@@ -15,7 +15,7 @@ $ flan --eval "$(sh compose.txt exports.flan)"
 --
 
 $ flan --eval "$(sh compose.txt options.flan)"
-{argFormat:@string,args:[],incrementalWrites:@auto,noRead:false,output:{append:false,option:"write-to",path:"-"},readFormat:{formatName:@fval1,hasVariants:false,toEnd:false},sources:[{name:"stdin",path:"-"}],writeFormat:{formatName:@fval1,print:{layout:@indented}}}
+{argFormat:@string,args:[],incrementalWrites:@auto,noRead:false,output:{append:false,option:"write-to",path:"-"},readFormat:{formatName:@fval1,hasVariants:false,toEnd:false},sources:[{name:"(stdin)",path:"-"}],writeFormat:{formatName:@fval1,print:{layout:@indented}}}
 {help:true}
 {version:true}
 {args:["--help"],program:"it"}
@@ -25,8 +25,8 @@ $ flan --eval "$(sh compose.txt options.flan)"
 {args:["it","a"],loadFrom:"p.flan"}
 {argFormat:@json,args:["1"],program:"it"}
 {readFormat:{formatName:@json,hasVariants:false,toEnd:false}}
-{sources:[{name:"a",path:"a"},{name:"stdin",path:"-"}]}
-{sources:[{name:"--read-value #1",text:""},{name:"--read-value #2",text:"2"}]}
+{sources:[{name:"a",path:"a"},{name:"(stdin)",path:"-"}]}
+{sources:[{name:"(value #1)",text:""},{name:"(value #2)",text:"2"}]}
 {noRead:true,program:"1",sources:[]}
 {output:{append:false,option:"write-to",path:"out"}}
 {output:{append:true,option:"append-to",path:"out"}}

@@ -23,14 +23,15 @@ file](../../../../../docs/tools/flan.md) is, and produces its
 [AST](../../../../../docs/flan/ast/README.md), the
 [`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md) the text parses to
 (its imports, and its body, a `Block`), as a value, with the spans of its nodes
-counted from where the read starts and its own span's `path` the stream's name,
-which the nodes inside it inherit. Like other formats' `readToEnd`, it parses
-incrementally as input arrives, leaving the input at its end on success; a
-syntax error may be reported before the end of the input, and how much of the
-input a failed read took is unspecified. `flanCode` has no `.reader()` method: a
-program is never one of a series. Text which is not a well-formed program is a
-[syntax error](../../../../../docs/flan/errors.md#syntax-errors), located in the
-input as a whole, as a value format's is.
+counted from where the read starts and its own span's `path` [the name of the
+stream's source](./InputStream.flan#the-name-of-the-source), which the nodes
+inside it inherit. Like other formats' `readToEnd`, it parses incrementally as
+input arrives, leaving the input at its end on success; a syntax error may be
+reported before the end of the input, and how much of the input a failed read
+took is unspecified. `flanCode` has no `.reader()` method: a program is never
+one of a series. Text which is not a well-formed program is a [syntax
+error](../../../../../docs/flan/errors.md#syntax-errors), located in the input
+as a whole, as a value format's is.
 
 ```console
 $ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin).tag'
@@ -38,7 +39,7 @@ $ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; f
 
 $ printf 'const x = 1
 x + ]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)'
-stdin:2:5: Unmatched `]`.
+(stdin):2:5: Unmatched `]`.
 ```
 
 ## What the methods share
@@ -66,7 +67,7 @@ export final class FlanCodeFormat extends DataFormat {
   * args:
     * text: The text. A `blob` is decoded as UTF-8.
     * path: What to call the text. It begins the location of a syntax error, and
-      is the `path` of the AST's spans. By default, it is `"text"`.
+      is the `path` of the AST's spans. By default, it is `"(text)"`.
     * form: The form of program which the text is of:
       * `@program`, the default: a program as a file which `flan` runs is. Its
         body is a `Block`, and an empty text is a program too.
@@ -112,8 +113,8 @@ export final class FlanCodeFormat extends DataFormat {
   ```
 
   * args:
-    * stream: The stream, or a [forwarder](./Forwarder.flan) to one. Its
-      name is the `path` of the AST's spans.
+    * stream: The stream, or a [forwarder](./Forwarder.flan) to one. The name
+      of its source is the `path` of the AST's spans.
   * returns: The program's AST.
   ---
   public readToEnd(unused stream :: InputOrForwarder) :: Pickle {

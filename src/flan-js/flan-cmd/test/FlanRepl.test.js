@@ -250,11 +250,11 @@ describe('FlanRepl', () => {
     const { repl, take } = makeRepl();
 
     repl.evaluate('[1,');
-    expect(take()).toEqual({ stdout: '', stderr: 'entry1:1:4: Expected a value.\n' });
+    expect(take()).toEqual({ stdout: '', stderr: '(entry #1):1:4: Expected a value.\n' });
 
     repl.evaluate('nope + 1');
     expect(take()).toEqual({
-      stdout: '', stderr: 'entry2:1:1-4: Unbound variable: `nope`.\n'
+      stdout: '', stderr: '(entry #2):1:1-4: Unbound variable: `nope`.\n'
     });
 
     repl.evaluate('fn boom() => [1][@x]');
@@ -262,7 +262,7 @@ describe('FlanRepl', () => {
 
     repl.evaluate('boom()');
     expect(take().stderr).toBe(
-      'entry3:1:14-20: Index must be an `Int`; got a value of class `Symbol`.\n');
+      '(entry #3):1:14-20: Index must be an `Int`; got a value of class `Symbol`.\n');
 
     // Session is still alive.
     repl.evaluate('1 + 1');
@@ -418,7 +418,7 @@ describe('FlanRepl', () => {
   test('begins an error on a line of its own after an entry\'s output to either stream ends mid-line', () => {
     const { repl, take } = makeRepl();
     const error          = (n) =>
-      `entry${n}:1:24-30: Index must be an \`Int\`; got a value of class \`Symbol\`.\n`;
+      `(entry #${n}):1:24-30: Index must be an \`Int\`; got a value of class \`Symbol\`.\n`;
 
     repl.evaluate('stdout.printStr("ab"); [1][@x]');
     expect(take()).toEqual({ stdout: 'ab', stderr: `\n${error(1)}` });
@@ -431,7 +431,7 @@ describe('FlanRepl', () => {
 
     // A write of no text leaves the line as it was.
     repl.evaluate('stdout.printStr("a"); stdout.printStr(""); [1][@x]');
-    expect(take().stderr).toMatch(/^\nentry4:/);
+    expect(take().stderr).toMatch(/^\n\(entry #4\):/);
 
     // A value is printed where the output left off.
     const valued = repl.evaluate('stderr.printStr("ab"); 1');
@@ -533,14 +533,14 @@ describe('FlanRepl', () => {
     expect(take()).toEqual({ stdout: '', stderr: '' });
 
     repl.evaluate('f(@x)');
-    expect(take()).toEqual({ stdout: '', stderr: `text@23+6: ${problem}` });
+    expect(take()).toEqual({ stdout: '', stderr: `(text)@23+6: ${problem}` });
 
     repl.evaluate('g(@x)');
     expect(take()).toEqual({ stdout: '', stderr: `kid@23+6: ${problem}` });
 
     // The error keeps its own location when an entry throws it again.
     repl.evaluate('try { f(@x) } catch (e) { throw e }');
-    expect(take()).toEqual({ stdout: '', stderr: `text@23+6: ${problem}` });
+    expect(take()).toEqual({ stdout: '', stderr: `(text)@23+6: ${problem}` });
     repl.close();
   });
 
@@ -580,7 +580,8 @@ describe('FlanRepl', () => {
       stdout: '', stderr: 'Unknown command: `/load-file2`. Try `/help`.\n'
     });
 
-    // `_` is still 42, and entry numbering skipped commands (`entry2` next).
+    // `_` is still 42, and entry numbering skipped commands: `(entry #2)` is
+    // next.
     repl.evaluate('_');
     expect(take()).toEqual({ stdout: '42\n', stderr: '' });
 
@@ -602,7 +603,7 @@ describe('FlanRepl', () => {
       const out = take();
 
       expect(out.stdout).toBe('');
-      expect(out.stderr).toMatch(new RegExp(`^entry${3 + i}:`));
+      expect(out.stderr).toMatch(new RegExp(`^\\(entry #${3 + i}\\):`));
       expect(out.stderr).not.toContain('Unknown command');
     }
 
@@ -638,7 +639,7 @@ describe('FlanRepl', () => {
 
     for (let i = 0; i < kept.length; i++) {
       expect(repl.evaluate(`${kept[i]}/exit`).exitStatus).toBeNull();
-      expect(take().stderr).toMatch(new RegExp(`^entry${i + 1}:`));
+      expect(take().stderr).toMatch(new RegExp(`^\\(entry #${i + 1}\\):`));
     }
   });
 });

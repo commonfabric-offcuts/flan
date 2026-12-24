@@ -150,7 +150,7 @@ algorithm](#the-flan-algorithm) hashes those.
 ```console
 $ flan
 > [1, { a: intrinsics.iota() }].hash(@fid1)
-entry1:1:1-41: Cannot hash a value of class `Iota` with `fid1`.
+(entry #1):1:1-41: Cannot hash a value of class `Iota` with `fid1`.
 ```
 
 ### FVAL1 forms and the stream
@@ -350,7 +350,7 @@ $ flan
 > #0x[616263].hash(@sha256)
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 > "abc".hash(@sha256)
-entry2:1:1-19: Cannot hash a value of class `String` with `sha256`.
+(entry #2):1:1-19: Cannot hash a value of class `String` with `sha256`.
 ```
 
 ## Errors

@@ -63,34 +63,34 @@ exit 1
 $ fvi --no-read 'intrinsics.iota().hash(@fid1)'
 --
 stderr:
-program:1:1-29: Cannot hash a value of class `Iota` with `fid1`.
+(program):1:1-29: Cannot hash a value of class `Iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.hash(@fid1)'
 --
 stderr:
-program:1:1-18: Cannot hash a value of class `OutputStream` with `fid1`.
+(program):1:1-18: Cannot hash a value of class `OutputStream` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '[1, { a: [intrinsics.iota()] }].hash(@fid1)'
 --
 stderr:
-program:1:1-43: Cannot hash a value of class `Iota` with `fid1`.
+(program):1:1-43: Cannot hash a value of class `Iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(stdout).hash(@fid1)'
 --
 stderr:
-program:1:1-24: Cannot hash a value of class `OutputStream` with `fid1`.
+(program):1:1-24: Cannot hash a value of class `OutputStream` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().hash(@sha256)'
 --
 stderr:
-program:1:1-31: Cannot hash a value of class `Iota` with `sha256`.
+(program):1:1-31: Cannot hash a value of class `Iota` with `sha256`.
 --
 exit 1

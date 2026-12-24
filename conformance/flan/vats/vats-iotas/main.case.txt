@@ -30,7 +30,7 @@ $ fvi --write-format=compact "$(cat emit.flan)" < values.fval \
 $ flan --eval "$(cat no-terminal.flan)"
 --
 stderr:
-program:1:1-4:1: Unbound variable: `terminal`.
+(program):1:1-4:1: Unbound variable: `terminal`.
 --
 exit 1
 

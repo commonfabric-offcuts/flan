@@ -26,28 +26,28 @@ $ fvi --no-read --write-format=compact --load-from=accepted.flan
 $ fvi --no-read 'fn f(x) :: Int => x; f("bad")'
 --
 stderr:
-program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:12-14: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'fn f() :: Int => "bad"; f()'
 --
 stderr:
-program:1:11-13: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:11-13: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'const f = fn (x) :: Int => x; f("bad")'
 --
 stderr:
-program:1:21-23: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:21-23: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'const f = fn g(x) :: Int { => x }; f("bad")'
 --
 stderr:
-program:1:22-24: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:22-24: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -77,35 +77,35 @@ $ fvi --no-read --write-format=compact --load-from=class-results.flan
 $ fvi --no-read 'fn f(x) :: Int { if (x) { return 1 } }; f(false)'
 --
 stderr:
-program:1:12-14: Cannot return `void` from this function.
+(program):1:12-14: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f(?x) :: Int => ?x; f()'
 --
 stderr:
-program:1:13-15: Cannot return `void` from this function.
+(program):1:13-15: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f(?x) :: Int { return ?x }; f()'
 --
 stderr:
-program:1:13-15: Cannot return `void` from this function.
+(program):1:13-15: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f() :: Int => void; f()'
 --
 stderr:
-program:1:11-13: Cannot return `void` from this function.
+(program):1:11-13: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f() :: Int { => ?void }; f()'
 --
 stderr:
-program:1:11-13: Cannot return `void` from this function.
+(program):1:11-13: Cannot return `void` from this function.
 --
 exit 1
 
@@ -122,63 +122,63 @@ $ fvi --no-read --write-format=compact 'fn f(?x) :: Int => ?x; try { => f() } ca
 $ fvi --no-read 'fn f() :: Int {}'
 --
 stderr:
-program:1:15: Cannot give a result guard to a function whose body has no result.
+(program):1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { unused const x = 1 }'
 --
 stderr:
-program:1:15: Cannot give a result guard to a function whose body has no result.
+(program):1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f(c) :: Int { block b { if (c) { break b }; throw #test.X@1 {} } }'
 --
 stderr:
-program:1:16: Cannot give a result guard to a function whose body has no result.
+(program):1:16: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { while (true) { throw #test.X@1 {} } }'
 --
 stderr:
-program:1:15: Cannot give a result guard to a function whose body has no result.
+(program):1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f(c) :: Int { if (c) { throw #test.X@1 {} } }'
 --
 stderr:
-program:1:16: Cannot give a result guard to a function whose body has no result.
+(program):1:16: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { try { throw #test.X@1 {} } catch { unused const x = 1 } }'
 --
 stderr:
-program:1:15: Cannot give a result guard to a function whose body has no result.
+(program):1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { const g = fn () { throw #test.X@1 {} }; g() }'
 --
 stderr:
-program:1:15: Cannot give a result guard to a function whose body has no result.
+(program):1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { return }'
 --
 stderr:
-program:1:17: Cannot use `return` without a value in this function.
+(program):1:17: Cannot use `return` without a value in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x) :: Int { if (x) { return }; return 1 }'
 --
 stderr:
-program:1:27: Cannot use `return` without a value in this function.
+(program):1:27: Cannot use `return` without a value in this function.
 --
 exit 2
 
@@ -203,7 +203,7 @@ $ fvi --no-read --write-format=compact --load-from=once.flan
 $ fvi --no-read --write-format=compact 'fn mk(G0) { let G = G0; const f = fn (x) :: G => x; G = String; return f }; const f = mk(Int); f("ok")'
 --
 stderr:
-program:1:45: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:45: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
@@ -222,7 +222,7 @@ $ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return 
 $ fvi --no-read 'class C { constructor() :: Int {} }'
 --
 stderr:
-program:1:25: Cannot put a result guard on a constructor.
+(program):1:25: Cannot put a result guard on a constructor.
 --
 exit 2
 
@@ -242,14 +242,14 @@ $ fvi --no-read --write-format=compact --load-from=guards.flan
 $ fvi --no-read 'const NotAGuard = 42; fn f() :: NotAGuard => 1; f()'
 --
 stderr:
-program:1:33-41: Cannot call `.assertAccepts()` on a value of class `Int`.
+(program):1:33-41: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'const ?G = void; fn f() :: G => 1; f()'
 --
 stderr:
-program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:28: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -271,14 +271,14 @@ $ fvi --no-read --write-format=compact 'const G = Int; const g = fn G() :: G => 
 $ fvi --no-read 'fn G() :: G => 1; G()'
 --
 stderr:
-program:1:11: Cannot call `.assertAccepts()` on `G`: it has no such method.
+(program):1:11: Cannot call `.assertAccepts()` on `G`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'let G = Int; fn f(x) :: G => x; f(1); G = String; f("ok"); f(1)'
 --
 stderr:
-program:1:25: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:25: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
@@ -358,7 +358,7 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
   ],
   span: {
     length: 39,
-    path: "program",
+    path: "(program)",
     start: 1
   }
 }
@@ -411,35 +411,35 @@ exit 1
 $ fvi --no-read 'fn f() :: Int | String => 1'
 --
 stderr:
-program:1:15: Unexpected token `|`; expected `{` or `=>`.
+(program):1:15: Unexpected token `|`; expected `{` or `=>`.
 --
 exit 2
 
 $ flan --eval 'import b from core:base; fn f() :: b.Int => 1'
 --
 stderr:
-program:1:37: Unexpected token `.`; expected `{` or `=>`.
+(program):1:37: Unexpected token `.`; expected `{` or `=>`.
 --
 exit 1
 
 $ fvi --no-read 'fn f() :: 1 => 1'
 --
 stderr:
-program:1:11: Unexpected token `1`; expected an identifier.
+(program):1:11: Unexpected token `1`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: true => 1'
 --
 stderr:
-program:1:11: Cannot use `true` as a name: it is a reserved word.
+(program):1:11: Cannot use `true` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: => 1'
 --
 stderr:
-program:1:11: Unexpected token `=>`; expected an identifier.
+(program):1:11: Unexpected token `=>`; expected an identifier.
 --
 exit 2
 

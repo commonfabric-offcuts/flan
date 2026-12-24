@@ -32,7 +32,7 @@ $ fvi --no-read --write-format=compact --load-from=void-ways.flan
 $ fvi --no-read 'fn f() :: ?Int { => void }; f()'
 --
 stderr:
-program:1:21-24: Cannot use an expression which produces `void` as the result of this block.
+(program):1:21-24: Cannot use an expression which produces `void` as the result of this block.
 --
 exit 1
 
@@ -44,21 +44,21 @@ exit 1
 $ fvi --no-read 'fn f(x) :: ?Int => x; f("bad")'
 --
 stderr:
-program:1:13-15: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:13-15: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'fn f(x) :: ?Int { return ?x }; f("bad")'
 --
 stderr:
-program:1:13-15: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:13-15: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'fn f(x) :: ? Int { => x }; f("bad")'
 --
 stderr:
-program:1:14-16: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:14-16: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -78,7 +78,7 @@ $ fvi --no-read --write-format=compact --load-from=guard-names.flan
 $ fvi --no-read 'const ?G = void; unused fn f() :: ?G => 1; 2'
 --
 stderr:
-program:1:36: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:36: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -86,42 +86,42 @@ $ fvi --no-read 'const NotAGuard = 42; fn f(?x) :: ?NotAGuard => ?x; f()?; f(1)'
 false
 --
 stderr:
-program:1:36-44: Cannot call `.assertAccepts()` on a value of class `Int`.
+(program):1:36-44: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'let G = Int; fn f() :: ?G => 1; f()'
 --
 stderr:
-program:1:25: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:25: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
 $ fvi --no-read 'class C { static let G = Int; static public m() :: ?G => 1 }; C.m()'
 --
 stderr:
-program:1:53: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:53: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
 $ fvi --no-read 'class C { const G = Int; public m() :: ?G => 1 }; new C().m()'
 --
 stderr:
-program:1:41: Cannot use instance variable `G` in a method's guard.
+(program):1:41: Cannot use instance variable `G` in a method's guard.
 --
 exit 2
 
 $ fvi --no-read 'const G = fn () :: ?G => 1; G()'
 --
 stderr:
-program:1:21: Cannot use `G` in its own declaration.
+(program):1:21: Cannot use `G` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'unused fn f() :: ?Nope {}; 1'
 --
 stderr:
-program:1:19-22: Unbound variable: `Nope`.
+(program):1:19-22: Unbound variable: `Nope`.
 --
 exit 2
 
@@ -133,35 +133,35 @@ exit 2
 $ fvi --no-read 'fn f() :: ?void {}'
 --
 stderr:
-program:1:12: Cannot use `void` after `?` in a result guard: write `:: void` for a function which has no result.
+(program):1:12: Cannot use `void` after `?` in a result guard: write `:: void` for a function which has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: ??Int {}'
 --
 stderr:
-program:1:11: Unexpected token `??`; expected an identifier.
+(program):1:11: Unexpected token `??`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: ? ?Int {}'
 --
 stderr:
-program:1:13: Unexpected token `?`; expected an identifier.
+(program):1:13: Unexpected token `?`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: ? {}'
 --
 stderr:
-program:1:13: Unexpected token `{`; expected an identifier.
+(program):1:13: Unexpected token `{`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: ?Int | String {}'
 --
 stderr:
-program:1:16: Unexpected token `|`; expected `{` or `=>`.
+(program):1:16: Unexpected token `|`; expected `{` or `=>`.
 --
 exit 2
 
@@ -175,7 +175,7 @@ exit 1
 $ fvi --no-read 'class C { constructor() :: ?Int {} }'
 --
 stderr:
-program:1:25: Cannot put a result guard on a constructor.
+(program):1:25: Cannot put a result guard on a constructor.
 --
 exit 2
 
@@ -227,7 +227,7 @@ $ flan --debug-ast --eval '(fn () :: ?Int => 1)'
   ],
   span: {
     length: 18,
-    path: "program",
+    path: "(program)",
     start: 1
   }
 }
@@ -272,7 +272,7 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } } }'
 --
 stderr:
-program: At `body`: Expected an expression; got an `OptionalGuard`.
+(program): At `body`: Expected an expression; got an `OptionalGuard`.
 --
 exit 1
 

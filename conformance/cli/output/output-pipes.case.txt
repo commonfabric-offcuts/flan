@@ -29,6 +29,6 @@ $ printf '[%s0]' "$(printf '%s,' {1..30000})" \
 # Stderr: an error message which quotes a word of 200,001 characters.
 #
 $ printf '[x%0200000d]' 0 | fvi 2>&1 >/dev/null | quote | fvi it.length
-200033
+200035
 --
 exit 1

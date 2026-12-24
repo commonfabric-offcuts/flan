@@ -69,27 +69,27 @@ $ fvi --no-read --write-format=compact '{ const intrinsics = 5; => [intrinsics, 
 $ fvi --no-read 'intrinsics."infix =="(1)'
 --
 stderr:
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+(program):1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.pickleFrom(@T@1, 1, 2)'
 --
 stderr:
-program:1:1-33: Method `.pickleFrom()` takes 2 arguments; got 3.
+(program):1:1-33: Method `.pickleFrom()` takes 2 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."op =="(1, 2)'
 --
 stderr:
-program:1:1-24: Method `."op =="()` takes 1 argument; got 2.
+(program):1:1-24: Method `."op =="()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.nope()'
 --
 stderr:
-program:1:1-17: Cannot call `.nope()` on `intrinsics`: it has no such method.
+(program):1:1-17: Cannot call `.nope()` on `intrinsics`: it has no such method.
 --
 exit 1

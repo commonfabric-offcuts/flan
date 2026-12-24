@@ -12,28 +12,28 @@
 $ flan --eval 'fn f() { return void }; => f()'
 --
 stderr:
-program:1:17-20: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:17-20: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
 $ flan --eval 'while (true) { break void }'
 --
 stderr:
-program:1:22-25: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:22-25: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
 $ flan --eval 'block k { break k void }'
 --
 stderr:
-program:1:19-22: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:19-22: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
 $ flan --eval 'fn f() { return (void) }; => f()'
 --
 stderr:
-program:1:18-21: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:18-21: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 

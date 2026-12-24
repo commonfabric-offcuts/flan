@@ -118,21 +118,21 @@ $ flan --eval 'let #ident("a b") = 1; #ident("a b") += 41; => #ident("a b")'
 $ flan --eval 'let x = 1; x += 1.5'
 --
 stderr:
-program:1:12-19: Cannot add a value of class `Int` and one of class `Float`.
+(program):1:12-19: Cannot add a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ flan --eval 'let s = "ab"; s += "cd"'
 --
 stderr:
-program:1:15-23: Cannot call `."op +"()` on a value of class `String`.
+(program):1:15-23: Cannot call `."op +"()` on a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'let ?x; x += 1'
 --
 stderr:
-program:1:9: Cannot use an expression which produces `void` as a method argument.
+(program):1:9: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -143,14 +143,14 @@ $ flan --eval 'let ?x = 1; x += 1; => x'
 $ flan --eval 'let x = 1; x += void'
 --
 stderr:
-program:1:17-20: Cannot use an expression which produces `void` as a method argument.
+(program):1:17-20: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ flan --eval 'let ?x = 1; x += ?y'
 --
 stderr:
-program:1:18: Unexpected token `?`; expected an expression.
+(program):1:18: Unexpected token `?`; expected an expression.
 --
 exit 1
 
@@ -162,21 +162,21 @@ exit 1
 $ flan --eval 'const c = 1; c += 2'
 --
 stderr:
-program:1:14: Cannot bind `const c`.
+(program):1:14: Cannot bind `const c`.
 --
 exit 1
 
 $ flan --eval 'fn f(a) { a *= 2 }'
 --
 stderr:
-program:1:11: Cannot bind argument `a`.
+(program):1:11: Cannot bind argument `a`.
 --
 exit 1
 
 $ flan --eval 'y -= 1'
 --
 stderr:
-program:1:1: Cannot assign to undeclared variable `y`.
+(program):1:1: Cannot assign to undeclared variable `y`.
 --
 exit 1
 
@@ -188,34 +188,34 @@ exit 1
 $ flan --eval 'let a = 1; let b = 2; a += b += 3'
 --
 stderr:
-program:1:30: Cannot use `+=` in an expression.
+(program):1:30: Cannot use `+=` in an expression.
 --
 exit 1
 
 $ flan --eval 'let a = 1; if (a += 1) { 2 }'
 --
 stderr:
-program:1:18: Cannot use `+=` in an expression.
+(program):1:18: Cannot use `+=` in an expression.
 --
 exit 1
 
 $ flan --eval 'let x = 1; (x) |= 2'
 --
 stderr:
-program:1:16: Cannot assign to an expression; only to a variable.
+(program):1:16: Cannot assign to an expression; only to a variable.
 --
 exit 1
 
 $ flan --eval 'const r = { a: 1 }; r.a -= 2'
 --
 stderr:
-program:1:25: Cannot assign to an expression; only to a variable.
+(program):1:25: Cannot assign to an expression; only to a variable.
 --
 exit 1
 
 $ flan --eval 'let x = 1; [x **= 2]'
 --
 stderr:
-program:1:15: Cannot use `**=` in an expression.
+(program):1:15: Cannot use `**=` in an expression.
 --
 exit 1

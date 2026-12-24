@@ -53,126 +53,126 @@ $ flan --eval 'class S { public size() => @method; public "get size"() => @gette
 $ flan --eval 'class C { public "get q"(z) => z }'
 --
 stderr:
-program:1:11: Cannot define getter `"get q"` with arguments: a getter call passes none.
+(program):1:11: Cannot define getter `"get q"` with arguments: a getter call passes none.
 --
 exit 1
 
 $ flan --eval 'class C { public "op new"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op new"`: it is a class's own method, not an object's.
+(program):1:11: Cannot define method `"op new"`: it is a class's own method, not an object's.
 --
 exit 1
 
 $ flan --eval 'class C { public "op as from"(v) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op as from"`: it is a class's own method, not an object's.
+(program):1:11: Cannot define method `"op as from"`: it is a class's own method, not an object's.
 --
 exit 1
 
 $ flan --eval 'class C { public "op instanceof from"(v) => true }'
 --
 stderr:
-program:1:11: Cannot define method `"op instanceof from"`: it is a class's own method, not an object's.
+(program):1:11: Cannot define method `"op instanceof from"`: it is a class's own method, not an object's.
 --
 exit 1
 
 $ flan --eval 'class C { public "op =="(o) => true }'
 --
 stderr:
-program:1:11: Cannot define method `"op =="`: every object has a method of that name.
+(program):1:11: Cannot define method `"op =="`: every object has a method of that name.
 --
 exit 1
 
 $ flan --eval 'class C { public "get class"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"get class"`: every object has a method of that name.
+(program):1:11: Cannot define method `"get class"`: every object has a method of that name.
 --
 exit 1
 
 $ flan --eval 'class C { public "op !="(o) => true }'
 --
 stderr:
-program:1:11: Cannot define method `"op !="`: no operator a class may define for its objects calls it.
+(program):1:11: Cannot define method `"op !="`: no operator a class may define for its objects calls it.
 --
 exit 1
 
 $ flan --eval 'class C { public "op nope"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op nope"`: no operator a class may define for its objects calls it.
+(program):1:11: Cannot define method `"op nope"`: no operator a class may define for its objects calls it.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
+(program):1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"(a, b) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
+(program):1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"(...r) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
+(program):1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"(:k) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
+(program):1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op ~"(a) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op ~"` with these arguments: its operator passes none.
+(program):1:11: Cannot define method `"op ~"` with these arguments: its operator passes none.
 --
 exit 1
 
 $ flan --eval 'class C { public "op !"(a) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op !"` with these arguments: its operator passes none.
+(program):1:11: Cannot define method `"op !"` with these arguments: its operator passes none.
 --
 exit 1
 
 $ flan --eval 'class C { public "op +"(a, b) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op +"` with these arguments: its operator passes none or 1 argument, positionally.
+(program):1:11: Cannot define method `"op +"` with these arguments: its operator passes none or 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op as"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op as"` with these arguments: its operator passes 1 argument, positionally.
+(program):1:11: Cannot define method `"op as"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "a b"() => 1; public "a b"() => 2 }'
 --
 stderr:
-program:1:32: Cannot define method `"a b"` twice.
+(program):1:32: Cannot define method `"a b"` twice.
 --
 exit 1
 
 $ flan --eval 'class C { const x = 1; public "x"() => x }'
 --
 stderr:
-program:1:24: Cannot name method `x` like an instance variable.
+(program):1:24: Cannot name method `x` like an instance variable.
 --
 exit 1
 
@@ -183,7 +183,7 @@ exit 1
 $ flan --eval 'class C { fn "h"() => 1 }'
 --
 stderr:
-program:1:14: Unexpected token `"h"`; expected an identifier.
+(program):1:14: Unexpected token `"h"`; expected an identifier.
 --
 exit 1
 

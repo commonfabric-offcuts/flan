@@ -114,14 +114,14 @@ true
 > shown
 "(unnamed)"
 > x; const x = 1
-entry10:1:1: Unbound variable: `x`.
+(entry #10):1:1: Unbound variable: `x`.
 > const x = 1
 > { const x = x + 1; => x }
-entry12:1:13: Cannot use `x` in its own declaration.
+(entry #12):1:13: Cannot use `x` in its own declaration.
 > const x = 2
-entry13:1:7: Cannot declare `x` twice.
+(entry #13):1:7: Cannot declare `x` twice.
 > [const y = 1]
-entry14:1:2: Cannot use `const` except to begin a statement.
+(entry #14):1:2: Cannot use `const` except to begin a statement.
 
 $ flan
 > const n :: Int = 42
@@ -134,12 +134,12 @@ false
 > t
 "hi"
 > const m :: Int = "no"
-entry7:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+(entry #7):1:12-14: The value must be accepted by `Int`; got a value of class `String`.
 > const G :: G = 1
-entry8:1:12: Cannot use `G` in its own declaration.
+(entry #8):1:12: Cannot use `G` in its own declaration.
 > let G = Int
 > const x :: G = 1
-entry10:1:12: Cannot use `G` as a guard: it is a `let` variable.
+(entry #10):1:12: Cannot use `G` as a guard: it is a `let` variable.
 
 $ fvi --write-format=compact 'it; const items = it[@a]; const it = items.length; it' <<<'{ a: [1, 2] }'
 {a:[1,2]}
@@ -271,7 +271,7 @@ $ flan
 2
 > const c = 1
 > c = 2
-entry14:1:1: Cannot bind `const c`.
+(entry #14):1:1: Cannot bind `const c`.
 
 $ flan
 > let ?found
@@ -290,7 +290,7 @@ $ flan
 > n
 5
 > n = "no"
-entry4:1:1-8: The value must be accepted by `Int`; got a value of class `String`.
+(entry #4):1:1-8: The value must be accepted by `Int`; got a value of class `String`.
 > let s :: ?String
 > s = "ok"
 > s

@@ -713,7 +713,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
 
     test('ends after the entry\'s failure', () => {
       expect(outputOfLast('stdout.printStr("a"); stdout.close(); [1][@x]'))
-        .toBe('a\nentry1:1:39-45: Index must be an `Int`; got a value of class '
+        .toBe('a\n(entry #1):1:39-45: Index must be an `Int`; got a value of class '
           + `\`Symbol\`.\n${STREAMS_REQUIRED} \`stdout\` is now closed.\n`);
     });
 

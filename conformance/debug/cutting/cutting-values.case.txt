@@ -199,48 +199,48 @@ $ fvi --no-read '`$debug{[[1, "ab"]], maxDepth: @none, maxItems: @none, maxLengt
 $ fvi --no-read '[1, ... size 2]'
 --
 stderr:
-program:1:14: Unexpected token `2`; expected `,` or `]`.
+(program):1:14: Unexpected token `2`; expected `,` or `]`.
 --
 exit 2
 
 $ fvi --no-read '[...size 2]'
 --
 stderr:
-program:1:10: Unexpected token `2`; expected `,` or `]`.
+(program):1:10: Unexpected token `2`; expected `,` or `]`.
 --
 exit 2
 
 $ fvi --no-read '#T@1(...)'
 --
 stderr:
-program:1:6: Unexpected token `...`; expected an expression.
+(program):1:6: Unexpected token `...`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read '{ a: 1, ...size 2 }'
 --
 stderr:
-program:1:17: Unexpected token `2`; expected `,` or `}`.
+(program):1:17: Unexpected token `2`; expected `,` or `}`.
 --
 exit 2
 
 $ fvi --no-read '#.m(1, ...size 2)'
 --
 stderr:
-program:1:16: Unexpected token `2`; expected `,` or `)`.
+(program):1:16: Unexpected token `2`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi --no-read '"abc"(...size 5)'
 --
 stderr:
-program:1:15: Unexpected token `5`; expected `,` or `)`.
+(program):1:15: Unexpected token `5`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi --no-read '#0x[0102 ... size 4]'
 --
 stderr:
-program:1:10: Unexpected token `.`; expected hex digits or `]`.
+(program):1:10: Unexpected token `.`; expected hex digits or `]`.
 --
 exit 2

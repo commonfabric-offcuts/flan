@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact 'let n :: Int = 7; n = 9; n + 1'
 $ flan --eval 'let x :: Int = "no"; => x'
 --
 stderr:
-program:1:10-12: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:10-12: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -31,7 +31,7 @@ $ flan --eval 'unused let x :: Int = 1; => 2'
 $ flan --eval 'unused let x :: Int = "bad"; => 2'
 --
 stderr:
-program:1:17-19: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:17-19: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -54,7 +54,7 @@ $ flan --eval 'let x :: Int = 1; x = 2; => x'
 $ flan --eval 'let x :: Int = 1; x = "no"; => x'
 --
 stderr:
-program:1:19-26: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:19-26: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -69,7 +69,7 @@ $ flan --eval 'let n :: Int = 10; n += 5; n -= 3; n *= 4; n /= 6; n %= 5; n **= 
 $ flan --eval 'class N { public "op +"(unused y) => "nope" }; let x :: N = new N(); x += 1; => x'
 --
 stderr:
-program:1:70-75: The value must be accepted by `N`; got a value of class `String`.
+(program):1:70-75: The value must be accepted by `N`; got a value of class `String`.
 --
 exit 1
 
@@ -93,14 +93,14 @@ $ flan --eval 'let x :: ?Int = 7; => x ?? 0'
 $ flan --eval 'let x :: ?Int; x = "no"; => x?'
 --
 stderr:
-program:1:16-23: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:16-23: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'let x :: ?Int = 1; x = ?"no"; => x?'
 --
 stderr:
-program:1:20-28: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:20-28: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -115,7 +115,7 @@ $ flan --eval 'let x :: Int = 1; x = 2; const set = fn (v) { x = v }; const add 
 $ flan --eval 'let x :: Int = 1; const set = fn (v) { x = v }; set("no"); => x'
 --
 stderr:
-program:1:40-44: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:40-44: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -150,28 +150,28 @@ $ flan --eval 'const T = Int; let x :: T = 1; { const T = String; x = 2; unused 
 $ flan --eval 'let x :: Missing = throw #my.Boom@1 {}; => x'
 --
 stderr:
-program:1:10-16: Unbound variable: `Missing`.
+(program):1:10-16: Unbound variable: `Missing`.
 --
 exit 1
 
 $ flan --eval 'let x :: ?Missing; => x?'
 --
 stderr:
-program:1:11-17: Unbound variable: `Missing`.
+(program):1:11-17: Unbound variable: `Missing`.
 --
 exit 1
 
 $ flan --eval 'const ?T = void; let x :: ?T; => x?'
 --
 stderr:
-program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:28: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 $ flan --eval 'const ?T = void; let x :: T = throw #my.Boom@1 {}; => x'
 --
 stderr:
-program:1:27: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:27: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -182,7 +182,7 @@ false
 $ flan --eval 'const five = 5; let x :: ?five; x = 1; => x?'
 --
 stderr:
-program:1:33-37: Cannot call `.assertAccepts()` on a value of class `Int`.
+(program):1:33-37: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
@@ -198,21 +198,21 @@ $ flan --eval 'let x :: Int = 1; class C { static { x = 2 }; public bump(v) { x 
 $ flan --eval 'let x :: Int = 1; class C { static { x = "no" } }; => [C, x]'
 --
 stderr:
-program:1:38-45: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:38-45: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'let x :: Int = 1; const f = fn () => fn () => fn (v) { x = v }; f()()("no"); => x'
 --
 stderr:
-program:1:56-60: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:56-60: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'let x :: ?Int; x += 1; => x?'
 --
 stderr:
-program:1:16: Cannot use an expression which produces `void` as a method argument.
+(program):1:16: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -224,35 +224,35 @@ exit 1
 $ flan --eval 'let x :: void = 1; => x'
 --
 stderr:
-program:1:10: Cannot use `void` as a declaration guard.
+(program):1:10: Cannot use `void` as a declaration guard.
 --
 exit 1
 
 $ flan --eval 'let x :: ?void; => x?'
 --
 stderr:
-program:1:11: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
+(program):1:11: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
 --
 exit 1
 
 $ flan --eval 'let G = Int; let x :: G = 1; => [G, x]'
 --
 stderr:
-program:1:23: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:23: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
 $ flan --eval 'let x :: Int; => x'
 --
 stderr:
-program:1:5: Cannot declare `x` without a value: only `let x :: ?Int` may omit it.
+(program):1:5: Cannot declare `x` without a value: only `let x :: ?Int` may omit it.
 --
 exit 1
 
 $ flan --eval 'let G :: G = 1; => G'
 --
 stderr:
-program:1:10: Cannot use `G` in its own declaration.
+(program):1:10: Cannot use `G` in its own declaration.
 --
 exit 1
 
@@ -264,21 +264,21 @@ exit 1
 $ flan --eval 'let ?x :: Int = 1; => x?'
 --
 stderr:
-program:1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
 $ flan --eval 'let ?x :: Int; => x?'
 --
 stderr:
-program:1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
 $ flan --eval 'let ?x :: ?Int; => x?'
 --
 stderr:
-program:1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
@@ -356,7 +356,7 @@ $ flan --debug-ast --eval 'let x :: ?Int; => x?'
   ],
   span: {
     length: 20,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

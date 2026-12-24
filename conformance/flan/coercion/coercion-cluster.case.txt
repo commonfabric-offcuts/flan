@@ -43,14 +43,14 @@ $ fvi --no-read --write-format=compact '[(4.0 as Int) instanceof Int, (1 instanc
 $ fvi --no-read '1 instanceof Int instanceof Boolean'
 --
 stderr:
-program:1:18: Cannot chain comparison operators.
+(program):1:18: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'true && 1 instanceof Int instanceof Boolean'
 --
 stderr:
-program:1:26: Cannot chain comparison operators.
+(program):1:26: Cannot chain comparison operators.
 --
 exit 2
 
@@ -61,14 +61,14 @@ exit 2
 $ fvi --no-read '4.0 as Int instanceof Int'
 --
 stderr:
-program:1:12: Cannot mix `as` with `instanceof` without parentheses.
+(program):1:12: Cannot mix `as` with `instanceof` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 instanceof Int as Boolean'
 --
 stderr:
-program:1:18: Cannot mix `instanceof` with `as` without parentheses.
+(program):1:18: Cannot mix `instanceof` with `as` without parentheses.
 --
 exit 2
 
@@ -80,21 +80,21 @@ exit 2
 $ fvi --no-read '1 instanceof Int == true'
 --
 stderr:
-program:1:18: Cannot chain comparison operators.
+(program):1:18: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'true :==: 1 instanceof Int'
 --
 stderr:
-program:1:13: Cannot chain comparison operators.
+(program):1:13: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'false || 1 instanceof Int != false'
 --
 stderr:
-program:1:27: Cannot chain comparison operators.
+(program):1:27: Cannot chain comparison operators.
 --
 exit 2
 
@@ -105,21 +105,21 @@ exit 2
 $ fvi --no-read 'true as Boolean && true'
 --
 stderr:
-program:1:17: Cannot mix `as` with `&&` without parentheses.
+(program):1:17: Cannot mix `as` with `&&` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'true || true as Boolean'
 --
 stderr:
-program:1:14: Cannot mix `||` with `as` without parentheses.
+(program):1:14: Cannot mix `||` with `as` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 == 1.0 as Int'
 --
 stderr:
-program:1:10: Cannot mix `==` with `as` without parentheses.
+(program):1:10: Cannot mix `==` with `as` without parentheses.
 --
 exit 2
 
@@ -131,28 +131,28 @@ exit 2
 $ fvi --no-read '1 + 1 instanceof Int'
 --
 stderr:
-program:1:7: Cannot mix `+` with `instanceof` without parentheses.
+(program):1:7: Cannot mix `+` with `instanceof` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 instanceof Int | 2'
 --
 stderr:
-program:1:18: Cannot mix `instanceof` with `|` without parentheses.
+(program):1:18: Cannot mix `instanceof` with `|` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 instanceof Int ?? false'
 --
 stderr:
-program:1:18: Cannot mix `instanceof` with `??` without parentheses.
+(program):1:18: Cannot mix `instanceof` with `??` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 ?? 2 as Float'
 --
 stderr:
-program:1:8: Cannot mix `??` with `as` without parentheses.
+(program):1:8: Cannot mix `??` with `as` without parentheses.
 --
 exit 2
 
@@ -164,7 +164,7 @@ exit 2
 $ fvi --no-read -- '-(1.0) as Int'
 --
 stderr:
-program:1:8: Cannot mix `-` with `as` without parentheses.
+(program):1:8: Cannot mix `-` with `as` without parentheses.
 --
 exit 2
 

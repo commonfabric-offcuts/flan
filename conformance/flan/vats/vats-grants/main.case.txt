@@ -60,14 +60,14 @@ from the program: main
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("b + a"))'
 --
 stderr:
-program:1:1-46: Unbound variable: `b`.
+(program):1:1-46: Unbound variable: `b`.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("it + a", form: @topLevel, itemName: @it), grant: {})'
 --
 stderr:
-program:1:1-90: Unbound variable: `a`.
+(program):1:1-90: Unbound variable: `a`.
 --
 exit 1
 
@@ -95,7 +95,7 @@ $ flan --eval "$(cat kinds.flan)"
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grant: fn () => 1)'
 --
 stderr:
-program:1:1-61: Keyword argument `grant` must be a `Record`; got a value of class `Function`.
+(program):1:1-61: Keyword argument `grant` must be a `Record`; got a value of class `Function`.
 --
 exit 1
 

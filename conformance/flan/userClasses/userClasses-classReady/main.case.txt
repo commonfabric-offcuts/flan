@@ -34,7 +34,7 @@ exit 1
 $ flan --eval 'unused class A { static const T = 1; unused static const S = new A().f(); public f() => class.T }'
 --
 stderr:
-program:1:89-95: Cannot use class `A` before its initialization is complete.
+(program):1:89-95: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -43,7 +43,7 @@ exit 1
 $ flan --eval 'class A { static public m() => 1 }; unused class B extends A { unused static const K = super.m() }'
 --
 stderr:
-program:1:88-96: Cannot use class `B` before its initialization is complete.
+(program):1:88-96: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 
@@ -52,7 +52,7 @@ exit 1
 $ flan --eval 'unused class A { static { unused const n = try { => this as Int } catch { => 0 } } }'
 --
 stderr:
-program:1:53-63: Cannot use class `A` before its initialization is complete.
+(program):1:53-63: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -81,7 +81,7 @@ $ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; 
 $ flan --eval 'let ?saved; unused const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => saved.m()'
 --
 stderr:
-program:1:145-153: Cannot use class `C` before its initialization is complete.
+(program):1:145-153: Cannot use class `C` before its initialization is complete.
 --
 exit 1
 
@@ -102,7 +102,7 @@ $ flan --eval 'class A { static const K = 1; static public get() => K }; class B
 $ flan --eval 'class P { static const K = 1; static fn h() => K; static const J = h() }'
 --
 stderr:
-program:1:68: Cannot use static helper function `h` before every static variable is assigned.
+(program):1:68: Cannot use static helper function `h` before every static variable is assigned.
 --
 exit 1
 
@@ -122,7 +122,7 @@ $ flan --eval 'class O { static const K = 1; static class I { static const J = K
 $ flan --eval 'class O { static class I { static const J = K }; static const K = 1 }'
 --
 stderr:
-program:1:45: Cannot use static variable `K` before it is assigned.
+(program):1:45: Cannot use static variable `K` before it is assigned.
 --
 exit 1
 
@@ -133,7 +133,7 @@ $ flan --eval 'class O { unused static const K = 1; static fn h() => 2; unused s
 $ flan --eval 'class O { static fn h() => 2; static class I extends ((h() == 2) ? Object : Object) {}; static const K = 1 }'
 --
 stderr:
-program:1:56: Cannot use static helper function `h` before every static variable is assigned.
+(program):1:56: Cannot use static helper function `h` before every static variable is assigned.
 --
 exit 1
 

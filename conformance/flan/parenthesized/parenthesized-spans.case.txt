@@ -85,7 +85,7 @@ $ flan --debug-ast --eval '[#(@T@1)( /* c */ 1 ), #(@T@1)( [x] )]'
   },
   span: {
     length: 38,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -127,7 +127,7 @@ $ flan --debug-ast --eval 'f(( 1 ), ( x ))'
   },
   span: {
     length: 15,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -170,7 +170,7 @@ $ flan --debug-ast --eval '#T@1( [(1)] )'
   },
   span: {
     length: 13,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

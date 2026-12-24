@@ -1,7 +1,7 @@
 import {
   FabricClass, FabricString, FabricSymbol, SystemIotas
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError, SourceName } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
 import { WholeStreamReader } from '#p/WholeStreamReader';
@@ -188,7 +188,7 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
         'prelude', ['String'], value.className, 'keyword');
     }
 
-    return FlanParser.parseImports(value.text, '(prelude)');
+    return FlanParser.parseImports(value.text, SourceName.PRELUDE);
   }
 
   /**

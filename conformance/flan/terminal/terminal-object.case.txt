@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=compact '[terminal.isPresent.class.name, terminal
 $ fvi --no-read '[terminal.queryBackground()]'
 --
 stderr:
-program:1:2-27: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -66,13 +66,13 @@ $ fvi --no-read --write-format=debug 'terminal'
 $ fvi --no-read 'terminal.queryBackground(1)'
 --
 stderr:
-program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
+(program):1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'terminal.isPresent()'
 --
 stderr:
-program:1:1-20: Cannot call `.isPresent()` on `terminal`: it has no such method.
+(program):1:1-20: Cannot call `.isPresent()` on `terminal`: it has no such method.
 --
 exit 1

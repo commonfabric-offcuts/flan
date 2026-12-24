@@ -74,13 +74,13 @@ describe('of()', () => {
 
   test.each([
     ['a program file', 'flan p.flan', 'p.flan'],
-    ['a program on stdin', 'flan - < p.flan', 'stdin'],
+    ['a program on stdin', 'flan - < p.flan', '(stdin)'],
     ['`--load-from`', 'fvi --no-read --load-from=p.flan', 'p.flan'],
-    ['`flan-code` from stdin', 'fvi --read-format=flan-code < p.flan', 'stdin'],
+    ['`flan-code` from stdin', 'fvi --read-format=flan-code < p.flan', '(stdin)'],
     ['`flan-code` from a file',
       'fvi --read-format=flan-code --read-from=p.flan', 'p.flan'],
     ['a program which reads stdin as Flan',
-      'flan --eval \'flanCode.read(stdin)\' < p.flan', 'stdin'],
+      'flan --eval \'flanCode.read(stdin)\' < p.flan', '(stdin)'],
     ['a pipeline', 'flan --debug-ast p.flan | cat', 'p.flan'],
     ['a program which opens it', 'flan --eval \'run("p.flan")\'', 'p.flan']
   ])('skips a program with an expected syntax error: %s', (_unused, text, path) => {
@@ -94,12 +94,12 @@ describe('of()', () => {
     ['an unbound one-letter variable', 'flan p.flan',
       'p.flan:1:2: Unbound variable: `x`.'],
     ['a usage error', 'flan p.flan', 'flan: No.'],
-    ['an error in it as FVAL1', 'fvi < p.flan', 'stdin:1:2: Unexpected word.'],
+    ['an error in it as FVAL1', 'fvi < p.flan', '(stdin):1:2: Unexpected word.'],
     ['an error in it as FVAL1, by name', 'fvi --read-from=p.flan',
       'p.flan:1:2: Unexpected word.'],
     ['an error in it in a format a pipeline does not tell',
       'fvi --read-from=p.flan | cat', 'p.flan:1:2: Unexpected word.'],
-    ['an error in its input', 'fvi --load-from=p.flan', 'stdin:1:2: No.'],
+    ['an error in its input', 'fvi --load-from=p.flan', '(stdin):1:2: No.'],
     ['an error in a file with a longer name', 'flan p.flan2',
       'p.flan2:1:2: Expected a value.']
   ])('keeps a program in spite of %s', (_unused, text, stderr) => {
@@ -113,7 +113,7 @@ describe('of()', () => {
   });
 
   test.each([
-    ['stdin', 'fvi < v.fval', 'stdin:1:2: No.'],
+    ['stdin', 'fvi < v.fval', '(stdin):1:2: No.'],
     ['a file', 'fvi --read-from=v.fval', 'v.fval:1:2: No.'],
     ['the `--tty` record', 'fvi --tty=@v.fval', 'fvi: --tty: v.fval:1:2: No.']
   ])('skips an FVAL1 text with an expected syntax error: %s',
@@ -131,7 +131,7 @@ describe('of()', () => {
   test('keeps a text which another command reads without an error', () => {
     /** @type {[string, number, string]} */
     const whole = ['fvi --read-format=fval1:whole-file < v.fval', 1,
-      'stdin:1:3: Unexpected token `2` after the value.'];
+      '(stdin):1:3: Unexpected token `2` after the value.'];
     /** @type {[string, number, string]} */
     const ok    = ['fvi < v.fval', 0, ''];
 
@@ -141,7 +141,7 @@ describe('of()', () => {
 
   test('does not count a success in another format', () => {
     expect(reasons('fval1', 'v.fval', [
-      ['fvi < v.fval', 1, 'stdin:1:2: No.'],
+      ['fvi < v.fval', 1, '(stdin):1:2: No.'],
       ['fvi --read-format=string < v.fval', 0, '']
     ])).toEqual({ 'v.fval': 'rejected' });
   });

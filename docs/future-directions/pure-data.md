@@ -15,7 +15,7 @@ $ flan
 > entry instanceof Value
 true
 > dataFormats.fval1.write(stdout, entry)
-entry3:1:1-38: Cannot write a value of class `OutputStream` as FVAL1.
+(entry #3):1:1-38: Cannot write a value of class `OutputStream` as FVAL1.
 ```
 
 The class [`Value`](../../src/flan-system/skeletons/core/base/Value.flan) does

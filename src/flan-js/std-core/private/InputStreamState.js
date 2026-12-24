@@ -40,6 +40,12 @@ export class InputStreamState {
   #source;
 
   /**
+   * @type {?string} What the locations of text read from the source name it by,
+   * or `null` for the name of the stream which it is read from.
+   */
+  #sourceName;
+
+  /**
    * @type {Uint8Array} Where bytes read from the source are kept until they
    * are handed out: those from {@link #start} up to {@link #end}. It grows by
    * doubling, so that reading a long input costs time in proportion to it.
@@ -62,14 +68,19 @@ export class InputStreamState {
    * Constructs an instance.
    *
    * @param {ByteSource} source Where the bytes come from.
+   * @param {?string} [sourceName] What the locations of text read from it name
+   *   it by, or `null` for the stream's name.
    */
-  constructor(source) {
+  constructor(source, sourceName = null) {
     if (typeof source?.read !== 'function') {
       throw FlanArgError.mustBe('source', 'ByteSource');
+    } else if ((sourceName !== null) && (typeof sourceName !== 'string')) {
+      throw FlanArgError.mustBe('sourceName', '?string');
     }
 
-    this.#source = source;
-    this.#buffer = InputStreamState.#EMPTY_BUFFER;
+    this.#source     = source;
+    this.#sourceName = sourceName;
+    this.#buffer     = InputStreamState.#EMPTY_BUFFER;
   }
 
   //
@@ -96,6 +107,14 @@ export class InputStreamState {
   /** @returns {ByteSource} Where the stream's bytes come from. */
   get source() {
     return this.#source;
+  }
+
+  /**
+   * @returns {?string} What the locations of text read from the source name it
+   * by, or `null` for the name of the stream which it is read from.
+   */
+  get sourceName() {
+    return this.#sourceName;
   }
 
   /**

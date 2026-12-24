@@ -88,7 +88,7 @@ Examples:
 
 ```console
 $ fvi <<<'#base64["abc def": AA]'
-stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
+(stdin):1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 ```
 
 ## Canonical output syntax
@@ -174,14 +174,14 @@ $ flan
 > #base64[com.example.digest: AA]
 #base64[com.example.digest: AA]
 > #0x[(@sha256): 0102]
-entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
+(entry #2):1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 > const h = "abc".hash(@fid1)
 > #hash[(h.tag): h.blob] == h
 true
 > #hash[fid1: #0x[0102]]
 #base64[fid1: AQI]
 > #hash[fid1: "0102"]
-entry6:1:1-19: Hash payload must be a `Blob`; got a value of class `String`.
+(entry #6):1:1-19: Hash payload must be a `Blob`; got a value of class `String`.
 ```
 
 ## What the methods share

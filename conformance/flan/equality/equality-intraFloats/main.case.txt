@@ -71,27 +71,27 @@ $ fvi --no-read --write-format=compact '[intrinsics."infix :==:"(1, 1.0), intrin
 $ fvi --no-read 'intrinsics."infix =="(1, 1.0)'
 --
 stderr:
-program:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix !="(1.0, 1)'
 --
 stderr:
-program:1:1-29: Cannot compare a value of class `Float` with one of class `Int`.
+(program):1:1-29: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix =="(0, -0.0)'
 --
 stderr:
-program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix =="(nan, 0)'
 --
 stderr:
-program:1:1-29: Cannot compare a value of class `Float` with one of class `Int`.
+(program):1:1-29: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1

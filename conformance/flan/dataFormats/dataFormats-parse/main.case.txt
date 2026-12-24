@@ -2,7 +2,7 @@
 # A data format's `parse`: a whole `string` or `blob` as exactly one value
 # of the format, as a `read` with `toEnd: true` reads the rest of a stream.
 # A syntax error is located in the text, under the designation the keyword
-# argument `path` gives (`text` without it).
+# argument `path` gives (`(text)` without it).
 #
 
 $ flan --eval 'import { fval1, fvj1, json, jsonc } from core:dataFormats; => [fval1.parse("[1, @a]"), json.parse("{\"a\": [true]}"), jsonc.parse("// c\n[1]"), fvj1.parse("fvj1:[\"x\"]")]'
@@ -58,7 +58,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; const ast = flanCode.p
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("x + ]")'
 --
 stderr:
-text:1:5: Unmatched `]`.
+(text):1:5: Unmatched `]`.
 --
 exit 1
 
@@ -72,7 +72,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("")'
     statements: []
   },
   span: {
-    path: "text"
+    path: "(text)"
   }
 }
 --
@@ -134,7 +134,7 @@ $ flan --eval "$(cat itemNames.flan)"
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("import { x } from core:base; x", form: @topLevel, itemName: @x)'
 --
 stderr:
-text:1:10: Cannot declare `x` twice.
+(text):1:10: Cannot declare `x` twice.
 --
 exit 1
 
@@ -145,21 +145,21 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("")'
 --
 stderr:
-text:1:1: Expected a value; found none.
+(text):1:1: Expected a value; found none.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("1 2")'
 --
 stderr:
-text:1:3: Unexpected token `2` after the value.
+(text):1:3: Unexpected token `2` after the value.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("[1")'
 --
 stderr:
-text:1:3: Expected `,` or `]`.
+(text):1:3: Expected `,` or `]`.
 --
 exit 1
 
@@ -173,7 +173,7 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[5bff5d])'
 --
 stderr:
-text:1:2: Invalid UTF-8 byte sequence at byte 1.
+(text):1:2: Invalid UTF-8 byte sequence at byte 1.
 --
 exit 1
 
@@ -185,21 +185,21 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[310dff])'
 --
 stderr:
-text:2:1: Invalid UTF-8 byte sequence at byte 2.
+(text):2:1: Invalid UTF-8 byte sequence at byte 2.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[310a0dff])'
 --
 stderr:
-text:3:1: Invalid UTF-8 byte sequence at byte 3.
+(text):3:1: Invalid UTF-8 byte sequence at byte 3.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(#0x[310d0aff])'
 --
 stderr:
-text:2:1: Invalid UTF-8 byte sequence at byte 3.
+(text):2:1: Invalid UTF-8 byte sequence at byte 3.
 --
 exit 1
 
@@ -218,35 +218,35 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse(5)'
 --
 stderr:
-program:1:41-54: Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of class `Int`.
+(program):1:41-54: Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("1", path: @p)'
 --
 stderr:
-program:1:41-66: Keyword argument `path` must be a `String`; got a value of class `Symbol`.
+(program):1:41-66: Keyword argument `path` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("1", toEnd: true)'
 --
 stderr:
-program:1:41-69: Method `.parse()` takes no keyword argument `toEnd`.
+(program):1:41-69: Method `.parse()` takes no keyword argument `toEnd`.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.parse("1", split: @nullTerminated)'
 --
 stderr:
-program:1:42-82: Method `.parse()` takes no keyword argument `split`.
+(program):1:42-82: Method `.parse()` takes no keyword argument `split`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.parse("1")'
 --
 stderr:
-program:1:41-56: Cannot call `.parse()` on `debug`: it has no such method.
+(program):1:41-56: Cannot call `.parse()` on `debug`: it has no such method.
 --
 exit 1
 
@@ -259,35 +259,35 @@ exit 1
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, zz: 1, form: 5, aa: 2)'
 --
 stderr:
-program:1:44-83: Method `.parse()` takes no keyword arguments `aa` and `zz`.
+(program):1:44-83: Method `.parse()` takes no keyword arguments `aa` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, path: 5, itemName: 5, form: 5)'
 --
 stderr:
-program:1:44-103: Keyword argument `form` must be a `Symbol`; got a value of class `Int`.
+(program):1:44-103: Keyword argument `form` must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, path: 5, itemName: 5)'
 --
 stderr:
-program:1:44-94: Keyword argument `itemName` must be a `Symbol`; got a value of class `Int`.
+(program):1:44-94: Keyword argument `itemName` must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, path: 5, itemName: @x)'
 --
 stderr:
-program:1:44-95: Keyword argument `path` must be a `String`; got a value of class `Int`.
+(program):1:44-95: Keyword argument `path` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, prelude: 5, itemName: @x)'
 --
 stderr:
-program:1:44-86: Keyword argument `prelude` must be a `String`; got a value of class `Int`.
+(program):1:44-86: Keyword argument `prelude` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -315,7 +315,7 @@ exit 1
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, itemName: @x)'
 --
 stderr:
-program:1:44-74: Keyword argument `form` must be `@topLevel` with `itemName`; got `@program`.
+(program):1:44-74: Keyword argument `form` must be `@topLevel` with `itemName`; got `@program`.
 --
 exit 1
 
@@ -350,7 +350,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; fn kindOf(t) => flanCo
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("const x = 1", form: @expression)'
 --
 stderr:
-text:1:1: Unused variable `x`: use it, or mark it `unused`.
+(text):1:1: Unused variable `x`: use it, or mark it `unused`.
 --
 exit 1
 

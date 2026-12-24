@@ -113,21 +113,21 @@ left open
 $ flan --eval 'fileSystem.openRead("absent.txt")'
 --
 stderr:
-program:1:1-33: Cannot open file: ENOENT.
+(program):1:1-33: Cannot open file: ENOENT.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite("no-such-dir/x.txt")'
 --
 stderr:
-program:1:1-41: Cannot open file: ENOENT.
+(program):1:1-41: Cannot open file: ENOENT.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite(".")'
 --
 stderr:
-program:1:1-25: Cannot open file: EISDIR.
+(program):1:1-25: Cannot open file: EISDIR.
 --
 exit 1
 
@@ -139,21 +139,21 @@ exit 1
 $ flan --eval 'fileSystem.openRead("\u{d83d}x")'
 --
 stderr:
-program:1:1-32: Cannot open file: EILSEQ.
+(program):1:1-32: Cannot open file: EILSEQ.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite("\u{d83d}x")'
 --
 stderr:
-program:1:1-33: Cannot open file: EILSEQ.
+(program):1:1-33: Cannot open file: EILSEQ.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite("a\u{de00}", append: true)'
 --
 stderr:
-program:1:1-47: Cannot open file: EILSEQ.
+(program):1:1-47: Cannot open file: EILSEQ.
 --
 exit 1
 
@@ -163,7 +163,7 @@ $ flan --eval 'fileSystem.openWrite("\u{fffd}x").printStr("another file\n")' \
 another file
 --
 stderr:
-program:1:1-33: Cannot open file: EILSEQ.
+(program):1:1-33: Cannot open file: EILSEQ.
 --
 
 #
@@ -174,21 +174,21 @@ program:1:1-33: Cannot open file: EILSEQ.
 $ flan --eval 'fileSystem.openRead(@notes)'
 --
 stderr:
-program:1:1-27: Argument 1 of `.openRead()` must be a `String`; got a value of class `Symbol`.
+(program):1:1-27: Argument 1 of `.openRead()` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite("w.txt", append: 1)'
 --
 stderr:
-program:1:1-40: Keyword argument `append` must be a `Boolean`; got a value of class `Int`.
+(program):1:1-40: Keyword argument `append` must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite("w.txt", truncate: true)'
 --
 stderr:
-program:1:1-45: Method `.openWrite()` takes no keyword argument `truncate`.
+(program):1:1-45: Method `.openWrite()` takes no keyword argument `truncate`.
 --
 exit 1
 
@@ -200,7 +200,7 @@ exit 1
 $ flan --eval 'const s = fileSystem.openRead("notes.txt"); s.close(); s.close(); s.readByte()'
 --
 stderr:
-program:1:67-78: Cannot read from `notes.txt`: it is closed.
+(program):1:67-78: Cannot read from `notes.txt`: it is closed.
 --
 exit 1
 
@@ -208,7 +208,7 @@ $ flan --eval 'stdout.printStr("before\n"); stdout.close(); stdout.printStr("aft
 before
 --
 stderr:
-program:1:46-71: Cannot write to `stdout`: it is closed.
+(program):1:46-71: Cannot write to `stdout`: it is closed.
 --
 exit 1
 

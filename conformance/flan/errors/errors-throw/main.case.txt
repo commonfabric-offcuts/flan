@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 $ fvi --no-read 'throw #my.Oops@1 { x: 1 }'
 --
 stderr:
-program:1:1-25: #my.Oops@1{x:1}
+(program):1:1-25: #my.Oops@1{x:1}
 --
 exit 1
 
@@ -77,7 +77,7 @@ exit 1
 $ fvi --no-read 'const e1 = try { => [1][@x] } catch (e) { => e }; throw e1'
 --
 stderr:
-program:1:21-27: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:21-27: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -89,42 +89,42 @@ exit 1
 $ fvi --no-read 'throw 5'
 --
 stderr:
-program:1:7: Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.
+(program):1:7: Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
 
 $ fvi --no-read 'throw { 5 }'
 --
 stderr:
-program:1:9: Cannot throw a value of class `Int`: the problem of a braced `throw` must be a pickle.
+(program):1:9: Cannot throw a value of class `Int`: the problem of a braced `throw` must be a pickle.
 --
 exit 1
 
 $ fvi --no-read 'const e1 = try { throw #a@1(1) } catch (e) { => e }; throw { e1 }'
 --
 stderr:
-program:1:62-63: Cannot throw a value of class `Error`: the problem of a braced `throw` must be a pickle.
+(program):1:62-63: Cannot throw a value of class `Error`: the problem of a braced `throw` must be a pickle.
 --
 exit 1
 
 $ fvi --no-read 'throw void'
 --
 stderr:
-program:1:7-10: Cannot use an expression which produces `void` as the problem of a `throw`.
+(program):1:7-10: Cannot use an expression which produces `void` as the problem of a `throw`.
 --
 exit 1
 
 $ fvi --no-read 'throw { #a@1(1), cause: 5 }'
 --
 stderr:
-program:1:1-27: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.
+(program):1:1-27: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'throw { #a@1(1), stack: 5 }'
 --
 stderr:
-program:1:1-27: The `stack` of a `throw` must be an `Array`; got a value of class `Int`.
+(program):1:1-27: The `stack` of a `throw` must be an `Array`; got a value of class `Int`.
 --
 exit 1
 
@@ -133,14 +133,14 @@ exit 1
 $ fvi --no-read 'throw { #a@1(1), stack: [{ span: { path: @p } }] }'
 --
 stderr:
-program:1:1-50: The `stack` of a `throw` must be an `array` of stack frames: The `path` of the `span` of its element at index 0 must be a `String`; got a value of class `Symbol`.
+(program):1:1-50: The `stack` of a `throw` must be an `array` of stack frames: The `path` of the `span` of its element at index 0 must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'throw stdout'
 --
 stderr:
-program:1:7-12: Cannot throw a value of class `OutputStream`: a `throw` takes an `Error` or a pickle.
+(program):1:7-12: Cannot throw a value of class `OutputStream`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
 
@@ -149,7 +149,7 @@ exit 1
 $ flan --eval 'throw { #a@1(1), stack: 5, cause: 5 }'
 --
 stderr:
-program:1:1-37: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.
+(program):1:1-37: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.
 --
 exit 1
 
@@ -183,7 +183,7 @@ exit 1
 $ flan --eval 'try { throw 5 } catch (unused e) { => @caught } finally { stdout.printStr("finally\n") }'
 --
 stderr:
-program:1:13: Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.
+(program):1:13: Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
 
@@ -215,63 +215,63 @@ $ flan --eval "$(cat ended.flan)"
 $ fvi --no-read 'throw'
 --
 stderr:
-program:1:1: A `throw` must be followed by what it throws.
+(program):1:1: A `throw` must be followed by what it throws.
 --
 exit 2
 
 $ fvi --no-read 'throw { cause: 1 }'
 --
 stderr:
-program:1:1: A braced `throw` must begin with its problem.
+(program):1:1: A braced `throw` must begin with its problem.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1(1), #b@1(2) }'
 --
 stderr:
-program:1:1: A braced `throw` holds one problem, then any keyword arguments.
+(program):1:1: A braced `throw` holds one problem, then any keyword arguments.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1(1), foo: 2 }'
 --
 stderr:
-program:1:18: Cannot use `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `foo` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1(1), stack: [], stack: [] }'
 --
 stderr:
-program:1:29: Cannot give the keyword argument `stack` twice.
+(program):1:29: Cannot give the keyword argument `stack` twice.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1(1), ...: {} }'
 --
 stderr:
-program:1:18: Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1(1), stack: [], foo: 2, ...: {}, (@x): 1, ...: {}, bar: 3 }'
 --
 stderr:
-program:1:29: Cannot use `bar`, `foo`, `(...):`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:29: Cannot use `bar`, `foo`, `(...):`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 2
 
 $ flan --eval 'throw { #a@1(1), zed: 1, bar: 2 }'
 --
 stderr:
-program:1:18: Cannot use `bar` and `zed` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `bar` and `zed` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 1
 
 $ flan --eval 'throw { #a@1(1), ...: {}, zed: 1, (@x): 1, bar: 2 }'
 --
 stderr:
-program:1:18: Cannot use `bar`, `zed`, `(...):`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `bar`, `zed`, `(...):`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 1
 
@@ -279,7 +279,7 @@ exit 1
 $ flan --eval 'throw { #a@1(1), "😀": 1, "ﬁ": 2 }'
 --
 stderr:
-program:1:18: Cannot use `ﬁ` and `😀` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `ﬁ` and `😀` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 1
 
@@ -305,7 +305,7 @@ $ flan --debug-ast --eval 'throw #a@1(1)'
   },
   span: {
     length: 13,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -337,7 +337,7 @@ $ flan --debug-ast --eval 'throw { #a@1(1), stack: [] }'
   },
   span: {
     length: 28,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

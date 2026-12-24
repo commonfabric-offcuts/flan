@@ -102,11 +102,11 @@ non-`Boolean` is a runtime error:
 $ flan
 > import { exact, from, union } from core:guards
 > union(Int, 42)
-entry2:1:1-14: Argument 2 of `union()` must be a guard; got a value of class `Int`.
+(entry #2):1:1-14: Argument 2 of `union()` must be a guard; got a value of class `Int`.
 > exact(1, span: { start: -1 })
-entry3:1:1-29: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+(entry #3):1:1-29: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
 > from(fn (-) => 1).accepts(0)
-entry4:1:1-28: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
+(entry #4):1:1-28: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
 ```
 ---
 

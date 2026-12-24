@@ -8,7 +8,7 @@
 #
 
 $ fvi --no-read --write-format=compact 'try { throw #a@1(1) } catch (e) { => e.stack }'
-[{span:{length:13,path:"program",start:6}}]
+[{span:{length:13,path:"(program)",start:6}}]
 --
 
 $ flan inFunctions.flan
@@ -131,9 +131,9 @@ $ flan afterError.flan
 $ flan finallyEnds.flan
 @returned
 @broke
-@breaksThenFails: finallyEnds.flan@358+16: text:1:2: Expected a value.
+@breaksThenFails: finallyEnds.flan@358+16: (text):1:2: Expected a value.
 @throws: finallyEnds.flan@428+13: #a@1(1)
-@fails: finallyEnds.flan@496+16: text:1:2: Expected a value.
+@fails: finallyEnds.flan@496+16: (text):1:2: Expected a value.
 --
 
 #
@@ -175,28 +175,28 @@ $ flan inClasses.flan
 
 $ flan --eval "$(cat constructors.flan)"
 [
-  "SuperOnly program:2:13-25 program:4:33-38 program:7:51-57 program:58:20-26",
-  "SuperMore program:2:13-25 program:4:33-38 program:8:51-57 program:58:20-26",
-  "ImpliedOnly program:2:13-25 program:4:33-38 program:9:37-53 program:58:20-26",
-  "ImpliedMore program:2:13-25 program:4:33-38 program:10:37-60 program:58:20-26",
-  "NoneWritten program:2:13-25 program:4:33-38 program:58:20-26",
-  "ArgsOnly program:12:48-54 program:58:20-26",
-  "ArgsMore program:13:56-62 program:58:20-26",
-  "ArgsNone program:58:20-26",
-  "GuardOnly program:16:37-39 program:58:20-26",
-  "GuardMore program:17:37-39 program:58:20-26",
-  "GuardNone program:18:37-39 program:58:20-26",
-  "InitOnly program:20:35-41 program:58:20-26",
-  "InitMore program:21:35-41 program:58:20-26",
-  "InitNone program:22:35-41 program:58:20-26",
-  "CallOnly program:2:13-25 program:23:35-40 program:58:20-26",
-  "CallMore program:2:13-25 program:24:35-40 program:58:20-26",
-  "CallNone program:2:13-25 program:25:35-40 program:58:20-26",
-  "MadeOnly program:28:13-30 program:58:20-26",
-  "MadeMore program:33:13-30 program:58:20-26",
-  "MadeNone program:38:13-30 program:58:20-26",
-  "MadeLast program:43:23-40 program:58:20-26",
-  "Under program:2:13-25 program:48:39-44 program:51:3-32"
+  "SuperOnly (program):2:13-25 (program):4:33-38 (program):7:51-57 (program):58:20-26",
+  "SuperMore (program):2:13-25 (program):4:33-38 (program):8:51-57 (program):58:20-26",
+  "ImpliedOnly (program):2:13-25 (program):4:33-38 (program):9:37-53 (program):58:20-26",
+  "ImpliedMore (program):2:13-25 (program):4:33-38 (program):10:37-60 (program):58:20-26",
+  "NoneWritten (program):2:13-25 (program):4:33-38 (program):58:20-26",
+  "ArgsOnly (program):12:48-54 (program):58:20-26",
+  "ArgsMore (program):13:56-62 (program):58:20-26",
+  "ArgsNone (program):58:20-26",
+  "GuardOnly (program):16:37-39 (program):58:20-26",
+  "GuardMore (program):17:37-39 (program):58:20-26",
+  "GuardNone (program):18:37-39 (program):58:20-26",
+  "InitOnly (program):20:35-41 (program):58:20-26",
+  "InitMore (program):21:35-41 (program):58:20-26",
+  "InitNone (program):22:35-41 (program):58:20-26",
+  "CallOnly (program):2:13-25 (program):23:35-40 (program):58:20-26",
+  "CallMore (program):2:13-25 (program):24:35-40 (program):58:20-26",
+  "CallNone (program):2:13-25 (program):25:35-40 (program):58:20-26",
+  "MadeOnly (program):28:13-30 (program):58:20-26",
+  "MadeMore (program):33:13-30 (program):58:20-26",
+  "MadeNone (program):38:13-30 (program):58:20-26",
+  "MadeLast (program):43:23-40 (program):58:20-26",
+  "Under (program):2:13-25 (program):48:39-44 (program):51:3-32"
 ]
 --
 

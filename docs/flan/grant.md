@@ -23,7 +23,7 @@ has only the universal prelude:
 
 ```console
 $ echo 'dataFormats' | flan -
-stdin:1:1-11: Unbound variable: `dataFormats`.
+(stdin):1:1-11: Unbound variable: `dataFormats`.
 
 $ echo 'stdout.printStr("granted\n")' | flan -
 granted
@@ -58,7 +58,7 @@ which ends that vat, and
 ```console
 $ flan
 > import { stdout } from cap:
-entry1:1:1-27: Cannot import from `cap:`: no such source.
+(entry #1):1:1-27: Cannot import from `cap:`: no such source.
 ```
 
 Here two vats are each granted what their programs use:
@@ -69,7 +69,7 @@ $ flan
 > vats.make(program, grant: { config: { n: 21 }, other: 1 }).init()
 42
 > vats.make(program, grant: { n: 21 })
-entry3:1:1-36: Unbound variable: `config`.
+(entry #3):1:1-36: Unbound variable: `config`.
 > const withMain = dataFormats.flanCode.parse("fn main(x) => x * factor")
 > vats.make(withMain, grant: { factor: 10 }).init(5)
 50

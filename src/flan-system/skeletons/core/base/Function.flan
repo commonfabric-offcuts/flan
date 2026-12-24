@@ -80,7 +80,7 @@ $ flan
   20
 ]
 > [].forEach(5)
-entry3:1:1-13: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
+(entry #3):1:1-13: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
 ```
 ---
 export final class Function extends Object {
@@ -120,7 +120,7 @@ export final class Function extends Object {
   > scale."op ()"(3)
   30
   > scale(3, 2)
-  entry5:1:1-11: Function `scale` takes 1 argument; got 2.
+  (entry #5):1:1-11: Function `scale` takes 1 argument; got 2.
   ```
 
   * args:
