@@ -145,14 +145,6 @@ stderr:
 --
 exit 1
 
-# `super(...)` calls the superclass's `op new`.
-$ flan --eval 'class A { constructor(unused x) {} }; class B extends A { constructor() { super(void) } }; new B()'
---
-stderr:
-(program):1:81-84: Cannot use an expression which produces `void` as a method argument.
---
-exit 1
-
 #
 # A plain argument, positional or keyword, of a call or a message whose
 # arguments are not plain (with an optional argument or a spread among them, or
@@ -242,5 +234,16 @@ $ flan --eval 'let ?v; => {}.overlay({ b: 1 }).overlay(v, {})'
 --
 stderr:
 (program):1:41: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# An argument of `super(...)` is one of a method call, `op new`.
+#
+
+$ flan --eval 'class A { constructor(-) {} }; class B extends A { constructor() { super(void) } }; => new B()'
+--
+stderr:
+(program):1:74-77: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

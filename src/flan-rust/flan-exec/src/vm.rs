@@ -52,8 +52,8 @@ use crate::system_modules::{
     PendingModuleEval, finish_system_module_eval, format_module_eval_error,
 };
 use crate::templates::{
-    MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements,
-    parse_hole, push_checked_utf16, render_value_by_directive, sep_before, utf16_len,
+    ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
+    push_checked_utf16, render_value_by_directive, sep_before,
 };
 use crate::vat_crossing::{
     InternalCrossing, PendingVatMake, VatMakeStep, abort_vat_make, advance_vat_make,
@@ -142,8 +142,6 @@ struct StaticInitBatch {
     cls_idx: usize,
     ctor_idx: usize,
     return_class: Option<UserClassHandle>,
-    /// Where a class which has no span of its own is made.
-    site: Site,
 }
 
 impl StaticInitBatch {
@@ -1127,7 +1125,8 @@ struct InterpolateState {
 }
 
 impl Cont {
-    /// Returns the function whose call ends with this continuation, if one's does.
+    /// Returns the function whose call this continuation finishes, or `None` if it's of
+    /// another kind.
     fn finished_function(&self) -> Option<FuncCodeId> {
         match self {
             Self::FnReturn { func_code_id, .. } => Some(*func_code_id),
@@ -5026,7 +5025,6 @@ impl<'a> Vm<'a> {
                     ..
                 } => "the value of a `break` or `return`",
                 CompiledExpr::MessageLiteral { .. } => "a message argument",
-                // It's a call of the superclass's `op new`.
                 CompiledExpr::SuperConstruct { .. } => "a method argument",
                 _ => arg_use_desc(method_name_of(expr)),
             };
@@ -6214,22 +6212,6 @@ impl<'a> Vm<'a> {
             hole_number,
         )
         .map_err(|e| self.interpolate_error(e, call_site))?;
-        if arr
-            .buf_u16_len
-            .saturating_add(utf16_len(sep))
-            .saturating_add(utf16_len(&item_text))
-            > MAX_STRING_UTF16_LEN
-        {
-            return Err(self.interpolate_error(
-                EvalError::Runtime(
-                    problem_err(Problem::TextTooLong {
-                        max: BigInt::from(MAX_STRING_UTF16_LEN),
-                    })
-                    .ending_run(),
-                ),
-                call_site,
-            ));
-        }
         push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep)
             .map_err(|e| self.interpolate_error(e, call_site))?;
         push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text)
@@ -7202,7 +7184,6 @@ impl<'a> Vm<'a> {
                     cls_idx: 0,
                     ctor_idx: 0,
                     return_class: Some(allocated),
-                    site: Site::Class(class_code_id),
                 }))
             }
             MakeClassAfter::DefRun(mut st) => {
@@ -7530,7 +7511,6 @@ impl<'a> Vm<'a> {
             cls_idx: 0,
             ctor_idx: 0,
             return_class: None,
-            site: Site::Stmt(st.stmt_id),
         }))
     }
 
@@ -7674,12 +7654,7 @@ impl<'a> Vm<'a> {
             let def_code = Rc::clone(&self.heap.user_class(definer_cls_id).code);
             let receiver = self.heap.user_class(receiver_cls_id);
             debug_assert!(Rc::ptr_eq(&self.frame().code, &receiver.code));
-            let class_site = Site::Class(receiver.class_idx);
-            let call_site = if self.frame().code.span_at(class_site).start.is_some() {
-                class_site
-            } else {
-                batch.site
-            };
+            let call_site = Site::Class(receiver.class_idx);
             self.cont_stack.push(Cont::RunStaticCtors(batch));
             return self.invoke_func_code(
                 def_code,
@@ -7841,15 +7816,9 @@ impl<'a> Vm<'a> {
                 let cc = &code.classes[class_code_id.0 as usize];
                 span_or(&cc.superclass_span, &cc.span)
             }
-            Cont::Interpolate(ref state) => {
-                let span = self.span_in_frame(frame_idx, state.call_site);
-                return span_non_empty(&span).then_some(span);
-            }
-            Cont::RunStaticCtors(ref batch) => {
-                let (receiver_cls_id, _) = *batch.classes.get(batch.cls_idx)?;
-                code.span_at(Site::Class(self.heap.user_class(receiver_cls_id).class_idx))
-            }
             Cont::FnReturn { .. }
+            | Cont::Interpolate(_)
+            | Cont::RunStaticCtors(_)
             | Cont::VatCall(_)
             | Cont::VatMakeModule(_)
             | Cont::VatMakeInit(_)
@@ -8146,25 +8115,22 @@ impl<'a> Vm<'a> {
         else {
             unreachable!("SuperConstruct inside instance class constructor");
         };
-        let (super_cls, class_code_id) = {
+        let (super_cls, is_default_pass) = {
             let entry = self.heap.user_class(cls_id);
-            (Arc::clone(&entry.handle.superclass), entry.class_idx)
+            let cc = &entry.code.classes[entry.class_idx.0 as usize];
+            (
+                Arc::clone(&entry.handle.superclass),
+                cc.ctor_is_default_pass,
+            )
         };
-        let code = Rc::clone(&self.frame().code);
-        debug_assert!(Rc::ptr_eq(&code, &self.heap.user_class(cls_id).code));
-        let ctor_site = Site::Ctor(class_code_id);
-        let call_site = if code.classes[class_code_id.0 as usize].ctor_is_default_pass {
+        let call_site = if is_default_pass {
             // A class with no written constructor has a frame for its own
             // initializers, which have now finished, and none for passing the
             // arguments on to its superclass's constructor.
             self.frame_mut().is_transparent = true;
             Site::OwnCall
-        } else if code.span_at(call_site).start.is_some() {
-            call_site
-        } else if code.span_at(ctor_site).start.is_some() {
-            ctor_site
         } else {
-            Site::OwnCall
+            call_site
         };
         match super_cls.as_ref() {
             ClassObject::Class(BuiltinClass::Object) => {

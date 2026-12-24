@@ -18,8 +18,8 @@ use crate::source::{NO_SPAN, span_or};
 pub(crate) enum Site {
     /// No place: the call comes from outside the vat which the callee runs in.
     Nowhere,
-    /// The place of the call which made the frame. It's where a constructor constructs
-    /// its superclass's part when its class's text has no place for that.
+    /// The place of the call which made the frame. A constructor which its class doesn't
+    /// have written calls its superclass's from there, as it has no place of its own.
     OwnCall,
     /// An expression.
     Expr(ExprId),
@@ -29,8 +29,6 @@ pub(crate) enum Site {
     Result(FuncCodeId),
     /// A class, which is where its static constructor is called.
     Class(ClassCodeId),
-    /// The constructor of a class.
-    Ctor(ClassCodeId),
 }
 
 impl CodeUnit {
@@ -48,7 +46,6 @@ impl CodeUnit {
                 span_or(&result.guard.span, &func.body_span)
             }
             Site::Class(id) => &self.classes[id.0 as usize].span,
-            Site::Ctor(id) => &self.classes[id.0 as usize].ctor_span,
         }
     }
 }

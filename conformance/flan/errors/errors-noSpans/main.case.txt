@@ -389,3 +389,44 @@ stderr:
 nowhere@7+20: Function takes 1 argument; got 0.
 --
 exit 1
+
+#
+# But if its span gives a `path` alone, that's its place; and if nothing of its
+# class has a span, its place is what's around the class.
+#
+
+$ flan superConstructPath.fval1
+--
+stderr:
+elsewhere: Function takes 1 argument; got 0.
+--
+exit 1
+
+$ flan superConstructNone.fval1
+--
+stderr:
+nowhere@1+80: Function takes 1 argument; got 0.
+--
+exit 1
+
+#
+# Likewise, a static block is called from its class, whose span here gives a
+# `path` alone, and not from the function which is defined beside it.
+#
+
+$ flan --eval "$(cat staticBlock.fval1)"
+[
+  {
+    span: {
+      length: 9,
+      path: "nowhere",
+      start: 17
+    }
+  },
+  {
+    span: {
+      path: "elsewhere"
+    }
+  }
+]
+--
