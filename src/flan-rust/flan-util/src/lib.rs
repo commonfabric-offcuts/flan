@@ -3,8 +3,8 @@
 //! This crate performs no OS I/O, so it compiles cleanly for both native hosts
 //! and `wasm32-wasip2`.
 //!
-//! * [`wtf8`]: WTF-8 strings holding arbitrary Unicode code points, unpaired
-//!   surrogates included.
+//! * [`wtf8`]: The text of Flan strings and names: arbitrary Unicode code
+//!   points, surrogates included.
 //! * [`identifier`]: Predicates and limits for identifiers, tags, type tags,
 //!   whole numbers, and unquoted record keys.
 //! * [`location`]: Source spans, 1-based line/column tracking, and formatted
@@ -41,8 +41,8 @@ pub use message_text::{
     visible_of_wtf8, visible_of_wtf8_bytes,
 };
 pub use source_name::{SOURCE_PRELUDE, SOURCE_PROGRAM, SOURCE_STDIN, SOURCE_TEXT, source_entry};
-pub use string_escapes::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
+pub use string_escapes::{EscapeError, cook_str_escapes, cook_string_escapes};
 pub use wtf8::{
     InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, decode_wtf8_next, exceeds_utf16_len,
-    is_wtf8_boundary, wtf8_utf16_len,
+    is_wtf8_boundary, locate_last_seq, locate_seq, wtf8_utf16_len,
 };

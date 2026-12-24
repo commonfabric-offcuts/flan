@@ -36,6 +36,9 @@ const HASH_CHARS_PER_LINE: usize = 48;
 /// Minimum number of quotes opening and closing a multi-line string.
 const MIN_MULTILINE_QUOTES: usize = 3;
 
+/// The code point of a line break in a string.
+const NEWLINE: u32 = '\n' as u32;
+
 /// Default indentation width in spaces.
 const INDENT_STEP: usize = 2;
 
@@ -689,7 +692,7 @@ fn write_one<'a>(
                 Some((m, _)) => std::borrow::Cow::Owned(s.slice_code_points(0, m)),
                 None => std::borrow::Cow::Borrowed(s),
             };
-            if indented && shown.as_bytes().contains(&b'\n') {
+            if indented && shown.code_points().any(|cp| cp == NEWLINE) {
                 // A multi-line string that is the whole value (depth 0 and
                 // indent level 0) has no extra indentation; one inside any
                 // container (including a runtime container that starts data
@@ -829,7 +832,7 @@ fn indent_str_step(level: usize, step: usize) -> String {
 }
 
 fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
-    if let Some(utf8) = s.as_str()
+    if let Some(utf8) = s.as_ascii()
         && is_unquoted_tag(utf8)
     {
         return format!("@{utf8}");
@@ -839,7 +842,7 @@ fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
 
 /// Formats a record key or object name (`Fval1Writer.#keyText`).
 pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
-    if let Some(utf8) = k.as_str()
+    if let Some(utf8) = k.as_ascii()
         && is_unquoted_key(utf8)
     {
         return utf8.to_string();
@@ -849,7 +852,7 @@ pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
 
 /// Formats an identifier or quoted name (`Fval1Writer.#nameText`).
 pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
-    if let Some(utf8) = name.as_str()
+    if let Some(utf8) = name.as_ascii()
         && is_identifier(utf8)
     {
         return utf8.to_string();
@@ -859,7 +862,7 @@ pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
 
 /// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
 pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> String {
-    if let Some(utf8) = tag.as_str() {
+    if let Some(utf8) = tag.as_ascii() {
         let unquoted = if is_pickle {
             is_unquoted_pickle_tag(utf8)
         } else {
@@ -880,7 +883,7 @@ fn format_tag(
 ) -> Result<String, RuntimeError> {
     match mode {
         FormatMode::Fval1 { .. } => {
-            if let Some(utf8) = tag.as_str() {
+            if let Some(utf8) = tag.as_ascii() {
                 let valid = match kind {
                     TagKind::Pickle => is_type_tag(utf8),
                     TagKind::Hash | TagKind::QuantUnit => is_tag(utf8),
@@ -910,7 +913,7 @@ fn format_tag(
             }
         }
         FormatMode::Debug => {
-            if let Some(utf8) = tag.as_str() {
+            if let Some(utf8) = tag.as_ascii() {
                 let unquoted = match kind {
                     TagKind::Pickle => is_unquoted_pickle_tag(utf8),
                     TagKind::Hash | TagKind::QuantUnit => is_unquoted_tag(utf8),
@@ -1087,13 +1090,13 @@ fn write_multiline_string(
 
     sink.emit(SpanKind::String, &quotes);
 
-    let ends_with_newline = s.as_bytes().last() == Some(&b'\n');
+    let ends_with_newline = s.code_points().next_back() == Some(NEWLINE);
 
     let mut line = String::new();
     let mut in_u_run = false;
 
     for cp in s.code_points() {
-        if cp == b'\n' as u32 {
+        if cp == NEWLINE {
             if sink.should_stop() {
                 return;
             }
@@ -1129,33 +1132,22 @@ fn write_multiline_string(
 /// (after optional spaces and an optional `-`).
 fn multiline_quote_count(s: &Wtf8String) -> usize {
     let mut count = MIN_MULTILINE_QUOTES;
-    let bytes = s.as_bytes();
+    let mut cps = s.code_points().peekable();
 
-    let mut pos = 0;
-    while pos <= bytes.len() {
-        let mut i = pos;
-        while i < bytes.len() && bytes[i] == b' ' {
-            i += 1;
-        }
-        if i < bytes.len() && bytes[i] == b'-' {
-            i += 1;
-        }
-        let q_start = i;
-        while i < bytes.len() && bytes[i] == b'"' {
-            i += 1;
-        }
-        let q_len = i - q_start;
-        if q_len >= count {
-            count = q_len + 1;
-        }
+    loop {
+        while cps.next_if_eq(&u32::from(' ')).is_some() {}
+        cps.next_if_eq(&u32::from('-'));
 
-        match bytes[pos..].iter().position(|&b| b == b'\n') {
-            Some(rel) => pos += rel + 1,
-            None => break,
+        let mut quotes = 0;
+        while cps.next_if_eq(&u32::from('"')).is_some() {
+            quotes += 1;
+        }
+        count = count.max(quotes + 1);
+
+        if !cps.any(|cp| cp == NEWLINE) {
+            return count;
         }
     }
-
-    count
 }
 
 fn push_array<'a>(
@@ -1249,7 +1241,7 @@ mod tests {
         // Catalog problem renders its message.
         let sym_err = RuntimeError::symbol_too_long();
         assert_eq!(
-            message_of(sym_err.problem()).as_str(),
+            message_of(sym_err.problem()).as_ascii(),
             Some("`symbol` too long: more than 1024 code points.")
         );
 
@@ -1261,7 +1253,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            message_of(unit_err.problem()).as_str(),
+            message_of(unit_err.problem()).as_ascii(),
             Some("Cannot compare quants of different units: `\\u{d800}`, `s`.")
         );
 
@@ -1277,7 +1269,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&user_pickle).as_str(),
+            message_of(&user_pickle).as_ascii(),
             Some("#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}")
         );
 
@@ -1290,7 +1282,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&surr_pickle).as_str(),
+            message_of(&surr_pickle).as_ascii(),
             Some("#my.Oops@1{s:\"\\u{d800}\"}")
         );
 
@@ -1301,7 +1293,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&malformed).as_str(),
+            message_of(&malformed).as_ascii(),
             Some("#core.problem.SymbolTooLong@1{}")
         );
     }
@@ -1472,7 +1464,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&pickle).as_str(),
+            message_of(&pickle).as_ascii(),
             Some("#core.problem.NotWellFormed@1{line:1,message:\"Oops.\"}")
         );
     }

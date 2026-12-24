@@ -229,7 +229,7 @@ impl Color {
                 value.value_type().class_name()
             ));
         };
-        let Some(text) = s.as_str() else {
+        let Some(text) = s.as_ascii() else {
             return Err(format!(
                 "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
                 content_of_wtf8(s)
@@ -348,7 +348,7 @@ impl DepthColor {
     pub fn from_value(value: &Value) -> Result<Self, String> {
         match value {
             Value::String(s) => {
-                let color = s.as_str().and_then(Color::parse).ok_or_else(|| {
+                let color = s.as_ascii().and_then(Color::parse).ok_or_else(|| {
                     format!(
                         "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
                         content_of_wtf8(s)
@@ -360,7 +360,7 @@ impl DepthColor {
                 let unknown: Vec<&Wtf8String> = rec
                     .iter()
                     .map(|(k, _)| k)
-                    .filter(|k| !matches!(k.as_str(), Some("ansi16" | "xterm256" | "rgb")))
+                    .filter(|k| !matches!(k.as_ascii(), Some("ansi16" | "xterm256" | "rgb")))
                     .collect();
                 if !unknown.is_empty() {
                     let noun = if unknown.len() == 1 {
@@ -380,10 +380,10 @@ impl DepthColor {
 
                 for (key, member) in rec.iter() {
                     let parsed = match member {
-                        Value::String(s) => s.as_str().and_then(Color::parse),
+                        Value::String(s) => s.as_ascii().and_then(Color::parse),
                         _ => None,
                     };
-                    match key.as_str() {
+                    match key.as_ascii() {
                         Some("ansi16") => match parsed {
                             Some(Color::Ansi16(i)) => ansi16 = Some(i),
                             _ => {

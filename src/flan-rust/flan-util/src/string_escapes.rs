@@ -1,11 +1,13 @@
 //! Backslash escape cooking for Flan strings and template pieces, matching the
 //! JS reference's `StringEscapes.cook`.
 
-use crate::{Wtf8Buf, Wtf8String};
+use std::iter::Peekable;
+
+use crate::{Wtf8Buf, Wtf8CodePoints, Wtf8String};
 
 /// Specific reason a backslash escape sequence failed to cook.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum EscapeErrorKind {
+pub enum EscapeError {
     /// A backslash at the end of the text.
     End,
     /// `\u` not followed by `{`.
@@ -24,93 +26,28 @@ pub enum EscapeErrorKind {
     },
 }
 
-/// Error returned by [`cook_string_escapes`].
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct EscapeError {
-    /// Byte offset of the offending `\` within the input WTF-8 buffer.
-    pub at_byte: usize,
-    /// Kind of escape error.
-    pub kind: EscapeErrorKind,
-}
-
-/// Cooks backslash escapes in a generalized UTF-8 string per Flan's string
-/// syntax: `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, `\u{...}` (comma-separated hex
-/// code points up to `10ffff`, surrogates allowed, optional ASCII spaces around
-/// commas), and `\` followed by `\n` (line continuation, produces nothing).
+/// Cooks backslash escapes in a string per Flan's string syntax: `\\`, `\"`,
+/// `\n`, `\t`, `\r`, `\e`, `\u{...}` (comma-separated hex code points up to
+/// `10ffff`, surrogates allowed, optional ASCII spaces around commas), and `\`
+/// followed by `\n` (line continuation, produces nothing).
 ///
 /// Adjacent surrogates produced across escapes or literal text stay separate in
 /// the resulting [`Wtf8String`].
 pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError> {
-    let bytes = input.as_bytes();
-    if !bytes.contains(&b'\\') {
+    let backslash = u32::from('\\');
+    if !input.code_points().any(|cp| cp == backslash) {
         return Ok(input.clone());
     }
 
-    let mut out = Wtf8Buf::with_capacity(bytes.len());
-    let mut i = 0usize;
+    let mut out = Wtf8Buf::with_capacity(input.code_point_len());
+    let mut rest = input.code_points().peekable();
 
-    while i < bytes.len() {
-        let Some(rel) = bytes[i..].iter().position(|&b| b == b'\\') else {
-            push_raw_wtf8_slice(&mut out, &bytes[i..]);
-            break;
-        };
-        let bs = i + rel;
-        if bs > i {
-            push_raw_wtf8_slice(&mut out, &bytes[i..bs]);
-        }
-
-        let Some(&next) = bytes.get(bs + 1) else {
-            return Err(EscapeError {
-                at_byte: bs,
-                kind: EscapeErrorKind::End,
-            });
-        };
-
-        match next {
-            b'\\' => {
-                out.push_char('\\');
-                i = bs + 2;
-            }
-            b'"' => {
-                out.push_char('"');
-                i = bs + 2;
-            }
-            b'n' => {
-                out.push_char('\n');
-                i = bs + 2;
-            }
-            b't' => {
-                out.push_char('\t');
-                i = bs + 2;
-            }
-            b'r' => {
-                out.push_char('\r');
-                i = bs + 2;
-            }
-            b'e' => {
-                out.push_char('\x1b');
-                i = bs + 2;
-            }
-            b'\n' => {
-                i = bs + 2;
-            }
-            b'u' => {
-                i = cook_unicode_escape(bytes, bs, &mut out)?;
-            }
-            _ => {
-                let (cp, _) = crate::decode_wtf8_next(bytes, bs + 1)
-                    .expect("input WTF-8 holds valid code points");
-                let mut ch_buf = Wtf8Buf::new();
-                ch_buf
-                    .push_code_point(cp)
-                    .expect("input WTF-8 holds valid code points");
-                return Err(EscapeError {
-                    at_byte: bs,
-                    kind: EscapeErrorKind::Escape {
-                        ch: ch_buf.into_string(),
-                    },
-                });
-            }
+    while let Some(cp) = rest.next() {
+        if cp == backslash {
+            cook_escape(&mut rest, &mut out)?;
+        } else {
+            out.push_code_point(cp)
+                .expect("text holds valid code points");
         }
     }
 
@@ -122,103 +59,77 @@ pub fn cook_str_escapes(input: &str) -> Result<Wtf8String, EscapeError> {
     cook_string_escapes(&Wtf8String::from(input))
 }
 
-fn cook_unicode_escape(bytes: &[u8], bs: usize, out: &mut Wtf8Buf) -> Result<usize, EscapeError> {
-    if bytes.get(bs + 2) != Some(&b'{') {
-        return Err(EscapeError {
-            at_byte: bs,
-            kind: EscapeErrorKind::Brace,
-        });
-    }
-
-    // Match `/([0-9a-fA-F]+(?: *, *[0-9a-fA-F]+)*)\}/y` at `bs + 3`.
-    // Syntax of the whole escape is validated before checking code point range.
-    let mut cur = bs + 3;
-    let mut hex_ranges: Vec<(usize, usize)> = Vec::new();
-
-    loop {
-        let hex_start = cur;
-        while cur < bytes.len() && bytes[cur].is_ascii_hexdigit() {
-            cur += 1;
-        }
-        if cur == hex_start {
-            return Err(EscapeError {
-                at_byte: bs,
-                kind: EscapeErrorKind::Unicode,
+/// Cooks the escape of which `rest` has what follows the `\`.
+fn cook_escape(
+    rest: &mut Peekable<Wtf8CodePoints<'_>>,
+    out: &mut Wtf8Buf,
+) -> Result<(), EscapeError> {
+    let cp = rest.next().ok_or(EscapeError::End)?;
+    let cooked = match char::from_u32(cp) {
+        Some(same @ ('\\' | '"')) => same,
+        Some('n') => '\n',
+        Some('t') => '\t',
+        Some('r') => '\r',
+        Some('e') => '\x1b',
+        Some('\n') => return Ok(()),
+        Some('u') => return cook_unicode_escape(rest, out),
+        _ => {
+            return Err(EscapeError::Escape {
+                ch: Wtf8String::from_code_point(cp).expect("text holds valid code points"),
             });
         }
-        hex_ranges.push((hex_start, cur));
-
-        if bytes.get(cur) == Some(&b'}') {
-            cur += 1;
-            break;
-        }
-
-        // Expect ` *, *` followed by another hex run.
-        let mut sep = cur;
-        while bytes.get(sep) == Some(&b' ') {
-            sep += 1;
-        }
-        if bytes.get(sep) != Some(&b',') {
-            return Err(EscapeError {
-                at_byte: bs,
-                kind: EscapeErrorKind::Unicode,
-            });
-        }
-        sep += 1;
-        while bytes.get(sep) == Some(&b' ') {
-            sep += 1;
-        }
-        cur = sep;
-    }
-
-    for (start, end) in hex_ranges {
-        let hex_bytes = &bytes[start..end];
-        let mut val: u32 = 0;
-        let mut overflow = false;
-        for &b in hex_bytes {
-            let d = match b {
-                b'0'..=b'9' => (b - b'0') as u32,
-                b'a'..=b'f' => (b - b'a' + 10) as u32,
-                b'A'..=b'F' => (b - b'A' + 10) as u32,
-                _ => unreachable!(),
-            };
-            val = val.saturating_mul(16).saturating_add(d);
-            if val > 0x10_ffff {
-                overflow = true;
-            }
-        }
-        if overflow || val > 0x10_ffff {
-            let hex = std::str::from_utf8(hex_bytes)
-                .expect("hex digits are ASCII")
-                .to_string();
-            return Err(EscapeError {
-                at_byte: bs,
-                kind: EscapeErrorKind::Range { hex },
-            });
-        }
-        out.push_code_point(val).expect("validated <= 0x10FFFF");
-    }
-
-    Ok(cur)
+    };
+    out.push_char(cooked);
+    Ok(())
 }
 
-/// Appends a well-formed generalized UTF-8 byte slice to `out` without merging
-/// adjacent surrogates across boundaries.
-fn push_raw_wtf8_slice(out: &mut Wtf8Buf, slice: &[u8]) {
-    let mut i = 0usize;
-    while let Some((cp, next)) = crate::decode_wtf8_next(slice, i) {
-        out.push_code_point(cp)
-            .expect("input WTF-8 holds valid code points");
-        i = next;
+/// Cooks the escape of which `rest` has what follows the `\u`. The syntax of the
+/// whole is checked before the range of any code point.
+fn cook_unicode_escape(
+    rest: &mut Peekable<Wtf8CodePoints<'_>>,
+    out: &mut Wtf8Buf,
+) -> Result<(), EscapeError> {
+    let take = |rest: &mut Peekable<_>, c: char| rest.next_if_eq(&u32::from(c)).is_some();
+    let is_hex = |cp: &u32| char::from_u32(*cp).is_some_and(|c| c.is_ascii_hexdigit());
+
+    if !take(rest, '{') {
+        return Err(EscapeError::Brace);
     }
-    debug_assert_eq!(i, slice.len());
+
+    let mut hexes = Vec::new();
+    loop {
+        let mut hex = String::new();
+        while let Some(digit) = rest.next_if(is_hex) {
+            hex.extend(char::from_u32(digit));
+        }
+        if hex.is_empty() {
+            return Err(EscapeError::Unicode);
+        }
+        hexes.push(hex);
+
+        if take(rest, '}') {
+            break;
+        }
+        while take(rest, ' ') {}
+        if !take(rest, ',') {
+            return Err(EscapeError::Unicode);
+        }
+        while take(rest, ' ') {}
+    }
+
+    for hex in hexes {
+        let cp = u32::from_str_radix(&hex, 16).unwrap_or(u32::MAX);
+        out.push_code_point(cp)
+            .map_err(|_| EscapeError::Range { hex })?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use crate::{Wtf8Buf, Wtf8String};
 
-    use super::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
+    use super::{EscapeError, cook_str_escapes, cook_string_escapes};
 
     #[test]
     fn cooks_standard_escapes_and_preserves_split_surrogates() {
@@ -262,43 +173,19 @@ mod tests {
 
     #[test]
     fn reports_exact_escape_errors() {
-        assert_eq!(
-            cook_str_escapes(r"abc\"),
-            Err(EscapeError {
-                at_byte: 3,
-                kind: EscapeErrorKind::End
-            })
-        );
-        assert_eq!(
-            cook_str_escapes(r"\u1234"),
-            Err(EscapeError {
-                at_byte: 0,
-                kind: EscapeErrorKind::Brace
-            })
-        );
-        assert_eq!(
-            cook_str_escapes(r"\u{110000, }"),
-            Err(EscapeError {
-                at_byte: 0,
-                kind: EscapeErrorKind::Unicode
-            })
-        );
+        assert_eq!(cook_str_escapes(r"abc\"), Err(EscapeError::End));
+        assert_eq!(cook_str_escapes(r"\u1234"), Err(EscapeError::Brace));
+        assert_eq!(cook_str_escapes(r"\u{110000, }"), Err(EscapeError::Unicode));
         assert_eq!(
             cook_str_escapes(r"\u{110000}"),
-            Err(EscapeError {
-                at_byte: 0,
-                kind: EscapeErrorKind::Range {
-                    hex: "110000".into()
-                }
+            Err(EscapeError::Range {
+                hex: "110000".into()
             })
         );
         assert_eq!(
             cook_str_escapes(r"\x"),
-            Err(EscapeError {
-                at_byte: 0,
-                kind: EscapeErrorKind::Escape {
-                    ch: Wtf8String::from("x")
-                }
+            Err(EscapeError::Escape {
+                ch: Wtf8String::from("x")
             })
         );
     }

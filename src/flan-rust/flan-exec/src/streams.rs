@@ -1711,7 +1711,7 @@ impl FileSystemHandle {
     /// returning `FileOpenFailed { why: Some("EILSEQ") }` otherwise before any
     /// host call.
     pub fn check_path(path: &Wtf8String) -> Result<(), RuntimeError> {
-        if path.as_str().is_none() {
+        if path.to_utf8().is_none() {
             return Err(problem_err(Problem::FileOpenFailed {
                 why: Some(Wtf8String::from("EILSEQ")),
             }));

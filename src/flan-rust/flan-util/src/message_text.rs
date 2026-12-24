@@ -129,7 +129,7 @@ pub(crate) fn name_text_of(name: &str) -> String {
 /// Formats a member name as Flan writes it after `.` in an error message: bare
 /// if it is an identifier, otherwise `"<content_of_wtf8>"`.
 pub fn name_text_of_wtf8(name: &Wtf8String) -> String {
-    if let Some(s) = name.as_str()
+    if let Some(s) = name.as_ascii()
         && is_identifier(s)
     {
         return s.to_owned();

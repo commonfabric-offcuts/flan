@@ -129,7 +129,7 @@ impl TtyOptions {
             .map(|(k, _)| k)
             .filter(|k| {
                 !matches!(
-                    k.as_str(),
+                    k.as_ascii(),
                     Some("color" | "colorMode" | "width" | "paletteOverrides")
                 )
             })
@@ -149,10 +149,10 @@ impl TtyOptions {
         let mut opts = Self::default();
 
         for (key, member) in rec.iter() {
-            match key.as_str() {
+            match key.as_ascii() {
                 Some("color") => {
                     let sym = symbol_option("color", member)?;
-                    opts.color = match sym.as_str() {
+                    opts.color = match sym.as_ascii() {
                         Some("auto") => TtyColorOption::Auto,
                         Some("none") => TtyColorOption::None,
                         Some(other) => match ColorDepth::from_name(other) {
@@ -171,7 +171,7 @@ impl TtyOptions {
                 }
                 Some("colorMode") => {
                     let sym = symbol_option("colorMode", member)?;
-                    opts.color_mode = match sym.as_str() {
+                    opts.color_mode = match sym.as_ascii() {
                         Some("auto") => TtyColorModeOption::Auto,
                         Some("light") => TtyColorModeOption::Light,
                         Some("dark") => TtyColorModeOption::Dark,
@@ -545,7 +545,7 @@ fn symbol_option<'a>(key: &str, value: &'a Value) -> Result<&'a Wtf8String, Stri
 
 fn width_option(value: &Value) -> Result<TtyWidthOption, String> {
     match value {
-        Value::Symbol(sym) => match sym.as_str() {
+        Value::Symbol(sym) => match sym.as_ascii() {
             Some("auto") => Ok(TtyWidthOption::Auto),
             Some("none") => Ok(TtyWidthOption::None),
             _ => Err(format!(

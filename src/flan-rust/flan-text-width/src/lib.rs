@@ -11,7 +11,7 @@
 //! `0`, `1`, or `2` monospace columns. Escape sequences are emitted as
 //! zero-width cells so a renderer can round-trip them intact.
 
-use flan_util::{Wtf8Buf, Wtf8String};
+use flan_util::Wtf8String;
 use icu_properties::props::{
     DefaultIgnorableCodePoint, EastAsianWidth, EmojiModifier, EmojiModifierBase,
     ExtendedPictographic, GeneralCategory, GraphemeClusterBreak, HangulSyllableType,
@@ -69,11 +69,11 @@ pub fn display_width(text: &str) -> usize {
 /// Computes the display width of a [`Wtf8String`] (which may contain unpaired
 /// UTF-16 surrogates) in terminal columns.
 pub fn display_width_wtf8(text: &Wtf8String) -> usize {
-    if let Some(s) = text.as_str() {
-        return display_width(s);
+    if let Some(s) = text.to_utf8() {
+        return display_width(&s);
     }
 
-    let bytes = text.as_bytes();
+    let bytes = &*text.to_utf8_bytes();
     let mut result = 0usize;
     let mut run_start = 0usize;
     let mut i = 0usize;
@@ -99,13 +99,13 @@ pub fn display_width_wtf8(text: &Wtf8String) -> usize {
 /// never splitting a grapheme cluster or control string when lone surrogates
 /// appear anywhere in `text`.
 pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String {
-    if let Some(s) = text.as_str() {
-        if display_width(s) <= max_width {
+    if let Some(s) = text.to_utf8() {
+        if display_width(&s) <= max_width {
             return text.clone();
         }
         let mut out = String::new();
         let mut width = 0usize;
-        for cell in cells(s) {
+        for cell in cells(&s) {
             if width + cell.width > max_width {
                 break;
             }
@@ -119,7 +119,7 @@ pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String
         return text.clone();
     }
 
-    let bytes = text.as_bytes();
+    let bytes = &*text.to_utf8_bytes();
     let mut width = 0usize;
     let mut cut_byte = 0usize;
     let mut run_start = 0usize;
@@ -155,7 +155,7 @@ pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String
         cut_byte = run_start + run_cut;
     }
 
-    wtf8_prefix_bytes(text, cut_byte)
+    Wtf8String::from_utf8_bytes(&bytes[..cut_byte])
 }
 
 /// Walks a WTF-8 run without escape sequences, accumulating cluster widths up
@@ -193,25 +193,6 @@ fn truncate_wtf8_run(bytes: &[u8], mut width: usize, max_width: usize) -> (usize
         kept = offset + cluster.len();
     }
     (width, false, kept)
-}
-
-/// Rebuilds the prefix of `text` spanning `cut_byte` WTF-8 bytes (which is
-/// guaranteed to fall on a code-point boundary).
-fn wtf8_prefix_bytes(text: &Wtf8String, cut_byte: usize) -> Wtf8String {
-    if cut_byte == 0 {
-        return Wtf8String::empty();
-    }
-    if cut_byte >= text.byte_len() {
-        return text.clone();
-    }
-    let mut buf = Wtf8Buf::with_capacity(cut_byte);
-    for cp in text.code_points() {
-        let _ = buf.push_code_point(cp);
-        if buf.byte_len() >= cut_byte {
-            break;
-        }
-    }
-    buf.into_string()
 }
 
 /// Returns a streaming iterator over the [`TextCell`]s of `text` in order.

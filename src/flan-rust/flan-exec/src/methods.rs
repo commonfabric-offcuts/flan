@@ -14,7 +14,7 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
     MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Wtf8Buf, Wtf8String};
+use flan_util::{Wtf8Buf, Wtf8String, locate_last_seq, locate_seq};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -28,8 +28,8 @@ use crate::session::{EvalError, InterruptSource};
 /// and `ClassLacksMethod`/`ClassLacksGetter`/`NotIndexable`/`NotCallable`/
 /// `NotSliceable` for data types and `Iota`).
 pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> RuntimeError {
-    if matches!(name.as_str(), Some("op new" | "op instanceof from")) {
-        let operator = if name.as_str() == Some("op new") {
+    if matches!(name.as_ascii(), Some("op new" | "op instanceof from")) {
+        let operator = if name.as_ascii() == Some("op new") {
             "new"
         } else {
             "instanceof"
@@ -40,14 +40,10 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
         });
     }
 
-    let (form, bare) = if name.as_bytes().starts_with(b"get ") {
-        let mut bare_buf = Wtf8Buf::new();
-        for cp in name.code_points().skip(4) {
-            let _ = bare_buf.push_code_point(cp);
-        }
-        ("getter", Some(bare_buf.into_string()))
+    let (form, bare) = if let Some(getter_name) = name.strip_prefix("get ") {
+        ("getter", Some(getter_name))
     } else {
-        match name.as_str() {
+        match name.as_ascii() {
             Some("op []") => ("bracket", None),
             Some("op ()") => ("call", None),
             Some("op [..]") | Some("op [..!]") => ("slice", Some(name.clone())),
@@ -910,16 +906,16 @@ pub(crate) fn eval_getter(
     target: &RuntimeValue,
     name: &Wtf8String,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    if name.as_str() == Some("class") {
+    if name.as_ascii() == Some("class") {
         return Ok(Some(RuntimeValue::Class(target.class_object())));
     }
-    if name.as_str() == Some("iota")
+    if name.as_ascii() == Some("iota")
         && let Some(iota) = target.object_iota()
     {
         return Ok(Some(RuntimeValue::Iota(iota)));
     }
 
-    match (target, name.as_str()) {
+    match (target, name.as_ascii()) {
         (RuntimeValue::Iota(iota), Some("name")) => Ok(iota
             .name
             .clone()
@@ -1135,17 +1131,14 @@ pub(crate) fn eval_method_call(
     };
 
     // Handle `get <name>` invoked via method syntax `x."get length"()`.
-    if let Some(s) = name.as_str()
-        && let Some(getter) = s.strip_prefix("get ")
-    {
-        let getter_name = Wtf8String::from(getter);
+    if let Some(getter_name) = name.strip_prefix("get ") {
         let res = eval_getter(target, &getter_name)?;
         check_arg_count(name, 0, Some(0), args.len())?;
         return Ok(res);
     }
 
     // Universal comparison, bracket, and coercion methods.
-    match name.as_str() {
+    match name.as_ascii() {
         Some("op :==:") => {
             check_arg_count(name, 1, Some(1), args.len())?;
             return Ok(Some(RuntimeValue::Data(Value::Boolean(
@@ -1213,7 +1206,7 @@ pub(crate) fn eval_method_call(
         _ => {}
     }
 
-    match (target, name.as_str()) {
+    match (target, name.as_ascii()) {
         // Class methods (`accepts`, `assertAccepts`, `op instanceof from`, `op as from`, `op new`).
         (RuntimeValue::Class(cls), Some("accepts")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1483,13 +1476,13 @@ pub(crate) fn eval_method_call(
             stream.check_open()?;
             match &args[0] {
                 RuntimeValue::Data(Value::String(s)) => {
-                    let Some(utf8) = s.as_str() else {
+                    let Some(utf8) = s.to_utf8() else {
                         return Err(EvalError::Runtime(problem_err(
                             Problem::UnpairedSurrogateNotPrintable {},
                         )));
                     };
                     if let Some(style_val) = keywords.get(&Wtf8String::from("style")) {
-                        let rendered = crate::formats::render_styled_print_str(utf8, style_val)?;
+                        let rendered = crate::formats::render_styled_print_str(&utf8, style_val)?;
                         stream.print_str(rendered.as_bytes())?;
                     } else {
                         stream.print_str(utf8.as_bytes())?;
@@ -1850,30 +1843,26 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let item = expect_string_item_arg(name, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(
-                s.as_bytes().starts_with(item.as_bytes()),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Boolean(s.has_at(item, 0)))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let item = expect_string_item_arg(name, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(
-                s.as_bytes().ends_with(item.as_bytes()),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Boolean(string_ends_with(
+                s, item,
+            )))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_string_search_arg(name, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(
-                s.as_bytes().starts_with(seq.as_bytes()),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Boolean(s.has_at(seq, 0)))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_string_search_arg(name, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(
-                s.as_bytes().ends_with(seq.as_bytes()),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Boolean(string_ends_with(
+                s, seq,
+            )))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -1881,7 +1870,8 @@ pub(crate) fn eval_method_call(
             let item = expect_string_item_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
-            Ok(string_locate(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(s.locate(item, from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -1889,7 +1879,8 @@ pub(crate) fn eval_method_call(
             let item = expect_string_item_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
-            Ok(string_locate_last(s, item, from).map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(s.locate_last(item, from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -1897,7 +1888,8 @@ pub(crate) fn eval_method_call(
             let seq = expect_string_search_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
-            Ok(string_locate(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(s.locate(seq, from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -1905,7 +1897,8 @@ pub(crate) fn eval_method_call(
             let seq = expect_string_search_arg(name, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
-            Ok(string_locate_last(s, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(s.locate_last(seq, from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1989,12 +1982,7 @@ pub(crate) fn eval_method_call(
             check_search_keywords(name, keywords)?;
             let seq = expect_blob_search_arg(name, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
-            let found = if seq.is_empty() {
-                Some(from)
-            } else {
-                find_bytes_from(bytes, seq, from)
-            };
-            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(locate_seq(bytes, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -2002,12 +1990,7 @@ pub(crate) fn eval_method_call(
             let seq = expect_blob_search_arg(name, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
-            let found = if seq.is_empty() {
-                Some(from)
-            } else {
-                rfind_bytes_from(bytes, seq, from)
-            };
-            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(locate_last_seq(bytes, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
 
         // Array methods.
@@ -2450,11 +2433,11 @@ pub(crate) fn check_allowed_keywords(
 ) -> Result<(), RuntimeError> {
     if keywords
         .keys()
-        .any(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+        .any(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
     {
         let keys: Vec<Wtf8String> = keywords
             .keys()
-            .filter(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+            .filter(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
             .cloned()
             .collect();
         return Err(problem_err(Problem::KeywordUnknown {
@@ -2624,7 +2607,7 @@ fn compute_slice_range(
             },
         )));
     }
-    let stop = if name.as_str() == Some("op [..]") {
+    let stop = if name.as_ascii() == Some("op [..]") {
         end_val + BigInt::from(1)
     } else {
         end_val.clone()
@@ -2641,10 +2624,10 @@ fn check_search_keywords(
     method_name: &Wtf8String,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
 ) -> Result<(), RuntimeError> {
-    if keywords.keys().any(|k| k.as_str() != Some("from")) {
+    if keywords.keys().any(|k| k.as_ascii() != Some("from")) {
         let keys: Vec<Wtf8String> = keywords
             .keys()
-            .filter(|key| key.as_str() != Some("from"))
+            .filter(|key| key.as_ascii() != Some("from"))
             .cloned()
             .collect();
         return Err(problem_err(Problem::KeywordUnknown {
@@ -2823,102 +2806,37 @@ fn expect_dense_array_seq_arg(
     }
 }
 
-fn find_bytes_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from.min(haystack.len()));
-    }
-    if needle.len() > haystack.len() || from > haystack.len() - needle.len() {
-        return None;
-    }
-    haystack[from..]
-        .windows(needle.len())
-        .position(|w| w == needle)
-        .map(|i| from + i)
-}
-
-fn rfind_bytes_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from.min(haystack.len()));
-    }
-    if needle.len() > haystack.len() {
-        return None;
-    }
-    let max_start = from.min(haystack.len() - needle.len());
-    (0..=max_start)
-        .rev()
-        .find(|&at| &haystack[at..at + needle.len()] == needle)
-}
-
-fn wtf8_cp_index_to_byte(s: &Wtf8String, cp_index: usize) -> usize {
-    s.byte_offset_of_code_point(cp_index)
-}
-
-fn wtf8_byte_to_cp_index(s: &Wtf8String, target_byte: usize) -> usize {
-    s.code_point_index_of_byte(target_byte)
-}
-
-fn string_locate(haystack: &Wtf8String, needle: &Wtf8String, from_cp: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from_cp);
-    }
-    let start_byte = wtf8_cp_index_to_byte(haystack, from_cp);
-    let found_byte = find_bytes_from(haystack.as_bytes(), needle.as_bytes(), start_byte)?;
-    Some(wtf8_byte_to_cp_index(haystack, found_byte))
-}
-
-fn string_locate_last(haystack: &Wtf8String, needle: &Wtf8String, from_cp: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from_cp);
-    }
-    let start_byte = wtf8_cp_index_to_byte(haystack, from_cp);
-    let found_byte = rfind_bytes_from(haystack.as_bytes(), needle.as_bytes(), start_byte)?;
-    Some(wtf8_byte_to_cp_index(haystack, found_byte))
+fn string_ends_with(s: &Wtf8String, end: &Wtf8String) -> bool {
+    s.code_point_len()
+        .checked_sub(end.code_point_len())
+        .is_some_and(|at| s.has_at(end, at))
 }
 
 fn string_split(s: &Wtf8String, sep: &Wtf8String) -> Result<Vec<Value>, RuntimeError> {
     if sep.is_empty() {
-        let mut parts = Vec::with_capacity(s.code_point_len());
-        for cp in s.code_points() {
-            let mut buf = Wtf8Buf::new();
-            buf.push_code_point(cp).expect("valid code point");
-            parts.push(Value::String(buf.into_string()));
-        }
-        return Ok(parts);
+        return Ok((0..s.code_point_len())
+            .filter_map(|i| s.code_point_string_at(i))
+            .map(Value::String)
+            .collect());
     }
-    let hay = s.as_bytes();
-    let ned = sep.as_bytes();
     let mut parts = Vec::new();
     let mut start = 0usize;
-    while let Some(at) = find_bytes_from(hay, ned, start) {
+    loop {
         if parts.len() >= MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
-        parts.push(Value::String(wtf8_from_valid_bytes(&hay[start..at])));
-        start = at + ned.len();
+        let Some(at) = s.locate(sep, start) else {
+            break;
+        };
+        parts.push(Value::String(s.slice_code_points(start, at)));
+        start = at + sep.code_point_len();
     }
-    if parts.len() >= MAX_ARRAY_LENGTH {
-        return Err(RuntimeError::array_too_long());
-    }
-    if start == 0 {
-        parts.push(Value::String(s.clone()));
+    parts.push(if start == 0 {
+        Value::String(s.clone())
     } else {
-        parts.push(Value::String(wtf8_from_valid_bytes(&hay[start..])));
-    }
+        Value::String(s.slice_code_points(start, s.code_point_len()))
+    });
     Ok(parts)
-}
-
-fn wtf8_from_valid_bytes(bytes: &[u8]) -> Wtf8String {
-    if let Ok(s) = std::str::from_utf8(bytes) {
-        return Wtf8String::from(s);
-    }
-    let mut buf = Wtf8Buf::with_capacity(bytes.len());
-    let mut i = 0usize;
-    while let Some((cp, next)) = flan_util::decode_wtf8_next(bytes, i) {
-        buf.push_code_point(cp).expect("valid WTF-8 slice");
-        i = next;
-    }
-    debug_assert_eq!(i, bytes.len());
-    buf.into_string()
 }
 
 /// Makes a slice of an array: its elements and holes in `from..to`, in time in

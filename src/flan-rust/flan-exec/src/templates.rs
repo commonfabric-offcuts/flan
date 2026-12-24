@@ -11,10 +11,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{ArrayItem, Problem, Value};
 use flan_text_width::{display_width_wtf8, truncate_wtf8_to_width};
-use flan_util::{
-    EscapeError, EscapeErrorKind, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes,
-    list_of,
-};
+use flan_util::{EscapeError, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes, list_of};
 use num_bigint::{BigInt, Sign};
 
 use crate::formats::render_value_in_format;
@@ -56,7 +53,7 @@ pub(crate) struct ParsedHole {
 /// Maps a template directive name to its [`DataFormatKind`], if it names one of
 /// the five print formats (`fval1`, `fvj1`, `json`, `jsonc`, `debug`).
 pub(crate) fn directive_format(name: &Wtf8String) -> Option<DataFormatKind> {
-    match name.as_str()? {
+    match name.as_ascii()? {
         "fval1" => Some(DataFormatKind::Fval1),
         "fvj1" => Some(DataFormatKind::Fvj1),
         "json" => Some(DataFormatKind::Json),
@@ -69,7 +66,7 @@ pub(crate) fn directive_format(name: &Wtf8String) -> Option<DataFormatKind> {
 fn is_known_directive(name: Option<&Wtf8String>) -> bool {
     match name {
         None => true,
-        Some(n) => n.as_str() == Some("quote") || directive_format(n).is_some(),
+        Some(n) => n.as_ascii() == Some("quote") || directive_format(n).is_some(),
     }
 }
 
@@ -136,14 +133,14 @@ pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<Wtf8String>, Eval
 }
 
 fn escape_why(err: &EscapeError) -> Wtf8String {
-    match &err.kind {
-        EscapeErrorKind::Brace => Wtf8String::from("Expected `{` after `\\u`."),
-        EscapeErrorKind::Unicode => Wtf8String::from("Invalid `\\u{...}` escape."),
-        EscapeErrorKind::Range { hex } => {
+    match err {
+        EscapeError::Brace => Wtf8String::from("Expected `{` after `\\u`."),
+        EscapeError::Unicode => Wtf8String::from("Invalid `\\u{...}` escape."),
+        EscapeError::Range { hex } => {
             Wtf8String::from(format!("Code point out of range: `\\u{{{hex}}}`."))
         }
-        EscapeErrorKind::End => Wtf8String::from("A `\\` ends it."),
-        EscapeErrorKind::Escape { ch } => {
+        EscapeError::End => Wtf8String::from("A `\\` ends it."),
+        EscapeError::Escape { ch } => {
             let mut buf = Wtf8Buf::from("Invalid escape: `\\");
             buf.push_wtf8(ch);
             buf.push_str("`.");
@@ -175,10 +172,10 @@ pub(crate) fn parse_hole(
     };
 
     for key in entries.keys() {
-        if !matches!(key.as_str(), Some("value" | "name" | "keywords")) {
+        if !matches!(key.as_ascii(), Some("value" | "name" | "keywords")) {
             let keys: Vec<&Wtf8String> = entries
                 .keys()
-                .filter(|k| !matches!(k.as_str(), Some("value" | "name" | "keywords")))
+                .filter(|k| !matches!(k.as_ascii(), Some("value" | "name" | "keywords")))
                 .collect();
             let list = list_of(&keys, "and");
             let actual = if keys.len() == 1 {
@@ -256,9 +253,9 @@ pub(crate) fn validate_hole_parts(
     let unknown_keys: Vec<Wtf8String> = keywords
         .keys()
         .filter(|k| {
-            !matches!(k.as_str(), Some("minWidth" | "maxWidth" | "array"))
-                && !(has_format && k.as_str().is_some_and(is_format_keyword))
-                && !(is_debug && k.as_str().is_some_and(is_debug_limit_keyword))
+            !matches!(k.as_ascii(), Some("minWidth" | "maxWidth" | "array"))
+                && !(has_format && k.as_ascii().is_some_and(is_format_keyword))
+                && !(is_debug && k.as_ascii().is_some_and(is_debug_limit_keyword))
         })
         .cloned()
         .collect();
@@ -281,7 +278,7 @@ pub(crate) fn validate_hole_parts(
     }
 
     for (key, kw_val) in &keywords {
-        match key.as_str() {
+        match key.as_ascii() {
             Some("minWidth") => {
                 min_width = Some(parse_width_keyword(key, kw_val)?);
             }
@@ -378,7 +375,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
         .keys()
         .filter(|ak| {
             !matches!(
-                ak.as_str(),
+                ak.as_ascii(),
                 Some("sep" | "lastSep" | "pairSep" | "open" | "close" | "empty" | "map")
             )
         })
@@ -401,7 +398,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
     let mut map: Option<RuntimeValue> = None;
 
     for (k, v) in &entries {
-        match k.as_str() {
+        match k.as_ascii() {
             Some(ks @ ("sep" | "lastSep" | "pairSep" | "open" | "close" | "empty")) => {
                 let RuntimeValue::Data(Value::String(s)) = v else {
                     return Err(bad(format!(
@@ -587,7 +584,7 @@ pub(crate) fn render_value_by_directive(
             }
         };
     };
-    if dir.as_str() == Some("quote") {
+    if dir.as_ascii() == Some("quote") {
         if !matches!(val, RuntimeValue::Data(Value::String(_))) {
             return Err(EvalError::Runtime(problem_err(
                 Problem::TemplateQuoteNotString {
@@ -646,7 +643,7 @@ pub(crate) fn apply_widths(
                 ));
             }
             let pad_count = usize::try_from(&padding).expect("checked <= MAX_STRING_UTF16_LEN");
-            let mut buf = Wtf8Buf::with_capacity(text.as_bytes().len() + pad_count);
+            let mut buf = Wtf8Buf::with_capacity(text.code_point_len() + pad_count);
             buf.push_wtf8(&text);
             for _ in 0..pad_count {
                 buf.push_char(' ');

@@ -193,7 +193,7 @@ impl Style {
         let unknown: Vec<&Wtf8String> = rec
             .iter()
             .map(|(k, _)| k)
-            .filter(|k| !matches!(k.as_str(), Some("background" | "bold" | "color" | "dim")))
+            .filter(|k| !matches!(k.as_ascii(), Some("background" | "bold" | "color" | "dim")))
             .collect();
         if !unknown.is_empty() {
             let noun = if unknown.len() == 1 {
@@ -208,7 +208,7 @@ impl Style {
         }
         let mut style = Self::EMPTY;
         for (key, member) in rec.iter() {
-            match key.as_str() {
+            match key.as_ascii() {
                 Some("bold") => match member {
                     Value::Null => style.bold = StyleProp::Unset,
                     Value::Boolean(b) => style.bold = StyleProp::Set(*b),
@@ -325,7 +325,7 @@ impl Palette {
         let unknown: Vec<&Wtf8String> = rec
             .iter()
             .map(|(k, _)| k)
-            .filter(|k| k.as_str().and_then(PaletteKey::from_name).is_none())
+            .filter(|k| k.as_ascii().and_then(PaletteKey::from_name).is_none())
             .collect();
         if !unknown.is_empty() {
             let noun = if unknown.len() == 1 { "kind" } else { "kinds" };
@@ -341,7 +341,7 @@ impl Palette {
                 _ => Some(Style::from_value(member)?),
             };
             let pk = key
-                .as_str()
+                .as_ascii()
                 .and_then(PaletteKey::from_name)
                 .expect("unknown span kinds already checked");
             styles.insert(pk, parsed_style);
@@ -361,7 +361,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
     let unknown_kinds: Vec<&Wtf8String> = rec
         .iter()
         .map(|(k, _)| k)
-        .filter(|k| k.as_str().and_then(PaletteKey::from_name).is_none())
+        .filter(|k| k.as_ascii().and_then(PaletteKey::from_name).is_none())
         .collect();
     if !unknown_kinds.is_empty() {
         let noun = if unknown_kinds.len() == 1 {
@@ -383,7 +383,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                     .iter()
                     .map(|(k, _)| k)
                     .filter(|k| {
-                        !matches!(k.as_str(), Some("background" | "bold" | "color" | "dim"))
+                        !matches!(k.as_ascii(), Some("background" | "bold" | "color" | "dim"))
                     })
                     .collect();
                 if !unknown_opts.is_empty() {
@@ -398,7 +398,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                     ));
                 }
                 for (k, member) in style_rec.iter() {
-                    match k.as_str() {
+                    match k.as_ascii() {
                         Some("background" | "color") => {
                             if !matches!(member, Value::Null) {
                                 DepthColor::from_value(member)?;
@@ -408,7 +408,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
                             if !matches!(member, Value::Boolean(_) | Value::Null) {
                                 return Err(format!(
                                     "`{}` must be a `Boolean` or a `Null`.",
-                                    k.as_str().unwrap_or("")
+                                    k.as_ascii().unwrap_or("")
                                 ));
                             }
                         }
@@ -438,7 +438,7 @@ pub fn resolve_palette_record(value: &Value, depth: ColorDepth) -> Result<Value,
             Value::Record(style_rec) => {
                 let mut s_out = BTreeMap::new();
                 for (k, member) in style_rec.iter() {
-                    let resolved_member = if matches!(k.as_str(), Some("color" | "background"))
+                    let resolved_member = if matches!(k.as_ascii(), Some("color" | "background"))
                         && !matches!(member, Value::Null)
                     {
                         DepthColor::from_value(member)?.at_depth(depth).to_value()
@@ -482,7 +482,7 @@ impl PaletteOverride {
 
         let is_per_mode = rec
             .iter()
-            .any(|(k, _)| matches!(k.as_str(), Some("light" | "dark")));
+            .any(|(k, _)| matches!(k.as_ascii(), Some("light" | "dark")));
 
         if !is_per_mode {
             check_palette_record(value)?;
@@ -495,7 +495,7 @@ impl PaletteOverride {
         let unknown_modes: Vec<&Wtf8String> = rec
             .iter()
             .map(|(k, _)| k)
-            .filter(|k| !matches!(k.as_str(), Some("light" | "dark")))
+            .filter(|k| !matches!(k.as_ascii(), Some("light" | "dark")))
             .collect();
         if !unknown_modes.is_empty() {
             return Err(format!(
@@ -507,7 +507,7 @@ impl PaletteOverride {
         let mut light = None;
         let mut dark = None;
         for (k, member) in rec.iter() {
-            let mode_name = k.as_str().expect("checked light or dark");
+            let mode_name = k.as_ascii().expect("checked light or dark");
             check_palette_record(member).map_err(|why| format!("In `{mode_name}`: {why}"))?;
             match mode_name {
                 "light" => light = Some(member.clone()),

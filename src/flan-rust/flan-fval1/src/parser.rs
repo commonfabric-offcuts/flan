@@ -31,11 +31,11 @@ pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError>
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
-/// Parses a single FVAL1 value from WTF-8 text in token order, preserving
-/// unpaired surrogates inside string literals and comments while locating any
-/// syntax error at its original 1-based line and column.
-pub fn parse_value_wtf8(text: &Wtf8String, path: Option<&str>) -> Result<Value, SyntaxError> {
-    let mut lexer = Lexer::new_wtf8(text, path);
+/// Parses a single FVAL1 value from well-formed WTF-8 `bytes` in token order,
+/// preserving unpaired surrogates inside string literals and comments while
+/// locating any syntax error at its original 1-based line and column.
+pub fn parse_value_wtf8(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {
+    let mut lexer = Lexer::new_wtf8(bytes, path);
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
@@ -1210,7 +1210,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             // identifier as a pickle tag (`#widget`).
             if matches!(kind, TagKind::Pickle)
                 && !is_string
-                && !tag.as_str().is_some_and(is_unquoted_pickle_tag)
+                && !tag.as_ascii().is_some_and(is_unquoted_pickle_tag)
             {
                 return Err(SyntaxError::identifier_pickle_tag(
                     self.token_str(token),
@@ -1221,7 +1221,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
 
         // FVAL1 tag rule (`Fval1Parser._impl_checkTag`).
-        let fits = tag.as_str().is_some_and(|s| match kind {
+        let fits = tag.as_ascii().is_some_and(|s| match kind {
             TagKind::Pickle => is_type_tag(s),
             TagKind::Hash | TagKind::QuantUnit => is_tag(s),
         });

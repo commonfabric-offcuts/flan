@@ -3,11 +3,11 @@ Rust implementation of `flan` / `fvi`
 
 A Cargo workspace (`Cargo.toml` here) of thirteen crates:
 
-* `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
+* `flan-util/`: pure-Rust shared utilities with no OS I/O (Flan strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
   and strict hex and unpadded base64url codecs).
 * `flan-text-width/`: pure-Rust monospace display-width measurement for
-  extended grapheme clusters, WTF-8 strings, and ECMA-48 escape sequences.
+  extended grapheme clusters, Flan strings, and ECMA-48 escape sequences.
 * `flan-data-model/`: all 14 interchange `FabricValue` types, iterative
   data-model equality, total order, and container drop, intra-type comparisons,
   structured catalog problems, and ECMA-262 `float` formatting.

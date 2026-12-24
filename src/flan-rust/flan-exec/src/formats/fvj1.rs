@@ -269,7 +269,7 @@ fn check_standard_pickle_payload(
     let mut empty_key: Option<&Wtf8String> = None;
 
     for (key, val) in &entries {
-        let field = key.as_str().and_then(|s| kind.field_for(s));
+        let field = key.as_ascii().and_then(|s| kind.field_for(s));
         let Some(field) = field else {
             return Some(StandardPayloadProblem {
                 key: Some((*key).clone()),
@@ -305,7 +305,7 @@ fn check_standard_pickle_payload(
 
     if required_seen != required_keys.len() {
         for &req in required_keys {
-            if !entries.iter().any(|(k, _)| k.as_str() == Some(req)) {
+            if !entries.iter().any(|(k, _)| k.as_ascii() == Some(req)) {
                 return Some(StandardPayloadProblem {
                     key: None,
                     detail: format!("missing property `{}`.", content_of(req)),
@@ -329,7 +329,7 @@ fn check_standard_pickle_payload(
         let get = |name: &str| {
             entries
                 .iter()
-                .find(|(k, _)| k.as_str() == Some(name))
+                .find(|(k, _)| k.as_ascii() == Some(name))
                 .and_then(|(_, v)| val_as_str(*v))
         };
         let reason = get("reason").expect("required string checked");
@@ -337,7 +337,7 @@ fn check_standard_pickle_payload(
         let message = get("message");
 
         if !reason
-            .as_str()
+            .as_ascii()
             .is_some_and(|r| UNAVAILABLE_REASONS.contains(&r))
         {
             return Some(StandardPayloadProblem {
@@ -347,7 +347,7 @@ fn check_standard_pickle_payload(
                 not_record: false,
             });
         }
-        if reason.as_str() == Some("error") {
+        if reason.as_ascii() == Some("error") {
             let Some(ek) = error_kind else {
                 return Some(StandardPayloadProblem {
                     key: None,
@@ -357,7 +357,7 @@ fn check_standard_pickle_payload(
                 });
             };
             if !ek
-                .as_str()
+                .as_ascii()
                 .is_some_and(|k| UNAVAILABLE_ERROR_KINDS.contains(&k))
             {
                 return Some(StandardPayloadProblem {
@@ -509,7 +509,7 @@ fn check_fvj1_pickle_writable<'a>(
     tag: &'a Wtf8String,
     payload: ValRef<'_>,
 ) -> Result<&'a str, RuntimeError> {
-    let tag_s = tag.as_str().unwrap_or("");
+    let tag_s = tag.as_ascii().unwrap_or("");
     if !is_type_tag(tag_s) {
         return Err(problem_err(Problem::TagNotWritable {
             format_name: Wtf8String::from("fvj1"),
@@ -617,7 +617,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Delimiter, "}");
                     }
                     ValRef::Data(Value::Hash { tag, payload }) => {
-                        let tag_s = tag.as_str().unwrap_or("");
+                        let tag_s = tag.as_ascii().unwrap_or("");
                         if !is_tag(tag_s) {
                             return Err(problem_err(Problem::TagNotWritable {
                                 format_name: Wtf8String::from("fvj1"),
@@ -639,7 +639,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Delimiter, "}");
                     }
                     ValRef::Data(Value::Quant { unit, value: qval }) => {
-                        let unit_s = unit.as_str().unwrap_or("");
+                        let unit_s = unit.as_ascii().unwrap_or("");
                         let Some(&(_, fvj1_tag)) =
                             STANDARD_QUANT_UNITS.iter().find(|&&(u, _)| u == unit_s)
                         else {
@@ -709,7 +709,7 @@ pub(super) fn write_fvj1_value(
                         }
                         let mut child_literal = literal;
                         if !literal {
-                            let has_reserved = rec.keys().any(|k| k.as_bytes().starts_with(b"/"));
+                            let has_reserved = rec.keys().any(|k| k.starts_with("/"));
                             if has_reserved {
                                 if is_fvj1_literal(ValRef::DataRecord(rec), levels)? {
                                     emit_open_tagged(sink, "/quote");
@@ -849,7 +849,7 @@ pub(super) fn write_fvj1_value(
                                 max: BigInt::from(MAX_DEPTH),
                             }));
                         }
-                        let has_reserved = map.keys().any(|k| k.as_bytes().starts_with(b"/"));
+                        let has_reserved = map.keys().any(|k| k.starts_with("/"));
                         if has_reserved {
                             emit_open_tagged(sink, "/object");
                             stack
@@ -961,7 +961,7 @@ fn push_message_write_tasks<'a>(
 // Iterative FVJ1 parser and decoder (`Fvj1Parser`, `Fvj1Decoder`)
 // ---------------------------------------------------------------------------
 
-pub(super) fn parse_fvj1_value(text: &Wtf8String) -> Result<Value, SyntaxError> {
+pub(super) fn parse_fvj1_value(text: &[u8]) -> Result<Value, SyntaxError> {
     let mut scanner = JsonScanner::new(text, false);
     scanner.skip_ws()?;
     if scanner.peek_byte().is_none() {
@@ -1128,7 +1128,7 @@ fn decode_fvj1_base64url(
         }
     }
     // 4. Decode and verify canonical leftover bits
-    let raw = s.as_str().expect("validated ASCII base64url");
+    let raw = s.as_ascii().expect("validated ASCII base64url");
     let body = &raw[..body_len];
     decode_base64url(body).map_err(|_| {
         bad_state(
@@ -1174,7 +1174,7 @@ fn check_standard_pickle_state(
     let Some((_, key_loc, val_loc)) = entry else {
         return Err(bad_state(tag, problem.detail, state_loc));
     };
-    if key.as_str().and_then(|s| kind.field_for(s)).is_none() {
+    if key.as_ascii().and_then(|s| kind.field_for(s)).is_none() {
         return Err(bad_state(tag, problem.detail, key_loc.clone()));
     }
     if let Some(expected_ty) = problem.wrong_field_type {
@@ -1240,9 +1240,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
             }
             JsonNode::Object(entries) => {
                 let mut entries = std::mem::take(entries);
-                let reserved_idx = entries
-                    .iter()
-                    .position(|(k, _, _)| k.as_bytes().starts_with(b"/"));
+                let reserved_idx = entries.iter().position(|(k, _, _)| k.starts_with("/"));
                 if let Some(ridx) = reserved_idx {
                     if entries.len() != 1 {
                         let (k, kl, _) = &entries[ridx];
@@ -1257,7 +1255,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                     let (key, kloc, mut val_located) = entries.pop().unwrap();
                     let val_loc = val_located.loc;
                     let val_node = &mut val_located.node;
-                    match key.as_str() {
+                    match key.as_ascii() {
                         Some("/") => {
                             return Err(SyntaxError::new(
                                 "Reserved key `/` must name a tag.",
@@ -1323,7 +1321,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                     val_loc,
                                 ));
                             };
-                            let f = match s.as_str() {
+                            let f = match s.as_ascii() {
                                 Some("NaN") => f64::NAN,
                                 Some("+Infinity") => f64::INFINITY,
                                 Some("-Infinity") => f64::NEG_INFINITY,
@@ -1353,7 +1351,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             let mut hash_node: Option<LocatedNode> = None;
                             let mut tag_node: Option<LocatedNode> = None;
                             for (k, prop_kloc, v) in std::mem::take(obj) {
-                                match k.as_str() {
+                                match k.as_ascii() {
                                     Some("hash") => hash_node = Some(v),
                                     Some("tag") => tag_node = Some(v),
                                     _ => {
@@ -1397,7 +1395,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                     tag_v.loc,
                                 ));
                             };
-                            if !ts.as_str().is_some_and(is_tag) {
+                            if !ts.as_ascii().is_some_and(is_tag) {
                                 return Err(bad_state(
                                     "Hash@1",
                                     "`tag` is outside the tag syntax.",
@@ -1414,7 +1412,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             let mut kw_node: Option<LocatedNode> = None;
                             let mut name_node: Option<LocatedNode> = None;
                             for (k, prop_kloc, v) in std::mem::take(obj) {
-                                match k.as_str() {
+                                match k.as_ascii() {
                                     Some("args") => args_node = Some(v),
                                     Some("keywords") => kw_node = Some(v),
                                     Some("name") => name_node = Some(v),
@@ -1682,7 +1680,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                         if !*literal
                             && let JsonNode::Object(ref ents) = item.node
                             && ents.len() == 1
-                            && ents[0].0.as_str() == Some("/hole")
+                            && ents[0].0.as_ascii() == Some("/hole")
                         {
                             let count_node = &ents[0].2;
                             let JsonNode::Number { ref raw, .. } = count_node.node else {

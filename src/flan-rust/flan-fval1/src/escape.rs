@@ -83,7 +83,7 @@ pub(crate) fn finish_escape_run(out: &mut String, in_u_run: &mut bool) {
 }
 
 fn escape_impl(s: &Wtf8String, spaced: bool, escape_quotes: bool) -> String {
-    let mut out = String::with_capacity(s.byte_len());
+    let mut out = String::with_capacity(s.code_point_len());
     let mut in_u_run = false;
 
     for cp in s.code_points() {
