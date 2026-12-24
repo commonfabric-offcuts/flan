@@ -4326,4 +4326,271 @@ const outerVal = child(outer)
             .expect("stringify");
         assert_eq!(rendered, "[[1.0,2.0],[10.0,20.0],5]");
     }
+
+    #[test]
+    fn forwarder_stream_interrupt_in_reader_loop_ends_child_vat_and_stops_reader() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        struct InterruptingSpaceSource {
+            flag: Arc<AtomicBool>,
+            reads: Arc<AtomicUsize>,
+            trip_at: usize,
+        }
+
+        impl crate::streams::ByteSource for InterruptingSpaceSource {
+            fn read(&mut self, buf: &mut [u8]) -> Result<usize, crate::streams::StreamReadError> {
+                let n = self.reads.fetch_add(1, Ordering::SeqCst) + 1;
+                assert!(
+                    n <= 8,
+                    "reader loop ignored interrupt flag after {n} native reads"
+                );
+                if n == self.trip_at {
+                    self.flag.store(true, Ordering::SeqCst);
+                }
+                let take = buf.len().min(16);
+                buf[..take].fill(b' ');
+                Ok(take)
+            }
+        }
+
+        let cases = [
+            ("string_whole", "string", "string.readToEnd(s)"),
+            ("fval1_whole", "fval1", "fval1.readToEnd(s)"),
+            ("json_series", "json", "json.reader(s).read()"),
+            ("string_sep", "string", "string.reader(s).read()"),
+            (
+                "string_term",
+                "string",
+                "string.reader(s, split: @newlineTerminated).read()",
+            ),
+        ];
+
+        for (label, fmt_import, expr) in cases {
+            let flag = Arc::new(AtomicBool::new(false));
+            let reads = Arc::new(AtomicUsize::new(0));
+            let mut session = crate::Session::with_grants(crate::session::HostGrants {
+                stdin_source: Box::new(InterruptingSpaceSource {
+                    flag: Arc::clone(&flag),
+                    reads: Arc::clone(&reads),
+                    trip_at: 2,
+                }),
+                stdin_is_tty: false,
+                stdin_closed: false,
+                file_opener: Arc::new(crate::streams::NoFileOpener),
+                stdout_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+                stdout_is_tty: false,
+                stdout_cols: None,
+                stderr_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+                stderr_is_tty: false,
+                stderr_cols: None,
+                terminal: None,
+                args: Vec::new(),
+                argv: Vec::new(),
+                env: std::collections::BTreeMap::new(),
+            });
+            session.set_interrupt_source(Some(crate::session::InterruptSource::Shared(
+                Arc::clone(&flag),
+            )));
+
+            let setup = format!(
+                r#"
+import {{ RewindableInputStream }} from core:base
+import {{ flanCode }} from core:dataFormats
+const z = new RewindableInputStream(stdin)
+const v = vats.make(flanCode.parse("""
+  import {{ {fmt_import} }} from core:dataFormats
+  fn main() => fn (s) => {expr}
+"""))
+const f = v.init()
+"#
+            );
+            session
+                .eval(&setup, None, ParseMode::Repl)
+                .unwrap_or_else(|e| panic!("{label}: setup failed: {e}"));
+
+            let res = session.eval("f(z)", None, ParseMode::Repl);
+            assert!(
+                matches!(res, Err(crate::session::EvalError::Interrupted)),
+                "{label}: expected Interrupted, got {res:?}"
+            );
+
+            // Reset interrupt flag and verify the child vat ended and the
+            // interrupted rewindable stream is marked stopped.
+            flag.store(false, Ordering::SeqCst);
+            reads.store(0, Ordering::SeqCst);
+            let check = session
+                .eval(
+                    "=> [v.ended, try { z.readBytes(1); => @ok } catch (e) { => e.problem.tag }]",
+                    None,
+                    ParseMode::Repl,
+                )
+                .unwrap_or_else(|e| panic!("{label}: post-interrupt check failed: {e}"))
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&check, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered, "[true,@core.problem.StreamReadStopped@1]",
+                "{label}: child vat must end on reader-loop interrupt and abort active stream"
+            );
+        }
+
+        // Also check interrupting a root-vat reader whose Forwarder points to a
+        // child vat's RewindableInputStream: the reader itself must be marked
+        // stopped (`StreamReadStopped`) after the interrupt.
+        let flag = Arc::new(AtomicBool::new(false));
+        let reads = Arc::new(AtomicUsize::new(0));
+        let mut session = crate::Session::with_grants(crate::session::HostGrants {
+            stdin_source: Box::new(InterruptingSpaceSource {
+                flag: Arc::clone(&flag),
+                reads: Arc::clone(&reads),
+                trip_at: 2,
+            }),
+            stdin_is_tty: false,
+            stdin_closed: false,
+            file_opener: Arc::new(crate::streams::NoFileOpener),
+            stdout_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+            stdout_is_tty: false,
+            stdout_cols: None,
+            stderr_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+            stderr_is_tty: false,
+            stderr_cols: None,
+            terminal: None,
+            args: Vec::new(),
+            argv: Vec::new(),
+            env: std::collections::BTreeMap::new(),
+        });
+        session.set_interrupt_source(Some(crate::session::InterruptSource::Shared(Arc::clone(
+            &flag,
+        ))));
+        session
+            .eval(
+                r#"
+import { flanCode, string } from core:dataFormats
+const v = vats.make(flanCode.parse("""
+  import { RewindableInputStream } from core:base
+  fn main() => new RewindableInputStream(raw)
+"""), grant: { raw: stdin })
+const fwd = v.init()
+const r = string.reader(fwd)
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup root reader");
+        let res = session.eval("r.read()", None, ParseMode::Repl);
+        assert!(
+            matches!(res, Err(crate::session::EvalError::Interrupted)),
+            "root reader: expected Interrupted, got {res:?}"
+        );
+        flag.store(false, Ordering::SeqCst);
+        let after = session
+            .eval(
+                r#"
+=> try { r.read(); => @ok } catch (e) { => e.problem.tag }
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("after root reader")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&after, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(rendered, "@core.problem.StreamReadStopped@1");
+    }
+
+    #[test]
+    fn forwarder_read_to_end_failure_does_not_leak_roots() {
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        session
+            .eval(
+                r#"
+class Up {
+  const pad
+  constructor(x) { pad = x }
+  public "get location"() { throw #my.err@1(pad.length) }
+}
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup Up");
+        session
+            .eval(
+                r#"
+import { flanCode } from core:dataFormats
+const child = vats.make(flanCode.parse("""
+  import { fval1, json, flanCode } from core:dataFormats
+  fn main() => {
+    f: fn (s) => fval1.readToEnd(s),
+    j: fn (s) => json.readToEnd(s),
+    c: fn (s) => flanCode.readToEnd(s)
+  }
+""")).init()
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup child");
+        session
+            .eval(
+                r#"
+fn runBatch(n) {
+  let i = 0
+  let bad = 0
+  while (i < n) {
+    try { child[@f](new Up([i, i, i])) } catch { bad += 1 }
+    try { child[@j](new Up([i, i, i])) } catch { bad += 1 }
+    try { child[@c](new Up([i, i, i])) } catch { bad += 1 }
+    i += 1
+  }
+  return bad
+}
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup runBatch");
+
+        // Warm up once, then force GC to establish baseline live object counts.
+        session
+            .eval("runBatch(5)", None, ParseMode::Repl)
+            .expect("warmup");
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        session
+            .eval("new Up([0])", None, ParseMode::Repl)
+            .expect("gc0");
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::Normal);
+        let (baseline_objs, _) = session.live_user_counts();
+
+        // Run 200 failed iterations (600 failed readToEnd calls). Without root
+        // cleanup on error, all 600 `Up` instances stay rooted and alive.
+        let val = session
+            .eval("=> runBatch(200)", None, ParseMode::Repl)
+            .expect("batch")
+            .expect("non-void");
+        assert_eq!(
+            session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify"),
+            "600"
+        );
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        session
+            .eval("new Up([1])", None, ParseMode::Repl)
+            .expect("gc1");
+        let (after_objs, _) = session.live_user_counts();
+        assert!(
+            after_objs <= baseline_objs + 5,
+            "failed readToEnd leaked roots: baseline={baseline_objs}, after={after_objs}"
+        );
+    }
 }

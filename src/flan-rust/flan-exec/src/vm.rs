@@ -9469,6 +9469,7 @@ impl<'a> Vm<'a> {
             )),
             PendingFailure::Break { id, val } => self.unwind(UnwindReason::Breaker { id, val }),
             PendingFailure::EndedVat(host_err) => self.unwind_ended_vat(host_err),
+            PendingFailure::RootFatal(EvalError::Interrupted) => Err(EvalError::Interrupted),
             PendingFailure::RootFatal(err) => Ok(VmAction::Uncaught(err)),
         }
     }
