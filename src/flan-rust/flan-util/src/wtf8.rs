@@ -22,6 +22,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::slice;
 use std::sync::{Arc, LazyLock};
 
@@ -201,10 +202,9 @@ impl Wtf8Buf {
 
     /// Appends a [`Wtf8String`].
     pub fn push_wtf8(&mut self, other: &Wtf8String) {
-        match (&mut self.form, &*other.form) {
-            (BufForm::Ascii(text), TextForm::Ascii(more)) => text.push_str(more),
-            (_, TextForm::Ascii(more)) => self.widen().extend(more.bytes().map(u32::from)),
-            (_, TextForm::Wide(more)) => self.widen().extend_from_slice(more),
+        match (&mut self.form, other.as_str()) {
+            (BufForm::Ascii(text), Some(more)) => text.push_str(more),
+            _ => self.widen().extend_from_slice(&other.to_wide()),
         }
     }
 
@@ -268,14 +268,29 @@ impl fmt::Debug for Wtf8Buf {
     }
 }
 
-/// The two forms of a [`Wtf8String`]. Equal texts always have the same form, so
-/// comparing for equality and hashing go by the form as it is.
-#[derive(Eq, Hash, PartialEq)]
-enum TextForm {
-    /// ASCII alone.
+/// How a [`Wtf8String`] is stored. Equal texts are always stored alike, so
+/// comparing for equality goes by this as it is.
+#[derive(Eq, PartialEq)]
+enum Storage {
+    /// ASCII of at most [`SHORT_MAX`] characters, with zeros after it. Most names
+    /// are this short, and so need no allocation but that of the [`Arc`].
+    Short { len: u8, bytes: [u8; SHORT_MAX] },
+    /// Longer ASCII.
     Ascii(Box<str>),
     /// The code points of text in which at least one isn't ASCII.
     Wide(Box<[u32]>),
+}
+
+/// The length of the longest [`Storage::Short`]. On a 64-bit machine, it is as much
+/// as fits in the room which the other two take.
+const SHORT_MAX: usize = 22;
+
+/// The code points of a [`Wtf8String`], in the one of its two forms which it has.
+enum TextForm<'a> {
+    /// ASCII alone.
+    Ascii(&'a [u8]),
+    /// Text in which at least one code point isn't ASCII.
+    Wide(&'a [u32]),
 }
 
 static EMPTY: LazyLock<Wtf8String> = LazyLock::new(|| Wtf8String::new_ascii(""));
@@ -290,9 +305,9 @@ static ASCII_CHARS: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
 /// See the [module](self) for how it is held. Cloning is O(1), by reference
 /// counting, and so are the length and finding a code point by its index. Order
 /// (`Ord`) is by code point.
-#[derive(Clone, Eq, Hash, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub struct Wtf8String {
-    form: Arc<TextForm>,
+    storage: Arc<Storage>,
 }
 
 impl Wtf8String {
@@ -332,9 +347,20 @@ impl Wtf8String {
     }
 
     /// Makes the ASCII form, always as a new allocation.
-    fn new_ascii(text: impl Into<Box<str>>) -> Self {
+    fn new_ascii<T: AsRef<str> + Into<Box<str>>>(text: T) -> Self {
+        let short = text.as_ref().as_bytes();
+        let storage = if short.len() <= SHORT_MAX {
+            let mut bytes = [0; SHORT_MAX];
+            bytes[..short.len()].copy_from_slice(short);
+            Storage::Short {
+                len: short.len() as u8,
+                bytes,
+            }
+        } else {
+            Storage::Ascii(text.into())
+        };
         Self {
-            form: Arc::new(TextForm::Ascii(text.into())),
+            storage: Arc::new(storage),
         }
     }
 
@@ -353,7 +379,17 @@ impl Wtf8String {
         let cps = cps.into();
         debug_assert!(!cps.iter().all(|&cp| is_ascii(cp)));
         Self {
-            form: Arc::new(TextForm::Wide(cps)),
+            storage: Arc::new(Storage::Wide(cps)),
+        }
+    }
+
+    /// Returns the code points as they are held.
+    #[inline]
+    fn form(&self) -> TextForm<'_> {
+        match &*self.storage {
+            Storage::Short { len, bytes } => TextForm::Ascii(&bytes[..usize::from(*len)]),
+            Storage::Ascii(text) => TextForm::Ascii(text.as_bytes()),
+            Storage::Wide(cps) => TextForm::Wide(cps),
         }
     }
 
@@ -363,46 +399,45 @@ impl Wtf8String {
     /// can encode, see [`Self::to_utf8`].
     #[inline]
     pub fn as_str(&self) -> Option<&str> {
-        match &*self.form {
-            TextForm::Ascii(text) => Some(text),
-            TextForm::Wide(_) => None,
+        match &*self.storage {
+            Storage::Short { len, bytes } => {
+                Some(str::from_utf8(&bytes[..usize::from(*len)]).expect("short text is ASCII"))
+            }
+            Storage::Ascii(text) => Some(text),
+            Storage::Wide(_) => None,
         }
     }
 
     /// Returns the text in UTF-8, or `None` if it has a surrogate in it.
     pub fn to_utf8(&self) -> Option<Cow<'_, str>> {
-        match &*self.form {
-            TextForm::Ascii(text) => Some(Cow::Borrowed(text)),
-            TextForm::Wide(cps) => {
-                let mut out = String::with_capacity(self.utf8_len());
-                for &cp in cps {
-                    out.push(char::from_u32(cp)?);
-                }
-                Some(Cow::Owned(out))
-            }
+        if let Some(text) = self.as_str() {
+            return Some(Cow::Borrowed(text));
         }
+        let mut out = String::with_capacity(self.utf8_len());
+        for cp in self.code_points() {
+            out.push(char::from_u32(cp)?);
+        }
+        Some(Cow::Owned(out))
     }
 
     /// Returns the text in UTF-8, with `U+FFFD` (replacement character) for each
     /// surrogate.
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        match &*self.form {
-            TextForm::Ascii(text) => Cow::Borrowed(text),
-            TextForm::Wide(cps) => {
-                let mut out = String::with_capacity(self.utf8_len());
-                out.extend(
-                    cps.iter()
-                        .map(|&cp| char::from_u32(cp).unwrap_or('\u{fffd}')),
-                );
-                Cow::Owned(out)
-            }
+        if let Some(text) = self.as_str() {
+            return Cow::Borrowed(text);
         }
+        let mut out = String::with_capacity(self.utf8_len());
+        out.extend(
+            self.code_points()
+                .map(|cp| char::from_u32(cp).unwrap_or('\u{fffd}')),
+        );
+        Cow::Owned(out)
     }
 
     /// Returns the text in generalized UTF-8.
     pub fn to_utf8_bytes(&self) -> Cow<'_, [u8]> {
-        match &*self.form {
-            TextForm::Ascii(text) => Cow::Borrowed(text.as_bytes()),
+        match self.form() {
+            TextForm::Ascii(text) => Cow::Borrowed(text),
             TextForm::Wide(cps) => Cow::Owned(encoded(cps)),
         }
     }
@@ -410,9 +445,9 @@ impl Wtf8String {
     /// Returns the text in generalized UTF-8, in pieces, for writing or hashing it
     /// without a copy of the whole.
     pub fn utf8_pieces(&self) -> impl Iterator<Item = Cow<'_, [u8]>> {
-        let (ascii, wide) = match &*self.form {
-            TextForm::Ascii(text) => (Some(text.as_bytes()), &[][..]),
-            TextForm::Wide(cps) => (None, &**cps),
+        let (ascii, wide) = match self.form() {
+            TextForm::Ascii(text) => (Some(text), &[][..]),
+            TextForm::Wide(cps) => (None, cps),
         };
         let wide_pieces = wide.chunks(PIECE_LEN).map(|cps| Cow::Owned(encoded(cps)));
         ascii.map(Cow::Borrowed).into_iter().chain(wide_pieces)
@@ -420,7 +455,7 @@ impl Wtf8String {
 
     /// Returns how many bytes the text takes in generalized UTF-8.
     pub fn utf8_len(&self) -> usize {
-        match &*self.form {
+        match self.form() {
             TextForm::Ascii(text) => text.len(),
             TextForm::Wide(cps) => encoded_len(cps),
         }
@@ -429,7 +464,7 @@ impl Wtf8String {
     /// Returns the number of UTF-16 code units in the string (1 for BMP code
     /// points and surrogates, 2 for supplementary scalar values).
     pub fn utf16_len(&self) -> usize {
-        match &*self.form {
+        match self.form() {
             TextForm::Ascii(text) => text.len(),
             TextForm::Wide(cps) => cps.len() + cps.iter().filter(|&&cp| cp > 0xffff).count(),
         }
@@ -444,7 +479,7 @@ impl Wtf8String {
     /// Returns the number of Unicode code points in the string.
     #[inline]
     pub fn code_point_len(&self) -> usize {
-        match &*self.form {
+        match self.form() {
             TextForm::Ascii(text) => text.len(),
             TextForm::Wide(cps) => cps.len(),
         }
@@ -452,8 +487,8 @@ impl Wtf8String {
 
     /// Returns an iterator over the string's Unicode code points (`u32`).
     pub fn code_points(&self) -> Wtf8CodePoints<'_> {
-        match &*self.form {
-            TextForm::Ascii(text) => Wtf8CodePoints::Ascii(text.as_bytes().iter()),
+        match self.form() {
+            TextForm::Ascii(text) => Wtf8CodePoints::Ascii(text.iter()),
             TextForm::Wide(cps) => Wtf8CodePoints::Wide(cps.iter()),
         }
     }
@@ -462,8 +497,8 @@ impl Wtf8String {
     /// if `index` is out of bounds.
     #[inline]
     pub fn code_point_at(&self, index: usize) -> Option<u32> {
-        match &*self.form {
-            TextForm::Ascii(text) => text.as_bytes().get(index).map(|&b| u32::from(b)),
+        match self.form() {
+            TextForm::Ascii(text) => text.get(index).map(|&b| u32::from(b)),
             TextForm::Wide(cps) => cps.get(index).copied(),
         }
     }
@@ -480,17 +515,15 @@ impl Wtf8String {
     pub fn slice_code_points(&self, start: usize, end: usize) -> Self {
         let end = end.min(self.code_point_len());
         let start = start.min(end);
-        match &*self.form {
-            TextForm::Ascii(text) => Self::from_ascii(&text[start..end]),
-            TextForm::Wide(cps) => {
-                let part = &cps[start..end];
-                if part.iter().all(|&cp| is_ascii(cp)) {
-                    let text: String = part.iter().map(|&cp| char::from(cp as u8)).collect();
-                    Self::from_ascii(text)
-                } else {
-                    Self::from_wide(part)
-                }
-            }
+        if let Some(text) = self.as_str() {
+            return Self::from_ascii(&text[start..end]);
+        }
+        let part = &self.to_wide()[start..end];
+        if part.iter().all(|&cp| is_ascii(cp)) {
+            let text: String = part.iter().map(|&cp| char::from(cp as u8)).collect();
+            Self::from_ascii(text)
+        } else {
+            Self::from_wide(part)
         }
     }
 
@@ -509,10 +542,8 @@ impl Wtf8String {
 
     /// Returns `true` if `part` is in the string at code-point index `at`.
     pub fn has_at(&self, part: &Self, at: usize) -> bool {
-        match (&*self.form, &*part.form) {
-            (TextForm::Ascii(text), TextForm::Ascii(part)) => {
-                has_seq_at(text.as_bytes(), part.as_bytes(), at)
-            }
+        match (self.form(), part.form()) {
+            (TextForm::Ascii(text), TextForm::Ascii(part)) => has_seq_at(text, part, at),
             (TextForm::Ascii(_), TextForm::Wide(_)) => false,
             (TextForm::Wide(cps), _) => has_seq_at(cps, &part.to_wide(), at),
         }
@@ -521,10 +552,8 @@ impl Wtf8String {
     /// Finds the first place at or after code-point index `from` where `needle`
     /// is. (An empty one is at `from`.)
     pub fn locate(&self, needle: &Self, from: usize) -> Option<usize> {
-        match (&*self.form, &*needle.form) {
-            (TextForm::Ascii(text), TextForm::Ascii(needle)) => {
-                locate_seq(text.as_bytes(), needle.as_bytes(), from)
-            }
+        match (self.form(), needle.form()) {
+            (TextForm::Ascii(text), TextForm::Ascii(needle)) => locate_seq(text, needle, from),
             (TextForm::Ascii(_), TextForm::Wide(_)) => None,
             (TextForm::Wide(cps), _) => locate_seq(cps, &needle.to_wide(), from),
         }
@@ -533,10 +562,8 @@ impl Wtf8String {
     /// Finds the last place at or before code-point index `from` where `needle`
     /// is. (An empty one is at `from`.)
     pub fn locate_last(&self, needle: &Self, from: usize) -> Option<usize> {
-        match (&*self.form, &*needle.form) {
-            (TextForm::Ascii(text), TextForm::Ascii(needle)) => {
-                locate_last_seq(text.as_bytes(), needle.as_bytes(), from)
-            }
+        match (self.form(), needle.form()) {
+            (TextForm::Ascii(text), TextForm::Ascii(needle)) => locate_last_seq(text, needle, from),
             (TextForm::Ascii(_), TextForm::Wide(_)) => None,
             (TextForm::Wide(cps), _) => locate_last_seq(cps, &needle.to_wide(), from),
         }
@@ -546,7 +573,7 @@ impl Wtf8String {
     /// (`0xd800..=0xdbff`) directly followed by a trail surrogate
     /// (`0xdc00..=0xdfff`).
     pub fn has_split_surrogate_pair(&self) -> bool {
-        match &*self.form {
+        match self.form() {
             TextForm::Ascii(_) => false,
             TextForm::Wide(cps) => cps.windows(2).any(|pair| {
                 (0xd800..=0xdbff).contains(&pair[0]) && (0xdc00..=0xdfff).contains(&pair[1])
@@ -556,9 +583,20 @@ impl Wtf8String {
 
     /// Returns the code points as an array, whichever the form.
     fn to_wide(&self) -> Cow<'_, [u32]> {
-        match &*self.form {
-            TextForm::Ascii(text) => Cow::Owned(text.bytes().map(u32::from).collect()),
+        match self.form() {
+            TextForm::Ascii(text) => Cow::Owned(text.iter().map(|&b| u32::from(b)).collect()),
             TextForm::Wide(cps) => Cow::Borrowed(cps),
+        }
+    }
+}
+
+impl Hash for Wtf8String {
+    /// Hashes the code points alone, and not the rest of how they are stored.
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match self.form() {
+            TextForm::Ascii(text) => text.hash(state),
+            TextForm::Wide(cps) => cps.hash(state),
         }
     }
 }
@@ -573,7 +611,7 @@ impl PartialOrd for Wtf8String {
 impl Ord for Wtf8String {
     #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
-        match (&*self.form, &*other.form) {
+        match (self.form(), other.form()) {
             (TextForm::Ascii(a), TextForm::Ascii(b)) => a.cmp(b),
             (TextForm::Wide(a), TextForm::Wide(b)) => a.cmp(b),
             _ => self.code_points().cmp(other.code_points()),
@@ -618,8 +656,8 @@ impl From<Wtf8Buf> for Wtf8String {
 impl PartialEq<str> for Wtf8String {
     #[inline]
     fn eq(&self, other: &str) -> bool {
-        match &*self.form {
-            TextForm::Ascii(text) => **text == *other,
+        match self.form() {
+            TextForm::Ascii(text) => text == other.as_bytes(),
             TextForm::Wide(_) => self.code_points().eq(other.chars().map(u32::from)),
         }
     }
@@ -1099,6 +1137,33 @@ mod tests {
                 assert_eq!(
                     text.code_point_string_at(i).map(|one| cps_of(&one)),
                     cps.get(i).map(|&cp| vec![cp])
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn stores_equal_ascii_alike_at_every_length() {
+        let long = "0123456789abcdef".repeat(4);
+
+        for len in 0..=long.len() {
+            let expected = Wtf8String::from(&long[..len]);
+            let mut buf = Wtf8Buf::new();
+            long[..len].chars().for_each(|c| buf.push_char(c));
+
+            for one in [
+                Wtf8String::from(long[..len].to_owned()),
+                Wtf8String::from(long.as_str()).slice_code_points(0, len),
+                Wtf8String::from(format!("{long}é")).slice_code_points(0, len),
+                buf.into_string(),
+            ] {
+                assert_eq!(one, expected);
+                assert_eq!(hash_of(&one), hash_of(&expected));
+                assert_eq!(one.as_str(), Some(&long[..len]));
+                assert_eq!(one.code_point_len(), len);
+                assert_eq!(
+                    one.cmp(&Wtf8String::from(long.as_str())),
+                    len.cmp(&long.len())
                 );
             }
         }
