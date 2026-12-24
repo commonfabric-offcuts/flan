@@ -196,7 +196,7 @@ pub fn declares_main(program: &CoreProgram) -> bool {
     top_level_block_chain(body).into_iter().any(|block| {
         block.funcs.iter().any(|def| match def {
             CoreBlockDef::Function(f) => {
-                f.name.as_ref().and_then(Wtf8String::as_str) == Some(MAIN_NAME)
+                f.name.as_ref().and_then(Wtf8String::as_ascii) == Some(MAIN_NAME)
             }
             CoreBlockDef::Class(_) => false,
         })
@@ -211,7 +211,7 @@ fn is_top_level_expr(body: &CoreExpr) -> bool {
     };
     let args = &f.args;
     (1..=2).contains(&args.len())
-        && args[0].name.as_ref().and_then(Wtf8String::as_str) == Some(EMIT_NAME)
+        && args[0].name.as_ref().and_then(Wtf8String::as_ascii) == Some(EMIT_NAME)
         && f.result_guard.is_none()
         && args
             .iter()
@@ -256,7 +256,7 @@ pub fn init_error_for_flags(
     }
 
     let is_taken = |key: &Wtf8String| -> bool {
-        top_level && key.as_str().is_some_and(|s| WRITING_KEYS.contains(&s))
+        top_level && key.as_ascii().is_some_and(|s| WRITING_KEYS.contains(&s))
     };
 
     if pos_count != 0 {
@@ -292,7 +292,7 @@ pub fn init_error_for_flags(
 
     if top_level {
         for &req in &REQUIRED_WRITING_KEYS {
-            if !keyword_names.iter().any(|k| k.as_str() == Some(req)) {
+            if !keyword_names.iter().any(|k| k.as_ascii() == Some(req)) {
                 return Some(
                     RuntimeError::try_new(Problem::KeywordMissing {
                         callee: Wtf8String::from("method"),
@@ -341,7 +341,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
         let has_object = imports.iter().any(|imp| {
             imp.bindings
                 .iter()
-                .any(|b| b.name.as_str() == Some(OBJECT_NAME))
+                .any(|b| b.name.as_ascii() == Some(OBJECT_NAME))
         });
         if !has_object {
             imports.insert(
@@ -513,16 +513,16 @@ fn face_template_cached(has_item: bool) -> &'static CoreBlock {
 }
 
 fn parse_face_template(n: &FaceNames, has_item: bool) -> CoreBlock {
-    let body = n.body.as_str().expect("ASCII fresh name");
-    let mark = n.mark.as_str().expect("ASCII fresh name");
-    let emit = n.emit.as_str().expect("ASCII fresh name");
-    let v = n.value.as_str().expect("ASCII fresh name");
-    let format = n.format.as_str().expect("ASCII fresh name");
-    let result_file = n.result_file.as_str().expect("ASCII fresh name");
-    let print = n.print.as_str().expect("ASCII fresh name");
-    let face = n.face.as_str().expect("ASCII fresh name");
+    let body = n.body.as_ascii().expect("ASCII fresh name");
+    let mark = n.mark.as_ascii().expect("ASCII fresh name");
+    let emit = n.emit.as_ascii().expect("ASCII fresh name");
+    let v = n.value.as_ascii().expect("ASCII fresh name");
+    let format = n.format.as_ascii().expect("ASCII fresh name");
+    let result_file = n.result_file.as_ascii().expect("ASCII fresh name");
+    let print = n.print.as_ascii().expect("ASCII fresh name");
+    let face = n.face.as_ascii().expect("ASCII fresh name");
     let item = if has_item {
-        n.item.as_str().expect("ASCII fresh name")
+        n.item.as_ascii().expect("ASCII fresh name")
     } else {
         ""
     };
@@ -1333,7 +1333,7 @@ mod tests {
         assert!(top_vp.program.imports.iter().any(|imp| {
             imp.bindings
                 .iter()
-                .any(|b| b.name.as_str() == Some("Object"))
+                .any(|b| b.name.as_ascii() == Some("Object"))
         }));
     }
 
@@ -1349,14 +1349,14 @@ mod tests {
             vp.init_fn().args[0]
                 .name
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("vat args 2")
         );
         assert_eq!(
             vp.init_fn().args[1]
                 .name
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("vat keywords")
         );
 
@@ -1364,14 +1364,14 @@ mod tests {
         let top_vp = vat_program_of(colliding_top).expect("colliding top-level desugars");
         let (_, _, face_cls) = top_vp.top_level_parts().expect("parts");
         assert_eq!(
-            face_cls.name.as_ref().and_then(Wtf8String::as_str),
+            face_cls.name.as_ref().and_then(Wtf8String::as_ascii),
             Some("VatFace2")
         );
         let CoreExpr::Block(face_block) = top_vp.init_fn().expr.as_ref() else {
             unreachable!();
         };
-        assert_eq!(face_block.vars[0].name.as_str(), Some("vatBody2"));
-        assert_eq!(face_block.vars[1].name.as_str(), Some("vatEmit2"));
+        assert_eq!(face_block.vars[0].name.as_ascii(), Some("vatBody2"));
+        assert_eq!(face_block.vars[1].name.as_ascii(), Some("vatEmit2"));
     }
 
     #[test]
@@ -1383,7 +1383,7 @@ mod tests {
                 .unwrap()
                 .message()
                 .unwrap()
-                .as_str(),
+                .as_ascii(),
             Some("Method `.init()` takes 0 arguments; got 1.")
         );
         assert_eq!(
@@ -1391,7 +1391,7 @@ mod tests {
                 .unwrap()
                 .message()
                 .unwrap()
-                .as_str(),
+                .as_ascii(),
             Some("Method `.init()` takes no keyword arguments `a` and `b`.")
         );
 
@@ -1401,7 +1401,7 @@ mod tests {
                 .unwrap()
                 .message()
                 .unwrap()
-                .as_str(),
+                .as_ascii(),
             Some("Method `.init()` requires the keyword argument `resultFile`.")
         );
         assert_eq!(
@@ -1409,7 +1409,7 @@ mod tests {
                 .unwrap()
                 .message()
                 .unwrap()
-                .as_str(),
+                .as_ascii(),
             Some("Method `.init()` requires the keyword argument `format`.")
         );
         assert!(
@@ -1441,7 +1441,7 @@ mod tests {
     fn collects_free_variable_occurrences_in_order_with_program_path() {
         let prog = parse_core("b + a + b", ParseMode::Program, None);
         let occs = free_variable_occurrences(&prog);
-        let names: Vec<&str> = occs.iter().filter_map(|(n, _)| n.as_str()).collect();
+        let names: Vec<&str> = occs.iter().filter_map(|(n, _)| n.as_ascii()).collect();
         assert_eq!(names, vec!["b", "a"]);
         assert_eq!(
             occs[0].1.as_ref().and_then(|s| s.path.as_deref()),
@@ -1450,7 +1450,7 @@ mod tests {
 
         let top = parse_core("it + rate; it * tax", ParseMode::TopLevel, Some("it"));
         let top_occs = free_variable_occurrences(&top);
-        let top_names: Vec<&str> = top_occs.iter().filter_map(|(n, _)| n.as_str()).collect();
+        let top_names: Vec<&str> = top_occs.iter().filter_map(|(n, _)| n.as_ascii()).collect();
         assert_eq!(top_names, vec!["rate", "tax"]);
     }
 
@@ -1465,7 +1465,7 @@ mod tests {
         let main_call = main_vp.outermost_call().expect("main outermost call");
         assert!(matches!(
             main_call.target.as_ref(),
-            CoreExpr::VarRef(vr) if vr.name.as_str() == Some("main")
+            CoreExpr::VarRef(vr) if vr.name.as_ascii() == Some("main")
         ));
 
         let top = parse_core("1 + 2", ParseMode::TopLevel, None);
@@ -1473,7 +1473,7 @@ mod tests {
         let top_call = top_vp.outermost_call().expect("top-level outermost call");
         assert!(matches!(
             top_call.target.as_ref(),
-            CoreExpr::VarRef(vr) if vr.name.as_str() == Some("vatBody")
+            CoreExpr::VarRef(vr) if vr.name.as_ascii() == Some("vatBody")
         ));
 
         // A spanless plain program whose result is a call to a `const main`

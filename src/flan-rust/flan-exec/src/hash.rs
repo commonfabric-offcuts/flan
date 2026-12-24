@@ -27,7 +27,7 @@ pub(crate) fn hash_runtime_value(
     algorithm: &Wtf8String,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Value, EvalError> {
-    match algorithm.as_str() {
+    match algorithm.as_ascii() {
         Some("fid1") => hash_fid1_or_flan(target, false, interrupt),
         Some("flan") => hash_fid1_or_flan(target, true, interrupt),
         Some("sha256") => hash_sha256(target, interrupt),
@@ -49,25 +49,24 @@ fn hash_sha256(
             algorithm: Wtf8String::from("sha256"),
         })));
     };
-    let digest = sha256_chunked(bytes, interrupt)?;
-    Value::hash("sha256", digest.as_slice()).map_err(EvalError::Runtime)
+    let mut hasher = Sha256::new();
+    update_checked(&mut hasher, bytes, interrupt)?;
+    Value::hash("sha256", hasher.finalize().as_slice()).map_err(EvalError::Runtime)
 }
 
-fn sha256_chunked(
+/// Hashes `bytes`, checking now and then for an interruption.
+fn update_checked(
+    hasher: &mut Sha256,
     bytes: &[u8],
     interrupt: Option<&InterruptSource>,
-) -> Result<[u8; 32], EvalError> {
-    if bytes.len() <= INTERRUPT_CHUNK_BYTES || interrupt.is_none() {
-        return Ok(Sha256::digest(bytes));
-    }
-    let mut hasher = Sha256::new();
+) -> Result<(), EvalError> {
     for chunk in bytes.chunks(INTERRUPT_CHUNK_BYTES) {
         if interrupt.is_some_and(InterruptSource::is_set) {
             return Err(EvalError::Interrupted);
         }
         hasher.update(chunk);
     }
-    Ok(hasher.finalize())
+    Ok(())
 }
 
 fn write_string_checked(
@@ -83,15 +82,15 @@ fn write_string_checked(
             },
         )));
     }
-    let bytes = text.as_bytes();
-    if bytes.len() <= DIRECT_STRING_MAX {
-        writer.write_byte(hash_tags::STRING);
-        writer.write_byte(bytes.len() as u8);
-        writer.write_bytes(bytes);
+    if text.utf8_len() <= DIRECT_STRING_MAX {
+        writer.write_string_wtf8(text);
     } else {
         writer.write_byte(hash_tags::STRING_HASH);
-        let digest = sha256_chunked(bytes, interrupt)?;
-        writer.write_bytes(&digest);
+        let mut hasher = Sha256::new();
+        for piece in text.utf8_pieces() {
+            update_checked(&mut hasher, &piece, interrupt)?;
+        }
+        writer.write_bytes(&hasher.finalize());
     }
     Ok(())
 }
@@ -184,7 +183,7 @@ fn hash_fid1_or_flan(
                         write_bytes_checked(&mut writer, payload, interrupt)?;
                     }
                     Value::Quant { unit, value } => {
-                        if let Some(unit_str) = unit.as_wtf8().as_str()
+                        if let Some(unit_str) = unit.as_wtf8().as_ascii()
                             && let Some(tag) = standard_quant_hash_tag(unit_str)
                             && let QuantNumber::Int(n) = value
                         {
@@ -456,7 +455,7 @@ mod tests {
                     matches!(
                         u,
                         ArrayItem::Value { value: Value::String(s), .. }
-                            if !s.as_str().is_some_and(|t| labs_pickle_tags.contains(&t))
+                            if !s.as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
                     )
                 });
                 if skips {
@@ -471,7 +470,7 @@ mod tests {
             }
 
             let name = match case_rec.get(&key_name) {
-                Some(Value::String(s)) => s.as_str().unwrap_or("<non-utf8>"),
+                Some(Value::String(s)) => s.as_ascii().unwrap_or("<non-utf8>"),
                 _ => "<unnamed>",
             };
             let Some(Value::String(fvj1_text)) = case_rec.get(&key_text) else {
@@ -493,21 +492,21 @@ mod tests {
             let got_stream = to_hex(&fid1_stream(&val).unwrap());
             assert_eq!(
                 got_stream,
-                want_stream.as_str().unwrap(),
+                want_stream.as_ascii().unwrap(),
                 "fid1 stream mismatch for fixture `{name}`"
             );
 
             let digest = fid1_digest(&val).unwrap();
             assert_eq!(
                 to_hex(&digest),
-                want_digest.as_str().unwrap(),
+                want_digest.as_ascii().unwrap(),
                 "fid1 digest mismatch for fixture `{name}`"
             );
 
             let got_string = format!("fid1:{}", encode_base64url(&digest));
             assert_eq!(
                 got_string,
-                want_string.as_str().unwrap(),
+                want_string.as_ascii().unwrap(),
                 "fid1 base64url mismatch for fixture `{name}`"
             );
 
@@ -515,7 +514,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("runtime hash failed for `{name}`: {e:?}"));
             match rt_hashed {
                 Value::Hash { tag, payload } => {
-                    assert_eq!(tag.as_str(), Some("fid1"));
+                    assert_eq!(tag.as_ascii(), Some("fid1"));
                     assert_eq!(&*payload, &digest);
                 }
                 other => panic!("expected Value::Hash, got {other:?}"),
@@ -678,7 +677,7 @@ mod tests {
                     panic!("expected Runtime error, got {err:?}");
                 };
                 assert_eq!(
-                    re.problem().tag().as_str(),
+                    re.problem().tag().as_ascii(),
                     Some("core.problem.NotHashable@1")
                 );
             })

@@ -6,8 +6,7 @@ use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
 use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
 use flan_util::{
-    EscapeErrorKind, Wtf8Buf, Wtf8String, cook_string_escapes, decode_wtf8_next, visible_of,
-    visible_of_wtf8,
+    EscapeError, Wtf8Buf, Wtf8String, cook_string_escapes, visible_of, visible_of_wtf8,
 };
 
 /// Metadata produced by scanning a template literal's opening delimiter
@@ -76,19 +75,6 @@ pub struct TemplatePiece {
     pub hole: Option<TemplateHoleStart>,
     /// If ended by the template close, its closing metadata.
     pub close: Option<TemplateClose>,
-}
-
-fn push_raw_wtf8(buf: &mut Wtf8Buf, bytes: &[u8]) {
-    if let Ok(s) = std::str::from_utf8(bytes) {
-        buf.push_str(s);
-        return;
-    }
-    let mut pos = 0usize;
-    while let Some((cp, next)) = decode_wtf8_next(bytes, pos) {
-        buf.push_code_point(cp)
-            .expect("valid WTF-8 code point in source");
-        pos = next;
-    }
 }
 
 /// Decoded doc comment (`--- ... ---`) and gap metadata for attachment checks.
@@ -247,17 +233,12 @@ impl<'a> StatementLexer<'a> {
     /// Creates a new statement lexer over WTF-8 `raw` bytes paired with an
     /// equal-length UTF-8 `lossy_src`.
     pub fn with_wtf8_and_origin(
-        raw: &'a Wtf8String,
+        raw: &'a [u8],
         lossy_src: &'a str,
         path: Option<&'a str>,
         origin: flan_fval1::StreamOrigin,
     ) -> Self {
-        Self::from_inner(Lexer::new_wtf8_with_lossy(
-            raw.as_bytes(),
-            lossy_src,
-            path,
-            origin,
-        ))
+        Self::from_inner(Lexer::new_wtf8_with_lossy(raw, lossy_src, path, origin))
     }
 
     fn from_inner(inner: Lexer<'a>) -> Self {
@@ -798,7 +779,7 @@ impl<'a> StatementLexer<'a> {
         let mut line_index = 0usize;
 
         for (p, piece) in pieces.iter_mut().enumerate() {
-            let bytes = piece.as_bytes();
+            let bytes = &*piece.to_utf8_bytes();
             let mut segments: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
             let mut changed = false;
             let seg_len = segments.len();
@@ -831,7 +812,7 @@ impl<'a> StatementLexer<'a> {
                     if idx > 0 {
                         buf.push_char('\n');
                     }
-                    push_raw_wtf8(&mut buf, seg);
+                    buf.push_utf8_bytes(seg);
                 }
                 *piece = buf.into_string();
             }
@@ -848,7 +829,7 @@ impl<'a> StatementLexer<'a> {
                 .last_mut()
                 .expect("multi-line template has at least one piece");
             // Check for an odd run of backslashes immediately before the final `\n`.
-            if let Some(before_nl) = last.as_bytes().strip_suffix(b"\n") {
+            if let Some(before_nl) = last.to_utf8_bytes().strip_suffix(b"\n") {
                 let bs_count = before_nl.iter().rev().take_while(|&&b| b == b'\\').count();
                 if bs_count % 2 == 1 {
                     return Err(SyntaxError::new(
@@ -856,9 +837,7 @@ impl<'a> StatementLexer<'a> {
                         self.location_at(close.at),
                     ));
                 }
-                let mut buf = Wtf8Buf::with_capacity(before_nl.len());
-                push_raw_wtf8(&mut buf, before_nl);
-                *last = buf.into_string();
+                *last = Wtf8String::from_utf8_bytes(before_nl);
             }
         }
 
@@ -890,10 +869,7 @@ impl<'a> StatementLexer<'a> {
                     );
                 }
             }
-            push_raw_wtf8(
-                &mut text,
-                self.inner.slice_raw_bytes(run_start, self.inner.pos()),
-            );
+            text.push_utf8_bytes(self.inner.slice_raw_bytes(run_start, self.inner.pos()));
 
             match self.inner.peek_byte() {
                 Some(b'`') => {
@@ -1020,10 +996,7 @@ impl<'a> StatementLexer<'a> {
                     );
                 }
             }
-            push_raw_wtf8(
-                &mut text,
-                self.inner.slice_raw_bytes(run_start, self.inner.pos()),
-            );
+            text.push_utf8_bytes(self.inner.slice_raw_bytes(run_start, self.inner.pos()));
 
             match self.inner.peek_byte() {
                 Some(b'$') => {
@@ -1163,10 +1136,7 @@ impl<'a> StatementLexer<'a> {
 
         let mut text = Wtf8Buf::with_capacity(1 + next_ch.len_utf8());
         text.push_char('\\');
-        push_raw_wtf8(
-            &mut text,
-            self.inner.slice_raw_bytes(after_bs, self.inner.pos()),
-        );
+        text.push_utf8_bytes(self.inner.slice_raw_bytes(after_bs, self.inner.pos()));
 
         if next_ch == 'u' && self.inner.peek_byte() == Some(b'{') {
             assert!(self.inner.try_advance(1), "expected `{{`");
@@ -1189,18 +1159,18 @@ impl<'a> StatementLexer<'a> {
         let text = text.into_string();
         if let Err(err) = cook_string_escapes(&text) {
             let loc = self.location_at(pos);
-            let syn = match err.kind {
-                EscapeErrorKind::Brace => SyntaxError::expected("`{` after `\\u`", loc),
-                EscapeErrorKind::Unicode => SyntaxError::new("Invalid `\\u{...}` escape.", loc),
-                EscapeErrorKind::Range { hex } => SyntaxError::new(
+            let syn = match err {
+                EscapeError::Brace => SyntaxError::expected("`{` after `\\u`", loc),
+                EscapeError::Unicode => SyntaxError::new("Invalid `\\u{...}` escape.", loc),
+                EscapeError::Range { hex } => SyntaxError::new(
                     format!("Code point out of range: `\\u{{{}}}`.", visible_of(&hex)),
                     loc,
                 ),
-                EscapeErrorKind::Escape { ch } => SyntaxError::new(
+                EscapeError::Escape { ch } => SyntaxError::new(
                     format!("Invalid escape: `\\{}`.", visible_of_wtf8(&ch)),
                     loc,
                 ),
-                EscapeErrorKind::End => SyntaxError::new("Unterminated template.", loc),
+                EscapeError::End => SyntaxError::new("Unterminated template.", loc),
             };
             return Err(syn);
         }

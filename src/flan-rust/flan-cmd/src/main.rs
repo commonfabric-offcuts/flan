@@ -577,7 +577,7 @@ fn run_batch(
                 &e,
                 EvalError::Parse(ParseError::Runtime(re))
                     if re.span().is_none()
-                        && re.problem().tag().as_str() == Some("core.problem.UnboundVariable@1")
+                        && re.problem().tag().as_ascii() == Some("core.problem.UnboundVariable@1")
             ) {
                 format!("flan: {formatted}")
             } else {

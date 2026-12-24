@@ -379,7 +379,7 @@ impl DocSection {
         let bare = bare_name(&got);
         let got_at = names.iter().position(|n| n == &got);
         let param_key = match &param.kind {
-            ParamKind::Keyword { key } | ParamKind::OptionalKeyword { key } => key.as_str(),
+            ParamKind::Keyword { key } | ParamKind::OptionalKeyword { key } => Some(key),
             _ => None,
         };
 
@@ -388,7 +388,7 @@ impl DocSection {
             format!(
                 "Expected the argument `{name}` in `* args:`, by its name alone; got `{shown}`."
             )
-        } else if param_key.is_some_and(|k| k == got) {
+        } else if param_key.is_some_and(|k| *k == *got) {
             format!(
                 "Expected the argument `{name}` in `* args:`, by the name it binds, not its keyword; got `{shown}`."
             )

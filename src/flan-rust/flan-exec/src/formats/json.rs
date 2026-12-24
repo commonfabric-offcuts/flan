@@ -38,9 +38,9 @@ pub(super) fn json_float_text(x: f64) -> String {
     buf.format_finite(x).to_string()
 }
 
-/// Formats a generalized UTF-8 string as a JSON string literal (`"` and `\`
-/// escaped, control characters U+0000..=U+001F as `\b`/`\f`/`\n`/`\r`/`\t` or
-/// `\u00xx`, lone surrogates as `\uxxxx`, all other code points literal).
+/// Formats a string as a JSON string literal (`"` and `\` escaped, control
+/// characters U+0000..=U+001F as `\b`/`\f`/`\n`/`\r`/`\t` or `\u00xx`, lone
+/// surrogates as `\uxxxx`, all other code points literal).
 ///
 /// Returns [`Problem::SplitSurrogatePairNotWritable`] when `s` contains a split
 /// surrogate pair, because JSON would read the adjacent `\u` escapes back as
@@ -54,7 +54,7 @@ pub(super) fn json_string_text(
             format_name: Wtf8String::from(format_name),
         }));
     }
-    let mut out = String::with_capacity(s.as_bytes().len() + 2);
+    let mut out = String::with_capacity(s.code_point_len() + 2);
     out.push('"');
     for cp in s.code_points() {
         match cp {
@@ -499,9 +499,10 @@ pub(super) struct JsonScanner<'a> {
 }
 
 impl<'a> JsonScanner<'a> {
-    pub(super) fn new(text: &'a Wtf8String, allow_comments: bool) -> Self {
+    /// Creates a scanner over well-formed generalized UTF-8.
+    pub(super) fn new(text: &'a [u8], allow_comments: bool) -> Self {
         Self {
-            source: JsonSource::Slice(text.as_bytes()),
+            source: JsonSource::Slice(text),
             pos: 0,
             token_start: None,
             line: 1,
@@ -1196,10 +1197,7 @@ pub(super) fn read_json_node(
     }
 }
 
-pub(super) fn parse_json_value(
-    text: &Wtf8String,
-    allow_comments: bool,
-) -> Result<Value, SyntaxError> {
+pub(super) fn parse_json_value(text: &[u8], allow_comments: bool) -> Result<Value, SyntaxError> {
     let mut scanner = JsonScanner::new(text, allow_comments);
     scanner.skip_ws()?;
     if scanner.peek_byte().is_none() {

@@ -44,7 +44,7 @@ const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 /// `core:` sources provided by embedded system Flan modules such as
 /// `core:options` and `core:tty`).
 pub(crate) fn is_known_core_source(source: &Wtf8String) -> bool {
-    let Some(s) = source.as_str() else {
+    let Some(s) = source.as_ascii() else {
         return false;
     };
     let Some(path) = s.strip_prefix("core:") else {
@@ -544,7 +544,7 @@ fn call_tty_mode_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, EvalErro
 fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> String {
     let unknown: Vec<&Wtf8String> = m
         .keys()
-        .filter(|k| !matches!(k.as_str(), Some("ansi16" | "xterm256" | "rgb")))
+        .filter(|k| !matches!(k.as_ascii(), Some("ansi16" | "xterm256" | "rgb")))
         .collect();
     if !unknown.is_empty() {
         let noun = if unknown.len() == 1 {
@@ -562,12 +562,12 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
             RuntimeValue::Data(dv) => Some(dv),
             _ => None,
         };
-        match k.as_str() {
+        match k.as_ascii() {
             Some("ansi16") => {
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.as_str().and_then(flan_tty::Color::parse)
+                        if s.as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Ansi16(_)))
                 ) {
                     return "Invalid color: `ansi16` must be a standard color name.".to_string();
@@ -577,7 +577,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.as_str().and_then(flan_tty::Color::parse)
+                        if s.as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Xterm256(_)))
                 ) {
                     return "Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.".to_string();
@@ -587,7 +587,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.as_str().and_then(flan_tty::Color::parse)
+                        if s.as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Rgb(_)))
                 ) {
                     return "Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).".to_string();

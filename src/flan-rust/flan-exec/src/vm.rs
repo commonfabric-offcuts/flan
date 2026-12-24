@@ -1394,7 +1394,7 @@ impl<'a> Vm<'a> {
         let err = attach_span(err, || self.span_at(call_site));
         if let EvalError::Runtime(ref re) = err {
             if re.is_of_call()
-                || is_missing_method_problem(re, is_intrinsics, name.as_str())
+                || is_missing_method_problem(re, is_intrinsics, name.as_ascii())
                 || built_ins.is_callback
             {
                 self.settle_err_built_ins(built_ins.for_call.clone());
@@ -2808,7 +2808,7 @@ impl<'a> Vm<'a> {
                         }
                     } else {
                         let is_engine_failure =
-                            re.problem().tag().as_str() == Some("core.problem.EngineFailure@1");
+                            re.problem().tag().as_ascii() == Some("core.problem.EngineFailure@1");
                         if re.span().is_none()
                             && !(re.ends_run() && is_engine_failure)
                             && let Some(sp) = self.enclosing_span_in_current_frame()
@@ -4053,7 +4053,7 @@ impl<'a> Vm<'a> {
                 let collected = record_map(&kw_val);
                 let unknown: Vec<Wtf8String> = collected
                     .keys()
-                    .filter(|k| !matches!(k.as_str(), Some("cause" | "stack")))
+                    .filter(|k| !matches!(k.as_ascii(), Some("cause" | "stack")))
                     .cloned()
                     .collect();
                 if !unknown.is_empty() {
@@ -4065,7 +4065,7 @@ impl<'a> Vm<'a> {
                 let mut cause: Option<Arc<ErrorObject>> = None;
                 let mut stack: Option<ErrorStack> = None;
                 for (key, kw_val) in &collected {
-                    match key.as_str() {
+                    match key.as_ascii() {
                         Some("cause") => {
                             let RuntimeValue::Error(e) = kw_val else {
                                 return Err(EvalError::Runtime(
@@ -4514,7 +4514,7 @@ impl<'a> Vm<'a> {
                 let recv = self.require_val(val, "the receiver of a getter call", span)?;
                 let call_site = Site::Expr(expr_id);
                 if let RuntimeValue::UserObject(ref oh) = recv
-                    && !matches!(name.as_str(), Some("class" | "iota"))
+                    && !matches!(name.as_ascii(), Some("class" | "iota"))
                 {
                     return self.dispatch_user_object_method(
                         oh.clone(),
@@ -4526,7 +4526,7 @@ impl<'a> Vm<'a> {
                 }
                 if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv
                     && !matches!(
-                        name.as_str(),
+                        name.as_ascii(),
                         Some("class" | "iota" | "name" | "superclass")
                     )
                 {
@@ -4539,7 +4539,7 @@ impl<'a> Vm<'a> {
                     );
                 }
                 if let RuntimeValue::Forwarder(ref fwd) = recv
-                    && !matches!(name.as_str(), Some("class" | "iota"))
+                    && !matches!(name.as_ascii(), Some("class" | "iota"))
                 {
                     return self.start_forwarder_call(
                         fwd.clone(),
@@ -4551,7 +4551,7 @@ impl<'a> Vm<'a> {
                     );
                 }
                 if let RuntimeValue::Vat(ref vh) = recv
-                    && matches!(name.as_str(), Some("children" | "ended" | "endReason"))
+                    && matches!(name.as_ascii(), Some("children" | "ended" | "endReason"))
                 {
                     let out = self.eval_vat_getter(vh, name);
                     return Ok(VmAction::Value(out));
@@ -5226,7 +5226,7 @@ impl<'a> Vm<'a> {
     ) -> Result<VmAction, EvalError> {
         let is_function_call = match &method_name {
             None => true,
-            Some(m) => m.as_str() == Some("op ()"),
+            Some(m) => m.as_ascii() == Some("op ()"),
         };
         if is_function_call && let RuntimeValue::UserObject(ref oh) = recv {
             return self.dispatch_user_object_method_with_built_ins(
@@ -5340,7 +5340,7 @@ impl<'a> Vm<'a> {
         if let RuntimeValue::Forwarder(ref fwd) = recv {
             let call_name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
             let is_universal = matches!(
-                call_name.as_str(),
+                call_name.as_ascii(),
                 Some(
                     "get class" | "get iota" | "hash" | "op :==:" | "op :<=>:" | "op ==" | "op <=>"
                 )
@@ -5386,7 +5386,7 @@ impl<'a> Vm<'a> {
 
         if let RuntimeValue::Vats(ref vh) = recv
             && let Some(ref mname) = method_name
-            && mname.as_str() == Some("make")
+            && mname.as_ascii() == Some("make")
         {
             check_positional_count(mname, 1, Some(1), pos_args.len()).map_err(|e| {
                 self.settle_err_built_ins(built_ins.for_call.clone());
@@ -5403,7 +5403,7 @@ impl<'a> Vm<'a> {
         if let RuntimeValue::Vat(ref vh) = recv
             && let Some(ref mname) = method_name
         {
-            match mname.as_str() {
+            match mname.as_ascii() {
                 Some("init") => {
                     return self.start_vat_init(
                         vh.clone(),
@@ -5465,7 +5465,7 @@ impl<'a> Vm<'a> {
                     })?;
                     let getter = Wtf8String::from(
                         mname
-                            .as_str()
+                            .as_ascii()
                             .expect("checked")
                             .strip_prefix("get ")
                             .expect("checked"),
@@ -5479,7 +5479,7 @@ impl<'a> Vm<'a> {
 
         if let RuntimeValue::Breaker(ref bh) = recv
             && let Some(ref mname) = method_name
-            && mname.as_str() == Some("break")
+            && mname.as_ascii() == Some("break")
         {
             check_positional_count(mname, 0, Some(1), pos_args.len()).map_err(|e| {
                 self.settle_err_built_ins(built_ins.for_call.clone());
@@ -5586,7 +5586,7 @@ impl<'a> Vm<'a> {
             // methods fall through to `eval_method_call` even before the class
             // is ready).
             if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
-                if name.as_str() == Some("op new") {
+                if name.as_ascii() == Some("op new") {
                     return self.construct_user_object(uh.clone(), pos_args, keywords, call_site);
                 }
                 if !is_universal_class_method(&name) {
@@ -5612,7 +5612,7 @@ impl<'a> Vm<'a> {
                             built_ins,
                         );
                     }
-                    if !matches!(name.as_str(), Some("op as" | "op as from")) {
+                    if !matches!(name.as_ascii(), Some("op as" | "op as from")) {
                         self.settle_err_built_ins(built_ins.for_call);
                         return Err(self.error_at(missing_method_error(&recv, &name), call_site));
                     }
@@ -5623,7 +5623,7 @@ impl<'a> Vm<'a> {
             // fall through to `eval_method_call` even before the object is ready).
             if let RuntimeValue::UserObject(ref oh) = recv
                 && !matches!(
-                    name.as_str(),
+                    name.as_ascii(),
                     Some(
                         "get class"
                             | "class"
@@ -5664,7 +5664,7 @@ impl<'a> Vm<'a> {
                         built_ins,
                     );
                 }
-                if name.as_str() != Some("op as") {
+                if name.as_ascii() != Some("op as") {
                     self.settle_err_built_ins(built_ins.for_call);
                     return Err(self.error_at(missing_method_error(&recv, &name), call_site));
                 }
@@ -5673,7 +5673,7 @@ impl<'a> Vm<'a> {
             // Built-in `Guard` protocol methods (`.accepts()` and `.assertAccepts()`),
             // evaluated iteratively on the VM continuation stack.
             if let RuntimeValue::Guard(ref gh) = recv
-                && matches!(name.as_str(), Some("accepts" | "assertAccepts"))
+                && matches!(name.as_ascii(), Some("accepts" | "assertAccepts"))
             {
                 check_positional_count(&name, 1, Some(1), pos_args.len()).map_err(|e| {
                     self.settle_err_built_ins(built_ins.for_call.clone());
@@ -5689,7 +5689,7 @@ impl<'a> Vm<'a> {
                     method_name: name.clone(),
                     at_vat_boundary,
                 };
-                if name.as_str() == Some("assertAccepts") {
+                if name.as_ascii() == Some("assertAccepts") {
                     self.cont_stack
                         .push(Cont::GuardEval(Box::new(GuardEvalCont::AssertAccepts {
                             guard: gh.clone(),
@@ -5705,7 +5705,7 @@ impl<'a> Vm<'a> {
             if matches!(
                 recv,
                 RuntimeValue::Class(ClassObject::Class(BuiltinClass::Error))
-            ) && name.as_str() == Some("op new")
+            ) && name.as_ascii() == Some("op new")
             {
                 let err_obj = self
                     .construct_error(pos_args, &keywords, call_site, &built_ins.for_call)
@@ -5727,7 +5727,7 @@ impl<'a> Vm<'a> {
             // (and report `ClassLacksMethod` if missing); `infix as` runs
             // user `op as` coercion.
             if matches!(recv, RuntimeValue::Intrinsics { .. })
-                && let Some(op_str) = name.as_str()
+                && let Some(op_str) = name.as_ascii()
                 && let Some(rest) = op_str.strip_prefix("infix ")
                 && pos_args.len() == 2
                 && keywords.is_empty()
@@ -5811,7 +5811,7 @@ impl<'a> Vm<'a> {
             // Built-in `intrinsics.interpolate(pieces, ...holes)` (iterative
             // for `array: { map: fn }` callbacks).
             if matches!(recv, RuntimeValue::Intrinsics { .. })
-                && name.as_str() == Some("interpolate")
+                && name.as_ascii() == Some("interpolate")
             {
                 return self
                     .start_interpolate_call(&name, pos_args, &keywords, call_site, &built_ins);
@@ -5819,7 +5819,7 @@ impl<'a> Vm<'a> {
 
             // Built-in `DataFormat.readToEnd(fwd)` over a `Forwarder` stream.
             if let RuntimeValue::DataFormat(df) = recv
-                && name.as_str() == Some("readToEnd")
+                && name.as_ascii() == Some("readToEnd")
                 && matches!(
                     df,
                     DataFormatKind::FlanCode
@@ -5844,7 +5844,7 @@ impl<'a> Vm<'a> {
 
             // Built-in `FormatReader.read()` over a `Forwarder` stream.
             if let RuntimeValue::FormatReader(ref reader) = recv
-                && name.as_str() == Some("read")
+                && name.as_ascii() == Some("read")
                 && pos_args.is_empty()
                 && keywords.is_empty()
                 && reader.is_forwarder()
@@ -5929,7 +5929,7 @@ impl<'a> Vm<'a> {
         // The map is in key order, so a wrong `cause` is reported before a
         // wrong `stack`.
         for (key, value) in keywords {
-            match key.as_str() {
+            match key.as_ascii() {
                 Some("cause") => match value {
                     RuntimeValue::Error(err_obj) => cause = Some(Arc::clone(err_obj)),
                     other => {
@@ -6465,7 +6465,7 @@ impl<'a> Vm<'a> {
 
     fn eval_vat_getter(&mut self, vh: &VatObjHandle, name: &Wtf8String) -> Option<RuntimeValue> {
         let target = vh.target_vat();
-        match name.as_str() {
+        match name.as_ascii() {
             Some("ended") => Some(RuntimeValue::Data(Value::Boolean(
                 self.vats.is_ended(target),
             ))),
@@ -6827,7 +6827,7 @@ impl<'a> Vm<'a> {
         })));
         self.current_vat = callee_vat;
 
-        let dispatch_name = if method_name.as_str() == Some("op ()") {
+        let dispatch_name = if method_name.as_ascii() == Some("op ()") {
             None
         } else {
             Some(method_name)
@@ -8586,7 +8586,7 @@ impl<'a> Vm<'a> {
                 }
 
                 if matches!(
-                    method_name.as_str(),
+                    method_name.as_ascii(),
                     Some(
                         "get class"
                             | "class"
@@ -8693,11 +8693,11 @@ impl<'a> Vm<'a> {
                     );
                 }
 
-                if method_name.as_str() == Some("op new") {
+                if method_name.as_ascii() == Some("op new") {
                     return self.construct_user_object(receiver_uh, pos_args, keywords, call_site);
                 }
                 if is_universal_class_method(&method_name)
-                    || matches!(method_name.as_str(), Some("op as" | "op as from"))
+                    || matches!(method_name.as_ascii(), Some("op as" | "op as from"))
                 {
                     let recv = RuntimeValue::Class(ClassObject::UserClass(receiver_uh));
                     let current_vat = self.current_vat;
@@ -9017,7 +9017,7 @@ fn is_missing_method_problem(
     is_intrinsics: bool,
     method_name: Option<&str>,
 ) -> bool {
-    let tag = re.problem().tag().as_str();
+    let tag = re.problem().tag().as_ascii();
     match tag {
         Some(
             "core.problem.ObjectLacksMethod@1"
@@ -9031,8 +9031,8 @@ fn is_missing_method_problem(
             if let Value::Record(rec) = re.problem().payload()
                 && let Some(Value::Symbol(op)) = rec.get(&Wtf8String::from("operator"))
             {
-                op.as_str() == Some("new")
-                    || (op.as_str() == Some("instanceof")
+                op.as_ascii() == Some("new")
+                    || (op.as_ascii() == Some("instanceof")
                         && !(is_intrinsics && method_name == Some("infix instanceof")))
             } else {
                 false
@@ -9091,18 +9091,24 @@ fn method_name_of(expr: &CompiledExpr) -> Option<&Wtf8String> {
 }
 
 fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
-    match method_name.and_then(|n| n.as_str()) {
-        None | Some("op ()") => "the receiver of a call",
+    let Some(name) = method_name else {
+        return "the receiver of a call";
+    };
+    match name.as_ascii() {
+        Some("op ()") => "the receiver of a call",
         Some("op []") => "the receiver of a bracket form",
         Some("op [..]" | "op [..!]") => "the receiver of a slice form",
-        Some(name) if name.starts_with("get ") => "the receiver of a getter call",
+        _ if name.starts_with("get ") => "the receiver of a getter call",
         _ => "the receiver of a method call",
     }
 }
 
 fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
-    match method_name.and_then(|n| n.as_str()) {
-        None | Some("op ()") => "a call argument",
+    let Some(name) = method_name else {
+        return "a call argument";
+    };
+    match name.as_ascii() {
+        Some("op ()") => "a call argument",
         Some("op []") => "a bracket key",
         Some("op [..]" | "op [..!]") => "a slice bound",
         _ => "a method argument",
@@ -9110,15 +9116,15 @@ fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
 }
 
 fn args_use_desc(method_name: &Wtf8String, keywords: bool) -> &'static str {
-    match (method_name.as_str(), keywords) {
+    match (method_name.as_ascii(), keywords) {
         (Some("op ()"), false) => "the arguments of a call",
         (Some("op ()"), true) => "the keyword arguments of a call",
         (Some("op []"), false) => "the arguments of a bracket form",
         (Some("op []"), true) => "the keyword arguments of a bracket form",
         (Some("op [..]" | "op [..!]"), false) => "the arguments of a slice form",
         (Some("op [..]" | "op [..!]"), true) => "the keyword arguments of a slice form",
-        (Some(n), false) if n.starts_with("get ") => "the arguments of a getter call",
-        (Some(n), true) if n.starts_with("get ") => "the keyword arguments of a getter call",
+        (_, false) if method_name.starts_with("get ") => "the arguments of a getter call",
+        (_, true) if method_name.starts_with("get ") => "the keyword arguments of a getter call",
         (_, false) => "the arguments of a method call",
         (_, true) => "the keyword arguments of a method call",
     }
@@ -9131,7 +9137,7 @@ fn attach_span(err: EvalError, find_span: impl FnOnce() -> Span) -> EvalError {
         EvalError::Runtime(e)
             if e.span().is_none()
                 && !(e.ends_run()
-                    && e.problem().tag().as_str() == Some("core.problem.EngineFailure@1")) =>
+                    && e.problem().tag().as_ascii() == Some("core.problem.EngineFailure@1")) =>
         {
             EvalError::Runtime(e.with_span(find_span()))
         }
@@ -9169,7 +9175,7 @@ fn unbound_variable(name: &Wtf8String, span: Span) -> EvalError {
 
 fn is_universal_class_method(name: &Wtf8String) -> bool {
     matches!(
-        name.as_str(),
+        name.as_ascii(),
         Some(
             "get class"
                 | "class"

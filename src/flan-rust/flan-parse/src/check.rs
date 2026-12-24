@@ -451,7 +451,7 @@ pub(crate) fn push_core_expr_children<'a, T>(
 // ---------------------------------------------------------------------------
 
 fn is_loop_breaker_name(name: &Wtf8String) -> bool {
-    matches!(name.as_str(), Some("break break" | "break continue"))
+    matches!(name.as_ascii(), Some("break break" | "break continue"))
 }
 
 fn breaker_name_wtf8(plain: &Wtf8String) -> Wtf8String {
@@ -551,7 +551,7 @@ fn check_core_loop_breaks_impl(
                     scopes: &UndoScopeMap<()>,
                     single_var_arg: Option<&Wtf8String>|
      -> CoreCheckProblem {
-        let word = if ref_name.as_str() == Some("break break") {
+        let word = if ref_name.as_ascii() == Some("break break") {
             "break"
         } else {
             "continue"
@@ -565,7 +565,7 @@ fn check_core_loop_breaks_impl(
         }
         let block_hint = if word == "break"
             && let Some(vn) = single_var_arg
-            && let Some(vs) = vn.as_str()
+            && let Some(vs) = vn.as_ascii()
             && is_identifier(vs)
             && in_any_scope(&breaker_name_wtf8(vn), scopes)
         {
@@ -835,28 +835,14 @@ struct Discard {
 }
 
 fn naming_of_breaker(breaker: Option<&Wtf8String>) -> IgnoredConstruct {
-    if let Some(b) = breaker
-        && let Some(s) = b.as_str()
-    {
-        if s == "break break" {
-            return IgnoredConstruct::While;
-        }
-        if s != "break continue"
-            && let Some(rest) = s.strip_prefix("break ")
-            && rest != "return"
-        {
-            return IgnoredConstruct::NamedBlock(Wtf8String::from(rest));
-        }
-    } else if let Some(b) = breaker
-        && b.as_bytes().starts_with(b"break ")
-    {
-        let mut buf = Wtf8Buf::new();
-        for cp in b.code_points().skip("break ".len()) {
-            let _ = buf.push_code_point(cp);
-        }
-        return IgnoredConstruct::NamedBlock(buf.into_string());
+    let Some(target) = breaker.and_then(|b| b.strip_prefix("break ")) else {
+        return IgnoredConstruct::Block;
+    };
+    match target.as_ascii() {
+        Some("break") => IgnoredConstruct::While,
+        Some("continue" | "return") => IgnoredConstruct::Block,
+        _ => IgnoredConstruct::NamedBlock(target),
     }
-    IgnoredConstruct::Block
 }
 
 fn format_ignored_result(construct: &IgnoredConstruct, last_in_function: bool) -> String {
@@ -909,9 +895,9 @@ fn format_ignored_break(breaker_name: &Wtf8String) -> String {
 /// (matching JS `IgnoredResults.#breakIn`).
 fn is_break_call_with_value(message: &CoreExpr) -> bool {
     match message {
-        CoreExpr::Message(m) => m.name.as_str() == Some("break") && !m.args.is_empty(),
+        CoreExpr::Message(m) => m.name.as_ascii() == Some("break") && !m.args.is_empty(),
         CoreExpr::Literal(lit) => match &lit.value {
-            Value::Message(m) => m.name().as_str() == Some("break") && !m.args().is_empty(),
+            Value::Message(m) => m.name().as_ascii() == Some("break") && !m.args().is_empty(),
             _ => false,
         },
         CoreExpr::Call(c)
@@ -919,7 +905,7 @@ fn is_break_call_with_value(message: &CoreExpr) -> bool {
                 && matches!(
                     c.message.as_ref(),
                     CoreExpr::Message(m)
-                        if m.name.as_str() == Some("message")
+                        if m.name.as_ascii() == Some("message")
                             && m.keywords.is_empty()
                             && (2..=3).contains(&m.args.len())
                 ) =>
@@ -927,7 +913,7 @@ fn is_break_call_with_value(message: &CoreExpr) -> bool {
             if let CoreExpr::Message(m) = c.message.as_ref()
                 && let CoreExpr::Literal(lit) = &m.args[0]
                 && let Value::Symbol(sym) = &lit.value
-                && sym.as_str() == Some("break")
+                && sym.as_ascii() == Some("break")
             {
                 !matches!(&m.args[1], CoreExpr::Literal(al) if matches!(&al.value, Value::Array(a) if a.is_empty()))
             } else {
@@ -1090,7 +1076,7 @@ fn check_core_ignored_results_impl(
                         if let Some(ref res) = b.result {
                             stack.push(IgnoredWork::Expr(res, None, false, here));
                         }
-                        let is_continue = b.breaker_name.as_ref().and_then(Wtf8String::as_str)
+                        let is_continue = b.breaker_name.as_ref().and_then(Wtf8String::as_ascii)
                             == Some("break continue");
                         let last_idx = b.statements.len().saturating_sub(1);
                         for (i, st) in b.statements.iter().enumerate().rev() {
@@ -1586,7 +1572,7 @@ fn check_core_unused_bindings_impl(
                 let is_main = matches!(
                     f,
                     CoreBlockDef::Function(fn_def)
-                        if fn_def.name.as_ref().and_then(Wtf8String::as_str) == Some("main")
+                        if fn_def.name.as_ref().and_then(Wtf8String::as_ascii) == Some("main")
                 );
                 let is_exported = f.name().is_some_and(|n| exported_names.contains(n));
                 if is_main || is_exported || (allow_repl_unused && !f.unused()) {
@@ -1645,7 +1631,7 @@ fn check_core_unused_bindings_impl(
             && f.args
                 .first()
                 .and_then(|a| a.name.as_ref())
-                .and_then(Wtf8String::as_str)
+                .and_then(Wtf8String::as_ascii)
                 == Some("emit result")
         {
             stack.push(UnusedWork::FnDef(f, false, false, program.span.as_ref()));
@@ -1997,7 +1983,7 @@ fn check_core_unused_bindings_impl(
                     CoreExpr::StaticRef(sr) => {
                         if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
                             for (cls_own, statics) in class_stack.iter().rev() {
-                                if tv.name.as_str() == Some("class") || &tv.name == cls_own {
+                                if tv.name.as_ascii() == Some("class") || &tv.name == cls_own {
                                     if let Some(&idx) = statics.get(&sr.name) {
                                         tracked[idx].used = true;
                                     }
@@ -2412,7 +2398,7 @@ pub fn check_core_unbound(
     match check_core_bindings(program, prelude, grants, top_level) {
         Ok(()) => Ok(()),
         Err(BindingError::UnboundVariable { name, span }) => {
-            if let Some(s) = name.as_str()
+            if let Some(s) = name.as_ascii()
                 && UNSUPPORTED_GRANTS.contains(&s)
             {
                 return Err(ParseError::Unsupported(format!(
@@ -3398,9 +3384,9 @@ export class Box {
 ";
         let prog = check_mode(mod_src, ParseMode::Module).expect("valid module");
         assert_eq!(prog.exports.len(), 3);
-        assert_eq!(prog.exports[0].as_str(), Some("ANSWER"));
-        assert_eq!(prog.exports[1].as_str(), Some("add"));
-        assert_eq!(prog.exports[2].as_str(), Some("Box"));
+        assert_eq!(prog.exports[0].as_ascii(), Some("ANSWER"));
+        assert_eq!(prog.exports[1].as_ascii(), Some("add"));
+        assert_eq!(prog.exports[2].as_ascii(), Some("Box"));
 
         // Optional result guard skips `* returns:` void check.
         check_mode(
@@ -3445,6 +3431,11 @@ export class Box {
                 "---\nDoc.\n* args:\n  * b: Wrong.\n---\nfn f(a) => a\n=> f",
                 ParseMode::Program,
                 "Expected the argument `a` in `* args:`; got `b`.",
+            ),
+            (
+                "---\nDoc.\n\n* args:\n  * é: A.\n---\nunused fn f(\"é\": a) => a\n",
+                ParseMode::Program,
+                "Expected the argument `a` in `* args:`, by the name it binds, not its keyword; got `é`.",
             ),
             (
                 "---\nDoc.\n* returns: Bad.\n---\nfn f() :: void {}\n=> f",

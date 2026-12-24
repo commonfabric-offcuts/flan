@@ -1475,7 +1475,7 @@ pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<W
     flan_data_model::render_problem_message(&projected)
 }
 
-/// Reportable stack frame span preserving raw WTF-8 `path` (including unpaired
+/// Reportable stack frame span preserving `path` as it is (including unpaired
 /// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
 pub(crate) struct FirstFrameSpan {
     pub(crate) path: Option<Wtf8String>,
@@ -1487,7 +1487,7 @@ impl FirstFrameSpan {
     fn as_utf8_span(&self) -> Option<Span> {
         let path = match &self.path {
             None => None,
-            Some(p) => Some(p.as_str()?.to_owned()),
+            Some(p) => Some(p.to_utf8()?.into_owned()),
         };
         Some(Span {
             path,
@@ -1770,7 +1770,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         let unknown: Vec<&Wtf8String> = entries
             .iter()
             .map(|(k, _)| *k)
-            .filter(|k| !matches!(k.as_str(), Some("builtIn" | "name" | "span")))
+            .filter(|k| !matches!(k.as_ascii(), Some("builtIn" | "name" | "span")))
             .collect();
         if !unknown.is_empty() {
             let list = flan_util::list_of(&unknown, "and");
@@ -1783,7 +1783,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
 
         let mut has_span = false;
         for (key, value) in &entries {
-            match key.as_str() {
+            match key.as_ascii() {
                 Some("builtIn") => {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Boolean(true))) {
                         let got = match value.as_ref() {
@@ -1827,7 +1827,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     let unknown_span: Vec<&Wtf8String> = span_entries
                         .iter()
                         .map(|(k, _)| *k)
-                        .filter(|k| !matches!(k.as_str(), Some("length" | "path" | "start")))
+                        .filter(|k| !matches!(k.as_ascii(), Some("length" | "path" | "start")))
                         .collect();
                     if !unknown_span.is_empty() {
                         let list = flan_util::list_of(&unknown_span, "and");
@@ -1842,7 +1842,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         });
                     }
                     for (field, field_val) in &span_entries {
-                        let expected_cls = match field.as_str() {
+                        let expected_cls = match field.as_ascii() {
                             Some("length" | "start") => "Int",
                             Some("path") => "String",
                             _ => unreachable!("unknown span keys already checked"),
@@ -1852,7 +1852,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             let article = if expected_cls == "Int" { "an" } else { "a" };
                             return Err(format!(
                                 "The `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
-                                field.as_str().expect("known ASCII span field"),
+                                field.as_ascii().expect("known ASCII span field"),
                                 content_of_wtf8(&Wtf8String::from(actual_cls.as_ref()))
                             ));
                         }
@@ -5936,7 +5936,7 @@ mod tests {
                     err_eq
                         .message()
                         .unwrap()
-                        .as_str()
+                        .as_ascii()
                         .unwrap()
                         .contains("more than 512 levels")
                 );
@@ -5945,7 +5945,7 @@ mod tests {
                     err_cmp
                         .message()
                         .unwrap()
-                        .as_str()
+                        .as_ascii()
                         .unwrap()
                         .contains("more than 512 levels")
                 );

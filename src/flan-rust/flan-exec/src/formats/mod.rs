@@ -47,7 +47,7 @@ use self::json::{parse_json_value, write_json_value};
 
 #[cfg(test)]
 pub(crate) fn parse_fvj1_for_test(text: &Wtf8String) -> Result<Value, SyntaxError> {
-    parse_fvj1_value(text)
+    parse_fvj1_value(&text.to_utf8_bytes())
 }
 
 #[cfg(test)]
@@ -55,7 +55,7 @@ pub(crate) fn parse_json_for_test(
     text: &Wtf8String,
     allow_comments: bool,
 ) -> Result<Value, SyntaxError> {
-    parse_json_value(text, allow_comments)
+    parse_json_value(&text.to_utf8_bytes(), allow_comments)
 }
 use self::reader::{
     AnyInputStream, FormatReaderHandle, read_whole_flan_code, read_whole_text, read_whole_value,
@@ -121,7 +121,7 @@ pub(crate) fn eval_data_format_method(
     next_iota_id: &mut i64,
     interrupt: Option<&InterruptSource>,
 ) -> Option<Result<Option<RuntimeValue>, EvalError>> {
-    match (df, method_name.as_str()) {
+    match (df, method_name.as_ascii()) {
         // `.write(stream, value, layout:, indent:, prefixed:, incrementalWrites:, palette:, width:)`
         (
             DataFormatKind::Debug
@@ -185,11 +185,11 @@ fn check_allowed_keywords(
 ) -> Result<(), EvalError> {
     if keywords
         .keys()
-        .any(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+        .any(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
     {
         let keys: Vec<Wtf8String> = keywords
             .keys()
-            .filter(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+            .filter(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
             .cloned()
             .collect();
         return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
@@ -256,7 +256,7 @@ fn eval_reader(
                     subject: Wtf8String::from("keyword"),
                 })));
             };
-            match sym.as_str() {
+            match sym.as_ascii() {
                 Some("newlineSeparated") => (true, false),
                 Some("newlineTerminated") => (true, true),
                 Some("nullSeparated") => (false, false),
@@ -398,11 +398,10 @@ fn eval_parse(
         }
     };
 
-    let text: Cow<'_, Wtf8String> = match &args[0] {
-        RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
+    let text: Cow<'_, [u8]> = match &args[0] {
+        RuntimeValue::Data(Value::String(s)) => s.to_utf8_bytes(),
         RuntimeValue::Data(Value::Blob(b)) => {
-            let decoded = decode_utf8_blob(b.as_ref(), df.name(), &raw_path)?;
-            Cow::Owned(Wtf8String::from(decoded))
+            Cow::Borrowed(decode_utf8_blob(b, df.name(), &raw_path)?.as_bytes())
         }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
@@ -413,7 +412,7 @@ fn eval_parse(
             )));
         }
     };
-    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+    if exceeds_utf16_len(&text, MAX_STRING_LENGTH) {
         return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
             max: BigInt::from(MAX_STRING_LENGTH),
         })));
@@ -427,7 +426,7 @@ fn eval_parse(
         )
     };
     let val = match df {
-        DataFormatKind::String => Value::String(text.into_owned()),
+        DataFormatKind::String => Value::String(Wtf8String::from_utf8_bytes(&text)),
         DataFormatKind::Fval1 => parse_value_wtf8(&text, None).map_err(wrap_err)?,
         DataFormatKind::Json => parse_json_value(&text, false).map_err(wrap_err)?,
         DataFormatKind::Jsonc => parse_json_value(&text, true).map_err(wrap_err)?,
@@ -468,7 +467,7 @@ fn eval_flan_code_parse(
 
     let form = match keywords.get(&Wtf8String::from("form")) {
         None => FlanCodeForm::Program,
-        Some(RuntimeValue::Data(Value::Symbol(sym))) => match sym.as_str() {
+        Some(RuntimeValue::Data(Value::Symbol(sym))) => match sym.as_ascii() {
             Some("program") => FlanCodeForm::Program,
             Some("topLevel") => FlanCodeForm::TopLevel,
             Some("expression") => FlanCodeForm::Expression,
@@ -571,7 +570,7 @@ fn eval_flan_code_parse(
             )));
         }
     };
-    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+    if text.utf16_len() > MAX_STRING_LENGTH {
         return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
             max: BigInt::from(MAX_STRING_LENGTH),
         })));
@@ -641,13 +640,13 @@ fn eval_flan_code_parse(
 /// Strictly decodes raw bytes as UTF-8, reporting `NotWellFormed` with exact
 /// byte offset and 1-based line/column across `\r`, `\n`, and `\r\n` on the
 /// first invalid byte sequence (matching `Utf8.decode`).
-fn decode_utf8_blob(
-    bytes: &[u8],
+fn decode_utf8_blob<'a>(
+    bytes: &'a [u8],
     format_name: &'static str,
     raw_path: &Wtf8String,
-) -> Result<String, EvalError> {
+) -> Result<&'a str, EvalError> {
     match std::str::from_utf8(bytes) {
-        Ok(s) => Ok(s.to_string()),
+        Ok(s) => Ok(s),
         Err(err) => {
             let offset = err.valid_up_to();
             let valid_prefix = std::str::from_utf8(&bytes[..offset]).expect("valid UTF-8 prefix");
@@ -708,7 +707,7 @@ fn parse_limit_option(
             })))
         }
         RuntimeValue::Data(Value::Symbol(sym)) => {
-            if sym.as_str() == Some("none") {
+            if sym.as_ascii() == Some("none") {
                 return Ok(None);
             }
             Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
@@ -746,7 +745,7 @@ fn parse_write_options<'a>(
     let mut max_lines: Option<Option<usize>> = None;
 
     for (key, value) in keywords {
-        match key.as_str() {
+        match key.as_ascii() {
             Some("layout") => {
                 let RuntimeValue::Data(Value::Symbol(sym)) = value else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
@@ -756,7 +755,7 @@ fn parse_write_options<'a>(
                         subject,
                     })));
                 };
-                if !matches!(sym.as_str(), Some("compact" | "indented")) {
+                if !matches!(sym.as_ascii(), Some("compact" | "indented")) {
                     return Err(EvalError::Runtime(problem_err(
                         Problem::PrintLayoutUnknown {
                             name: sym.as_wtf8().clone(),
@@ -828,7 +827,7 @@ fn parse_write_options<'a>(
                     width = Some(WidthSpec::Int(n.as_bigint().clone()));
                 }
                 RuntimeValue::Data(Value::Symbol(sym)) => {
-                    if sym.as_str() != Some("none") {
+                    if sym.as_ascii() != Some("none") {
                         return Err(EvalError::Runtime(problem_err(Problem::WidthUnknown {
                             subject,
                             name: sym.as_wtf8().clone(),
@@ -865,7 +864,7 @@ fn parse_write_options<'a>(
                     .keys()
                     .filter(|k| {
                         !matches!(
-                            k.as_str(),
+                            k.as_ascii(),
                             Some(
                                 "layout"
                                     | "prefixed"
@@ -919,7 +918,7 @@ fn parse_write_options<'a>(
             },
         )));
     }
-    if indent.is_some() && layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact") {
+    if indent.is_some() && layout_sym.as_ref().and_then(Wtf8String::as_ascii) == Some("compact") {
         return Err(EvalError::Runtime(problem_err(Problem::OptionExcluded {
             key: Wtf8String::from("indent"),
             other: Wtf8String::from("layout: @compact"),
@@ -946,7 +945,7 @@ fn parse_write_options<'a>(
             )));
         }
     } else if max_lines.is_some()
-        && layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact")
+        && layout_sym.as_ref().and_then(Wtf8String::as_ascii) == Some("compact")
     {
         return Err(EvalError::Runtime(problem_err(Problem::OptionExcluded {
             key: Wtf8String::from("maxLines"),
@@ -956,7 +955,7 @@ fn parse_write_options<'a>(
     }
 
     let layout = if df == DataFormatKind::Fvj1
-        || layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact")
+        || layout_sym.as_ref().and_then(Wtf8String::as_ascii) == Some("compact")
     {
         Layout::Compact
     } else {
@@ -1043,7 +1042,7 @@ fn parse_palette_runtime_value(val: &RuntimeValue) -> Result<Palette, String> {
         RuntimeValue::RuntimeRecord(map) => {
             let unknown: Vec<&Wtf8String> = map
                 .keys()
-                .filter(|k| k.as_str().and_then(PaletteKey::from_name).is_none())
+                .filter(|k| k.as_ascii().and_then(PaletteKey::from_name).is_none())
                 .collect();
             if !unknown.is_empty() {
                 let noun = if unknown.len() == 1 { "kind" } else { "kinds" };
@@ -1307,7 +1306,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
         RuntimeValue::RuntimeRecord(map) => {
             let unknown: Vec<&Wtf8String> = map
                 .keys()
-                .filter(|k| !matches!(k.as_str(), Some("background" | "bold" | "color" | "dim")))
+                .filter(|k| !matches!(k.as_ascii(), Some("background" | "bold" | "color" | "dim")))
                 .collect();
             if !unknown.is_empty() {
                 let noun = if unknown.len() == 1 {
@@ -1322,7 +1321,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
             }
             let mut data_entries = BTreeMap::new();
             for (key, member) in map.iter() {
-                match key.as_str() {
+                match key.as_ascii() {
                     Some("bold" | "dim") => match member {
                         RuntimeValue::Data(v @ (Value::Null | Value::Boolean(_))) => {
                             data_entries.insert(key.clone(), v.clone());
@@ -1330,7 +1329,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
                         _ => {
                             return Err(format!(
                                 "`{}` must be a `Boolean` or a `Null`.",
-                                key.as_str().unwrap_or("")
+                                key.as_ascii().unwrap_or("")
                             ));
                         }
                     },
