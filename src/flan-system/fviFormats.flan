@@ -52,7 +52,9 @@ const MIN_INDENT = 1
 const MAX_INDENT = 16
 
 ---
-What the variant `full` says to `debug`'s `write()`: to cut nothing short.
+What the variant `full` says to `debug`'s `write()`: to cut nothing short. There
+is no `maxLines`, which the compact layout does not take, since the text has no
+limit on its lines where `maxText` is given.
 ---
 const NO_LIMITS = {
   maxDepth:  @none,

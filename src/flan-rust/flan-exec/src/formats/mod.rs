@@ -92,6 +92,8 @@ const DEBUG_WRITE_KEYWORDS: &[&str] = &[
     "maxDepth",
     "maxItems",
     "maxLength",
+    "maxText",
+    "maxLines",
 ];
 
 /// Allowed keyword arguments for `debugger.inspect()`.
@@ -102,6 +104,8 @@ const INSPECT_KEYWORDS: &[&str] = &[
     "maxDepth",
     "maxItems",
     "maxLength",
+    "maxText",
+    "maxLines",
 ];
 
 /// Evaluates a method call on a built-in [`DataFormatKind`] object, or returns
@@ -737,6 +741,8 @@ fn parse_write_options<'a>(
     let mut max_depth: Option<Option<usize>> = None;
     let mut max_items: Option<Option<usize>> = None;
     let mut max_length: Option<Option<usize>> = None;
+    let mut max_text: Option<Option<usize>> = None;
+    let mut max_lines: Option<Option<usize>> = None;
 
     for (key, value) in keywords {
         match key.as_str() {
@@ -847,6 +853,12 @@ fn parse_write_options<'a>(
             Some("maxLength") => {
                 max_length = Some(parse_limit_option(key, value, &subject)?);
             }
+            Some("maxText") => {
+                max_text = Some(parse_limit_option(key, value, &subject)?);
+            }
+            Some("maxLines") => {
+                max_lines = Some(parse_limit_option(key, value, &subject)?);
+            }
             _ => {
                 let keys: Vec<Wtf8String> = keywords
                     .keys()
@@ -863,6 +875,8 @@ fn parse_write_options<'a>(
                                     | "maxDepth"
                                     | "maxItems"
                                     | "maxLength"
+                                    | "maxText"
+                                    | "maxLines"
                             )
                         )
                     })
@@ -916,6 +930,8 @@ fn parse_write_options<'a>(
             ("maxDepth", max_depth.is_some()),
             ("maxItems", max_items.is_some()),
             ("maxLength", max_length.is_some()),
+            ("maxLines", max_lines.is_some()),
+            ("maxText", max_text.is_some()),
         ]
         .into_iter()
         .find_map(|(k, given)| given.then_some(k));
@@ -928,6 +944,14 @@ fn parse_write_options<'a>(
                 },
             )));
         }
+    } else if max_lines.is_some()
+        && layout_sym.as_ref().and_then(Wtf8String::as_str) == Some("compact")
+    {
+        return Err(EvalError::Runtime(problem_err(Problem::OptionExcluded {
+            key: Wtf8String::from("maxLines"),
+            other: Wtf8String::from("layout: @compact"),
+            subject,
+        })));
     }
 
     let layout = if df == DataFormatKind::Fvj1
@@ -938,11 +962,18 @@ fn parse_write_options<'a>(
         Layout::Indented
     };
 
-    let defaults = DebugLimits::DEFAULT;
+    let defaults = DebugLimits::default_for(layout);
+    let whole = if max_text.is_some() || max_lines.is_some() {
+        DebugLimits::NONE
+    } else {
+        defaults
+    };
     let debug_limits = DebugLimits {
         max_depth: max_depth.unwrap_or(defaults.max_depth),
         max_items: max_items.unwrap_or(defaults.max_items),
         max_length: max_length.unwrap_or(defaults.max_length),
+        max_text: max_text.unwrap_or(whole.max_text),
+        max_lines: max_lines.unwrap_or(whole.max_lines),
     };
 
     Ok(WriteOptions {
@@ -1331,8 +1362,8 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
 }
 
 /// Renders `value` to text in `df` with template hole `options` (defaulting to
-/// `@compact` unless `layout` or `indent` is present or `df` is `Fvj1`),
-/// matching `TemplateRenderer.#print`.
+/// `@compact` unless `layout`, `indent`, or `maxLines` is present or `df` is
+/// `Fvj1`), matching `TemplateRenderer.#print`.
 pub(crate) fn render_value_in_format(
     df: DataFormatKind,
     value: &RuntimeValue,
@@ -1341,7 +1372,8 @@ pub(crate) fn render_value_in_format(
     let mut all = options.clone();
     let has_layout = all.contains_key(&Wtf8String::from("layout"));
     let has_indent = all.contains_key(&Wtf8String::from("indent"));
-    if df != DataFormatKind::Fvj1 && !has_layout && !has_indent {
+    let has_max_lines = all.contains_key(&Wtf8String::from("maxLines"));
+    if df != DataFormatKind::Fvj1 && !has_layout && !has_indent && !has_max_lines {
         all.insert(
             Wtf8String::from("layout"),
             RuntimeValue::Data(Value::symbol(Wtf8String::from("compact"))?),
