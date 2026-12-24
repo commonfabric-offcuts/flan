@@ -391,8 +391,51 @@ nowhere@7+20: Function takes 1 argument; got 0.
 exit 1
 
 #
-# But if its span gives a `path` alone, that's its place; and if nothing of its
-# class has a span, its place is what's around the class.
+# That is the place of the call. An argument of it with no span is located at
+# what's around the call.
+#
+
+$ flan superConstructVoid.fval1
+--
+stderr:
+nowhere@11+9: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan superConstructSpread.fval1
+--
+stderr:
+nowhere@11+9: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan superConstructKeyword.fval1
+--
+stderr:
+nowhere@11+9: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+# But the keyword arguments together are the call's to check, and so is a spread
+# among them.
+
+$ flan superConstructKeywords.fval1
+--
+stderr:
+nowhere@7+20: Keyword arguments must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+$ flan superConstructKeywordSpread.fval1
+--
+stderr:
+nowhere@7+20: Cannot convert a value of class `Int` to class `Record`.
+--
+exit 1
+
+#
+# If the constructor's span gives a `path` alone, that's the call's place; and if
+# nothing of its class has a span, its place is what's around the class.
 #
 
 $ flan superConstructPath.fval1

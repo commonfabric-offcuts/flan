@@ -1,0 +1,44 @@
+import { flanCode } from core:dataFormats
+import { locationOf } from core:errors
+
+const text = fileSystem.openRead("newChild.flan")
+const face = vats.make(flanCode.readToEnd(text)).init()
+
+---
+Prints the problem of the error which a function throws, and its stack, but for
+the frames of this function and of what calls it: each frame's name, after a `*`
+for one which is built in, and its location.
+---
+fn show(what :: String, f :: Function) :: void {
+  const error  = try { => f() } catch (e) { => e }
+  const names  = error.stack.map(fn (-, frame) => frame[@name] ?? @"-")
+  const end    = names.locate(@show) ?? names.length
+  const frames = error.stack[..!end].map(fn (-, frame) {
+    const mark = frame[@builtIn]? ? "*" : ""
+    const name = (frame[@name] ?? @"-").string
+
+    => `${mark}${name} ${locationOf(frame[@span]) ?? "nowhere"}`
+  })
+
+  stdout.printStr(`${what}: ${error.problem.tag}\n`)
+  stdout.printStr(`  ${frames, array: { sep: "\n  " }}\n`)
+}
+
+// An error of the call is the caller's, whichever class has the constructor.
+[@Base, @Sub, @SubSub].forEach(fn (-, name) {
+  const Class = face[name]
+
+  show(`${name}, count`,    fn () => new Class(1, 2))
+  show(`${name}, keyword`,  fn () => new Class(2, k: 1))
+  show(`${name}, argument`, fn () => new Class(1))
+})
+show("Plain, count",   fn () => new (face[@Plain])(1))
+show("Plain, keyword", fn () => new (face[@Plain])(k: 1))
+
+// One of the vat's own code has the frames of that alone.
+[@Base, @Sub, @SubSub].forEach(fn (-, name) {
+  const Class = face[name]
+
+  show(`${name}, guard's code`, fn () => new Class("a"))
+  show(`${name}, own code`,     fn () => new Class(0))
+})

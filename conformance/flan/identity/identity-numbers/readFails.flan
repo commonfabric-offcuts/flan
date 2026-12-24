@@ -1,0 +1,38 @@
+import { flanCode } from core:dataFormats
+
+---
+A stream which lacks what a reader needs of one, or gives what it may not.
+---
+class Lacking {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+}
+class Wrong {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark(-) => 1
+  public readSome(- :: String) => 1
+}
+
+const read = vats.make(flanCode.parse("""
+  import { fval1, json } from core:dataFormats
+
+  fn next() => intrinsics.iota().sequence
+
+  fn main() => fn (stream, isWhole) {
+    const start = next()
+    let   inner = 0
+
+    fn read() {
+      try {
+        return isWhole ? json.readToEnd(stream) : fval1.reader(stream).read()
+      } finally { inner = next() }
+    }
+
+    try { return read() } catch (e) {
+      return [inner - start, e.iota.sequence - start]
+    }
+  }
+  """)).init()
+
+[new Lacking(), new Wrong()].forEach(fn (-, stream) {
+  stdout.printStr(`${read(stream, true)} ${read(stream, false)}\n`)
+})

@@ -1552,6 +1552,20 @@ impl<'a> Vm<'a> {
         rebuilt.expect("chain had at least one error")
     }
 
+    /// Pops the current frame, whose function is being left for `reason`, and returns the
+    /// reason to go on with: an `Error` gets its number then, but not from a frame which
+    /// stack traces leave out, since that's of no function of the program's.
+    fn leave_function(&mut self, reason: UnwindReason) -> UnwindReason {
+        let reason = match reason {
+            UnwindReason::Error(err_obj) if !self.frame().is_transparent => {
+                UnwindReason::Error(self.renumber_internal_error(err_obj))
+            }
+            other => other,
+        };
+        self.call_stack.pop().expect("callee call frame present");
+        reason
+    }
+
     fn maybe_collect_gc(&mut self, current_val: Option<&RuntimeValue>) {
         if !self.heap.should_gc_with_vats(self.vats) {
             return;
@@ -2434,7 +2448,7 @@ impl<'a> Vm<'a> {
         // A transparent frame is left out, matching JS `ClassExec` (which runs such a
         // constructor without pushing an activation frame onto `Frames`).
         let visible: Vec<usize> = (base..self.call_stack.len())
-            .filter(|&i| i == base || !self.call_stack[i].is_transparent)
+            .filter(|&i| !self.call_stack[i].is_transparent)
             .collect();
         let Some(&top_idx) = visible.last() else {
             let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
@@ -2486,6 +2500,20 @@ impl<'a> Vm<'a> {
             self.current_vat,
             problem,
             cause,
+            stack,
+        ))
+    }
+
+    /// Makes the `Error` of a problem which the system raises. It takes its number once it
+    /// leaves the function it arose in, or is caught, and none if a `finally` goes
+    /// elsewhere first.
+    fn make_raised_error(&self, problem: RuntimeValue, stack: ErrorStack) -> Arc<ErrorObject> {
+        let id = system_iotas::INTERNAL_ID;
+        Arc::new(ErrorObject::in_vat(
+            id,
+            self.current_vat,
+            problem,
+            None,
             stack,
         ))
     }
@@ -2603,10 +2631,11 @@ impl<'a> Vm<'a> {
     ///
     /// Such an error belongs to the call in the calling vat: this pops the
     /// forwarder `Cont::VatCall` (and any in-flight guard continuations above
-    /// it), restores `self.current_vat` to the caller, puts the frames of the
-    /// built-in which made the call, if one did, in place of the callee's, and
-    /// attaches the span of the caller's call. Normal error handling then
-    /// captures the caller's stack (and allocates the `Error` in the caller vat).
+    /// it, and frames which stack traces leave out), restores
+    /// `self.current_vat` to the caller, puts the frames of the built-in which made
+    /// the call, if one did, in place of the callee's, and attaches the span of the
+    /// caller's call. Normal error handling then captures the caller's stack (and
+    /// allocates the `Error` in the caller vat).
     fn unwind_forwarder_boundary_error(
         &mut self,
         re: &mut RuntimeError,
@@ -2630,7 +2659,10 @@ impl<'a> Vm<'a> {
             let Cont::VatCall(ref call) = self.cont_stack[vat_pos] else {
                 return;
             };
-            if call.is_init || self.call_stack.len() != call.callee_call_base {
+            let is_any_code_running = self.call_stack[call.callee_call_base..]
+                .iter()
+                .any(|f| !f.is_transparent);
+            if call.is_init || is_any_code_running {
                 return;
             }
             if self.vats.is_ended(call.caller_vat) || self.vats.is_ended(call.callee_vat) {
@@ -2640,6 +2672,7 @@ impl<'a> Vm<'a> {
             let Some(Cont::VatCall(call)) = self.cont_stack.pop() else {
                 unreachable!();
             };
+            self.call_stack.truncate(call.callee_call_base);
             self.current_vat = call.caller_vat;
             let caller = call.built_ins;
             if caller.is_callback || caller.is_implicit_guard {
@@ -2768,7 +2801,7 @@ impl<'a> Vm<'a> {
                         let stack =
                             ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
                         let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                        let err_obj = self.make_error_object(problem, None, stack);
+                        let err_obj = self.make_raised_error(problem, stack);
                         match self.unwind(UnwindReason::Error(err_obj)) {
                             Ok(next) => step_res = Ok(next),
                             Err(e) => return DriveStop::RootFatal(e),
@@ -2804,6 +2837,16 @@ impl<'a> Vm<'a> {
                             } else {
                                 end_all_children_of(self.vats, self.heap, VatId::ROOT);
                             }
+                        }
+                        // Nothing sees the error itself, but as it leaves a function of the
+                        // program's, it takes a number, which a session goes on from.
+                        if !re.ends_run()
+                            && self.call_stack[1..]
+                                .iter()
+                                .any(|f| !f.code.is_internal && !f.is_transparent)
+                        {
+                            let vat = self.vats.get_mut(self.current_vat);
+                            vat.expect("active vat present").alloc_iota_id();
                         }
                         let re = self.relocate_if_system_error(re, built_ins);
                         let _ = is_subcall;
@@ -3337,24 +3380,13 @@ impl<'a> Vm<'a> {
                         if let Some(bid) = return_breaker {
                             self.heap.finish_breaker(bid);
                         }
-                        let popped = self.call_stack.pop().expect("callee call frame present");
-                        reason = match other {
-                            UnwindReason::Error(err_obj) if !popped.code.is_internal => {
-                                UnwindReason::Error(self.renumber_internal_error(err_obj))
-                            }
-                            other => other,
-                        };
+                        reason = self.leave_function(other);
                     }
                 },
                 Cont::GuardCheckAfter(after)
                     if matches!(*after, GuardAfter::FnReturnDone { .. }) =>
                 {
-                    let popped = self.call_stack.pop().expect("callee call frame present");
-                    if !popped.code.is_internal
-                        && let UnwindReason::Error(err_obj) = reason
-                    {
-                        reason = UnwindReason::Error(self.renumber_internal_error(err_obj));
-                    }
+                    reason = self.leave_function(reason);
                 }
                 Cont::MakeClassSuper {
                     after: MakeClassAfter::DefRun(st),
@@ -3539,27 +3571,27 @@ impl<'a> Vm<'a> {
                                     VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
                                 );
                             }
-                            let entry = self.heap.breaker(id);
-                            let owner_vat = entry.owner_vat;
-                            if self.vats.is_ended(owner_vat) || !entry.active {
-                                if !self.vats.is_ended(caller_vat) {
-                                    let caller_stack = self.capture_stack(
-                                        Some(self.span_at(call_site)),
-                                        built_ins.of_vat_call(method_name, call_site),
-                                    );
-                                    let err_obj = make_vat_ended_error(
-                                        caller_vat,
-                                        callee_vat,
-                                        self.vats,
-                                        caller_stack,
-                                    );
-                                    reason = UnwindReason::Error(err_obj);
-                                } else {
-                                    reason = UnwindReason::EndedVat(None);
-                                }
+                            // The block of a vat which has ended can't be left. That's found
+                            // where a call into such a vat is, and by no vat in between.
+                            let owner_vat = self.heap.breaker(id).owner_vat;
+                            reason = if !self.vats.is_ended(owner_vat) {
+                                UnwindReason::Breaker { id, val }
+                            } else if self.vats.is_ended(caller_vat) {
+                                UnwindReason::EndedVat(None)
+                            } else if self.vats.is_ended(callee_vat) {
+                                let caller_stack = self.capture_stack(
+                                    Some(self.span_at(call_site)),
+                                    built_ins.of_vat_call(method_name, call_site),
+                                );
+                                UnwindReason::Error(make_vat_ended_error(
+                                    caller_vat,
+                                    callee_vat,
+                                    self.vats,
+                                    caller_stack,
+                                ))
                             } else {
-                                reason = UnwindReason::Breaker { id, val };
-                            }
+                                UnwindReason::Breaker { id, val }
+                            };
                         }
                         other => reason = other,
                     }
@@ -7993,7 +8025,6 @@ impl<'a> Vm<'a> {
         }
         chain.reverse();
 
-        // Validate simple zero-arg constructor arity before allocating the object.
         let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg, obj_iota_override) = {
             let entry = self.heap.user_class(cls_handle.id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
@@ -8006,10 +8037,6 @@ impl<'a> Vm<'a> {
             )
         };
         let _ = own_class_idx;
-
-        if ctor_is_simple_zero_arg {
-            self.check_new_without_args(&pos_args, &keywords, call_site)?;
-        }
 
         let obj_iota = obj_iota_override.unwrap_or_else(|| self.alloc_iota_id());
 
@@ -8089,6 +8116,10 @@ impl<'a> Vm<'a> {
                     self.heap.func_mut(fid).captures = caps;
                 }
             }
+        }
+
+        if ctor_is_simple_zero_arg {
+            self.check_new_without_args(&pos_args, &keywords, call_site)?;
         }
 
         let own_lvl_idx = (chain.len() - 1) as u16;
@@ -8913,7 +8944,7 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
                 }
                 let stack = ErrorStack::Raw(self.vm.capture_stack(re.span().cloned(), built_ins));
                 let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                let err_obj = self.vm.make_error_object(problem, None, stack);
+                let err_obj = self.vm.make_raised_error(problem, stack);
                 SubcallOutcome::Error(err_obj)
             }
             DriveStop::RootFatal(err) => {

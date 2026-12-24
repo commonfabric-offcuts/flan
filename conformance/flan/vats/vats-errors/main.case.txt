@@ -164,6 +164,16 @@ stderr:
 --
 exit 1
 
+# A tag in the AST types' namespace is one of a type, though no type has it, and
+# whatever its characters.
+
+$ flan --eval 'vats.make(#"core.flan.ast.\u{d800}@1"(null))'
+--
+stderr:
+(program):1:1-44: Argument 1 of `.make()` must be a `Program`: At the root: Unknown Flan AST type `core.flan.ast.\u{d800}@1`.
+--
+exit 1
+
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => x"))'
 --
 stderr:

@@ -1,0 +1,35 @@
+import { flanCode } from core:dataFormats
+
+---
+Gives an AST with none of its spans.
+---
+fn bare(node) {
+  if (node instanceof Pickle) {
+    return intrinsics.pickleFrom(node.tag, bare(node.payload))
+  } else if (node instanceof Record) {
+    return node.without(@span).map(fn (-, x) => bare(x))
+  }
+
+  return (node instanceof Array) ? node.map(fn (-, x) => bare(x)) : node
+}
+
+const child = vats.make(bare(flanCode.parse("""
+  class Base { constructor(x) { x.nope() } }
+  class Sub extends Base { }
+
+  fn main() => { :Sub, fails: fn fails() => 1.nope() }
+  """))).init()
+
+fn show(f) :: void {
+  try { f() } catch (e) {
+    const spans = e.stack.map(fn (-, frame) => frame[@span] ?? @none)
+
+    stdout.printStr(`${e.problem.tag}: ${spans[0]}, of ${spans.length}\n`)
+  }
+}
+
+// An error of the call is at the call, and one of the vat's own code nowhere.
+show(fn () => child[@fails](1))
+show(fn () => child[@fails]())
+show(fn () => new (child[@Sub])())
+show(fn () => new (child[@Sub])(1))

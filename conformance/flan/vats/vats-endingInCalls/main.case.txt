@@ -197,6 +197,15 @@ $ flan --eval "$(cat escape.flan)"
 ]
 --
 
+# One whose own block's vat ends as it goes is `VatEnded` where that vat was
+# called. A vat on the way there which has not ended, and whose call was into
+# another which has not, sees only its `finally` run.
+
+$ flan --eval "$(cat between.flan)"
+finally between
+caught by the caller: @core.problem.VatEnded@1
+--
+
 # A built-in method which reads a stream of another vat's releases its mark on
 # the way out of a read which fails, whose error is the one to go on; but not
 # past a failure in the release, nor once its own vat has ended.
