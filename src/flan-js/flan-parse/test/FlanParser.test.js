@@ -11,6 +11,42 @@ import { FlanParser } from '@this/flan-parse';
 import { StringUtil } from '@this/util';
 import { chunkySource } from 'flan-tester/unit/chunkySource.js';
 
+describe('a `quant` or a `#hash[...]` with expressions', () => {
+  test.each`
+    text                         | value
+    ${'#quant[m: 1]'}            | ${'#quant[m:1]'}
+    ${'#quant[m: ((-1.5))]'}     | ${'#quant[m:-1.5]'}
+    ${'#quant [ m : nan ]'}      | ${'#quant[m:nan]'}
+    ${'#hash[fid1: #0x[0102]]'}  | ${'#base64[fid1:AQI]'}
+    ${'#hash ["m": (#0x[])]'}    | ${'#base64[m:]'}
+  `('is a literal if its parts are: $text', ({ text, value }) => {
+    const node = FlanParser.parseExpression(text);
+
+    expect(node.kind).toBe('literal');
+    expect(Fval1Stringifier.stringify(
+      /** @type {*} */ (node).value, Fval1Stringifier.COMPACT)).toBe(value);
+    expect(node.span).toStrictEqual({ start: 0, length: text.length });
+  });
+
+  test.each`
+    text                         | name           | spans
+    ${'#quant[(@m): 1]'}         | ${'quantFrom'} | ${[[8, 2], [13, 1]]}
+    ${'#quant[m: 1 + 2]'}        | ${'quantFrom'} | ${[[7, 1], [10, 5]]}
+    ${'#quant["a b" : "1"]'}     | ${'quantFrom'} | ${[[7, 5], [15, 3]]}
+    ${'#hash[(@m): #0x[]]'}      | ${'hashFrom'}  | ${[[7, 2], [12, 5]]}
+    ${'#hash[ a.b: (x) ]'}       | ${'hashFrom'}  | ${[[7, 3], [13, 1]]}
+    ${'#hash[a: 1]'}             | ${'hashFrom'}  | ${[[6, 1], [9, 1]]}
+  `('is a call otherwise: $text', ({ text, name, spans }) => {
+    const node = /** @type {*} */ (FlanParser.parseExpression(text));
+
+    expect([node.kind, node.target.kind, node.name])
+      .toStrictEqual(['call', 'intrinsics', name]);
+    expect(node.span).toStrictEqual({ start: 0, length: text.length });
+    expect(node.args.map((/** @type {*} */ a) => [a.span.start, a.span.length]))
+      .toStrictEqual(spans);
+  });
+});
+
 describe('assignments in a class\'s body', () => {
   test.each`
     text

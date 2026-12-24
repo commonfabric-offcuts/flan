@@ -8,9 +8,9 @@ names what kind of hash it is, and a payload, which is its bytes.
 A program gets one by calling the method [`.hash()`](./Any.flan#hash), which
 every value has, or writes one as a literal, such as `#base64[fid1: AQID]` or
 `#0x[fid1: 010203]`. A hash which is written may have any tag, and a payload of
-any length, even of no bytes, since nothing checks it against its algorithm. To
-make one of a tag and bytes which it has, a program calls
-[`intrinsics.hashFrom()`](./Intrinsics.flan#hashfrom).
+any length, even of no bytes, since nothing checks it against its algorithm. A
+program may also write one of a [`blob`](./Blob.flan) which it has, as in
+`#hash[fid1: b]` (see [Flan syntax](#flan-syntax)).
 
 ## Overview and semantics
 
@@ -132,10 +132,12 @@ Cannot write the hash tag `abc def` as FVAL1.
 
 ## Flan syntax
 
-Flan extends the FVAL1 syntax of a hash in its tag:
+Flan extends the FVAL1 syntax of a hash in its tag, and has a second form, of a
+tag and a `blob`:
 
 ```
 hash ::= "#" base "[" tag ":" byteDigits "]"
+       | "#" "hash" "[" (tag | part) ":" expression "]"
 tag  ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -143,12 +145,29 @@ tag  ::= (component ".")* component ("@" version)? | string
   no version (`com.example.digest`), or an arbitrary double-quoted
   [`string`](./String.flan) (`"abc def"`, `""`), whose content is the tag. Such
   a hash is a value like any other, but FVAL1 cannot write it.
-* Nothing in a hash literal is a value position: neither the tag nor the
+* Nothing in the form with digits is an expression: neither the tag nor the
   digits may be a
   [part](../../../../../docs/flan/expressions.md#expressions), and a `(`
-  in either place is a syntax error. The method
-  [`intrinsics.hashFrom()`](./Intrinsics.flan#hashfrom) makes a hash from a tag
-  and a `blob` computed by expressions.
+  in either place is a syntax error.
+* The form <code>#hash[<i>tag</i>: <i>blob</i>]</code> takes an expression for
+  its payload, with no need of parentheses, which must give a
+  [`blob`](./Blob.flan): `#hash[fid1: b]`, `#hash[fid1: b[..!32]]`. Its tag is
+  one as above, or a part, an expression in parentheses, as a pickle's tag may
+  be: `#hash[(h.tag): b]`. The part takes a [`symbol`](./Symbol.flan), whose
+  string is the tag, and any symbol will do. Whitespace and comments may come
+  between the word and the `[`, and between any two tokens in the brackets.
+* A payload which is a `blob` literal by itself, in parentheses or not, is just
+  that `blob`, and the hash then a value like one written with digits, if its
+  tag is no part: `#hash[fid1: #0x[0102]]` is the value `#0x[fid1: 0102]`.
+* Any other is a call of the [intrinsics object](./Intrinsics.flan)'s method
+  [`.hashFrom()`](./Intrinsics.flan#hashfrom) with its tag and its payload:
+  `#hash[fid1: b]` means `intrinsics.hashFrom(@fid1, b)`, but with the
+  intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax). So
+  its tag is evaluated before its payload, and a runtime error in either is
+  located as a call's: at the whole form.
+* FVAL1 does not take this form, and nothing writes a hash in it. The word
+  `hash` begins it only where it is the whole of what follows the `#`:
+  `#hash@1(1)` and `#"hash"(1)` are pickles.
 
 ```console
 $ flan
@@ -156,6 +175,13 @@ $ flan
 #base64[com.example.digest: AA]
 > #0x[(@sha256): 0102]
 entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
+> const h = "abc".hash(@fid1)
+> #hash[(h.tag): h.blob] == h
+true
+> #hash[fid1: #0x[0102]]
+#base64[fid1: AQI]
+> #hash[fid1: "0102"]
+entry6:1:1-19: Hash payload must be a `Blob`; got a value of class `String`.
 ```
 
 ## What the methods share

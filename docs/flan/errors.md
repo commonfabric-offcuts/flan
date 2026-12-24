@@ -214,10 +214,11 @@ ordinary syntax are:
   and the tokens `a`, `.`, `b`, `.`, and `c@2` anywhere else. A tag's place is
   the token which begins right after a pickle's `#`, with nothing between them
   (its tag); the first token of each entry of a record (its key); and the first
-  token inside a `quant`'s brackets (its unit). No other token is in one: not
-  the token after a pickle's tag, where its payload begins, nor the token after
-  `#0x`, `#base64`, `#quant`, or a message's `#.`. So `#base64 a.b` has the
-  token `a` where the `[` is required (``Unexpected token `a`; expected
+  token inside the brackets of a `quant` (its unit) or of a `#hash[...]` (its
+  tag). No other token is in one: not the token after a pickle's tag, where its
+  payload begins, nor the token after `#0x`, `#base64`, `#quant`, `#hash`, or a
+  message's `#.`. So `#base64 a.b` has the token `a` where the `[` is required
+  (``Unexpected token `a`; expected
   `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
   the name `a` and then a `.` where the `(` is required; while `{ a.b: 1 }`
   has the one key `a.b`, which is not a valid one (``Invalid record key:
@@ -361,8 +362,8 @@ _what_ is one of the following, each used in the situation it describes:
   * `` `,` or `}` `` -- after a record property, when neither follows; in a
     program, only after a `delete` entry, the other values being
     expressions (below).
-  * `` `:` `` -- after a record key, after a hash tag which is a string, or
-    after a `quant`'s unit.
+  * `` `:` `` -- after a record key, after a hash tag which is a string or is
+    that of a `#hash[...]`, or after a `quant`'s unit.
   * `` `(`, `[`, or `{` `` -- after a pickle tag, where the payload
     begins.
   * `` `)` `` -- after the payload in parentheses of a pickle, in FVAL1.
@@ -427,8 +428,9 @@ _what_ is one of the following, each used in the situation it describes:
     `final`.
   * `a number` -- where a number is required: the count in <code>hole &#42;
     <i>N</i></code> (in a program, where what follows the `*` can begin no
-    expression), and the value of a `quant` (`#quant[si.meter@1: "1"]`,
-    `#quant[si.meter@1: (1)]`).
+    expression), and, in FVAL1, the value of a `quant`
+    (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`). (In a program, that
+    is an expression.)
   * `a unit` -- where a `quant`'s unit is required, first inside its
     brackets.
   * `a record key` -- where a record key is required.
@@ -437,8 +439,10 @@ _what_ is one of the following, each used in the situation it describes:
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
   * `` `[` `` -- after the base of a `blob` or `hash` value (`#base64(1)`),
-    and after the `#quant` of a `quant` value (`#quant(1)`).
-  * `` `]` `` -- after the value of a `quant` (`#quant[si.meter@1: 1 2]`).
+    after the `#quant` of a `quant` (`#quant(1)`), and, in a program, after
+    `#hash` (`#hash(1)`).
+  * `` `]` `` -- after the value of a `quant` (`#quant[si.meter@1: 1 2]`) or the
+    `blob` of a `#hash[...]`.
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
   * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#base64[...]`).
@@ -602,10 +606,10 @@ Each of these is located at the start of the offending token.
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
-  `base64` and `quant` (which begin a
-  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) or
-  [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) value in
-  base64 and a
+  `base64`, `hash`, and `quant` (which begin a
+  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) or a
+  [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) in base64, a
+  `hash` of a `blob`, and a
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan)), an
   unquoted tag of a single component with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
