@@ -6919,67 +6919,182 @@ fn stdin_source_name_vs_stream_name_across_rewindable_and_child_vat() {
 
 #[test]
 fn collection_marks_the_values_which_continuations_hold() {
-    // In each element, something calls `work()` while a function which nothing else holds
-    // waits in a continuation: as the receiver of a call, an argument, a keyword argument, the
-    // arguments applied beside keywords, an operand, the receiver of an index, or what's
-    // being coerced; and, for `checked`, as what a guard is checking. (`?[][[fn () => 0].length]`
-    // is `void`, with something made since the last collection.)
-    let src = r#"
-// Returns a function which nothing else holds.
+    // Collects at every allocation. In each row, a function which `make()` makes is held by
+    // nothing but what the row names while something else is evaluated, and is called afterward.
+    const PRELUDE: &str = r##"
+import { arrayOf, from, union } from core:guards
+
+// Returns a function which returns `n`.
 fn make(n) => fn () => n
 
-// Returns `n`, having made and dropped things.
-fn work(n) {
+// Returns `value`, having made and dropped things.
+fn work(value) {
   let i = 0
   while (i < 3) { i = make(i + 1)() }
-  return n
-}
-
-class Held {
-  const f
-
-  constructor(f) {}
-
-  public value() => f()
-  public "op +"(n) => f() + n
-  public "op as"(unused cls) => ?[][[fn () => 0].length]
-}
-
-class Target {
-  const n
-
-  constructor(n) {}
-
-  public value() => n
-  static public "op as from"(held) => new Target(held.value())
+  return value
 }
 
 class Slow {
-  public accepts(unused value) => work(0) == 0
-  public assertAccepts(unused value) => ?[][[fn () => 0].length]
+  public accepts(-) => work(true)
+  // Produces `void`, with something made since the last collection.
+  public assertAccepts(-) => ?[][[fn () => 0].length]
 }
 
 const slow = new Slow()
-fn call(f, n) => f() + n
-fn callKeyword(a: a, b: b) => a() + b
-fn callBoth(f, b: b) => f() + b
 
-const checked :: slow = make(9)
+class Held {
+  const f
+  constructor(f) {}
+  public "get f"() => f()
+  public with(g :: slow) => [f(), g()]
+  public "op +"(n) => f() + n
+  // As with `assertAccepts()`.
+  public "op as"(-) => ?[][[fn () => 0].length]
+}
 
-=> [
-  (fn (n) => make(1)() + n)(work(0)),
-  call(make(2), work(0)),
-  callKeyword(a: make(3), b: work(0)),
-  callBoth(...[make(4)], b: work(0)),
-  new Held(make(5)) + work(0),
-  [make(6)][work(0)](),
-  (new Held(make(7)) as Target).value(),
-  checked()
-]
-"#;
-    let (mut s, _) = new_session();
-    s.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
-    let val = s.eval(src, None, ParseMode::Program).expect("eval");
-    let text = stringify_runtime_debug(&val.expect("non-void"), Layout::Compact).unwrap();
-    assert_eq!(text, "[1,2,3,4,5,6,7,9]");
+class Copy {
+  const f
+  constructor(held) { f = held.f }
+  public "get f"() => f
+  static public "op as from"(held) => new Copy(held)
+}
+
+class Made {
+  const f = make(1)
+  constructor(-) => [fn () => 0]
+  public "get f"() => f()
+}
+
+class Variable {
+  let f :: slow = make(1)
+  public "get f"() => f()
+}
+
+// Uses everything, as each row uses a few.
+unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable]
+"##;
+    let rows = [
+        // What a call or an operator has, as the rest of it is evaluated.
+        ("receiver", "make(1)(...work([]))", "1"),
+        (
+            "receiver of a message",
+            r#"make(1)(*work(#."op ()"()))"#,
+            "1",
+        ),
+        (
+            "receiver, before keywords",
+            "make(1)(...[], ...: work({}))",
+            "1",
+        ),
+        ("argument", "(fn (f, n) => f() + n)(make(1), work(0))", "1"),
+        (
+            "keyword argument",
+            "(fn (f: f, n: n) => f() + n)(f: make(1), n: work(0))",
+            "1",
+        ),
+        (
+            "arguments, before keywords",
+            "(fn (f, n: n) => f() + n)(...[make(1)], n: work(0))",
+            "1",
+        ),
+        ("left operand", "new Held(make(1)) + work(0)", "1"),
+        ("receiver of an index", "[make(1)][work(0)]()", "1"),
+        ("object being made", "new Made(0).f", "1"),
+        // What a call has, as its arguments are checked.
+        (
+            "arguments",
+            "(fn (f :: slow, g :: slow) => [f(), g()])(make(1), make(2))",
+            "[1,2]",
+        ),
+        (
+            "function",
+            "(fn () { const f = make(1); return fn (g :: slow) => [f(), g()] })()(make(2))",
+            "[1,2]",
+        ),
+        ("object", "new Held(make(1)).with(make(2))", "[1,2]"),
+        // What a guard is checking.
+        (
+            "`const`",
+            "(fn () { const f :: slow = make(1); return f() })()",
+            "1",
+        ),
+        (
+            "`let`",
+            "(fn () { let f :: slow = make(1); f = make(f() + 1); return f() })()",
+            "2",
+        ),
+        (
+            "captured `let`",
+            "(fn () { let f :: slow = make(1); (fn () { f = make(2) })(); return f() })()",
+            "2",
+        ),
+        ("instance variable", "new Variable().f", "1"),
+        ("result", "(fn () :: slow => make(1))()()", "1"),
+        (
+            "elements",
+            "arrayOf(from(fn (f) => work(f() > 0))).accepts([make(1), make(2), make(3)])",
+            "true",
+        ),
+        (
+            "item of a union",
+            "union(from(fn (-) => work(false)), from(fn (f) => f() == 1)).accepts(make(1))",
+            "true",
+        ),
+        (
+            "rest of a union",
+            "(fn () { const n = make(1); return union(from(fn (-) => work(false)), from(fn (f) => f() == n())) })()\
+             .accepts(make(1))",
+            "true",
+        ),
+        // The guard itself, which the variable alone holds.
+        (
+            "guard of a `let`",
+            "(fn () { const g = new Slow(); let f :: g = make(1); return fn (h) { f = h; return f() } })()(work(make(2)))",
+            "2",
+        ),
+        // Coercions.
+        ("value being coerced", "(new Held(make(1)) as Copy).f", "1"),
+        (
+            "class coerced to",
+            r#"(new Held(0) as (class { const f; constructor(f) {}; static public "op as from"(-) => new (this)(make(1)); public "get f"() => f() })).f"#,
+            "1",
+        ),
+        // The rest.
+        (
+            "problem of a `throw`",
+            "try { throw { #a@1(make(1)), cause: work(new Error(#b@1(0))) } } catch (e) { => (e.problem.payload)() }",
+            "1",
+        ),
+        (
+            "record as given, in a chain",
+            "{}.overlay({ f: make(1) }).overlay(work({}))[@f]()",
+            "1",
+        ),
+        (
+            "record made, in a chain",
+            "{ a: 1 }.overlay({ f: make(1) }).overlay(work({}))[@f]()",
+            "1",
+        ),
+        (
+            "argument, in a chain",
+            "{}.overlay({ a: 1 }).overlay({ f: make(1) }, work({}))[@f]()",
+            "1",
+        ),
+        (
+            "later hole of a template",
+            r#"`${[1, 2], array: { map: fn (-, x) => work(x), sep: "," }}${[make(3)], array: { map: fn (-, f) => f(), sep: "," }}`"#,
+            r#""1,23""#,
+        ),
+    ];
+    for (what, expr, expected) in rows {
+        let src = format!("{PRELUDE}\n=> {expr}");
+        let (mut s, _) = new_session();
+        s.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        let val = match s.eval(&src, None, ParseMode::Program) {
+            Ok(val) => val.expect("non-void"),
+            Err(e) => panic!("{what}: {}", s.format_error(&e, Some(&src), None)),
+        };
+        let text = stringify_runtime_debug(&val, Layout::Compact).unwrap();
+        assert_eq!(text, expected, "{what}");
+    }
 }
