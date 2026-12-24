@@ -63,6 +63,7 @@ export final class DebuggerFormat extends DataFormat {
     * maxDepth: As `.inspectTo()` takes it.
     * maxItems: As `.inspectTo()` takes it.
     * maxLength: As `.inspectTo()` takes it.
+    * maxText: As `.inspectTo()` takes it.
   ---
   public write(
     unused stream             :: OutputStream,
@@ -75,7 +76,8 @@ export final class DebuggerFormat extends DataFormat {
     unused :width             :: ?WidthOrNone,
     unused :maxDepth          :: ?LimitOrNone,
     unused :maxItems          :: ?LimitOrNone,
-    unused :maxLength         :: ?LimitOrNone
+    unused :maxLength         :: ?LimitOrNone,
+    unused :maxText           :: ?LimitOrNone
   ) :: void {
     throw #core.DocSkeleton@1 {}
   }

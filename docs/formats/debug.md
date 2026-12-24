@@ -189,7 +189,8 @@ begins with `#0x`. Flan does not read a label.
 ## Cutting large values short
 
 The form writes a large value only in part, and in place of the rest, the size
-of the whole. There are three limits, each of which a keyword argument of the
+of the whole. There are four limits, the last of them on the [text as a
+whole](#the-limit-on-the-whole-text), each of which a keyword argument of the
 same name sets, to a positive `int`, or to `@none` for no limit:
 
 * `maxDepth`: the levels of nesting, `50` by default. A level is what it is for
@@ -200,6 +201,7 @@ same name sets, to a positive `int`, or to `@none` for no limit:
   holes, which is written as one thing, counts as one.
 * `maxLength`: the code points of a `string`, or the bytes of a `blob`, `1000` by
   default.
+* `maxText`: the code points of the text, `100000` by default.
 
 They are the same whatever the text is for and wherever it goes, a file
 included. The methods which take the keyword arguments are [`debug`'s
@@ -207,9 +209,9 @@ included. The methods which take the keyword arguments are [`debug`'s
 and those of a
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan) which
 render a value, and so does a [template](../flan/templates.md)'s `$debug{...}`.
-`fvi` has `--write-format=debug:full`, which sets all three to `@none`.
+`fvi` has `--write-format=debug:full`, which sets all four to `@none`.
 
-In place of what is left out is <code>... size <i>n</i></code>, or in the
+In place of what the first three leave out is <code>... size <i>n</i></code>, or in the
 compact layout, <code>...size <i>n</i></code>. _n_ is the size of the whole
 value, what is written of it included, and is what the value's own `.size`
 gives: the elements of an array, with no hole counted; the entries of a record
@@ -247,9 +249,8 @@ Nothing else in the form has a `...` outside quotes, and none of these is the
 text of a value, in FVAL1 or in Flan. So what is cut can't be taken for
 something which is there.
 
-Nothing else is cut: not a number, a symbol, a key, a tag, a name, or a `hash`.
-Nor is the text as a whole, which can still be long where many things within
-the limits are inside one another.
+Nothing else is cut by itself: not a number, a symbol, a key, a tag, a name, or
+a `hash`.
 
 [Labels](#labels) are of what is written. An object which is left out at one
 place, and is written at only one other, has no label. One which is written
@@ -259,6 +260,47 @@ state is cut there and would not be at the second.
 With `maxDepth: @none`, a value may be nested too deep for the engine's call
 stack, with the state of any objects shown counted in, which ends the run (see
 [depth on this engine](../limits.md#depth-on-this-engine)).
+
+### The limit on the whole text
+
+A value whose parts are each within the other limits can still have an enormous
+text, since each of 100 items may have 100 of its own, and so on. So the text
+stops at `maxText`, wherever in the value that is, and ends with <code>... cut at
+<i>limit</i></code>, or in the compact layout, <code>...cut at
+<i>limit</i></code>. How long the whole would be is not known, since that would
+take writing it.
+
+* The text stops after the last of its [spans](./styled-output.md#the-kinds-of-span)
+  which is whole within the limit, so no number, string, or name is cut in the
+  middle. (Of a multi-line string, each line is a span.) Whitespace after that
+  span is left out.
+* What says so is not counted in the limit. In the indented layout, it is on a
+  line of its own, with no indentation.
+* All of the text counts, its line breaks and its indentation too, but neither
+  the escape sequences which [style](./styled-output.md) it nor what laying it
+  out to a width adds. So a value's text is cut at the same place whatever
+  palette and width it is written with.
+* No bracket which is open there is closed, so the text can't be taken for a
+  whole one.
+* With `incrementalWrites: true`, the text before that point is written as it is
+  made, and nothing past it is made.
+
+```console
+$ flan
+> import { debug } from core:dataFormats
+> debug.write(stdout, { a: [1, 2, 3], b: "some text" }, maxText: 28)
+{
+  a: [
+    1,
+    2,
+... cut at 28
+> debug.write(stdout, [1000, 2000, 3000], layout: @compact, maxText: 8)
+[1000,...cut at 8
+```
+
+A label is found as if there were no such limit. So an object which comes up
+again only past where the text stops has a label with nothing which refers to
+it.
 
 ## Stability
 
