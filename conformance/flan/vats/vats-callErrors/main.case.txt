@@ -102,6 +102,16 @@ Plain, keyword: @core.problem.KeywordUnknown@1
   - newChild.flan@238+6
 --
 
+# That is so whether or not the vat's program has spans, to tell where an error
+# is.
+
+$ flan noSpans.flan
+@core.problem.ArgCount@1: {length:16,path:"noSpans.flan",start:864}, of 3
+@core.problem.ClassLacksMethod@1: {}, of 1
+@core.problem.ArgCount@1: {length:19,path:"noSpans.flan",start:927}, of 3
+@core.problem.ClassLacksMethod@1: {}, of 1
+--
+
 #
 # So it is for what the other vat passes on, and did not make: a forwarder for a
 # function of a vat which has ended, however it ended, or a built-in object. The

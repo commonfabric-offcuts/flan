@@ -7894,10 +7894,7 @@ impl<'a> Vm<'a> {
                     return None;
                 }
                 _ if let Some(func_code_id) = cont.finished_function() => {
-                    if self.call_stack[frame_idx].is_transparent {
-                        if frame_idx == base {
-                            return None;
-                        }
+                    if frame_idx > base && self.call_stack[frame_idx].is_transparent {
                         frame_idx -= 1;
                         continue;
                     }
@@ -7906,7 +7903,7 @@ impl<'a> Vm<'a> {
                     return span_non_empty(sp).then(|| stamp_span(sp, &frame.code.source));
                 }
                 _ => {
-                    if self.call_stack[frame_idx].is_transparent {
+                    if frame_idx > base && self.call_stack[frame_idx].is_transparent {
                         continue;
                     }
                     if let Some(sp) = self.cont_enclosing_span(cont, frame_idx) {
@@ -8173,13 +8170,9 @@ impl<'a> Vm<'a> {
         let call_site = if is_default_pass {
             // A class with no written constructor has a frame for its own
             // initializers, which have now finished, and none for passing the
-            // arguments on to its superclass's constructor. That is called from
-            // where this one is, which may be outside the vat.
+            // arguments on to its superclass's constructor.
             self.frame_mut().is_transparent = true;
-            match self.frame().call_site {
-                Site::Nowhere => Site::Nowhere,
-                _ => Site::OwnCall,
-            }
+            Site::OwnCall
         } else {
             call_site
         };

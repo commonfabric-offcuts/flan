@@ -416,12 +416,20 @@ nowhere@11+9: Cannot use an expression which produces `void` as a method argumen
 --
 exit 1
 
-# But the keyword arguments together are the call's to check.
+# But the keyword arguments together are the call's to check, and so is a spread
+# among them.
 
 $ flan superConstructKeywords.fval1
 --
 stderr:
 nowhere@7+20: Keyword arguments must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+$ flan superConstructKeywordSpread.fval1
+--
+stderr:
+nowhere@7+20: Cannot convert a value of class `Int` to class `Record`.
 --
 exit 1
 

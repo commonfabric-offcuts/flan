@@ -8,6 +8,9 @@ fn fails() {
   try { [1][@x] } finally { next() }
 }
 
+class Base { constructor() { } }
+class Sub extends Base { }
+
 fn goesOn() {
   try { [1][@x] } finally { return 1 }
 }
@@ -37,3 +40,4 @@ show("another error",  fn () { try { [1][@x] } finally { throw #other@1(1) } })
 show("a return",       fn () => goesOn())
 show("thrown",         fn () { try { throw #own@1(1) } finally { next() } })
 show("in the call",    fn () { try { fails(1) } finally { next() } })
+show("passed on",      fn () { try { new Sub(1) } finally { next() } })
