@@ -25,7 +25,7 @@ pub(super) fn breaker_name_of(plain: &Wtf8String) -> Wtf8String {
 
 impl<'a> Parser<'a> {
     pub(super) fn is_variable_in_scope(&self, name: &Wtf8String) -> bool {
-        self.decl_scopes.contains_any(name)
+        self.decl_scopes.contains_any(name) || self.bound_inside.as_ref() == Some(name)
     }
 
     pub(super) fn check_not_block_name(

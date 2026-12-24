@@ -1243,7 +1243,7 @@ impl Lowerer {
                     };
                     self.expr_results.push(call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from("pickle"),
+                        Wtf8String::from("pickleFrom"),
                         vec![tag_expr, payload],
                         span,
                     ));
@@ -3904,16 +3904,18 @@ mod tests {
             .expect_err("topLevel forbids top-level =>");
         assert!(matches!(err, ParseError::Syntax(s) if s.message.contains("Cannot use a `=>`")));
 
-        // Importing `itemName` collides with `bound_inside`.
-        let err = parse_and_lower(
+        // Importing `itemName` or naming a `block` after `itemName` collides
+        // with `bound_inside`.
+        for src in [
             "import { it } from foo:bar; it",
-            ParseMode::TopLevel,
-            false,
-            &[],
-            Some(Some(&it)),
-        )
-        .expect_err("topLevel forbids importing itemName");
-        assert!(matches!(err, ParseError::Syntax(_)));
+            "import it from foo:bar; it.x",
+            "block it { => 1 }",
+            "fn f() => block it { => 1 }; f()",
+        ] {
+            let err = parse_and_lower(src, ParseMode::TopLevel, false, &[], Some(Some(&it)))
+                .expect_err(&format!("topLevel forbids colliding with itemName: {src}"));
+            assert!(matches!(err, ParseError::Syntax(_)), "got: {err}");
+        }
 
         // Declaring `itemName` with `let`, `const`, `fn`, or `class` shadows the
         // item parameter in an inner scope, and an unused declaration is still an error.

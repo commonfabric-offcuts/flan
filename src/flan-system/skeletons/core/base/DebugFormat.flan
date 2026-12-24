@@ -48,13 +48,15 @@ export final class DebugFormat extends DataFormat {
       `10000`, or `@none`, for no limit; by default, the host's for the stream,
       if it has one, and otherwise `@none`.
     * maxDepth: The most levels of nesting to write, a positive `Int`, or
-      `@none`, for no limit; by default, `50`. What is past this limit or either
-      of the next two is [cut
+      `@none`, for no limit; by default, `50`. What is past this limit or one
+      of the next three is [cut
       short](../../../../../docs/formats/debug.md#cutting-large-values-short).
     * maxItems: The most elements of an array, entries of a record, or arguments
       of a message to write, a positive `Int` or `@none`; by default, `100`.
     * maxLength: The most code points of a string, or bytes of a `blob`, to
       write, a positive `Int` or `@none`; by default, `1000`.
+    * maxText: The most code points of the whole text, a positive `Int` or
+      `@none`; by default, `100000`.
   ---
   public write(
     unused stream             :: OutputStream,
@@ -67,7 +69,8 @@ export final class DebugFormat extends DataFormat {
     unused :width             :: ?WidthOrNone,
     unused :maxDepth          :: ?LimitOrNone,
     unused :maxItems          :: ?LimitOrNone,
-    unused :maxLength         :: ?LimitOrNone
+    unused :maxLength         :: ?LimitOrNone,
+    unused :maxText           :: ?LimitOrNone
   ) :: void {
     throw #core.DocSkeleton@1 {}
   }

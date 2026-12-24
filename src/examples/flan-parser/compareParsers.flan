@@ -15,8 +15,7 @@ whether they give the same AST, and if not, where the two first differ:
   against.
 * `--prelude` is the text of imports which each file is parsed after.
 * `--pieces` compares each expression in a file, and not the file. The built-in
-  parser finds them. Each is parsed by itself, in parentheses. If the parser
-  here does not take one, the expressions inside it are compared in its place.
+  parser finds them. Each is parsed by itself, in parentheses.
 
 It writes a line for each text which the parsers do not agree on, and then how
 many came to each of these ends:
@@ -27,7 +26,6 @@ many came to each of these ends:
 * `accepted`: The parser here took what the built-in one refuses.
 * `refused by both`: Both found the same problem, at the same place.
 * `refused otherwise`: Both refused it, with different problems.
-* `not made`: The text has a value which the parser here has no way to make.
 * `not whole alone`: With `--pieces`, the built-in parser takes the expression
   where it is, but not by itself, as one with a `break` of a loop around it. The
   expressions inside it are compared in its place.
@@ -72,7 +70,6 @@ const ends = {
   accepted:  "accepted",
   refused:   "refused by both",
   otherwise: "refused otherwise",
-  notMade:   "not made",
   partial:   "not whole alone"
 }
 
@@ -102,12 +99,6 @@ const End = oneOf(...ends.keys(), name: @End)
 How many texts came to each end.
 ---
 let counts = ends.map(fn (-, -) => 0)
-
----
-How many texts were stopped at each thing which is not parsed yet, by what it
-is.
----
-let notMadeCounts = {}
 
 ---
 Opens a file and reads it as text.
@@ -271,16 +262,12 @@ parsers do not agree.
 * args:
   * end: The end.
   * name: What was compared.
-  * why: What to say of it, if anything. For `@notMade`, it is what the parser
-    here stopped at.
+  * why: What to say of it, if anything.
 ---
 fn note(end :: End, name :: String, why :: ?String) :: void {
   counts = { ...counts, (end): counts[end] + 1 }
 
-  if (end == @notMade) {
-    notMadeCounts = { ...notMadeCounts, (why): (notMadeCounts[why] ?? 0) + 1 }
-  } else if ((end == @different) || (end == @accepted)
-      || (end == @otherwise)) {
+  if ((end == @different) || (end == @accepted) || (end == @otherwise)) {
     stdout.printStr(`${name}: ${ends[end]}: ${why}\n`)
   }
 }
@@ -302,11 +289,6 @@ fn compare(
   const ours   = parsed(parser, text, keywords)
   const ?error = ours[@error]
   const ?tag   = error? ? error.problem.tag : void
-
-  if (error? && (tag == @examples.flanParser.NotMade@1)) {
-    return { end: @notMade, why: error.problem.payload[@what] }
-  }
-
   const theirs = parsed(flanCode, text, keywords)
 
   if (theirs[@error]?) {
@@ -392,7 +374,7 @@ fn comparePieces(
           note(@partial, name)
         } else {
           note(end, `${name}@${start}+${span[@length]}`, result[@why])
-          goesInside = end == @notMade
+          goesInside = false
         }
       }
     }
@@ -448,12 +430,9 @@ given[@args].forEach(fn (-, path) {
 
 stdout.printStr(`${given[@args].length} files\n`)
 [
-  @same, @different, @accepted, @refused, @otherwise, @notMade, @partial
+  @same, @different, @accepted, @refused, @otherwise, @partial
 ].forEach(fn (-, end) {
   stdout.printStr(`${counts[end]} ${ends[end]}\n`)
-})
-notMadeCounts.forEach(fn (what, count) {
-  stdout.printStr(`  ${count} stopped at ${what.string}\n`)
 })
 
 if ((counts[@different] + counts[@accepted] + counts[@otherwise]) != 0) {
