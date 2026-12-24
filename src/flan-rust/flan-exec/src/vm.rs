@@ -2504,6 +2504,20 @@ impl<'a> Vm<'a> {
         ))
     }
 
+    /// Makes the `Error` of a problem which the system raises. It takes its number once it
+    /// leaves the function it arose in, or is caught, and none if a `finally` goes
+    /// elsewhere first.
+    fn make_raised_error(&self, problem: RuntimeValue, stack: ErrorStack) -> Arc<ErrorObject> {
+        let id = system_iotas::INTERNAL_ID;
+        Arc::new(ErrorObject::in_vat(
+            id,
+            self.current_vat,
+            problem,
+            None,
+            stack,
+        ))
+    }
+
     fn has_try_or_vat_handler(&self) -> bool {
         self.cont_stack.iter().any(|c| {
             matches!(
@@ -2787,15 +2801,7 @@ impl<'a> Vm<'a> {
                         let stack =
                             ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
                         let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                        // It takes its number once it leaves the function it arose in, or is
-                        // caught, and none if a `finally` goes elsewhere first.
-                        let err_obj = Arc::new(ErrorObject::in_vat(
-                            system_iotas::INTERNAL_ID,
-                            self.current_vat,
-                            problem,
-                            None,
-                            stack,
-                        ));
+                        let err_obj = self.make_raised_error(problem, stack);
                         match self.unwind(UnwindReason::Error(err_obj)) {
                             Ok(next) => step_res = Ok(next),
                             Err(e) => return DriveStop::RootFatal(e),
@@ -2831,6 +2837,16 @@ impl<'a> Vm<'a> {
                             } else {
                                 end_all_children_of(self.vats, self.heap, VatId::ROOT);
                             }
+                        }
+                        // Nothing sees the error itself, but as it leaves a function of the
+                        // program's, it takes a number, which a session goes on from.
+                        if !re.ends_run()
+                            && self.call_stack[1..]
+                                .iter()
+                                .any(|f| !f.code.is_internal && !f.is_transparent)
+                        {
+                            let vat = self.vats.get_mut(self.current_vat);
+                            vat.expect("active vat present").alloc_iota_id();
                         }
                         let re = self.relocate_if_system_error(re, built_ins);
                         let _ = is_subcall;
@@ -8935,7 +8951,7 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
                 }
                 let stack = ErrorStack::Raw(self.vm.capture_stack(re.span().cloned(), built_ins));
                 let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                let err_obj = self.vm.make_error_object(problem, None, stack);
+                let err_obj = self.vm.make_raised_error(problem, stack);
                 SubcallOutcome::Error(err_obj)
             }
             DriveStop::RootFatal(err) => {

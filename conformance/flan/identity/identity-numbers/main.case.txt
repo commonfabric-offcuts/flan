@@ -258,6 +258,32 @@ thrown: [2,3], error: 1
 in the call: [1,3], error: 2
 --
 
+# So it is for one which a format's reader finds as it calls a stream of another
+# vat: it's after what a `finally` takes.
+
+$ flan readFails.flan
+[2,3] [3,4]
+[2,3] [3,4]
+--
+
+# In a session, an error which nothing catches takes its number as it leaves a
+# function, though the entry ends with it. One which leaves none takes none.
+
+$ session flan --tty=none -- 'fn f() => [1][@x]; fn g() => f()' Enter \
+  '[1][@x]' Enter 'intrinsics.iota().sequence' Enter 'g()' Enter \
+  'intrinsics.iota().sequence' Enter Ctrl-D
+> fn f() => [1][@x]; fn g() => f()
+> [1][@x]
+(entry #2):1:1-7: Index must be an `Int`; got a value of class `Symbol`.
+> intrinsics.iota().sequence
+12
+> g()
+(entry #1):1:11-17: Index must be an `Int`; got a value of class `Symbol`.
+> intrinsics.iota().sequence
+14
+>
+--
+
 #
 # An `iota` with no name is written with its number, as is each object.
 #
