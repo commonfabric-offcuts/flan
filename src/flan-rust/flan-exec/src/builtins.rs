@@ -468,7 +468,7 @@ fn call_errors_location_of(
         let length = parse_span_int("length")?;
         let path = match lookup_field("path") {
             None => None,
-            Some(RuntimeValue::Data(Value::String(ref s))) => Some(s.clone()),
+            Some(RuntimeValue::Data(Value::String(s))) => Some(s),
             Some(_) => {
                 return Err(fn_arg_not_well_formed(
                     name,

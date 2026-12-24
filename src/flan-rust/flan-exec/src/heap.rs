@@ -394,36 +394,40 @@ impl CheckpointLog {
 }
 
 /// Flat arena heap with iterative mark-and-sweep cycle collection.
+///
+/// Each kind of entry has an arena of slots, a mark for each slot, a list of the
+/// free slots, and a list of the live ones: those which hold an entry, including
+/// any which has become garbage since the last collection.
 pub(crate) struct SessionHeap {
     cells: Vec<Option<CellEntry>>,
     cell_marks: Vec<u32>,
     free_cells: Vec<u32>,
-    live_cells: usize,
+    live_cells: Vec<u32>,
 
     funcs: Vec<Option<FuncEntry>>,
     func_marks: Vec<u32>,
     free_funcs: Vec<u32>,
-    live_funcs: usize,
+    live_funcs: Vec<u32>,
 
     breakers: Vec<Option<BreakerEntry>>,
     breaker_marks: Vec<u32>,
     free_breakers: Vec<u32>,
-    live_breakers: usize,
+    live_breakers: Vec<u32>,
 
     user_classes: Vec<Option<UserClassEntry>>,
     user_class_marks: Vec<u32>,
     free_user_classes: Vec<u32>,
-    live_user_classes: usize,
+    live_user_classes: Vec<u32>,
 
     user_objects: Vec<Option<UserObjectEntry>>,
     user_object_marks: Vec<u32>,
     free_user_objects: Vec<u32>,
-    live_user_objects: usize,
+    live_user_objects: Vec<u32>,
 
     guards: Vec<Option<GuardEntry>>,
     guard_marks: Vec<u32>,
     free_guards: Vec<u32>,
-    live_guards: usize,
+    live_guards: Vec<u32>,
 
     current_epoch: u64,
     mark_gen: u32,
@@ -458,27 +462,27 @@ impl SessionHeap {
             cells: Vec::new(),
             cell_marks: Vec::new(),
             free_cells: Vec::new(),
-            live_cells: 0,
+            live_cells: Vec::new(),
             funcs: Vec::new(),
             func_marks: Vec::new(),
             free_funcs: Vec::new(),
-            live_funcs: 0,
+            live_funcs: Vec::new(),
             breakers: Vec::new(),
             breaker_marks: Vec::new(),
             free_breakers: Vec::new(),
-            live_breakers: 0,
+            live_breakers: Vec::new(),
             user_classes: Vec::new(),
             user_class_marks: Vec::new(),
             free_user_classes: Vec::new(),
-            live_user_classes: 0,
+            live_user_classes: Vec::new(),
             user_objects: Vec::new(),
             user_object_marks: Vec::new(),
             free_user_objects: Vec::new(),
-            live_user_objects: 0,
+            live_user_objects: Vec::new(),
             guards: Vec::new(),
             guard_marks: Vec::new(),
             free_guards: Vec::new(),
-            live_guards: 0,
+            live_guards: Vec::new(),
             current_epoch: 0,
             mark_gen: 0,
             allocs_since_gc: 0,
@@ -507,13 +511,13 @@ impl SessionHeap {
     /// Returns `(live_funcs, live_cells)`.
     #[cfg(test)]
     pub(crate) fn live_counts(&self) -> (usize, usize) {
-        (self.live_funcs, self.live_cells)
+        (self.live_funcs.len(), self.live_cells.len())
     }
 
     /// Returns `(live_user_classes, live_user_objects)`.
     #[cfg(test)]
     pub(crate) fn live_user_counts(&self) -> (usize, usize) {
-        (self.live_user_classes, self.live_user_objects)
+        (self.live_user_classes.len(), self.live_user_objects.len())
     }
 
     /// Returns the number of `RuntimeValue` tracing steps taken by the most
@@ -547,7 +551,7 @@ impl SessionHeap {
 
     #[cfg(test)]
     pub(crate) fn live_breaker_count(&self) -> usize {
-        self.live_breakers
+        self.live_breakers.len()
     }
 
     /// Returns the total number of garbage collection cycles run so far.
@@ -582,9 +586,8 @@ impl SessionHeap {
             pending_name,
             created_epoch: self.current_epoch,
         };
-        self.live_cells += 1;
         self.allocs_since_gc += 1;
-        if let Some(idx) = self.free_cells.pop() {
+        let id = if let Some(idx) = self.free_cells.pop() {
             self.cells[idx as usize] = Some(entry);
             self.cell_marks[idx as usize] = 0;
             CellId(idx)
@@ -593,7 +596,9 @@ impl SessionHeap {
             self.cells.push(Some(entry));
             self.cell_marks.push(0);
             CellId(idx)
-        }
+        };
+        self.live_cells.push(id.0);
+        id
     }
 
     /// Marks a pending definition cell as settled.
@@ -654,7 +659,6 @@ impl SessionHeap {
         let iota = entry.iota_id;
         let vat_id = entry.vat_id;
         let name = entry.name.clone();
-        self.live_funcs += 1;
         self.allocs_since_gc += 1;
         let id = if let Some(idx) = self.free_funcs.pop() {
             self.funcs[idx as usize] = Some(entry);
@@ -666,6 +670,7 @@ impl SessionHeap {
             self.func_marks.push(0);
             FuncId(idx)
         };
+        self.live_funcs.push(id.0);
         FuncHandle {
             id,
             iota,
@@ -721,7 +726,6 @@ impl SessionHeap {
             owner_vat: vat_id,
             iota_id,
         };
-        self.live_breakers += 1;
         self.allocs_since_gc += 1;
         let id = if let Some(idx) = self.free_breakers.pop() {
             self.breakers[idx as usize] = Some(entry);
@@ -733,6 +737,7 @@ impl SessionHeap {
             self.breaker_marks.push(0);
             BreakerId(idx)
         };
+        self.live_breakers.push(id.0);
         BreakerHandle {
             id,
             iota: iota_id,
@@ -761,7 +766,6 @@ impl SessionHeap {
     /// Allocates a new user-defined class in the arena and sets its `id` on
     /// the returned [`UserClassHandle`].
     pub(crate) fn alloc_user_class(&mut self, mut entry: UserClassEntry) -> UserClassHandle {
-        self.live_user_classes += 1;
         self.allocs_since_gc += 1;
         let id = if let Some(idx) = self.free_user_classes.pop() {
             let id = UserClassId(idx);
@@ -769,6 +773,7 @@ impl SessionHeap {
             let handle = entry.handle.clone();
             self.user_classes[idx as usize] = Some(entry);
             self.user_class_marks[idx as usize] = 0;
+            self.live_user_classes.push(idx);
             return handle;
         } else {
             let idx =
@@ -779,6 +784,7 @@ impl SessionHeap {
         let handle = entry.handle.clone();
         self.user_classes.push(Some(entry));
         self.user_class_marks.push(0);
+        self.live_user_classes.push(id.0);
         handle
     }
 
@@ -813,7 +819,6 @@ impl SessionHeap {
             ready: false,
             levels,
         };
-        self.live_user_objects += 1;
         self.allocs_since_gc += 1;
         let id = if let Some(idx) = self.free_user_objects.pop() {
             self.user_objects[idx as usize] = Some(entry);
@@ -826,6 +831,7 @@ impl SessionHeap {
             self.user_object_marks.push(0);
             UserObjectId(idx)
         };
+        self.live_user_objects.push(id.0);
         UserObjectHandle {
             id,
             class,
@@ -860,7 +866,6 @@ impl SessionHeap {
         span: Option<Span>,
         kind: GuardKind,
     ) -> GuardHandle {
-        self.live_guards += 1;
         self.allocs_since_gc += 1;
         let id = if let Some(idx) = self.free_guards.pop() {
             let id = GuardId(idx);
@@ -876,6 +881,7 @@ impl SessionHeap {
             };
             self.guards[idx as usize] = Some(GuardEntry { iota, vat_id, kind });
             self.guard_marks[idx as usize] = 0;
+            self.live_guards.push(idx);
             return handle;
         } else {
             let idx = u32::try_from(self.guards.len()).expect("heap guard arena fits in u32");
@@ -893,6 +899,7 @@ impl SessionHeap {
         };
         self.guards.push(Some(GuardEntry { iota, vat_id, kind }));
         self.guard_marks.push(0);
+        self.live_guards.push(id.0);
         handle
     }
 
@@ -1242,48 +1249,48 @@ impl SessionHeap {
         };
 
         // Sweep unmarked slots back onto free lists.
-        for i in 0..self.cells.len() {
-            if self.cells[i].is_some() && self.cell_marks[i] != mark_gen {
-                self.cells[i] = None;
-                self.free_cells.push(i as u32);
-                self.live_cells -= 1;
-            }
-        }
-        for i in 0..self.funcs.len() {
-            if self.funcs[i].is_some() && self.func_marks[i] != mark_gen {
-                self.funcs[i] = None;
-                self.free_funcs.push(i as u32);
-                self.live_funcs -= 1;
-            }
-        }
-        for i in 0..self.breakers.len() {
-            if self.breakers[i].is_some() && self.breaker_marks[i] != mark_gen {
-                self.breakers[i] = None;
-                self.free_breakers.push(i as u32);
-                self.live_breakers -= 1;
-            }
-        }
-        for i in 0..self.user_classes.len() {
-            if self.user_classes[i].is_some() && self.user_class_marks[i] != mark_gen {
-                self.user_classes[i] = None;
-                self.free_user_classes.push(i as u32);
-                self.live_user_classes -= 1;
-            }
-        }
-        for i in 0..self.user_objects.len() {
-            if self.user_objects[i].is_some() && self.user_object_marks[i] != mark_gen {
-                self.user_objects[i] = None;
-                self.free_user_objects.push(i as u32);
-                self.live_user_objects -= 1;
-            }
-        }
-        for i in 0..self.guards.len() {
-            if self.guards[i].is_some() && self.guard_marks[i] != mark_gen {
-                self.guards[i] = None;
-                self.free_guards.push(i as u32);
-                self.live_guards -= 1;
-            }
-        }
+        sweep_arena(
+            &mut self.cells,
+            &self.cell_marks,
+            mark_gen,
+            &mut self.live_cells,
+            &mut self.free_cells,
+        );
+        sweep_arena(
+            &mut self.funcs,
+            &self.func_marks,
+            mark_gen,
+            &mut self.live_funcs,
+            &mut self.free_funcs,
+        );
+        sweep_arena(
+            &mut self.breakers,
+            &self.breaker_marks,
+            mark_gen,
+            &mut self.live_breakers,
+            &mut self.free_breakers,
+        );
+        sweep_arena(
+            &mut self.user_classes,
+            &self.user_class_marks,
+            mark_gen,
+            &mut self.live_user_classes,
+            &mut self.free_user_classes,
+        );
+        sweep_arena(
+            &mut self.user_objects,
+            &self.user_object_marks,
+            mark_gen,
+            &mut self.live_user_objects,
+            &mut self.free_user_objects,
+        );
+        sweep_arena(
+            &mut self.guards,
+            &self.guard_marks,
+            mark_gen,
+            &mut self.live_guards,
+            &mut self.free_guards,
+        );
 
         // Sweep unmarked weak crossing entries (releasing `key_holder` handles
         // only after marking has completed) using the arena mark arrays directly.
@@ -1326,16 +1333,37 @@ impl SessionHeap {
 
         self.allocs_since_gc = 0;
         self.gc_count = self.gc_count.wrapping_add(1);
-        let total_live = self.live_cells
-            + self.live_funcs
-            + self.live_breakers
-            + self.live_user_classes
-            + self.live_user_objects
-            + self.live_guards
+        let total_live = self.live_cells.len()
+            + self.live_funcs.len()
+            + self.live_breakers.len()
+            + self.live_user_classes.len()
+            + self.live_user_objects.len()
+            + self.live_guards.len()
             + vats.total_weak_entries()
             + vats.vat_count().saturating_mul(4);
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
+}
+
+/// Frees the slots of one arena whose entries were not marked in the collection
+/// `mark_gen`. Goes through the live slots and not every slot, so that it takes
+/// time in proportion to what is live and what was allocated since the last
+/// collection, however many slots the arena once grew to.
+fn sweep_arena<E>(
+    slots: &mut [Option<E>],
+    marks: &[u32],
+    mark_gen: u32,
+    live: &mut Vec<u32>,
+    free: &mut Vec<u32>,
+) {
+    live.retain(|&idx| {
+        let is_marked = marks[idx as usize] == mark_gen;
+        if !is_marked {
+            slots[idx as usize] = None;
+            free.push(idx);
+        }
+        is_marked
+    });
 }
 
 #[derive(Clone, Copy)]
@@ -1717,7 +1745,7 @@ fn trace_runtime_value<'a, 'v>(
         }
         RuntimeValue::RuntimePickle(p) => {
             if seen_containers.insert(Arc::as_ptr(p) as usize) {
-                val_stack.push(&p.1);
+                val_stack.push(&p.payload);
             }
         }
         RuntimeValue::RuntimeMessage(m) => {
@@ -1736,5 +1764,70 @@ fn trace_runtime_value<'a, 'v>(
             }
         }
         RuntimeValue::Data(_) | RuntimeValue::DataFormat(_) | RuntimeValue::BuiltinFn(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use flan_data_model::Value;
+
+    use super::*;
+    use crate::streams::{FileSystemHandle, NoFileOpener};
+
+    /// Allocates cells which hold the numbers of a range.
+    fn alloc_cells(heap: &mut SessionHeap, range: std::ops::Range<i64>) -> Vec<CellId> {
+        range
+            .map(|n| heap.alloc_cell(Some(RuntimeValue::Data(Value::int(n))), None))
+            .collect()
+    }
+
+    /// Checks that each slot of the cells is in just one of the lists of live
+    /// and free slots, the one which it belongs in.
+    fn check_cell_lists(heap: &SessionHeap) {
+        let mut listed = vec![None; heap.cells.len()];
+        for (list, is_live) in [(&heap.live_cells, true), (&heap.free_cells, false)] {
+            for &idx in list {
+                assert_eq!(listed[idx as usize].replace(is_live), None, "slot {idx}");
+            }
+        }
+        for (slot, is_live) in heap.cells.iter().zip(listed) {
+            assert_eq!(Some(slot.is_some()), is_live);
+        }
+    }
+
+    #[test]
+    fn collections_after_a_peak_have_only_the_live_slots_to_sweep() {
+        let mut heap = SessionHeap::new();
+        let exit = heap.alloc_exit_breaker(1, VatId::ROOT);
+        let fs = FileSystemHandle::new(4, Arc::new(NoFileOpener));
+        let mut vats = VatTable::new_with_root(10, exit.id, fs, None);
+
+        // Of the peak, every 1000th cell stays.
+        let peak = alloc_cells(&mut heap, 0..10_000);
+        let kept: Vec<CellId> = peak.into_iter().step_by(1000).collect();
+
+        for round in 0..5 {
+            heap.collect_garbage_with_vats(&mut vats, |marker| {
+                for &id in &kept {
+                    marker.mark_cell(id);
+                }
+            });
+            check_cell_lists(&heap);
+            assert_eq!(heap.live_cells.len(), kept.len(), "round {round}");
+
+            // Garbage, which goes into the slots that the peak left.
+            alloc_cells(&mut heap, 0..100);
+            check_cell_lists(&heap);
+            assert_eq!(heap.cells.len(), 10_000);
+        }
+
+        for (n, &id) in kept.iter().enumerate() {
+            let Some(RuntimeValue::Data(value)) = &heap.cell(id).value else {
+                panic!("cell {n} has no value");
+            };
+            assert!(value.data_equals(&Value::int(n * 1000)).unwrap());
+        }
     }
 }

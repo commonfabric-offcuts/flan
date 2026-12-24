@@ -28,7 +28,8 @@ use crate::methods::record_map;
 use crate::problem_err;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, ErrorObject, ErrorStack, IotaObject, RawStackFrame,
-    RuntimeArrayBuilder, RuntimeMessageObject, RuntimeValue, SparseRuntimeArray,
+    RuntimeArrayBuilder, RuntimeMessageObject, RuntimePickleObject, RuntimeRecordObject,
+    RuntimeValue, SparseRuntimeArray,
 };
 use crate::session::EvalError;
 use crate::source::SourceEntry;
@@ -205,14 +206,14 @@ enum CrossFrame {
     },
     Record {
         cur_from: VatId,
-        orig: Arc<BTreeMap<Wtf8String, RuntimeValue>>,
+        orig: Arc<RuntimeRecordObject>,
         entries: Vec<(Wtf8String, RuntimeValue)>,
         next_idx: usize,
         out: BTreeMap<Wtf8String, RuntimeValue>,
         changed: bool,
     },
     Pickle {
-        orig: Arc<(Wtf8String, RuntimeValue)>,
+        orig: Arc<RuntimePickleObject>,
     },
     MessageArgs {
         cur_from: VatId,
@@ -312,7 +313,7 @@ pub(crate) fn cross_value(
                         }
                     }
                     RuntimeValue::RuntimePickle(ref p) => {
-                        let payload = p.1.clone();
+                        let payload = p.payload.clone();
                         frames.push(CrossFrame::Pickle {
                             orig: Arc::clone(p),
                         });
@@ -448,11 +449,11 @@ pub(crate) fn cross_value(
                         }
                     }
                     CrossFrame::Pickle { orig } => {
-                        if result.same_identity(&orig.1) {
+                        if result.same_identity(&orig.payload) {
                             step = CrossStep::Done(RuntimeValue::RuntimePickle(orig));
                         } else {
                             step = CrossStep::Done(
-                                RuntimeValue::from_pickle(orig.0.clone(), result)
+                                RuntimeValue::from_pickle(orig.tag.clone(), result)
                                     .expect("crossed pickle tag already validated"),
                             );
                         }

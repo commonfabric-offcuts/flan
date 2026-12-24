@@ -250,8 +250,8 @@ fn hash_fid1_or_flan(
                     }
                     RuntimeValue::RuntimePickle(p) => {
                         writer.write_byte(hash_tags::PICKLE);
-                        write_string_checked(&mut writer, &p.0, identity, interrupt)?;
-                        next = Some(WalkItem::Runtime(&p.1));
+                        write_string_checked(&mut writer, &p.tag, identity, interrupt)?;
+                        next = Some(WalkItem::Runtime(&p.payload));
                     }
                     RuntimeValue::RuntimeMessage(m) => {
                         writer.write_byte(hash_tags::MESSAGE);
@@ -654,7 +654,7 @@ mod tests {
                             map.insert(Wtf8String::from("k"), v);
                             RuntimeValue::from_record_map(map).unwrap()
                         }
-                        2 => RuntimeValue::RuntimePickle(Arc::new((Wtf8String::from("P@1"), v))),
+                        2 => RuntimeValue::from_pickle(Wtf8String::from("P@1"), v).unwrap(),
                         _ => RuntimeValue::RuntimeMessage(Arc::new(RuntimeMessageObject {
                             name: Wtf8String::from("m"),
                             args: RuntimeValue::Data(Value::Array(FabricArray::empty())),
