@@ -19,8 +19,9 @@ import signal
 import sys
 import time
 
-# What the session's output ends with when it is at its prompt.
-PROMPT = b'\n> '
+# What the session's output ends with when it is at its prompt, and takes keys:
+# it sets the terminal's modes for typing an entry, and then draws an empty one.
+PROMPT = b'\x1b[?2004h\x1b[>4;1m\r> \x1b[K'
 
 # How long to wait for a prompt, in seconds.
 TIMEOUT = 30
