@@ -6768,3 +6768,69 @@ fn stdin_source_name_vs_stream_name_across_rewindable_and_child_vat() {
         r#"["stdin","(stdin):1:4: Unexpected token `2`; expected `,` or `]`.","Cannot read from `stdin`: it is closed."]"#
     );
 }
+
+#[test]
+fn collection_marks_the_values_which_continuations_hold() {
+    // In each element, something calls `work()` while a function which nothing else holds
+    // waits in a continuation: as the receiver of a call, an argument, a keyword argument, the
+    // arguments applied beside keywords, an operand, the receiver of an index, or what's
+    // being coerced; and, for `checked`, as what a guard is checking.
+    let src = r#"
+// Returns a function which nothing else holds.
+fn make(n) => fn () => n
+
+// Returns `n`, having made and dropped things.
+fn work(n) {
+  let i = 0
+  while (i < 3) { i = make(i + 1)() }
+  return n
+}
+
+class Held {
+  const f
+
+  constructor(f) {}
+
+  public value() => f()
+  public "op +"(n) => f() + n
+  public "op as"(unused cls) { work(0); void }
+}
+
+class Target {
+  const n
+
+  constructor(n) {}
+
+  public value() => n
+  static public "op as from"(held) => new Target(held.value())
+}
+
+class Slow {
+  public accepts(unused value) => work(0) == 0
+  public assertAccepts(unused value) { work(0); void }
+}
+
+const slow = new Slow()
+fn call(f, n) => f() + n
+fn callKeyword(a: a, b: b) => a() + b
+fn callBoth(f, b: b) => f() + b
+
+const checked :: slow = make(9)
+
+=> [
+  (fn (n) => make(1)() + n)(work(0)),
+  call(make(2), work(0)),
+  callKeyword(a: make(3), b: work(0)),
+  callBoth(...[make(4)], b: work(0)),
+  new Held(make(5)) + work(0),
+  [make(6)][work(0)](),
+  (new Held(make(7)) as Target).value(),
+  checked()
+]
+"#;
+    let (mut s, _) = new_session();
+    s.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+    let val = s.eval(src, None, ParseMode::Program).expect("eval");
+    let text = stringify_runtime_debug(&val.expect("non-void"), Layout::Compact).unwrap();
+    assert_eq!(text, "[1,2,3,4,5,6,7,9]");
+}
