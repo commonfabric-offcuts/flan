@@ -119,9 +119,10 @@ pub(crate) struct CompileEnv<'a> {
     pub(crate) auto_last_value: bool,
     pub(crate) last_value: Option<&'a RuntimeValue>,
     pub(crate) is_repl: bool,
-    /// Number of synthesized outer top-level [`CoreBlock`]s along the root
-    /// result spine (used for REPL top-level binding persistence and system
-    /// module exported-definition `IotaPlan` assignment).
+    /// Number of synthesized outer top-level [`CoreBlock`]s, each of them the
+    /// result of the one around it, or its last statement (used for REPL
+    /// top-level binding persistence and system module exported-definition
+    /// `IotaPlan` assignment).
     pub(crate) top_block_depth: usize,
     /// When compiling a system Flan module (`<scheme>:<name>`), the module's
     /// source name used to look up exported function/class `IotaPlan` IDs.
@@ -1298,6 +1299,8 @@ enum CompileWork<'a> {
     BlockStmt {
         ast: &'a CoreBlockStmt,
         target_id: StmtId,
+        /// As in [`CompileWork::Expr`], for an expression.
+        top_depth: usize,
     },
     FuncsRun {
         run: &'a [CoreBlockDef],
@@ -3376,7 +3379,11 @@ impl<'a> Compiler<'a> {
                     cc.capture_specs = outer_b.captures;
                     cc.self_capture_slot = outer_b.self_capture_slot;
                 }
-                CompileWork::BlockStmt { ast, target_id } => match ast {
+                CompileWork::BlockStmt {
+                    ast,
+                    target_id,
+                    top_depth,
+                } => match ast {
                     CoreBlockStmt::VarSet(a) => {
                         let a_span = self.resolve_span(a.span.as_ref());
                         self.push_resolved_span(a_span.clone(), stack);
@@ -3436,7 +3443,7 @@ impl<'a> Compiler<'a> {
                         stack.push(CompileWork::Expr {
                             ast: e,
                             target_id: eid,
-                            top_depth: 0,
+                            top_depth,
                         });
                     }
                 },
@@ -3622,22 +3629,22 @@ impl<'a> Compiler<'a> {
                 if !is_top_block {
                     stack.push(CompileWork::PopBlockScope);
                 }
+                // The next block of the top-level spine is this one's result, or in
+                // a program with no result, its last statement.
+                let next_top_depth = if is_top_block { top_depth - 1 } else { 0 };
                 if let (Some(res_expr), Some(cres)) = (b.result.as_deref(), compiled_result) {
-                    let next_top_depth = if is_top_block {
-                        top_depth.saturating_sub(1)
-                    } else {
-                        0
-                    };
                     stack.push(CompileWork::Expr {
                         ast: res_expr,
                         target_id: cres.expr,
                         top_depth: next_top_depth,
                     });
                 }
-                for (st, sid) in b.statements.iter().zip(body_stmt_ids).rev() {
+                for (i, (st, sid)) in b.statements.iter().zip(body_stmt_ids).enumerate().rev() {
+                    let is_last = b.result.is_none() && (i + 1 == b.statements.len());
                     stack.push(CompileWork::BlockStmt {
                         ast: st,
                         target_id: sid,
+                        top_depth: if is_last { next_top_depth } else { 0 },
                     });
                 }
                 if let Some(fsid) = funcs_sid {
@@ -4775,6 +4782,7 @@ impl<'a> Compiler<'a> {
             stack.push(CompileWork::BlockStmt {
                 ast: &statements[idx],
                 target_id: sid,
+                top_depth: 0,
             });
             idx += 1;
         }

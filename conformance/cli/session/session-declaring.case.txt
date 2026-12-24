@@ -1,0 +1,105 @@
+#
+# What an entry of an interactive session declares, which later entries have,
+# wherever in the entry it is.
+#
+
+# After a function, and after a class.
+
+$ session flan --tty=none -- 'fn f(x) => x + 1; const a = 1' Enter 'f(a)' \
+  Enter Ctrl-D
+> fn f(x) => x + 1; const a = 1
+> f(a)
+2
+>
+--
+
+$ session flan --tty=none -- 'class C { public get() => 5 }; let b = 1' Enter \
+  'b = b + new C().get()' Enter b Enter Ctrl-D
+> class C { public get() => 5 }; let b = 1
+> b = b + new C().get()
+> b
+6
+>
+--
+
+# After a statement which declares nothing.
+
+$ session flan --tty=none -- 'stdout.printStr("a\n"); const a = 1' Enter a \
+  Enter Ctrl-D
+> stdout.printStr("a\n"); const a = 1
+a
+> a
+1
+>
+--
+
+$ session flan --tty=none -- 'let b = 1; b = 2; fn f() => b' Enter 'b = 3' \
+  Enter 'f()' Enter Ctrl-D
+> let b = 1; b = 2; fn f() => b
+> b = 3
+> f()
+3
+>
+--
+
+# In each of several runs, whose functions use what comes before them.
+
+$ session flan --tty=none -- \
+  'fn f() => 1; let b = f(); fn g(x) { b = x }; const c = b; fn h() => b + c' \
+  Enter 'g(5)' Enter 'b + c' Enter 'h()' Enter Ctrl-D
+> fn f() => 1; let b = f(); fn g(x) { b = x }; const c = b; fn h() => b + c
+> g(5)
+> b + c
+6
+> h()
+6
+>
+--
+
+# After an import.
+
+$ session flan --tty=none -- \
+  'import { from } from core:guards; fn f(-) => true; const G = from(f)' \
+  Enter 'const x :: G = 5; x' Enter Ctrl-D
+> import { from } from core:guards; fn f(-) => true; const G = from(f)
+> const x :: G = 5; x
+5
+>
+--
+
+# With a result, or an error, in the entry too.
+
+$ session flan --tty=none -- 'fn f() => 1; const a = f(); => a + 1' Enter \
+  'a + _' Enter Ctrl-D
+> fn f() => 1; const a = f(); => a + 1
+2
+> a + _
+3
+>
+--
+
+$ session flan --tty=none -- \
+  'fn f() => 1; const a = f(); a.oops()' Enter a Enter f \
+  Enter Ctrl-D
+> fn f() => 1; const a = f(); a.oops()
+(entry #1):1:29-36: Cannot call `.oops()` on a value of class `Int`.
+> a
+(entry #2):1:1: Unbound variable: `a`.
+> f
+(entry #3):1:1: Unbound variable: `f`.
+>
+--
+
+# What a block of the entry's declares is the block's own.
+
+$ session flan --tty=none -- \
+  'fn f() => 1; const a = 2; { const z = a; stdout.printStr(`${z}\n`) }' \
+  Enter a Enter z Enter Ctrl-D
+> fn f() => 1; const a = 2; { const z = a; stdout.printStr(`${z}\n`) }
+2
+> a
+2
+> z
+(entry #3):1:1: Unbound variable: `z`.
+>
+--
