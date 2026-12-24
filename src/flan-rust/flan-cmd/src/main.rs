@@ -1520,19 +1520,11 @@ fn main() -> ExitCode {
             // edits each line itself.
             let is_dumb = both_tty && env_map.get("TERM").is_some_and(|t| t == "dumb");
             let can_edit = both_tty && !is_dumb;
-            let ask_dumb_in_raw = is_dumb
-                && (tty.needs_background(stdout_facts.is_terminal, &env_map)
-                    || tty.needs_background(stderr_facts.is_terminal, &env_map));
             let styles = make_stream_styles(tty, env_map.clone(), stdout_facts, stderr_facts);
-            if ask_dumb_in_raw {
-                terminal::install_fatal_termios_handlers();
-                let guard = terminal::enter_raw_mode();
+            if !can_edit {
+                let _keys_guard = terminal::QueryKeysAsInputGuard::enter(is_dumb);
                 styles.warm();
-                drop(guard);
-                terminal::finalize_session_termios();
-                terminal::install_session_signal_handlers(true);
-            } else if !can_edit {
-                styles.warm();
+                drop(_keys_guard);
                 terminal::install_session_signal_handlers(both_tty);
             }
             let partial = PartialLineFlag::default();

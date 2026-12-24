@@ -53,6 +53,8 @@ static mut SAVED_TERMIOS: libc::termios = unsafe { std::mem::zeroed() };
 #[cfg(unix)]
 static SAVED_TERMIOS_VALID: AtomicBool = AtomicBool::new(false);
 
+static QUERY_KEYS_AS_INPUT: AtomicBool = AtomicBool::new(false);
+
 #[cfg(unix)]
 static QUERY_TERMIOS_ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -130,38 +132,86 @@ extern "C" fn handle_fatal(sig: libc::c_int) {
 }
 
 #[cfg(unix)]
-extern "C" fn handle_query_sigtstp(_sig: libc::c_int) {
-    // SAFETY: `read`, `tcsetattr`, `signal`, `sigemptyset`, `sigaddset`,
-    // `sigprocmask`, and `raise` are POSIX async-signal-safe, and
-    // `QUERY_SAVED_TERMIOS` is written before `QUERY_TERMIOS_ACTIVE` is
-    // published with `Ordering::Release`.
+#[inline]
+unsafe fn errno_ptr() -> *mut libc::c_int {
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+    ))]
+    {
+        unsafe { libc::__error() }
+    }
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        unsafe { libc::__errno_location() }
+    }
+}
+
+#[cfg(unix)]
+fn restore_query_tty_on_stop_with_hook(
+    fd: libc::c_int,
+    saved: &libc::termios,
+    after_first_drain_hook: impl FnOnce(),
+) {
+    // SAFETY: `read` and `tcsetattr` are POSIX async-signal-safe, and `fd` is
+    // open with `O_NONBLOCK` in raw mode (`!ICANON`, `!ECHO`).
     unsafe {
-        if QUERY_TERMIOS_ACTIVE.swap(false, Ordering::AcqRel) {
-            let fd = QUERY_FD.load(Ordering::Acquire);
-            if fd >= 0 {
-                // Drain any bytes already in the raw (`!ECHO`) input queue
-                // (e.g. a reply sent together with `Ctrl-Z` and kept by
-                // `NOFLSH`) before restoring `ICANON | ECHO`, so macOS neither
-                // echoes them via `PENDIN` nor leaves `PENDIN` set.
-                let mut len = 0usize;
-                let mut queue_drained = false;
-                let buf_ptr = std::ptr::addr_of_mut!(QUERY_STOP_BUF).cast::<u8>();
-                while len < QUERY_STOP_BUF_CAP {
-                    let n = libc::read(fd, buf_ptr.add(len).cast(), QUERY_STOP_BUF_CAP - len);
-                    if n > 0 {
-                        len += n as usize;
-                    } else {
-                        queue_drained = true;
-                        break;
-                    }
-                }
-                QUERY_STOP_LEN.store(len, Ordering::Release);
-                let action = if queue_drained {
-                    libc::TCSAFLUSH
+        // 1. Drain any bytes already in the raw (`!ECHO`) input queue
+        //    (e.g. a reply sent together with `Ctrl-Z` and kept by `NOFLSH`).
+        let mut len = 0usize;
+        let mut queue_drained = false;
+        let buf_ptr = std::ptr::addr_of_mut!(QUERY_STOP_BUF).cast::<u8>();
+        while len < QUERY_STOP_BUF_CAP {
+            let n = libc::read(fd, buf_ptr.add(len).cast(), QUERY_STOP_BUF_CAP - len);
+            if n > 0 {
+                len += n as usize;
+            } else {
+                queue_drained = true;
+                break;
+            }
+        }
+        after_first_drain_hook();
+        // 2. Restore canonical mode with `ECHO` still off (`TCSADRAIN`, never
+        //    `TCSAFLUSH` so bytes arriving in the gap are not lost), then read
+        //    once more to clear macOS's `PENDIN` flag and capture any bytes
+        //    that arrived in the gap without echoing them.
+        if queue_drained {
+            let mut no_echo = *saved;
+            no_echo.c_lflag &= !libc::ECHO;
+            libc::tcsetattr(fd, libc::TCSADRAIN, &no_echo);
+            while len < QUERY_STOP_BUF_CAP {
+                let n = libc::read(fd, buf_ptr.add(len).cast(), QUERY_STOP_BUF_CAP - len);
+                if n > 0 {
+                    len += n as usize;
                 } else {
-                    libc::TCSANOW
-                };
-                libc::tcsetattr(fd, action, std::ptr::addr_of!(QUERY_SAVED_TERMIOS));
+                    break;
+                }
+            }
+        }
+        QUERY_STOP_LEN.store(len, Ordering::Release);
+        // 3. Re-enable `ECHO` (if originally set) while `ICANON` is already
+        //    set so macOS does not re-set `PENDIN`.
+        libc::tcsetattr(fd, libc::TCSANOW, saved);
+    }
+}
+
+#[cfg(unix)]
+extern "C" fn handle_query_sigtstp(_sig: libc::c_int) {
+    // SAFETY: `errno_ptr`, `read`, `tcsetattr`, `signal`, `sigemptyset`,
+    // `sigaddset`, `sigprocmask`, and `raise` are POSIX async-signal-safe, and
+    // `QUERY_SAVED_TERMIOS` is written before `QUERY_TERMIOS_ACTIVE`/`QUERY_FD`
+    // are published with `Ordering::Release`.
+    unsafe {
+        let saved_errno = *errno_ptr();
+        if QUERY_TERMIOS_ACTIVE.swap(false, Ordering::AcqRel) {
+            let fd = QUERY_FD.swap(-1, Ordering::AcqRel);
+            if fd >= 0 {
+                let saved = *std::ptr::addr_of!(QUERY_SAVED_TERMIOS);
+                restore_query_tty_on_stop_with_hook(fd, &saved, || {});
             }
         }
         QUERY_STOPPED.store(true, Ordering::SeqCst);
@@ -171,6 +221,7 @@ extern "C" fn handle_query_sigtstp(_sig: libc::c_int) {
         libc::sigaddset(&mut unblock, libc::SIGTSTP);
         libc::sigprocmask(libc::SIG_UNBLOCK, &unblock, std::ptr::null_mut());
         libc::raise(libc::SIGTSTP);
+        *errno_ptr() = saved_errno;
     }
 }
 
@@ -681,6 +732,32 @@ pub fn install_session_signal_handlers(catch_interrupts: bool) {
     }
 }
 
+/// RAII guard that instructs [`query_background`] to leave `ISIG` off so
+/// signal keys typed during startup of a line-mode (`TERM=dumb`) session are
+/// kept as input and replayed at the first prompt.
+pub struct QueryKeysAsInputGuard {
+    active: bool,
+}
+
+impl QueryKeysAsInputGuard {
+    /// Enters a scope where [`query_background`] treats signal keys as input
+    /// when `enabled` is `true`.
+    pub fn enter(enabled: bool) -> Self {
+        if enabled {
+            QUERY_KEYS_AS_INPUT.store(true, Ordering::Release);
+        }
+        Self { active: enabled }
+    }
+}
+
+impl Drop for QueryKeysAsInputGuard {
+    fn drop(&mut self) {
+        if self.active {
+            QUERY_KEYS_AS_INPUT.store(false, Ordering::Release);
+        }
+    }
+}
+
 /// Signal mapped to a key typed in raw mode during startup of a line-mode
 /// (`TERM=dumb`) session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -841,11 +918,11 @@ mod unix {
     use flan::tty::{Rgb, TERMINAL_QUERY, scan_terminal_reply};
 
     use super::{
-        FATAL_HANDLERS_INSTALLED, QUERY_FD, QUERY_SAVED_TERMIOS, QUERY_STOP_BUF,
-        QUERY_STOP_BUF_CAP, QUERY_STOP_LEN, QUERY_STOPPED, QUERY_TERMIOS_ACTIVE,
-        SESSION_HANDLERS_INSTALLED, SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED,
-        SIGWINCH_PIPE_READ, WaitPromptEvent, drain_sigwinch, handle_fatal, handle_query_sigtstp,
-        query_signal_set,
+        FATAL_HANDLERS_INSTALLED, QUERY_FD, QUERY_KEYS_AS_INPUT, QUERY_SAVED_TERMIOS,
+        QUERY_STOP_BUF, QUERY_STOP_BUF_CAP, QUERY_STOP_LEN, QUERY_STOPPED, QUERY_TERMIOS_ACTIVE,
+        RAW_MODE_ACTIVE, SAVED_TERMIOS, SAVED_TERMIOS_VALID, SESSION_HANDLERS_INSTALLED,
+        SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED, SIGWINCH_PIPE_READ,
+        WaitPromptEvent, drain_sigwinch, handle_fatal, handle_query_sigtstp, query_signal_set,
     };
 
     const SUSPEND_TIMEOUT: Duration = Duration::from_millis(100);
@@ -1085,11 +1162,11 @@ mod unix {
     /// * In batch mode (when neither session nor fatal handlers are installed),
     ///   installs `handle_fatal` for `SIGINT`, `SIGQUIT`, `SIGTERM`, and
     ///   `SIGHUP` (preserving `SIG_IGN`).
-    /// * Whenever `has_isig` is true (including inside an interactive entry),
-    ///   installs `handle_query_sigtstp` for `SIGTSTP` (preserving `SIG_IGN`)
-    ///   so `Ctrl-Z` restores `/dev/tty` before stopping and asks anew on
-    ///   `SIGCONT`.
-    fn install_query_handlers(has_isig: bool) -> Vec<(libc::c_int, libc::sigaction)> {
+    /// * Whenever `catch_sigtstp` is true (outside raw prompt mode), installs
+    ///   `handle_query_sigtstp` for `SIGTSTP` (preserving `SIG_IGN`) so
+    ///   `Ctrl-Z` or `kill -TSTP` restores `/dev/tty` before stopping and asks
+    ///   anew on `SIGCONT`.
+    fn install_query_handlers(catch_sigtstp: bool) -> Vec<(libc::c_int, libc::sigaction)> {
         let mask = query_signal_set();
         let mut saved = Vec::with_capacity(5);
 
@@ -1113,7 +1190,7 @@ mod unix {
             }
         }
 
-        if has_isig {
+        if catch_sigtstp {
             let mut sa_tstp: libc::sigaction = unsafe { std::mem::zeroed() };
             sa_tstp.sa_sigaction = handle_query_sigtstp as *const () as usize;
             sa_tstp.sa_mask = mask;
@@ -1173,9 +1250,27 @@ mod unix {
         }
     }
 
+    /// Returns whether `SIGTTOU` is currently neither ignored nor blocked,
+    /// meaning a background process group will stop on `SIGTTOU`.
+    fn sigttou_would_stop() -> bool {
+        let mut act: libc::sigaction = unsafe { std::mem::zeroed() };
+        // SAFETY: Querying current `SIGTTOU` disposition and signal mask.
+        if unsafe { libc::sigaction(libc::SIGTTOU, std::ptr::null(), &mut act) } != 0
+            || act.sa_sigaction == libc::SIG_IGN
+        {
+            return false;
+        }
+        let mut cur_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+        if unsafe { libc::sigprocmask(libc::SIG_SETMASK, std::ptr::null(), &mut cur_mask) } != 0 {
+            return false;
+        }
+        unsafe { libc::sigismember(&cur_mask, libc::SIGTTOU) == 0 }
+    }
+
     pub(super) fn query_background() -> Option<Rgb> {
         let check_sigint = SESSION_HANDLERS_INSTALLED.load(Ordering::Acquire);
         let mut is_retry = false;
+        let mut tried_bg_stop = false;
 
         loop {
             if check_sigint && SIGINT_RECEIVED.load(Ordering::SeqCst) {
@@ -1193,6 +1288,22 @@ mod unix {
                 return None;
             }
 
+            // If we are in a background process group and `SIGTTOU` would stop
+            // us, stop *before* calling `tcgetattr`/`tcsetattr` so we read the
+            // terminal's foreground settings after `fg` (instead of capturing
+            // a shell's raw settings in the background and applying them on
+            // Linux where `tcsetattr` restarts after `SIGCONT`).
+            let fg_pgrp = unsafe { libc::tcgetpgrp(fd) };
+            let my_pgrp = unsafe { libc::getpgrp() };
+            if !tried_bg_stop && fg_pgrp > 0 && fg_pgrp != my_pgrp && sigttou_would_stop() {
+                tried_bg_stop = true;
+                unsafe {
+                    libc::close(fd);
+                    libc::kill(0, libc::SIGTTOU);
+                }
+                continue;
+            }
+
             let mut orig = MaybeUninit::<libc::termios>::uninit();
             // SAFETY: `fd` is an open terminal descriptor.
             if unsafe { libc::tcgetattr(fd, orig.as_mut_ptr()) } != 0 {
@@ -1205,7 +1316,18 @@ mod unix {
             let mut orig = unsafe { orig.assume_init() };
             // Never save `PENDIN` as part of the restored cooked settings.
             orig.c_lflag &= !libc::PENDIN;
-            let has_isig = (orig.c_lflag & libc::ISIG) != 0;
+            let keep_keys = QUERY_KEYS_AS_INPUT.load(Ordering::Acquire);
+            if keep_keys {
+                // Record the terminal's cooked `ISIG` and `VINTR`/`VQUIT`/
+                // `VSUSP` settings so `signal_of_key()` honors `stty` for
+                // `TERM=dumb` startup without entering raw mode beforehand.
+                unsafe {
+                    *std::ptr::addr_of_mut!(SAVED_TERMIOS) = orig;
+                }
+                SAVED_TERMIOS_VALID.store(true, Ordering::Release);
+            }
+            let has_isig = !keep_keys && (orig.c_lflag & libc::ISIG) != 0;
+            let catch_sigtstp = !RAW_MODE_ACTIVE.load(Ordering::Acquire);
             let mut raw = orig;
             // SAFETY: `cfmakeraw` configures a valid `termios` struct.
             unsafe {
@@ -1213,9 +1335,10 @@ mod unix {
             }
             // Preserve `ISIG` from `orig` so signal keys (`Ctrl-C`, `Ctrl-\`,
             // `Ctrl-Z`, or whatever `stty` sets) take effect immediately when
-            // the terminal was in line mode, while raw-mode startup keeps them
-            // as bytes for the prompt. Set `NOFLSH` alongside `ISIG` so a
-            // signal key does not discard typed-ahead input or a reply.
+            // the terminal was in line mode, while raw-mode or `TERM=dumb`
+            // startup keeps them as bytes for the prompt. Set `NOFLSH`
+            // alongside `ISIG` so a signal key does not discard typed-ahead
+            // input or a reply.
             if has_isig {
                 raw.c_lflag |= libc::ISIG | libc::NOFLSH;
             }
@@ -1229,7 +1352,7 @@ mod unix {
             }
             QUERY_STOPPED.store(false, Ordering::SeqCst);
             QUERY_STOP_LEN.store(0, Ordering::Release);
-            let saved_actions = install_query_handlers(has_isig);
+            let saved_actions = install_query_handlers(catch_sigtstp);
             unsafe {
                 *std::ptr::addr_of_mut!(QUERY_SAVED_TERMIOS) = orig;
             }
@@ -1239,6 +1362,7 @@ mod unix {
             // SAFETY: `fd` is open and `raw` is initialized.
             let rc = unsafe { libc::tcsetattr(fd, libc::TCSADRAIN, &raw) };
             if rc != 0 {
+                let again = std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR);
                 QUERY_TERMIOS_ACTIVE.store(false, Ordering::Release);
                 QUERY_FD.store(-1, Ordering::Release);
                 for &(sig, ref old_act) in &saved_actions {
@@ -1249,6 +1373,10 @@ mod unix {
                 unsafe {
                     libc::close(fd);
                     libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+                }
+                if again {
+                    tried_bg_stop = false;
+                    continue;
                 }
                 return None;
             }
@@ -1314,6 +1442,7 @@ mod unix {
                 return scan.color;
             }
             is_retry = true;
+            tried_bg_stop = false;
         }
     }
 
@@ -1615,5 +1744,101 @@ mod tests {
         assert_ne!(after.c_lflag & libc::ICANON, 0, "ICANON must be restored");
         assert_ne!(after.c_lflag & libc::ECHO, 0, "ECHO must be restored");
         assert_ne!(after.c_lflag & libc::ISIG, 0, "ISIG must be restored");
+    }
+
+    #[test]
+    fn sigtstp_restore_keeps_bytes_arriving_between_first_drain_and_tcsetattr() {
+        let mut master: libc::c_int = -1;
+        let mut slave: libc::c_int = -1;
+        // SAFETY: `openpty` creates a fresh PTY pair for this test.
+        assert_eq!(
+            unsafe {
+                libc::openpty(
+                    &mut master,
+                    &mut slave,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            },
+            0
+        );
+
+        let mut orig: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
+        orig.c_lflag |= libc::ICANON | libc::ECHO | libc::ISIG;
+        orig.c_lflag &= !libc::PENDIN;
+        assert_eq!(unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &orig) }, 0);
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
+
+        let flags = unsafe { libc::fcntl(slave, libc::F_GETFL) };
+        assert!(flags >= 0);
+        assert_eq!(
+            unsafe { libc::fcntl(slave, libc::F_SETFL, flags | libc::O_NONBLOCK) },
+            0
+        );
+        let mflags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+        assert!(mflags >= 0);
+        assert_eq!(
+            unsafe { libc::fcntl(master, libc::F_SETFL, mflags | libc::O_NONBLOCK) },
+            0
+        );
+
+        let mut raw = orig;
+        unsafe {
+            libc::cfmakeraw(&mut raw);
+        }
+        raw.c_lflag |= libc::ISIG | libc::NOFLSH;
+        assert_eq!(unsafe { libc::tcsetattr(slave, libc::TCSADRAIN, &raw) }, 0);
+
+        let before = b"before";
+        assert_eq!(
+            unsafe { libc::write(master, before.as_ptr().cast(), before.len()) },
+            before.len() as isize
+        );
+
+        QUERY_STOP_LEN.store(0, Ordering::Release);
+        restore_query_tty_on_stop_with_hook(slave, &orig, || {
+            // Inject text right in the window between the first raw drain and
+            // `tcsetattr`: `TCSADRAIN` + no-echo drain must keep it instead of
+            // discarding it as `TCSAFLUSH` would.
+            let during = b"during\n";
+            assert_eq!(
+                unsafe { libc::write(master, during.as_ptr().cast(), during.len()) },
+                during.len() as isize
+            );
+        });
+
+        let len = QUERY_STOP_LEN.swap(0, Ordering::AcqRel);
+        let captured = unsafe {
+            std::slice::from_raw_parts(
+                std::ptr::addr_of!(QUERY_STOP_BUF).cast::<u8>(),
+                len.min(QUERY_STOP_BUF_CAP),
+            )
+            .to_vec()
+        };
+
+        let mut after: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut after) }, 0);
+
+        let mut echoed = [0u8; 64];
+        let echo_n = unsafe { libc::read(master, echoed.as_mut_ptr().cast(), echoed.len()) };
+
+        unsafe {
+            libc::close(master);
+            libc::close(slave);
+        }
+
+        assert_eq!(captured, b"beforeduring\n");
+        assert_eq!(
+            after.c_lflag, orig.c_lflag,
+            "termios c_lflag changed (e.g. PENDIN left set): before={:#x} after={:#x}",
+            orig.c_lflag, after.c_lflag
+        );
+        assert!(
+            echo_n <= 0,
+            "bytes arriving in the stop-restore gap must not be echoed: {:?}",
+            &echoed[..echo_n as usize]
+        );
     }
 }
