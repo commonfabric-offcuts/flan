@@ -74,6 +74,31 @@ which error a read gives where the input has a syntax error and the stream's
 source then fails. Closing it takes the manual to state what a failed read
 takes, and which error comes first.
 
+`flanCode.readToEnd()` shows this between the two implementations. The JS parses
+the program as it reads it, as the manual
+[says](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#reading-flan-code),
+and stops at a syntax error. The Rust reads the whole stream, and only then
+parses. So where the program has a syntax error, a stream which is an object of
+another vat's class can be asked for more by the Rust than by the JS. And where
+the input also has an invalid UTF-8 sequence after the syntax error, or the
+source fails there, the Rust reports that, where the JS can report the syntax
+error: of the bytes of `"`, a newline, and `0xff`, the JS says
+`Unterminated string.`, and the Rust `Invalid UTF-8 byte sequence at byte 2.`
+Closing this part takes the Rust to parse as it reads.
+
+## When a reader releases its marks
+
+A format's reader of a stream of another vat marks the stream as it reads, so as
+to rewind to the end of the value, and releases each mark once it cannot need
+it. The manual does not state when that is, and an object of a class which has
+the methods of a `RewindableInputStream` observes it, by the order of the calls
+of its `readSome()` and `mark()` and of its marks' `release()`. The JS and the
+Rust differ after the `#` of some forms, where the stream gives a few bytes at a
+time. Of `#.a()`, a byte at a time, the JS releases its first mark after the
+third read, and the Rust after the second. The reads themselves are the same.
+Closing it takes the manual to state when a reader marks a stream, and when it
+releases each mark.
+
 ## Writes in batches
 
 `flan` and `fvi` hold back the text written to `stdout` and write it out in
