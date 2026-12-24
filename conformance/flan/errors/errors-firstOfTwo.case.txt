@@ -731,37 +731,37 @@ exit 1
 # reported before one of them which is broken, even one after the class.
 #
 
-$ fvi --no-read 'class A { constructor(x) {}; const x; const y = x }; 1 +* 2'
+$ flan --eval 'class A { constructor(x) {}; const x; const y = x }; 1 +* 2'
 --
 stderr:
 program:1:57: Unexpected token `*`; expected an expression.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'class A { constructor(x) {}; const x; const y = x }; 1'
+$ flan --eval 'class A { constructor(x) {}; const x; const y = x }; 1'
 --
 stderr:
 program:1:49: Cannot use instance variable `x` in an initializer: only the constructor assigns it.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'class A { constructor(unused x) {}; const x }; 1 +* 2'
+$ flan --eval 'class A { constructor(unused x) {}; const x }; 1 +* 2'
 --
 stderr:
 program:1:51: Unexpected token `*`; expected an expression.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'class A { constructor(unused x) {}; const x; public m() => x }; A'
+$ flan --eval 'class A { constructor(unused x) {}; const x; public m() => x }; => A'
 --
 stderr:
 program:1:30: Cannot mark `x` unused: it is used.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'class A { constructor(?x) {}; const x }; while (true) { fn f() { break } }'
+$ flan --eval 'class A { constructor(?x) {}; const x }; while (true) { fn f() { break } }'
 --
 stderr:
 program:1:66: Cannot use `break` here: no loop encloses it in this function.
 --
-exit 2
+exit 1

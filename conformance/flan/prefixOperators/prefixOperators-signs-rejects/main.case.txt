@@ -158,12 +158,12 @@ program:1:9: Unexpected token `-`; expected a record key.
 --
 exit 2
 
-$ fvi --no-read '#quant[-m: 1]'
+$ flan --eval '#quant[-m: 1]'
 --
 stderr:
 program:1:8: Unexpected token `-`; expected a unit.
 --
-exit 2
+exit 1
 
 #
 # Among the digits of a `blob` or `hash` value, a sign directly before a digit

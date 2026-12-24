@@ -150,10 +150,27 @@ pub fn check_core_syntax(
     options: CoreCheckOptions,
     built_in_classes: &[&str],
 ) -> Result<(), ParseError> {
+    let deferred_problem = |opt: &Option<(usize, String)>| -> Result<(), CoreCheckProblem> {
+        if let Some((cp, msg)) = opt {
+            return Err(CoreCheckProblem {
+                message: msg.clone(),
+                span: Some(Span {
+                    path: None,
+                    start: Some(*cp),
+                    length: None,
+                }),
+                is_of_name: false,
+                target: None,
+            });
+        }
+        Ok(())
+    };
     if let Err(problem) = check_core_loop_breaks(program)
         .and_then(|()| check_core_ignored_results(program))
+        .and_then(|()| deferred_problem(&program.deferred_class_problem))
         .and_then(|()| check_core_classes(program, built_in_classes))
         .and_then(|()| check_core_own_declaration_uses(program))
+        .and_then(|()| deferred_problem(&program.deferred_unused_problem))
         .and_then(|()| check_core_unused_bindings(program, options))
     {
         return Err(problem_to_parse_error(source, path, problem));

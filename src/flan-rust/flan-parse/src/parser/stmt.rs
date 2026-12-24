@@ -11,8 +11,9 @@ use crate::lexer::{FlanToken, FlanTokenKind};
 
 use super::expr::{is_assignment_operator, is_binary_operator, is_signed_start};
 use super::{
-    BinderKind, BlockPending, DeclKind, ParseError, ParseFrame, ParseMode, ParsedBody, Parser,
-    PrimaryResult, ResultGuardKind, Ret, Step, Task, reference_text_of,
+    BinderKind, BlockPending, DeclKind, DeferredAssignment, ParseError, ParseFrame, ParseMode,
+    ParsedBody, Parser, PrimaryResult, ResultGuardKind, Ret, Step, Task, is_reserved_word,
+    reference_text_of,
 };
 
 impl<'a> Parser<'a> {
@@ -23,6 +24,7 @@ impl<'a> Parser<'a> {
         separated: bool,
     ) -> ParsedBody {
         self.nesting -= 1;
+        self.run_starts.pop();
         self.decl_scopes.pop_scope();
         ParsedBody {
             statements,
@@ -137,6 +139,9 @@ impl<'a> Parser<'a> {
                     }))
                 };
                 statements.push(stmt);
+                if let Some(slot) = self.run_starts.last_mut() {
+                    *slot = None;
+                }
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
@@ -167,6 +172,9 @@ impl<'a> Parser<'a> {
                     value: Some(init_pe.expr),
                     span,
                 })));
+                if let Some(slot) = self.run_starts.last_mut() {
+                    *slot = None;
+                }
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
@@ -206,6 +214,9 @@ impl<'a> Parser<'a> {
                     value: rhs_pe.expr,
                     span,
                 })));
+                if let Some(slot) = self.run_starts.last_mut() {
+                    *slot = None;
+                }
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
@@ -214,6 +225,7 @@ impl<'a> Parser<'a> {
             BlockPending::ExprStmtPrimary {
                 first_pos,
                 first_was_paren,
+                first_is_reserved,
                 signed,
                 doc_pos,
                 marked_unused,
@@ -233,6 +245,7 @@ impl<'a> Parser<'a> {
                         name.clone(),
                         name_span.clone(),
                         first_pos,
+                        first_is_reserved,
                         doc_pos,
                         marked_unused,
                         exported,
@@ -254,6 +267,7 @@ impl<'a> Parser<'a> {
                     statements,
                     separated,
                     pending: BlockPending::ExprStmtDone {
+                        first_pos,
                         outer_stmt_nesting,
                         doc_pos,
                         marked_unused,
@@ -275,6 +289,7 @@ impl<'a> Parser<'a> {
                 }))
             }
             BlockPending::ExprStmtDone {
+                first_pos,
                 outer_stmt_nesting,
                 doc_pos,
                 marked_unused,
@@ -317,6 +332,9 @@ impl<'a> Parser<'a> {
                         self.exports.push(fn_name);
                     }
                     statements.push(Statement::Fn(def));
+                    if let Some(slot) = self.run_starts.last_mut() {
+                        slot.get_or_insert(first_pos);
+                    }
                 } else if pe.bare_form.is_some()
                     && let Expr::Class(ref mut def_slot) = pe.expr
                     && def_slot.name.is_some()
@@ -382,6 +400,9 @@ impl<'a> Parser<'a> {
                         self.exports.push(cls_name);
                     }
                     statements.push(Statement::Class(def));
+                    if let Some(slot) = self.run_starts.last_mut() {
+                        slot.get_or_insert(first_pos);
+                    }
                 } else {
                     if let Some(pos) = doc_pos {
                         return Err(self.doc_comment_not_expected(pos));
@@ -396,6 +417,9 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     statements.push(Statement::Expr(Box::new(pe.expr)));
+                    if let Some(slot) = self.run_starts.last_mut() {
+                        *slot = None;
+                    }
                 }
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
@@ -474,6 +498,9 @@ impl<'a> Parser<'a> {
                     "Cannot use `import` except at the top of a program, before its other statements.",
                 ));
             } else if at_top {
+                if self.is_prelude {
+                    return Err(self.syn_msg(first.pos, "A prelude has import statements only."));
+                }
                 self.imports_open = false;
             }
 
@@ -621,6 +648,9 @@ impl<'a> Parser<'a> {
                         value: None,
                         span,
                     })));
+                    if let Some(slot) = self.run_starts.last_mut() {
+                        *slot = None;
+                    }
                     if self.consume_punct(";")?.is_some() {
                         separated = true;
                     }
@@ -666,6 +696,8 @@ impl<'a> Parser<'a> {
             let signed = is_signed_start(&first, self.src());
             let first_pos = first.pos;
             let first_was_paren = first.is_punct("(");
+            let first_is_reserved = matches!(first.kind, FlanTokenKind::Word { .. })
+                && is_reserved_word(first.text(self.src()));
             let doc_pos = doc_tok.as_ref().map(|&(_, p)| p);
             let is_class_start = first.is_word(self.src(), "final")
                 || (first.is_word(self.src(), "class") && !self.class_side_ahead());
@@ -689,6 +721,7 @@ impl<'a> Parser<'a> {
                 pending: BlockPending::ExprStmtPrimary {
                     first_pos,
                     first_was_paren,
+                    first_is_reserved,
                     signed,
                     doc_pos,
                     marked_unused,
@@ -710,12 +743,58 @@ impl<'a> Parser<'a> {
         }
     }
 
+    pub(super) fn check_assignable(
+        &self,
+        shown: &str,
+        kind: Option<DeclKind>,
+        first_pos: usize,
+        mark_pos: Option<usize>,
+    ) -> Result<(), ParseError> {
+        if !matches!(
+            kind,
+            Some(
+                DeclKind::Let | DeclKind::LetOpt | DeclKind::InstanceVar | DeclKind::InstanceVarOpt
+            )
+        ) {
+            let msg = match kind {
+                None => format!("Cannot assign to undeclared variable `{shown}`."),
+                Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
+                Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
+                Some(DeclKind::Class) => format!("Cannot bind class `{shown}`."),
+                Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
+                Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
+                Some(DeclKind::Import | DeclKind::Namespace) => {
+                    format!("Cannot bind import `{shown}`.")
+                }
+                Some(
+                    DeclKind::Let
+                    | DeclKind::LetOpt
+                    | DeclKind::InstanceVar
+                    | DeclKind::InstanceVarOpt,
+                ) => unreachable!(),
+            };
+            return Err(self.syn_msg(first_pos, msg));
+        }
+        if let Some(q_pos) = mark_pos
+            && !matches!(kind, Some(DeclKind::LetOpt | DeclKind::InstanceVarOpt))
+        {
+            return Err(self.syn_msg(
+                q_pos,
+                format!(
+                    "Cannot assign with `?` to `{shown}`: it is declared without `?`, so it may not hold `void`."
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn start_assignment(
         &mut self,
         name: Wtf8String,
         name_span: Span,
         first_pos: usize,
+        first_is_reserved: bool,
         doc_pos: Option<usize>,
         marked_unused: Option<usize>,
         exported: Option<usize>,
@@ -732,6 +811,14 @@ impl<'a> Parser<'a> {
         } else {
             self.declaration_of(&name)
         };
+        let depth = if is_ns_ref {
+            0
+        } else {
+            self.decl_scopes.depth_of(&name)
+        };
+        let waits = !is_ns_ref
+            && self.class_scopes.last().is_some_and(|cs| depth < cs.depth)
+            && !first_is_reserved;
         let peek = self.lexer.peek_token();
 
         // At a REPL entry's top level, plain `x = expr` on an undeclared name
@@ -767,35 +854,13 @@ impl<'a> Parser<'a> {
             }));
         }
 
-        if !matches!(
-            kind,
-            Some(
-                DeclKind::Let | DeclKind::LetOpt | DeclKind::InstanceVar | DeclKind::InstanceVarOpt
-            )
-        ) {
-            let shown = if is_ns_ref {
-                name.to_string_lossy().into_owned()
-            } else {
-                reference_text_of(&name)
-            };
-            let msg = match kind {
-                None => format!("Cannot assign to undeclared variable `{shown}`."),
-                Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
-                Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
-                Some(DeclKind::Class) => format!("Cannot bind class `{shown}`."),
-                Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
-                Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
-                Some(DeclKind::Import | DeclKind::Namespace) => {
-                    format!("Cannot bind import `{shown}`.")
-                }
-                Some(
-                    DeclKind::Let
-                    | DeclKind::LetOpt
-                    | DeclKind::InstanceVar
-                    | DeclKind::InstanceVarOpt,
-                ) => unreachable!(),
-            };
-            return Err(self.syn_msg(first_pos, msg));
+        let shown = if is_ns_ref {
+            name.to_string_lossy().into_owned()
+        } else {
+            reference_text_of(&name)
+        };
+        if !waits {
+            self.check_assignable(&shown, kind, first_pos, None)?;
         }
 
         let op_tok = self.lexer.next_token()?;
@@ -806,6 +871,29 @@ impl<'a> Parser<'a> {
 
         self.lexer.end_at_line_breaks();
         self.lexer.skip_to_token()?;
+
+        let mark = if op_str == "=" {
+            self.consume_punct("?")?
+        } else {
+            None
+        };
+
+        if waits {
+            self.class_scopes
+                .last_mut()
+                .expect("waits requires active class scope")
+                .assignments
+                .push(DeferredAssignment {
+                    name: name.clone(),
+                    text: shown,
+                    kind,
+                    depth,
+                    first_pos,
+                    mark_pos: mark.as_ref().map(|t| t.pos),
+                });
+        } else if let Some(ref q_tok) = mark {
+            self.check_assignable(&shown, kind, first_pos, Some(q_tok.pos))?;
+        }
 
         if op_str != "=" {
             let compound = match op_str {
@@ -847,17 +935,7 @@ impl<'a> Parser<'a> {
             }));
         }
 
-        let mark = self.consume_punct("?")?;
         if let Some(q_tok) = mark {
-            if !matches!(kind, Some(DeclKind::LetOpt | DeclKind::InstanceVarOpt)) {
-                let shown = reference_text_of(&name);
-                return Err(self.syn_msg(
-                    q_tok.pos,
-                    format!(
-                        "Cannot assign with `?` to `{shown}`: it is declared without `?`, so it may not hold `void`."
-                    ),
-                ));
-            }
             let q_span = self.span_of(q_tok.pos, q_tok.end);
             stack.push(ParseFrame::BlockBody {
                 closer,
