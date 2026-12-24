@@ -1501,4 +1501,25 @@ mod tests {
             Err(StreamWriteError::ReaderGone)
         );
     }
+
+    #[test]
+    fn flush_held_before_does_not_write_waiting_stderr_when_closed() {
+        let state = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::ReaderGone),
+            ..Default::default()
+        }));
+        let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None);
+        streams.write_stdout_text(b"held").unwrap();
+        streams.close_stderr();
+        let res = streams
+            .inner
+            .lock()
+            .unwrap()
+            .flush_held_before(2, b"waiting\n");
+        assert_eq!(res, Err(StreamWriteError::ReaderGone));
+        assert!(
+            state.lock().unwrap().stderr.is_empty(),
+            "waiting stderr bytes must not be written when stderr is closed"
+        );
+    }
 }

@@ -118,20 +118,6 @@ struct FviStreamDefaultsInner {
 }
 
 impl FviStreamDefaultsInner {
-    fn mode_for(&mut self, palettes: &[(ColorMode, Value)]) -> ColorMode {
-        if palettes.len() == 1 {
-            return palettes[0].0;
-        }
-        if let Some(mode) = self.bg_mode {
-            return mode;
-        }
-        let mode = (self.query_bg)()
-            .map(Rgb::color_mode)
-            .unwrap_or(ColorMode::Light);
-        self.bg_mode = Some(mode);
-        mode
-    }
-
     fn resolve_palette(&mut self, is_stdout: bool) -> Option<Palette> {
         let mode = {
             let stream = if is_stdout {
@@ -211,10 +197,7 @@ impl FviStreamDefaults {
 }
 
 impl StyleProvider for FviStreamDefaults {
-    fn warm(&self) {
-        let mut guard = self.inner.lock().expect("fvi styles mutex not poisoned");
-        let _ = guard.mode_for(&[]);
-    }
+    fn warm(&self) {}
 
     fn stdout_style(&self) -> (Option<Palette>, RenderWidth) {
         self.defaults_for(true, false, None)
@@ -601,6 +584,8 @@ mod tests {
         file_err: Option<StreamWriteError>,
         fail_stdout_after: Option<usize>,
         stdout_writes: usize,
+        fail_stderr_after: Option<usize>,
+        stderr_writes: usize,
     }
 
     struct MockFdIo {
@@ -625,7 +610,15 @@ mod tests {
                 log.stdout.extend_from_slice(bytes);
                 log.events.push(("stdout".to_string(), bytes.to_vec()));
             } else {
-                if let Some(err) = log.stderr_err.clone() {
+                log.stderr_writes += 1;
+                if let Some(after) = log.fail_stderr_after
+                    && log.stderr_writes > after
+                    && let Some(err) = log.stderr_err.clone()
+                {
+                    return Err(err);
+                } else if log.fail_stderr_after.is_none()
+                    && let Some(err) = log.stderr_err.clone()
+                {
                     return Err(err);
                 }
                 log.stderr.extend_from_slice(bytes);
@@ -1180,5 +1173,571 @@ fn main(grant) :: Object {
             String::from_utf8(log.lock().unwrap().stderr.clone()).unwrap(),
             "in.txt: The engine failed: the stack overflowed.\n"
         );
+    }
+
+    #[test]
+    fn result_file_buffering_epipe_partial_line_not_terminal_and_reopen_rules() {
+        // 1. EPIPE on held result-file text flushed mid-run (via `stderr`) is a
+        //    catchable `StreamWriteFailed` naming the file, and at end-of-run
+        //    prints `Cannot write to ...: EPIPE.` with exit status 1 (never 141).
+        let held_epipe_mid = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const out = grant[@openResultFile]("pipe.out", false, false)
+      out.printStr("held-text")
+      const got = try {
+        grant[@stderr].printStr("flush-now\n")
+        => "ok"
+      } catch (e) {
+        => `${e.problem.tag}:${e.problem.payload[@objectName]}:${e.problem.payload[@why]}`
+      }
+      grant[@stdout].printStr(`${got}\n`)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        log.lock().unwrap().file_err = Some(StreamWriteError::ReaderGone);
+        assert_eq!(
+            run_fvi_program_text_with_io("heldEpipeMid", held_epipe_mid, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
+            "@core.problem.StreamWriteFailed@1:@pipe.out:EPIPE\n"
+        );
+
+        let held_epipe_end = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const out = grant[@openResultFile]("pipe.out", false, false)
+      out.printStr("held-at-exit\n")
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        log.lock().unwrap().file_err = Some(StreamWriteError::ReaderGone);
+        assert_eq!(
+            run_fvi_program_text_with_io("heldEpipeEnd", held_epipe_end, io),
+            1
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stderr.clone()).unwrap(),
+            "Cannot write to `pipe.out`: EPIPE.\n"
+        );
+
+        // 2. Result file enforces `STDOUT_BATCH_LIMIT` (65,536 bytes): 65,535
+        //    bytes stay buffered without flushing, and the 65,536th byte flushes
+        //    immediately (catching the injected write failure).
+        let batch_limit = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const out = grant[@openResultFile]("batch.out", false, false)
+      let blk = "aaaaaaaaaaaaaaaa"
+      let k = 0
+      while (k < 4) {
+        blk = `${blk}${blk}`
+        k += 1
+      }
+      // `blk` is 256 bytes. Write 255 * 256 + 255 = 65,535 bytes first, then 1 more byte.
+      let tail = ""
+      let j = 0
+      while (j < 255) {
+        tail = `${tail}a`
+        j += 1
+      }
+      const under = try {
+        let i = 0
+        while (i < 255) {
+          out.printStr(blk)
+          i += 1
+        }
+        out.printStr(tail)
+        => "buffered"
+      } catch (e) {
+        => `err:${e.problem.tag}`
+      }
+      const atLimit = try {
+        out.printStr("x")
+        => "still-buffered"
+      } catch (e) {
+        => `${e.problem.tag}:${e.problem.payload[@why]}`
+      }
+      grant[@stdout].printStr(`${under}|${atLimit}\n`)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        log.lock().unwrap().file_err = Some(StreamWriteError::failed("ENOSPC"));
+        assert_eq!(
+            run_fvi_program_text_with_io("batchLimit", batch_limit, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
+            "buffered|@core.problem.StreamWriteFailed@1:ENOSPC\n"
+        );
+
+        // 3. `writeBytes` on a named result file flushes held text first so raw
+        //    bytes are never written ahead of held text.
+        let bytes_order = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const out = grant[@openResultFile]("order.out", false, false)
+      out.printStr("held-")
+      out.writeBytes(#0x[4259544553])
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        assert_eq!(
+            run_fvi_program_text_with_io("bytesOrder", bytes_order, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().file.clone()).unwrap(),
+            "held-BYTES"
+        );
+
+        // 4. Partial line on a TTY named result file is noted for both text and
+        //    raw bytes, so `endPartialLine()` appends `\n` to the result file.
+        let partial_file_text = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const out = grant[@openResultFile]("tty.out", false, false)
+      out.printStr("part-text")
+      grant[@endPartialLine]()
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            tty_facts(80),
+            None,
+        );
+        assert_eq!(
+            run_fvi_program_text_with_io("partialFileText", partial_file_text, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().file.clone()).unwrap(),
+            "part-text\n"
+        );
+        assert!(log.lock().unwrap().stdout.is_empty());
+
+        let partial_file_bytes = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const out = grant[@openResultFile]("tty.out", false, false)
+      out.writeBytes(#0x[70617274])
+      grant[@endPartialLine]()
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            tty_facts(80),
+            None,
+        );
+        assert_eq!(
+            run_fvi_program_text_with_io("partialFileBytes", partial_file_bytes, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().file.clone()).unwrap(),
+            "part\n"
+        );
+
+        // 5. `notTerminal: true` forces `out.isTerminal == false`, clears
+        //    `out.columns`, and suppresses `endPartialLine()` even on a TTY file
+        //    or TTY `-`.
+        for (label, path) in [("notTermFile", "tty.out"), ("notTermDash", "-")] {
+            let prog = format!(
+                r#"
+fn main(grant) :: Object {{
+  class Face {{
+    public run() :: void {{
+      const out = grant[@openResultFile]("{path}", false, true)
+      const ?cols = out.columns
+      out.printStr("part")
+      grant[@endPartialLine]()
+      grant[@stderr].printStr(`${{out.isTerminal}}:${{cols?}}\n`)
+    }}
+  }}
+  return new Face()
+}}
+"#
+            );
+            let (io, log, _) = make_mock_io(
+                &["fvi"],
+                b"",
+                tty_facts(80),
+                tty_facts(80),
+                tty_facts(80),
+                None,
+            );
+            assert_eq!(run_fvi_program_text_with_io(label, &prog, io), 0);
+            assert_eq!(
+                String::from_utf8(log.lock().unwrap().stderr.clone()).unwrap(),
+                "false:false\n",
+                "{label}: notTerminal must clear isTerminal and columns"
+            );
+            let written = if path == "-" {
+                log.lock().unwrap().stdout.clone()
+            } else {
+                log.lock().unwrap().file.clone()
+            };
+            assert_eq!(
+                String::from_utf8(written).unwrap(),
+                "part",
+                "{label}: notTerminal must suppress endPartialLine newline"
+            );
+        }
+
+        // 6. Opening a result file twice raises uncatchable `EngineFailure`.
+        let open_twice = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      grant[@openResultFile]("-", false, false)
+      try {
+        grant[@openResultFile]("second.out", false, false)
+        grant[@stdout].printStr("allowed\n")
+      } catch (e) {
+        grant[@stdout].printStr(`caught:${e.problem.tag}\n`)
+      }
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        assert_eq!(run_fvi_program_text_with_io("openTwice", open_twice, io), 2);
+        assert!(log.lock().unwrap().stdout.is_empty());
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stderr.clone()).unwrap(),
+            "The engine failed: result file opened twice.\n"
+        );
+
+        // 7. A failed `openResultFile` resets the opened flag so a later open
+        //    succeeds.
+        let reopen_after_fail = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      const first = try {
+        grant[@openResultFile]("denied.out", false, false)
+        => "opened"
+      } catch (e) {
+        => `${e.problem.tag}:${e.problem.payload[@why]}`
+      }
+      const out = grant[@openResultFile]("ok.out", false, false)
+      out.printStr(`${first}|recovered\n`)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (mut io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        let file_log = Arc::clone(&log);
+        io.open_result_file = Box::new(move |path, _append| {
+            if path.as_str() == Some("denied.out") {
+                return Err(FileOpenError::new(Some("EACCES".to_string())));
+            }
+            Ok((
+                Box::new(MockFileIo {
+                    log: Arc::clone(&file_log),
+                }),
+                plain_facts(),
+            ))
+        });
+        assert_eq!(
+            run_fvi_program_text_with_io("reopenAfterFail", reopen_after_fail, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().file.clone()).unwrap(),
+            "@core.problem.FileOpenFailed@1:EACCES|recovered\n"
+        );
+    }
+
+    #[test]
+    fn end_partial_line_errors_ordering_closed_stderr_default_status_and_light_fallback() {
+        // 8a. `endPartialLine()` propagates a write failure as catchable
+        //     `StreamWriteFailed` instead of swallowing it.
+        let end_partial_io_err = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      grant[@openResultFile]("-", false, false)
+      grant[@stderr].printStr("part")
+      const got = try {
+        grant[@endPartialLine]()
+        => "swallowed"
+      } catch (e) {
+        => `${e.problem.tag}:${e.problem.payload[@why]}`
+      }
+      grant[@stdout].printStr(`${got}\n`)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            tty_facts(80),
+            tty_facts(80),
+            plain_facts(),
+            None,
+        );
+        {
+            let mut g = log.lock().unwrap();
+            g.fail_stderr_after = Some(1);
+            g.stderr_err = Some(StreamWriteError::failed("EIO"));
+        }
+        assert_eq!(
+            run_fvi_program_text_with_io("endPartialIoErr", end_partial_io_err, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
+            "@core.problem.StreamWriteFailed@1:EIO\n"
+        );
+
+        // 8b. `endPartialLine()` propagates `EPIPE` as uncatchable exit 141.
+        let end_partial_epipe = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      grant[@openResultFile]("-", false, false)
+      grant[@stderr].printStr("part")
+      try {
+        grant[@endPartialLine]()
+        grant[@stdout].printStr("swallowed\n")
+      } catch (e) {
+        grant[@stdout].printStr(`caught:${e.problem.tag}\n`)
+      }
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            tty_facts(80),
+            tty_facts(80),
+            plain_facts(),
+            None,
+        );
+        {
+            let mut g = log.lock().unwrap();
+            g.fail_stderr_after = Some(1);
+            g.stderr_err = Some(StreamWriteError::ReaderGone);
+        }
+        assert_eq!(
+            run_fvi_program_text_with_io("endPartialEpipe", end_partial_epipe, io),
+            141
+        );
+        assert!(log.lock().unwrap().stdout.is_empty());
+
+        // 9. `endPartialLine()` before `openResultFile` must emit NO newline
+        //    (even when `openResultFile` is never called afterwards).
+        let before_open = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      grant[@stdout].printStr("hello")
+      grant[@endPartialLine]()
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            tty_facts(80),
+            tty_facts(80),
+            plain_facts(),
+            None,
+        );
+        assert_eq!(
+            run_fvi_program_text_with_io("beforeOpen", before_open, io),
+            0
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
+            "hello"
+        );
+
+        // 10. When `stderr` is closed and held `stdout` fails with `EPIPE`
+        //     during a host error write, waiting `stderr` text must NOT be
+        //     written, and the run exits 141.
+        let closed_stderr_waiting = r#"
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      grant[@openResultFile]("-", false, false)
+      grant[@stdout].printStr("held")
+      grant[@stderr].close()
+      (fn f(n) => 1 + f(n))(0)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        log.lock().unwrap().stdout_err = Some(StreamWriteError::ReaderGone);
+        assert_eq!(
+            run_fvi_program_text_with_io("closedStderrWaiting", closed_stderr_waiting, io),
+            141
+        );
+        assert!(
+            log.lock().unwrap().stderr.is_empty(),
+            "waiting stderr text must not be written after stderr.close()"
+        );
+
+        // 11. Default exit status before any `noteContext` is 2 (not 1), with
+        //     no subject prefix.
+        let default_status = r#"
+fn main(unused grant) :: Object {
+  class Face {
+    public run() :: void {
+      (fn f(n) => 1 + f(n))(0)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, _) = make_mock_io(
+            &["fvi"],
+            b"",
+            plain_facts(),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        assert_eq!(
+            run_fvi_program_text_with_io("defaultStatus", default_status, io),
+            2
+        );
+        assert_eq!(
+            String::from_utf8(log.lock().unwrap().stderr.clone()).unwrap(),
+            "The engine failed: the stack overflowed.\n"
+        );
+
+        // 12. When the terminal gives no OSC 11 background reply (`None`),
+        //     `setStreamDefaults` falls back to `light` (not `dark`).
+        let no_bg_reply = r#"
+import { fval1 } from core:dataFormats
+
+fn main(grant) :: Object {
+  class Face {
+    public run() :: void {
+      grant[@setStreamDefaults](
+        {
+          width: @none,
+          palettes: {
+            dark: { int: { color: "red" } },
+            light: { int: { color: "green" } }
+          }
+        },
+        { width: @none }
+      )
+      fval1.write(grant[@stdout], 9)
+    }
+  }
+  return new Face()
+}
+"#;
+        let (io, log, queries) = make_mock_io(
+            &["fvi"],
+            b"",
+            tty_facts(80),
+            plain_facts(),
+            plain_facts(),
+            None,
+        );
+        assert_eq!(
+            run_fvi_program_text_with_io("noBgReply", no_bg_reply, io),
+            0
+        );
+        assert_eq!(queries.load(Ordering::SeqCst), 1);
+        let out = String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap();
+        assert_eq!(out, "\x1b[32m9\x1b[0m\n");
     }
 }
