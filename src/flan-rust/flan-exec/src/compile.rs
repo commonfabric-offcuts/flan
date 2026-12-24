@@ -653,7 +653,10 @@ pub(crate) enum CompiledExpr {
     },
     Get {
         target: ExprId,
+        /// What it gets: `x`, for the method `get x`.
         name: Wtf8String,
+        /// The method's name in full, by which a user's class has it.
+        method_name: Wtf8String,
         span: Span,
     },
     MethodCall {
@@ -708,7 +711,7 @@ pub(crate) enum CompiledExpr {
     SuperGet {
         this_loc: VarLoc,
         class_loc: VarLoc,
-        name: Wtf8String,
+        method_name: Wtf8String,
         span: Span,
     },
     SuperMethodCall {
@@ -4083,12 +4086,12 @@ impl<'a> Compiler<'a> {
                 let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
                 if msg.args.is_empty()
                     && msg.keywords.is_empty()
-                    && let Some(prop) = strip_get_prefix(&msg.name)
+                    && strip_get_prefix(&msg.name).is_some()
                 {
                     self.exprs[target_id.0 as usize] = CompiledExpr::SuperGet {
                         this_loc,
                         class_loc,
-                        name: prop,
+                        method_name: msg.name.clone(),
                         span: call_span,
                     };
                     return;
@@ -4156,6 +4159,7 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Get {
                     target: tid,
                     name: prop,
+                    method_name: msg.name.clone(),
                     span: call_span,
                 };
                 stack.push(CompileWork::Expr {

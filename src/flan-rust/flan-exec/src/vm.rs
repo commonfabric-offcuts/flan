@@ -3052,17 +3052,13 @@ impl<'a> Vm<'a> {
             CompiledExpr::SuperGet {
                 this_loc,
                 class_loc,
-                name,
+                method_name,
                 span,
             } => {
                 let receiver = self.read_super_locs(*this_loc, *class_loc, span)?;
-                let mut get_buf = Wtf8Buf::new();
-                get_buf.push_str("get ");
-                get_buf.push_wtf8(name);
-                let get_name = get_buf.into_string();
                 self.dispatch_receiver(
                     receiver,
-                    Some(get_name),
+                    Some(method_name.clone()),
                     Vec::new(),
                     BTreeMap::new(),
                     expr_id,
@@ -4463,7 +4459,13 @@ impl<'a> Vm<'a> {
             Cont::IfBranch { .. } => Ok(VmAction::Value(val)),
             Cont::Get { expr_id } => {
                 let code = Rc::clone(&self.frame().code);
-                let CompiledExpr::Get { name, span, .. } = &code.exprs[expr_id.0 as usize] else {
+                let CompiledExpr::Get {
+                    name,
+                    method_name,
+                    span,
+                    ..
+                } = &code.exprs[expr_id.0 as usize]
+                else {
                     unreachable!();
                 };
                 let recv = self.require_val(val, "the receiver of a getter call", span)?;
@@ -4471,13 +4473,9 @@ impl<'a> Vm<'a> {
                 if let RuntimeValue::UserObject(ref oh) = recv
                     && !matches!(name.as_str(), Some("class" | "iota"))
                 {
-                    let mut get_buf = Wtf8Buf::new();
-                    get_buf.push_str("get ");
-                    get_buf.push_wtf8(name);
-                    let get_name = get_buf.into_string();
                     return self.dispatch_user_object_method(
                         oh.clone(),
-                        get_name,
+                        method_name.clone(),
                         Vec::new(),
                         BTreeMap::new(),
                         call_site,
@@ -4489,13 +4487,9 @@ impl<'a> Vm<'a> {
                         Some("class" | "iota" | "name" | "superclass")
                     )
                 {
-                    let mut get_buf = Wtf8Buf::new();
-                    get_buf.push_str("get ");
-                    get_buf.push_wtf8(name);
-                    let get_name = get_buf.into_string();
                     return self.dispatch_user_class_method(
                         uh.clone(),
-                        get_name,
+                        method_name.clone(),
                         Vec::new(),
                         BTreeMap::new(),
                         call_site,
@@ -4504,13 +4498,9 @@ impl<'a> Vm<'a> {
                 if let RuntimeValue::Forwarder(ref fwd) = recv
                     && !matches!(name.as_str(), Some("class" | "iota"))
                 {
-                    let mut get_buf = Wtf8Buf::new();
-                    get_buf.push_str("get ");
-                    get_buf.push_wtf8(name);
-                    let get_name = get_buf.into_string();
                     return self.start_forwarder_call(
                         fwd.clone(),
-                        get_name,
+                        method_name.clone(),
                         Vec::new(),
                         BTreeMap::new(),
                         call_site,
