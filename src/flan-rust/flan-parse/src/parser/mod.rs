@@ -2661,7 +2661,7 @@ mod tests {
         let Statement::Fn(def) = &prog.statements[0] else {
             panic!("expected Statement::Fn");
         };
-        assert_eq!(def.name.as_ref().and_then(Wtf8String::as_str), Some("f"));
+        assert_eq!(def.name.as_ref().and_then(Wtf8String::as_ascii), Some("f"));
         assert!(matches!(
             def.result_guard,
             Some(ResultGuard::Optional { .. })
@@ -2670,7 +2670,7 @@ mod tests {
         assert_eq!(def.params.len(), 12);
         assert_eq!(def.params[0].kind, ParamKind::Required);
         assert_eq!(
-            def.params[0].guard.as_ref().and_then(|g| g.name.as_str()),
+            def.params[0].guard.as_ref().and_then(|g| g.name.as_ascii()),
             Some("Int")
         );
         assert_eq!(def.params[1].name, None);
@@ -2721,7 +2721,7 @@ mod tests {
         else {
             panic!("expected break return wrapper");
         };
-        assert_eq!(b.as_str(), Some("break return"));
+        assert_eq!(b.as_ascii(), Some("break return"));
     }
 
     #[test]
@@ -2963,13 +2963,13 @@ mod tests {
             .expect("named import with alias");
         assert!(imp_prog.is_single_expr);
         assert_eq!(imp_prog.imports.len(), 1);
-        assert_eq!(imp_prog.imports[0].source.as_str(), Some("core:base"));
+        assert_eq!(imp_prog.imports[0].source.as_ascii(), Some("core:base"));
         assert_eq!(imp_prog.imports[0].bindings.len(), 2);
         assert_eq!(
-            imp_prog.imports[0].bindings[0].key.as_str(),
+            imp_prog.imports[0].bindings[0].key.as_ascii(),
             Some("Breaker")
         );
-        assert_eq!(imp_prog.imports[0].bindings[0].name.as_str(), Some("B"));
+        assert_eq!(imp_prog.imports[0].bindings[0].name.as_ascii(), Some("B"));
 
         let ns_prog =
             parse_eval("import fmts from core:dataFormats; [fmts.json, fmts.\"fval1\", fmts.json]")
@@ -2980,16 +2980,16 @@ mod tests {
             ns_prog.imports[0]
                 .namespace
                 .as_ref()
-                .and_then(|s| s.as_str()),
+                .and_then(|s| s.as_ascii()),
             Some("fmts")
         );
         assert_eq!(ns_prog.imports[0].bindings.len(), 2);
-        assert_eq!(ns_prog.imports[0].bindings[0].key.as_str(), Some("json"));
-        assert_eq!(ns_prog.imports[0].bindings[1].key.as_str(), Some("fval1"));
+        assert_eq!(ns_prog.imports[0].bindings[0].key.as_ascii(), Some("json"));
+        assert_eq!(ns_prog.imports[0].bindings[1].key.as_ascii(), Some("fval1"));
 
         let naked =
             parse_eval("import { intrinsics: ns } from core:; ns").expect("naked scheme source");
-        assert_eq!(naked.imports[0].source.as_str(), Some("core:"));
+        assert_eq!(naked.imports[0].source.as_ascii(), Some("core:"));
 
         let assign_ns = parse_eval("import fmts from core:dataFormats; fmts.json = 1")
             .expect_err("cannot assign namespace ref");
@@ -3023,7 +3023,7 @@ mod tests {
         };
         assert!(matches!(
             e.as_ref(),
-            Expr::MethodCall { name, args, .. } if name.as_str() == Some("op [..]") && args.len() == 2
+            Expr::MethodCall { name, args, .. } if name.as_ascii() == Some("op [..]") && args.len() == 2
         ));
 
         assert!(parse_eval("a[..1]").is_ok());
@@ -3119,7 +3119,7 @@ mod tests {
             else {
                 panic!("expected breaker VarRef for {src}");
             };
-            assert_eq!(name.as_str(), Some("break return"));
+            assert_eq!(name.as_ascii(), Some("break return"));
             assert_eq!(target_span.start, Some(9), "target start for {src}");
             assert_eq!(target_span.length, Some(6), "target length for {src}");
             assert_eq!(span.start, Some(9), "call start for {src}");

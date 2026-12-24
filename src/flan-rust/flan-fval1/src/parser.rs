@@ -1210,7 +1210,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             // identifier as a pickle tag (`#widget`).
             if matches!(kind, TagKind::Pickle)
                 && !is_string
-                && !tag.as_str().is_some_and(is_unquoted_pickle_tag)
+                && !tag.as_ascii().is_some_and(is_unquoted_pickle_tag)
             {
                 return Err(SyntaxError::identifier_pickle_tag(
                     self.token_str(token),
@@ -1221,7 +1221,7 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
 
         // FVAL1 tag rule (`Fval1Parser._impl_checkTag`).
-        let fits = tag.as_str().is_some_and(|s| match kind {
+        let fits = tag.as_ascii().is_some_and(|s| match kind {
             TagKind::Pickle => is_type_tag(s),
             TagKind::Hash | TagKind::QuantUnit => is_tag(s),
         });

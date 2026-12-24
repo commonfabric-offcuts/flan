@@ -2241,7 +2241,7 @@ pub(super) fn rewrite_all_state_refs(
                             let getter_name = getter_buf.into_string();
                             let is_class_meth = info.static_methods.contains(&getter_name)
                                 || getter_name
-                                    .as_str()
+                                    .as_ascii()
                                     .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s));
                             if !is_class_meth
                                 && (info.cvars.contains(name) || info.static_funcs.contains(name))
@@ -2263,7 +2263,7 @@ pub(super) fn rewrite_all_state_refs(
                             let info = &infos[cid];
                             let is_class_meth = info.static_methods.contains(name)
                                 || name
-                                    .as_str()
+                                    .as_ascii()
                                     .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
                                 || name.starts_with("op ");
                             if is_class_meth {
@@ -2300,7 +2300,7 @@ pub(super) fn rewrite_all_state_refs(
                             let info = &infos[cid];
                             let is_class_meth = info.static_methods.contains(name)
                                 || name
-                                    .as_str()
+                                    .as_ascii()
                                     .is_some_and(|s| CLASS_METHOD_NAMES.contains(&s))
                                 || name.starts_with("op ");
                             if is_class_meth {

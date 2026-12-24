@@ -28,8 +28,8 @@ use crate::session::{EvalError, InterruptSource};
 /// and `ClassLacksMethod`/`ClassLacksGetter`/`NotIndexable`/`NotCallable`/
 /// `NotSliceable` for data types and `Iota`).
 pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> RuntimeError {
-    if matches!(name.as_str(), Some("op new" | "op instanceof from")) {
-        let operator = if name.as_str() == Some("op new") {
+    if matches!(name.as_ascii(), Some("op new" | "op instanceof from")) {
+        let operator = if name.as_ascii() == Some("op new") {
             "new"
         } else {
             "instanceof"
@@ -43,7 +43,7 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
     let (form, bare) = if let Some(getter_name) = name.strip_prefix("get ") {
         ("getter", Some(getter_name))
     } else {
-        match name.as_str() {
+        match name.as_ascii() {
             Some("op []") => ("bracket", None),
             Some("op ()") => ("call", None),
             Some("op [..]") | Some("op [..!]") => ("slice", Some(name.clone())),
@@ -906,16 +906,16 @@ pub(crate) fn eval_getter(
     target: &RuntimeValue,
     name: &Wtf8String,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    if name.as_str() == Some("class") {
+    if name.as_ascii() == Some("class") {
         return Ok(Some(RuntimeValue::Class(target.class_object())));
     }
-    if name.as_str() == Some("iota")
+    if name.as_ascii() == Some("iota")
         && let Some(iota) = target.object_iota()
     {
         return Ok(Some(RuntimeValue::Iota(iota)));
     }
 
-    match (target, name.as_str()) {
+    match (target, name.as_ascii()) {
         (RuntimeValue::Iota(iota), Some("name")) => Ok(iota
             .name
             .clone()
@@ -1138,7 +1138,7 @@ pub(crate) fn eval_method_call(
     }
 
     // Universal comparison, bracket, and coercion methods.
-    match name.as_str() {
+    match name.as_ascii() {
         Some("op :==:") => {
             check_arg_count(name, 1, Some(1), args.len())?;
             return Ok(Some(RuntimeValue::Data(Value::Boolean(
@@ -1206,7 +1206,7 @@ pub(crate) fn eval_method_call(
         _ => {}
     }
 
-    match (target, name.as_str()) {
+    match (target, name.as_ascii()) {
         // Class methods (`accepts`, `assertAccepts`, `op instanceof from`, `op as from`, `op new`).
         (RuntimeValue::Class(cls), Some("accepts")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -2433,11 +2433,11 @@ pub(crate) fn check_allowed_keywords(
 ) -> Result<(), RuntimeError> {
     if keywords
         .keys()
-        .any(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+        .any(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
     {
         let keys: Vec<Wtf8String> = keywords
             .keys()
-            .filter(|k| !k.as_str().is_some_and(|s| allowed.contains(&s)))
+            .filter(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
             .cloned()
             .collect();
         return Err(problem_err(Problem::KeywordUnknown {
@@ -2607,7 +2607,7 @@ fn compute_slice_range(
             },
         )));
     }
-    let stop = if name.as_str() == Some("op [..]") {
+    let stop = if name.as_ascii() == Some("op [..]") {
         end_val + BigInt::from(1)
     } else {
         end_val.clone()
@@ -2624,10 +2624,10 @@ fn check_search_keywords(
     method_name: &Wtf8String,
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
 ) -> Result<(), RuntimeError> {
-    if keywords.keys().any(|k| k.as_str() != Some("from")) {
+    if keywords.keys().any(|k| k.as_ascii() != Some("from")) {
         let keys: Vec<Wtf8String> = keywords
             .keys()
-            .filter(|key| key.as_str() != Some("from"))
+            .filter(|key| key.as_ascii() != Some("from"))
             .cloned()
             .collect();
         return Err(problem_err(Problem::KeywordUnknown {

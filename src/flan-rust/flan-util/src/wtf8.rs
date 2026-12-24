@@ -202,7 +202,7 @@ impl Wtf8Buf {
 
     /// Appends a [`Wtf8String`].
     pub fn push_wtf8(&mut self, other: &Wtf8String) {
-        match (&mut self.form, other.as_str()) {
+        match (&mut self.form, other.as_ascii()) {
             (BufForm::Ascii(text), Some(more)) => text.push_str(more),
             _ => self.widen().extend_from_slice(&other.to_wide()),
         }
@@ -399,10 +399,10 @@ impl Wtf8String {
     /// [`Self::to_utf8`].
     ///
     /// `None` is of any other text, and not of no text. So where there may be no
-    /// name, say, `name.and_then(|n| n.as_str())` takes one which isn't ASCII for
+    /// name, say, `name.and_then(|n| n.as_ascii())` takes one which isn't ASCII for
     /// none.
     #[inline]
-    pub fn as_str(&self) -> Option<&str> {
+    pub fn as_ascii(&self) -> Option<&str> {
         match &*self.storage {
             Storage::Short { len, bytes } => {
                 Some(str::from_utf8(&bytes[..usize::from(*len)]).expect("short text is ASCII"))
@@ -414,7 +414,7 @@ impl Wtf8String {
 
     /// Returns the text in UTF-8, or `None` if it has a surrogate in it.
     pub fn to_utf8(&self) -> Option<Cow<'_, str>> {
-        if let Some(text) = self.as_str() {
+        if let Some(text) = self.as_ascii() {
             return Some(Cow::Borrowed(text));
         }
         let mut out = String::with_capacity(self.utf8_len());
@@ -427,7 +427,7 @@ impl Wtf8String {
     /// Returns the text in UTF-8, with `U+FFFD` (replacement character) for each
     /// surrogate.
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        if let Some(text) = self.as_str() {
+        if let Some(text) = self.as_ascii() {
             return Cow::Borrowed(text);
         }
         let mut out = String::with_capacity(self.utf8_len());
@@ -519,7 +519,7 @@ impl Wtf8String {
     pub fn slice_code_points(&self, start: usize, end: usize) -> Self {
         let end = end.min(self.code_point_len());
         let start = start.min(end);
-        if let Some(text) = self.as_str() {
+        if let Some(text) = self.as_ascii() {
             return Self::from_ascii(&text[start..end]);
         }
         let part = &self.to_wide()[start..end];
@@ -844,10 +844,10 @@ mod tests {
         let empty = Wtf8String::empty();
         assert!(empty.is_empty());
         assert_eq!(empty.code_point_len(), 0);
-        assert_eq!(empty.as_str(), Some(""));
+        assert_eq!(empty.as_ascii(), Some(""));
 
         let text = Wtf8String::from("héllo 😀");
-        assert_eq!(text.as_str(), None);
+        assert_eq!(text.as_ascii(), None);
         assert_eq!(text.to_utf8().as_deref(), Some("héllo 😀"));
         assert_eq!(text.to_string_lossy(), "héllo 😀");
         assert_eq!(text.code_point_len(), 7);
@@ -925,7 +925,7 @@ mod tests {
                 assert_eq!(one, expected);
                 assert_eq!(hash_of(&one), hash_of(&expected));
                 assert_eq!(cps_of(&one), cps);
-                assert_eq!(one.as_str().is_some(), is_ascii, "{one:?}");
+                assert_eq!(one.as_ascii().is_some(), is_ascii, "{one:?}");
             }
         }
     }
@@ -1183,7 +1183,7 @@ mod tests {
             ] {
                 assert_eq!(one, expected);
                 assert_eq!(hash_of(&one), hash_of(&expected));
-                assert_eq!(one.as_str(), Some(&long[..len]));
+                assert_eq!(one.as_ascii(), Some(&long[..len]));
                 assert_eq!(one.code_point_len(), len);
                 assert_eq!(
                     one.cmp(&Wtf8String::from(long.as_str())),

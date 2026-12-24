@@ -127,7 +127,7 @@ fn call_method_name_of(message: &CoreExpr) -> Option<&Wtf8String> {
                 && matches!(
                     c.message.as_ref(),
                     CoreExpr::Message(m)
-                        if m.name.as_str() == Some("message")
+                        if m.name.as_ascii() == Some("message")
                             && m.keywords.is_empty()
                             && (2..=3).contains(&m.args.len())
                 ) =>
@@ -356,10 +356,10 @@ impl ScopeMap {
     fn push(&mut self, name: Wtf8String, binding: ScopeBinding) {
         let mut flags = 0u8;
         if matches!(binding, ScopeBinding::Local) {
-            if name.as_str() == Some("this") {
+            if name.as_ascii() == Some("this") {
                 self.this_shadows += 1;
                 flags |= FLAG_THIS;
-            } else if name.as_str() == Some("class") {
+            } else if name.as_ascii() == Some("class") {
                 self.class_shadows += 1;
                 flags |= FLAG_CLASS;
             }
@@ -539,7 +539,7 @@ impl<'a> Checker<'a> {
         let is_built_in = node
             .name
             .as_ref()
-            .and_then(Wtf8String::as_str)
+            .and_then(Wtf8String::as_ascii)
             .is_some_and(|n| self.built_in_classes.contains(&n));
 
         // Phase 0.1: Instance method names & getter/operator signatures.
@@ -575,7 +575,7 @@ impl<'a> Checker<'a> {
                 break;
             }
             if !is_built_in
-                && let Some(s) = name.as_str()
+                && let Some(s) = name.as_ascii()
                 && OBJECT_METHOD_NAMES.contains(&s)
             {
                 self.record_err(
@@ -677,7 +677,7 @@ impl<'a> Checker<'a> {
                     );
                     break;
                 }
-                if let Some(s) = name.as_str()
+                if let Some(s) = name.as_ascii()
                     && CLASS_METHOD_NAMES.contains(&s)
                 {
                     self.record_err(
@@ -867,7 +867,7 @@ impl<'a> Checker<'a> {
                     ));
                     break;
                 }
-                if g.name.as_str() == Some("class") {
+                if g.name.as_ascii() == Some("class") {
                     found = Some((
                         gspan.cloned(),
                         gptr,
@@ -1836,7 +1836,7 @@ fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String>
     if !name.starts_with("op ") {
         return None;
     }
-    let Some(s) = name.as_str() else {
+    let Some(s) = name.as_ascii() else {
         return Some(if is_static {
             format!(
                 "Cannot define static method `{shown}`: no operator a class may define for itself calls it."
@@ -3290,7 +3290,7 @@ pub(crate) fn check_core_classes_in_expr(
                             opt_span_or(sr.span.as_ref(), here),
                             NodePtr::Expr(expr),
                         );
-                        if !matches!(sr.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_str() == Some("class"))
+                        if !matches!(sr.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_ascii() == Some("class"))
                         {
                             stack.push(Frame::Expr(&sr.target, here));
                         }
@@ -3299,7 +3299,7 @@ pub(crate) fn check_core_classes_in_expr(
                         if matches!(c.target.as_ref(), CoreExpr::Super(_)) {
                             // `super` as call target is claimed by the call.
                             stack.push(Frame::Expr(&c.message, here));
-                        } else if matches!(c.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_str() == Some("class"))
+                        } else if matches!(c.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_ascii() == Some("class"))
                         {
                             let shown = call_method_name_of(&c.message);
                             checker.on_class_side_call(

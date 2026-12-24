@@ -3917,10 +3917,13 @@ mod tests {
         };
         assert_eq!(f.args.len(), 2);
         assert_eq!(
-            f.args[0].name.as_ref().and_then(|s| s.as_str()),
+            f.args[0].name.as_ref().and_then(|s| s.as_ascii()),
             Some("emit result")
         );
-        assert_eq!(f.args[1].name.as_ref().and_then(|s| s.as_str()), Some("it"));
+        assert_eq!(
+            f.args[1].name.as_ref().and_then(|s| s.as_ascii()),
+            Some("it")
+        );
 
         let core_without = parse_and_lower("1; 2", ParseMode::TopLevel, false, &[], Some(None))
             .expect("topLevel without itemName lowers");
@@ -3929,7 +3932,7 @@ mod tests {
         };
         assert_eq!(f2.args.len(), 1);
         assert_eq!(
-            f2.args[0].name.as_ref().and_then(|s| s.as_str()),
+            f2.args[0].name.as_ref().and_then(|s| s.as_ascii()),
             Some("emit result")
         );
 
@@ -4194,26 +4197,29 @@ unused fn f(a) => a
 ";
         let with_docs = parse_and_lower(src, ParseMode::Program, true, &[], None).unwrap();
         assert_eq!(
-            with_docs.doc.as_ref().and_then(|s| s.as_str()),
+            with_docs.doc.as_ref().and_then(|s| s.as_ascii()),
             Some("File doc.\n")
         );
         let CoreExpr::Block(b) = &*with_docs.body else {
             panic!("expected Block");
         };
         assert_eq!(
-            b.vars[0].doc.as_ref().and_then(|s| s.as_str()),
+            b.vars[0].doc.as_ref().and_then(|s| s.as_ascii()),
             Some("Const doc.\n")
         );
         let CoreBlockDef::Function(f) = &b.funcs[0] else {
             panic!("expected Function");
         };
-        assert_eq!(f.doc.as_ref().and_then(|s| s.as_str()), Some("Func doc.\n"));
         assert_eq!(
-            f.args[0].doc.as_ref().and_then(|s| s.as_str()),
+            f.doc.as_ref().and_then(|s| s.as_ascii()),
+            Some("Func doc.\n")
+        );
+        assert_eq!(
+            f.args[0].doc.as_ref().and_then(|s| s.as_ascii()),
             Some("Arg doc.\n")
         );
         assert_eq!(
-            f.result_doc.as_ref().and_then(|s| s.as_str()),
+            f.result_doc.as_ref().and_then(|s| s.as_ascii()),
             Some("Return doc.\n")
         );
 
@@ -4295,7 +4301,7 @@ class C {
             let outer_vars: Vec<_> = outer
                 .vars
                 .iter()
-                .map(|v| v.name.as_str().unwrap())
+                .map(|v| v.name.as_ascii().unwrap())
                 .collect();
             assert_eq!(outer_vars, vec!["exit"], "outer vars for {src}");
             assert_eq!(outer.statements.len(), 1, "outer statements for {src}");
@@ -4308,9 +4314,9 @@ class C {
             let mut inside_names: Vec<_> = inner
                 .vars
                 .iter()
-                .map(|v| v.name.as_str().unwrap())
+                .map(|v| v.name.as_ascii().unwrap())
                 .collect();
-            inside_names.extend(inner.funcs.iter().filter_map(|d| d.name()?.as_str()));
+            inside_names.extend(inner.funcs.iter().filter_map(|d| d.name()?.as_ascii()));
             assert_eq!(inside_names, expected_inside, "inside names for {src}");
             assert_eq!(inner.span, outer.span, "inner/outer span match for {src}");
         }

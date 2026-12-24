@@ -224,18 +224,18 @@ pub(crate) fn is_lack_of_location_problem(pickle: &flan_data_model::FabricPickle
     let Value::Record(ref rec) = *pickle.payload() else {
         return false;
     };
-    match pickle.tag().as_str() {
+    match pickle.tag().as_ascii() {
         Some("core.problem.ClassLacksMethod@1") => matches!(
             rec.get(&Wtf8String::from("name")),
-            Some(Value::Symbol(s)) if s.as_str() == Some("get location")
+            Some(Value::Symbol(s)) if s.as_ascii() == Some("get location")
         ),
         Some("core.problem.ObjectLacksMethod@1") => {
             matches!(
                 rec.get(&Wtf8String::from("form")),
-                Some(Value::Symbol(s)) if s.as_str() == Some("getter")
+                Some(Value::Symbol(s)) if s.as_ascii() == Some("getter")
             ) && matches!(
                 rec.get(&Wtf8String::from("name")),
-                Some(Value::Symbol(s)) if s.as_str() == Some("location")
+                Some(Value::Symbol(s)) if s.as_ascii() == Some("location")
             )
         }
         _ => false,

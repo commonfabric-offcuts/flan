@@ -115,7 +115,7 @@ impl CollectionIterState {
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
         heap: &SessionHeap,
     ) -> Result<Option<IterStep>, EvalError> {
-        let m = name.as_str();
+        let m = name.as_ascii();
         let is_hof = matches!(
             (recv, m),
             (

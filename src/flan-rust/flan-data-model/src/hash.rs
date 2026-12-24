@@ -296,7 +296,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
     /// generic `tags::QUANT` unit-and-number form).
     #[inline]
     pub fn write_quant(&mut self, unit: &Wtf8String, value: &QuantNumber) {
-        if let Some(unit_str) = unit.as_str()
+        if let Some(unit_str) = unit.as_ascii()
             && let Some(tag) = standard_quant_hash_tag(unit_str)
             && let QuantNumber::Int(n) = value
         {
@@ -390,7 +390,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
                         self.write_bytes(payload);
                     }
                     Value::Quant { unit, value } => {
-                        if let Some(unit_str) = unit.as_wtf8().as_str()
+                        if let Some(unit_str) = unit.as_wtf8().as_ascii()
                             && let Some(tag) = standard_quant_hash_tag(unit_str)
                             && let QuantNumber::Int(n) = value
                         {
@@ -516,7 +516,7 @@ pub fn flan_stream(value: &Value) -> Vec<u8> {
 /// Hashes a pure data [`Value`] under the named algorithm (`fid1`, `flan`, or
 /// `sha256`), returning a `Value::Hash` or a catalog [`RuntimeError`].
 pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, RuntimeError> {
-    match algorithm.as_str() {
+    match algorithm.as_ascii() {
         Some("fid1") => {
             let digest = fid1_digest(value)?;
             Value::hash("fid1", digest.as_slice())
@@ -623,7 +623,7 @@ mod tests {
         let split_val = Value::String(split);
         let err = fid1_digest(&split_val).unwrap_err();
         assert_eq!(
-            err.problem().tag().as_str(),
+            err.problem().tag().as_ascii(),
             Some("core.problem.SplitSurrogatePairNotHashable@1")
         );
         assert_eq!(

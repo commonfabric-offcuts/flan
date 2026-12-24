@@ -909,7 +909,7 @@ pub(crate) fn compile_core_program(
 // ---------------------------------------------------------------------------
 
 fn infix_op_from_name(name: &Wtf8String) -> Option<BinaryOp> {
-    match name.as_str()? {
+    match name.as_ascii()? {
         "infix +" => Some(BinaryOp::Add),
         "infix -" => Some(BinaryOp::Sub),
         "infix *" => Some(BinaryOp::Mul),
@@ -942,7 +942,7 @@ fn infix_op_from_name(name: &Wtf8String) -> Option<BinaryOp> {
 }
 
 fn unary_op_from_name(name: &Wtf8String) -> Option<UnaryOp> {
-    match name.as_str()? {
+    match name.as_ascii()? {
         "op !" => Some(UnaryOp::Not),
         "op ~" => Some(UnaryOp::BitNot),
         "op -" => Some(UnaryOp::Neg),
@@ -1009,7 +1009,7 @@ fn match_message_parts(expr: &CoreExpr) -> Option<MatchedMessageParts<'_>> {
     let CoreExpr::Message(msg) = &*call.message else {
         return None;
     };
-    if msg.name.as_str() != Some("message")
+    if msg.name.as_ascii() != Some("message")
         || !msg.keywords.is_empty()
         || !(2..=3).contains(&msg.args.len())
     {
@@ -1074,7 +1074,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     let CoreExpr::Message(msg) = &*else_call.message else {
         return None;
     };
-    if msg.name.as_str() != Some("array") || !msg.keywords.is_empty() || msg.args.len() != 1 {
+    if msg.name.as_ascii() != Some("array") || !msg.keywords.is_empty() || msg.args.len() != 1 {
         return None;
     }
     let CoreExpr::VarRef(arg_ref) = &msg.args[0] else {
@@ -1090,7 +1090,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
 /// are where each is written by itself.
 fn is_call_of_record(expr: &CoreExpr) -> bool {
     matches!(expr, CoreExpr::Call(c) if matches!(&*c.target, CoreExpr::Intrinsics)
-        && matches!(&*c.message, CoreExpr::Message(m) if m.name.as_str() == Some("record")))
+        && matches!(&*c.message, CoreExpr::Message(m) if m.name.as_ascii() == Some("record")))
 }
 
 /// If `args_expr` is `Literal([])` or `intrinsics.array(e0, e1, ...)`, returns
@@ -1107,7 +1107,7 @@ fn match_static_array_args(
             let CoreExpr::Message(m) = &*c.message else {
                 return None;
             };
-            if m.name.as_str() == Some("array") && m.keywords.is_empty() {
+            if m.name.as_ascii() == Some("array") && m.keywords.is_empty() {
                 Some((&m.args, c.span.as_ref(), m.span.as_ref()))
             } else {
                 None
@@ -1709,7 +1709,7 @@ impl<'a> Compiler<'a> {
             && let (Some(src), Some(exports)) =
                 (self.env.module_iota_source, self.env.module_exports)
             && exports.contains(name)
-            && let Some(n) = name.as_str()
+            && let Some(n) = name.as_ascii()
         {
             let unique = format!("{src}.{n}");
             let id = system_iotas::try_id_of(&unique).unwrap_or(system_iotas::INTERNAL_ID);
@@ -1722,7 +1722,7 @@ impl<'a> Compiler<'a> {
             && let (Some(src), Some(exports)) =
                 (self.env.module_iota_source, self.env.module_exports)
             && exports.contains(name)
-            && let Some(n) = name.as_str()
+            && let Some(n) = name.as_ascii()
         {
             let unique = format!("{src}.{n}");
             let cls_id = system_iotas::try_id_of(&unique).unwrap_or(system_iotas::INTERNAL_ID);
@@ -1786,7 +1786,7 @@ impl<'a> Compiler<'a> {
         if let Some(v) = self.env.grants.get(name) {
             return ResolvedOuter::Const(Some(self.intern_const(v.clone())));
         }
-        if self.env.is_repl && self.env.auto_last_value && name.as_str() == Some("_") {
+        if self.env.is_repl && self.env.auto_last_value && name.as_ascii() == Some("_") {
             let cidx = self.env.last_value.map(|v| self.intern_const(v.clone()));
             return ResolvedOuter::Const(cidx);
         }
@@ -1823,7 +1823,7 @@ impl<'a> Compiler<'a> {
             if boundary.self_name.as_ref().is_some_and(|sn| sn == name) {
                 return;
             }
-            if name.as_str() == Some("break return") && boundary.has_return_breaker {
+            if name.as_ascii() == Some("break return") && boundary.has_return_breaker {
                 boundary.is_return_breaker_reachable = true;
                 return;
             }
@@ -1861,7 +1861,7 @@ impl<'a> Compiler<'a> {
         name: &Wtf8String,
         site_for_current: Option<PromotableSite>,
     ) -> VarLoc {
-        if name.as_str() != Some("break return") && !self.bound_names.contains_key(name) {
+        if name.as_ascii() != Some("break return") && !self.bound_names.contains_key(name) {
             return match self.resolve_external(name) {
                 ResolvedOuter::Const(c) => VarLoc::ConstVal(c),
                 ResolvedOuter::TopLevelCell(cid) => VarLoc::TopLevelCell(cid),
@@ -1929,7 +1929,8 @@ impl<'a> Compiler<'a> {
                 VarLoc::CaptureVal(cap_idx)
             };
         }
-        if name.as_str() == Some("break return") && self.boundaries[start_idx].has_return_breaker {
+        if name.as_ascii() == Some("break return") && self.boundaries[start_idx].has_return_breaker
+        {
             let slot = self.ensure_return_breaker_slot(start_idx);
             return VarLoc::LocalVal(slot);
         }
@@ -1996,7 +1997,7 @@ impl<'a> Compiler<'a> {
                 found_at = Some((b, origin, false));
                 break;
             }
-            if name.as_str() == Some("break return") && self.boundaries[b].has_return_breaker {
+            if name.as_ascii() == Some("break return") && self.boundaries[b].has_return_breaker {
                 let slot = self.ensure_return_breaker_slot(b);
                 found_at = Some((b, CaptureOrigin::Local(slot), false));
                 break;
@@ -2171,7 +2172,7 @@ impl<'a> Compiler<'a> {
         } else {
             StaticRefContext::Instance
         };
-        if tname.as_str() == Some("class") {
+        if tname.as_ascii() == Some("class") {
             return side;
         }
         for b in &self.boundaries[(lvl_idx + 1)..] {
@@ -2222,7 +2223,7 @@ impl<'a> Compiler<'a> {
                 if b.self_name.as_ref().is_some_and(|sn| sn == name) {
                     break 'find AssignMeta::NotAVariable;
                 }
-                if name.as_str() == Some("break return") && b.has_return_breaker {
+                if name.as_ascii() == Some("break return") && b.has_return_breaker {
                     break 'find AssignMeta::NotAVariable;
                 }
             }
@@ -2241,7 +2242,7 @@ impl<'a> Compiler<'a> {
             }
             if self.env.prelude.contains_key(name)
                 || self.env.grants.contains_key(name)
-                || (self.env.is_repl && self.env.auto_last_value && name.as_str() == Some("_"))
+                || (self.env.is_repl && self.env.auto_last_value && name.as_ascii() == Some("_"))
             {
                 break 'find AssignMeta::NotAVariable;
             }
@@ -2826,7 +2827,7 @@ impl<'a> Compiler<'a> {
                         Span,
                     ) = match fn_def.expr.as_ref() {
                         CoreExpr::Block(b)
-                            if b.breaker_name.as_ref().and_then(Wtf8String::as_str)
+                            if b.breaker_name.as_ref().and_then(Wtf8String::as_ascii)
                                 == Some("break return")
                                 && b.vars.is_empty()
                                 && b.funcs.is_empty()
@@ -3967,7 +3968,7 @@ impl<'a> Compiler<'a> {
         target: &CoreExpr,
         method_name: &Wtf8String,
     ) -> Option<LocalEscapeKind> {
-        if method_name.as_str() != Some("break") {
+        if method_name.as_ascii() != Some("break") {
             return None;
         }
         let CoreExpr::VarRef(vr) = target else {
@@ -3981,7 +3982,7 @@ impl<'a> Compiler<'a> {
         match top.lookup_local_or_breaker(&vr.name) {
             Some(Ok(_)) => None, // shadowed by a regular variable
             Some(Err(brk)) => Some(LocalEscapeKind::Block(brk.expr_id)),
-            None if vr.name.as_str() == Some("break return") && has_ret => {
+            None if vr.name.as_ascii() == Some("break return") && has_ret => {
                 Some(LocalEscapeKind::Return)
             }
             None => None,
@@ -4075,7 +4076,7 @@ impl<'a> Compiler<'a> {
                     return;
                 }
                 if msg.args.is_empty() {
-                    let cls = match msg.name.as_str() {
+                    let cls = match msg.name.as_ascii() {
                         Some("get Array") => Some(BuiltinClass::Array),
                         Some("get Record") => Some(BuiltinClass::Record),
                         _ => None,
@@ -4090,7 +4091,7 @@ impl<'a> Compiler<'a> {
 
             // A2: `IsVoid(x)."op !"()` -> `IsPresent(x)`.
             if let CoreExpr::IsVoid(iv) = &*call.target
-                && msg.name.as_str() == Some("op !")
+                && msg.name.as_ascii() == Some("op !")
                 && msg.args.is_empty()
                 && msg.keywords.is_empty()
             {
@@ -4144,7 +4145,7 @@ impl<'a> Compiler<'a> {
             }
 
             // A4: Direct same-frame escape (`return`, `break`, `continue`, `break <name>`).
-            let is_escape_call = msg.name.as_str() == Some("break")
+            let is_escape_call = msg.name.as_ascii() == Some("break")
                 && matches!(
                     &*call.target,
                     CoreExpr::VarRef(v) if v.name.starts_with("break ")
@@ -4207,12 +4208,13 @@ impl<'a> Compiler<'a> {
 
             // A8: Chain of 2+ `.overlay(...)` / `.without(...)` calls rooted at
             // a `Record` literal (e.g. record literals with `delete` entries).
-            if msg.keywords.is_empty() && matches!(msg.name.as_str(), Some("overlay" | "without")) {
+            if msg.keywords.is_empty() && matches!(msg.name.as_ascii(), Some("overlay" | "without"))
+            {
                 let mut raw_steps: Vec<(bool, &'a [CoreExpr], Span, Span, Span)> = Vec::new();
                 let mut chain_around = self.cur_span().clone();
                 let mut chain_outer = call_span.clone();
                 raw_steps.push((
-                    msg.name.as_str() == Some("overlay"),
+                    msg.name.as_ascii() == Some("overlay"),
                     &msg.args,
                     call_span.clone(),
                     chain_around.clone(),
@@ -4222,7 +4224,7 @@ impl<'a> Compiler<'a> {
                 while let CoreExpr::Call(inner) = cur
                     && let CoreExpr::Message(imsg) = &*inner.message
                     && imsg.keywords.is_empty()
-                    && matches!(imsg.name.as_str(), Some("overlay" | "without"))
+                    && matches!(imsg.name.as_ascii(), Some("overlay" | "without"))
                 {
                     let inner_own = resolve_span_against(inner.span.as_ref(), &chain_around);
                     if span_non_empty(&inner_own) {
@@ -4236,7 +4238,7 @@ impl<'a> Compiler<'a> {
                     };
                     let imsg_span = resolve_span_against(imsg.span.as_ref(), &chain_around);
                     raw_steps.push((
-                        imsg.name.as_str() == Some("overlay"),
+                        imsg.name.as_ascii() == Some("overlay"),
                         &imsg.args,
                         step_span,
                         chain_around.clone(),
@@ -4292,7 +4294,9 @@ impl<'a> Compiler<'a> {
             }
 
             // A7: Index fast path (`op []` with 1 positional arg, no keywords).
-            if msg.name.as_str() == Some("op []") && msg.args.len() == 1 && msg.keywords.is_empty()
+            if msg.name.as_ascii() == Some("op []")
+                && msg.args.len() == 1
+                && msg.keywords.is_empty()
             {
                 let tid = self.reserve_expr();
                 let k_inner = self.reserve_expr();
@@ -4313,7 +4317,7 @@ impl<'a> Compiler<'a> {
             }
 
             // A8: Direct call fast path (`op ()`).
-            if msg.name.as_str() == Some("op ()") {
+            if msg.name.as_ascii() == Some("op ()") {
                 let tid = self.reserve_expr();
                 let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Call {
@@ -4332,7 +4336,7 @@ impl<'a> Compiler<'a> {
 
             // A9: General static method call.
             let tid = self.reserve_expr();
-            if msg.name.as_str() == Some("break") {
+            if msg.name.as_ascii() == Some("break") {
                 self.break_targets.insert(tid);
             }
             let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
@@ -4387,7 +4391,7 @@ impl<'a> Compiler<'a> {
                 }
             } else {
                 let tid = self.reserve_expr();
-                if method_name.as_str() == Some("break") {
+                if method_name.as_ascii() == Some("break") {
                     self.break_targets.insert(tid);
                 }
                 CallTargetSpec::Expr(tid)
@@ -4465,7 +4469,7 @@ impl<'a> Compiler<'a> {
                 return;
             }
             let tid = self.reserve_expr();
-            if m.name().as_str() == Some("break") {
+            if m.name().as_ascii() == Some("break") {
                 self.break_targets.insert(tid);
             }
             self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {

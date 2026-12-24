@@ -95,9 +95,10 @@ Whatever makes a string therefore goes through the type or its builder, which
 see to the form. Going to UTF-8 and back is for the edges: input, output, source
 text, and hashing.
 
-What can go wrong unnoticed there is `Wtf8String::as_str()`, which gives a `str`
-only for ASCII. That suits a comparison with a name of the system's own, and is
-wrong for text which may be anything, for which there is `to_utf8()`.
+`Wtf8String::as_ascii()` gives a text as a `str` only if it is ASCII. That suits
+a comparison with a name of the system's own. For text which may be anything,
+`to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily taken
+for no text, which goes wrong unnoticed.
 
 ## Flan's parsed form and its evaluation
 

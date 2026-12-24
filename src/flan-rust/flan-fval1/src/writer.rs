@@ -832,7 +832,7 @@ fn indent_str_step(level: usize, step: usize) -> String {
 }
 
 fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
-    if let Some(utf8) = s.as_str()
+    if let Some(utf8) = s.as_ascii()
         && is_unquoted_tag(utf8)
     {
         return format!("@{utf8}");
@@ -842,7 +842,7 @@ fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
 
 /// Formats a record key or object name (`Fval1Writer.#keyText`).
 pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
-    if let Some(utf8) = k.as_str()
+    if let Some(utf8) = k.as_ascii()
         && is_unquoted_key(utf8)
     {
         return utf8.to_string();
@@ -852,7 +852,7 @@ pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
 
 /// Formats an identifier or quoted name (`Fval1Writer.#nameText`).
 pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
-    if let Some(utf8) = name.as_str()
+    if let Some(utf8) = name.as_ascii()
         && is_identifier(utf8)
     {
         return utf8.to_string();
@@ -862,7 +862,7 @@ pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
 
 /// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
 pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> String {
-    if let Some(utf8) = tag.as_str() {
+    if let Some(utf8) = tag.as_ascii() {
         let unquoted = if is_pickle {
             is_unquoted_pickle_tag(utf8)
         } else {
@@ -883,7 +883,7 @@ fn format_tag(
 ) -> Result<String, RuntimeError> {
     match mode {
         FormatMode::Fval1 { .. } => {
-            if let Some(utf8) = tag.as_str() {
+            if let Some(utf8) = tag.as_ascii() {
                 let valid = match kind {
                     TagKind::Pickle => is_type_tag(utf8),
                     TagKind::Hash | TagKind::QuantUnit => is_tag(utf8),
@@ -913,7 +913,7 @@ fn format_tag(
             }
         }
         FormatMode::Debug => {
-            if let Some(utf8) = tag.as_str() {
+            if let Some(utf8) = tag.as_ascii() {
                 let unquoted = match kind {
                     TagKind::Pickle => is_unquoted_pickle_tag(utf8),
                     TagKind::Hash | TagKind::QuantUnit => is_unquoted_tag(utf8),
@@ -1241,7 +1241,7 @@ mod tests {
         // Catalog problem renders its message.
         let sym_err = RuntimeError::symbol_too_long();
         assert_eq!(
-            message_of(sym_err.problem()).as_str(),
+            message_of(sym_err.problem()).as_ascii(),
             Some("`symbol` too long: more than 1024 code points.")
         );
 
@@ -1253,7 +1253,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            message_of(unit_err.problem()).as_str(),
+            message_of(unit_err.problem()).as_ascii(),
             Some("Cannot compare quants of different units: `\\u{d800}`, `s`.")
         );
 
@@ -1269,7 +1269,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&user_pickle).as_str(),
+            message_of(&user_pickle).as_ascii(),
             Some("#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}")
         );
 
@@ -1282,7 +1282,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&surr_pickle).as_str(),
+            message_of(&surr_pickle).as_ascii(),
             Some("#my.Oops@1{s:\"\\u{d800}\"}")
         );
 
@@ -1293,7 +1293,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&malformed).as_str(),
+            message_of(&malformed).as_ascii(),
             Some("#core.problem.SymbolTooLong@1{}")
         );
     }
@@ -1464,7 +1464,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            message_of(&pickle).as_str(),
+            message_of(&pickle).as_ascii(),
             Some("#core.problem.NotWellFormed@1{line:1,message:\"Oops.\"}")
         );
     }

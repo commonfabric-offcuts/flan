@@ -142,7 +142,7 @@ impl Parser<'_> {
         }
         let takes = match (rules.kind, form) {
             (ArgListKind::Throw { .. }, KeywordForm::Named(key)) => {
-                matches!(key.as_str(), Some("cause" | "stack"))
+                matches!(key.as_ascii(), Some("cause" | "stack"))
             }
             (ArgListKind::Throw { .. }, _) => false,
             _ => true,

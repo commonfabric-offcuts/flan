@@ -1525,7 +1525,7 @@ mod tests {
         map.insert(Wtf8String::from("b"), Value::int(2));
         map.insert(Wtf8String::from("a"), Value::int(1));
         let rec = FabricRecord::from_map(map).unwrap();
-        let keys: Vec<&str> = rec.keys().map(|k| k.as_str().unwrap()).collect();
+        let keys: Vec<&str> = rec.keys().map(|k| k.as_ascii().unwrap()).collect();
         assert_eq!(keys, vec!["a", "b"]);
     }
 
@@ -1579,7 +1579,7 @@ mod tests {
         let deep_other = nested_arrays(MAX_COMPARE_DEPTH + 1, Value::int(1));
         let eq_err = deep.data_equals(&deep_other).unwrap_err();
         assert_eq!(
-            eq_err.problem().tag().as_str(),
+            eq_err.problem().tag().as_ascii(),
             Some("core.problem.ComparedTooDeep@1")
         );
         assert!(eq_err.ends_run());
@@ -1692,7 +1692,7 @@ mod tests {
         let hole_err = FabricMessage::new(Wtf8String::from("m"), with_hole, FabricRecord::empty())
             .unwrap_err();
         assert_eq!(
-            hole_err.problem().tag().as_str(),
+            hole_err.problem().tag().as_ascii(),
             Some("core.problem.ArgsHaveHole@1")
         );
     }
@@ -1775,7 +1775,7 @@ mod tests {
             .unwrap_err();
         assert!(err.ends_run());
         assert_eq!(
-            err.message().as_ref().and_then(Wtf8String::as_str),
+            err.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Array too long: more than 4294967295 elements.")
         );
 
@@ -1813,7 +1813,7 @@ mod tests {
         let err = Value::checked_int(over_limit.clone()).unwrap_err();
         assert!(err.ends_run());
         assert_eq!(
-            err.message().as_ref().and_then(Wtf8String::as_str),
+            err.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("`int` too large: more than 524288 bits.")
         );
         assert!(Value::checked_int(-over_limit).is_err());

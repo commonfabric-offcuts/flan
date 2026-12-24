@@ -2660,7 +2660,7 @@ fn templates_enforce_max_string_length_utf16_bound() {
 }
 
 // What takes text as UTF-8 takes any text which has no surrogate, and not only
-// ASCII, which is all that `Wtf8String::as_str()` gives.
+// ASCII, which is all that `Wtf8String::as_ascii()` gives.
 #[test]
 fn takes_text_which_is_not_ascii_as_utf8() {
     let printed = |src: &str| eval_debug(src, ParseMode::Program).1;
@@ -6489,7 +6489,7 @@ fn result_guard_and_frame_exit_errors_unwind_cleanly_across_catch_and_finally() 
         "stack overflow must be unlocated: {re:?}"
     );
     assert_eq!(
-        re.problem().tag().as_str(),
+        re.problem().tag().as_ascii(),
         Some("core.problem.EngineFailure@1")
     );
 }

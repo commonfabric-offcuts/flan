@@ -57,7 +57,7 @@ pub fn is_reserved_word(word: &str) -> bool {
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
 pub fn reference_text_of(name: &Wtf8String) -> String {
-    if let Some(s) = name.as_str() {
+    if let Some(s) = name.as_ascii() {
         if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
             return s.to_string();
         }

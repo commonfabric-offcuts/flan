@@ -383,7 +383,7 @@ fn prepare_module_step(
     let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
 
     for imp in &parsed.program.imports {
-        let Some(src_str) = imp.source.as_str() else {
+        let Some(src_str) = imp.source.as_ascii() else {
             return Err(system_flan_error(
                 source_path,
                 format!("Unknown import source `{}`.", content_of_wtf8(&imp.source)),
@@ -407,7 +407,7 @@ fn prepare_module_step(
         for b in &imp.bindings {
             if from_scheme == "core" && from_path.is_empty() {
                 // Naked `core:` import inside a module.
-                let key_str = b.key.as_str().unwrap_or("");
+                let key_str = b.key.as_ascii().unwrap_or("");
                 let is_self_naked = scheme == "core" && key_str == name;
                 if !is_self_naked && vats.module_library().has("core", key_str) {
                     match next_step_recursive("core", key_str, chain, vats, current_vat)? {
