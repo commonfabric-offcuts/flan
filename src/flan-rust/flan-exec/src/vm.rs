@@ -296,6 +296,16 @@ impl CallBuiltIns {
         Self::same(BuiltInFrames::single(name, source))
     }
 
+    /// Returns the frames for an error of a call into another vat: the method called has one,
+    /// unless a built-in makes the call, or nothing in the calling vat does.
+    fn of_vat_call(&self, method_name: BuiltInName, call_site: Site) -> BuiltInFrames {
+        if call_site == Site::Nowhere || self.is_callback || self.is_checking_arg {
+            self.for_call.clone()
+        } else {
+            self.for_call.with_inner(method_name, "core:base")
+        }
+    }
+
     fn implicit_guard(outer: &BuiltInFrames, is_outermost: bool) -> Self {
         Self {
             is_callback: true,
@@ -711,7 +721,7 @@ enum GuardEvalCont {
     /// on `true`, throws `NotAccepted` at `call_site` on `false`.
     AssertAccepts {
         guard: GuardHandle,
-        item_class: Wtf8String,
+        item: RuntimeValue,
         call_site: Site,
         mode: GuardCallMode,
     },
@@ -747,7 +757,10 @@ enum GuardEvalCont {
 impl GuardEvalCont {
     fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
-            Self::AssertAccepts { guard, .. } => marker.mark_guard(guard.id),
+            Self::AssertAccepts { guard, item, .. } => {
+                marker.mark_guard(guard.id);
+                marker.mark_value(item);
+            }
             Self::FromResult { .. } | Self::UserAcceptsResult { .. } => {}
             Self::Union { members, item, .. } => {
                 for m in members {
@@ -786,7 +799,7 @@ enum CoercionCont {
     /// Continuation after a user-defined or forwarded `target."op as from"(val)`
     /// coercion call.
     AfterOpAsFrom {
-        from_class_name: Wtf8String,
+        val: RuntimeValue,
         target: CoercionTarget,
         call_site: Site,
     },
@@ -795,7 +808,7 @@ enum CoercionCont {
     VerifyInstanceOf {
         ans: RuntimeValue,
         method_name: &'static str,
-        target_name: Wtf8String,
+        target: CoercionTarget,
         call_site: Site,
     },
 }
@@ -809,15 +822,13 @@ impl CoercionCont {
                 marker.mark_value(val);
                 marker.mark_value(&RuntimeValue::Forwarder(target_fwd.clone()));
             }
-            Self::AfterOpAs { val, target, .. } => {
+            Self::AfterOpAs { val, target, .. }
+            | Self::AfterOpAsFrom { val, target, .. }
+            | Self::VerifyInstanceOf {
+                ans: val, target, ..
+            } => {
                 marker.mark_value(val);
                 target.trace_gc(marker);
-            }
-            Self::AfterOpAsFrom { target, .. } => {
-                target.trace_gc(marker);
-            }
-            Self::VerifyInstanceOf { ans, .. } => {
-                marker.mark_value(ans);
             }
         }
     }
@@ -829,18 +840,10 @@ struct VatCallCont {
     callee_vat: VatId,
     is_init: bool,
     callee_call_base: usize,
+    method_name: BuiltInName,
     call_site: Site,
-    call_built_ins: BuiltInFrames,
-    /// Caller-side built-in frames for errors about making the call itself
-    /// (`CallBuiltIns::for_call`), used when a forwarder call fails before
-    /// any Flan code of `callee_vat` runs.
-    caller_for_call_built_ins: BuiltInFrames,
-    /// Whether the caller invoked this forwarder from a built-in callback
-    /// (such as `[1].map(f)` or `fval1.readToEnd(s)`).
-    caller_is_callback: bool,
-    /// Whether the caller invoked this forwarder as an implicit guard check
-    /// (`const`, `let`, assignment, member, function result, or argument).
-    caller_is_implicit_guard: bool,
+    /// What the calling vat says of built-ins, for errors about making the call.
+    built_ins: CallBuiltIns,
 }
 
 struct VatMakeModuleCont {
@@ -1625,6 +1628,22 @@ impl<'a> Vm<'a> {
         Ok(cell.value.clone())
     }
 
+    /// Reads `this` or `class`, whichever `name` is, for a form at `span` which uses it
+    /// without its being written there.
+    fn read_implied_var(
+        &self,
+        loc: VarLoc,
+        name: &str,
+        span: &Span,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        let name = match loc {
+            VarLoc::Unbound => Wtf8String::from(name),
+            // The name is just for the error of its being unbound.
+            _ => Wtf8String::empty(),
+        };
+        self.read_var_loc(loc, &name, span)
+    }
+
     fn read_var_loc(
         &self,
         loc: VarLoc,
@@ -1917,12 +1936,11 @@ impl<'a> Vm<'a> {
                 outer_built_ins,
                 is_outermost,
             };
-            let item_class = value.class_name_wtf8();
             self.cont_stack.push(Cont::GuardCheckAfter(Box::new(after)));
             self.cont_stack
                 .push(Cont::GuardEval(Box::new(GuardEvalCont::AssertAccepts {
                     guard: gh.clone(),
-                    item_class,
+                    item: value.clone(),
                     call_site,
                     mode: mode.clone(),
                 })));
@@ -2144,7 +2162,7 @@ impl<'a> Vm<'a> {
         match cont {
             GuardEvalCont::AssertAccepts {
                 guard,
-                item_class,
+                item,
                 call_site,
                 mode,
             } => {
@@ -2152,6 +2170,7 @@ impl<'a> Vm<'a> {
                 if accepted {
                     Ok(VmAction::Value(None))
                 } else {
+                    let item_class = item.class_name_wtf8();
                     let problem = if let Some(ref sp) = guard.span {
                         Problem::NotAccepted {
                             guard_name: None,
@@ -2620,10 +2639,11 @@ impl<'a> Vm<'a> {
                 unreachable!();
             };
             self.current_vat = call.caller_vat;
-            if call.caller_is_callback || call.caller_is_implicit_guard {
-                *built_ins = call.caller_for_call_built_ins;
+            let caller = call.built_ins;
+            if caller.is_callback || caller.is_implicit_guard {
+                *built_ins = caller.for_call;
             } else {
-                *built_ins = built_ins.with_outer(&call.caller_for_call_built_ins);
+                *built_ins = built_ins.with_outer(&caller.for_call);
             }
             let call_span = self.span_at(call.call_site);
             if span_non_empty(&call_span) {
@@ -3064,8 +3084,7 @@ impl<'a> Vm<'a> {
                 ..
             } => {
                 let this_val = if let Some(loc) = this_loc {
-                    let this_name = Wtf8String::from("this");
-                    self.read_var_loc(*loc, &this_name, span)?
+                    self.read_implied_var(*loc, "this", span)?
                 } else {
                     None
                 };
@@ -3123,13 +3142,11 @@ impl<'a> Vm<'a> {
         class_loc: VarLoc,
         span: &Span,
     ) -> Result<CallReceiver, EvalError> {
-        let this_name = Wtf8String::from("this");
-        let class_name = Wtf8String::from("class");
         let this_val = self
-            .read_var_loc(this_loc, &this_name, span)?
+            .read_implied_var(this_loc, "this", span)?
             .expect("`this` in class scope");
         let class_val = self
-            .read_var_loc(class_loc, &class_name, span)?
+            .read_implied_var(class_loc, "class", span)?
             .expect("`class` in class scope");
         let RuntimeValue::Class(ClassObject::UserClass(ref class_handle)) = class_val else {
             unreachable!("`class` in super call is a UserClass");
@@ -3382,10 +3399,9 @@ impl<'a> Vm<'a> {
                         callee_vat,
                         is_init,
                         callee_call_base,
+                        method_name,
                         call_site,
-                        call_built_ins,
-                        caller_for_call_built_ins,
-                        ..
+                        built_ins,
                     } = *call;
                     self.call_stack.truncate(callee_call_base);
                     self.current_vat = caller_vat;
@@ -3400,8 +3416,10 @@ impl<'a> Vm<'a> {
                                 );
                             }
                             if !self.vats.is_ended(caller_vat) {
-                                let caller_stack = self
-                                    .capture_stack(Some(self.span_at(call_site)), call_built_ins);
+                                let caller_stack = self.capture_stack(
+                                    Some(self.span_at(call_site)),
+                                    built_ins.of_vat_call(method_name, call_site),
+                                );
                                 let err_obj = make_vat_ended_error(
                                     caller_vat,
                                     callee_vat,
@@ -3440,13 +3458,13 @@ impl<'a> Vm<'a> {
                                 } else if inner.is_empty() {
                                     ErrorStack::Raw(self.capture_stack(
                                         Some(self.span_at(call_site)),
-                                        call_built_ins,
+                                        built_ins.of_vat_call(method_name, call_site),
                                     ))
                                 } else {
                                     let mut frames = inner.to_vec();
                                     frames.extend(self.capture_stack(
                                         Some(self.span_at(call_site)),
-                                        caller_for_call_built_ins,
+                                        built_ins.for_call,
                                     ));
                                     ErrorStack::Raw(frames)
                                 };
@@ -3520,7 +3538,7 @@ impl<'a> Vm<'a> {
                                 if !self.vats.is_ended(caller_vat) {
                                     let caller_stack = self.capture_stack(
                                         Some(self.span_at(call_site)),
-                                        call_built_ins,
+                                        built_ins.of_vat_call(method_name, call_site),
                                     );
                                     let err_obj = make_vat_ended_error(
                                         caller_vat,
@@ -5060,12 +5078,12 @@ impl<'a> Vm<'a> {
 
             match step {
                 RecordChainStep::Overlay { .. } => {
-                    let name = Wtf8String::from("overlay");
                     let acc_non_empty = st.acc.len() != 0;
                     let mut count = usize::from(acc_non_empty);
                     let mut last_non_empty_idx = None;
                     for (idx, arg) in st.cur_args.iter().enumerate() {
                         if !is_record(arg) {
+                            let name = Wtf8String::from("overlay");
                             let err = EvalError::Runtime(
                                 arg_wrong_class(
                                     &name,
@@ -5342,14 +5360,14 @@ impl<'a> Vm<'a> {
         }
 
         if let RuntimeValue::Vats(ref vh) = recv
-            && method_name.as_ref().and_then(|n| n.as_str()) == Some("make")
+            && let Some(ref mname) = method_name
+            && mname.as_str() == Some("make")
         {
-            let make_name = Wtf8String::from("make");
-            check_positional_count(&make_name, 1, Some(1), pos_args.len()).map_err(|e| {
+            check_positional_count(mname, 1, Some(1), pos_args.len()).map_err(|e| {
                 self.settle_err_built_ins(built_ins.for_call.clone());
                 self.error_at(e, call_site)
             })?;
-            check_allowed_keywords(&make_name, &keywords, &["grant"]).map_err(|e| {
+            check_allowed_keywords(mname, &keywords, &["grant"]).map_err(|e| {
                 self.settle_err_built_ins(built_ins.for_call.clone());
                 self.error_at(e, call_site)
             })?;
@@ -5435,14 +5453,14 @@ impl<'a> Vm<'a> {
         }
 
         if let RuntimeValue::Breaker(ref bh) = recv
-            && method_name.as_ref().and_then(|n| n.as_str()) == Some("break")
+            && let Some(ref mname) = method_name
+            && mname.as_str() == Some("break")
         {
-            let break_name = Wtf8String::from("break");
-            check_positional_count(&break_name, 0, Some(1), pos_args.len()).map_err(|e| {
+            check_positional_count(mname, 0, Some(1), pos_args.len()).map_err(|e| {
                 self.settle_err_built_ins(built_ins.for_call.clone());
                 self.error_at(e, call_site)
             })?;
-            check_no_keywords(&break_name, &keywords).map_err(|e| {
+            check_no_keywords(mname, &keywords).map_err(|e| {
                 self.settle_err_built_ins(built_ins.for_call.clone());
                 self.error_at(e, call_site)
             })?;
@@ -5457,7 +5475,7 @@ impl<'a> Vm<'a> {
                 return Err(self.finish_builtin_call_err(
                     err,
                     call_site,
-                    &break_name,
+                    mname,
                     "core:base",
                     false,
                     &built_ins,
@@ -5472,7 +5490,7 @@ impl<'a> Vm<'a> {
                                 let err = self.error_at(
                                     problem_err(Problem::ArgOutOfRange {
                                         callee: Wtf8String::from("method"),
-                                        name: break_name.clone(),
+                                        name: mname.clone(),
                                         index: BigInt::from(1),
                                         min: BigInt::from(0),
                                         max: BigInt::from(255),
@@ -5483,7 +5501,7 @@ impl<'a> Vm<'a> {
                                 return Err(self.finish_builtin_call_err(
                                     err,
                                     call_site,
-                                    &break_name,
+                                    mname,
                                     "core:base",
                                     false,
                                     &built_ins,
@@ -5495,7 +5513,7 @@ impl<'a> Vm<'a> {
                             let err = self.error_at(
                                 problem_err(Problem::ArgWrongClass {
                                     callee: Wtf8String::from("method"),
-                                    name: break_name.clone(),
+                                    name: mname.clone(),
                                     index: BigInt::from(1),
                                     expected: vec![Wtf8String::from("Int")],
                                     class_name: Wtf8String::from(other.class_name().as_ref()),
@@ -5505,7 +5523,7 @@ impl<'a> Vm<'a> {
                             return Err(self.finish_builtin_call_err(
                                 err,
                                 call_site,
-                                &break_name,
+                                mname,
                                 "core:base",
                                 false,
                                 &built_ins,
@@ -5647,11 +5665,10 @@ impl<'a> Vm<'a> {
                     at_vat_boundary,
                 };
                 if name.as_str() == Some("assertAccepts") {
-                    let item_class = item.class_name_wtf8();
                     self.cont_stack
                         .push(Cont::GuardEval(Box::new(GuardEvalCont::AssertAccepts {
                             guard: gh.clone(),
-                            item_class,
+                            item: item.clone(),
                             call_site,
                             mode: mode.clone(),
                         })));
@@ -6570,7 +6587,6 @@ impl<'a> Vm<'a> {
         call_site: Site,
         call_built_ins: CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
-        let make_name = Wtf8String::from("make");
         let state = begin_vat_make(
             &vats_handle,
             program_val,
@@ -6584,7 +6600,7 @@ impl<'a> Vm<'a> {
             self.finish_builtin_call_err(
                 e,
                 call_site,
-                &make_name,
+                &Wtf8String::from("make"),
                 "core:base",
                 false,
                 &call_built_ins,
@@ -6601,7 +6617,6 @@ impl<'a> Vm<'a> {
         call_site: Site,
         call_built_ins: CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
-        let make_name = Wtf8String::from("make");
         let step = match advance_vat_make(&mut state, self.vats, self.heap) {
             Ok(step) => step,
             Err(err) => {
@@ -6609,7 +6624,7 @@ impl<'a> Vm<'a> {
                 return Err(self.finish_builtin_call_err(
                     err,
                     call_site,
-                    &make_name,
+                    &Wtf8String::from("make"),
                     "core:base",
                     false,
                     &call_built_ins,
@@ -6672,6 +6687,22 @@ impl<'a> Vm<'a> {
         }
     }
 
+    /// Unwinds with the error of a call, at `call_site`, into a vat which has ended.
+    fn unwind_call_of_ended_vat(
+        &mut self,
+        callee_vat: VatId,
+        method_name: BuiltInName,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Result<VmAction, EvalError> {
+        let caller_stack = self.capture_stack(
+            Some(self.span_at(call_site)),
+            built_ins.of_vat_call(method_name, call_site),
+        );
+        let err_obj = make_vat_ended_error(self.current_vat, callee_vat, self.vats, caller_stack);
+        self.unwind(UnwindReason::Error(err_obj))
+    }
+
     fn start_vat_init(
         &mut self,
         vh: VatObjHandle,
@@ -6682,19 +6713,12 @@ impl<'a> Vm<'a> {
     ) -> Result<VmAction, EvalError> {
         let caller_vat = self.current_vat;
         let callee_vat = vh.target_vat();
-        let at_vat_boundary = call_site == Site::Nowhere;
-        let mut call_built_ins = built_ins.for_call.clone();
-        if !at_vat_boundary && !built_ins.is_callback && !built_ins.is_checking_arg {
-            call_built_ins = call_built_ins.with_inner("init", "core:base");
-        }
 
         if self.vats.is_ended(caller_vat) {
             return self.unwind_ended_vat(None);
         }
         if self.vats.is_ended(callee_vat) {
-            let caller_stack = self.capture_stack(Some(self.span_at(call_site)), call_built_ins);
-            let err_obj = make_vat_ended_error(caller_vat, callee_vat, self.vats, caller_stack);
-            return self.unwind(UnwindReason::Error(err_obj));
+            return self.unwind_call_of_ended_vat(callee_vat, "init".into(), call_site, &built_ins);
         }
 
         // Check depth ceiling before entering child vat.
@@ -6770,11 +6794,9 @@ impl<'a> Vm<'a> {
             callee_vat,
             is_init: true,
             callee_call_base: self.call_stack.len(),
+            method_name: "init".into(),
             call_site,
-            call_built_ins,
-            caller_for_call_built_ins: BuiltInFrames::default(),
-            caller_is_callback: false,
-            caller_is_implicit_guard: false,
+            built_ins,
         })));
         self.current_vat = callee_vat;
 
@@ -6799,20 +6821,17 @@ impl<'a> Vm<'a> {
     ) -> Result<VmAction, EvalError> {
         let caller_vat = self.current_vat;
         let callee_vat = fwd.origin_vat();
-        let at_vat_boundary = call_site == Site::Nowhere;
-        let caller_for_call_built_ins = built_ins.for_call.clone();
-        let mut call_built_ins = built_ins.for_call.clone();
-        if !at_vat_boundary && !built_ins.is_callback && !built_ins.is_checking_arg {
-            call_built_ins = call_built_ins.with_inner(method_name.clone(), "core:base");
-        }
 
         if self.vats.is_ended(caller_vat) {
             return self.unwind_ended_vat(None);
         }
         if self.vats.is_ended(callee_vat) {
-            let caller_stack = self.capture_stack(Some(self.span_at(call_site)), call_built_ins);
-            let err_obj = make_vat_ended_error(caller_vat, callee_vat, self.vats, caller_stack);
-            return self.unwind(UnwindReason::Error(err_obj));
+            return self.unwind_call_of_ended_vat(
+                callee_vat,
+                method_name.into(),
+                call_site,
+                &built_ins,
+            );
         }
 
         if self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
@@ -6830,9 +6849,12 @@ impl<'a> Vm<'a> {
             .lookup_origin(callee_vat, IdentityKey::Forwarder(fwd.uid()))
             .cloned()
         else {
-            let caller_stack = self.capture_stack(Some(self.span_at(call_site)), call_built_ins);
-            let err_obj = make_vat_ended_error(caller_vat, callee_vat, self.vats, caller_stack);
-            return self.unwind(UnwindReason::Error(err_obj));
+            return self.unwind_call_of_ended_vat(
+                callee_vat,
+                method_name.into(),
+                call_site,
+                &built_ins,
+            );
         };
 
         let (in_args, in_kw) = cross_args(
@@ -6844,11 +6866,9 @@ impl<'a> Vm<'a> {
             callee_vat,
             is_init: false,
             callee_call_base: self.call_stack.len(),
+            method_name: method_name.clone().into(),
             call_site,
-            call_built_ins,
-            caller_for_call_built_ins,
-            caller_is_callback: built_ins.is_callback,
-            caller_is_implicit_guard: built_ins.is_implicit_guard,
+            built_ins,
         })));
         self.current_vat = callee_vat;
 
@@ -6934,14 +6954,14 @@ impl<'a> Vm<'a> {
                 Some(res) => self.verify_coercion_result(res, "op as", target, call_site),
             },
             CoercionCont::AfterOpAsFrom {
-                from_class_name,
+                val: orig_val,
                 target,
                 call_site,
             } => match val {
                 None => Err(self.with_builtin_frame(
                     self.error_at(
                         problem_err(Problem::NotConvertible {
-                            class_name: from_class_name,
+                            class_name: orig_val.class_name_wtf8(),
                             to_class_name: target.target_name(),
                         }),
                         call_site,
@@ -6954,7 +6974,7 @@ impl<'a> Vm<'a> {
             CoercionCont::VerifyInstanceOf {
                 ans,
                 method_name,
-                target_name,
+                target,
                 call_site,
             } => {
                 if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
@@ -6964,7 +6984,7 @@ impl<'a> Vm<'a> {
                     self.error_at(
                         problem_err(Problem::AsWrongResult {
                             method_name: Wtf8String::from(method_name),
-                            to_class_name: target_name,
+                            to_class_name: target.target_name(),
                             class_name: ans.class_name_wtf8(),
                         }),
                         call_site,
@@ -7099,11 +7119,10 @@ impl<'a> Vm<'a> {
     ) -> Result<VmAction, EvalError> {
         let op_as_from = Wtf8String::from("op as from");
         if let CoercionTarget::Forwarder(ref target_fwd) = target {
-            let from_class_name = val.class_name_wtf8();
             let fwd_cloned = target_fwd.clone();
             self.cont_stack
                 .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAsFrom {
-                    from_class_name,
+                    val: val.clone(),
                     target,
                     call_site,
                 })));
@@ -7133,11 +7152,10 @@ impl<'a> Vm<'a> {
                 ));
             }
             if cls.static_method_table.contains_key(&op_as_from) {
-                let from_class_name = val.class_name_wtf8();
                 let target_uh_cloned = target_uh.clone();
                 self.cont_stack
                     .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAsFrom {
-                        from_class_name,
+                        val: val.clone(),
                         target,
                         call_site,
                     })));
@@ -7190,15 +7208,11 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(Some(res)))
             }
             CoercionTarget::Forwarder(target_fwd) => {
-                let target_name = target_fwd
-                    .iota_name()
-                    .cloned()
-                    .unwrap_or_else(|| Wtf8String::from("Forwarder"));
                 self.cont_stack
                     .push(Cont::Coercion(Box::new(CoercionCont::VerifyInstanceOf {
                         ans: res.clone(),
                         method_name,
-                        target_name,
+                        target: CoercionTarget::Forwarder(target_fwd.clone()),
                         call_site,
                     })));
                 self.start_forwarder_call(
@@ -8029,6 +8043,22 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
+    /// Checks that no arguments are given for a constructor which takes none.
+    fn check_new_without_args(
+        &self,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+    ) -> Result<(), EvalError> {
+        if pos_args.is_empty() && keywords.is_empty() {
+            return Ok(());
+        }
+        let name = Wtf8String::from("op new");
+        check_no_keywords(&name, keywords)
+            .and_then(|()| check_positional_count(&name, 0, Some(0), pos_args.len()))
+            .map_err(|e| self.error_at(e, call_site))
+    }
+
     fn construct_user_object(
         &mut self,
         cls_handle: UserClassHandle,
@@ -8066,10 +8096,7 @@ impl<'a> Vm<'a> {
         let _ = own_class_idx;
 
         if ctor_is_simple_zero_arg {
-            let new_name = Wtf8String::from("op new");
-            check_no_keywords(&new_name, &keywords).map_err(|e| self.error_at(e, call_site))?;
-            check_positional_count(&new_name, 0, Some(0), pos_args.len())
-                .map_err(|e| self.error_at(e, call_site))?;
+            self.check_new_without_args(&pos_args, &keywords, call_site)?;
         }
 
         let obj_iota = obj_iota_override.unwrap_or_else(|| self.alloc_iota_id());
@@ -8211,10 +8238,7 @@ impl<'a> Vm<'a> {
         };
         match super_cls.as_ref() {
             ClassObject::Class(BuiltinClass::Object) => {
-                let new_name = Wtf8String::from("op new");
-                check_no_keywords(&new_name, &keywords).map_err(|e| self.error_at(e, call_site))?;
-                check_positional_count(&new_name, 0, Some(0), pos_args.len())
-                    .map_err(|e| self.error_at(e, call_site))?;
+                self.check_new_without_args(&pos_args, &keywords, call_site)?;
                 Ok(VmAction::Value(None))
             }
             ClassObject::UserClass(super_uh) => {
@@ -8230,11 +8254,7 @@ impl<'a> Vm<'a> {
                     )
                 };
                 if ctor_is_simple_zero_arg {
-                    let new_name = Wtf8String::from("op new");
-                    check_no_keywords(&new_name, &keywords)
-                        .map_err(|e| self.error_at(e, call_site))?;
-                    check_positional_count(&new_name, 0, Some(0), pos_args.len())
-                        .map_err(|e| self.error_at(e, call_site))?;
+                    self.check_new_without_args(&pos_args, &keywords, call_site)?;
                 }
                 self.invoke_func_code(
                     super_code,
