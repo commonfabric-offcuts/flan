@@ -2865,13 +2865,14 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Takes the first step of evaluating an expression which isn't a leaf.
+    /// Takes the first step of evaluating an expression, which is a leaf only where
+    /// [`Self::unwind`] goes on with it.
     fn step_expr(&mut self, expr_id: ExprId) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
         match &code.exprs[expr_id.0 as usize] {
             CompiledExpr::Placeholder => unreachable!("placeholder expr never evaluated"),
             CompiledExpr::Literal(_) | CompiledExpr::Void | CompiledExpr::Var { .. } => {
-                unreachable!("`eval()` finds the value")
+                self.eval(expr_id)
             }
             CompiledExpr::Unary { operand, .. } => {
                 self.cont_stack.push(Cont::Unary { expr_id });
@@ -3286,6 +3287,10 @@ impl<'a> Vm<'a> {
         false
     }
 
+    /// Leaves what's being evaluated, for `reason`, up to where that's caught or ends, and
+    /// returns how to go on from there. An `Err` of an error which is being unwound ends the
+    /// run. So a handler or a `finally` is left for the next step to evaluate, though it be
+    /// a leaf, as an error of its own is one to catch.
     fn unwind(&mut self, mut reason: UnwindReason) -> Result<VmAction, EvalError> {
         while let Some(cont) = self.cont_stack.pop() {
             match cont {
@@ -3367,7 +3372,7 @@ impl<'a> Vm<'a> {
                         {
                             self.cont_stack.push(Cont::TrySpan { try_expr_id });
                         }
-                        return self.eval(handler);
+                        return Ok(VmAction::Eval(handler));
                     }
                     other => reason = other,
                 },
@@ -3384,7 +3389,7 @@ impl<'a> Vm<'a> {
                         try_expr_id,
                         pending: FinallyPending::Unwind(reason),
                     });
-                    return self.eval(finally_block);
+                    return Ok(VmAction::Eval(finally_block));
                 }
                 Cont::VatCall(call) => {
                     let VatCallCont {
