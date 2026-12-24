@@ -41,14 +41,14 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read 'intrinsics.iota().name.class.name'
 --
 stderr:
-program:1:1-28: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1-28: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read '[intrinsics.iota().name]'
 --
 stderr:
-program:1:2-23: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-23: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -97,14 +97,14 @@ $ fvi --no-read --write-format=compact 'const a = intrinsics.iota(); const b = i
 $ fvi --no-read 'intrinsics.iota().iota'
 --
 stderr:
-program:1:1-22: Cannot get `.iota` of a value of class `Iota`.
+(program):1:1-22: Cannot get `.iota` of a value of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read 'stdin.iota.iota'
 --
 stderr:
-program:1:1-15: Cannot get `.iota` of a value of class `Iota`.
+(program):1:1-15: Cannot get `.iota` of a value of class `Iota`.
 --
 exit 1
 
@@ -115,42 +115,42 @@ exit 1
 $ fvi --no-read 'intrinsics.iota().name()'
 --
 stderr:
-program:1:1-24: Cannot call `.name()` on a value of class `Iota`.
+(program):1:1-24: Cannot call `.name()` on a value of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota()[0]'
 --
 stderr:
-program:1:1-20: Cannot index a value of class `Iota`.
+(program):1:1-20: Cannot index a value of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read 'stdin.sequence'
 --
 stderr:
-program:1:1-14: Cannot get `.sequence` of `stdin`: it has no such getter.
+(program):1:1-14: Cannot get `.sequence` of `stdin`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'stdin.length'
 --
 stderr:
-program:1:1-12: Cannot get `.length` of `stdin`: it has no such getter.
+(program):1:1-12: Cannot get `.length` of `stdin`: it has no such getter.
 --
 exit 1
 
 $ fvi --no-read 'stdin[0]'
 --
 stderr:
-program:1:1-8: Cannot index `stdin`: it has no method `op []`.
+(program):1:1-8: Cannot index `stdin`: it has no method `op []`.
 --
 exit 1
 
 $ fvi --no-read 'stdin.name()'
 --
 stderr:
-program:1:1-12: Cannot call `.name()` on `stdin`: it has no such method.
+(program):1:1-12: Cannot call `.name()` on `stdin`: it has no such method.
 --
 exit 1
 
@@ -173,13 +173,13 @@ $ fvi --write-format=compact '[it, stdin.iota.name, args.class.name]' < series.f
 $ fvi --no-read 'intrinsics.iota(1)'
 --
 stderr:
-program:1:1-18: Method `.iota()` takes 0 arguments; got 1.
+(program):1:1-18: Method `.iota()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'iota()'
 --
 stderr:
-program:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
+(program):1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 --
 exit 2

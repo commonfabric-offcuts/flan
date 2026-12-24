@@ -71,13 +71,13 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 $ fvi --no-read 'intrinsics."infix =="(stdin, stdin.iota)'
 --
 stderr:
-program:1:1-40: Cannot compare a value of class `InputStream` with one of class `Iota`.
+(program):1:1-40: Cannot compare a value of class `InputStream` with one of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics."infix !="(stdout.iota, stdout)'
 --
 stderr:
-program:1:1-42: Cannot compare a value of class `Iota` with one of class `OutputStream`.
+(program):1:1-42: Cannot compare a value of class `Iota` with one of class `OutputStream`.
 --
 exit 1

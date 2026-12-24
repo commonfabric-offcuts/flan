@@ -48,7 +48,7 @@ $ fvi --no-read --write-format=compact 'const g = implementation.limits[@fvj1]; 
 $ fvi --no-read --write-format=compact 'fn deep(n) { let a = []; let i = 0; while (i < n) { a = [a]; i += 1 }; return a }; deep(implementation.limits[@comparisonDepth] + 1) :==: deep(600)'
 --
 stderr:
-program:1:84-147: Cannot compare the values: nesting too deep: more than 512 levels.
+(program):1:84-147: Cannot compare the values: nesting too deep: more than 512 levels.
 --
 exit 1
 

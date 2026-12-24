@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 $ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `"Abc"` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `"Abc"` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -37,7 +37,7 @@ $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 $ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `""` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `""` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -55,6 +55,6 @@ null
 $ fvi --read-format=fval1:whole-file < value-3.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `"widget"` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `"widget"` in FVAL1: it is not a valid type tag.
 --
 exit 1

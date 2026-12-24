@@ -25,7 +25,7 @@ $ mkfifo gone2 && exec 3<>gone2 4>gone2 3<&- && rm gone2 \
     && flan --eval 'stdout.printStr("x\n"); [1][@x]' >&4
 --
 stderr:
-program:1:25-31: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:25-31: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 141
 

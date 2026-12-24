@@ -10,7 +10,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-stdin:1:3: Unexpected token `2` after the value.
+(stdin):1:3: Unexpected token `2` after the value.
 --
 exit 1
 
@@ -21,7 +21,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-stdin:1:5: Unexpected token `x` after the value.
+(stdin):1:5: Unexpected token `x` after the value.
 --
 exit 1
 
@@ -32,7 +32,7 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-stdin:1:1: Unmatched `]`.
+(stdin):1:1: Unmatched `]`.
 --
 exit 1
 
@@ -43,7 +43,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-stdin:1:1: Unexpected token `:`; expected a value.
+(stdin):1:1: Unexpected token `:`; expected a value.
 --
 exit 1
 
@@ -54,7 +54,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-stdin:1:2: Expected an identifier.
+(stdin):1:2: Expected an identifier.
 --
 exit 1
 
@@ -69,7 +69,7 @@ fval2: 1
 $ fvi --read-format=fval1:whole-file < reject-prefix-1.fval
 --
 stderr:
-stdin:1:1: Unknown format prefix `fval2:`.
+(stdin):1:1: Unknown format prefix `fval2:`.
 --
 exit 1
 
@@ -80,7 +80,7 @@ fval:[1]
 $ fvi --read-format=fval1:whole-file < reject-prefix-2.fval
 --
 stderr:
-stdin:1:1: Unknown format prefix `fval:`.
+(stdin):1:1: Unknown format prefix `fval:`.
 --
 exit 1
 
@@ -94,14 +94,14 @@ exit 1
 $ fvi --read-value='1 ]'
 --
 stderr:
---read-value #1:1:3: Unmatched `]`.
+(value #1):1:3: Unmatched `]`.
 --
 exit 1
 
 $ fvi --read-value=')'
 --
 stderr:
---read-value #1:1:1: Unmatched `)`.
+(value #1):1:1: Unmatched `)`.
 --
 exit 1
 
@@ -112,7 +112,7 @@ unmatched-1.fval:
 $ fvi --read-format=fval1:whole-file < unmatched-1.fval
 --
 stderr:
-stdin:1:4: Unmatched `]`.
+(stdin):1:4: Unmatched `]`.
 --
 exit 1
 
@@ -123,21 +123,21 @@ unmatched-2.fval:
 $ fvi --read-format=fval1:whole-file < unmatched-2.fval
 --
 stderr:
-stdin:1:9: Unmatched `}`.
+(stdin):1:9: Unmatched `}`.
 --
 exit 1
 
 $ fvi --read-value='[1)'
 --
 stderr:
---read-value #1:1:3: Unexpected token `)`; expected `,` or `]`.
+(value #1):1:3: Unexpected token `)`; expected `,` or `]`.
 --
 exit 1
 
 $ fvi --read-value='[1, )'
 --
 stderr:
---read-value #1:1:5: Unexpected token `)`; expected a value.
+(value #1):1:5: Unexpected token `)`; expected a value.
 --
 exit 1
 
@@ -174,42 +174,42 @@ char-6.txt: values
 $ fvi --read-format=fval1:whole-file < char-1.txt
 --
 stderr:
-stdin:1:1: Unexpected character: `é`.
+(stdin):1:1: Unexpected character: `é`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < char-2.txt
 --
 stderr:
-stdin:1:1: Unexpected character: `\u{a0}`.
+(stdin):1:1: Unexpected character: `\u{a0}`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < char-3.txt
 --
 stderr:
-stdin:1:1: Unexpected character: `\u{2028}`.
+(stdin):1:1: Unexpected character: `\u{2028}`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < char-4.txt
 --
 stderr:
-stdin:1:1: Unexpected character: `\u{e000}`.
+(stdin):1:1: Unexpected character: `\u{e000}`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < char-5.txt
 --
 stderr:
-stdin:1:1: Unexpected character: `\u{85}`.
+(stdin):1:1: Unexpected character: `\u{85}`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < char-6.txt
 --
 stderr:
-stdin:1:1: Unexpected character: `\u{ad}`.
+(stdin):1:1: Unexpected character: `\u{ad}`.
 --
 exit 1
 
@@ -226,6 +226,6 @@ token-1.txt: values
 $ fvi --read-format=fval1:whole-file < token-1.txt
 --
 stderr:
-stdin:1:3: Unexpected token `"a\u{9b,2028,feff,9}b"` after the value.
+(stdin):1:3: Unexpected token `"a\u{9b,2028,feff,9}b"` after the value.
 --
 exit 1

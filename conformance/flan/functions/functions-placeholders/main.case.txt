@@ -22,7 +22,7 @@ $ fvi --no-read --write-format=compact '[10, 20].map(fn (-, v) => v * 2); (fn (-
 @ok
 --
 stderr:
-program:1:102-105: Function takes 2 arguments; got 1.
+(program):1:102-105: Function takes 2 arguments; got 1.
 --
 exit 1
 
@@ -47,7 +47,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (x, ?-) => x; f(1); f(1, 2)
 1
 --
 stderr:
-program:1:43-52: Function takes 1 or 2 arguments; got 3.
+(program):1:43-52: Function takes 1 or 2 arguments; got 3.
 --
 exit 1
 
@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (x, size: ?-) => x; f(1); f
 1
 --
 stderr:
-program:1:55-68: Function takes no keyword argument `color`.
+(program):1:55-68: Function takes no keyword argument `color`.
 --
 exit 1
 
@@ -75,14 +75,14 @@ $ fvi --no-read --write-format=compact 'const f = fn (x, size: -) => x; f(1, siz
 1
 --
 stderr:
-program:1:48-51: Function requires the keyword argument `size`.
+(program):1:48-51: Function requires the keyword argument `size`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'const f = fn (x, size: -) => x; f(1, size: 2, color: 3)'
 --
 stderr:
-program:1:33-55: Function takes no keyword argument `color`.
+(program):1:33-55: Function takes no keyword argument `color`.
 --
 exit 1
 
@@ -127,7 +127,7 @@ $ fvi --no-read --write-format=compact 'const x = 5; (fn (-) => x)(1)'
 $ fvi --no-read '[1, 2].map(fn (i, v) => v)'
 --
 stderr:
-program:1:16: Unused argument `i`: use it, or mark it `unused`.
+(program):1:16: Unused argument `i`: use it, or mark it `unused`.
 --
 exit 2
 
@@ -139,35 +139,35 @@ exit 2
 $ fvi --no-read 'fn (unused -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
+(program):1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
 --
 exit 2
 
 $ fvi --no-read 'fn (unused ...: -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
+(program):1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
 --
 exit 2
 
 $ fvi --no-read 'fn (:-) => 1'
 --
 stderr:
-program:1:6: Unexpected token `-`; expected an identifier.
+(program):1:6: Unexpected token `-`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x) => x; f(-, 1)'
 --
 stderr:
-program:1:18: Unexpected token `,`; expected an expression.
+(program):1:18: Unexpected token `,`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read 'try { 1 } catch (-) { 2 }'
 --
 stderr:
-program:1:18: Unexpected token `-`; expected an identifier.
+(program):1:18: Unexpected token `-`; expected an identifier.
 --
 exit 2
 
@@ -178,14 +178,14 @@ exit 2
 $ fvi --no-read 'fn (?a, -) => a'
 --
 stderr:
-program:1:9: Cannot put the required argument `-` after an optional one.
+(program):1:9: Cannot put the required argument `-` after an optional one.
 --
 exit 2
 
 $ fvi --no-read 'fn (k: v, -) => v'
 --
 stderr:
-program:1:11: Cannot put the positional argument `-` after a keyword argument.
+(program):1:11: Cannot put the positional argument `-` after a keyword argument.
 --
 exit 2
 
@@ -243,7 +243,7 @@ $ flan --debug-ast --eval '(fn (-, ...-, k: -, ...: -) => 1)'
   },
   span: {
     length: 31,
-    path: "program",
+    path: "(program)",
     start: 1
   }
 }

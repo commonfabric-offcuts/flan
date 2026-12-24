@@ -54,42 +54,42 @@ $ fvi --no-read --write-format=compact 'import { json: #ident("j j"), #ident("fv
 $ fvi --no-read 'fn if() => 1'
 --
 stderr:
-program:1:4: Cannot declare `if`: it is a reserved word.
+(program):1:4: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'fn f(k: if) => 1'
 --
 stderr:
-program:1:9: Cannot declare `if`: it is a reserved word.
+(program):1:9: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'fn f(:if) => 1'
 --
 stderr:
-program:1:7: Cannot declare `if`: it is a reserved word.
+(program):1:7: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'class if {}'
 --
 stderr:
-program:1:7: Cannot declare `if`: it is a reserved word.
+(program):1:7: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'try { 1 } catch (if) { 2 }'
 --
 stderr:
-program:1:18: Cannot declare `if`: it is a reserved word.
+(program):1:18: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'import { json: if } from core:dataFormats'
 --
 stderr:
-program:1:16: Cannot declare `if`: it is a reserved word.
+(program):1:16: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
@@ -104,70 +104,70 @@ exit 2
 $ fvi --no-read '[unused]'
 --
 stderr:
-program:1:2: Cannot use `unused` as a name: it is a reserved word.
+(program):1:2: Cannot use `unused` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '(unused)'
 --
 stderr:
-program:1:2: Cannot use `unused` as a name: it is a reserved word.
+(program):1:2: Cannot use `unused` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '1 + unused'
 --
 stderr:
-program:1:5: Cannot use `unused` as a name: it is a reserved word.
+(program):1:5: Cannot use `unused` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '[export]'
 --
 stderr:
-program:1:2: Cannot use `export` as a name: it is a reserved word.
+(program):1:2: Cannot use `export` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '(export)'
 --
 stderr:
-program:1:2: Cannot use `export` as a name: it is a reserved word.
+(program):1:2: Cannot use `export` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '1 + export'
 --
 stderr:
-program:1:5: Cannot use `export` as a name: it is a reserved word.
+(program):1:5: Cannot use `export` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '{ :if }'
 --
 stderr:
-program:1:4: Cannot use `if` as a name: it is a reserved word.
+(program):1:4: Cannot use `if` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'fn f(...: k) => k; f(:if)'
 --
 stderr:
-program:1:23: Cannot use `if` as a name: it is a reserved word.
+(program):1:23: Cannot use `if` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'block #ident("if") { breaker if }'
 --
 stderr:
-program:1:30: Cannot use `if` as a name: it is a reserved word.
+(program):1:30: Cannot use `if` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'block #ident("if") { break if }'
 --
 stderr:
-program:1:28: Cannot use `if` as a name: it is a reserved word.
+(program):1:28: Cannot use `if` as a name: it is a reserved word.
 --
 exit 2
 
@@ -192,7 +192,7 @@ $ fvi --no-read --write-format=compact 'import { "json": j } from core:dataForma
 $ fvi --no-read 'fn f(...: k) => k; f(#ident("a"): 1)'
 --
 stderr:
-program:1:33: Unexpected token `:`; expected `,` or `)`.
+(program):1:33: Unexpected token `:`; expected `,` or `)`.
 --
 exit 2
 
@@ -206,14 +206,14 @@ exit 2
 $ fvi --no-read 'import { json } from #ident("core"):dataFormats'
 --
 stderr:
-program:1:22: Unexpected token `#`; expected an import source, `<scheme>:<path>`.
+(program):1:22: Unexpected token `#`; expected an import source, `<scheme>:<path>`.
 --
 exit 2
 
 $ fvi --no-read 'import { json } from "core":dataFormats'
 --
 stderr:
-program:1:22: Unexpected token `"core"`; expected an import source, `<scheme>:<path>`.
+(program):1:22: Unexpected token `"core"`; expected an import source, `<scheme>:<path>`.
 --
 exit 2
 

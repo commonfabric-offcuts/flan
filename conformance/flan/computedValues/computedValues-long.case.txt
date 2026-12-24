@@ -53,7 +53,7 @@ $ { printf 'const x = 7; const r = { z: 0 }; const y = { '; \
     printf '\n...x, w: stdout.printStr("no") }; y.size'; } | flan -
 --
 stderr:
-stdin:2:4: Cannot convert a value of class `Int` to class `Record`.
+(stdin):2:4: Cannot convert a value of class `Int` to class `Record`.
 --
 exit 1
 
@@ -62,6 +62,6 @@ $ { printf 'const x = 7; const a = [0, 0]; const y = ['; \
     printf '\n(1 / 0), stdout.printStr("no")]; y.length'; } | flan -
 --
 stderr:
-stdin:2:2-6: Division by zero.
+(stdin):2:2-6: Division by zero.
 --
 exit 1

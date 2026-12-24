@@ -7,21 +7,21 @@
 $ fvi --no-read 'true && 5'
 --
 stderr:
-program:1:9: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:9: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 || true'
 --
 stderr:
-program:1:1: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:1: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'true && void'
 --
 stderr:
-program:1:9-12: Cannot use an expression which produces `void` as an if test.
+(program):1:9-12: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
@@ -33,62 +33,62 @@ exit 1
 $ fvi --no-read '{ 1; const v = @b; => v } || true'
 --
 stderr:
-program:1:1-25: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:1-25: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'true && { const v = @b; => v }'
 --
 stderr:
-program:1:9-30: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:9-30: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'true && ((1 / 0) == 1)'
 --
 stderr:
-program:1:11-15: Division by zero.
+(program):1:11-15: Division by zero.
 --
 exit 1
 
 $ fvi --no-read '1 + 1 && true'
 --
 stderr:
-program:1:7: Cannot mix `+` with `&&` without parentheses.
+(program):1:7: Cannot mix `+` with `&&` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'true && 1 + 1 == 2'
 --
 stderr:
-program:1:11: Cannot mix `&&` with `+` without parentheses.
+(program):1:11: Cannot mix `&&` with `+` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'a && b ?? c'
 --
 stderr:
-program:1:8: Cannot mix `&&` with `??` without parentheses.
+(program):1:8: Cannot mix `&&` with `??` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'a ?? b || c'
 --
 stderr:
-program:1:8: Cannot mix `??` with `||` without parentheses.
+(program):1:8: Cannot mix `??` with `||` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 == 1 == true && false'
 --
 stderr:
-program:1:8: Cannot chain comparison operators.
+(program):1:8: Cannot chain comparison operators.
 --
 exit 2
 
 $ fvi --no-read 'true &&'
 --
 stderr:
-program:1:8: Expected an expression.
+(program):1:8: Expected an expression.
 --
 exit 2

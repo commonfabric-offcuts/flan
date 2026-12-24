@@ -12,7 +12,7 @@
 $ flan --eval 'import { Breaker, Class, } from core:base; => [Breaker, Class]'
 --
 stderr:
-program:1:24: Trailing comma not allowed.
+(program):1:24: Trailing comma not allowed.
 --
 exit 1
 
@@ -34,49 +34,49 @@ hi
 $ flan --eval 'import { Breaker } from core :base; => 1'
 --
 stderr:
-program:1:30: Unexpected token `:`; expected `:` right after the scheme.
+(program):1:30: Unexpected token `:`; expected `:` right after the scheme.
 --
 exit 1
 
 $ flan --eval 'import { Breaker } from core: base; => 1'
 --
 stderr:
-program:1:31: Unexpected token `base`; expected end of statement.
+(program):1:31: Unexpected token `base`; expected end of statement.
 --
 exit 1
 
 $ flan --eval 'import { Breaker } from "core:base"; => 1'
 --
 stderr:
-program:1:25: Unexpected token `"core:base"`; expected an import source, `<scheme>:<path>`.
+(program):1:25: Unexpected token `"core:base"`; expected an import source, `<scheme>:<path>`.
 --
 exit 1
 
 $ flan --eval 'import { Breaker } core:base; => 1'
 --
 stderr:
-program:1:20: Unexpected token `core`; expected `from`.
+(program):1:20: Unexpected token `core`; expected `from`.
 --
 exit 1
 
 $ flan --eval 'import { } from core:base; => 1'
 --
 stderr:
-program:1:10: Unexpected token `}`; expected an identifier.
+(program):1:10: Unexpected token `}`; expected an identifier.
 --
 exit 1
 
 $ flan --eval 'import { a b } from core:base; => 1'
 --
 stderr:
-program:1:12: Unexpected token `b`; expected `,` or `}`.
+(program):1:12: Unexpected token `b`; expected `,` or `}`.
 --
 exit 1
 
 $ flan --eval 'import { if } from core:base; => 1'
 --
 stderr:
-program:1:10: Cannot declare `if`: it is a reserved word.
+(program):1:10: Cannot declare `if`: it is a reserved word.
 --
 exit 1
 
@@ -88,21 +88,21 @@ exit 1
 $ flan --eval '1; import { Breaker } from core:base'
 --
 stderr:
-program:1:4: Cannot use `import` except at the top of a program, before its other statements.
+(program):1:4: Cannot use `import` except at the top of a program, before its other statements.
 --
 exit 1
 
 $ flan --eval '{ import { Breaker } from core:base; => Breaker }'
 --
 stderr:
-program:1:3: Cannot use `import` except at the top of a program, before its other statements.
+(program):1:3: Cannot use `import` except at the top of a program, before its other statements.
 --
 exit 1
 
 $ fvi --no-read 'fn f() { import { Breaker } from core:base }; 1'
 --
 stderr:
-program:1:10: Cannot use `import` except at the top of a program, before its other statements.
+(program):1:10: Cannot use `import` except at the top of a program, before its other statements.
 --
 exit 2
 
@@ -115,7 +115,7 @@ exit 2
 $ fvi 'import { json: it } from core:dataFormats; it' < /dev/null
 --
 stderr:
-program:1:16: Cannot declare `it` twice.
+(program):1:16: Cannot declare `it` twice.
 --
 exit 2
 
@@ -142,28 +142,28 @@ $ flan --eval 'import { Breaker } from core:base; Breaker.name'
 $ flan --eval 'const import = 5'
 --
 stderr:
-program:1:7: Cannot declare `import`: it is a reserved word.
+(program):1:7: Cannot declare `import`: it is a reserved word.
 --
 exit 1
 
 $ flan --eval 'import = 3'
 --
 stderr:
-program:1:8: Unexpected token `=`; expected an identifier.
+(program):1:8: Unexpected token `=`; expected an identifier.
 --
 exit 1
 
 $ flan --eval '1 + import'
 --
 stderr:
-program:1:5: Cannot use `import` except at the top of a program, before its other statements.
+(program):1:5: Cannot use `import` except at the top of a program, before its other statements.
 --
 exit 1
 
 $ flan --eval 'fn f(import) => 1'
 --
 stderr:
-program:1:6: Cannot declare `import`: it is a reserved word.
+(program):1:6: Cannot declare `import`: it is a reserved word.
 --
 exit 1
 
@@ -177,7 +177,7 @@ exit 1
 $ fvi --no-read 'import { Breaker } from core:base'
 --
 stderr:
-program:1:1: Unused import `Breaker`: use it, or remove it.
+(program):1:1: Unused import `Breaker`: use it, or remove it.
 --
 exit 2
 
@@ -198,7 +198,7 @@ exit 1
 $ flan --eval 'import { Breaker } from core:base'
 --
 stderr:
-program:1:1: Unused import `Breaker`: use it, or remove it.
+(program):1:1: Unused import `Breaker`: use it, or remove it.
 --
 exit 1
 
@@ -263,7 +263,7 @@ $ flan --debug-ast --eval 'import { fval1: f, json: j } from core:dataFormats; =
   ],
   span: {
     length: 61,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }
@@ -296,21 +296,21 @@ $ flan --eval 'import fmts from core:dataFormats; fn show(x) { fmts.json.write(s
 $ flan --eval 'import fmts from core:dataFormats; => fmts'
 --
 stderr:
-program:1:39: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+(program):1:39: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:dataFormats; => [fmts]'
 --
 stderr:
-program:1:40: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+(program):1:40: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:dataFormats; fn f(fmts: v) => v; => f(:fmts)'
 --
 stderr:
-program:1:62: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+(program):1:62: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
 --
 exit 1
 
@@ -323,28 +323,28 @@ exit 1
 $ flan --eval 'fn f() { fn g() => base.Int; fn base() => 1; => [g(), base()] }; => f()'
 --
 stderr:
-program:1:33: Cannot declare `base`: it is used above as a namespace.
+(program):1:33: Cannot declare `base`: it is used above as a namespace.
 --
 exit 1
 
 $ flan --eval 'fn f() { fn g() => base.Int; class base {}; => [g(), base] }; => f()'
 --
 stderr:
-program:1:36: Cannot declare `base`: it is used above as a namespace.
+(program):1:36: Cannot declare `base`: it is used above as a namespace.
 --
 exit 1
 
 $ flan --eval 'class A { public m() => base.Int; const base = 1; public n() => base }; => new A().m()'
 --
 stderr:
-program:1:41: Cannot declare `base`: it is used above as a namespace.
+(program):1:41: Cannot declare `base`: it is used above as a namespace.
 --
 exit 1
 
 $ flan --eval 'class A { public m() => base.Int; static fn base() => 1; static public n() => base }; => A.n()'
 --
 stderr:
-program:1:45: Cannot declare `base`: it is used above as a namespace.
+(program):1:45: Cannot declare `base`: it is used above as a namespace.
 --
 exit 1
 
@@ -365,63 +365,63 @@ $ flan --eval 'fn f() { fn g() => base.Int; const base = 1; => [g() == Int, base
 $ flan --eval 'import fmts from core:dataFormats; => fmts.yaml'
 --
 stderr:
-program:1:39-47: Cannot import `fmts.yaml`: `core:dataFormats` has no `yaml`.
+(program):1:39-47: Cannot import `fmts.yaml`: `core:dataFormats` has no `yaml`.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:dataFormats; fmts.json = 1'
 --
 stderr:
-program:1:36: Cannot bind import `fmts.json`.
+(program):1:36: Cannot bind import `fmts.json`.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:dataFormats; const fmts = 1'
 --
 stderr:
-program:1:42: Cannot declare `fmts` twice.
+(program):1:42: Cannot declare `fmts` twice.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:dataFormats; import fmts from core:tty; => 1'
 --
 stderr:
-program:1:43: Cannot declare `fmts` twice.
+(program):1:43: Cannot declare `fmts` twice.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:nope; => fmts.json'
 --
 stderr:
-program:1:1-26: Cannot import from `core:nope`: no such source.
+(program):1:1-26: Cannot import from `core:nope`: no such source.
 --
 exit 1
 
 $ flan --eval 'import if from core:base; => 1'
 --
 stderr:
-program:1:8: Cannot declare `if`: it is a reserved word.
+(program):1:8: Cannot declare `if`: it is a reserved word.
 --
 exit 1
 
 $ flan --eval 'import fmts core:dataFormats; => 1'
 --
 stderr:
-program:1:13: Unexpected token `core`; expected `from`.
+(program):1:13: Unexpected token `core`; expected `from`.
 --
 exit 1
 
 $ flan --eval 'const x = 1; import fmts from core:dataFormats; => 1'
 --
 stderr:
-program:1:14: Cannot use `import` except at the top of a program, before its other statements.
+(program):1:14: Cannot use `import` except at the top of a program, before its other statements.
 --
 exit 1
 
 $ fvi 'import it from core:base; 1' < /dev/null
 --
 stderr:
-program:1:8: Cannot declare `it` twice.
+(program):1:8: Cannot declare `it` twice.
 --
 exit 2
 
@@ -514,7 +514,7 @@ $ flan --debug-ast --eval 'import fmts from core:dataFormats; => [fmts.json, fmt
   ],
   span: {
     length: 72,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

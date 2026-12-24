@@ -9,7 +9,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-stdin:1:3: Trailing comma not allowed.
+(stdin):1:3: Trailing comma not allowed.
 --
 exit 1
 
@@ -20,7 +20,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-stdin:1:2: Unexpected token `,`; expected a value.
+(stdin):1:2: Unexpected token `,`; expected a value.
 --
 exit 1
 
@@ -31,7 +31,7 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-stdin:1:4: Unexpected token `2`; expected `,` or `]`.
+(stdin):1:4: Unexpected token `2`; expected `,` or `]`.
 --
 exit 1
 
@@ -42,7 +42,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-stdin:1:3: Expected `,` or `]`.
+(stdin):1:3: Expected `,` or `]`.
 --
 exit 1
 
@@ -53,7 +53,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-stdin:1:2: Unmatched `]`.
+(stdin):1:2: Unmatched `]`.
 --
 exit 1
 
@@ -64,7 +64,7 @@ reject-6.fval:
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-stdin:1:2: Unexpected token `,`; expected a value.
+(stdin):1:2: Unexpected token `,`; expected a value.
 --
 exit 1
 
@@ -75,7 +75,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-stdin:1:6: Trailing comma not allowed.
+(stdin):1:6: Trailing comma not allowed.
 --
 exit 1
 
@@ -86,7 +86,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-stdin:1:9: Unexpected token `]`; expected a number.
+(stdin):1:9: Unexpected token `]`; expected a number.
 --
 exit 1
 
@@ -97,7 +97,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-stdin:1:8: Unexpected token `]`; expected a number.
+(stdin):1:8: Unexpected token `]`; expected a number.
 --
 exit 1
 
@@ -108,7 +108,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -119,7 +119,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -130,7 +130,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-stdin:1:9: Invalid number: `02`.
+(stdin):1:9: Invalid number: `02`.
 --
 exit 1
 
@@ -141,7 +141,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-stdin:1:2: Unexpected token `*`; expected a value.
+(stdin):1:2: Unexpected token `*`; expected a value.
 --
 exit 1
 
@@ -152,7 +152,7 @@ reject-14.fval:
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-stdin:1:7: Unexpected token `2`; expected `,` or `]`.
+(stdin):1:7: Unexpected token `2`; expected `,` or `]`.
 --
 exit 1
 
@@ -163,7 +163,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-stdin:1:11: Unexpected token `*`; expected `,` or `]`.
+(stdin):1:11: Unexpected token `*`; expected `,` or `]`.
 --
 exit 1
 
@@ -174,7 +174,7 @@ reject-16.fval:
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-stdin:1:9: Unexpected token `void`; expected a number.
+(stdin):1:9: Unexpected token `void`; expected a number.
 --
 exit 1
 
@@ -185,7 +185,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-stdin:1:4: Unexpected token `*`; expected `,` or `]`.
+(stdin):1:4: Unexpected token `*`; expected `,` or `]`.
 --
 exit 1
 
@@ -196,7 +196,7 @@ void
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-stdin:1:1: Unexpected word: `void`.
+(stdin):1:1: Unexpected word: `void`.
 --
 exit 1
 
@@ -207,7 +207,7 @@ hole * 2
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-stdin:1:1: Unexpected word: `hole`.
+(stdin):1:1: Unexpected word: `hole`.
 --
 exit 1
 
@@ -218,7 +218,7 @@ reject-20.fval:
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-stdin:1:6: Unexpected word: `void`.
+(stdin):1:6: Unexpected word: `void`.
 --
 exit 1
 
@@ -229,7 +229,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-stdin:1:6: Unexpected word: `void`.
+(stdin):1:6: Unexpected word: `void`.
 --
 exit 1
 
@@ -240,7 +240,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -251,7 +251,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -262,7 +262,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -273,7 +273,7 @@ reject-25.fval:
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -284,7 +284,7 @@ reject-26.fval:
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-stdin:1:9: Hole count must be a positive integer.
+(stdin):1:9: Hole count must be a positive integer.
 --
 exit 1
 
@@ -295,7 +295,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-stdin:1:4: Unexpected token `,`; expected a value.
+(stdin):1:4: Unexpected token `,`; expected a value.
 --
 exit 1
 
@@ -306,7 +306,7 @@ reject-28.fval:
 $ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
-stdin:1:4: Unexpected token `,`; expected a value.
+(stdin):1:4: Unexpected token `,`; expected a value.
 --
 exit 1
 
@@ -321,7 +321,7 @@ reject-29.fval:
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-stdin:1:5: Unexpected word: `void`.
+(stdin):1:5: Unexpected word: `void`.
 --
 exit 1
 
@@ -332,7 +332,7 @@ reject-30.fval:
 $ fvi --read-format=fval1:whole-file < reject-30.fval
 --
 stderr:
-stdin:1:2: Unexpected word: `void`.
+(stdin):1:2: Unexpected word: `void`.
 --
 exit 1
 
@@ -343,6 +343,6 @@ reject-31.fval:
 $ fvi --read-format=fval1:whole-file < reject-31.fval
 --
 stderr:
-stdin:1:6: Unexpected word: `hole`.
+(stdin):1:6: Unexpected word: `hole`.
 --
 exit 1

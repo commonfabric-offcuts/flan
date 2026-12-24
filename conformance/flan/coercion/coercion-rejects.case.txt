@@ -8,111 +8,111 @@
 $ fvi --no-read '1.5 as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
 --
 exit 1
 
 $ fvi --no-read 'nan as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not finite.
+(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not finite.
 --
 exit 1
 
 $ fvi --no-read -- '-infinity as Int'
 --
 stderr:
-program:1:1-16: Cannot convert a value of class `Float` to class `Int`: it is not finite.
+(program):1:1-16: Cannot convert a value of class `Float` to class `Int`: it is not finite.
 --
 exit 1
 
 $ fvi --no-read '9007199254740993 as Float'
 --
 stderr:
-program:1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+(program):1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
 --
 exit 1
 
 $ fvi --no-read '(2 ** 2000) as Float'
 --
 stderr:
-program:1:1-20: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+(program):1:1-20: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
 --
 exit 1
 
 $ fvi --no-read '"5" as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a value of class `String` to class `Int`.
+(program):1:1-10: Cannot convert a value of class `String` to class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as String'
 --
 stderr:
-program:1:1-11: Cannot convert a value of class `Int` to class `String`.
+(program):1:1-11: Cannot convert a value of class `Int` to class `String`.
 --
 exit 1
 
 $ fvi --no-read '5 as Function'
 --
 stderr:
-program:1:1-13: Cannot convert a value of class `Int` to class `Function`.
+(program):1:1-13: Cannot convert a value of class `Int` to class `Function`.
 --
 exit 1
 
 $ fvi --no-read 'stdout as Int'
 --
 stderr:
-program:1:1-13: Cannot convert a value of class `OutputStream` to class `Int`.
+(program):1:1-13: Cannot convert a value of class `OutputStream` to class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as 7'
 --
 stderr:
-program:1:1-6: The target of an `as` must be a class; got a value of class `Int`.
+(program):1:1-6: The target of an `as` must be a class; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as stdout'
 --
 stderr:
-program:1:1-11: The target of an `as` must be a class; got a value of class `OutputStream`.
+(program):1:1-11: The target of an `as` must be a class; got a value of class `OutputStream`.
 --
 exit 1
 
 $ fvi --no-read '5 as @float'
 --
 stderr:
-program:1:1-11: The target of an `as` must be a class; got a value of class `Symbol`.
+(program):1:1-11: The target of an `as` must be a class; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read '5 as Int + 1'
 --
 stderr:
-program:1:10: Cannot mix `as` with `+` without parentheses.
+(program):1:10: Cannot mix `as` with `+` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 + 5 as Int'
 --
 stderr:
-program:1:7: Cannot mix `+` with `as` without parentheses.
+(program):1:7: Cannot mix `+` with `as` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'const as = 1'
 --
 stderr:
-program:1:7: Cannot declare `as`: it is a reserved word.
+(program):1:7: Cannot declare `as`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '[as]'
 --
 stderr:
-program:1:2: Unexpected word: `as`.
+(program):1:2: Unexpected word: `as`.
 --
 exit 2

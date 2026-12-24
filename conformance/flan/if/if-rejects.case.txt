@@ -11,21 +11,21 @@
 $ fvi --no-read 'if (1) { => 2 }'
 --
 stderr:
-program:1:5: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:5: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'if ("yes") { => 2 } else { => 3 }'
 --
 stderr:
-program:1:5-9: If test must be a `Boolean`; got a value of class `String`.
+(program):1:5-9: If test must be a `Boolean`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'if (void) { => 2 }'
 --
 stderr:
-program:1:5-8: Cannot use an expression which produces `void` as an if test.
+(program):1:5-8: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
@@ -38,35 +38,35 @@ exit 1
 $ fvi --no-read 'if ({ const v = @b; => v }) { => 2 }'
 --
 stderr:
-program:1:5-26: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:5-26: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if ({ 1; const v = @b; => v }) { => 2 }'
 --
 stderr:
-program:1:5-29: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:5-29: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if ((@b)) { => 2 }'
 --
 stderr:
-program:1:6-7: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:6-7: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if (@b.name) { => 2 }'
 --
 stderr:
-program:1:5-11: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:5-11: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if ([@b].locate(@b)) { => 2 }'
 --
 stderr:
-program:1:5-19: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:5-19: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
@@ -77,14 +77,14 @@ exit 1
 $ fvi --no-read 'if ([1][5]) { => 2 }'
 --
 stderr:
-program:1:5-10: Cannot use an expression which produces `void` as an if test.
+(program):1:5-10: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
 $ fvi --no-read 'if (true) { => [1][@x] }'
 --
 stderr:
-program:1:16-22: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:16-22: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -96,21 +96,21 @@ exit 1
 $ fvi --no-read $'if (true) {\n  => 1\n}\nelse {\n  => 2\n}'
 --
 stderr:
-program:4:1: Cannot use `else` except after the `}` of an `if`, on the same line.
+(program):4:1: Cannot use `else` except after the `}` of an `if`, on the same line.
 --
 exit 2
 
 $ fvi --no-read $'if (true)\n{\n  => 1\n}'
 --
 stderr:
-program:1:10: Expected `{`.
+(program):1:10: Expected `{`.
 --
 exit 2
 
 $ fvi --no-read 'else { => 1 }'
 --
 stderr:
-program:1:1: Cannot use `else` except after the `}` of an `if`, on the same line.
+(program):1:1: Cannot use `else` except after the `}` of an `if`, on the same line.
 --
 exit 2
 
@@ -121,35 +121,35 @@ exit 2
 $ fvi --no-read 'if (true) { => @a }.name'
 --
 stderr:
-program:1:20: Cannot use an `if` as an operand without parentheses.
+(program):1:20: Cannot use an `if` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'if (true) { => 1 } == 1'
 --
 stderr:
-program:1:20: Cannot use an `if` as an operand without parentheses.
+(program):1:20: Cannot use an `if` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 == if (true) { => 1 }'
 --
 stderr:
-program:1:6: Cannot use an `if` as an operand without parentheses.
+(program):1:6: Cannot use an `if` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'void ?? if (true) { => 1 }'
 --
 stderr:
-program:1:9: Cannot use an `if` as an operand without parentheses.
+(program):1:9: Cannot use an `if` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read '!if (true) { => true }'
 --
 stderr:
-program:1:2: Cannot use an `if` as an operand without parentheses.
+(program):1:2: Cannot use an `if` as an operand without parentheses.
 --
 exit 2
 
@@ -161,28 +161,28 @@ exit 2
 $ fvi --no-read 'if true { => 1 }'
 --
 stderr:
-program:1:4: Unexpected token `true`; expected `(`.
+(program):1:4: Unexpected token `true`; expected `(`.
 --
 exit 2
 
 $ fvi --no-read 'if (true) 1'
 --
 stderr:
-program:1:11: Unexpected token `1`; expected `{`.
+(program):1:11: Unexpected token `1`; expected `{`.
 --
 exit 2
 
 $ fvi --no-read 'if (true) { => 1 } else 2'
 --
 stderr:
-program:1:25: Unexpected token `2`; expected `{` or `if`.
+(program):1:25: Unexpected token `2`; expected `{` or `if`.
 --
 exit 2
 
 $ fvi --no-read 'if (true) { a: 1 }'
 --
 stderr:
-program:1:13: Cannot use the format prefix `a:` in an expression.
+(program):1:13: Cannot use the format prefix `a:` in an expression.
 --
 exit 2
 
@@ -193,13 +193,13 @@ exit 2
 $ fvi --no-read 'const if = 1'
 --
 stderr:
-program:1:7: Cannot declare `if`: it is a reserved word.
+(program):1:7: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const else = 1'
 --
 stderr:
-program:1:7: Cannot declare `else`: it is a reserved word.
+(program):1:7: Cannot declare `else`: it is a reserved word.
 --
 exit 2

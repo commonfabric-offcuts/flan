@@ -20,7 +20,7 @@ fvj1:{"/EpochDay@1":"Bw"}
 $ fvi < source-1.flan
 --
 stderr:
-stdin:1:9: Cannot use the quant unit `"epochDay"` in FVAL1: it is not a valid tag.
+(stdin):1:9: Cannot use the quant unit `"epochDay"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -35,7 +35,7 @@ $ fvi --no-read --write-format=indented --load-from=source-2.flan
 $ fvi < source-2.flan
 --
 stderr:
-stdin:1:9: Cannot use the quant unit `"a.b@1"` in FVAL1: it is not a valid tag.
+(stdin):1:9: Cannot use the quant unit `"a.b@1"` in FVAL1: it is not a valid tag.
 --
 exit 1
 

@@ -19,42 +19,42 @@ value.fval:
 $ fvi 'it[@items][1.5]' < value.fval
 --
 stderr:
-stdin: program:1:1-15: Index must be an `Int`; got a value of class `Float`.
+(stdin): (program):1:1-15: Index must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi 'it[@items][it[@x]]' < value.fval
 --
 stderr:
-stdin: program:1:1-18: Index must be an `Int`; got a value of class `Float`.
+(stdin): (program):1:1-18: Index must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi 'it[@items][null]' < value.fval
 --
 stderr:
-stdin: program:1:1-16: Index must be an `Int`; got a value of class `Null`.
+(stdin): (program):1:1-16: Index must be an `Int`; got a value of class `Null`.
 --
 exit 1
 
 $ fvi 'it[@items][it[@k]]' < value.fval
 --
 stderr:
-stdin: program:1:1-18: Index must be an `Int`; got a value of class `String`.
+(stdin): (program):1:1-18: Index must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi 'it[1]' < value.fval
 --
 stderr:
-stdin: program:1:1-5: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-5: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it[it[@n]]' < value.fval
 --
 stderr:
-stdin: program:1:1-10: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-10: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -65,7 +65,7 @@ $ fvi 'it[it[@k].class.name] ?? @none' < value.fval
 $ fvi 'it[@items]."op []"(it[@k])' < value.fval
 --
 stderr:
-stdin: program:1:1-26: Index must be an `Int`; got a value of class `String`.
+(stdin): (program):1:1-26: Index must be an `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -78,42 +78,42 @@ exit 1
 $ fvi 'it[@items][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:12-24: Cannot use an expression which produces `void` as a bracket key.
+(stdin): (program):1:12-24: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it[@items].hash(it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:17-29: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:17-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[@items].hash(@fid1, (it[@items][5]))' < value.fval
 --
 stderr:
-stdin: program:1:25-37: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:25-37: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[it[it[@k]][5]]' < value.fval
 --
 stderr:
-stdin: program:1:4-16: Cannot use an expression which produces `void` as a bracket key.
+(stdin): (program):1:4-16: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it[[it[@items][5]][0]]' < value.fval
 --
 stderr:
-stdin: program:1:5-17: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:5-17: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.hash(it[@nope].class.name)' < value.fval
 --
 stderr:
-stdin: program:1:9-23: Cannot use an expression which produces `void` as the receiver of a getter call.
+(stdin): (program):1:9-23: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -125,7 +125,7 @@ exit 1
 $ fvi 'it.hash([it[@items][5]])' < value.fval
 --
 stderr:
-stdin: program:1:10-22: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:10-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -138,63 +138,63 @@ exit 1
 $ fvi 'it[@nope][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:1-24: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(stdin): (program):1:1-24: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi 'it.f(it[@items][5], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:6-18: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:6-18: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@n], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:14-26: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:14-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:6-18: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:6-18: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[@n][it[@items][5]]' < value.fval
 --
 stderr:
-stdin: program:1:8-20: Cannot use an expression which produces `void` as a bracket key.
+(stdin): (program):1:8-20: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it.hash(@fid1, it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:16-28: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:16-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:1-12: Cannot call `.f()` on a value of class `Record`.
+(stdin): (program):1:1-12: Cannot call `.f()` on a value of class `Record`.
 --
 exit 1
 
 $ fvi 'it[@n][it[@n]]' < value.fval
 --
 stderr:
-stdin: program:1:1-14: Cannot index a value of class `Int`.
+(stdin): (program):1:1-14: Cannot index a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it.hash(@fid1, it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:1-22: Method `.hash()` takes 1 argument; got 2.
+(stdin): (program):1:1-22: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
@@ -213,77 +213,77 @@ exit 1
 $ fvi 'it[@items]."op []"(...it)' < value.fval
 --
 stderr:
-stdin: program:1:1-25: Method `."op []"()` takes 1 argument; got 4.
+(stdin): (program):1:1-25: Method `."op []"()` takes 1 argument; got 4.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:23-28: Cannot convert a value of class `Int` to class `Array`.
+(stdin): (program):1:23-28: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...[hole])' < value.fval
 --
 stderr:
-stdin: program:1:23-28: Arguments must not have holes; index 0 is a hole.
+(stdin): (program):1:23-28: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...[1, hole * 4000000000])' < value.fval
 --
 stderr:
-stdin: program:1:23-44: Arguments must not have holes; index 1 is a hole.
+(stdin): (program):1:23-44: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...[...it[@items], hole])' < value.fval
 --
 stderr:
-stdin: program:1:23-43: Arguments must not have holes; index 3 is a hole.
+(stdin): (program):1:23-43: Arguments must not have holes; index 3 is a hole.
 --
 exit 1
 
 $ fvi '{a: 1}.with(@b, ...[hole])' < value.fval
 --
 stderr:
-stdin: program:1:12-26: Arguments must not have holes; index 1 is a hole.
+(stdin): (program):1:12-26: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...[])' < value.fval
 --
 stderr:
-stdin: program:1:1-25: Method `."op []"()` takes 1 argument; got 0.
+(stdin): (program):1:1-25: Method `."op []"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...it[@items])' < value.fval
 --
 stderr:
-stdin: program:1:1-33: Method `."op []"()` takes 1 argument; got 3.
+(stdin): (program):1:1-33: Method `."op []"()` takes 1 argument; got 3.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(0, ...[1])' < value.fval
 --
 stderr:
-stdin: program:1:1-29: Method `."op []"()` takes 1 argument; got 2.
+(stdin): (program):1:1-29: Method `."op []"()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi 'it[@items].hash(...[1])' < value.fval
 --
 stderr:
-stdin: program:1:1-23: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
+(stdin): (program):1:1-23: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it[@items]."op []"(...it[@items][5])' < value.fval
 --
 stderr:
-stdin: program:1:23-35: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:23-35: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -296,28 +296,28 @@ exit 1
 $ fvi 'it.f(...it[@items][5], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:9-21: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:9-21: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(it[@items][5], ...it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:6-18: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:6-18: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(1, ...[hole], it[@items][6])' < value.fval
 --
 stderr:
-stdin: program:1:20-32: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:20-32: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(...it[@items])' < value.fval
 --
 stderr:
-stdin: program:1:1-19: Cannot call `.f()` on a value of class `Record`.
+(stdin): (program):1:1-19: Cannot call `.f()` on a value of class `Record`.
 --
 exit 1
 
@@ -331,62 +331,62 @@ exit 1
 $ fvi '{a: 1}.with(?void, it[@n], 2)' < value.fval
 --
 stderr:
-stdin: program:1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?void, 42)' < value.fval
 --
 stderr:
-stdin: program:1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(...it[@items][3..], it[@n], 2)' < value.fval
 --
 stderr:
-stdin: program:1:1-42: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-42: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(@b, 2, ...it[@items], 2)' < value.fval
 --
 stderr:
-stdin: program:1:1-36: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-36: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?it[@nope], ...it[@items], 2)' < value.fval
 --
 stderr:
-stdin: program:1:1-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-41: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(@b, 2, it[@n], 2, ...: {})' < value.fval
 --
 stderr:
-stdin: program:1:1-38: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-38: Argument 3 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?void, 42, 2)' < value.fval
 --
 stderr:
-stdin: program:1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(42, 2, ...: {})' < value.fval
 --
 stderr:
-stdin: program:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi '{a: 1}.with(?it[@n], 2)' < value.fval
 --
 stderr:
-stdin: program:1:1-23: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-23: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1

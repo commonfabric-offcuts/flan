@@ -25,7 +25,7 @@ $ fvi --no-read 'stdout.isTerminal.class.name'
 $ fvi --no-read '[stdout.columns]'
 --
 stderr:
-program:1:2-15: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-15: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -43,13 +43,13 @@ $ fvi --no-read 'stderr.close(); [stderr.isTerminal, stderr.columns ?? @none]'
 $ fvi --no-read 'stdout.isTerminal()'
 --
 stderr:
-program:1:1-19: Cannot call `.isTerminal()` on `stdout`: it has no such method.
+(program):1:1-19: Cannot call `.isTerminal()` on `stdout`: it has no such method.
 --
 exit 1
 
 $ fvi --no-read 'stdout.columns()'
 --
 stderr:
-program:1:1-16: Cannot call `.columns()` on `stdout`: it has no such method.
+(program):1:1-16: Cannot call `.columns()` on `stdout`: it has no such method.
 --
 exit 1

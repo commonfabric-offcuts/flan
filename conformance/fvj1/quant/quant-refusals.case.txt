@@ -14,7 +14,7 @@ refusal-1.fval:
 $ fvi --write-format=fvj1 < refusal-1.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
+(stdin): Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -25,7 +25,7 @@ refusal-2.fval:
 $ fvi --write-format=fvj1 < refusal-2.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected an `Int`; got a value of class `Float`.
+(stdin): Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ refusal-3.fval:
 $ fvi --write-format=fvj1 < refusal-3.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `durationNsec@1` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
+(stdin): Cannot write a `quant` with the unit `durationNsec@1` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
 --
 exit 1
 
@@ -47,7 +47,7 @@ refusal-4.fval:
 $ fvi --write-format=fvj1 < refusal-4.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `EpochDay` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
+(stdin): Cannot write a `quant` with the unit `EpochDay` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
 --
 exit 1
 
@@ -58,7 +58,7 @@ refusal-5.fval:
 $ fvi --write-format=fvj1 < refusal-5.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `meter` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
+(stdin): Cannot write a `quant` with the unit `meter` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
 --
 exit 1
 
@@ -69,7 +69,7 @@ refusal-6.fval:
 $ fvi --write-format=fvj1 < refusal-6.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`.
+(stdin): Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`.
 --
 exit 1
 
@@ -80,7 +80,7 @@ refusal-7.fval:
 $ fvi --write-format=fvj1 < refusal-7.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `EpochNsec@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochNsec: <int>]`.
+(stdin): Cannot write a pickle tagged `EpochNsec@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochNsec: <int>]`.
 --
 exit 1
 
@@ -91,7 +91,7 @@ refusal-8.fval:
 $ fvi --write-format=fvj1 < refusal-8.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `DurationNsec@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[durationNsec: <int>]`.
+(stdin): Cannot write a pickle tagged `DurationNsec@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[durationNsec: <int>]`.
 --
 exit 1
 
@@ -102,6 +102,6 @@ refusal-9.fval:
 $ fvi --write-format=fvj1 < refusal-9.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `DurationDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[durationDay: <int>]`.
+(stdin): Cannot write a pickle tagged `DurationDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[durationDay: <int>]`.
 --
 exit 1

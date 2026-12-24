@@ -11,56 +11,56 @@
 $ fvi --no-read '["ab"] as String'
 --
 stderr:
-program:1:1-16: Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`.
+(program):1:1-16: Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`.
 --
 exit 1
 
 $ fvi --no-read '["a", hole] as String'
 --
 stderr:
-program:1:1-21: Cannot convert a value of class `Array` to class `String`: element 1 is a hole.
+(program):1:1-21: Cannot convert a value of class `Array` to class `String`: element 1 is a hole.
 --
 exit 1
 
 $ fvi --no-read '[1, 256] as Blob'
 --
 stderr:
-program:1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
+(program):1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
 --
 exit 1
 
 $ fvi --no-read '[-1] as Blob'
 --
 stderr:
-program:1:1-12: Cannot convert a value of class `Array` to class `Blob`: element 0 is not an `int` from 0 to 255.
+(program):1:1-12: Cannot convert a value of class `Array` to class `Blob`: element 0 is not an `int` from 0 to 255.
 --
 exit 1
 
 $ fvi --no-read '[1] as Record'
 --
 stderr:
-program:1:1-13: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+(program):1:1-13: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
 $ fvi --no-read '[{ key: @a, value: 1, x: 2 }] as Record'
 --
 stderr:
-program:1:1-39: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+(program):1:1-39: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
 $ fvi --no-read '[{ key: "a", value: 1 }] as Record'
 --
 stderr:
-program:1:1-34: Cannot convert a value of class `Array` to class `Record`: the `key` of element 0 is not a `symbol`.
+(program):1:1-34: Cannot convert a value of class `Array` to class `Record`: the `key` of element 0 is not a `symbol`.
 --
 exit 1
 
 $ fvi --no-read '[{ key: @a, value: 1 }, { key: @a, value: 2 }] as Record'
 --
 stderr:
-program:1:1-56: Cannot convert a value of class `Array` to class `Record`: elements 0 and 1 have the same `key`.
+(program):1:1-56: Cannot convert a value of class `Array` to class `Record`: elements 0 and 1 have the same `key`.
 --
 exit 1
 
@@ -72,28 +72,28 @@ exit 1
 $ fvi --no-read '[...5]'
 --
 stderr:
-program:1:5: Cannot convert a value of class `Int` to class `Array`.
+(program):1:5: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
 $ fvi --no-read '{ ..."x" }'
 --
 stderr:
-program:1:6-8: Cannot convert a value of class `String` to class `Record`.
+(program):1:6-8: Cannot convert a value of class `String` to class `Record`.
 --
 exit 1
 
 $ flan --eval 'fn f(...xs) => xs; => f(...@sym)'
 --
 stderr:
-program:1:28-31: Cannot convert a value of class `Symbol` to class `Array`.
+(program):1:28-31: Cannot convert a value of class `Symbol` to class `Array`.
 --
 exit 1
 
 $ flan --eval 'fn g(:x) => x; => g(...: [1])'
 --
 stderr:
-program:1:26-28: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+(program):1:26-28: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
@@ -105,20 +105,20 @@ exit 1
 $ fvi --no-read '[0].concat("ab")'
 --
 stderr:
-program:1:1-16: Argument 1 of `.concat()` must be an `Array`; got a value of class `String`.
+(program):1:1-16: Argument 1 of `.concat()` must be an `Array`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '{}.overlay([{ key: @a, value: 1 }])'
 --
 stderr:
-program:1:1-35: Argument 1 of `.overlay()` must be a `Record`; got a value of class `Array`.
+(program):1:1-35: Argument 1 of `.overlay()` must be a `Record`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '[1].concat([2], 3)'
 --
 stderr:
-program:1:1-18: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.
+(program):1:1-18: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.
 --
 exit 1

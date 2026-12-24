@@ -78,42 +78,42 @@ true
 $ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 0)'
 --
 stderr:
-program:1:1-45: Keyword argument `indent` must be an integer from 1 through 16; got 0.
+(program):1:1-45: Keyword argument `indent` must be an integer from 1 through 16; got 0.
 --
 exit 1
 
 $ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 17)'
 --
 stderr:
-program:1:1-46: Keyword argument `indent` must be an integer from 1 through 16; got 17.
+(program):1:1-46: Keyword argument `indent` must be an integer from 1 through 16; got 17.
 --
 exit 1
 
 $ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 4.0)'
 --
 stderr:
-program:1:1-47: Keyword argument `indent` must be an `Int`; got a value of class `Float`.
+(program):1:1-47: Keyword argument `indent` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ flan --eval 'dataFormats.fval1.write(stdout, 1, layout: @compact, indent: 4)'
 --
 stderr:
-program:1:1-63: Cannot use the keyword argument `indent` with `layout: @compact`.
+(program):1:1-63: Cannot use the keyword argument `indent` with `layout: @compact`.
 --
 exit 1
 
 $ flan --eval 'dataFormats.fvj1.write(stdout, 1, indent: 4)'
 --
 stderr:
-program:1:1-44: Cannot use the keyword argument `indent` with the format `fvj1`.
+(program):1:1-44: Cannot use the keyword argument `indent` with the format `fvj1`.
 --
 exit 1
 
 $ flan --eval '`$fval1{1, indent: 4, layout: @compact}`'
 --
 stderr:
-program:1:1-40: Cannot use the keyword argument `indent` with `layout: @compact`.
+(program):1:1-40: Cannot use the keyword argument `indent` with `layout: @compact`.
 --
 exit 1
 

@@ -25,7 +25,7 @@ $ fvi --no-read --write-format=compact 'fn f(...r) => r; const ? a = void; const
 $ fvi --no-read 'const ?a = void; [a]'
 --
 stderr:
-program:1:19: Cannot use an expression which produces `void` as a method argument.
+(program):1:19: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -37,7 +37,7 @@ exit 1
 $ fvi --no-read 'unused const a = void'
 --
 stderr:
-program:1:18-21: Cannot use an expression which produces `void` as the value of a `const`.
+(program):1:18-21: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
@@ -48,13 +48,13 @@ exit 1
 $ fvi --no-read 'const ?if = 1'
 --
 stderr:
-program:1:8: Cannot declare `if`: it is a reserved word.
+(program):1:8: Cannot declare `if`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const ?a = 1; const a = 2'
 --
 stderr:
-program:1:21: Cannot declare `a` twice.
+(program):1:21: Cannot declare `a` twice.
 --
 exit 2

@@ -12,98 +12,98 @@
 $ fvi --no-read '_x'
 --
 stderr:
-program:1:1-2: Unbound variable: `_x`.
+(program):1:1-2: Unbound variable: `_x`.
 --
 exit 2
 
 $ fvi --no-read '_'
 --
 stderr:
-program:1:1: Unbound variable: `_`.
+(program):1:1: Unbound variable: `_`.
 --
 exit 2
 
 $ fvi --no-read '__'
 --
 stderr:
-program:1:1-2: Unbound variable: `__`.
+(program):1:1-2: Unbound variable: `__`.
 --
 exit 2
 
 $ fvi --no-read '_1_000'
 --
 stderr:
-program:1:1-6: Unbound variable: `_1_000`.
+(program):1:1-6: Unbound variable: `_1_000`.
 --
 exit 2
 
 $ fvi --no-read 'true_'
 --
 stderr:
-program:1:1-5: Unbound variable: `true_`.
+(program):1:1-5: Unbound variable: `true_`.
 --
 exit 2
 
 $ fvi --no-read '_true'
 --
 stderr:
-program:1:1-5: Unbound variable: `_true`.
+(program):1:1-5: Unbound variable: `_true`.
 --
 exit 2
 
 $ fvi --no-read '[1, x_]'
 --
 stderr:
-program:1:5-6: Unbound variable: `x_`.
+(program):1:5-6: Unbound variable: `x_`.
 --
 exit 2
 
 $ fvi --no-read 'a__________________________________________________________________________________________________z'
 --
 stderr:
-program:1:1-100: Unbound variable: `a__________________________________________________________________________________________________z`.
+(program):1:1-100: Unbound variable: `a__________________________________________________________________________________________________z`.
 --
 exit 2
 
 $ fvi --no-read 'a___________________________________________________________________________________________________z'
 --
 stderr:
-program:1:1: Not an identifier: `a___________________________________________________________________________________________________z`.
+(program):1:1: Not an identifier: `a___________________________________________________________________________________________________z`.
 --
 exit 2
 
 $ fvi --no-read '[1]._x'
 --
 stderr:
-program:1:1-6: Cannot get `._x` of a value of class `Array`.
+(program):1:1-6: Cannot get `._x` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '[1].len_gth'
 --
 stderr:
-program:1:1-11: Cannot get `.len_gth` of a value of class `Array`.
+(program):1:1-11: Cannot get `.len_gth` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '"x".a_b()'
 --
 stderr:
-program:1:1-9: Cannot call `.a_b()` on a value of class `String`.
+(program):1:1-9: Cannot call `.a_b()` on a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[1].__proto__'
 --
 stderr:
-program:1:1-13: Cannot get `.__proto__` of a value of class `Array`.
+(program):1:1-13: Cannot get `.__proto__` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '#t@1(1)._x'
 --
 stderr:
-program:1:1-10: Cannot get `._x` of a value of class `Pickle`.
+(program):1:1-10: Cannot get `._x` of a value of class `Pickle`.
 --
 exit 1
 
@@ -111,7 +111,7 @@ $ fvi --read-value='{ a_b: 1 }' --write-format=compact 'it[@a_b]; it._'
 1
 --
 stderr:
---read-value #1: program:1:11-14: Cannot get `._` of a value of class `Record`.
+(value #1): (program):1:11-14: Cannot get `._` of a value of class `Record`.
 --
 exit 1
 
@@ -134,42 +134,42 @@ $ fvi --no-read --write-format=compact '#quant[a_b: 1].unit; #base64[_: AQ].tag'
 $ fvi --no-read '#_x(1)'
 --
 stderr:
-program:1:2: The pickle tag `_x` must be quoted: write `#"_x"`.
+(program):1:2: The pickle tag `_x` must be quoted: write `#"_x"`.
 --
 exit 2
 
 $ fvi --no-read '#_ [1]'
 --
 stderr:
-program:1:2: The pickle tag `_` must be quoted: write `#"_"`.
+(program):1:2: The pickle tag `_` must be quoted: write `#"_"`.
 --
 exit 2
 
 $ fvi --no-read '#a_b(1)'
 --
 stderr:
-program:1:2: The pickle tag `a_b` must be quoted: write `#"a_b"`.
+(program):1:2: The pickle tag `a_b` must be quoted: write `#"a_b"`.
 --
 exit 2
 
 $ fvi --no-read '#base64_x[AQ]'
 --
 stderr:
-program:1:2: The pickle tag `base64_x` must be quoted: write `#"base64_x"`.
+(program):1:2: The pickle tag `base64_x` must be quoted: write `#"base64_x"`.
 --
 exit 2
 
 $ fvi --no-read '#base64_[AQ]'
 --
 stderr:
-program:1:2: The pickle tag `base64_` must be quoted: write `#"base64_"`.
+(program):1:2: The pickle tag `base64_` must be quoted: write `#"base64_"`.
 --
 exit 2
 
 $ fvi --no-read '#quant_[si: 1]'
 --
 stderr:
-program:1:2: The pickle tag `quant_` must be quoted: write `#"quant_"`.
+(program):1:2: The pickle tag `quant_` must be quoted: write `#"quant_"`.
 --
 exit 2
 

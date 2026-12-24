@@ -6,42 +6,42 @@
 $ fvi --no-read '[1].keys(1)'
 --
 stderr:
-program:1:1-11: Method `.keys()` takes 0 arguments; got 1.
+(program):1:1-11: Method `.keys()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read '{}.forEach()'
 --
 stderr:
-program:1:1-12: Method `.forEach()` takes 1 argument; got 0.
+(program):1:1-12: Method `.forEach()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '[1].forEach(5)'
 --
 stderr:
-program:1:1-14: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
+(program):1:1-14: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }.forEach(stdout)'
 --
 stderr:
-program:1:1-24: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `OutputStream`.
+(program):1:1-24: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `OutputStream`.
 --
 exit 1
 
 $ fvi --no-read '[1].forEach(fn (v) => v)'
 --
 stderr:
-program:1:1-24: Function takes 1 argument; got 2.
+(program):1:1-24: Function takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi --no-read '[1, 2].forEach(fn (-, v) => v.length)'
 --
 stderr:
-program:1:29-36: Cannot get `.length` of a value of class `Int`.
+(program):1:29-36: Cannot get `.length` of a value of class `Int`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ exit 1
 $ fvi --no-read '[[1].forEach(fn (-, v) => v)]'
 --
 stderr:
-program:1:2-28: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -63,6 +63,6 @@ exit 1
 $ fvi --no-read '{ a: 1 }.keys'
 --
 stderr:
-program:1:1-13: Cannot get `.keys` of a value of class `Record`.
+(program):1:1-13: Cannot get `.keys` of a value of class `Record`.
 --
 exit 1

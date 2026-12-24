@@ -7,42 +7,42 @@
 $ fvi --no-read '1 + 2 == 3'
 --
 stderr:
-program:1:7: Cannot mix `+` with `==` without parentheses.
+(program):1:7: Cannot mix `+` with `==` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 == 2 + 3'
 --
 stderr:
-program:1:8: Cannot mix `==` with `+` without parentheses.
+(program):1:8: Cannot mix `==` with `+` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 ?? 2 + 3'
 --
 stderr:
-program:1:8: Cannot mix `??` with `+` without parentheses.
+(program):1:8: Cannot mix `??` with `+` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 + 2 ?? 3'
 --
 stderr:
-program:1:7: Cannot mix `+` with `??` without parentheses.
+(program):1:7: Cannot mix `+` with `??` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 +'
 --
 stderr:
-program:1:4: Expected an expression.
+(program):1:4: Expected an expression.
 --
 exit 2
 
 $ fvi --no-read '1 * * 2'
 --
 stderr:
-program:1:5: Unexpected token `*`; expected an expression.
+(program):1:5: Unexpected token `*`; expected an expression.
 --
 exit 2
 
@@ -53,42 +53,42 @@ exit 2
 $ fvi --no-read '1 / 0'
 --
 stderr:
-program:1:1-5: Division by zero.
+(program):1:1-5: Division by zero.
 --
 exit 1
 
 $ fvi --no-read '(5)."op /"(0)'
 --
 stderr:
-program:1:1-13: Division by zero.
+(program):1:1-13: Division by zero.
 --
 exit 1
 
 $ fvi --no-read '1 + 1.5'
 --
 stderr:
-program:1:1-7: Cannot add a value of class `Int` and one of class `Float`.
+(program):1:1-7: Cannot add a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 * "2"'
 --
 stderr:
-program:1:1-7: Cannot multiply a value of class `Int` and one of class `String`.
+(program):1:1-7: Cannot multiply a value of class `Int` and one of class `String`.
 --
 exit 1
 
 $ fvi --no-read '"a" + 1'
 --
 stderr:
-program:1:1-7: Cannot call `."op +"()` on a value of class `String`.
+(program):1:1-7: Cannot call `."op +"()` on a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'true - 1'
 --
 stderr:
-program:1:1-8: Cannot call `."op -"()` on a value of class `Boolean`.
+(program):1:1-8: Cannot call `."op -"()` on a value of class `Boolean`.
 --
 exit 1
 
@@ -101,84 +101,84 @@ exit 1
 $ fvi --no-read '#0x[]-1'
 --
 stderr:
-program:1:1-7: Cannot call `."op -"()` on a value of class `Blob`.
+(program):1:1-7: Cannot call `."op -"()` on a value of class `Blob`.
 --
 exit 1
 
 $ fvi --no-read '#base64[AQ]+1'
 --
 stderr:
-program:1:1-13: Cannot call `."op +"()` on a value of class `Blob`.
+(program):1:1-13: Cannot call `."op +"()` on a value of class `Blob`.
 --
 exit 1
 
 $ fvi --no-read '[#0x[fid1:01]-1]'
 --
 stderr:
-program:1:2-15: Cannot call `."op -"()` on a value of class `Hash`.
+(program):1:2-15: Cannot call `."op -"()` on a value of class `Hash`.
 --
 exit 1
 
 $ fvi --no-read '{ a: #base64[fid1:AQ] -1 }'
 --
 stderr:
-program:1:6-24: Cannot call `."op -"()` on a value of class `Hash`.
+(program):1:6-24: Cannot call `."op -"()` on a value of class `Hash`.
 --
 exit 1
 
 $ fvi --no-read '1.5 * 2'
 --
 stderr:
-program:1:1-7: Cannot multiply a value of class `Float` and one of class `Int`.
+(program):1:1-7: Cannot multiply a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 - 2'
 --
 stderr:
-program:1:1-7: Cannot subtract a value of class `Float` and one of class `Int`.
+(program):1:1-7: Cannot subtract a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 / 2'
 --
 stderr:
-program:1:1-7: Cannot divide a value of class `Float` and one of class `Int`.
+(program):1:1-7: Cannot divide a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 ** 2'
 --
 stderr:
-program:1:1-8: Cannot exponentiate a value of class `Float` and one of class `Int`.
+(program):1:1-8: Cannot exponentiate a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 + "2"'
 --
 stderr:
-program:1:1-9: Cannot add a value of class `Float` and one of class `String`.
+(program):1:1-9: Cannot add a value of class `Float` and one of class `String`.
 --
 exit 1
 
 $ fvi --no-read '1 + intrinsics.iota().name'
 --
 stderr:
-program:1:5-26: Cannot use an expression which produces `void` as a method argument.
+(program):1:5-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '(5)."op *"()'
 --
 stderr:
-program:1:1-12: Method `."op *"()` takes 1 argument; got 0.
+(program):1:1-12: Method `."op *"()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '(5)."op +"(1, 2)'
 --
 stderr:
-program:1:1-16: Method `."op +"()` takes 0 or 1 arguments; got 2.
+(program):1:1-16: Method `."op +"()` takes 0 or 1 arguments; got 2.
 --
 exit 1
 
@@ -191,42 +191,42 @@ exit 1
 $ fvi --no-read -- '-2 ** 2'
 --
 stderr:
-program:1:4: Cannot use a signed operand as the base of `**` without parentheses.
+(program):1:4: Cannot use a signed operand as the base of `**` without parentheses.
 --
 exit 2
 
 $ fvi --no-read -- '+2 ** 2'
 --
 stderr:
-program:1:4: Cannot use a signed operand as the base of `**` without parentheses.
+(program):1:4: Cannot use a signed operand as the base of `**` without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'const x = 2; [1, ~x ** 2]'
 --
 stderr:
-program:1:21: Cannot use a signed operand as the base of `**` without parentheses.
+(program):1:21: Cannot use a signed operand as the base of `**` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '2 ** -2 ** 2'
 --
 stderr:
-program:1:9: Cannot use a signed operand as the base of `**` without parentheses.
+(program):1:9: Cannot use a signed operand as the base of `**` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '[1, -2 ** 2]'
 --
 stderr:
-program:1:8: Cannot use a signed operand as the base of `**` without parentheses.
+(program):1:8: Cannot use a signed operand as the base of `**` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '2 ** 3 == 8'
 --
 stderr:
-program:1:8: Cannot mix `**` with `==` without parentheses.
+(program):1:8: Cannot mix `**` with `==` without parentheses.
 --
 exit 2
 
@@ -239,69 +239,69 @@ exit 2
 $ fvi --no-read '2 ** -1'
 --
 stderr:
-program:1:1-7: Exponent must not be negative; got `-1`.
+(program):1:1-7: Exponent must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '2 ** 1000000000'
 --
 stderr:
-program:1:1-15: `int` too large: more than 524288 bits.
+(program):1:1-15: `int` too large: more than 524288 bits.
 --
 exit 1
 
 $ fvi --no-read '3 ** 400000000'
 --
 stderr:
-program:1:1-14: `int` too large: more than 524288 bits.
+(program):1:1-14: `int` too large: more than 524288 bits.
 --
 exit 1
 
 $ fvi --no-read '2 ** 1.5'
 --
 stderr:
-program:1:1-8: Cannot exponentiate a value of class `Int` and one of class `Float`.
+(program):1:1-8: Cannot exponentiate a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 % 0'
 --
 stderr:
-program:1:1-5: Division by zero.
+(program):1:1-5: Division by zero.
 --
 exit 1
 
 $ fvi --no-read '(5)."op %"(0)'
 --
 stderr:
-program:1:1-13: Division by zero.
+(program):1:1-13: Division by zero.
 --
 exit 1
 
 $ fvi --no-read '7 % 2.0'
 --
 stderr:
-program:1:1-7: Cannot take the remainder of a value of class `Int` and one of class `Float`.
+(program):1:1-7: Cannot take the remainder of a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '7.0 % 2'
 --
 stderr:
-program:1:1-7: Cannot take the remainder of a value of class `Float` and one of class `Int`.
+(program):1:1-7: Cannot take the remainder of a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '7 % 2 == 1'
 --
 stderr:
-program:1:7: Cannot mix `%` with `==` without parentheses.
+(program):1:7: Cannot mix `%` with `==` without parentheses.
 --
 exit 2
 
 $ fvi --no-read '"a" % 2'
 --
 stderr:
-program:1:1-7: Cannot call `."op %"()` on a value of class `String`.
+(program):1:1-7: Cannot call `."op %"()` on a value of class `String`.
 --
 exit 1

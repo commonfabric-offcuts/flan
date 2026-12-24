@@ -82,35 +82,35 @@ $ fvi --no-read --write-format=debug:compact --load-from=inBrackets.flan
 $ fvi --no-read 'fn zero() => 7; zero(1)'
 --
 stderr:
-program:1:17-23: Function `zero` takes 0 arguments; got 1.
+(program):1:17-23: Function `zero` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'fn zero() => 7; zero( 1, 2 )'
 --
 stderr:
-program:1:17-28: Function `zero` takes 0 arguments; got 2.
+(program):1:17-28: Function `zero` takes 0 arguments; got 2.
 --
 exit 1
 
 $ fvi --no-read 'fn zero() => 7; zero(...[1, 2, 3])'
 --
 stderr:
-program:1:17-34: Function `zero` takes 0 arguments; got 3.
+(program):1:17-34: Function `zero` takes 0 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'fn zero() => 7; zero."op ()"(1)'
 --
 stderr:
-program:1:17-31: Function `zero` takes 0 arguments; got 1.
+(program):1:17-31: Function `zero` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero(...it, 4)' < value.fval
 --
 stderr:
-stdin: program:1:17-30: Function `zero` takes 0 arguments; got 4.
+(stdin): (program):1:17-30: Function `zero` takes 0 arguments; got 4.
 --
 exit 1
 
@@ -121,49 +121,49 @@ exit 1
 $ fvi 'it()' < value.fval
 --
 stderr:
-stdin: program:1:1-4: Cannot call a value of class `Array`.
+(stdin): (program):1:1-4: Cannot call a value of class `Array`.
 --
 exit 1
 
 $ fvi 'it[0](1)' < value.fval
 --
 stderr:
-stdin: program:1:1-8: Cannot call a value of class `Int`.
+(stdin): (program):1:1-8: Cannot call a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"f"(1)'
 --
 stderr:
-program:1:1-6: Cannot call a value of class `String`.
+(program):1:1-6: Cannot call a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota()()'
 --
 stderr:
-program:1:1-19: Cannot call a value of class `Iota`.
+(program):1:1-19: Cannot call a value of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(1)(2)'
 --
 stderr:
-program:1:1-10: Cannot call a value of class `Pickle`.
+(program):1:1-10: Cannot call a value of class `Pickle`.
 --
 exit 1
 
 $ fvi --no-read '{ f: 1 }[@f]()'
 --
 stderr:
-program:1:1-14: Cannot call a value of class `Int`.
+(program):1:1-14: Cannot call a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it."op ()"()' < value.fval
 --
 stderr:
-stdin: program:1:1-12: Cannot call a value of class `Array`.
+(stdin): (program):1:1-12: Cannot call a value of class `Array`.
 --
 exit 1
 
@@ -175,49 +175,49 @@ exit 1
 $ fvi 'it(it[5])' < value.fval
 --
 stderr:
-stdin: program:1:4-8: Cannot use an expression which produces `void` as a call argument.
+(stdin): (program):1:4-8: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero((it[5]), 1)' < value.fval
 --
 stderr:
-stdin: program:1:23-27: Cannot use an expression which produces `void` as a call argument.
+(stdin): (program):1:23-27: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero([it[5]])' < value.fval
 --
 stderr:
-stdin: program:1:23-27: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:23-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero(...it[5])' < value.fval
 --
 stderr:
-stdin: program:1:25-29: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:25-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero(...1)' < value.fval
 --
 stderr:
-stdin: program:1:25: Cannot convert a value of class `Int` to class `Array`.
+(stdin): (program):1:25: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero(...[1, hole])' < value.fval
 --
 stderr:
-stdin: program:1:25-33: Arguments must not have holes; index 1 is a hole.
+(stdin): (program):1:25-33: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi 'fn zero() => 7; zero(zero(1))' < value.fval
 --
 stderr:
-stdin: program:1:22-28: Function `zero` takes 0 arguments; got 1.
+(stdin): (program):1:22-28: Function `zero` takes 0 arguments; got 1.
 --
 exit 1
 
@@ -240,20 +240,20 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero(...[]).class.
 $ fvi 'fn zero() => 7; zero(...it)' < value.fval
 --
 stderr:
-stdin: program:1:17-27: Function `zero` takes 0 arguments; got 3.
+(stdin): (program):1:17-27: Function `zero` takes 0 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'fn zero() => 7; zero(...[1, hole])'
 --
 stderr:
-program:1:25-33: Arguments must not have holes; index 1 is a hole.
+(program):1:25-33: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi --no-read 'fn zero() => 7; zero.apply([])'
 --
 stderr:
-program:1:17-30: Cannot call `.apply()` on `zero`: it has no such method.
+(program):1:17-30: Cannot call `.apply()` on `zero`: it has no such method.
 --
 exit 1

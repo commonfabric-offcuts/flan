@@ -94,7 +94,7 @@ $ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"
 $ flan --eval 'import { intrinsics: i } from core:intrinsics; => i.iota()'
 --
 stderr:
-program:1:51-58: Cannot call `.iota()` on `intrinsics`: it has no such method.
+(program):1:51-58: Cannot call `.iota()` on `intrinsics`: it has no such method.
 --
 exit 1
 
@@ -119,7 +119,7 @@ true
 $ flan --eval 'import { core } from core:; => core'
 --
 stderr:
-program:1:1-26: Cannot import `core` from `core:`: it has no `core`.
+(program):1:1-26: Cannot import `core` from `core:`: it has no `core`.
 --
 exit 1
 
@@ -131,7 +131,7 @@ exit 1
 $ flan --eval 'import { stdout } from cap:; => stdout'
 --
 stderr:
-program:1:1-27: Cannot import from `cap:`: no such source.
+(program):1:1-27: Cannot import from `cap:`: no such source.
 --
 exit 1
 
@@ -165,7 +165,7 @@ $ flan --eval 'import { json: j } from core:dataFormats; j.write(stdout, ["a", t
 $ flan --eval 'import { json: j, nope: n } from core:dataFormats; => [j, n]'
 --
 stderr:
-program:1:1-49: Cannot import `nope` from `core:dataFormats`: it has no `nope`.
+(program):1:1-49: Cannot import `nope` from `core:dataFormats`: it has no `nope`.
 --
 exit 1
 
@@ -185,28 +185,28 @@ $ flan --eval 'import { json } from core:dataFormats; fn show(x) { json.write(st
 $ flan --eval 'import { json } from core:dataFormats; json = 1'
 --
 stderr:
-program:1:40: Cannot bind import `json`.
+(program):1:40: Cannot bind import `json`.
 --
 exit 1
 
 $ flan --eval 'import { json } from core:dataFormats; const json = 1'
 --
 stderr:
-program:1:46: Cannot declare `json` twice.
+(program):1:46: Cannot declare `json` twice.
 --
 exit 1
 
 $ flan --eval 'import { json: out, fval1: out } from core:dataFormats; => 1'
 --
 stderr:
-program:1:28: Cannot declare `out` twice.
+(program):1:28: Cannot declare `out` twice.
 --
 exit 1
 
 $ flan --eval 'import { json: out } from core:dataFormats; import { fval1: out } from core:dataFormats; => 1'
 --
 stderr:
-program:1:61: Cannot declare `out` twice.
+(program):1:61: Cannot declare `out` twice.
 --
 exit 1
 
@@ -219,7 +219,7 @@ exit 1
 $ flan --eval 'import { Function: dataFormats } from core:base; => dataFormats'
 --
 stderr:
-program:1:20: Cannot declare `dataFormats` twice.
+(program):1:20: Cannot declare `dataFormats` twice.
 --
 exit 1
 
@@ -245,42 +245,42 @@ $ fvi 'import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @
 $ flan --eval 'import { nope } from core:base; stdout.printStr("never\n"); => nope'
 --
 stderr:
-program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+(program):1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 
 $ flan --eval 'import { x } from core:nope; => x'
 --
 stderr:
-program:1:1-27: Cannot import from `core:nope`: no such source.
+(program):1:1-27: Cannot import from `core:nope`: no such source.
 --
 exit 1
 
 $ flan --eval 'import { x } from web:; => x'
 --
 stderr:
-program:1:1-22: Cannot import from `web:`: no such source.
+(program):1:1-22: Cannot import from `web:`: no such source.
 --
 exit 1
 
 $ flan --eval 'import { x } from cap:stuff; => x'
 --
 stderr:
-program:1:1-27: Cannot import from `cap:stuff`: no such source.
+(program):1:1-27: Cannot import from `cap:stuff`: no such source.
 --
 exit 1
 
 $ fvi --no-read 'import { nope } from core:base; nope'
 --
 stderr:
-program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+(program):1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 2
 
 $ fvi 'import { nope } from core:base; [nope, it]' < pair.fval
 --
 stderr:
-program:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+(program):1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 2
 
@@ -348,14 +348,14 @@ $ flan --eval "$(cat sequences.flan)"
 $ flan --eval 'import { nope } from core:options; => nope'
 --
 stderr:
-program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
+(program):1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 --
 exit 1
 
 $ flan --eval 'import { decide } from core:ttyPolicy; => decide'
 --
 stderr:
-program:1:1-37: Cannot import from `core:ttyPolicy`: no such source.
+(program):1:1-37: Cannot import from `core:ttyPolicy`: no such source.
 --
 exit 1
 
@@ -379,34 +379,34 @@ $ flan both.flan
 $ flan --eval 'import { parse } from sys:options; => parse'
 --
 stderr:
-program:1:1-33: Cannot import from `sys:options`: no such source.
+(program):1:1-33: Cannot import from `sys:options`: no such source.
 --
 exit 1
 
 $ flan --eval 'import { contentOf } from sys:moduleErrors; => contentOf'
 --
 stderr:
-program:1:1-42: Cannot import from `sys:moduleErrors`: no such source.
+(program):1:1-42: Cannot import from `sys:moduleErrors`: no such source.
 --
 exit 1
 
 $ flan --eval 'import { x } from sys:; => x'
 --
 stderr:
-program:1:1-22: Cannot import from `sys:`: no such source.
+(program):1:1-22: Cannot import from `sys:`: no such source.
 --
 exit 1
 
 $ flan --eval 'import { x } from sys:nope; => x'
 --
 stderr:
-program:1:1-26: Cannot import from `sys:nope`: no such source.
+(program):1:1-26: Cannot import from `sys:nope`: no such source.
 --
 exit 1
 
 $ flan --eval 'import { decide } from sys:ttyPolicy; => decide'
 --
 stderr:
-program:1:1-36: Cannot import from `sys:ttyPolicy`: no such source.
+(program):1:1-36: Cannot import from `sys:ttyPolicy`: no such source.
 --
 exit 1

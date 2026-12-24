@@ -60,7 +60,7 @@ sym-1025.txt: values
 $ fvi --read-format=fval1:whole-file < sym-1025.txt
 --
 stderr:
-stdin:1:1: `symbol` too long: more than 1024 code points.
+(stdin):1:1: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
@@ -423,7 +423,7 @@ sym-pairs-1025.txt: values
 $ fvi --read-format=fval1:whole-file < sym-pairs-1025.txt
 --
 stderr:
-stdin:1:1: `symbol` too long: more than 1024 code points.
+(stdin):1:1: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
@@ -786,7 +786,7 @@ sym-lone-1025.txt: values
 $ fvi --read-format=fval1:whole-file < sym-lone-1025.txt
 --
 stderr:
-stdin:1:1: `symbol` too long: more than 1024 code points.
+(stdin):1:1: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
@@ -843,7 +843,7 @@ key-1025.txt: values
 $ fvi --read-format=fval1:whole-file < key-1025.txt
 --
 stderr:
-stdin:1:3: `symbol` too long: more than 1024 code points.
+(stdin):1:3: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
@@ -873,7 +873,7 @@ tag-1025.txt: values
 $ fvi --read-format=fval1:whole-file < tag-1025.txt
 --
 stderr:
-stdin:1:2: `symbol` too long: more than 1024 code points.
+(stdin):1:2: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
@@ -903,6 +903,6 @@ numkey-1025.txt: values
 $ fvi --read-format=fval1:whole-file < numkey-1025.txt
 --
 stderr:
-stdin:1:3: `symbol` too long: more than 1024 code points.
+(stdin):1:3: `symbol` too long: more than 1024 code points.
 --
 exit 1

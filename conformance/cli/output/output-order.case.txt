@@ -10,7 +10,7 @@
 $ printf '[1]\n[2]\n]\n[3]\n' | fvi --write-format=compact 2>&1
 [1]
 [2]
-stdin:3:1: Unmatched `]`.
+(stdin):3:1: Unmatched `]`.
 --
 exit 1
 
@@ -20,7 +20,7 @@ exit 1
 $ fvi --no-read --write-format=compact '1; 2; [1][@x]; 3' 2>&1
 1
 2
-program:1:7-13: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:7-13: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

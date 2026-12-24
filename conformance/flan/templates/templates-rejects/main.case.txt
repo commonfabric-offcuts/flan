@@ -9,98 +9,98 @@
 $ fvi --no-read '`abc'
 --
 stderr:
-program:1:5: Unterminated template.
+(program):1:5: Unterminated template.
 --
 exit 2
 
 $ fvi --no-read '`a${1}'
 --
 stderr:
-program:1:7: Unterminated template.
+(program):1:7: Unterminated template.
 --
 exit 2
 
 $ fvi --no-read '`a` `b`'
 --
 stderr:
-program:1:5: Unexpected token ```; expected an expression operator or end of statement.
+(program):1:5: Unexpected token ```; expected an expression operator or end of statement.
 --
 exit 2
 
 $ fvi --no-read '`${}`'
 --
 stderr:
-program:1:2: A template hole must begin with its value.
+(program):1:2: A template hole must begin with its value.
 --
 exit 2
 
 $ fvi --no-read '`${minWidth: 2}`'
 --
 stderr:
-program:1:2: A template hole must begin with its value.
+(program):1:2: A template hole must begin with its value.
 --
 exit 2
 
 $ fvi --no-read '`${1, 2}`'
 --
 stderr:
-program:1:2: A template hole holds one value, then any keyword arguments.
+(program):1:2: A template hole holds one value, then any keyword arguments.
 --
 exit 2
 
 $ fvi --no-read '`${...[1]}`'
 --
 stderr:
-program:1:4: Cannot use a spread as a template hole's value.
+(program):1:4: Cannot use a spread as a template hole's value.
 --
 exit 2
 
 $ fvi --no-read '"😀😀"; `${...[1]}`'
 --
 stderr:
-program:1:10: Cannot use a spread as a template hole's value.
+(program):1:10: Cannot use a spread as a template hole's value.
 --
 exit 2
 
 $ fvi --no-read '`${1`'
 --
 stderr:
-program:1:5: Unexpected token ```; expected `,` or `}`.
+(program):1:5: Unexpected token ```; expected `,` or `}`.
 --
 exit 2
 
 $ fvi --no-read '{ `a`: 1 }'
 --
 stderr:
-program:1:6: Unexpected token `:`; expected an expression operator, end of statement, or `}`.
+(program):1:6: Unexpected token `:`; expected an expression operator, end of statement, or `}`.
 --
 exit 2
 
 $ fvi --no-read '@`a`'
 --
 stderr:
-program:1:2: Expected an identifier.
+(program):1:2: Expected an identifier.
 --
 exit 2
 
 $ fvi --no-read '"x".`length`'
 --
 stderr:
-program:1:5: Unexpected token ```; expected an identifier or a string.
+(program):1:5: Unexpected token ```; expected an identifier or a string.
 --
 exit 2
 
 $ fvi --no-read '#ident(`it`)'
 --
 stderr:
-program:1:8: Unexpected token ```; expected a string.
+(program):1:8: Unexpected token ```; expected a string.
 --
 exit 2
 
 $ fvi --no-read "$(printf '`a\001b`')"
 --
 stderr:
-program:1:3: Control character `\u{1}` cannot appear in a template.
+(program):1:3: Control character `\u{1}` cannot appear in a template.
 --
 exit 2
 
@@ -171,56 +171,56 @@ exit 2
 $ fvi --no-read '`a ${void} b`'
 --
 stderr:
-program:1:6-9: Cannot use an expression which produces `void` as a method argument.
+(program):1:6-9: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '`a ${{}[@k]} b`'
 --
 stderr:
-program:1:6-11: Cannot use an expression which produces `void` as a method argument.
+(program):1:6-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, foo: 2} b`'
 --
 stderr:
-program:1:1-18: Template hole 1: a hole without a directive takes no keyword argument `foo`.
+(program):1:1-18: Template hole 1: a hole without a directive takes no keyword argument `foo`.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, k: 2, minWidth: 3, j: 4} b`'
 --
 stderr:
-program:1:1-35: Template hole 1: a hole without a directive takes no keyword arguments `j` and `k`.
+(program):1:1-35: Template hole 1: a hole without a directive takes no keyword arguments `j` and `k`.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, minWidth: "x"} b`'
 --
 stderr:
-program:1:1-25: Keyword argument `minWidth` must be an `Int`; got a value of class `String`.
+(program):1:1-25: Keyword argument `minWidth` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, maxWidth: -1} b`'
 --
 stderr:
-program:1:1-24: Keyword argument `maxWidth` must not be negative; got `-1`.
+(program):1:1-24: Keyword argument `maxWidth` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, minWidth: 1.5} b`'
 --
 stderr:
-program:1:1-25: Keyword argument `minWidth` must be an `Int`; got a value of class `Float`.
+(program):1:1-25: Keyword argument `minWidth` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, minWidth: 5, maxWidth: 2} b`'
 --
 stderr:
-program:1:1-36: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
+(program):1:1-36: Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
 --
 exit 1
 
@@ -231,69 +231,69 @@ exit 1
 $ fvi --no-read 'intrinsics.interpolate(["a"], { value: 1 })'
 --
 stderr:
-program:1:1-43: Method `.interpolate()` needs one more piece than holes; got 1 and 1.
+(program):1:1-43: Method `.interpolate()` needs one more piece than holes; got 1 and 1.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate("a")'
 --
 stderr:
-program:1:1-27: Argument 1 of `.interpolate()` must be an `Array`; got a value of class `String`.
+(program):1:1-27: Argument 1 of `.interpolate()` must be an `Array`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate(["a", 1], { value: 1 })'
 --
 stderr:
-program:1:1-46: Argument 1 of `.interpolate()` must be an array of `string`s; got a value of class `Int` at index 1.
+(program):1:1-46: Argument 1 of `.interpolate()` must be an array of `string`s; got a value of class `Int` at index 1.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate(["a", "b"], { other: 2, value: 1 })'
 --
 stderr:
-program:1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `other`.
+(program):1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the key `other`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate(["a", "b"], { other: 2, value: 1, aa: 3 })'
 --
 stderr:
-program:1:1-65: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `other`.
+(program):1:1-65: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `other`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate(["a", "b"], { name: "q", value: 1 })'
 --
 stderr:
-program:1:1-59: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a `name` of class `String`.
+(program):1:1-59: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a `name` of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate(["a", "b"], 5)'
 --
 stderr:
-program:1:1-37: Argument 2 of `.interpolate()` must be a `Record`; got a value of class `Int`.
+(program):1:1-37: Argument 2 of `.interpolate()` must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate()'
 --
 stderr:
-program:1:1-24: Method `.interpolate()` takes at least 1 argument; got 0.
+(program):1:1-24: Method `.interpolate()` takes at least 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read '1 + intrinsics.interpolate(...[])'
 --
 stderr:
-program:1:5-33: Method `.interpolate()` takes at least 1 argument; got 0.
+(program):1:5-33: Method `.interpolate()` takes at least 1 argument; got 0.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.interpolate(["a", "b"])'
 --
 stderr:
-program:1:1-34: Method `.interpolate()` needs one more piece than holes; got 2 and 0.
+(program):1:1-34: Method `.interpolate()` needs one more piece than holes; got 2 and 0.
 --
 exit 1

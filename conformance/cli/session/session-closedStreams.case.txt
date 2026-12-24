@@ -33,7 +33,7 @@ exit 1
 
 $ session flan --tty=none -- 'stdout.close(); [][@x]' Enter
 > stdout.close(); [][@x]
-entry1:1:17-22: Index must be an `Int`; got a value of class `Symbol`.
+(entry #1):1:17-22: Index must be an `Int`; got a value of class `Symbol`.
 Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
  to be open. `stdout` is now closed.
 --

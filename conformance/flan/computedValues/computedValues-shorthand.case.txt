@@ -51,41 +51,41 @@ $ fvi --no-read --write-format=compact 'const a = 1; [{ :a, a: 2 }, { a: 2, :a }
 $ fvi --no-read '{ x: 1, a }'
 --
 stderr:
-program:1:9: A record entry needs a `:`; write `:a` for `a: a`.
+(program):1:9: A record entry needs a `:`; write `:a` for `a: a`.
 --
 exit 2
 
 $ fvi --no-read 'const a = { b: 1 }; { :a.b }'
 --
 stderr:
-program:1:25: Unexpected token `.`; expected `,` or `}`.
+(program):1:25: Unexpected token `.`; expected `,` or `}`.
 --
 exit 2
 
 $ fvi --no-read '{ :true }'
 --
 stderr:
-program:1:4: Cannot use `true` as a name: it is a reserved word.
+(program):1:4: Cannot use `true` as a name: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read '{ :"a" }'
 --
 stderr:
-program:1:4: Unexpected token `"a"`; expected an identifier.
+(program):1:4: Unexpected token `"a"`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'import cb from core:base; { :cb }'
 --
 stderr:
-program:1:30: Cannot use namespace `cb` as a value; name one of its bindings, `cb.<name>`.
+(program):1:30: Cannot use namespace `cb` as a value; name one of its bindings, `cb.<name>`.
 --
 exit 2
 
 $ fvi --no-read '{ :nope }'
 --
 stderr:
-program:1:4-7: Unbound variable: `nope`.
+(program):1:4-7: Unbound variable: `nope`.
 --
 exit 2

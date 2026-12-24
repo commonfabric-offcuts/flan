@@ -71,35 +71,35 @@ $ fvi --no-read --write-format=compact 'const r = { a: { b: 2 } }; [{ => ?r[@a][
 $ fvi --no-read 'const r = { a: 1 }; r[@x][@c] ?? 5'
 --
 stderr:
-program:1:21-29: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(program):1:21-29: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi --no-read 'const r = { a: 1 }; fn f() => r[@b]; f() ?? 5'
 --
 stderr:
-program:1:31-35: Cannot use an expression which produces `void` as the result of this function.
+(program):1:31-35: Cannot use an expression which produces `void` as the result of this function.
 --
 exit 1
 
 $ fvi --no-read 'const r = { a: 1 }; fn f() { return r[@b] }; f() ?? 5'
 --
 stderr:
-program:1:37-41: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:37-41: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
 $ fvi --no-read 'const r = { a: 1 }; [r[@b]] ?? 5'
 --
 stderr:
-program:1:22-26: Cannot use an expression which produces `void` as a method argument.
+(program):1:22-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'const r = { a: 1 }; (true && r[@b]) ?? 5'
 --
 stderr:
-program:1:30-34: Cannot use an expression which produces `void` as an if test.
+(program):1:30-34: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 

@@ -28,14 +28,14 @@ $ fvi --no-read --load-from=siblings.flan --write-format=compact
 $ flan --eval 'class O { final class I {}; unused class J extends I {}; public f() => 1 }; new O(); => 1'
 --
 stderr:
-program:1:52: Cannot extend class `I`: it is final.
+(program):1:52: Cannot extend class `I`: it is final.
 --
 exit 1
 
 $ flan --eval 'class O { class J extends I {}; class I {} }; new O(); => 1'
 --
 stderr:
-program:1:27: Cannot use member class `I` before it is made.
+(program):1:27: Cannot use member class `I` before it is made.
 --
 exit 1
 
@@ -62,14 +62,14 @@ $ fvi --no-read --load-from=order.flan --write-format=compact
 $ flan --eval 'class O { class I { static const S = k }; const k = 3 }'
 --
 stderr:
-program:1:38: Cannot use instance variable `k` before it is assigned.
+(program):1:38: Cannot use instance variable `k` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class O { const n; class I { static const S = n }; constructor(n) {} }'
 --
 stderr:
-program:1:47: Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it.
+(program):1:47: Cannot use instance variable `n` as member class `I` is made: only the constructor assigns it.
 --
 exit 1
 
@@ -88,14 +88,14 @@ $ flan --eval 'unused class O { unused class I { unused static const INSTANCE = 
 $ flan --eval 'class O { class I { static const S = h() }; const k = 1; fn h() => k }'
 --
 stderr:
-program:1:38: Cannot use helper function `h` before every instance variable is assigned.
+(program):1:38: Cannot use helper function `h` before every instance variable is assigned.
 --
 exit 1
 
 $ flan --eval 'class O { class I { static const INSTANCE = new I() }; const k = 1 }'
 --
 stderr:
-program:1:49: Cannot use member class `I` before every instance variable is assigned.
+(program):1:49: Cannot use member class `I` before every instance variable is assigned.
 --
 exit 1
 
@@ -116,7 +116,7 @@ $ fvi --no-read --load-from=later.flan --write-format=compact
 $ flan --eval 'class O { class I { public f() => y }; constructor(y) {} }'
 --
 stderr:
-program:1:35: Cannot use `y` in member class `I`: the constructor declares an argument of that name.
+(program):1:35: Cannot use `y` in member class `I`: the constructor declares an argument of that name.
 --
 exit 1
 
@@ -133,42 +133,42 @@ $ flan --eval 'unused class O { class I {}; constructor() { unused const x = I }
 $ flan --eval 'class O { class I {}; const k; constructor() { const x = I; k = 1 } }'
 --
 stderr:
-program:1:58: Cannot use member class `I` before every instance variable is assigned.
+(program):1:58: Cannot use member class `I` before every instance variable is assigned.
 --
 exit 1
 
 $ flan --eval 'class O { class I {}; static public f() => I }'
 --
 stderr:
-program:1:44: Cannot use member class `I` in the class's static code.
+(program):1:44: Cannot use member class `I` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class O { static class I {}; public f() => I }'
 --
 stderr:
-program:1:44: Cannot use static member class `I` outside the class's static code.
+(program):1:44: Cannot use static member class `I` outside the class's static code.
 --
 exit 1
 
 $ flan --eval 'class O { class {} }'
 --
 stderr:
-program:1:11: Cannot declare a member class without a name.
+(program):1:11: Cannot declare a member class without a name.
 --
 exit 1
 
 $ flan --eval 'class O { class I {}; fn I() => 1 }'
 --
 stderr:
-program:1:23: Cannot declare `I` twice.
+(program):1:23: Cannot declare `I` twice.
 --
 exit 1
 
 $ flan --eval 'class O { class static I {} }'
 --
 stderr:
-program:1:17: Cannot use `static` after `class`: it comes first, as in `static class`.
+(program):1:17: Cannot use `static` after `class`: it comes first, as in `static class`.
 --
 exit 1
 

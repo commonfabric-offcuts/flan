@@ -114,7 +114,7 @@ $ flan --debug-ast --eval 'x as Int'
   ],
   span: {
     length: 8,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

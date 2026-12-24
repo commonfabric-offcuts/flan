@@ -18,195 +18,195 @@ null
 $ fvi 'it[...it]' < null.fval
 --
 stderr:
-program:1:4: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.
+(program):1:4: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.
 --
 exit 2
 
 $ fvi 'it[1, ...it]' < null.fval
 --
 stderr:
-program:1:5: Unexpected token `,`; expected `]`.
+(program):1:5: Unexpected token `,`; expected `]`.
 --
 exit 2
 
 $ fvi 'it.f(...)' < null.fval
 --
 stderr:
-program:1:9: Unexpected token `)`; expected an expression.
+(program):1:9: Unexpected token `)`; expected an expression.
 --
 exit 2
 
 $ fvi 'it.f(1, ...)' < null.fval
 --
 stderr:
-program:1:12: Unexpected token `)`; expected an expression.
+(program):1:12: Unexpected token `)`; expected an expression.
 --
 exit 2
 
 $ fvi 'it.f(... ...it)' < null.fval
 --
 stderr:
-program:1:10: Unexpected token `...`; expected an expression.
+(program):1:10: Unexpected token `...`; expected an expression.
 --
 exit 2
 
 $ fvi 'it.f(...it it)' < null.fval
 --
 stderr:
-program:1:12: Unexpected token `it`; expected `,` or `)`.
+(program):1:12: Unexpected token `it`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it.f(...void)' < null.fval
 --
 stderr:
-stdin: program:1:9-12: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:9-12: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it.f(...it' < null.fval
 --
 stderr:
-program:1:11: Expected `,` or `)`.
+(program):1:11: Expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it[...[0]]' < null.fval
 --
 stderr:
-program:1:4: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.
+(program):1:4: Cannot use a spread in a bracket form; write it in a method call, `."op []"(...)`.
 --
 exit 2
 
 $ fvi 'it.f(void)' < null.fval
 --
 stderr:
-stdin: program:1:6-9: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:6-9: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[void]' < null.fval
 --
 stderr:
-stdin: program:1:4-7: Cannot use an expression which produces `void` as a bracket key.
+(stdin): (program):1:4-7: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi 'it.f(1,)' < null.fval
 --
 stderr:
-program:1:7: Trailing comma not allowed.
+(program):1:7: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi 'it.f(,1)' < null.fval
 --
 stderr:
-program:1:6: Unexpected token `,`; expected an expression.
+(program):1:6: Unexpected token `,`; expected an expression.
 --
 exit 2
 
 $ fvi 'it.f(1,,2)' < null.fval
 --
 stderr:
-program:1:8: Unexpected token `,`; expected an expression.
+(program):1:8: Unexpected token `,`; expected an expression.
 --
 exit 2
 
 $ fvi 'it[]' < null.fval
 --
 stderr:
-program:1:4: Unexpected token `]`; expected an expression.
+(program):1:4: Unexpected token `]`; expected an expression.
 --
 exit 2
 
 $ fvi 'it.f(1 2)' < null.fval
 --
 stderr:
-program:1:8: Unexpected token `2`; expected `,` or `)`.
+(program):1:8: Unexpected token `2`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it.f(it it)' < null.fval
 --
 stderr:
-program:1:9: Unexpected token `it`; expected `,` or `)`.
+(program):1:9: Unexpected token `it`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it.f(it; 1)' < null.fval
 --
 stderr:
-program:1:8: Unexpected token `;`; expected `,` or `)`.
+(program):1:8: Unexpected token `;`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it.f(it]' < null.fval
 --
 stderr:
-program:1:8: Unexpected token `]`; expected `,` or `)`.
+(program):1:8: Unexpected token `]`; expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it[1, 2]' < null.fval
 --
 stderr:
-program:1:5: Unexpected token `,`; expected `]`.
+(program):1:5: Unexpected token `,`; expected `]`.
 --
 exit 2
 
 $ fvi 'it[it it]' < null.fval
 --
 stderr:
-program:1:7: Unexpected token `it`; expected `]`.
+(program):1:7: Unexpected token `it`; expected `]`.
 --
 exit 2
 
 $ fvi 'it[it)' < null.fval
 --
 stderr:
-program:1:6: Unexpected token `)`; expected `]`.
+(program):1:6: Unexpected token `)`; expected `]`.
 --
 exit 2
 
 $ fvi 'it.f(it.)' < null.fval
 --
 stderr:
-program:1:9: Unexpected token `)`; expected an identifier or a string.
+(program):1:9: Unexpected token `)`; expected an identifier or a string.
 --
 exit 2
 
 $ fvi 'it[a@b]' < null.fval
 --
 stderr:
-program:1:4: Not an identifier: `a@b`.
+(program):1:4: Not an identifier: `a@b`.
 --
 exit 2
 
 $ fvi 'it.f(' < null.fval
 --
 stderr:
-program:1:6: Expected an expression.
+(program):1:6: Expected an expression.
 --
 exit 2
 
 $ fvi 'it.f(it' < null.fval
 --
 stderr:
-program:1:8: Expected `,` or `)`.
+(program):1:8: Expected `,` or `)`.
 --
 exit 2
 
 $ fvi 'it[' < null.fval
 --
 stderr:
-program:1:4: Expected an expression.
+(program):1:4: Expected an expression.
 --
 exit 2
 
 $ fvi 'it[it' < null.fval
 --
 stderr:
-program:1:6: Expected `]`.
+(program):1:6: Expected `]`.
 --
 exit 2

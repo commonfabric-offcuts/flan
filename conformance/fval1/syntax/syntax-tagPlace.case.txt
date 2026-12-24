@@ -54,76 +54,76 @@ payload-version.fval:
 $ fvi --read-format=fval1:whole-file < pickle.fval
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `a.b` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `a.b` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < key.fval
 --
 stderr:
-stdin:1:3: Invalid record key: `a.b`.
+(stdin):1:3: Invalid record key: `a.b`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < later-key.fval
 --
 stderr:
-stdin:1:9: Invalid record key: `b.c`.
+(stdin):1:9: Invalid record key: `b.c`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < unit.fval
 --
 stderr:
-stdin:1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
+(stdin):1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < base64.fval
 --
 stderr:
-stdin:1:9: Unexpected token `a`; expected `[`.
+(stdin):1:9: Unexpected token `a`; expected `[`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < base64-version.fval
 --
 stderr:
-stdin:1:9: Unexpected token `a`; expected `[`.
+(stdin):1:9: Unexpected token `a`; expected `[`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < hex.fval
 --
 stderr:
-stdin:1:5: Unexpected token `a`; expected `[`.
+(stdin):1:5: Unexpected token `a`; expected `[`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < hex-tag.fval
 --
 stderr:
-stdin:1:5: Unexpected token `Aa`; expected `[`.
+(stdin):1:5: Unexpected token `Aa`; expected `[`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < quant.fval
 --
 stderr:
-stdin:1:8: Unexpected token `a`; expected `[`.
+(stdin):1:8: Unexpected token `a`; expected `[`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < payload.fval
 --
 stderr:
-stdin:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
+(stdin):1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
 --
 exit 1
 
 $ fvi --read-format=fval1:whole-file < payload-version.fval
 --
 stderr:
-stdin:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
+(stdin):1:6: Unexpected token `a`; expected `(`, `[`, or `{`.
 --
 exit 1

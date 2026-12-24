@@ -101,69 +101,69 @@ $ fvi --no-read 'let x = []; while (x.length < 150) { x = [...x, 1] }; try { thr
 $ fvi --no-read 'debugger.inspect(1, maxItems: 0)'
 --
 stderr:
-program:1:1-32: Keyword argument `maxItems` must be a positive integer or `@none`; got 0.
+(program):1:1-32: Keyword argument `maxItems` must be a positive integer or `@none`; got 0.
 --
 exit 1
 
 $ fvi --no-read 'debugger.inspect(1, maxDepth: -5)'
 --
 stderr:
-program:1:1-33: Keyword argument `maxDepth` must be a positive integer or `@none`; got -5.
+(program):1:1-33: Keyword argument `maxDepth` must be a positive integer or `@none`; got -5.
 --
 exit 1
 
 $ fvi --no-read 'debugger.inspect(1, maxLength: @all)'
 --
 stderr:
-program:1:1-36: Keyword argument `maxLength` must be a positive integer or `@none`; got `@all`.
+(program):1:1-36: Keyword argument `maxLength` must be a positive integer or `@none`; got `@all`.
 --
 exit 1
 
 $ fvi --no-read 'debugger.inspect(1, maxText: 0)'
 --
 stderr:
-program:1:1-31: Keyword argument `maxText` must be a positive integer or `@none`; got 0.
+(program):1:1-31: Keyword argument `maxText` must be a positive integer or `@none`; got 0.
 --
 exit 1
 
 $ fvi --no-read 'debugger.inspect(1, maxItems: "5")'
 --
 stderr:
-program:1:1-34: Keyword argument `maxItems` must be an `Int` or a `Symbol`; got a value of class `String`.
+(program):1:1-34: Keyword argument `maxItems` must be an `Int` or a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, maxItems: 5)'
 --
 stderr:
-program:1:41-75: Method `.write()` takes no keyword argument `maxItems`.
+(program):1:41-75: Method `.write()` takes no keyword argument `maxItems`.
 --
 exit 1
 
 $ fvi --no-read '`$fval1{1, maxItems: 5}`'
 --
 stderr:
-program:1:1-24: Template hole 1: directive `fval1` takes no keyword argument `maxItems`.
+(program):1:1-24: Template hole 1: directive `fval1` takes no keyword argument `maxItems`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspect(1, maxItems: 0)'
 --
 stderr:
-program:1:1-32: Keyword argument `maxItems` must be a positive integer or `@none`; got 0.
+(program):1:1-32: Keyword argument `maxItems` must be a positive integer or `@none`; got 0.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, maxItems: 5)'
 --
 stderr:
-program:1:41-75: Method `.write()` takes no keyword argument `maxItems`.
+(program):1:41-75: Method `.write()` takes no keyword argument `maxItems`.
 --
 exit 1
 
 $ flan --eval '`$fval1{1, maxItems: 5}`'
 --
 stderr:
-program:1:1-24: Template hole 1: directive `fval1` takes no keyword argument `maxItems`.
+(program):1:1-24: Template hole 1: directive `fval1` takes no keyword argument `maxItems`.
 --
 exit 1

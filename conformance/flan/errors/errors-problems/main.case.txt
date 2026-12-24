@@ -78,15 +78,15 @@ $ fvi --no-read --write-format=compact --load-from=arith.flan
 --
 
 $ fvi --no-read --write-format=compact 'try { => 1 + "a" } catch (e) { => [e.problem, errors.locationOf(e)] }'
-[#core.problem.OperandClassesDiffer@1{firstClassName:@Int,secondClassName:@String,verb:"add"},"program@9+7"]
+[#core.problem.OperandClassesDiffer@1{firstClassName:@Int,secondClassName:@String,verb:"add"},"(program)@9+7"]
 --
 
 $ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.problem, errors.locationOf(e)] }'
-[#core.problem.AsTargetNotClass@1{className:@Symbol},"program@9+10"]
+[#core.problem.AsTargetNotClass@1{className:@Symbol},"(program)@9+10"]
 --
 
 $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e)] }'
-[#core.problem.TemplateUnknownDirective@1{directive:@nope,templateHole:1},"program@9+10"]
+[#core.problem.TemplateUnknownDirective@1{directive:@nope,templateHole:1},"(program)@9+10"]
 --
 
 #
@@ -141,7 +141,7 @@ $ flan read.flan < empty.txt
 --
 
 $ fvi --no-read --write-format=compact 'try { => dataFormats.json.write(stdout, 1) } catch (e) { => [e.problem, errors.locationOf(e)] }'
-[#core.problem.ClassNotWritable@1{className:@Int,formatName:@json},"program@9+33"]
+[#core.problem.ClassNotWritable@1{className:@Int,formatName:@json},"(program)@9+33"]
 --
 
 #
@@ -169,7 +169,7 @@ $ fvi --no-read --write-format=compact 'try { => (1)."op -"(1, 2) } catch (e) { 
 $ fvi --no-read --write-format=compact '(1)."a\tb"()'
 --
 stderr:
-program:1:1-12: Cannot call `."a\tb"()` on a value of class `Int`.
+(program):1:1-12: Cannot call `."a\tb"()` on a value of class `Int`.
 --
 exit 1
 
@@ -179,18 +179,18 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact 'try { => {}[1] } catch (e) { => [e.problem, errors.messageOf(e), errors.locationOf(e)] }'
-[#core.problem.RecordKeyWrongClass@1{className:@Int},"Record key must be a `Symbol` or a `String`; got a value of class `Int`.","program@9+5"]
+[#core.problem.RecordKeyWrongClass@1{className:@Int},"Record key must be a `Symbol` or a `String`; got a value of class `Int`.","(program)@9+5"]
 --
 
 $ fvi --no-read --write-format=compact '{}[1]'
 --
 stderr:
-program:1:1-5: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:1-5: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'try { => "x".hash("fid1") } catch (e) { => [e.problem, errors.locationOf(e)] }'
-[#core.problem.ArgWrongClass@1{callee:@method,className:@String,expected:[@Symbol],index:1,name:@hash},"program@9+16"]
+[#core.problem.ArgWrongClass@1{callee:@method,className:@String,expected:[@Symbol],index:1,name:@hash},"(program)@9+16"]
 --
 
 #
@@ -210,14 +210,14 @@ $ fvi --no-read --write-format=compact 'try { => tty.overlayPalette(1, {}) } cat
 #
 
 $ fvi --no-read --write-format=compact --load-from=syntax.flan
-[#core.problem.NotWellFormed@1{column:2,formatName:@fval1,line:1,message:"Expected a value.",path:"text"},"text:1:2: Expected a value."]
-[#core.problem.NotWellFormed@1{column:1,formatName:@fval1,line:2,message:"Unexpected token `[` after the value.",path:"text"},"text:2:1: Unexpected token `[` after the value."]
+[#core.problem.NotWellFormed@1{column:2,formatName:@fval1,line:1,message:"Expected a value.",path:"(text)"},"(text):1:2: Expected a value."]
+[#core.problem.NotWellFormed@1{column:1,formatName:@fval1,line:2,message:"Unexpected token `[` after the value.",path:"(text)"},"(text):2:1: Unexpected token `[` after the value."]
 [#core.problem.NotWellFormed@1{column:2,formatName:@fval1,line:1,message:"Expected a value.",path:"in.txt"},"in.txt:1:2: Expected a value."]
-[#core.problem.NotWellFormed@1{column:1,formatName:@fvj1,line:1,message:"Expected the `fvj1:` prefix.",path:"text"},"text:1:1: Expected the `fvj1:` prefix."]
-[#core.problem.NotWellFormed@1{column:4,formatName:@json,line:1,message:"Unexpected token `]`; expected a value.",path:"text"},"text:1:4: Unexpected token `]`; expected a value."]
-[#core.problem.NotWellFormed@1{column:1,formatName:@jsonc,line:1,message:"Unterminated block comment.",path:"text"},"text:1:1: Unterminated block comment."]
-[#core.problem.NotWellFormed@1{column:4,formatName:@flanCode,line:1,message:"Expected an expression.",path:"text"},"text:1:4: Expected an expression."]
-[#core.problem.NotWellFormed@1{column:1,formatName:@string,line:1,message:"Invalid UTF-8 byte sequence at byte 0.",path:"text"},"text:1:1: Invalid UTF-8 byte sequence at byte 0."]
+[#core.problem.NotWellFormed@1{column:1,formatName:@fvj1,line:1,message:"Expected the `fvj1:` prefix.",path:"(text)"},"(text):1:1: Expected the `fvj1:` prefix."]
+[#core.problem.NotWellFormed@1{column:4,formatName:@json,line:1,message:"Unexpected token `]`; expected a value.",path:"(text)"},"(text):1:4: Unexpected token `]`; expected a value."]
+[#core.problem.NotWellFormed@1{column:1,formatName:@jsonc,line:1,message:"Unterminated block comment.",path:"(text)"},"(text):1:1: Unterminated block comment."]
+[#core.problem.NotWellFormed@1{column:4,formatName:@flanCode,line:1,message:"Expected an expression.",path:"(text)"},"(text):1:4: Expected an expression."]
+[#core.problem.NotWellFormed@1{column:1,formatName:@string,line:1,message:"Invalid UTF-8 byte sequence at byte 0.",path:"(text)"},"(text):1:1: Invalid UTF-8 byte sequence at byte 0."]
 --
 
 bad.txt: values
@@ -226,11 +226,11 @@ bad.txt: values
 
 $ flan readSyntax.flan < bad.txt
 1.0
-[#core.problem.NotWellFormed@1{column:4,formatName:@json,line:1,message:"Expected a value.",path:"stdin"},"stdin:1:4: Expected a value."]
+[#core.problem.NotWellFormed@1{column:4,formatName:@json,line:1,message:"Expected a value.",path:"(stdin)"},"(stdin):1:4: Expected a value."]
 --
 
 $ fvi --no-read --write-format=compact 'try { => dataFormats.flanCode.parse("if") } catch (e) { => [e.problem, errors.locationOf(e.stack[1][@span])] }'
-[#core.problem.NotWellFormed@1{column:3,formatName:@flanCode,line:1,message:"Expected `(`.",path:"text"},"program@9+32"]
+[#core.problem.NotWellFormed@1{column:3,formatName:@flanCode,line:1,message:"Expected `(`.",path:"(text)"},"(program)@9+32"]
 --
 
 # Uncaught, in a function or not, it is reported as it always was: by its
@@ -239,13 +239,13 @@ $ fvi --no-read --write-format=compact 'try { => dataFormats.flanCode.parse("if"
 $ fvi --no-read 'fn f() => dataFormats.fval1.parse("["); f()'
 --
 stderr:
-text:1:2: Expected a value.
+(text):1:2: Expected a value.
 --
 exit 1
 
 $ fvi --no-read 'dataFormats.fval1.parse("[")'
 --
 stderr:
-text:1:2: Expected a value.
+(text):1:2: Expected a value.
 --
 exit 1

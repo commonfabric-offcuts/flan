@@ -20,21 +20,21 @@
 $ flan --eval 'const ?T = void; unused const f = fn (x :: T) => x; => 1'
 --
 stderr:
-program:1:44: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:44: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 $ flan --eval 'const ?T = void; fn f(x :: ?T) => x?; => f()'
 --
 stderr:
-program:1:29: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:29: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 $ flan --eval 'const ?T = void; fn f() :: T => throw #my.Boom@1 {}; => f()'
 --
 stderr:
-program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:28: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -54,14 +54,14 @@ false
 $ flan --eval 'const ?A = void; const ?B = void; unused fn f(x :: A, y :: B) :: Int => [x, y]; => 1'
 --
 stderr:
-program:1:52: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:52: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 $ flan --eval 'const A = Int; const ?B = void; unused fn f(x :: A, y :: B) :: Int => [x, y]; => 1'
 --
 stderr:
-program:1:58: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:58: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -94,21 +94,21 @@ $ fvi --no-read --load-from=mutual-run.flan --write-format=compact
 $ flan --eval 'unused fn f(x :: C) => x; unused const k = 1; unused class C {}; => 1'
 --
 stderr:
-program:1:18: Unbound variable: `C`.
+(program):1:18: Unbound variable: `C`.
 --
 exit 1
 
 $ flan --eval 'unused fn f(x :: T) => x; unused const T = Int; => 1'
 --
 stderr:
-program:1:18: Unbound variable: `T`.
+(program):1:18: Unbound variable: `T`.
 --
 exit 1
 
 $ flan --eval 'unused const f = fn (x :: T) => x; unused const T = Int; => 1'
 --
 stderr:
-program:1:27: Unbound variable: `T`.
+(program):1:27: Unbound variable: `T`.
 --
 exit 1
 
@@ -127,21 +127,21 @@ $ fvi --no-read --load-from=before-static.flan --write-format=compact
 $ flan --eval 'class C { const G = Int; public f(x :: G) => x; public g() => G }; => C'
 --
 stderr:
-program:1:40: Cannot use instance variable `G` in a method's guard.
+(program):1:40: Cannot use instance variable `G` in a method's guard.
 --
 exit 1
 
 $ flan --eval 'class C { class Inner {}; public make() :: Inner => new Inner() }; => C'
 --
 stderr:
-program:1:44: Cannot use member class `Inner` in a method's guard.
+(program):1:44: Cannot use member class `Inner` in a method's guard.
 --
 exit 1
 
 $ flan --eval 'class C { const G = Int; fn h(x :: G) => x; public g() => [G, h(1)] }; => C'
 --
 stderr:
-program:1:36: Cannot use instance variable `G` in a helper function's guard.
+(program):1:36: Cannot use instance variable `G` in a helper function's guard.
 --
 exit 1
 
@@ -162,14 +162,14 @@ $ fvi --no-read --load-from=static-phase-order.flan --write-format=compact
 $ flan --eval 'class C { static const T; static { T = Int }; static public f(x :: T) => x }; => C'
 --
 stderr:
-program:1:68: Cannot use static variable `T` before it is assigned.
+(program):1:68: Cannot use static variable `T` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class C { static fn P(unused x) => true; static public f(x :: P) => x }; => C'
 --
 stderr:
-program:1:63: Cannot use static helper function `P` in a static method's guard.
+(program):1:63: Cannot use static helper function `P` in a static method's guard.
 --
 exit 1
 

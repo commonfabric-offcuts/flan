@@ -17,49 +17,49 @@ $ fvi --no-read --write-format=compact 'class P { public a() { return 1 }; publi
 $ fvi --no-read 'class P { public a() { return 1 } public b() => 2 }'
 --
 stderr:
-program:1:35: Unexpected token `public`; expected end of statement or `}`.
+(program):1:35: Unexpected token `public`; expected end of statement or `}`.
 --
 exit 2
 
 $ fvi --no-read 'class P { constructor() { } public b() => 2 }'
 --
 stderr:
-program:1:29: Unexpected token `public`; expected end of statement or `}`.
+(program):1:29: Unexpected token `public`; expected end of statement or `}`.
 --
 exit 2
 
 $ fvi --no-read 'class P { fn c() { } public b() => 2 }'
 --
 stderr:
-program:1:22: Unexpected token `public`; expected end of statement or `}`.
+(program):1:22: Unexpected token `public`; expected end of statement or `}`.
 --
 exit 2
 
 $ fvi --no-read 'class P { static { } public b() => 2 }'
 --
 stderr:
-program:1:22: Unexpected token `public`; expected end of statement or `}`.
+(program):1:22: Unexpected token `public`; expected end of statement or `}`.
 --
 exit 2
 
 $ fvi --no-read 'class P { class Q { } public b() => 2 }'
 --
 stderr:
-program:1:23: Unexpected token `public`; expected end of statement or `}`.
+(program):1:23: Unexpected token `public`; expected end of statement or `}`.
 --
 exit 2
 
 $ fvi --no-read 'class P { const a const b }'
 --
 stderr:
-program:1:19: Unexpected token `const`; expected end of statement or `}`.
+(program):1:19: Unexpected token `const`; expected end of statement or `}`.
 --
 exit 2
 
 $ fvi --no-read 'class P { public a() => 1 public b() => 2 }'
 --
 stderr:
-program:1:27: Unexpected token `public`; expected an expression operator, end of statement, or `}`.
+(program):1:27: Unexpected token `public`; expected an expression operator, end of statement, or `}`.
 --
 exit 2
 

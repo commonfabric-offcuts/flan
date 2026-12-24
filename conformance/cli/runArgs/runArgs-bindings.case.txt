@@ -55,7 +55,7 @@ $ fvi --no-read --load-from=imported.flan
 $ fvi --no-read 'globals'
 --
 stderr:
-program:1:1-7: Unbound variable: `globals`; use `args`, `argv`, or `env`, as the vat grants them.
+(program):1:1-7: Unbound variable: `globals`; use `args`, `argv`, or `env`, as the vat grants them.
 --
 exit 2
 
@@ -175,14 +175,14 @@ $ fvi --no-read --arg-format=fvj1 --write-format=compact 'args' 'fvj1:{"/BigInt@
 $ fvi --arg-format=fval1 'args' 1 x < value.fval
 --
 stderr:
-argument #2:1:1: Unexpected word: `x`.
+(argument #2):1:1: Unexpected word: `x`.
 --
 exit 2
 
 $ fvi --no-read --arg-format=json 'args' '[1,]'
 --
 stderr:
-argument #1:1:4: Unexpected token `]`; expected a value.
+(argument #1):1:4: Unexpected token `]`; expected a value.
 --
 exit 2
 

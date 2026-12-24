@@ -39,11 +39,11 @@ $ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; 
 #
 
 $ flan --eval 'import { locationOf } from core:errors; try { => [1].with(@a, 2) } catch (e) { => locationOf(e) }'
-"program@49+15"
+"(program)@49+15"
 --
 
 $ flan --eval 'import { locationOf } from core:errors; try { => 1 / 0 } catch (e) { => locationOf(e, "12345678901234567890\n1") }'
-"program:2:2-2"
+"(program):2:2-2"
 --
 
 $ flan --eval 'import { locationOf } from core:errors; locationOf(new Error(#a@1(1), stack: [])) ?? @none'
@@ -65,14 +65,14 @@ $ fvi --no-read --write-format=compact '[Error.name, try { throw #a@1(1) } catch
 $ fvi --no-read 'import { messageOf } from core:errors; messageOf(1)'
 --
 stderr:
-program:1:40-51: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
+(program):1:40-51: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'import { locationOf } from core:errors; locationOf({ start: -1 })'
 --
 stderr:
-program:1:41-65: Argument 1 of `locationOf()` must be a span record: `start` must be an `int`, not negative.
+(program):1:41-65: Argument 1 of `locationOf()` must be a span record: `start` must be an `int`, not negative.
 --
 exit 1
 
@@ -83,7 +83,7 @@ exit 1
 $ fvi --no-read 'import { locationOf } from core:errors; locationOf({ length: 9007199254740992 })'
 --
 stderr:
-program:1:41-80: Argument 1 of `locationOf()` must be a span record: `length` too large: more than 9007199254740991.
+(program):1:41-80: Argument 1 of `locationOf()` must be a span record: `length` too large: more than 9007199254740991.
 --
 exit 1
 
@@ -94,6 +94,6 @@ $ fvi --no-read 'import { locationOf } from core:errors; locationOf({ path: "p",
 $ fvi --no-read 'import { locationOf } from core:errors; locationOf({}, 1)'
 --
 stderr:
-program:1:41-57: Argument 2 of `locationOf()` must be a `String`; got a value of class `Int`.
+(program):1:41-57: Argument 2 of `locationOf()` must be a `String`; got a value of class `Int`.
 --
 exit 1

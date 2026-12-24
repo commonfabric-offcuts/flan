@@ -204,14 +204,14 @@ $ fvi --no-read '`$debug{[stdout, stdout, 1], maxText: 30}`; `$debug{[stdout, st
 $ fvi --no-read '[1,...cut at 4 characters'
 --
 stderr:
-program:1:11: Unexpected token `at`; expected `,` or `]`.
+(program):1:11: Unexpected token `at`; expected `,` or `]`.
 --
 exit 2
 
 $ fvi --no-read '...cut at 2 characters'
 --
 stderr:
-program:1:1: Unexpected token `...`; expected an expression.
+(program):1:1: Unexpected token `...`; expected an expression.
 --
 exit 2
 

@@ -9,98 +9,98 @@
 $ fvi --no-read '[1, 2,]'
 --
 stderr:
-program:1:6: Trailing comma not allowed.
+(program):1:6: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read '[1, ...[2], 0: 3,]'
 --
 stderr:
-program:1:17: Trailing comma not allowed.
+(program):1:17: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read '{ a: 1, }'
 --
 stderr:
-program:1:7: Trailing comma not allowed.
+(program):1:7: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read '{ ...{ a: 1 }, }'
 --
 stderr:
-program:1:14: Trailing comma not allowed.
+(program):1:14: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x) => x; f(1,)'
 --
 stderr:
-program:1:18: Trailing comma not allowed.
+(program):1:18: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x) => x; f((1),)'
 --
 stderr:
-program:1:20: Trailing comma not allowed.
+(program):1:20: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'fn f(k: x) => x; f(k: 1,)'
 --
 stderr:
-program:1:24: Trailing comma not allowed.
+(program):1:24: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read '`${1, minWidth: 3,}`'
 --
 stderr:
-program:1:18: Trailing comma not allowed.
+(program):1:18: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1{}, cause: 1, }'
 --
 stderr:
-program:1:25: Trailing comma not allowed.
+(program):1:25: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'fn f(a, b,) => a'
 --
 stderr:
-program:1:10: Trailing comma not allowed.
+(program):1:10: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'fn f(a, k: b,) => a'
 --
 stderr:
-program:1:13: Trailing comma not allowed.
+(program):1:13: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'fn f(...: r,) => r'
 --
 stderr:
-program:1:12: Trailing comma not allowed.
+(program):1:12: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'class P { constructor(a,) {} }'
 --
 stderr:
-program:1:24: Trailing comma not allowed.
+(program):1:24: Trailing comma not allowed.
 --
 exit 2
 
 $ fvi --no-read 'import { json, } from core:dataFormats'
 --
 stderr:
-program:1:14: Trailing comma not allowed.
+(program):1:14: Trailing comma not allowed.
 --
 exit 2
 

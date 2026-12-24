@@ -64,21 +64,21 @@ w
 $ fvi --no-read '[1, (-1): 2]'
 --
 stderr:
-program:1:1-12: Argument 1 of `.with()` must not be negative; got `-1`.
+(program):1:1-12: Argument 1 of `.with()` must not be negative; got `-1`.
 --
 exit 1
 
 $ fvi --no-read '[1, ("a"): hole]'
 --
 stderr:
-program:1:1-16: Argument 1 of `.without()` must be an `Int`; got a value of class `String`.
+(program):1:1-16: Argument 1 of `.without()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[1, (4294967295): 2]'
 --
 stderr:
-program:1:1-20: Array too long: more than 4294967295 elements.
+(program):1:1-20: Array too long: more than 4294967295 elements.
 --
 exit 1
 
@@ -92,70 +92,70 @@ exit 1
 $ fvi --no-read '[@a: 1]'
 --
 stderr:
-program:1:2: An indexed entry's index must be an `int` literal or in parentheses.
+(program):1:2: An indexed entry's index must be an `int` literal or in parentheses.
 --
 exit 2
 
 $ fvi --no-read '[-1: 1]'
 --
 stderr:
-program:1:2: An indexed entry's index must not be negative; got `-1`.
+(program):1:2: An indexed entry's index must not be negative; got `-1`.
 --
 exit 2
 
 $ fvi --no-read 'const x = 0; [x: 1]'
 --
 stderr:
-program:1:15: An indexed entry's index must be an `int` literal or in parentheses.
+(program):1:15: An indexed entry's index must be an `int` literal or in parentheses.
 --
 exit 2
 
 $ fvi --no-read 'const n = 0; [n + 1: 2]'
 --
 stderr:
-program:1:20: An indexed entry's index must be an `int` literal or in parentheses.
+(program):1:20: An indexed entry's index must be an `int` literal or in parentheses.
 --
 exit 2
 
 $ fvi --no-read '[0: 1, 2]'
 --
 stderr:
-program:1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+(program):1:8: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 
 $ fvi --no-read '[0: 1, ...[2]]'
 --
 stderr:
-program:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+(program):1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 
 $ fvi --no-read '[0: 1, hole]'
 --
 stderr:
-program:1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.
+(program):1:8: Cannot use a run of holes after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 
 $ fvi --no-read '[0: 1, ?2]'
 --
 stderr:
-program:1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+(program):1:8: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 
 $ fvi --no-read '[hole, 3: ?void, ?void, hole]'
 --
 stderr:
-program:1:18: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
+(program):1:18: Cannot use a spread after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 
 $ fvi --no-read '"😀😀"; [0: 1, 2]'
 --
 stderr:
-program:1:14: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
+(program):1:14: Cannot use an element after an indexed entry; indexed entries come last in an array literal.
 --
 exit 2
 
@@ -171,6 +171,6 @@ $ fvi --no-read --write-format=compact 'const c = true; [c ? 1 : 2, (0 == 0) ? @
 $ fvi --no-read 'const x = [9]; x[0: 1]'
 --
 stderr:
-program:1:19: Unexpected token `:`; expected `]`.
+(program):1:19: Unexpected token `:`; expected `]`.
 --
 exit 2

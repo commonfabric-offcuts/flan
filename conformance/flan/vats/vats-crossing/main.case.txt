@@ -230,7 +230,7 @@ $ flan stdinInterleave.flan < stdinInterleave.txt
     3
   ],
   "é",
-  "stdin:3:3: Unmatched `]`."
+  "(stdin):3:3: Unmatched `]`."
 ]
 --
 

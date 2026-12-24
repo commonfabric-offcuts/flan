@@ -54,6 +54,6 @@ $ flan --eval "$(cat crossing.flan)"
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).end(1)'
 --
 stderr:
-program:1:1-52: Method `.end()` takes 0 arguments; got 1.
+(program):1:1-52: Method `.end()` takes 0 arguments; got 1.
 --
 exit 1

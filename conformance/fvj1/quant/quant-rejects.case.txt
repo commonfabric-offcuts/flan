@@ -10,7 +10,7 @@ fvj1:{"/EpochDay@1":12}
 $ fvi --read-format=fvj1:whole-file < reject-1.fvj1
 --
 stderr:
-stdin:1:21: Bad state for `EpochDay@1`: expected a string.
+(stdin):1:21: Bad state for `EpochDay@1`: expected a string.
 --
 exit 1
 
@@ -21,7 +21,7 @@ fvj1:{"/EpochDay@1":""}
 $ fvi --read-format=fvj1:whole-file < reject-2.fvj1
 --
 stderr:
-stdin:1:21: Bad state for `EpochDay@1`: an integer needs at least one byte.
+(stdin):1:21: Bad state for `EpochDay@1`: an integer needs at least one byte.
 --
 exit 1
 
@@ -32,7 +32,7 @@ fvj1:{"/EpochDay@1":"AAA"}
 $ fvi --read-format=fvj1:whole-file < reject-3.fvj1
 --
 stderr:
-stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+(stdin):1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
 --
 exit 1
 
@@ -43,7 +43,7 @@ fvj1:{"/EpochDay@1":"_4A"}
 $ fvi --read-format=fvj1:whole-file < reject-4.fvj1
 --
 stderr:
-stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+(stdin):1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
 --
 exit 1
 
@@ -54,7 +54,7 @@ fvj1:{"/DurationNsec@1":null}
 $ fvi --read-format=fvj1:whole-file < reject-5.fvj1
 --
 stderr:
-stdin:1:25: Bad state for `DurationNsec@1`: expected a string.
+(stdin):1:25: Bad state for `DurationNsec@1`: expected a string.
 --
 exit 1
 
@@ -65,7 +65,7 @@ fvj1:{"/DurationNsec@1":"AH8"}
 $ fvi --read-format=fvj1:whole-file < reject-6.fvj1
 --
 stderr:
-stdin:1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
+(stdin):1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
 --
 exit 1
 
@@ -76,7 +76,7 @@ fvj1:{"/DurationDay@1":"A+"}
 $ fvi --read-format=fvj1:whole-file < reject-7.fvj1
 --
 stderr:
-stdin:1:24: Bad state for `DurationDay@1`: Invalid base64url character: `+`.
+(stdin):1:24: Bad state for `DurationDay@1`: Invalid base64url character: `+`.
 --
 exit 1
 
@@ -87,7 +87,7 @@ fvj1:{"/DurationDay@1":"AR"}
 $ fvi --read-format=fvj1:whole-file < reject-8.fvj1
 --
 stderr:
-stdin:1:24: Bad state for `DurationDay@1`: Non-canonical base64url: leftover bits are not zero.
+(stdin):1:24: Bad state for `DurationDay@1`: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
@@ -98,7 +98,7 @@ fvj1:{"/EpochNsec@1":["AA"]}
 $ fvi --read-format=fvj1:whole-file < reject-9.fvj1
 --
 stderr:
-stdin:1:22: Bad state for `EpochNsec@1`: expected a string.
+(stdin):1:22: Bad state for `EpochNsec@1`: expected a string.
 --
 exit 1
 
@@ -109,7 +109,7 @@ fvj1:{"/EpochNsec@1":"AA="}
 $ fvi --read-format=fvj1:whole-file < reject-10.fvj1
 --
 stderr:
-stdin:1:22: Bad state for `EpochNsec@1`: Invalid base64url padding.
+(stdin):1:22: Bad state for `EpochNsec@1`: Invalid base64url padding.
 --
 exit 1
 

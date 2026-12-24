@@ -60,7 +60,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
   },
   span: {
     length: 21,
-    path: "stdin",
+    path: "(stdin)",
     start: 0
   }
 }
@@ -81,7 +81,7 @@ $ printf '' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.r
     statements: []
   },
   span: {
-    path: "stdin"
+    path: "(stdin)"
   }
 }
 --
@@ -93,14 +93,14 @@ $ printf '' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.r
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < bad.flan
 --
 stderr:
-stdin:2:5: Unmatched `]`.
+(stdin):2:5: Unmatched `]`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; stdin.readBytes(12); => flanCode.readToEnd(stdin)' < bad.flan
 --
 stderr:
-stdin:1:5: Unmatched `]`.
+(stdin):1:5: Unmatched `]`.
 --
 exit 1
 
@@ -174,7 +174,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
   },
   span: {
     length: 21,
-    path: "stdin",
+    path: "(stdin)",
     start: 0
   }
 }
@@ -183,7 +183,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdout)'
 --
 stderr:
-program:1:44-69: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
+(program):1:44-69: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
 --
 exit 1
 

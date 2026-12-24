@@ -118,14 +118,14 @@ exit 1
 $ flan --eval '1 --- 2'
 --
 stderr:
-program:1:6: Expected a line break after the opening dashes of a doc comment.
+(program):1:6: Expected a line break after the opening dashes of a doc comment.
 --
 exit 1
 
 $ flan --eval -- '- ---1'
 --
 stderr:
-program:1:6: Expected a line break after the opening dashes of a doc comment.
+(program):1:6: Expected a line break after the opening dashes of a doc comment.
 --
 exit 1
 
@@ -136,6 +136,6 @@ $ flan --eval -- '- --1'
 $ printf -- '---\nA control character: \001.\n---\nconst a = 1\n' | flan -
 --
 stderr:
-stdin:2:22: Cannot have control character `\u{1}` in a doc comment.
+(stdin):2:22: Cannot have control character `\u{1}` in a doc comment.
 --
 exit 1

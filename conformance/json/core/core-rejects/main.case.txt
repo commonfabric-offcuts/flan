@@ -6,42 +6,42 @@
 $ fvi --read-format=json --read-value='[1,]'
 --
 stderr:
---read-value #1:1:4: Unexpected token `]`; expected a value.
+(value #1):1:4: Unexpected token `]`; expected a value.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='{"a":1,}'
 --
 stderr:
---read-value #1:1:8: Unexpected token `}`; expected a string key.
+(value #1):1:8: Unexpected token `}`; expected a string key.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='{a:1}'
 --
 stderr:
---read-value #1:1:2: Unexpected word: `a`.
+(value #1):1:2: Unexpected word: `a`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value="{'a':1}"
 --
 stderr:
---read-value #1:1:2: Unexpected character: `'`.
+(value #1):1:2: Unexpected character: `'`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='{"a" 1}'
 --
 stderr:
---read-value #1:1:6: Unexpected token `1`; expected `:`.
+(value #1):1:6: Unexpected token `1`; expected `:`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='{"a":1,"a":2}'
 --
 stderr:
---read-value #1:1:8: Duplicate key: `a`.
+(value #1):1:8: Duplicate key: `a`.
 --
 exit 1
 
@@ -57,7 +57,7 @@ $ fvi --read-format=json \
   --read-value='{"a\u001b\u009b\u2028\ufeff\t\ud800b":1,"a\u001b\u009b\u2028\ufeff\t\ud800b":2}'
 --
 stderr:
---read-value #1:1:41: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
+(value #1):1:41: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
 --
 exit 1
 
@@ -65,105 +65,105 @@ $ fvi --read-format=jsonc \
   --read-value='{"a\u001b\u009b\u2028\ufeff\t\ud800b":1,"a\u001b\u009b\u2028\ufeff\t\ud800b":2}'
 --
 stderr:
---read-value #1:1:41: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
+(value #1):1:41: Duplicate key: `a\e\u{9b,2028,feff}\t\u{d800}b`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='01'
 --
 stderr:
---read-value #1:1:1: Invalid number: `01`.
+(value #1):1:1: Invalid number: `01`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='+1'
 --
 stderr:
---read-value #1:1:1: Unexpected character: `+`.
+(value #1):1:1: Unexpected character: `+`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='1.'
 --
 stderr:
---read-value #1:1:1: Invalid number: `1.`.
+(value #1):1:1: Invalid number: `1.`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='.5'
 --
 stderr:
---read-value #1:1:1: Unexpected character: `.`.
+(value #1):1:1: Unexpected character: `.`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='0x10'
 --
 stderr:
---read-value #1:1:2: Unexpected word: `x10`.
+(value #1):1:2: Unexpected word: `x10`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='1e400'
 --
 stderr:
---read-value #1:1:1: Number out of range: `1e400`.
+(value #1):1:1: Number out of range: `1e400`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='NaN'
 --
 stderr:
---read-value #1:1:1: Unexpected word: `NaN`.
+(value #1):1:1: Unexpected word: `NaN`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='Infinity'
 --
 stderr:
---read-value #1:1:1: Unexpected word: `Infinity`.
+(value #1):1:1: Unexpected word: `Infinity`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='True'
 --
 stderr:
---read-value #1:1:1: Unexpected word: `True`.
+(value #1):1:1: Unexpected word: `True`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='undefined'
 --
 stderr:
---read-value #1:1:1: Unexpected word: `undefined`.
+(value #1):1:1: Unexpected word: `undefined`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='"a'
 --
 stderr:
---read-value #1:1:3: Unterminated string.
+(value #1):1:3: Unterminated string.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='"\x"'
 --
 stderr:
---read-value #1:1:2: Invalid escape: `\x`.
+(value #1):1:2: Invalid escape: `\x`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='"\😀"'
 --
 stderr:
---read-value #1:1:2: Invalid escape: `\😀`.
+(value #1):1:2: Invalid escape: `\😀`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='"\u12"'
 --
 stderr:
---read-value #1:1:2: Invalid `\u` escape; four hex digits must follow.
+(value #1):1:2: Invalid `\u` escape; four hex digits must follow.
 --
 exit 1
 
@@ -174,28 +174,28 @@ tab.json:
 $ fvi --read-format=json:whole-file < tab.json
 --
 stderr:
-stdin:1:3: Control character in a string must be escaped.
+(stdin):1:3: Control character in a string must be escaped.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='[1, 2'
 --
 stderr:
---read-value #1:1:6: Expected `,` or `]`.
+(value #1):1:6: Expected `,` or `]`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='1 2'
 --
 stderr:
---read-value #1:1:3: Unexpected token `2` after the value.
+(value #1):1:3: Unexpected token `2` after the value.
 --
 exit 1
 
 $ fvi --read-format=json --read-value=''
 --
 stderr:
---read-value #1:1:1: Expected a value; found none.
+(value #1):1:1: Expected a value; found none.
 --
 exit 1
 
@@ -206,14 +206,14 @@ exit 1
 $ fvi --read-format=json < commented.json
 --
 stderr:
-stdin:1:1: Unexpected character: `/`.
+(stdin):1:1: Unexpected character: `/`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='[1, /* c */ 2]'
 --
 stderr:
---read-value #1:1:5: Unexpected character: `/`.
+(value #1):1:5: Unexpected character: `/`.
 --
 exit 1
 
@@ -224,14 +224,14 @@ exit 1
 $ fvi --read-format=json --read-value='fval1: 1'
 --
 stderr:
---read-value #1:1:1: Unexpected word: `fval1`.
+(value #1):1:1: Unexpected word: `fval1`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='fvj1:1'
 --
 stderr:
---read-value #1:1:1: Unexpected word: `fvj1`.
+(value #1):1:1: Unexpected word: `fvj1`.
 --
 exit 1
 
@@ -242,14 +242,14 @@ $ fvi --read-format=json --read-value='{"/BigInt@1":"AQ"}' 'it["/BigInt@1"].clas
 $ fvi --read-format=json --read-value='#base64[x:AQID]'
 --
 stderr:
---read-value #1:1:1: Unexpected character: `#`.
+(value #1):1:1: Unexpected character: `#`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='@sym'
 --
 stderr:
---read-value #1:1:1: Unexpected character: `@`.
+(value #1):1:1: Unexpected character: `@`.
 --
 exit 1
 
@@ -261,7 +261,7 @@ $ fvi --read-format=json --write-format=compact --read-value='1' --read-value='[
 1.0
 --
 stderr:
---read-value #2:1:4: Unexpected token `]`; expected a value.
+(value #2):1:4: Unexpected token `]`; expected a value.
 --
 exit 1
 
@@ -270,7 +270,7 @@ $ fvi --read-format=json --write-format=compact < mixed.json
 2.0
 --
 stderr:
-stdin:1:8: Unexpected token `]`; expected a value.
+(stdin):1:8: Unexpected token `]`; expected a value.
 --
 exit 1
 
@@ -283,14 +283,14 @@ exit 1
 $ fvi --read-format=json --read-value=']'
 --
 stderr:
---read-value #1:1:1: Unmatched `]`.
+(value #1):1:1: Unmatched `]`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='1 }'
 --
 stderr:
---read-value #1:1:3: Unmatched `}`.
+(value #1):1:3: Unmatched `}`.
 --
 exit 1
 
@@ -301,13 +301,13 @@ unmatched.json:
 $ fvi --read-format=json:whole-file < unmatched.json
 --
 stderr:
-stdin:1:4: Unmatched `]`.
+(stdin):1:4: Unmatched `]`.
 --
 exit 1
 
 $ fvi --read-format=json --read-value='[1}'
 --
 stderr:
---read-value #1:1:3: Unexpected token `}`; expected `,` or `]`.
+(value #1):1:3: Unexpected token `}`; expected `,` or `]`.
 --
 exit 1

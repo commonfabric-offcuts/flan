@@ -12,7 +12,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(1, 1.0); 
 "before"
 --
 stderr:
-program:1:11-38: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:11-38: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"("1", 1); 
 "before"
 --
 stderr:
-program:1:11-38: Cannot compare a value of class `String` with one of class `Int`.
+(program):1:11-38: Cannot compare a value of class `String` with one of class `Int`.
 --
 exit 1
 
@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(null, und
 "before"
 --
 stderr:
-program:1:11-47: Cannot compare a value of class `Null` with one of class `Undefined`.
+(program):1:11-47: Cannot compare a value of class `Null` with one of class `Undefined`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"([1], { a:
 "before"
 --
 stderr:
-program:1:11-45: Cannot compare a value of class `Array` with one of class `Record`.
+(program):1:11-45: Cannot compare a value of class `Array` with one of class `Record`.
 --
 exit 1
 
@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(@a, "a");
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare a value of class `Symbol` with one of class `String`.
+(program):1:11-39: Cannot compare a value of class `Symbol` with one of class `String`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(stdin, st
 "before"
 --
 stderr:
-program:1:11-49: Cannot compare a value of class `InputStream` with one of class `Iota`.
+(program):1:11-49: Cannot compare a value of class `InputStream` with one of class `Iota`.
 --
 exit 1
 
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(#quant[m:
 "before"
 --
 stderr:
-program:1:11-62: Cannot compare quants of different units: `m`, `s`.
+(program):1:11-62: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
@@ -116,7 +116,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(#quant[m:
 "before"
 --
 stderr:
-program:1:11-60: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:11-60: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
@@ -135,42 +135,42 @@ true
 $ fvi --no-read --write-format=compact 'intrinsics."infix <="(1, 1.0)'
 --
 stderr:
-program:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix >"(1, 1.0)'
 --
 stderr:
-program:1:1-28: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-28: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix >="(1, 1.0)'
 --
 stderr:
-program:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1, 1.0)'
 --
 stderr:
-program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op <=>"(1.0)'
 --
 stderr:
-program:1:1-17: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-17: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(1.0, 1) ?? @unordered'
 --
 stderr:
-program:1:1-30: Cannot compare a value of class `Float` with one of class `Int`.
+(program):1:1-30: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
@@ -249,42 +249,42 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#U@1(1), #T@1(1))
 $ fvi --no-read --write-format=compact 'intrinsics."infix <="(#quant[m: 1.0], #quant[s: 1.0])'
 --
 stderr:
-program:1:1-53: Cannot compare quants of different units: `m`, `s`.
+(program):1:1-53: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix >"(#quant[m: 1.0], #quant[s: 1.0])'
 --
 stderr:
-program:1:1-52: Cannot compare quants of different units: `m`, `s`.
+(program):1:1-52: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix >="(#quant[m: 1.0], #quant[s: 1.0])'
 --
 stderr:
-program:1:1-53: Cannot compare quants of different units: `m`, `s`.
+(program):1:1-53: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#quant[m: 1.0], #quant[s: 1.0])'
 --
 stderr:
-program:1:1-54: Cannot compare quants of different units: `m`, `s`.
+(program):1:1-54: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(#quant[m: 1.0])."op <=>"(#quant[s: 1.0])'
 --
 stderr:
-program:1:1-41: Cannot compare quants of different units: `m`, `s`.
+(program):1:1-41: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#quant[s: 1.0], #quant[m: 1.0]) ?? @unordered'
 --
 stderr:
-program:1:1-54: Cannot compare quants of different units: `s`, `m`.
+(program):1:1-54: Cannot compare quants of different units: `s`, `m`.
 --
 exit 1
 

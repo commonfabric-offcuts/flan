@@ -23,7 +23,7 @@ exit 1
 $ flan --eval 'stdout.writeBytes(#0x[41 0a])' 1< /dev/null
 --
 stderr:
-program:1:1-29: Cannot write to `stdout`: EBADF.
+(program):1:1-29: Cannot write to `stdout`: EBADF.
 --
 exit 1
 
@@ -45,7 +45,7 @@ caught
 $ printf 'x' | flan --eval 'stdout.printStr("a"); stdin.readByte()' 1< /dev/null
 --
 stderr:
-program:1:23-38: Cannot write to `stdout`: EBADF.
+(program):1:23-38: Cannot write to `stdout`: EBADF.
 --
 exit 1
 
@@ -69,7 +69,7 @@ $ flan --eval \
     1< /dev/null
 --
 stderr:
-program:1:134-145: Cannot write to `stdout`: EBADF.
+(program):1:134-145: Cannot write to `stdout`: EBADF.
 --
 exit 1
 

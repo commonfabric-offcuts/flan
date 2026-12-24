@@ -64,6 +64,6 @@ $ fvi --write-format=jsonc:prefixed < values.fval | fvi --read-format=jsonc --wr
 $ fvi --write-format=jsonc:prefixed < values.fval | fvi --read-format=json --write-format=compact
 --
 stderr:
-stdin:1:1: Unexpected character: `/`.
+(stdin):1:1: Unexpected character: `/`.
 --
 exit 1

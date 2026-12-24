@@ -11,56 +11,56 @@
 $ fvi --no-read 'const'
 --
 stderr:
-program:1:6: Expected an identifier.
+(program):1:6: Expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'const = 1'
 --
 stderr:
-program:1:7: Unexpected token `=`; expected an identifier.
+(program):1:7: Unexpected token `=`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'const "a" = 1'
 --
 stderr:
-program:1:7: Unexpected token `"a"`; expected an identifier.
+(program):1:7: Unexpected token `"a"`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'const 1 = 1'
 --
 stderr:
-program:1:7: Unexpected token `1`; expected an identifier.
+(program):1:7: Unexpected token `1`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'const a'
 --
 stderr:
-program:1:8: Expected `=`.
+(program):1:8: Expected `=`.
 --
 exit 2
 
 $ fvi --no-read 'const a 1'
 --
 stderr:
-program:1:9: Unexpected token `1`; expected `=`.
+(program):1:9: Unexpected token `1`; expected `=`.
 --
 exit 2
 
 $ fvi --no-read 'const a ='
 --
 stderr:
-program:1:10: Expected an expression.
+(program):1:10: Expected an expression.
 --
 exit 2
 
 $ fvi --no-read 'const a = ;'
 --
 stderr:
-program:1:11: Unexpected token `;`; expected an expression.
+(program):1:11: Unexpected token `;`; expected an expression.
 --
 exit 2
 
@@ -73,35 +73,35 @@ exit 2
 $ fvi --no-read 'const a == 1'
 --
 stderr:
-program:1:9: Unexpected token `==`; expected `=`.
+(program):1:9: Unexpected token `==`; expected `=`.
 --
 exit 2
 
 $ fvi --no-read '1 = 2'
 --
 stderr:
-program:1:3: Cannot assign to an expression; only to a variable.
+(program):1:3: Cannot assign to an expression; only to a variable.
 --
 exit 2
 
 $ fvi --no-read 'const a = = 1'
 --
 stderr:
-program:1:11: Unexpected token `=`; expected an expression.
+(program):1:11: Unexpected token `=`; expected an expression.
 --
 exit 2
 
 $ fvi --no-read '1 =< 2'
 --
 stderr:
-program:1:3: Cannot assign to an expression; only to a variable.
+(program):1:3: Cannot assign to an expression; only to a variable.
 --
 exit 2
 
 $ fvi --no-read 'a = 1'
 --
 stderr:
-program:1:1: Cannot assign to undeclared variable `a`.
+(program):1:1: Cannot assign to undeclared variable `a`.
 --
 exit 2
 
@@ -112,28 +112,28 @@ exit 2
 $ fvi --no-read 'const true = 1'
 --
 stderr:
-program:1:7: Cannot declare `true`: it is a reserved word.
+(program):1:7: Cannot declare `true`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const null = 1'
 --
 stderr:
-program:1:7: Cannot declare `null`: it is a reserved word.
+(program):1:7: Cannot declare `null`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const void = 1'
 --
 stderr:
-program:1:7: Cannot declare `void`: it is a reserved word.
+(program):1:7: Cannot declare `void`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const const = 1'
 --
 stderr:
-program:1:7: Cannot declare `const`: it is a reserved word.
+(program):1:7: Cannot declare `const`: it is a reserved word.
 --
 exit 2
 
@@ -144,7 +144,7 @@ exit 2
 $ fvi --no-read 'const a = 1; const a = 2'
 --
 stderr:
-program:1:20: Cannot declare `a` twice.
+(program):1:20: Cannot declare `a` twice.
 --
 exit 2
 
@@ -164,56 +164,56 @@ exit 2
 $ fvi --no-read '(const a = 1)'
 --
 stderr:
-program:1:2: Cannot use `const` except to begin a statement.
+(program):1:2: Cannot use `const` except to begin a statement.
 --
 exit 2
 
 $ fvi --no-read '[const a = 1]'
 --
 stderr:
-program:1:2: Cannot use `const` except to begin a statement.
+(program):1:2: Cannot use `const` except to begin a statement.
 --
 exit 2
 
 $ fvi --no-read '{ a: const b = 1 }'
 --
 stderr:
-program:1:6: Cannot use `const` except to begin a statement.
+(program):1:6: Cannot use `const` except to begin a statement.
 --
 exit 2
 
 $ fvi --no-read 'core.dataFormats.debug.write(stdout, const a = 1)'
 --
 stderr:
-program:1:38: Cannot use `const` except to begin a statement.
+(program):1:38: Cannot use `const` except to begin a statement.
 --
 exit 2
 
 $ fvi --no-read '1 ?? const a = 1'
 --
 stderr:
-program:1:6: Cannot use `const` except to begin a statement.
+(program):1:6: Cannot use `const` except to begin a statement.
 --
 exit 2
 
 $ fvi --no-read 'const a = const'
 --
 stderr:
-program:1:11: Cannot use `const` except to begin a statement.
+(program):1:11: Cannot use `const` except to begin a statement.
 --
 exit 2
 
 $ fvi --no-read 'const.class.name'
 --
 stderr:
-program:1:6: Unexpected token `.`; expected an identifier.
+(program):1:6: Unexpected token `.`; expected an identifier.
 --
 exit 2
 
 $ fvi --no-read 'const a = 1 const b = 2'
 --
 stderr:
-program:1:13: Unexpected token `const`; expected an expression operator or end of statement.
+(program):1:13: Unexpected token `const`; expected an expression operator or end of statement.
 --
 exit 2
 
@@ -251,21 +251,21 @@ exit 2
 $ fvi --no-read 'x; unused const x = 1'
 --
 stderr:
-program:1:1: Unbound variable: `x`.
+(program):1:1: Unbound variable: `x`.
 --
 exit 2
 
 $ fvi --no-read 'unused const x = [1, y]; unused const y = 2'
 --
 stderr:
-program:1:22: Unbound variable: `y`.
+(program):1:22: Unbound variable: `y`.
 --
 exit 2
 
 $ fvi 'stdout.printStr("not printed\n"); late; unused const late = 1' < record.fval
 --
 stderr:
-program:1:35-38: Unbound variable: `late`.
+(program):1:35-38: Unbound variable: `late`.
 --
 exit 2
 
@@ -281,77 +281,77 @@ exit 2
 $ fvi --no-read 'unused const x = x'
 --
 stderr:
-program:1:18: Cannot use `x` in its own declaration.
+(program):1:18: Cannot use `x` in its own declaration.
 --
 exit 2
 
 $ fvi 'const it = it[@a]; it' < record.fval
 --
 stderr:
-program:1:12: Cannot use `it` in its own declaration.
+(program):1:12: Cannot use `it` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'const x = 1; [x, { const x = x + 1; => x }]'
 --
 stderr:
-program:1:30: Cannot use `x` in its own declaration.
+(program):1:30: Cannot use `x` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'let n = 0; [n, { let n = n + 1; => n }]'
 --
 stderr:
-program:1:26: Cannot use `n` in its own declaration.
+(program):1:26: Cannot use `n` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'const f = fn (n) => (n == 0) ? 1 : n * f(n - 1); f(3)'
 --
 stderr:
-program:1:40: Cannot use `f` in its own declaration.
+(program):1:40: Cannot use `f` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'const C = class { public me() => C }; new C().me()'
 --
 stderr:
-program:1:34: Cannot use `C` in its own declaration.
+(program):1:34: Cannot use `C` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'const g = { fn h() => g; => h }; g'
 --
 stderr:
-program:1:23: Cannot use `g` in its own declaration.
+(program):1:23: Cannot use `g` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'const a = { const b = [a]; => b }; a'
 --
 stderr:
-program:1:24: Cannot use `a` in its own declaration.
+(program):1:24: Cannot use `a` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'let n = 0; [n, { let n = { n = 3; => 1 }; => n }]'
 --
 stderr:
-program:1:28: Cannot use `n` in its own declaration.
+(program):1:28: Cannot use `n` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'unused const x = #ident("x")'
 --
 stderr:
-program:1:18: Cannot use `x` in its own declaration.
+(program):1:18: Cannot use `x` in its own declaration.
 --
 exit 2
 
 $ fvi --no-read 'unused const #ident("a b") = [#ident("a b")]'
 --
 stderr:
-program:1:31: Cannot use `#ident("a b")` in its own declaration.
+(program):1:31: Cannot use `#ident("a b")` in its own declaration.
 --
 exit 2
 
@@ -377,14 +377,14 @@ $ fvi --no-read 'unused const a = stdout.printStr("printed\n")'
 printed
 --
 stderr:
-program:1:18-45: Cannot use an expression which produces `void` as the value of a `const`.
+(program):1:18-45: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
 $ fvi --no-read 'unused const a = intrinsics.iota().name; 1'
 --
 stderr:
-program:1:18-39: Cannot use an expression which produces `void` as the value of a `const`.
+(program):1:18-39: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
@@ -392,14 +392,14 @@ $ fvi --write-format=compact 'it[@a]; unused const b = it[@a][5]; 2' < record.fv
 [1,2]
 --
 stderr:
-stdin: program:1:26-34: Cannot use an expression which produces `void` as the value of a `const`.
+(stdin): (program):1:26-34: Cannot use an expression which produces `void` as the value of a `const`.
 --
 exit 1
 
 $ fvi --write-format=compact 'unused const b = [it[@nope]]' < record.fval
 --
 stderr:
-stdin: program:1:19-27: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:19-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -411,41 +411,41 @@ exit 1
 $ fvi --no-read 'const #ident("a b") = 1; const #ident("a b") = 2'
 --
 stderr:
-program:1:32: Cannot declare `#ident("a b")` twice.
+(program):1:32: Cannot declare `#ident("a b")` twice.
 --
 exit 2
 
 $ fvi --no-read 'const x = 1; const #ident("x") = 2'
 --
 stderr:
-program:1:20: Cannot declare `x` twice.
+(program):1:20: Cannot declare `x` twice.
 --
 exit 2
 
 $ fvi --no-read 'const #ident("x") = 1; const x = 2'
 --
 stderr:
-program:1:30: Cannot declare `x` twice.
+(program):1:30: Cannot declare `x` twice.
 --
 exit 2
 
 $ fvi --no-read 'const #ident(x) = 2'
 --
 stderr:
-program:1:14: Unexpected token `x`; expected a string.
+(program):1:14: Unexpected token `x`; expected a string.
 --
 exit 2
 
 $ fvi --no-read 'const #ident("y")'
 --
 stderr:
-program:1:18: Expected `=`.
+(program):1:18: Expected `=`.
 --
 exit 2
 
 $ fvi --no-read 'const #idents("x") = 2'
 --
 stderr:
-program:1:7: Unexpected token `#`; expected an identifier.
+(program):1:7: Unexpected token `#`; expected an identifier.
 --
 exit 2

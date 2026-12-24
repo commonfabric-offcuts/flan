@@ -16,14 +16,14 @@
 $ flan --eval 'stdout.printStr("x", zz: 1, style: 5, yy: 2)'
 --
 stderr:
-program:1:1-44: Method `.printStr()` takes no keyword arguments `yy` and `zz`.
+(program):1:1-44: Method `.printStr()` takes no keyword arguments `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { exact } from core:guards; exact(1, zz: 1, name: 5, yy: 2)'
 --
 stderr:
-program:1:36-66: Function `exact` takes no keyword arguments `yy` and `zz`.
+(program):1:36-66: Function `exact` takes no keyword arguments `yy` and `zz`.
 --
 exit 1
 
@@ -33,21 +33,21 @@ exit 1
 $ flan --eval '`${1, zz: 1, minWidth: "x", yy: 2}`'
 --
 stderr:
-program:1:1-35: Template hole 1: a hole without a directive takes no keyword arguments `yy` and `zz`.
+(program):1:1-35: Template hole 1: a hole without a directive takes no keyword arguments `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval '`${1, array: 5, zz: 1}`'
 --
 stderr:
-program:1:1-23: Template hole 1: a hole without a directive takes no keyword argument `zz`.
+(program):1:1-23: Template hole 1: a hole without a directive takes no keyword argument `zz`.
 --
 exit 1
 
 $ flan --eval '`$fval1{1, layout: 5, minWidth: "x", zz: 1}`'
 --
 stderr:
-program:1:1-44: Template hole 1: directive `fval1` takes no keyword argument `zz`.
+(program):1:1-44: Template hole 1: directive `fval1` takes no keyword argument `zz`.
 --
 exit 1
 
@@ -57,21 +57,21 @@ exit 1
 $ flan --eval 'stdout.printStr("x", style: { zz: 1, aa: 2 })'
 --
 stderr:
-program:1:1-45: Print option `style` must be a style record: `style` has unrecognized options `aa` and `zz`.
+(program):1:1-45: Print option `style` must be a style record: `style` has unrecognized options `aa` and `zz`.
 --
 exit 1
 
 $ flan --eval 'stdout.printStr("x", style: { zz: 1, bold: 1, yy: 2, color: 5 })'
 --
 stderr:
-program:1:1-64: Print option `style` must be a style record: `style` has unrecognized options `yy` and `zz`.
+(program):1:1-64: Print option `style` must be a style record: `style` has unrecognized options `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { zz: 1, bold: 1, yy: 2 } })'
 --
 stderr:
-program:1:41-107: Print option `palette` must be a palette record: `style` has unrecognized options `yy` and `zz`.
+(program):1:41-107: Print option `palette` must be a palette record: `style` has unrecognized options `yy` and `zz`.
 --
 exit 1
 
@@ -81,21 +81,21 @@ exit 1
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { bogus: {}, int: { zz: 1 } })'
 --
 stderr:
-program:1:41-102: Print option `palette` must be a palette record: Unknown span kind: `bogus`.
+(program):1:41-102: Print option `palette` must be a palette record: Unknown span kind: `bogus`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { zog: {}, int: 5, bogus: {}, abc: 5 })'
 --
 stderr:
-program:1:41-111: Print option `palette` must be a palette record: Unknown span kinds: `abc`, `bogus`, and `zog`.
+(program):1:41-111: Print option `palette` must be a palette record: Unknown span kinds: `abc`, `bogus`, and `zog`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, width: 5, palette: { bogus: {} })'
 --
 stderr:
-program:1:41-96: Print option `palette` must be a palette record: Unknown span kind: `bogus`.
+(program):1:41-96: Print option `palette` must be a palette record: Unknown span kind: `bogus`.
 --
 exit 1
 
@@ -106,7 +106,7 @@ exit 1
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: { zz: 1 }, int: { bold: 1 } })'
 --
 stderr:
-program:1:41-112: Print option `palette` must be a palette record: `bold` must be a `Boolean` or a `Null`.
+(program):1:41-112: Print option `palette` must be a palette record: `bold` must be a `Boolean` or a `Null`.
 --
 exit 1
 
@@ -116,21 +116,21 @@ exit 1
 $ flan --eval 'stdout.printStr("x", style: { zz: 1, color: stdout })'
 --
 stderr:
-program:1:1-53: Print option `style` must be a style record: `style` has unrecognized option `zz`.
+(program):1:1-53: Print option `style` must be a style record: `style` has unrecognized option `zz`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { zog: 1, int: stdout })'
 --
 stderr:
-program:1:41-96: Print option `palette` must be a palette record: Unknown span kind: `zog`.
+(program):1:41-96: Print option `palette` must be a palette record: Unknown span kind: `zog`.
 --
 exit 1
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { zz: 1, color: stdout } })'
 --
 stderr:
-program:1:41-106: Print option `palette` must be a palette record: `style` has unrecognized option `zz`.
+(program):1:41-106: Print option `palette` must be a palette record: `style` has unrecognized option `zz`.
 --
 exit 1
 
@@ -140,35 +140,35 @@ exit 1
 $ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ zog: {}, int: { color: "nope" }, bogus: 5 }, @rgb)'
 --
 stderr:
-program:1:42-108: Argument 1 of `resolvePalette()` must be a palette record: Unknown span kinds: `bogus` and `zog`.
+(program):1:42-108: Argument 1 of `resolvePalette()` must be a palette record: Unknown span kinds: `bogus` and `zog`.
 --
 exit 1
 
 $ flan --eval 'import { overlayPalette } from core:tty; overlayPalette({}, { int: { zz: 1, color: "nope", yy: 2, bold: 1 } })'
 --
 stderr:
-program:1:42-110: Argument 2 of `overlayPalette()` must be a palette record: `style` has unrecognized options `yy` and `zz`.
+(program):1:42-110: Argument 2 of `overlayPalette()` must be a palette record: `style` has unrecognized options `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ string: { color: "nope" }, int: { bold: 1 } }, @rgb)'
 --
 stderr:
-program:1:42-110: Argument 1 of `resolvePalette()` must be a palette record: `bold` must be a `Boolean` or a `Null`.
+(program):1:42-110: Argument 1 of `resolvePalette()` must be a palette record: `bold` must be a `Boolean` or a `Null`.
 --
 exit 1
 
 $ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: { zz: 1, ansi16: 5, yy: 2 } } }, @rgb)'
 --
 stderr:
-program:1:42-110: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: unknown depths `yy` and `zz`.
+(program):1:42-110: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: unknown depths `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { modeOf } from core:tty; modeOf({ zz: 1, ansi16: 5, yy: 2 })'
 --
 stderr:
-program:1:34-68: Argument 1 of `modeOf()` must be a color: Invalid color: unknown depths `yy` and `zz`.
+(program):1:34-68: Argument 1 of `modeOf()` must be a color: Invalid color: unknown depths `yy` and `zz`.
 --
 exit 1
 
@@ -213,7 +213,7 @@ exit 2
 $ flan --eval '`${[1], array: { zz: 1, sep: 5, close: 5, yy: 2 }}`'
 --
 stderr:
-program:1:1-51: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `yy` and `zz`.
+(program):1:1-51: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `yy` and `zz`.
 --
 exit 1
 
@@ -223,7 +223,7 @@ exit 1
 $ flan --eval 'import { exact } from core:guards; exact(1, span: { zz: 1, length: "x", yy: 2 })'
 --
 stderr:
-program:1:36-80: Keyword argument `span` must be a span record: It has unknown keys, `yy` and `zz`.
+(program):1:36-80: Keyword argument `span` must be a span record: It has unknown keys, `yy` and `zz`.
 --
 exit 1
 
@@ -234,28 +234,28 @@ exit 1
 $ flan --eval 'new Error(#my.Oops@1 {}, stack: [{ zz: 1, builtIn: 5, span: { xx: 1 }, yy: 2 }])'
 --
 stderr:
-program:1:1-80: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `yy` and `zz`.
+(program):1:1-80: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'new Error(#my.Oops@1 {}, stack: [{ span: { zz: 1, length: "x", yy: 2 } }])'
 --
 stderr:
-program:1:1-74: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `yy` and `zz`.
+(program):1:1-74: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'new Error(#my.Oops@1 {}, stack: [{ name: 5, span: {} }, { span: {}, zz: 1 }])'
 --
 stderr:
-program:1:1-77: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `Int`.
+(program):1:1-77: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'throw { #my.Oops@1 {}, stack: [{ zz: 1, builtIn: 5 }] }'
 --
 stderr:
-program:1:1-55: The `stack` of a `throw` must be an `array` of stack frames: Its element at index 0 has an unknown key, `zz`.
+(program):1:1-55: The `stack` of a `throw` must be an `array` of stack frames: Its element at index 0 has an unknown key, `zz`.
 --
 exit 1
 
@@ -265,13 +265,13 @@ exit 1
 $ flan --eval 'import { parse } from core:options; parse({ zz: 1, options: 5, yy: 2 }, [])'
 --
 stderr:
-program:1:37-75: Argument 1 of `parse()` must be an options description: The description has unknown keys, `yy` and `zz`.
+(program):1:37-75: Argument 1 of `parse()` must be an options description: The description has unknown keys, `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { parse } from core:options; parse({ options: { a: { zz: 1, long: 5, yy: 2 } } }, [])'
 --
 stderr:
-program:1:37-92: Argument 1 of `parse()` must be an options description: Option `a` has unknown keys, `yy` and `zz`.
+(program):1:37-92: Argument 1 of `parse()` must be an options description: Option `a` has unknown keys, `yy` and `zz`.
 --
 exit 1

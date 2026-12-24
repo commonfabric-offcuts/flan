@@ -20,7 +20,7 @@ $ fvi --read-value=1 --read-value=2 --write-to=- 'it; stdout.close()'
 1
 --
 stderr:
---read-value #2: Cannot write to `stdout`: it is closed.
+(value #2): Cannot write to `stdout`: it is closed.
 --
 exit 1
 

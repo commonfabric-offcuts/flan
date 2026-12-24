@@ -162,49 +162,49 @@ $ fvi --no-read --write-format=compact '"before"; 1 == 1.0; "after"'
 "before"
 --
 stderr:
-program:1:11-18: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:11-18: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1.0 != 1'
 --
 stderr:
-program:1:1-8: Cannot compare a value of class `Float` with one of class `Int`.
+(program):1:1-8: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"1" == 1'
 --
 stderr:
-program:1:1-8: Cannot compare a value of class `String` with one of class `Int`.
+(program):1:1-8: Cannot compare a value of class `String` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'null != undefined'
 --
 stderr:
-program:1:1-17: Cannot compare a value of class `Null` with one of class `Undefined`.
+(program):1:1-17: Cannot compare a value of class `Null` with one of class `Undefined`.
 --
 exit 1
 
 $ fvi --no-read 'stdin == stdin.iota'
 --
 stderr:
-program:1:1-19: Cannot compare a value of class `InputStream` with one of class `Iota`.
+(program):1:1-19: Cannot compare a value of class `InputStream` with one of class `Iota`.
 --
 exit 1
 
 $ fvi --no-read '#quant[m: 1.0] == #quant[s: 1.0]'
 --
 stderr:
-program:1:1-32: Cannot compare quants of different units: `m`, `s`.
+(program):1:1-32: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
 $ fvi --no-read '#quant[m: 1] != #quant[m: 1.0]'
 --
 stderr:
-program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
@@ -231,7 +231,7 @@ false
 $ fvi --no-read '[1] == 1'
 --
 stderr:
-program:1:1-8: Cannot compare a value of class `Array` with one of class `Int`.
+(program):1:1-8: Cannot compare a value of class `Array` with one of class `Int`.
 --
 exit 1
 
@@ -242,28 +242,28 @@ exit 1
 $ fvi --no-read '1 == intrinsics.iota().name'
 --
 stderr:
-program:1:6-27: Cannot use an expression which produces `void` as a method argument.
+(program):1:6-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().name != 1'
 --
 stderr:
-program:1:1-22: Cannot use an expression which produces `void` as a method argument.
+(program):1:1-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '[1][5] == 1'
 --
 stderr:
-program:1:1-6: Cannot use an expression which produces `void` as a method argument.
+(program):1:1-6: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '1 != [1][5]'
 --
 stderr:
-program:1:6-11: Cannot use an expression which produces `void` as a method argument.
+(program):1:6-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -281,7 +281,7 @@ false
 $ fvi --no-read '(1)."op !="(2)'
 --
 stderr:
-program:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
+(program):1:1-14: Cannot call `."op !="()` on a value of class `Int`.
 --
 exit 1
 
@@ -309,6 +309,6 @@ $ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs
 $ fvi --no-read '#quant[m: 1] == #quant[m: 1.0]'
 --
 stderr:
-program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+(program):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1

@@ -109,63 +109,63 @@ $ fvi --no-read --write-format=compact 'import { modeOf } from core:tty; [modeOf
 $ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({ int: 1 }, @rgb)'
 --
 stderr:
-program:1:42-73: Argument 1 of `resolvePalette()` must be a palette record: `style` must be a `Record` or a `Null`.
+(program):1:42-73: Argument 1 of `resolvePalette()` must be a palette record: `style` must be a `Record` or a `Null`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "bogus" } }, @rgb)'
 --
 stderr:
-program:1:42-90: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+(program):1:42-90: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({}, "rgb")'
 --
 stderr:
-program:1:42-66: Argument 2 of `resolvePalette()` must be a `Symbol`; got a value of class `String`.
+(program):1:42-66: Argument 2 of `resolvePalette()` must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({}, @none)'
 --
 stderr:
-program:1:42-66: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
+(program):1:42-66: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { resolvePalette } from core:tty; resolvePalette({})'
 --
 stderr:
-program:1:42-59: Function `resolvePalette` takes 2 arguments; got 1.
+(program):1:42-59: Function `resolvePalette` takes 2 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { overlayPalette } from core:tty; overlayPalette([], {})'
 --
 stderr:
-program:1:42-63: Argument 1 of `overlayPalette()` must be a `Record`; got a value of class `Array`.
+(program):1:42-63: Argument 1 of `overlayPalette()` must be a `Record`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { overlayPalette } from core:tty; overlayPalette({}, { bogus: {} })'
 --
 stderr:
-program:1:42-74: Argument 2 of `overlayPalette()` must be a palette record: Unknown span kind: `bogus`.
+(program):1:42-74: Argument 2 of `overlayPalette()` must be a palette record: Unknown span kind: `bogus`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { modeOf } from core:tty; modeOf(1)'
 --
 stderr:
-program:1:34-42: Argument 1 of `modeOf()` must be a `String` or a `Record`; got a value of class `Int`.
+(program):1:34-42: Argument 1 of `modeOf()` must be a `String` or a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'import { modeOf } from core:tty; modeOf("nope")'
 --
 stderr:
-program:1:34-47: Argument 1 of `modeOf()` must be a color: Invalid color: `"nope"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+(program):1:34-47: Argument 1 of `modeOf()` must be a color: Invalid color: `"nope"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 --
 exit 1
 

@@ -30,7 +30,7 @@ $ flan names.flan
 $ flan --eval 'unused const D = (class Inner {}); => Inner'
 --
 stderr:
-program:1:39-43: Unbound variable: `Inner`.
+(program):1:39-43: Unbound variable: `Inner`.
 --
 exit 1
 
@@ -83,7 +83,7 @@ $ flan --eval 'fn g() => 1; => g.name'
 $ flan --eval '=> class {}.name'
 --
 stderr:
-program:1:12: Cannot use a `class` as an operand without parentheses.
+(program):1:12: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
@@ -96,63 +96,63 @@ exit 1
 $ flan --eval 'const x = class {} + 1'
 --
 stderr:
-program:1:20: Cannot use a `class` as an operand without parentheses.
+(program):1:20: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
 $ flan --eval 'const x = class C {}.name'
 --
 stderr:
-program:1:21: Cannot use a `class` as an operand without parentheses.
+(program):1:21: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
 $ flan --eval '=> [class {}.name]'
 --
 stderr:
-program:1:13: Cannot use a `class` as an operand without parentheses.
+(program):1:13: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
 $ flan --eval 'class C {} + 1; => 2'
 --
 stderr:
-program:1:12: Cannot use a `class` as an operand without parentheses.
+(program):1:12: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
 $ flan --eval 'class C {}.name'
 --
 stderr:
-program:1:11: Cannot use a `class` as an operand without parentheses.
+(program):1:11: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
 $ flan --eval 'fn f() {} + 1; => 2'
 --
 stderr:
-program:1:11: Cannot use a `fn` as an operand without parentheses.
+(program):1:11: Cannot use a `fn` as an operand without parentheses.
 --
 exit 1
 
 $ flan --eval 'final class F {}; unused class C extends F {}; => 1'
 --
 stderr:
-program:1:42: Cannot extend class `F`: it is final.
+(program):1:42: Cannot extend class `F`: it is final.
 --
 exit 1
 
 $ flan --eval 'class A {}; class A {}'
 --
 stderr:
-program:1:19: Cannot declare `A` twice.
+(program):1:19: Cannot declare `A` twice.
 --
 exit 1
 
 $ flan --eval '=> class 5 {}'
 --
 stderr:
-program:1:10: Unexpected token `5`; expected a class's name, `extends`, or `{`.
+(program):1:10: Unexpected token `5`; expected a class's name, `extends`, or `{`.
 --
 exit 1
 
@@ -249,7 +249,7 @@ $ flan --debug-ast --eval 'unused const C = class {}'
   ],
   span: {
     length: 18,
-    path: "program",
+    path: "(program)",
     start: 7
   }
 }

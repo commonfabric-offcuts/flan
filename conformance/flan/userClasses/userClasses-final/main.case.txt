@@ -35,21 +35,21 @@ $ flan --eval 'class A { final public m() => 1 }; class B extends A { static pub
 $ flan --eval 'class A { final public m() => 1 }; unused class B extends A { public m() => 2 }'
 --
 stderr:
-program:1:43-79: Cannot override final method `m` of class `A` in class `B`.
+(program):1:43-79: Cannot override final method `m` of class `A` in class `B`.
 --
 exit 1
 
 $ flan --eval 'class A { final public m() => 1 }; class B extends A {}; unused class C extends B { public m() => 2 }'
 --
 stderr:
-program:1:65-101: Cannot override final method `m` of class `A` in class `C`.
+(program):1:65-101: Cannot override final method `m` of class `A` in class `C`.
 --
 exit 1
 
 $ flan --eval 'class A { static final public s() => 1 }; unused class B extends A { static public s() => 2 }'
 --
 stderr:
-program:1:50-93: Cannot override final static method `s` of class `A` in class `B`.
+(program):1:50-93: Cannot override final static method `s` of class `A` in class `B`.
 --
 exit 1
 
@@ -70,28 +70,28 @@ $ flan --eval 'class A { final public m() => 1 }; => try { => (class extends A {
 $ flan --eval 'class A { public final m() => 1 }'
 --
 stderr:
-program:1:18: Cannot use `final` after `public`: it comes first, as in `final public`.
+(program):1:18: Cannot use `final` after `public`: it comes first, as in `final public`.
 --
 exit 1
 
 $ flan --eval 'class A { final static public m() => 1 }'
 --
 stderr:
-program:1:17: Cannot use `static` after `final`: it comes first, as in `static final`.
+(program):1:17: Cannot use `static` after `final`: it comes first, as in `static final`.
 --
 exit 1
 
 $ flan --eval 'class A { final fn m() => 1 }'
 --
 stderr:
-program:1:17: Unexpected token `fn`; expected `public` or `class` after `final`.
+(program):1:17: Unexpected token `fn`; expected `public` or `class` after `final`.
 --
 exit 1
 
 $ flan --eval 'class A { final const x = 1 }'
 --
 stderr:
-program:1:17: Unexpected token `const`; expected `public` or `class` after `final`.
+(program):1:17: Unexpected token `const`; expected `public` or `class` after `final`.
 --
 exit 1
 

@@ -13,20 +13,20 @@ $ fvi --no-read --write-format=compact --load-from=callables.flan
 $ fvi --no-read '[].map(5)'
 --
 stderr:
-program:1:1-9: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
+(program):1:1-9: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'class Inert {}; [].forEach(new Inert())'
 --
 stderr:
-program:1:17-39: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Inert`.
+(program):1:17-39: Argument 1 of `.forEach()` must be a value which can be called; got a value of class `Inert`.
 --
 exit 1
 
 $ fvi --no-read 'class Inert {}; [1].filter(Inert)'
 --
 stderr:
-program:1:17-33: Argument 1 of `.filter()` must be a value which can be called; got a value of class `metaclass Inert`.
+(program):1:17-33: Argument 1 of `.filter()` must be a value which can be called; got a value of class `metaclass Inert`.
 --
 exit 1

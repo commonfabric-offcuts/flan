@@ -57,6 +57,6 @@ key-1025.txt: values
 $ fvi --read-format=json < key-1025.txt
 --
 stderr:
-stdin:1:2: `symbol` too long: more than 1024 code points.
+(stdin):1:2: `symbol` too long: more than 1024 code points.
 --
 exit 1

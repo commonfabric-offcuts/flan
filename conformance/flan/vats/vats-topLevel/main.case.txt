@@ -54,14 +54,14 @@ $ flan --eval "$(cat face.flan noItem.flan)"
 $ flan --eval "$(cat face.flan extraItem.flan)"
 --
 stderr:
-program:12:1-16: Function `run` takes 0 arguments; got 1.
+(program):12:1-16: Function `run` takes 0 arguments; got 1.
 --
 exit 1
 
 $ flan --eval "$(cat face.flan missingItem.flan)"
 --
 stderr:
-program:12:1-21: Function `run` takes 1 argument; got 0.
+(program):12:1-21: Function `run` takes 1 argument; got 0.
 --
 exit 1
 
@@ -109,21 +109,21 @@ $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1", form: @topLev
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init()'
 --
 stderr:
-program:1:1-66: Method `.init()` requires the keyword argument `resultFile`.
+(program):1:1-66: Method `.init()` requires the keyword argument `resultFile`.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init({ resultFile: stdout })'
 --
 stderr:
-program:1:1-88: Method `.init()` takes 0 arguments; got 1.
+(program):1:1-88: Method `.init()` takes 0 arguments; got 1.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init(format: dataFormats.json, out: stdout)'
 --
 stderr:
-program:1:1-103: Method `.init()` takes no keyword argument `out`.
+(program):1:1-103: Method `.init()` takes no keyword argument `out`.
 --
 exit 1
 

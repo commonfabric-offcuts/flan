@@ -20,7 +20,7 @@ $ fvi --write-format=compact --load-from=keys.flan < input.fval
 $ fvi --read-format=fval1:whole-file < keys.flan
 --
 stderr:
-stdin:1:11: Unexpected token `[` after the value.
+(stdin):1:11: Unexpected token `[` after the value.
 --
 exit 1
 

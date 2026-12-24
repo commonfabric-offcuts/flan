@@ -22,7 +22,7 @@ $ fvi --no-read --write-format=compact 'debugger.class.name'
 $ flan --eval 'debugger(1)'
 --
 stderr:
-program:1:1-11: Cannot call `debugger`: it has no method `op ()`.
+(program):1:1-11: Cannot call `debugger`: it has no method `op ()`.
 --
 exit 1
 
@@ -75,35 +75,35 @@ aaaaaaaaaaaa"|
 $ flan --eval 'debugger.inspect(1, palette: {})'
 --
 stderr:
-program:1:1-32: Method `.inspect()` takes no keyword argument `palette`.
+(program):1:1-32: Method `.inspect()` takes no keyword argument `palette`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspect(1, incrementalWrites: true)'
 --
 stderr:
-program:1:1-44: Method `.inspect()` takes no keyword argument `incrementalWrites`.
+(program):1:1-44: Method `.inspect()` takes no keyword argument `incrementalWrites`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspect(1, prefixed: false)'
 --
 stderr:
-program:1:1-36: Method `.inspect()` takes no keyword argument `prefixed`.
+(program):1:1-36: Method `.inspect()` takes no keyword argument `prefixed`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspect(1, layout: @compact, indent: 4)'
 --
 stderr:
-program:1:1-48: Cannot use the keyword argument `indent` with `layout: @compact`.
+(program):1:1-48: Cannot use the keyword argument `indent` with `layout: @compact`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspectTo(1, stdout, separator: ",")'
 --
 stderr:
-program:1:1-45: Method `.inspectTo()` takes no keyword argument `separator`.
+(program):1:1-45: Method `.inspectTo()` takes no keyword argument `separator`.
 --
 exit 1
 
@@ -115,7 +115,7 @@ exit 1
 $ flan --eval 'debugger.inspectTo(stdout, 1)'
 --
 stderr:
-program:1:1-29: Argument 2 of `.inspectTo()` must be an `OutputStream`; got a value of class `Int`.
+(program):1:1-29: Argument 2 of `.inspectTo()` must be an `OutputStream`; got a value of class `Int`.
 --
 exit 1
 
@@ -134,21 +134,21 @@ $ flan --eval 'debugger.inspectTo(1, stdout, palette: { int: { color: "red" } })
 $ flan --eval 'debugger.write(stdout, 1)'
 --
 stderr:
-program:1:1-25: Cannot call `.write()` on `debugger`: it has no such method.
+(program):1:1-25: Cannot call `.write()` on `debugger`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'debugger.parse("1")'
 --
 stderr:
-program:1:1-19: Cannot call `.parse()` on `debugger`: it has no such method.
+(program):1:1-19: Cannot call `.parse()` on `debugger`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'debugger.read(stdin)' < /dev/null
 --
 stderr:
-program:1:1-20: Cannot call `.read()` on `debugger`: it has no such method.
+(program):1:1-20: Cannot call `.read()` on `debugger`: it has no such method.
 --
 exit 1
 
@@ -176,28 +176,28 @@ true
 $ flan --eval 'debugger.format.write(stdout, 1, separator: ",")'
 --
 stderr:
-program:1:1-48: Method `.write()` takes no keyword argument `separator`.
+(program):1:1-48: Method `.write()` takes no keyword argument `separator`.
 --
 exit 1
 
 $ flan --eval 'debugger.format.write(1, stdout)'
 --
 stderr:
-program:1:1-32: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Int`.
+(program):1:1-32: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'debugger.format.parse("1")'
 --
 stderr:
-program:1:1-26: Cannot call `.parse()` on `debuggerFormat`: it has no such method.
+(program):1:1-26: Cannot call `.parse()` on `debuggerFormat`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'debugger.format.read(stdin)' < /dev/null
 --
 stderr:
-program:1:1-27: Cannot call `.read()` on `debuggerFormat`: it has no such method.
+(program):1:1-27: Cannot call `.read()` on `debuggerFormat`: it has no such method.
 --
 exit 1
 
@@ -236,6 +236,6 @@ true
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugger"))'
 --
 stderr:
-program:1:1-52: Unbound variable: `debugger`.
+(program):1:1-52: Unbound variable: `debugger`.
 --
 exit 1

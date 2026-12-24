@@ -10,14 +10,14 @@
 $ flan --eval 'new F(k: 1, k: "'
 --
 stderr:
-program:1:13: Cannot give the keyword argument `k` twice.
+(program):1:13: Cannot give the keyword argument `k` twice.
 --
 exit 1
 
 $ flan --eval 'new F(k: 1, x blorp)'
 --
 stderr:
-program:1:13: Cannot put a positional argument after a keyword argument.
+(program):1:13: Cannot put a positional argument after a keyword argument.
 --
 exit 1
 
@@ -28,21 +28,21 @@ exit 1
 $ flan --eval 'const a = 1; class a { "'
 --
 stderr:
-program:1:20: Cannot declare `a` twice.
+(program):1:20: Cannot declare `a` twice.
 --
 exit 1
 
 $ flan --eval 'const a = 1; final class a { "'
 --
 stderr:
-program:1:26: Cannot declare `a` twice.
+(program):1:26: Cannot declare `a` twice.
 --
 exit 1
 
 $ flan --eval '1 + class { "'
 --
 stderr:
-program:1:5: Cannot use a `class` as an operand without parentheses.
+(program):1:5: Cannot use a `class` as an operand without parentheses.
 --
 exit 1
 
@@ -53,49 +53,49 @@ exit 1
 $ flan --eval 'class A { const x = 1; const x "'
 --
 stderr:
-program:1:30: Cannot declare `x` twice.
+(program):1:30: Cannot declare `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; fn x( "'
 --
 stderr:
-program:1:24: Cannot declare `x` twice.
+(program):1:24: Cannot declare `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { fn f() => 1; fn f( "'
 --
 stderr:
-program:1:24: Cannot declare `f` twice.
+(program):1:24: Cannot declare `f` twice.
 --
 exit 1
 
 $ flan --eval 'class A { class I {}; class I { "'
 --
 stderr:
-program:1:23: Cannot declare `I` twice.
+(program):1:23: Cannot declare `I` twice.
 --
 exit 1
 
 $ flan --eval 'class A { constructor() {}; constructor( "'
 --
 stderr:
-program:1:29: Cannot define a class's constructor twice.
+(program):1:29: Cannot define a class's constructor twice.
 --
 exit 1
 
 $ flan --eval 'class A { static {}; static { "'
 --
 stderr:
-program:1:22: Cannot define a class's static block twice.
+(program):1:22: Cannot define a class's static block twice.
 --
 exit 1
 
 $ flan --eval 'class A { const ?x :: "'
 --
 stderr:
-program:1:17: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:17: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
@@ -106,13 +106,13 @@ exit 1
 $ flan --eval 'class A { constructor() { return "'
 --
 stderr:
-program:1:11: Cannot use `return` in a constructor.
+(program):1:11: Cannot use `return` in a constructor.
 --
 exit 1
 
 $ flan --eval 'class A { static { return "'
 --
 stderr:
-program:1:11: Cannot use `return` in a static block.
+(program):1:11: Cannot use `return` in a static block.
 --
 exit 1

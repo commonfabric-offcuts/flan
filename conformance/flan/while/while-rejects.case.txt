@@ -11,21 +11,21 @@
 $ fvi --no-read 'while (1) {}'
 --
 stderr:
-program:1:8: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:8: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'while (void) {}'
 --
 stderr:
-program:1:8-11: Cannot use an expression which produces `void` as an if test.
+(program):1:8-11: Cannot use an expression which produces `void` as an if test.
 --
 exit 1
 
 $ fvi --no-read 'while ({ 1; => @b }) {}'
 --
 stderr:
-program:1:8-19: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:8-19: If test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ exit 1
 $ fvi --no-read 'while (true) { [1][@x] }'
 --
 stderr:
-program:1:16-22: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:16-22: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -47,21 +47,21 @@ exit 1
 $ fvi --no-read 'break'
 --
 stderr:
-program:1:1: Cannot use `break` outside a loop.
+(program):1:1: Cannot use `break` outside a loop.
 --
 exit 2
 
 $ fvi --no-read 'continue'
 --
 stderr:
-program:1:1: Cannot use `continue` outside a loop.
+(program):1:1: Cannot use `continue` outside a loop.
 --
 exit 2
 
 $ fvi --no-read 'block k { break 1 }'
 --
 stderr:
-program:1:11: Cannot use `break` outside a loop.
+(program):1:11: Cannot use `break` outside a loop.
 --
 exit 2
 
@@ -72,21 +72,21 @@ exit 2
 $ fvi --no-read 'while (true) { continue 1 }'
 --
 stderr:
-program:1:25: Cannot give a value to `continue`.
+(program):1:25: Cannot give a value to `continue`.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { continue => 1 }'
 --
 stderr:
-program:1:25: Cannot give a value to `continue`.
+(program):1:25: Cannot give a value to `continue`.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { break => 1 }'
 --
 stderr:
-program:1:22: Cannot use a `=>` after `break`: write `break <value>`.
+(program):1:22: Cannot use a `=>` after `break`: write `break <value>`.
 --
 exit 2
 
@@ -97,28 +97,28 @@ exit 2
 $ fvi --no-read 'while (false) {}.class.name'
 --
 stderr:
-program:1:17: Cannot use a `while` as an operand without parentheses.
+(program):1:17: Cannot use a `while` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read '1 == while (false) {}'
 --
 stderr:
-program:1:6: Cannot use a `while` as an operand without parentheses.
+(program):1:6: Cannot use a `while` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { break.class.name }'
 --
 stderr:
-program:1:21: Cannot use a `break` as an operand without parentheses.
+(program):1:21: Cannot use a `break` as an operand without parentheses.
 --
 exit 2
 
 $ fvi --no-read 'while (true) { continue == 1 }'
 --
 stderr:
-program:1:25: Cannot use a `continue` as an operand without parentheses.
+(program):1:25: Cannot use a `continue` as an operand without parentheses.
 --
 exit 2
 
@@ -130,28 +130,28 @@ exit 2
 $ fvi --no-read 'while true {}'
 --
 stderr:
-program:1:7: Unexpected token `true`; expected `(`.
+(program):1:7: Unexpected token `true`; expected `(`.
 --
 exit 2
 
 $ fvi --no-read 'while (true) 1'
 --
 stderr:
-program:1:14: Unexpected token `1`; expected `{`.
+(program):1:14: Unexpected token `1`; expected `{`.
 --
 exit 2
 
 $ fvi --no-read 'while (false) { a: 1 }'
 --
 stderr:
-program:1:17: Cannot use the format prefix `a:` in an expression.
+(program):1:17: Cannot use the format prefix `a:` in an expression.
 --
 exit 2
 
 $ fvi --no-read $'while (false)\n{}'
 --
 stderr:
-program:1:14: Expected `{`.
+(program):1:14: Expected `{`.
 --
 exit 2
 
@@ -162,20 +162,20 @@ exit 2
 $ fvi --no-read 'const while = 1'
 --
 stderr:
-program:1:7: Cannot declare `while`: it is a reserved word.
+(program):1:7: Cannot declare `while`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'const break = 1'
 --
 stderr:
-program:1:7: Cannot declare `break`: it is a reserved word.
+(program):1:7: Cannot declare `break`: it is a reserved word.
 --
 exit 2
 
 $ fvi --no-read 'block continue {}'
 --
 stderr:
-program:1:7: Cannot declare `continue`: it is a reserved word.
+(program):1:7: Cannot declare `continue`: it is a reserved word.
 --
 exit 2

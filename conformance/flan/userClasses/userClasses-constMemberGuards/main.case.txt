@@ -55,42 +55,42 @@ exit 1
 $ flan --eval 'class C { const x :: Int = "no"; public get() => x }; => new C().get()'
 --
 stderr:
-program:1:22-24: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:22-24: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: Int; constructor(x) {}; public get() => x }; => new C("no").get()'
 --
 stderr:
-program:1:39: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:39: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: Int; constructor() { x = "no" }; public get() => x }; => new C().get()'
 --
 stderr:
-program:1:43-50: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:43-50: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { static const x :: Int = "no"; static public get() => x }; => C.get()'
 --
 stderr:
-program:1:29-31: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:29-31: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { static const x :: Int; static { x = "no" }; static public get() => x }; => C.get()'
 --
 stderr:
-program:1:43-50: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:43-50: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: ?Int = "no"; public get() => x? }; => new C().get()'
 --
 stderr:
-program:1:23-25: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:23-25: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -140,63 +140,63 @@ $ fvi --no-read --load-from=scope-ok.flan --write-format=compact
 $ flan --eval 'const G = Int; class C { const x :: G; constructor(G) { x = G }; public get() => x }; => C'
 --
 stderr:
-program:1:37: Cannot use `G` in a guard: the constructor declares an argument of that name.
+(program):1:37: Cannot use `G` in a guard: the constructor declares an argument of that name.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: G = 1; const G = Int; public get() => x }; => C'
 --
 stderr:
-program:1:22: Cannot use instance variable `G` before it is assigned.
+(program):1:22: Cannot use instance variable `G` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: x = 1; public get() => x }; => C'
 --
 stderr:
-program:1:22: Cannot use instance variable `x` before it is assigned.
+(program):1:22: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: G; const G = Int; constructor(x) {}; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:22: Cannot use instance variable `G` before it is assigned.
+(program):1:22: Cannot use instance variable `G` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class C { const G; const x :: G; constructor(G) { x = 1 }; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:31: Cannot use instance variable `G` in a guard: only the constructor assigns it.
+(program):1:31: Cannot use instance variable `G` in a guard: only the constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class C { static const T; static const x :: T; static { T = Int; x = 1 }; static public get() => [T, x] }; => C'
 --
 stderr:
-program:1:45: Cannot use static variable `T` before it is assigned.
+(program):1:45: Cannot use static variable `T` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class C { static const T = Int; const x :: T = 1; public get() => [class.T, x] }; => C'
 --
 stderr:
-program:1:44: Cannot use static variable `T` outside the class's static code.
+(program):1:44: Cannot use static variable `T` outside the class's static code.
 --
 exit 1
 
 $ flan --eval 'class C { const T = Int; static const x :: T = 1; public get() => [T, class.x] }; => C'
 --
 stderr:
-program:1:44: Cannot use instance variable `T` in the class's static code.
+(program):1:44: Cannot use instance variable `T` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class C { static const x :: x = 1; static public get() => x }; => C'
 --
 stderr:
-program:1:29: Cannot use static variable `x` before it is assigned.
+(program):1:29: Cannot use static variable `x` before it is assigned.
 --
 exit 1
 
@@ -213,21 +213,21 @@ $ fvi --no-read --load-from=text-order.flan --write-format=compact
 $ flan --eval 'let G = Int; class C { const x :: G = 1; public get() => x }; => C'
 --
 stderr:
-program:1:35: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:35: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
 $ flan --eval 'class C { let G = Int; const x :: G = 1; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:35: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:35: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
 $ flan --eval 'class C { static let G = Int; static const x :: G = 1; static public get() => [G, x] }; => C'
 --
 stderr:
-program:1:49: Cannot use `G` as a guard: it is a `let` variable.
+(program):1:49: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
@@ -238,21 +238,21 @@ exit 1
 $ flan --eval 'class C { const x :: void = 1 }; => C'
 --
 stderr:
-program:1:22: Cannot use `void` as a declaration guard.
+(program):1:22: Cannot use `void` as a declaration guard.
 --
 exit 1
 
 $ flan --eval 'class C { static const x :: ?void }; => C'
 --
 stderr:
-program:1:30: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
+(program):1:30: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
 --
 exit 1
 
 $ flan --eval 'class C { const x :: this = 1 }; => C'
 --
 stderr:
-program:1:22: Cannot use `this` as a name: it is a reserved word.
+(program):1:22: Cannot use `this` as a name: it is a reserved word.
 --
 exit 1
 
@@ -264,14 +264,14 @@ exit 1
 $ flan --eval 'class C { const ?x :: Int = 1 }; => C'
 --
 stderr:
-program:1:17: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:17: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
 $ flan --eval 'class C { static const ?x :: ?Int = 1 }; => C'
 --
 stderr:
-program:1:24: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+(program):1:24: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 
@@ -400,7 +400,7 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
   ],
   span: {
     length: 43,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

@@ -12,7 +12,7 @@ fvj1:{"/Message@1":[]}
 $ fvi --read-format=fvj1 < reject-1.fvj1
 --
 stderr:
-stdin:1:20: Bad state for `Message@1`: expected an object.
+(stdin):1:20: Bad state for `Message@1`: expected an object.
 --
 exit 1
 
@@ -25,7 +25,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":{}}}
 $ fvi --read-format=fvj1 < reject-2.fvj1
 --
 stderr:
-stdin:1:20: Bad state for `Message@1`: missing property `name`.
+(stdin):1:20: Bad state for `Message@1`: missing property `name`.
 --
 exit 1
 
@@ -38,7 +38,7 @@ fvj1:{"/Message@1":{"keywords":{},"name":"m"}}
 $ fvi --read-format=fvj1 < reject-3.fvj1
 --
 stderr:
-stdin:1:20: Bad state for `Message@1`: missing property `args`.
+(stdin):1:20: Bad state for `Message@1`: missing property `args`.
 --
 exit 1
 
@@ -51,7 +51,7 @@ fvj1:{"/Message@1":{"args":[],"name":"m"}}
 $ fvi --read-format=fvj1 < reject-4.fvj1
 --
 stderr:
-stdin:1:20: Bad state for `Message@1`: missing property `keywords`.
+(stdin):1:20: Bad state for `Message@1`: missing property `keywords`.
 --
 exit 1
 
@@ -64,7 +64,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":{},"name":"m","x":1}}
 $ fvi --read-format=fvj1 < reject-5.fvj1
 --
 stderr:
-stdin:1:56: Bad state for `Message@1`: unexpected property `x`.
+(stdin):1:56: Bad state for `Message@1`: unexpected property `x`.
 --
 exit 1
 
@@ -77,7 +77,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":{},"name":{"/Symbol@1":"m"}}}
 $ fvi --read-format=fvj1 < reject-6.fvj1
 --
 stderr:
-stdin:1:52: Bad state for `Message@1`: `name` must be a string.
+(stdin):1:52: Bad state for `Message@1`: `name` must be a string.
 --
 exit 1
 
@@ -90,7 +90,7 @@ fvj1:{"/Message@1":{"args":{},"keywords":{},"name":"m"}}
 $ fvi --read-format=fvj1 < reject-7.fvj1
 --
 stderr:
-stdin:1:28: Bad state for `Message@1`: `args` must be an array.
+(stdin):1:28: Bad state for `Message@1`: `args` must be an array.
 --
 exit 1
 
@@ -103,7 +103,7 @@ fvj1:{"/Message@1":{"args":[1,{"/hole":1}],"keywords":{},"name":"m"}}
 $ fvi --read-format=fvj1 < reject-8.fvj1
 --
 stderr:
-stdin:1:28: Bad state for `Message@1`: `args` must have no holes.
+(stdin):1:28: Bad state for `Message@1`: `args` must have no holes.
 --
 exit 1
 
@@ -116,7 +116,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":[],"name":"m"}}
 $ fvi --read-format=fvj1 < reject-9.fvj1
 --
 stderr:
-stdin:1:42: Bad state for `Message@1`: `keywords` must be a record.
+(stdin):1:42: Bad state for `Message@1`: `keywords` must be a record.
 --
 exit 1
 
@@ -129,7 +129,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":{"/Bytes@1":"AQ"},"name":"m"}}
 $ fvi --read-format=fvj1 < reject-10.fvj1
 --
 stderr:
-stdin:1:42: Bad state for `Message@1`: `keywords` must be a record.
+(stdin):1:42: Bad state for `Message@1`: `keywords` must be a record.
 --
 exit 1
 
@@ -142,7 +142,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":{"/T@1":{}},"name":"m"}}
 $ fvi --read-format=fvj1 < reject-11.fvj1
 --
 stderr:
-stdin:1:42: Bad state for `Message@1`: `keywords` must be a record.
+(stdin):1:42: Bad state for `Message@1`: `keywords` must be a record.
 --
 exit 1
 
@@ -155,7 +155,7 @@ fvj1:{"/Message@1":{"args":[],"keywords":{},"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaa
 $ fvi --read-format=fvj1 < reject-12.fvj1
 --
 stderr:
-stdin:1:52: Bad state for `Message@1`: `name` is at most 1024 code points.
+(stdin):1:52: Bad state for `Message@1`: `name` is at most 1024 code points.
 --
 exit 1
 
@@ -168,6 +168,6 @@ fvj1:{"/Message@1":{"args":[{"/x.y":1}],"keywords":{},"name":"m"}}
 $ fvi --read-format=fvj1 < reject-13.fvj1
 --
 stderr:
-stdin:1:30: Reserved key `/x.y` must be a type tag.
+(stdin):1:30: Reserved key `/x.y` must be a type tag.
 --
 exit 1

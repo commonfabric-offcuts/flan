@@ -106,28 +106,28 @@ finally
 $ flan --eval 'intrinsics.exit.break(256)'
 --
 stderr:
-program:1:1-26: Argument 1 of `.break()` must be from 0 to 255; got `256`.
+(program):1:1-26: Argument 1 of `.break()` must be from 0 to 255; got `256`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.exit.break(-1)'
 --
 stderr:
-program:1:1-25: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
+(program):1:1-25: Argument 1 of `.break()` must be from 0 to 255; got `-1`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.exit.break("x")'
 --
 stderr:
-program:1:1-26: Argument 1 of `.break()` must be an `Int`; got a value of class `String`.
+(program):1:1-26: Argument 1 of `.break()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.exit.break(1.0)'
 --
 stderr:
-program:1:1-26: Argument 1 of `.break()` must be an `Int`; got a value of class `Float`.
+(program):1:1-26: Argument 1 of `.break()` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -202,7 +202,7 @@ exit 1
 $ flan --eval 'exit'
 --
 stderr:
-program:1:1-4: Unbound variable: `exit`; use the vat's own, `intrinsics.exit`.
+(program):1:1-4: Unbound variable: `exit`; use the vat's own, `intrinsics.exit`.
 --
 exit 1
 
@@ -222,13 +222,13 @@ $ fvi --no-read --load-from=imported.flan
 $ fvi --no-read 'throw new Error(#core.problem.VatEnded@1 {}, cause: new Error(#core.problem.Exited@1 { status: 7 }))'
 --
 stderr:
-program:1:7-100: #core.problem.VatEnded@1{}
+(program):1:7-100: #core.problem.VatEnded@1{}
 --
 exit 1
 
 $ fvi --read-value=1 'throw #core.problem.Exited@1 { status: 7 }'
 --
 stderr:
---read-value #1: program:1:1-42: The vat's program called `exit` with status 7.
+(value #1): (program):1:1-42: The vat's program called `exit` with status 7.
 --
 exit 1

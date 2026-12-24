@@ -41,7 +41,7 @@ $ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @T]'
 T: T1 M2 T3
 -- no-newline
 stderr:
-program:8:32-42: `int` too large: more than 524288 bits.
+(program):8:32-42: `int` too large: more than 524288 bits.
 --
 exit 1
 
@@ -49,7 +49,7 @@ $ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@limit' '[@M, @G, @T]'
 T: T1 M2 G3 T4
 -- no-newline
 stderr:
-program:8:32-42: `int` too large: more than 524288 bits.
+(program):8:32-42: `int` too large: more than 524288 bits.
 --
 exit 1
 
@@ -212,7 +212,7 @@ readSome
 release
 --
 stderr:
-program:3:36-46: `int` too large: more than 524288 bits.
+(program):3:36-46: `int` too large: more than 524288 bits.
 --
 exit 1
 
@@ -220,7 +220,7 @@ $ flan --eval "$(cat readCleanup.flan)" readSome
 readSome
 --
 stderr:
-program:3:36-46: `int` too large: more than 524288 bits.
+(program):3:36-46: `int` too large: more than 524288 bits.
 --
 exit 1
 

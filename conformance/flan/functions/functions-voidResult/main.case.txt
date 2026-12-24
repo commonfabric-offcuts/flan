@@ -39,35 +39,35 @@ $ fvi --no-read --write-format=compact --load-from=nested.flan
 $ fvi --no-read 'fn f() :: void => 1'
 --
 stderr:
-program:1:16: Cannot give a result in this function.
+(program):1:16: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f(?x) :: void => ?x'
 --
 stderr:
-program:1:18: Cannot give a result in this function.
+(program):1:18: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: void => void'
 --
 stderr:
-program:1:16: Cannot give a result in this function.
+(program):1:16: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: void => ?void'
 --
 stderr:
-program:1:16: Cannot give a result in this function.
+(program):1:16: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'const f = fn () :: void => 1'
 --
 stderr:
-program:1:25: Cannot give a result in this function.
+(program):1:25: Cannot give a result in this function.
 --
 exit 2
 
@@ -78,28 +78,28 @@ exit 2
 $ fvi --no-read 'fn f() :: void { => 1 }'
 --
 stderr:
-program:1:18: Cannot give a result in this function.
+(program):1:18: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f(?x) :: void { => ?x }'
 --
 stderr:
-program:1:20: Cannot give a result in this function.
+(program):1:20: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: void { => ?void }'
 --
 stderr:
-program:1:18: Cannot give a result in this function.
+(program):1:18: Cannot give a result in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: void { const x = 1; => x }'
 --
 stderr:
-program:1:31: Cannot give a result in this function.
+(program):1:31: Cannot give a result in this function.
 --
 exit 2
 
@@ -111,35 +111,35 @@ exit 2
 $ fvi --no-read 'fn f() :: void { return 1 }'
 --
 stderr:
-program:1:18: Cannot return a value from this function.
+(program):1:18: Cannot return a value from this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f(?x) :: void { return ?x }'
 --
 stderr:
-program:1:20: Cannot return a value from this function.
+(program):1:20: Cannot return a value from this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: void { return void }'
 --
 stderr:
-program:1:18: Cannot return a value from this function.
+(program):1:18: Cannot return a value from this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: void { return ?void }'
 --
 stderr:
-program:1:18: Cannot return a value from this function.
+(program):1:18: Cannot return a value from this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f(c) :: void { if (c) { return 1 } }'
 --
 stderr:
-program:1:28: Cannot return a value from this function.
+(program):1:28: Cannot return a value from this function.
 --
 exit 2
 
@@ -150,28 +150,28 @@ exit 2
 $ fvi --no-read 'class C { constructor() :: void {} }'
 --
 stderr:
-program:1:25: Cannot put a result guard on a constructor.
+(program):1:25: Cannot put a result guard on a constructor.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x :: void) {}'
 --
 stderr:
-program:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
+(program):1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 --
 exit 2
 
 $ fvi --no-read 'fn f(k: v :: ?void) {}'
 --
 stderr:
-program:1:15: Cannot use `void` after `?` in an argument guard: write `?` before the argument's name, and no guard, for an optional argument of any value.
+(program):1:15: Cannot use `void` after `?` in an argument guard: write `?` before the argument's name, and no guard, for an optional argument of any value.
 --
 exit 2
 
 $ fvi --no-read 'fn f(- :: void) {}'
 --
 stderr:
-program:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
+(program):1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 --
 exit 2
 
@@ -233,7 +233,7 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
   },
   span: {
     length: 24,
-    path: "program",
+    path: "(program)",
     start: 1
   }
 }

@@ -14,49 +14,49 @@
 $ fvi --no-read '("a"[5])."op []"(1)'
 --
 stderr:
-program:1:1-19: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(program):1:1-19: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])."get length"()'
 --
 stderr:
-program:1:1-23: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1-23: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])."op [..]"(0, 1)'
 --
 stderr:
-program:1:1-24: Cannot use an expression which produces `void` as the receiver of a slice form.
+(program):1:1-24: Cannot use an expression which produces `void` as the receiver of a slice form.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])."op [..!]"(0, 1)'
 --
 stderr:
-program:1:1-25: Cannot use an expression which produces `void` as the receiver of a slice form.
+(program):1:1-25: Cannot use an expression which produces `void` as the receiver of a slice form.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])."op ()"(1)'
 --
 stderr:
-program:1:1-19: Cannot use an expression which produces `void` as the receiver of a call.
+(program):1:1-19: Cannot use an expression which produces `void` as the receiver of a call.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])."op new"()'
 --
 stderr:
-program:1:1-19: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:1-19: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])."op !"()'
 --
 stderr:
-program:1:1-17: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:1-17: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
@@ -67,28 +67,28 @@ exit 1
 $ fvi --no-read '("a"[5])[1]'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(program):1:1-11: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 
 $ fvi --no-read '("a"[5]).length'
 --
 stderr:
-program:1:1-15: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1-15: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])[0..1]'
 --
 stderr:
-program:1:1-14: Cannot use an expression which produces `void` as the receiver of a slice form.
+(program):1:1-14: Cannot use an expression which produces `void` as the receiver of a slice form.
 --
 exit 1
 
 $ fvi --no-read '("a"[5])(1)'
 --
 stderr:
-program:1:1-11: Cannot use an expression which produces `void` as the receiver of a call.
+(program):1:1-11: Cannot use an expression which produces `void` as the receiver of a call.
 --
 exit 1
 
@@ -99,42 +99,42 @@ exit 1
 $ fvi --no-read '"abc"."op []"("a"[5])'
 --
 stderr:
-program:1:15-20: Cannot use an expression which produces `void` as a bracket key.
+(program):1:15-20: Cannot use an expression which produces `void` as a bracket key.
 --
 exit 1
 
 $ fvi --no-read '"abc"."op [..]"("a"[5], 1)'
 --
 stderr:
-program:1:17-22: Cannot use an expression which produces `void` as a slice bound.
+(program):1:17-22: Cannot use an expression which produces `void` as a slice bound.
 --
 exit 1
 
 $ fvi --no-read '"abc"."op [..!]"(0, "a"[5])'
 --
 stderr:
-program:1:21-26: Cannot use an expression which produces `void` as a slice bound.
+(program):1:21-26: Cannot use an expression which produces `void` as a slice bound.
 --
 exit 1
 
 $ fvi --no-read '"abc"."op ()"("a"[5])'
 --
 stderr:
-program:1:15-20: Cannot use an expression which produces `void` as a call argument.
+(program):1:15-20: Cannot use an expression which produces `void` as a call argument.
 --
 exit 1
 
 $ fvi --no-read '"abc"."get length"("a"[5])'
 --
 stderr:
-program:1:20-25: Cannot use an expression which produces `void` as a method argument.
+(program):1:20-25: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '"abc"[0.."a"[5]]'
 --
 stderr:
-program:1:10-15: Cannot use an expression which produces `void` as a slice bound.
+(program):1:10-15: Cannot use an expression which produces `void` as a slice bound.
 --
 exit 1
 
@@ -151,55 +151,55 @@ exit 1
 $ fvi --no-read 'fn f(a, ?e) => [a, e?]; f(1, ?void, void)'
 --
 stderr:
-program:1:37-40: Cannot use an expression which produces `void` as a method argument.
+(program):1:37-40: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'fn f(...r) => r; f(?1, void)'
 --
 stderr:
-program:1:24-27: Cannot use an expression which produces `void` as a method argument.
+(program):1:24-27: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'fn f(...r) => r; f(...[1], void)'
 --
 stderr:
-program:1:28-31: Cannot use an expression which produces `void` as a method argument.
+(program):1:28-31: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'fn f(:?k, :?j) => [k?, j?]; f(k: ?void, j: void)'
 --
 stderr:
-program:1:44-47: Cannot use an expression which produces `void` as a method argument.
+(program):1:44-47: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'fn f(a, :?k) => [a, k?]; f(void, (@k): 1)'
 --
 stderr:
-program:1:28-31: Cannot use an expression which produces `void` as a method argument.
+(program):1:28-31: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '#.m(?void, void)'
 --
 stderr:
-program:1:12-15: Cannot use an expression which produces `void` as a method argument.
+(program):1:12-15: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read '"abc"."op []"(?void, void)'
 --
 stderr:
-program:1:22-25: Cannot use an expression which produces `void` as a method argument.
+(program):1:22-25: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'fn f(...r) => r; f(...void)'
 --
 stderr:
-program:1:23-26: Cannot use an expression which produces `void` as a method argument.
+(program):1:23-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

@@ -22,7 +22,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -40,7 +40,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-2.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `x1` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `x1` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -58,7 +58,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-3.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -76,7 +76,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-4.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -94,7 +94,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-5.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `Foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -112,7 +112,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-6.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `foo` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `foo` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -130,6 +130,6 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-7.flan
 --
 stderr:
-stdin:1:7: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.
+(stdin):1:7: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.
 --
 exit 1

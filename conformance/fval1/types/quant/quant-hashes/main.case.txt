@@ -51,6 +51,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < equality.fval
 $ fvi 'it.hash(@sha256)' < sha256.fval
 --
 stderr:
-stdin: program:1:1-16: Cannot hash a value of class `Quant` with `sha256`.
+(stdin): (program):1:1-16: Cannot hash a value of class `Quant` with `sha256`.
 --
 exit 1

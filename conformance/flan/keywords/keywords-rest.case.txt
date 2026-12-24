@@ -182,7 +182,7 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
   },
   span: {
     length: 32,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

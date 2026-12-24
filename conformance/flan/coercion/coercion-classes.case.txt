@@ -41,21 +41,21 @@ $ fvi --no-read --write-format=compact 'import { Iota } from core:base; const i 
 $ fvi --no-read '1 as Object'
 --
 stderr:
-program:1:1-11: Cannot convert a value of class `Int` to class `Object`.
+(program):1:1-11: Cannot convert a value of class `Int` to class `Object`.
 --
 exit 1
 
 $ fvi --no-read 'import { Iota } from core:base; 1 as Iota'
 --
 stderr:
-program:1:33-41: Cannot convert a value of class `Int` to class `Iota`.
+(program):1:33-41: Cannot convert a value of class `Int` to class `Iota`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota() as Object'
 --
 stderr:
-program:1:1-27: Cannot convert a value of class `Iota` to class `Object`.
+(program):1:1-27: Cannot convert a value of class `Iota` to class `Object`.
 --
 exit 1
 
@@ -66,20 +66,20 @@ $ fvi --no-read '1 as Float'
 $ fvi --no-read '1.5 as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
 --
 exit 1
 
 $ fvi --no-read 'stdout as Value'
 --
 stderr:
-program:1:1-15: Cannot convert a value of class `OutputStream` to class `Value`.
+(program):1:1-15: Cannot convert a value of class `OutputStream` to class `Value`.
 --
 exit 1
 
 $ fvi --no-read 'import { Iota } from core:base; stdout as Iota'
 --
 stderr:
-program:1:33-46: Cannot convert a value of class `OutputStream` to class `Iota`.
+(program):1:33-46: Cannot convert a value of class `OutputStream` to class `Iota`.
 --
 exit 1

@@ -14,7 +14,7 @@ exit 1
 $ flan --eval '{ a: 1 }.with(@b, void)'
 --
 stderr:
-program:1:19-22: Cannot use an expression which produces `void` as a method argument.
+(program):1:19-22: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -27,21 +27,21 @@ exit 1
 $ flan --eval '[1].concat([2].concat(3))'
 --
 stderr:
-program:1:12-24: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`.
+(program):1:12-24: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '[1].map(fn (-, x) => [x].map(5))'
 --
 stderr:
-program:1:22-31: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
+(program):1:22-31: Argument 1 of `.map()` must be a value which can be called; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '{ a: 1 }.with(@b, 2).with(3, 4).with(@c, 5)'
 --
 stderr:
-program:1:1-31: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:1-31: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -50,5 +50,5 @@ exit 1
 #
 
 $ flan --eval 'try { => [1, 2].with("a", 3) } catch (e) { => errors.locationOf(e) }'
-"program@9+19"
+"(program)@9+19"
 --

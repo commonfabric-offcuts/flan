@@ -65,14 +65,14 @@ $ flan --eval 'class B { static const T = 10; static public get() => T }; class 
 $ flan --eval 'unused class A { unused static const S = B.get() }; class B { static const T = 10; static public get() => T }'
 --
 stderr:
-program:1:42-48: Cannot use class `B` before its initialization is complete.
+(program):1:42-48: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 
 $ flan --eval 'try { unused class A { unused static const S = A.f(); static public f() => 1 } } catch (e) { => e.problem }'
 --
 stderr:
-program:1:48-52: Cannot use class `A` before its initialization is complete.
+(program):1:48-52: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -140,14 +140,14 @@ $ flan --eval "$(cat innerClass.flan)"
 $ flan --eval 'class P { unused static const K = 1; public m(P) => P.K }; => new P().m(new P())'
 --
 stderr:
-program:1:53-55: Cannot get `.K` of `P`: it has no such getter.
+(program):1:53-55: Cannot get `.K` of `P`: it has no such getter.
 --
 exit 1
 
 $ flan --eval 'class P { unused static const K = 1 }; => P.K'
 --
 stderr:
-program:1:43-45: Cannot get `.K` of `P`: it has no such getter.
+(program):1:43-45: Cannot get `.K` of `P`: it has no such getter.
 --
 exit 1
 
@@ -160,28 +160,28 @@ exit 1
 $ flan --eval 'class P { unused static const K = 1; public m() => P.z }; => new P().m()'
 --
 stderr:
-program:1:52-54: Cannot get `.z` of `P`: it has no such getter.
+(program):1:52-54: Cannot get `.z` of `P`: it has no such getter.
 --
 exit 1
 
 $ flan --eval 'class P { unused static const K = 1; public m() => class.K(1) }; => new P().m()'
 --
 stderr:
-program:1:52-61: Cannot call `.K()` on `P`: it has no such method.
+(program):1:52-61: Cannot call `.K()` on `P`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'class P { static const A = P.B; static const B = 1 }'
 --
 stderr:
-program:1:28: Cannot use static variable `B` before it is assigned.
+(program):1:28: Cannot use static variable `B` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class P { static fn h() => 1; static public h() => 2 }'
 --
 stderr:
-program:1:38: Cannot name static method `h` like a static helper function.
+(program):1:38: Cannot name static method `h` like a static helper function.
 --
 exit 1
 
@@ -207,7 +207,7 @@ $ flan --eval 'class P { static fn h() => 1; public m() { class.h(); return 2 } 
 $ flan --eval 'unused class A { unused static const S = new A().f(); static const T = 1; public f() => class.T }'
 --
 stderr:
-program:1:89-95: Cannot use class `A` before its initialization is complete.
+(program):1:89-95: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -236,7 +236,7 @@ $ fvi --no-read --write-format=compact 'class P {}; [P.class.iota.sequence - P.i
 $ flan --eval 'class P {}; new (P.class)()'
 --
 stderr:
-program:1:13-27: Cannot make an instance of class `metaclass P` with `new`.
+(program):1:13-27: Cannot make an instance of class `metaclass P` with `new`.
 --
 exit 1
 
@@ -302,7 +302,7 @@ $ flan --eval 'class P { static const N = this.name; static public f() => N }; =
 $ flan --eval 'unused class A { static const K; static { K = A.f() }; static public f() => K }'
 --
 stderr:
-program:1:47-51: Cannot use class `A` before its initialization is complete.
+(program):1:47-51: Cannot use class `A` before its initialization is complete.
 --
 exit 1
 
@@ -447,7 +447,7 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
   ],
   span: {
     length: 71,
-    path: "program",
+    path: "(program)",
     start: 7
   }
 }
@@ -460,42 +460,42 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
 $ flan --eval 'class A { static const X; static { if (true) { X = 1 } } }'
 --
 stderr:
-program:1:27: Static variable `X` is not assigned on every path through the static block.
+(program):1:27: Static variable `X` is not assigned on every path through the static block.
 --
 exit 1
 
 $ flan --eval 'class A { static const X; static { X = 1 }; static { X = 2 } }'
 --
 stderr:
-program:1:45: Cannot define a class's static block twice.
+(program):1:45: Cannot define a class's static block twice.
 --
 exit 1
 
 $ flan --eval 'class A { static const X; static { X = 1; X = 2 } }'
 --
 stderr:
-program:1:43: Cannot assign static variable `X` twice.
+(program):1:43: Cannot assign static variable `X` twice.
 --
 exit 1
 
 $ flan --eval 'class A { static const X = 1; static { X = 2 } }'
 --
 stderr:
-program:1:40: Cannot assign static variable `X` twice.
+(program):1:40: Cannot assign static variable `X` twice.
 --
 exit 1
 
 $ flan --eval 'class A { static const B; static { B = 1 }; static const D = B + 1 }'
 --
 stderr:
-program:1:62: Cannot use static variable `B` before it is assigned.
+(program):1:62: Cannot use static variable `B` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class A { static const X; static { while (true) { X = 1 } } }'
 --
 stderr:
-program:1:51: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
+(program):1:51: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
@@ -508,21 +508,21 @@ exit 1
 $ flan --eval 'class A { static const X; static { const f = fn () { X = 1 }; f() } }'
 --
 stderr:
-program:1:54: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
+(program):1:54: Cannot assign static variable `X` here: a static block assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
 $ flan --eval 'class A { static const X; static { const y = X; X = 1 } }'
 --
 stderr:
-program:1:46: Cannot use static variable `X` before it is assigned.
+(program):1:46: Cannot use static variable `X` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class A { static const X; static { const y = A.X; X = 1 } }'
 --
 stderr:
-program:1:46: Cannot use static variable `X` before it is assigned.
+(program):1:46: Cannot use static variable `X` before it is assigned.
 --
 exit 1
 
@@ -533,14 +533,14 @@ exit 1
 $ flan --eval 'class A { static const x; static { const x = 1 } }'
 --
 stderr:
-program:1:42: Cannot declare `x` in a static block: it is a static variable's name.
+(program):1:42: Cannot declare `x` in a static block: it is a static variable's name.
 --
 exit 1
 
 $ flan --eval 'class A { static const x; static { x = 1; const y = x; const x = y } }'
 --
 stderr:
-program:1:62: Cannot declare `x` in a static block: it is a static variable's name.
+(program):1:62: Cannot declare `x` in a static block: it is a static variable's name.
 --
 exit 1
 
@@ -551,21 +551,21 @@ $ flan --eval 'class A { static { X = 1 }; static const X; static public x() => 
 $ flan --eval 'class A { static { X = 1 }; static const Y }'
 --
 stderr:
-program:1:20: Cannot assign to undeclared variable `X`.
+(program):1:20: Cannot assign to undeclared variable `X`.
 --
 exit 1
 
 $ flan --eval 'class A { static { return 1 } }'
 --
 stderr:
-program:1:11: Cannot use `return` in a static block.
+(program):1:11: Cannot use `return` in a static block.
 --
 exit 1
 
 $ flan --eval 'unused class A { unused static const X; static { throw #my.P@1 {} } }'
 --
 stderr:
-program:1:50-65: #my.P@1{}
+(program):1:50-65: #my.P@1{}
 --
 exit 1
 
@@ -576,35 +576,35 @@ exit 1
 $ flan --eval 'class A { static const Y }'
 --
 stderr:
-program:1:11: Static variable `Y` has no initializer, and no static block assigns it.
+(program):1:11: Static variable `Y` has no initializer, and no static block assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { public static f() => 1 }'
 --
 stderr:
-program:1:18: Cannot use `static` after `public`: it comes first, as in `static public`.
+(program):1:18: Cannot use `static` after `public`: it comes first, as in `static public`.
 --
 exit 1
 
 $ flan --eval 'class A { static var x = 1 }'
 --
 stderr:
-program:1:18: Unexpected token `var`; expected a static member (`const`, `let`, `public`, `fn`, `class`, `final`, or `{`) after `static`.
+(program):1:18: Unexpected token `var`; expected a static member (`const`, `let`, `public`, `fn`, `class`, `final`, or `{`) after `static`.
 --
 exit 1
 
 $ flan --eval 'static'
 --
 stderr:
-program:1:1: Cannot use `static` except to begin a static member in a class's body.
+(program):1:1: Cannot use `static` except to begin a static member in a class's body.
 --
 exit 1
 
 $ flan --eval 'class A { static const Y = 1; static const Y = 2 }'
 --
 stderr:
-program:1:44: Cannot declare `Y` twice.
+(program):1:44: Cannot declare `Y` twice.
 --
 exit 1
 
@@ -615,56 +615,56 @@ exit 1
 $ flan --eval 'class A { const y; static const y = 2 }'
 --
 stderr:
-program:1:33: Cannot declare `y` twice.
+(program):1:33: Cannot declare `y` twice.
 --
 exit 1
 
 $ flan --eval 'class A { static const Y = 1; public f() => Y }'
 --
 stderr:
-program:1:45: Cannot use static variable `Y` outside the class's static code.
+(program):1:45: Cannot use static variable `Y` outside the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { static fn h() => 1; public f() => h() }'
 --
 stderr:
-program:1:45: Cannot use static helper function `h` outside the class's static code.
+(program):1:45: Cannot use static helper function `h` outside the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { const x = 1; static public f() => x }'
 --
 stderr:
-program:1:45: Cannot use instance variable `x` in the class's static code.
+(program):1:45: Cannot use instance variable `x` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { fn h() => 1; static const K = h() }'
 --
 stderr:
-program:1:41: Cannot use helper function `h` in the class's static code.
+(program):1:41: Cannot use helper function `h` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { static const Y = 1; static public f() { Y = 2 } }'
 --
 stderr:
-program:1:51: Cannot assign to static variable `Y` outside a static block.
+(program):1:51: Cannot assign to static variable `Y` outside a static block.
 --
 exit 1
 
 $ flan --eval 'class A { static const S = T; static const T = 1 }'
 --
 stderr:
-program:1:28: Cannot use static variable `T` before it is assigned.
+(program):1:28: Cannot use static variable `T` before it is assigned.
 --
 exit 1
 
 $ flan --eval 'class A { static public f() => 1; static public f() => 2 }'
 --
 stderr:
-program:1:42: Cannot define static method `f` twice.
+(program):1:42: Cannot define static method `f` twice.
 --
 exit 1
 
@@ -675,42 +675,42 @@ exit 1
 $ flan --eval 'class A { static const f = 1; static public f() => 2 }'
 --
 stderr:
-program:1:38: Cannot name static method `f` like a static variable.
+(program):1:38: Cannot name static method `f` like a static variable.
 --
 exit 1
 
 $ flan --eval 'class A { static public "op new"() => 1 }'
 --
 stderr:
-program:1:18: Cannot define static method `"op new"`: every class has a method of that name.
+(program):1:18: Cannot define static method `"op new"`: every class has a method of that name.
 --
 exit 1
 
 $ flan --eval 'class A { static public "get superclass"() => 1 }'
 --
 stderr:
-program:1:18: Cannot define static method `"get superclass"`: every class has a method of that name.
+(program):1:18: Cannot define static method `"get superclass"`: every class has a method of that name.
 --
 exit 1
 
 $ flan --eval 'class A { static public "op frob"(x) => 1 }'
 --
 stderr:
-program:1:18: Cannot define static method `"op frob"`: no operator a class may define for itself calls it.
+(program):1:18: Cannot define static method `"op frob"`: no operator a class may define for itself calls it.
 --
 exit 1
 
 $ flan --eval 'class A { static public "op as from"() => 1 }'
 --
 stderr:
-program:1:18: Cannot define static method `"op as from"` with these arguments: its operator passes 1 argument, positionally.
+(program):1:18: Cannot define static method `"op as from"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class A { static const K = 1; static public f() => class.K }'
 --
 stderr:
-program:1:52: Cannot use `class.K` in the class's static code.
+(program):1:52: Cannot use `class.K` in the class's static code.
 --
 exit 1
 
@@ -722,49 +722,49 @@ exit 1
 $ flan --eval 'class A { static public "get y"() => 1; static public f() => class.y }'
 --
 stderr:
-program:1:62: Cannot use `class.y` in the class's static code.
+(program):1:62: Cannot use `class.y` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { static public f() => class."get name"() }'
 --
 stderr:
-program:1:32: Cannot use `class.name` in the class's static code.
+(program):1:32: Cannot use `class.name` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { unused static const K = 1; public f() => class.z }; => new A().f()'
 --
 stderr:
-program:1:52-58: Cannot get `.z` of `A`: it has no such getter.
+(program):1:52-58: Cannot get `.z` of `A`: it has no such getter.
 --
 exit 1
 
 $ flan --eval 'class A { public f() => class.k }; => new A().f()'
 --
 stderr:
-program:1:25-31: Cannot get `.k` of `A`: it has no such getter.
+(program):1:25-31: Cannot get `.k` of `A`: it has no such getter.
 --
 exit 1
 
 $ flan --eval 'class A { static const K = 1; public f() { class.K = 2 } }'
 --
 stderr:
-program:1:44: Cannot assign to `class.K`.
+(program):1:44: Cannot assign to `class.K`.
 --
 exit 1
 
 $ flan --eval 'class A { public f() => class }'
 --
 stderr:
-program:1:31: Unexpected token `}`; expected a class's name, `extends`, or `{`.
+(program):1:31: Unexpected token `}`; expected a class's name, `extends`, or `{`.
 --
 exit 1
 
 $ flan --eval 'const k = class.k'
 --
 stderr:
-program:1:11: Cannot use `class.<name>` outside a class's body.
+(program):1:11: Cannot use `class.<name>` outside a class's body.
 --
 exit 1
 

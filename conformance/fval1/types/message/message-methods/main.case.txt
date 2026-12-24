@@ -24,21 +24,21 @@ true
 $ fvi it.tag < value-1.fval
 --
 stderr:
-stdin: program:1:1-6: Cannot get `.tag` of a value of class `Message`.
+(stdin): (program):1:1-6: Cannot get `.tag` of a value of class `Message`.
 --
 exit 1
 
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot get `.length` of a value of class `Message`.
+(stdin): (program):1:1-9: Cannot get `.length` of a value of class `Message`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of class `Message`.
+(stdin): (program):1:1-5: Cannot index a value of class `Message`.
 --
 exit 1
 

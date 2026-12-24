@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=compact --load-from=early.flan
 $ fvi --no-read 'fn f(xs) { return xs.locate(9) }; f([1])'
 --
 stderr:
-program:1:19-30: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:19-30: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
@@ -64,7 +64,7 @@ $ fvi --no-read --write-format=compact 'fn f() { const b = #ident("break return"
 @Breaker
 --
 stderr:
-program:1:72-83: Cannot return: its function call has finished.
+(program):1:72-83: Cannot return: its function call has finished.
 --
 exit 1
 

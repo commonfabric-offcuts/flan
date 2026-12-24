@@ -59,7 +59,7 @@ state-1025.txt: values
 $ fvi --read-format=fvj1 < state-1025.txt
 --
 stderr:
-stdin:1:20: Bad state for `Symbol@1`: a symbol's string is at most 1024 code points.
+(stdin):1:20: Bad state for `Symbol@1`: a symbol's string is at most 1024 code points.
 --
 exit 1
 
@@ -200,7 +200,7 @@ state-lone-1025.txt: values
 $ fvi --read-format=fvj1 < state-lone-1025.txt
 --
 stderr:
-stdin:1:20: Bad state for `Symbol@1`: a symbol's string is at most 1024 code points.
+(stdin):1:20: Bad state for `Symbol@1`: a symbol's string is at most 1024 code points.
 --
 exit 1
 
@@ -257,6 +257,6 @@ key-1025.txt: values
 $ fvi --read-format=fvj1 < key-1025.txt
 --
 stderr:
-stdin:1:7: `symbol` too long: more than 1024 code points.
+(stdin):1:7: `symbol` too long: more than 1024 code points.
 --
 exit 1

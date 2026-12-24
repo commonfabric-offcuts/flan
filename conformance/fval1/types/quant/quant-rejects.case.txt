@@ -12,7 +12,7 @@ reject-1.fval:
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-stdin:1:7: Expected `[`.
+(stdin):1:7: Expected `[`.
 --
 exit 1
 
@@ -23,7 +23,7 @@ reject-2.fval:
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-stdin:1:7: Unexpected token `(`; expected `[`.
+(stdin):1:7: Unexpected token `(`; expected `[`.
 --
 exit 1
 
@@ -34,7 +34,7 @@ reject-3.fval:
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-stdin:1:8: Unexpected token `{`; expected `[`.
+(stdin):1:8: Unexpected token `{`; expected `[`.
 --
 exit 1
 
@@ -45,7 +45,7 @@ reject-4.fval:
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-stdin:1:8: Unexpected token `]`; expected a unit.
+(stdin):1:8: Unexpected token `]`; expected a unit.
 --
 exit 1
 
@@ -56,7 +56,7 @@ reject-5.fval:
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-stdin:1:9: Unexpected token `]`; expected `:`.
+(stdin):1:9: Unexpected token `]`; expected `:`.
 --
 exit 1
 
@@ -67,7 +67,7 @@ reject-6.fval:
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-stdin:1:10: Unexpected token `]`; expected a number.
+(stdin):1:10: Unexpected token `]`; expected a number.
 --
 exit 1
 
@@ -78,7 +78,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-stdin:1:13: Unexpected token `2`; expected `]`.
+(stdin):1:13: Unexpected token `2`; expected `]`.
 --
 exit 1
 
@@ -89,7 +89,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-stdin:1:12: Unexpected token `,`; expected `]`.
+(stdin):1:12: Unexpected token `,`; expected `]`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-stdin:1:12: Expected `]`.
+(stdin):1:12: Expected `]`.
 --
 exit 1
 
@@ -111,7 +111,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-stdin:1:8: Unexpected token `:`; expected a unit.
+(stdin):1:8: Unexpected token `:`; expected a unit.
 --
 exit 1
 
@@ -122,7 +122,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-stdin:1:11: Unexpected token `"1"`; expected a number.
+(stdin):1:11: Unexpected token `"1"`; expected a number.
 --
 exit 1
 
@@ -133,7 +133,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-stdin:1:11: Unexpected token `true`; expected a number.
+(stdin):1:11: Unexpected token `true`; expected a number.
 --
 exit 1
 
@@ -144,7 +144,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-stdin:1:11: Unexpected token `null`; expected a number.
+(stdin):1:11: Unexpected token `null`; expected a number.
 --
 exit 1
 
@@ -155,7 +155,7 @@ reject-14.fval:
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-stdin:1:11: Unexpected token `@s`; expected a number.
+(stdin):1:11: Unexpected token `@s`; expected a number.
 --
 exit 1
 
@@ -166,7 +166,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-stdin:1:11: Unexpected token `[`; expected a number.
+(stdin):1:11: Unexpected token `[`; expected a number.
 --
 exit 1
 
@@ -177,7 +177,7 @@ reject-16.fval:
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-stdin:1:11: Unexpected token `#`; expected a number.
+(stdin):1:11: Unexpected token `#`; expected a number.
 --
 exit 1
 
@@ -188,7 +188,7 @@ reject-17.fval:
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-stdin:1:11: Unexpected token `(`; expected a number.
+(stdin):1:11: Unexpected token `(`; expected a number.
 --
 exit 1
 
@@ -199,7 +199,7 @@ reject-18.fval:
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-stdin:1:8: Unexpected token `(`; expected a unit.
+(stdin):1:8: Unexpected token `(`; expected a unit.
 --
 exit 1
 
@@ -210,7 +210,7 @@ reject-19.fval:
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-stdin:1:8: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.
+(stdin):1:8: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -221,7 +221,7 @@ reject-20.fval:
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-stdin:1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
+(stdin):1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -232,7 +232,7 @@ reject-21.fval:
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-stdin:1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
+(stdin):1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -243,7 +243,7 @@ reject-22.fval:
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-stdin:1:9: Unexpected token `.`; expected `:`.
+(stdin):1:9: Unexpected token `.`; expected `:`.
 --
 exit 1
 
@@ -254,7 +254,7 @@ reject-23.fval:
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-stdin:1:8: Invalid tag version: `x@0`.
+(stdin):1:8: Invalid tag version: `x@0`.
 --
 exit 1
 
@@ -265,7 +265,7 @@ reject-24.fval:
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-stdin:1:8: Invalid tag: `x.1y`.
+(stdin):1:8: Invalid tag: `x.1y`.
 --
 exit 1
 
@@ -276,7 +276,7 @@ reject-25.fval:
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-stdin:1:8: Invalid tag: `1x`.
+(stdin):1:8: Invalid tag: `1x`.
 --
 exit 1
 
@@ -287,7 +287,7 @@ reject-26.fval:
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-stdin:1:11: Invalid number: `007`.
+(stdin):1:11: Invalid number: `007`.
 --
 exit 1
 
@@ -298,7 +298,7 @@ reject-27.fval:
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-stdin:1:11: Number out of range: `1e400`.
+(stdin):1:11: Number out of range: `1e400`.
 --
 exit 1
 
@@ -309,7 +309,7 @@ reject-28.fval:
 $ fvi --read-format=fval1:whole-file < reject-28.fval
 --
 stderr:
-stdin:1:11: Invalid number: `-nan`.
+(stdin):1:11: Invalid number: `-nan`.
 --
 exit 1
 
@@ -320,7 +320,7 @@ reject-29.fval:
 $ fvi --read-format=fval1:whole-file < reject-29.fval
 --
 stderr:
-stdin:1:11: Invalid number: `0x`.
+(stdin):1:11: Invalid number: `0x`.
 --
 exit 1
 
@@ -331,7 +331,7 @@ reject-30.fval:
 $ fvi --read-format=fval1:whole-file < reject-30.fval
 --
 stderr:
-stdin:1:2: Expected a tag.
+(stdin):1:2: Expected a tag.
 --
 exit 1
 
@@ -342,7 +342,7 @@ reject-31.fval:
 $ fvi --read-format=fval1:whole-file < reject-31.fval
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `Quant` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `Quant` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -353,7 +353,7 @@ reject-32.fval:
 $ fvi --read-format=fval1:whole-file < reject-32.fval
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `QUANT` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `QUANT` in FVAL1: it is not a valid type tag.
 --
 exit 1
 
@@ -364,6 +364,6 @@ reject-33.fval:
 $ fvi --read-format=fval1:whole-file < reject-33.fval
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `quant.x` in FVAL1: it is not a valid type tag.
+(stdin):1:2: Cannot use the pickle tag `quant.x` in FVAL1: it is not a valid type tag.
 --
 exit 1

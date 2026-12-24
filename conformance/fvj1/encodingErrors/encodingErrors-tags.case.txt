@@ -62,7 +62,7 @@ exit 1
 $ fvi --write-format=fvj1 < standardType.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
+(stdin): Cannot write a pickle tagged `Bytes@1` as FVJ1: the tag conflicts with an FVJ1 standard type.
 --
 exit 1
 

@@ -8,7 +8,7 @@
 $ fvi 'it[' < value.fval
 --
 stderr:
-program:1:4: Expected an expression.
+(program):1:4: Expected an expression.
 --
 exit 2
 
@@ -18,7 +18,7 @@ exit 2
 $ fvi 'it[0]' < value.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of class `Int`.
+(stdin): (program):1:1-5: Cannot index a value of class `Int`.
 --
 exit 1
 
@@ -91,7 +91,7 @@ $ fvi 'it.class.name; it[0]' < value.fval
 @Int
 --
 stderr:
-stdin: program:1:16-20: Cannot index a value of class `Int`.
+(stdin): (program):1:16-20: Cannot index a value of class `Int`.
 --
 exit 1
 
@@ -101,7 +101,7 @@ exit 1
 $ fvi 'it.class.name; it[' < value.fval
 --
 stderr:
-program:1:19: Expected an expression.
+(program):1:19: Expected an expression.
 --
 exit 2
 

@@ -27,35 +27,35 @@ $ fvi --no-read --load-from=lateLet.flan --write-format=compact
 $ flan --eval 'class A { public m() { fn f() { x = 1 }; f(); let x = 2; => x } }; new A().m()'
 --
 stderr:
-program:1:33: Cannot assign to undeclared variable `x`.
+(program):1:33: Cannot assign to undeclared variable `x`.
 --
 exit 1
 
 $ flan --eval 'class A { public m() { x = 1 }; const y = 2; public get() => y }; new A().m()'
 --
 stderr:
-program:1:24: Cannot assign to undeclared variable `x`.
+(program):1:24: Cannot assign to undeclared variable `x`.
 --
 exit 1
 
 $ flan --eval 'class A { public m() { x = 1 }; const x = 2; public get() => x }; new A().m()'
 --
 stderr:
-program:1:24: Cannot assign to instance variable `x` outside the constructor.
+(program):1:24: Cannot assign to instance variable `x` outside the constructor.
 --
 exit 1
 
 $ flan --eval 'class A { public m() { x = 1 }; fn x() => 2; public get() => x }; new A().m()'
 --
 stderr:
-program:1:24: Cannot bind function `x`.
+(program):1:24: Cannot bind function `x`.
 --
 exit 1
 
 $ flan --eval 'class A { public m(v) { x = ?v }; let x = 2; public get() => x }; new A().m(1)'
 --
 stderr:
-program:1:29: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
+(program):1:29: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
 --
 exit 1
 
@@ -72,28 +72,28 @@ $ fvi --no-read --load-from=ctor.flan --write-format=compact
 $ flan --eval 'class A { let x; public m() => x }'
 --
 stderr:
-program:1:11: Instance variable `x` has no initializer, and no constructor assigns it.
+(program):1:11: Instance variable `x` has no initializer, and no constructor assigns it.
 --
 exit 1
 
 $ flan --eval 'class A { let x; constructor(a) { if (a) { x = 1 } } }'
 --
 stderr:
-program:1:18: Instance variable `x` is not assigned on every path through the constructor.
+(program):1:18: Instance variable `x` is not assigned on every path through the constructor.
 --
 exit 1
 
 $ flan --eval 'class A { let x; constructor(a) { while (a) { x = 1 } } }'
 --
 stderr:
-program:1:47: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+(program):1:47: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 
 $ flan --eval 'class A { let x = 1; public m(v) { x = ?v } }'
 --
 stderr:
-program:1:40: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
+(program):1:40: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
 --
 exit 1
 
@@ -111,21 +111,21 @@ $ fvi --no-read --load-from=ctor-let-arg.flan --write-format=compact
 $ flan --eval 'class A { let x = 0; constructor(x) {}; public get() => x }'
 --
 stderr:
-program:1:11: Cannot assign instance variable `x` twice.
+(program):1:11: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { let ?x = 0; constructor(?x) {}; public get() => ?x }'
 --
 stderr:
-program:1:11: Cannot assign instance variable `x` twice.
+(program):1:11: Cannot assign instance variable `x` twice.
 --
 exit 1
 
 $ flan --eval 'class A { let x; constructor(?x) {}; public get() => x }'
 --
 stderr:
-program:1:30: Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.
+(program):1:30: Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.
 --
 exit 1
 
@@ -138,42 +138,42 @@ exit 1
 $ flan --eval 'class A { const x = 1; public m() { x = 2 } }'
 --
 stderr:
-program:1:37: Cannot assign to instance variable `x` outside the constructor.
+(program):1:37: Cannot assign to instance variable `x` outside the constructor.
 --
 exit 1
 
 $ flan --eval 'class A { let x = 1; static public m() { x = 2 } }'
 --
 stderr:
-program:1:42: Cannot use instance variable `x` in the class's static code.
+(program):1:42: Cannot use instance variable `x` in the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { static let k = 1; public m() { k = 2 } }'
 --
 stderr:
-program:1:42: Cannot use static variable `k` outside the class's static code.
+(program):1:42: Cannot use static variable `k` outside the class's static code.
 --
 exit 1
 
 $ flan --eval 'class A { let n = 0 }; class B extends A { public m() { n = 1 } }'
 --
 stderr:
-program:1:57: Cannot assign to undeclared variable `n`.
+(program):1:57: Cannot assign to undeclared variable `n`.
 --
 exit 1
 
 $ flan --eval 'class A { static let n = 0; public m() { class.n = 1 } }'
 --
 stderr:
-program:1:42: Cannot assign to `class.n`.
+(program):1:42: Cannot assign to `class.n`.
 --
 exit 1
 
 $ flan --eval 'class A { let static x = 1 }'
 --
 stderr:
-program:1:15: Cannot use `static` after `let`: it comes first, as in `static let`.
+(program):1:15: Cannot use `static` after `let`: it comes first, as in `static let`.
 --
 exit 1
 

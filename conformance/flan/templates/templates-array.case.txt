@@ -85,97 +85,97 @@ $ fvi --no-read --write-format=compact '`[${?{}[@k], array: { sep: "," }}]`'
 $ flan --eval '`${1, array: { sep: "," }}`'
 --
 stderr:
-program:1:1-27: Template hole 1: keyword `array` needs an `Array`; got a value of class `Int`.
+(program):1:1-27: Template hole 1: keyword `array` needs an `Array`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${stdout, array: { sep: "," }}`'
 --
 stderr:
-program:1:1-32: Template hole 1: keyword `array` needs an `Array`; got a value of class `OutputStream`.
+(program):1:1-32: Template hole 1: keyword `array` needs an `Array`; got a value of class `OutputStream`.
 --
 exit 1
 
 $ flan --eval '`${[1, hole, 3], array: { sep: "," }}`'
 --
 stderr:
-program:1:1-38: Template hole 1: keyword `array` needs an `array` with no holes; index 1 is a hole.
+(program):1:1-38: Template hole 1: keyword `array` needs an `array` with no holes; index 1 is a hole.
 --
 exit 1
 
 $ flan --eval '`${[1, 2], array: { map: fn (-, -) => ?{}[@k], sep: "," }}`'
 --
 stderr:
-program:1:1-59: Template hole 1: keyword `array`'s `map` must give a value; got `void` for index 0.
+(program):1:1-59: Template hole 1: keyword `array`'s `map` must give a value; got `void` for index 0.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { map: fn (x) => x, sep: "," }}`'
 --
 stderr:
-program:1:1-47: Function takes 1 argument; got 2.
+(program):1:1-47: Function takes 1 argument; got 2.
 --
 exit 1
 
 $ flan --eval '`$quote{["a", 1], array: { sep: "," }}`'
 --
 stderr:
-program:1:1-39: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
+(program):1:1-39: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: 5}`'
 --
 stderr:
-program:1:1-18: Keyword argument `array` must be a `Record`; got a value of class `Int`.
+(program):1:1-18: Keyword argument `array` must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: {}}`'
 --
 stderr:
-program:1:1-19: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+(program):1:1-19: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { sep: 1 }}`'
 --
 stderr:
-program:1:1-27: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `String`; got a value of class `Int`.
+(program):1:1-27: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { empty: @none, sep: "," }}`'
 --
 stderr:
-program:1:1-43: Keyword argument `array` must be a record of how to render an array: Its `empty` must be a `String`; got a value of class `Symbol`.
+(program):1:1-43: Keyword argument `array` must be a record of how to render an array: Its `empty` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { map: "f", sep: "," }}`'
 --
 stderr:
-program:1:1-39: Keyword argument `array` must be a record of how to render an array: Its `map` must be callable; got a value of class `String`.
+(program):1:1-39: Keyword argument `array` must be a record of how to render an array: Its `map` must be callable; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { join: ",", sep: "," }}`'
 --
 stderr:
-program:1:1-40: Keyword argument `array` must be a record of how to render an array: It has an unknown key, `join`.
+(program):1:1-40: Keyword argument `array` must be a record of how to render an array: It has an unknown key, `join`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { join: ",", sep: ",", aa: 1 }}`'
 --
 stderr:
-program:1:1-47: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `join`.
+(program):1:1-47: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `join`.
 --
 exit 1
 
 $ flan --eval '`$nope{[1], array: { sep: "," }}`'
 --
 stderr:
-program:1:1-33: Template hole 1: unknown directive `nope`.
+(program):1:1-33: Template hole 1: unknown directive `nope`.
 --
 exit 1

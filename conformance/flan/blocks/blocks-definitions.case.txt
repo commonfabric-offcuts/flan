@@ -34,7 +34,7 @@ $ flan --eval 'fn f() => 1; const x = f() + 1; => x'
 $ flan --eval 'const x = f(); unused fn f() => 1; => x'
 --
 stderr:
-program:1:11: Unbound variable: `f`.
+(program):1:11: Unbound variable: `f`.
 --
 exit 1
 
@@ -46,7 +46,7 @@ exit 1
 $ flan --eval 'fn f() => g(); unused const x = 1; unused fn g() => 2; => f()'
 --
 stderr:
-program:1:11: Unbound variable: `g`.
+(program):1:11: Unbound variable: `g`.
 --
 exit 1
 
@@ -163,7 +163,7 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
   },
   span: {
     length: 38,
-    path: "program",
+    path: "(program)",
     start: 0
   }
 }

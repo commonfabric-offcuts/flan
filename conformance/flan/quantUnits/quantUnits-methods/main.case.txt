@@ -22,7 +22,7 @@ exit 1
 $ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
-stdin:1:9: Cannot use the quant unit `"abc def"` in FVAL1: it is not a valid tag.
+(stdin):1:9: Cannot use the quant unit `"abc def"` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
-stdin:1:9: Cannot use the quant unit `""` in FVAL1: it is not a valid tag.
+(stdin):1:9: Cannot use the quant unit `""` in FVAL1: it is not a valid tag.
 --
 exit 1
 
@@ -57,7 +57,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --read-format=fval1:whole-file < value-3.flan
 --
 stderr:
-stdin:1:9: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
+(stdin):1:9: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.
 --
 exit 1
 

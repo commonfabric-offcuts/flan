@@ -31,7 +31,7 @@ $ flan --eval 'let ?x; x = 7; => x'
 $ flan --eval 'let ?x; x = ?{}[@a] ?? 2'
 --
 stderr:
-program:1:21: Cannot use `??` in an operand marked with `?` without parentheses.
+(program):1:21: Cannot use `??` in an operand marked with `?` without parentheses.
 --
 exit 1
 
@@ -43,14 +43,14 @@ exit 1
 $ flan --eval 'unused let ?x = 1; x = void'
 --
 stderr:
-program:1:24-27: Cannot use an expression which produces `void` as the value of an assignment.
+(program):1:24-27: Cannot use an expression which produces `void` as the value of an assignment.
 --
 exit 1
 
 $ flan --eval 'unused let x = 1; x = void'
 --
 stderr:
-program:1:23-26: Cannot use an expression which produces `void` as the value of an assignment.
+(program):1:23-26: Cannot use an expression which produces `void` as the value of an assignment.
 --
 exit 1
 
@@ -61,7 +61,7 @@ exit 1
 $ flan --eval 'unused let x = void'
 --
 stderr:
-program:1:16-19: Cannot use an expression which produces `void` as the value of a `let`.
+(program):1:16-19: Cannot use an expression which produces `void` as the value of a `let`.
 --
 exit 1
 
@@ -73,7 +73,7 @@ exit 1
 $ flan --eval 'let x'
 --
 stderr:
-program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
+(program):1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
 --
 exit 1
 
@@ -82,14 +82,14 @@ exit 1
 $ flan --eval 'let ?x 1; x'
 --
 stderr:
-program:1:8: Unexpected token `1`; expected end of statement.
+(program):1:8: Unexpected token `1`; expected end of statement.
 --
 exit 1
 
 $ flan --eval '{ let x :: ?Int x = 1 }'
 --
 stderr:
-program:1:17: Unexpected token `x`; expected end of statement or `}`.
+(program):1:17: Unexpected token `x`; expected end of statement or `}`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ false
 $ flan --eval 'let x = 1; x = ?2'
 --
 stderr:
-program:1:16: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
+(program):1:16: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.
 --
 exit 1
 
@@ -112,6 +112,6 @@ exit 1
 $ flan --eval 'let ?x; => [x]'
 --
 stderr:
-program:1:13: Cannot use an expression which produces `void` as a method argument.
+(program):1:13: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

@@ -17,14 +17,14 @@ $ fvi --write-format=compact it.class.name < value-1.fval
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: Cannot get `.size` of a value of class `Float`.
+(stdin): (program):1:1-7: Cannot get `.size` of a value of class `Float`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of class `Float`.
+(stdin): (program):1:1-5: Cannot index a value of class `Float`.
 --
 exit 1
 
@@ -115,6 +115,6 @@ $ fvi --read-format=fval1:whole-file --write-format=compact '[it[9].floor(), it[
 $ fvi --no-read '(1.5).floor(1)'
 --
 stderr:
-program:1:1-14: Method `.floor()` takes 0 arguments; got 1.
+(program):1:1-14: Method `.floor()` takes 0 arguments; got 1.
 --
 exit 1
