@@ -287,13 +287,21 @@ exit 1
 #
 # An argument which produces `void`, with no span, is located at its call: in a
 # chain of `.overlay()` calls, at the one which it is an argument of. Likewise
-# with an error inside an argument there.
+# with an error inside an argument there. One of a message which a program makes is
+# located at the message.
 #
 
 $ flan voidArg.fval1
 --
 stderr:
 nowhere@7+20: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan voidMessageArg.fval1
+--
+stderr:
+nowhere@7+20: Cannot use an expression which produces `void` as a message argument.
 --
 exit 1
 

@@ -5030,14 +5030,7 @@ impl<'a> Vm<'a> {
         } else {
             ("a keyword argument", &kw_args[idx - pos_args.len()].2)
         };
-        // The error of a message literal's argument with no span gets the span of what's
-        // around the message (`enclosing_span_in_current_frame()`), and not the message's.
-        let span = if matches!(expr, CompiledExpr::MessageLiteral { .. }) {
-            arg_span
-        } else {
-            span_or(arg_span, expr.span())
-        };
-        self.void_used(use_desc, span)
+        self.void_used(use_desc, span_or(arg_span, expr.span()))
     }
 
     fn advance_record_chain(
