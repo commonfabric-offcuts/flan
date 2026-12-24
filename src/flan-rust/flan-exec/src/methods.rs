@@ -7,6 +7,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
+use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
@@ -1336,7 +1337,7 @@ pub(crate) fn eval_method_call(
             }
             Ok(Some(RuntimeValue::from_record_map(map)?))
         }
-        (RuntimeValue::Intrinsics { .. }, Some("pickle")) => {
+        (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
@@ -1349,6 +1350,52 @@ pub(crate) fn eval_method_call(
                 tag.as_wtf8().clone(),
                 args[1].clone(),
             )?))
+        }
+        (RuntimeValue::Intrinsics { .. }, Some("quantFrom")) => {
+            check_arg_count(name, 2, Some(2), args.len())?;
+            let RuntimeValue::Data(Value::Symbol(ref unit)) = args[0] else {
+                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: Wtf8String::from("quant unit"),
+                    expected: vec![Wtf8String::from("Symbol")],
+                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                })));
+            };
+            let qval = match &args[1] {
+                RuntimeValue::Data(Value::Int(n)) => QuantNumber::Int(n.clone()),
+                RuntimeValue::Data(Value::Float(f)) => QuantNumber::Float(*f),
+                other => {
+                    return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                        part: Wtf8String::from("quant value"),
+                        expected: vec![Wtf8String::from("Int"), Wtf8String::from("Float")],
+                        class_name: Wtf8String::from(other.class_name().as_ref()),
+                    })));
+                }
+            };
+            Ok(Some(RuntimeValue::Data(Value::quant(
+                unit.as_wtf8().clone(),
+                qval,
+            )?)))
+        }
+        (RuntimeValue::Intrinsics { .. }, Some("hashFrom")) => {
+            check_arg_count(name, 2, Some(2), args.len())?;
+            let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
+                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: Wtf8String::from("hash tag"),
+                    expected: vec![Wtf8String::from("Symbol")],
+                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                })));
+            };
+            let RuntimeValue::Data(Value::Blob(ref payload)) = args[1] else {
+                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: Wtf8String::from("hash payload"),
+                    expected: vec![Wtf8String::from("Blob")],
+                    class_name: Wtf8String::from(args[1].class_name().as_ref()),
+                })));
+            };
+            Ok(Some(RuntimeValue::Data(Value::hash(
+                tag.as_wtf8().clone(),
+                Arc::clone(payload),
+            )?)))
         }
         (RuntimeValue::Intrinsics { .. }, Some("message")) => {
             check_arg_count(name, 2, Some(3), args.len())?;

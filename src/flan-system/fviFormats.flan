@@ -57,7 +57,8 @@ What the variant `full` says to `debug`'s `write()`: to cut nothing short.
 const NO_LIMITS = {
   maxDepth:  @none,
   maxItems:  @none,
-  maxLength: @none
+  maxLength: @none,
+  maxText:   @none
 }
 
 ---

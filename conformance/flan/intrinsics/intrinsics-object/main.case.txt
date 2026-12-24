@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'
 
 #
 # Its methods, called directly: the comparison methods, each named `infix `
-# and then its operator, and `pickle`.
+# and then its operator, and `pickleFrom`.
 #
 
 $ fvi --no-read --write-format=compact --load-from=methods.flan
@@ -73,10 +73,10 @@ program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 --
 exit 1
 
-$ fvi --no-read 'intrinsics.pickle(@T@1, 1, 2)'
+$ fvi --no-read 'intrinsics.pickleFrom(@T@1, 1, 2)'
 --
 stderr:
-program:1:1-29: Method `.pickle()` takes 2 arguments; got 3.
+program:1:1-33: Method `.pickleFrom()` takes 2 arguments; got 3.
 --
 exit 1
 

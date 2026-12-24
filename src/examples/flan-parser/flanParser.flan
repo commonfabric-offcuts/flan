@@ -6,11 +6,7 @@ nodes, their spans, and what each form is made into.
 
 It is an example of a program of some size, and nothing depends on it. It parses
 all of Flan, and text which is not well-formed is the same problem as the
-built-in parser has for it, `core.problem.NotWellFormed@1`. But a program has no
-way to make a `quant` or a `hash` whose unit or tag FVAL1 does not take. So a
-text with a literal of one, well-formed otherwise, is the problem
-`examples.flanParser.NotMade@1 { start, what }`, where `start` counts the code
-points before the literal.
+built-in parser has for it, `core.problem.NotWellFormed@1`.
 
 The program is made to be run in a vat (see `compareParsers.flan`). Its face is
 an object with the method `parse()`, which takes what `flanCode.parse()` does.
@@ -21,10 +17,9 @@ those which literals, calls, and classes are made into; the checks which are of
 a whole class or a whole program, such as that each variable is used; and the
 parser itself.
 
-The numbers, the digits of a `blob` or a `hash`, a `quant`, and a `\u{...}`
-escape are given to the data format `fval1`, whose syntax they are, since a
-program has no other way to make a `float` of its digits, a `hash`, a `quant`,
-or a string of a code point's number.
+The numbers, the digits of a `blob` or a `hash`, and a `\u{...}` escape are
+given to the data format `fval1`, whose syntax they are, since a program has no
+other way to make a `float` of its digits, or a string of a code point's number.
 ---
 
 import { fval1 } from core:dataFormats
@@ -641,17 +636,6 @@ class ListBuilder {
 }
 
 ---
-Makes the problem of a value which a program has no way to make.
-
-* args:
-  * what: What it is.
-  * start: Where it starts.
-* returns: The problem.
----
-fn notMade(what :: String, start :: Int) :: Pickle => (
-  #examples.flanParser.NotMade@1 { :start, :what })
-
----
 Stops the parse at text which is not well-formed.
 
 * args:
@@ -1041,8 +1025,6 @@ A reader of the tokens of a text. A token is a record of:
 * `baseBreakAt`: For a value, where there is a line break after its base, before
   its `[`, if there is one.
 * `problem`: For a value which is not a valid one, what is wrong with it.
-* `missing`: For a value which is one, but which a program cannot make, the
-  problem which that is. Its `value` is only in place of it.
 
 A template's text can be told from its holes only by matching braces, so the
 tokenizer does that, and the parser finds later whether the text inside them
@@ -1534,10 +1516,10 @@ class Tokenizer {
     const ?baseBreakAt = breakAt
 
     // Adds a token for the form, up to here.
-    fn addForm(kind :: Symbol, value, ?missing) :: void {
+    fn addForm(kind :: Symbol, value) :: void {
       tokens.add({
         :?baseBreakAt, breakAt: ?outerBreakAt, end: at,
-        isAfterBreak: wasAfterBreak, :kind, :?missing, :start, text: "", :value
+        isAfterBreak: wasAfterBreak, :kind, :start, text: "", :value
       })
       isAfterOperand = false
     }
@@ -1556,19 +1538,16 @@ class Tokenizer {
       return
     }
 
-    // The digits alone are wrong before the tag is one which FVAL1 does not
-    // take.
-    try {
-      fval1.parse(`#${base}[${digits[@text]}]`)
-    } catch (e) {
-      stop(e.problem.payload[@message], digits[@start])
-    }
+    const ?tag = digits[@tag]
 
     try {
-      addForm(@value, fval1.parse(textOf(start, at)))
-    } catch (unused e) {
-      addForm(@value, null,
-        notMade("a `hash` whose tag FVAL1 does not take", start))
+      const bytes = fval1.parse(`#${base}[${digits[@text]}]`)
+
+      addForm(
+        @value,
+        tag? ? intrinsics.hashFrom(tag as Symbol, bytes) : bytes)
+    } catch (e) {
+      stop(e.problem.payload[@message], digits[@start])
     }
 
     isAfterOperand = true
@@ -1583,12 +1562,14 @@ class Tokenizer {
     * addForm: A function which adds the token of the form, of a kind and with a
       value, for where something else is wanted.
   * returns: A record of the `text` of the digits, with nothing between them,
-    and the `start` of the first; or `void` if something else is wanted.
+    and the `start` of the first; and the `tag`, a string, if there is one. It
+    is `void` if something else is wanted.
   ---
   fn readDigits(isHex :: Boolean, addForm :: Function) :: ?Record {
     const name   = isHex ? "hex" : "base64"
     const pieces = new ListBuilder()
     let ?first
+    let ?tag
 
     // Reads past a run of digits, right or wrong ones.
     fn skipRun() :: void {
@@ -1619,7 +1600,9 @@ class Tokenizer {
     const lead = textOf(leadAt, at)
 
     if ((lead == "") && (chars[at] == "\"")) {
-      if (readString().length > MAX_SYMBOL_LENGTH) {
+      tag = readString()
+
+      if (tag.length > MAX_SYMBOL_LENGTH) {
         stop(LONG_SYMBOL, leadAt)
       }
 
@@ -1644,6 +1627,7 @@ class Tokenizer {
           stop(tagProblem(lead, "tag", lead), leadAt)
         }
 
+        tag = lead
         at += 1
       } else {
         at = leadAt
@@ -1655,7 +1639,7 @@ class Tokenizer {
 
       if (chars[at] == "]") {
         at += 1
-        return { start: first ?? at, text: joined(pieces.build()) }
+        return { start: first ?? at, :?tag, text: joined(pieces.build()) }
       }
 
       const from = at
@@ -1667,7 +1651,7 @@ class Tokenizer {
       if ((run == "") || (isTag && (from == leadAt))) {
         at = from
         addForm(@wanted, `${name} digits or $`]$``)
-        addPlain(isTag ? lead : "")
+        addPlain((isTag && (from == leadAt)) ? lead : "")
         return
       } else if (isHex && !isAllOf(run, HEX_DIGITS)) {
         stop(`Invalid hex digits: $`${run}$`.`, from)
@@ -6136,10 +6120,6 @@ class Parser {
   let ?classProblem = void
   let ?useProblem = void
 
-  // The problem of the first value which the text has and no program can make,
-  // which is what the parse comes to if the text is well-formed.
-  let ?missing = void
-
   constructor(tokens :: Records, text :: String) {}
 
   ---
@@ -6214,10 +6194,6 @@ class Parser {
         key:      @form,
         subject:  @keyword
       }
-    }
-
-    if (missing?) {
-      throw missing
     }
 
     return whole
@@ -6976,22 +6952,25 @@ class Parser {
   }
 
   ---
-  Finds where an unquoted key or unit ends, which takes in each `.` in it, a
-  token of its own. The parts of one have nothing between them.
+  Finds where an unquoted key or unit ends. One which begins with a word takes
+  in each `.` in it, a token of its own. The parts of one have nothing between
+  them.
 
   * args:
     * index: The index of its first token.
   * returns: The index of the token after it.
   ---
   fn keyEnd(index :: Int) :: Int {
-    let end = index + 1
+    const isWord = tokens[index][@kind] != @number
+    let end      = index + 1
 
-    while ((tokens[end][@text] == ".")
+    while (isWord && (tokens[end][@text] == ".")
         && (tokens[end][@start] == tokens[end - 1][@end])
         && (tokens[end + 1][@start] == tokens[end][@end])
         && !tokens[end - 1][@text].locate("@")?
         && { number: true, oddWord: true, word: true }[
-          tokens[end + 1][@kind]]?) {
+          tokens[end + 1][@kind]]?
+        && WORD_CHARS[tokens[end + 1][@text][0]]?) {
       end += 2
     }
 
@@ -6999,22 +6978,23 @@ class Parser {
   }
 
   ---
-  Reads the key of a record's entry, or the unit of a `quant`, which is written
-  as itself.
+  Reads the key of a record's entry, or the unit of a `quant` or the tag of a
+  `#hash[...]`, which is written as itself.
 
   * args:
-    * isUnit: Whether it is a unit, which may have a prefix and no version, but
-      may not be a number.
+    * what: What a unit or a tag is, for a message. Such a one may have a prefix
+      and no version, but may not be a number. By default, it is a key.
   * returns: The key.
   ---
-  fn readKey(isUnit :: Boolean) :: Symbol {
-    const token = tokens[at]
-    const kind  = token[@kind]
+  fn readKey(what :: ?String) :: Symbol {
+    const token  = tokens[at]
+    const kind   = token[@kind]
+    const isUnit = what?
 
     if (kind == @string) {
       return readSymbolText() as Symbol
     } else if (!{ number: true, oddWord: true, word: true }[kind]?) {
-      fail(token, isUnit ? "a unit" : "a record key")
+      fail(token, what ?? "a record key")
     }
 
     const end    = keyEnd(at)
@@ -9880,8 +9860,6 @@ class Parser {
     } else if (!token[@value]?) {
       numberOf(token[@text], token[@start])
     }
-
-    missing = ?(missing ?? token[@missing])
   }
 
   ---
@@ -10097,8 +10075,8 @@ class Parser {
 
     if (text == ".") {
       parseMessage(place, start, then)
-    } else if ((kind == @tag) && (text == "quant")) {
-      parseQuant(place, start, then)
+    } else if ((kind == @tag) && ((text == "quant") || (text == "hash"))) {
+      parsePair(place, start, then)
     } else if (text == "(") {
       partCount += 1
       parseParentheses(fn (tag) { parsePickle(place, start, tag, then) })
@@ -10150,7 +10128,7 @@ class Parser {
       const span = spanFrom(start)
 
       if (isPartTag || !isLiteral(payload) || (partCount != partsBefore)) {
-        go(then, intrinsicNode(@pickle, [tag, payload], span))
+        go(then, intrinsicNode(@pickleFrom, [tag, payload], span))
       } else {
         const value = #(tag.payload[@value])(payload.payload[@value])
 
@@ -10170,46 +10148,58 @@ class Parser {
   }
 
   ---
-  Parses a `quant`, whose word is next.
+  Parses a `quant`, or a `hash` of a `blob`, `#hash[...]`, whose word is next.
 
   * args:
     * place: Where it stands.
     * start: Where its `#` is.
     * then: What to do with its node.
   ---
-  fn parseQuant(place :: Record, start :: Int, then :: Function) :: void {
+  fn parsePair(place :: Record, start :: Int, then :: Function) :: void {
+    const isQuant = tokens[at][@text] == "quant"
+
     at += 1
     expect("[", :place)
 
-    const unit = readKey(true)
+    const firstStart = tokens[at][@start]
+    const isPart     = tokens[at][@text] == "("
 
-    expect(":")
+    // Parses the rest, given the node of the unit or the tag.
+    fn parseRest(first :: Pickle) :: void {
+      expect(":")
+      parseExpression(IN_BRACKETS, fn (second) {
+        expect("]")
 
-    const token = tokens[at]
-    const text  = token[@text]
+        const span   = spanFrom(start)
+        const make   = isQuant ? @quantFrom : @hashFrom
+        const ?value = (isLiteral(second) && !isPart
+          ? second.payload[@value]
+          : void)
+        const isMade = value? && (isQuant
+          ? (value instanceof Int) || (value instanceof Float)
+          : value instanceof Blob)
 
-    if (token[@kind] == @number) {
-      checkValue(place, token)
-    } else if ((text != "infinity") && (text != "nan")) {
-      fail(token, "a number")
+        if (isMade) {
+          const tag = first.payload[@value]
+
+          go(then, literalNode(
+            (isQuant
+              ? intrinsics.quantFrom(tag, value)
+              : intrinsics.hashFrom(tag, value)),
+            span))
+        } else {
+          go(then, intrinsicNode(make, [first, second], span))
+        }
+      })
     }
 
-    at += 1
-    expect("]")
+    if (isPart) {
+      parseParentheses(parseRest)
+    } else {
+      const key = readKey(isQuant ? "a unit" : "a tag")
 
-    const name   = unit.string
-    const ?shape = tagShapeOf(name)
-
-    const isMade = (shape? && (shape[@isVersioned] || !shape[@isPrefixed]))
-
-    if (!isMade) {
-      missing = missing ?? notMade(
-        "a `quant` whose unit FVAL1 does not take", start)
+      parseRest(literalNode(key, spanFrom(firstStart)))
     }
-
-    go(then, literalNode(
-      isMade ? fval1.parse(`#quant[${name}: ${text}]`) : null,
-      spanFrom(start)))
   }
 
   ---
@@ -11047,7 +11037,7 @@ class Parser {
         })
       } else {
         const first = tokens[at]
-        const key   = literalNode(readKey(false), spanFrom(entryStart))
+        const key   = literalNode(readKey(), spanFrom(entryStart))
         const after = tokens[at][@text]
 
         if ((first[@kind] == @word) && !isReserved(text)

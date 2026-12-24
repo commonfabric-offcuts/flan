@@ -306,22 +306,23 @@ describe('PrintFormat limits', () => {
   const formatOf = (text, format = PrintFormat.DEBUG) =>
     PrintFormat.fromOptions(Fval1Parser.parseOne(text), format, 'keyword');
   const limitsOf = (text) => {
-    const { maxDepth, maxItems, maxLength } = formatOf(text).limits;
+    const { maxDepth, maxItems, maxLength, maxText } = formatOf(text).limits;
 
-    return [maxDepth, maxItems, maxLength];
+    return [maxDepth, maxItems, maxLength, maxText];
   };
 
-  test('are 50, 100, and 1000 where the options do not give them', () => {
-    expect(limitsOf('{}')).toStrictEqual([50, 100, 1000]);
-    expect(limitsOf('{ maxItems: 7 }')).toStrictEqual([50, 7, 1000]);
+  test('are 50, 100, 1000, and 100000 where the options do not give them', () => {
+    expect(limitsOf('{}')).toStrictEqual([50, 100, 1000, 100000]);
+    expect(limitsOf('{ maxItems: 7 }')).toStrictEqual([50, 7, 1000, 100000]);
     expect(PrintFormat.DEFAULT.limits).toBe(formatOf('{}').limits);
   });
 
   test('are read from the options, each a positive `int` or `@none`', () => {
-    expect(limitsOf('{ maxDepth: 1, maxItems: 2, maxLength: 3 }'))
-      .toStrictEqual([1, 2, 3]);
-    expect(limitsOf('{ maxDepth: @none, maxItems: @none, maxLength: @none }'))
-      .toStrictEqual([Infinity, Infinity, Infinity]);
+    expect(limitsOf('{ maxDepth: 1, maxItems: 2, maxLength: 3, maxText: 4 }'))
+      .toStrictEqual([1, 2, 3, 4]);
+    expect(limitsOf(
+      '{ maxDepth: @none, maxItems: @none, maxLength: @none, maxText: @none }'))
+      .toStrictEqual([Infinity, Infinity, Infinity, Infinity]);
     expect(limitsOf('{ maxDepth: 1267650600228229401496703205376 }')[0])
       .toBe(Infinity);
   });

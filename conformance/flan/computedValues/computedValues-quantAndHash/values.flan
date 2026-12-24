@@ -1,0 +1,51 @@
+// Each row compares a form with an expression in it with the literal of the same
+// parts, by the inter-type equality.
+const n    = 3
+const unit = @si.meter@1
+const h    = "abc".hash(@fid1)
+const b    = #0x[01 02 03]
+
+const pairs = [
+  [#quant[epochDay: n], #quant[epochDay: 3]],
+  [#quant[epochDay: n * 2 + 1], #quant[epochDay: 7]],
+  [#quant[epochDay: -n], #quant[epochDay: -3]],
+  [#quant[epochDay: (n)], #quant[epochDay: 3]],
+  [#quant[epochDay: 1.5 / 2.0], #quant[epochDay: 0.75]],
+  [#quant[epochDay: (n > 2) ? 1 : 2], #quant[epochDay: 1]],
+  [#quant["a b": n], #quant["a b": 3]],
+  [#quant[(unit): 1], #quant[si.meter@1: 1]],
+  [#quant[(`${n} m` as Symbol): n], #quant["3 m": 3]],
+  [#hash[fid1: b], #0x[fid1: 010203]],
+  [#hash[fid1: b[..!2]], #0x[fid1: 0102]],
+  [#hash[(h.tag): h.blob], h],
+  [#hash["a b": b], #0x["a b": 010203]],
+  [#hash[com.example.digest@2: b], #0x[com.example.digest@2: 010203]]
+]
+
+pairs.map(fn (-, pair) => pair[0] :==: pair[1])
+
+// Whitespace, line breaks, and comments may be between any two tokens.
+#quant /* a */ [ // b
+  epochDay
+  :
+  n
+    + 1
+]
+
+#hash [
+  ( h.tag )
+  : b
+].blob
+
+// The unit or the tag is evaluated before what is after the `:`.
+let order = []
+
+fn noted(value) {
+  order = order.append(value)
+  => value
+}
+
+unused const q = #quant[(noted(@m)): noted(1)]
+unused const g = #hash[(noted(@fid1)): noted(#0x[00])]
+
+order
