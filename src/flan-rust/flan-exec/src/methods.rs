@@ -2920,6 +2920,9 @@ fn wtf8_from_valid_bytes(bytes: &[u8]) -> Wtf8String {
     buf.into_string()
 }
 
+/// Makes a slice of an array: its elements and holes in `from..to`, in time in
+/// proportion to the elements in the slice (but for finding `from` in an array
+/// with holes, which is a binary search).
 fn slice_array(
     target: &RuntimeValue,
     from: usize,
@@ -2932,49 +2935,29 @@ fn slice_array(
     }
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            let mut cursor = from;
-            for item in arr.items() {
+            for item in arr.items_from(from) {
                 match item {
-                    ArrayItem::Value { index, value } => {
-                        if index >= to {
-                            break;
-                        }
-                        if index >= from {
-                            if index > cursor {
-                                builder.push_holes(index - cursor)?;
-                            }
-                            builder.push(RuntimeValue::Data(value.clone()))?;
-                            cursor = index + 1;
-                        }
+                    ArrayItem::Value { index, value } if index < to => {
+                        builder.push(RuntimeValue::Data(value.clone()))?;
                     }
-                    ArrayItem::Holes { index, .. } => {
-                        if index >= to {
-                            break;
-                        }
+                    ArrayItem::Holes { index, count } if index < to => {
+                        builder.push_holes(count.min(to - index))?;
                     }
+                    _ => break,
                 }
-            }
-            if to > cursor {
-                builder.push_holes(to - cursor)?;
             }
         }
         RuntimeValue::RuntimeArray(arr) => {
             let mut cursor = from;
-            for (index, val) in arr.entries() {
+            for (index, val) in arr.entries_from(from) {
                 if *index >= to {
                     break;
                 }
-                if *index >= from {
-                    if *index > cursor {
-                        builder.push_holes(*index - cursor)?;
-                    }
-                    builder.push(val.clone())?;
-                    cursor = *index + 1;
-                }
+                builder.push_holes(*index - cursor)?;
+                builder.push(val.clone())?;
+                cursor = *index + 1;
             }
-            if to > cursor {
-                builder.push_holes(to - cursor)?;
-            }
+            builder.push_holes(to - cursor)?;
         }
         _ => unreachable!("slice_array expects Array"),
     }
@@ -3002,9 +2985,8 @@ fn array_locate(
 ) -> Result<Option<usize>, RuntimeError> {
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items() {
+            for entry in arr.items_from(from) {
                 if let ArrayItem::Value { index, value } = entry
-                    && index >= from
                     && RuntimeValue::Data(value.clone()).data_equals(item)?
                 {
                     return Ok(Some(index));
@@ -3013,8 +2995,8 @@ fn array_locate(
             Ok(None)
         }
         RuntimeValue::RuntimeArray(arr) => {
-            for (index, val) in arr.entries() {
-                if *index >= from && val.data_equals(item)? {
+            for (index, val) in arr.entries_from(from) {
+                if val.data_equals(item)? {
                     return Ok(Some(*index));
                 }
             }
@@ -3077,13 +3059,13 @@ fn array_locate_seq(
     let last = len - seq.len();
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items() {
+            for entry in arr.items_from(from) {
                 match entry {
                     ArrayItem::Value { index, .. } => {
                         if index > last {
                             break;
                         }
-                        if index >= from && array_matches_at(target, seq, index)? {
+                        if array_matches_at(target, seq, index)? {
                             return Ok(Some(index));
                         }
                     }
@@ -3093,11 +3075,11 @@ fn array_locate_seq(
             }
         }
         RuntimeValue::RuntimeArray(arr) => {
-            for (index, _) in arr.entries() {
+            for (index, _) in arr.entries_from(from) {
                 if *index > last {
                     break;
                 }
-                if *index >= from && array_matches_at(target, seq, *index)? {
+                if array_matches_at(target, seq, *index)? {
                     return Ok(Some(*index));
                 }
             }

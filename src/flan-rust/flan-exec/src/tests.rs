@@ -2344,6 +2344,54 @@ fn string_search_and_split_code_point_semantics() {
 }
 
 #[test]
+fn array_slices_and_searches_from_every_index() {
+    // `items` has the slots which the array should have. A function makes an
+    // array one of objects as well as of data.
+    let src = r#"
+const f = fn () => 1;
+let wrong = [];
+let checked = 0;
+fn check(items) {
+  const len = items.length;
+  let from = 0;
+  while (from <= len) {
+    let to = from;
+    while (to <= len) {
+      const slice = items[from..!to];
+      let same = slice.length == (to - from);
+      let i = from;
+      while (i < to) {
+        if ((slice[i - from] ?? @hole) :!=: (items[i] ?? @hole)) { same = false };
+        i += 1
+      };
+      if (!same) { wrong = [...wrong, [from, to]] };
+      checked += 1;
+      to += 1
+    };
+    let at = from;
+    while ((at < len) && ((items[at] ?? @hole) :!=: 1)) { at += 1 };
+    const expected = (at < len) ? at : @none;
+    if (((items.locate(1, :from) ?? @none) :!=: expected)
+        || ((items.locateSeq([1], :from) ?? @none) :!=: expected)) {
+      wrong = [...wrong, from]
+    };
+    from += 1
+  }
+}
+check([]);
+check([1, 2, 1, 3]);
+check([f, 1, 2, 1, f]);
+check([hole * 2, 1, hole * 3, 2, 1, hole * 2]);
+check([hole * 2, 1, hole * 3, f, 1, hole * 2]);
+=> [wrong, checked]
+"#;
+    assert_eq!(
+        eval_debug(src, ParseMode::Program).0.as_deref(),
+        Some("[[],169]")
+    );
+}
+
+#[test]
 fn blob_and_array_search_methods() {
     assert_eq!(
         eval_debug("#0x[01020302].startsWith(1)", ParseMode::Eval)
