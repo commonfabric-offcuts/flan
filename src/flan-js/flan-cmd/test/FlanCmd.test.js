@@ -260,7 +260,8 @@ describe('run()', () => {
 
     test('is a failure of the engine, with status 1, where it is written with no limit', () => {
       const result = run(
-        ['--eval', `${DEEP}debugger.inspectTo(a, stdout, maxDepth: @none)`]);
+        ['--eval', `${DEEP}debugger.inspectTo(a, stdout, maxDepth: @none, `
+          + 'maxText: @none)']);
 
       expect(result).toEqual({
         status: 1,

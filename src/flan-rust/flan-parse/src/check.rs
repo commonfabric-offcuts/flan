@@ -150,10 +150,27 @@ pub fn check_core_syntax(
     options: CoreCheckOptions,
     built_in_classes: &[&str],
 ) -> Result<(), ParseError> {
+    let deferred_problem = |opt: &Option<(usize, String)>| -> Result<(), CoreCheckProblem> {
+        if let Some((cp, msg)) = opt {
+            return Err(CoreCheckProblem {
+                message: msg.clone(),
+                span: Some(Span {
+                    path: None,
+                    start: Some(*cp),
+                    length: None,
+                }),
+                is_of_name: false,
+                target: None,
+            });
+        }
+        Ok(())
+    };
     if let Err(problem) = check_core_loop_breaks(program)
         .and_then(|()| check_core_ignored_results(program))
+        .and_then(|()| deferred_problem(&program.deferred_class_problem))
         .and_then(|()| check_core_classes(program, built_in_classes))
         .and_then(|()| check_core_own_declaration_uses(program))
+        .and_then(|()| deferred_problem(&program.deferred_unused_problem))
         .and_then(|()| check_core_unused_bindings(program, options))
     {
         return Err(problem_to_parse_error(source, path, problem));
@@ -2062,15 +2079,34 @@ fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
     }
 }
 
+/// Binding error found by [`check_core_bindings`].
+#[derive(Clone, Debug)]
+pub enum BindingError {
+    /// Reference or assignment to a variable not in scope.
+    UnboundVariable {
+        /// Referenced variable name.
+        name: Wtf8String,
+        /// Inherited span of the reference, if any.
+        span: Option<Span>,
+    },
+    /// A mutable (`let`) binding used as a guard.
+    MutableGuard {
+        /// Guard variable name.
+        name: Wtf8String,
+        /// Inherited span of the guard reference, if any.
+        span: Option<Span>,
+    },
+}
+
 /// Checks a [`CoreProgram`] for unbound variable references and mutable
 /// (`let`) bindings used as guards, against `prelude`, `grants`, and
-/// `top_level`.
-pub fn check_core_unbound(
+/// `top_level`. Unbound variables take precedence over mutable guards.
+pub fn check_core_bindings(
     program: &CoreProgram,
     prelude: &ScopeBindings,
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
-) -> Result<(), ParseError> {
+) -> Result<(), BindingError> {
     let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
     scopes.push_scope();
     scopes.insert(Wtf8String::from("intrinsics"), false);
@@ -2107,24 +2143,7 @@ pub fn check_core_unbound(
         }
     };
 
-    let unbound_err = |name: &Wtf8String, span: Option<Span>| -> ParseError {
-        if let Some(s) = name.as_str()
-            && UNSUPPORTED_GRANTS.contains(&s)
-        {
-            return ParseError::Unsupported(format!("Grant `{s}` is not supported yet."));
-        }
-        let mut err = RuntimeError::try_new(Problem::UnboundVariable {
-            reference: Wtf8String::from(reference_text_of(name)),
-            span: span.clone(),
-        })
-        .expect("unbound variable fields fit within data-model bounds");
-        if let Some(s) = span {
-            err = err.with_span(s);
-        }
-        ParseError::Runtime(err)
-    };
-
-    let mut first_mutable_guard: Option<ParseError> = None;
+    let mut first_mutable_guard: Option<BindingError> = None;
 
     while let Some(item) = stack.pop() {
         match item {
@@ -2143,18 +2162,18 @@ pub fn check_core_unbound(
                 };
                 let sp = locating_span(g.span.as_ref(), around.as_ref());
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
-                    None => return Err(unbound_err(&g.name, sp)),
+                    None => {
+                        return Err(BindingError::UnboundVariable {
+                            name: g.name.clone(),
+                            span: sp,
+                        });
+                    }
                     Some(true) => {
                         if first_mutable_guard.is_none() {
-                            let mut err = RuntimeError::try_new(Problem::MutableGuard {
-                                reference: Wtf8String::from(reference_text_of(&g.name)),
-                                span: sp.clone(),
-                            })
-                            .expect("mutable guard fields fit within data-model bounds");
-                            if let Some(s) = sp {
-                                err = err.with_span(s);
-                            }
-                            first_mutable_guard = Some(ParseError::Runtime(err));
+                            first_mutable_guard = Some(BindingError::MutableGuard {
+                                name: g.name.clone(),
+                                span: sp,
+                            });
                         }
                     }
                     Some(false) => {}
@@ -2287,7 +2306,10 @@ pub fn check_core_unbound(
                 if scopes.get(&vs.name).is_none() {
                     let sp =
                         locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
-                    return Err(unbound_err(&vs.name, sp));
+                    return Err(BindingError::UnboundVariable {
+                        name: vs.name.clone(),
+                        span: sp,
+                    });
                 }
             }
             UnboundWork::BlockStmt(stmt) => match stmt {
@@ -2306,7 +2328,10 @@ pub fn check_core_unbound(
                             v.span.as_ref(),
                             span_stack.last().and_then(Option::as_ref),
                         );
-                        return Err(unbound_err(&v.name, sp));
+                        return Err(BindingError::UnboundVariable {
+                            name: v.name.clone(),
+                            span: sp,
+                        });
                     }
                 }
                 CoreExpr::Block(b) => {
@@ -2373,6 +2398,49 @@ pub fn check_core_unbound(
         return Err(err);
     }
     Ok(())
+}
+
+/// Checks a [`CoreProgram`] for unbound variable references and mutable
+/// (`let`) bindings used as guards, against `prelude`, `grants`, and
+/// `top_level`, returning a [`ParseError`] with the offending span attached.
+pub fn check_core_unbound(
+    program: &CoreProgram,
+    prelude: &ScopeBindings,
+    grants: &ScopeBindings,
+    top_level: &ScopeBindings,
+) -> Result<(), ParseError> {
+    match check_core_bindings(program, prelude, grants, top_level) {
+        Ok(()) => Ok(()),
+        Err(BindingError::UnboundVariable { name, span }) => {
+            if let Some(s) = name.as_str()
+                && UNSUPPORTED_GRANTS.contains(&s)
+            {
+                return Err(ParseError::Unsupported(format!(
+                    "Grant `{s}` is not supported yet."
+                )));
+            }
+            let mut err = RuntimeError::try_new(Problem::UnboundVariable {
+                reference: Wtf8String::from(reference_text_of(&name)),
+                span: span.clone(),
+            })
+            .expect("unbound variable fields fit within data-model bounds");
+            if let Some(s) = span {
+                err = err.with_span(s);
+            }
+            Err(ParseError::Runtime(err))
+        }
+        Err(BindingError::MutableGuard { name, span }) => {
+            let mut err = RuntimeError::try_new(Problem::MutableGuard {
+                reference: Wtf8String::from(reference_text_of(&name)),
+                span: span.clone(),
+            })
+            .expect("mutable guard fields fit within data-model bounds");
+            if let Some(s) = span {
+                err = err.with_span(s);
+            }
+            Err(ParseError::Runtime(err))
+        }
+    }
 }
 
 #[cfg(test)]

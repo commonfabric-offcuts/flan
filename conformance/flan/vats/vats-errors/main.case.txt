@@ -246,3 +246,29 @@ $ flan --eval 'try { vats.make(dataFormats.flanCode.parse("fn main() => x")) } c
   }
 }
 --
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("let G = Int; const x :: G = 1; => x"))'
+--
+stderr:
+program:1:1-76: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("let G = Int\nfn main(x :: G) => x", path: "child")) } catch (e) { => e.problem }'
+#core.problem.MutableGuard@1 {
+  reference: "G",
+  span: {
+    length: 1,
+    path: "child",
+    start: 25
+  }
+}
+--
+
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("import { nope } from core:base\nlet G = Int\nconst x :: G = 1\n=> [nope, x]")) } catch (e) { => e.problem.tag }'
+@core.problem.ImportNoName@1
+--
+
+$ flan --eval 'try { vats.make(dataFormats.flanCode.parse("let G = Int\nconst x :: G = 1\n=> [x, missing]")) } catch (e) { => e.problem.tag }'
+@core.problem.UnboundVariable@1
+--

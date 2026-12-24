@@ -262,6 +262,8 @@ fn lower_program_inner(
             exports: program.exports.clone(),
             doc: program.doc.clone(),
             span: root_span,
+            deferred_class_problem: program.deferred_class_problem.clone(),
+            deferred_unused_problem: program.deferred_unused_problem.clone(),
         },
         top_block_depth,
         written_import_start,
@@ -787,6 +789,7 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishPickle {
+        method: &'static str,
         static_tag: Option<(Wtf8String, Option<Span>)>,
         span: Option<Span>,
     },
@@ -1235,7 +1238,11 @@ impl Lowerer {
                         })));
                 }
 
-                LowerWork::FinishPickle { static_tag, span } => {
+                LowerWork::FinishPickle {
+                    method,
+                    static_tag,
+                    span,
+                } => {
                     let payload = self.expr_results.pop().expect("pickle payload");
                     let tag_expr = match static_tag {
                         Some((tag, tag_span)) => sym_lit(tag, tag_span),
@@ -1243,7 +1250,7 @@ impl Lowerer {
                     };
                     self.expr_results.push(call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from("pickle"),
+                        Wtf8String::from(method),
                         vec![tag_expr, payload],
                         span,
                     ));
@@ -1902,10 +1909,37 @@ impl Lowerer {
                     PickleTag::Computed(e) => (None, Some(e.as_ref())),
                 };
                 work.push(LowerWork::FinishPickle {
+                    method: "pickleFrom",
                     static_tag,
                     span: opt_span(span),
                 });
                 work.push(LowerWork::Expr(payload));
+                if let Some(te) = tag_expr {
+                    work.push(LowerWork::Expr(te));
+                }
+            }
+            Expr::PairForm {
+                kind,
+                tag,
+                value,
+                span,
+            } => {
+                let (static_tag, tag_expr) = match tag {
+                    PickleTag::Static { tag: t, span: ts } => {
+                        (Some((t.clone(), opt_span(ts))), None)
+                    }
+                    PickleTag::Computed(e) => (None, Some(e.as_ref())),
+                };
+                let method = match kind {
+                    flan_ast::PairFormKind::Quant => "quantFrom",
+                    flan_ast::PairFormKind::Hash => "hashFrom",
+                };
+                work.push(LowerWork::FinishPickle {
+                    method,
+                    static_tag,
+                    span: opt_span(span),
+                });
+                work.push(LowerWork::Expr(value));
                 if let Some(te) = tag_expr {
                     work.push(LowerWork::Expr(te));
                 }
@@ -3904,16 +3938,18 @@ mod tests {
             .expect_err("topLevel forbids top-level =>");
         assert!(matches!(err, ParseError::Syntax(s) if s.message.contains("Cannot use a `=>`")));
 
-        // Importing `itemName` collides with `bound_inside`.
-        let err = parse_and_lower(
+        // Importing `itemName` or naming a `block` after `itemName` collides
+        // with `bound_inside`.
+        for src in [
             "import { it } from foo:bar; it",
-            ParseMode::TopLevel,
-            false,
-            &[],
-            Some(Some(&it)),
-        )
-        .expect_err("topLevel forbids importing itemName");
-        assert!(matches!(err, ParseError::Syntax(_)));
+            "import it from foo:bar; it.x",
+            "block it { => 1 }",
+            "fn f() => block it { => 1 }; f()",
+        ] {
+            let err = parse_and_lower(src, ParseMode::TopLevel, false, &[], Some(Some(&it)))
+                .expect_err(&format!("topLevel forbids colliding with itemName: {src}"));
+            assert!(matches!(err, ParseError::Syntax(_)), "got: {err}");
+        }
 
         // Declaring `itemName` with `let`, `const`, `fn`, or `class` shadows the
         // item parameter in an inner scope, and an unused declaration is still an error.
@@ -4109,8 +4145,8 @@ mod tests {
                     syn.location,
                     SyntaxLocation {
                         path: Some("(prelude)".to_string()),
-                        line: None,
-                        column: None,
+                        line: Some(1),
+                        column: Some(1),
                     }
                 );
             }

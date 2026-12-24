@@ -334,25 +334,31 @@ export class FlanParser {
    *   valid program.
    */
   static parseEvalProgram(source, path = null, prelude = [], options = {}) {
-    const parser = FlanParser.#parserOf(source, path, options);
-    const whole  = FlanParser.#preludeOf(prelude);
+    return FlanParser.#evalProgramOf(source, path, prelude, options).program;
+  }
 
-    parser.openImports([], whole);
+  /**
+   * Parses the text of a program whose body is to be one expression: as
+   * {@link #parseEvalProgram} does, where the text has one. The node of an
+   * expression may be a `Block`, as that of a `while` is, so a program's body
+   * does not tell whether it was written as one.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @param {ReadonlyArray<Import>} [prelude] The given prelude's imports,
+   *   in order, or none (the default).
+   * @returns {?Program} The parsed program, or `null` if its text is a valid
+   *   program, but one of statements.
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
+   *   valid program.
+   */
+  static parseExpressionProgram(source, path = null, prelude = []) {
+    const { isExpression, program } =
+      FlanParser.#evalProgramOf(source, path, prelude, {});
 
-    const parsed = parser.parseBlockBody(null);
-    const { imports, statements, result, separated } = parsed;
-
-    const body = ((result === null) && !separated && (statements.length === 1)
-        && FlanAst.isExpression(statements[0])
-        && !parser.isFunctionStatement(statements[0]))
-      ? /** @type {FlanExpression} */ (statements[0])
-      : FlanParser.#blockOf(parser, parsed);
-
-    return FlanParser.#rooted(parser,
-      FlanParser.#programOf(
-        FlanParser.#importsOf(parser, whole, imports, body), imports, body,
-        parser.fileDoc),
-      path);
+    return isExpression ? program : null;
   }
 
   /**
@@ -450,6 +456,41 @@ export class FlanParser {
 
     return parser.blockOf(statements, result,
       FlanParser.#spanCovering(parts), null, resultOpt, outBlocks);
+  }
+
+  /**
+   * Parses the text of a program as {@link #parseEvalProgram} does, and tells
+   * whether its body is one expression as written.
+   *
+   * @param {string|Iterator<string>} source The text.
+   * @param {?string} path The source's designation, or `null` for none.
+   * @param {ReadonlyArray<Import>} prelude The given prelude's imports.
+   * @param {{ docs?: boolean }} options The parse options.
+   * @returns {{ program: Program, isExpression: boolean }} The program, and
+   *   whether it is one of an expression, rather than of statements.
+   */
+  static #evalProgramOf(source, path, prelude, options) {
+    const parser = FlanParser.#parserOf(source, path, options);
+    const whole  = FlanParser.#preludeOf(prelude);
+
+    parser.openImports([], whole);
+
+    const parsed = parser.parseBlockBody(null);
+    const { imports, statements, result, separated } = parsed;
+
+    const isExpression = (result === null) && !separated
+      && (statements.length === 1) && FlanAst.isExpression(statements[0])
+      && !parser.isFunctionStatement(statements[0]);
+    const body         = isExpression
+      ? /** @type {FlanExpression} */ (statements[0])
+      : FlanParser.#blockOf(parser, parsed);
+    const program      = FlanParser.#rooted(parser,
+      FlanParser.#programOf(
+        FlanParser.#importsOf(parser, whole, imports, body), imports, body,
+        parser.fileDoc),
+      path);
+
+    return { isExpression, program };
   }
 
   /**

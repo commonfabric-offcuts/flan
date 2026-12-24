@@ -15,7 +15,8 @@ use flan_ast::core_ast::{
 };
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
-    free_variable_occurrences, program_from_value, reference_text_of, vat_program_of,
+    BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, program_from_value,
+    reference_text_of, vat_program_of,
 };
 use flan_util::{Span, Wtf8String, name_text_of_wtf8};
 use num_bigint::BigInt;
@@ -833,6 +834,7 @@ pub(crate) struct PendingVatMake {
     pub(crate) given_span: Option<Span>,
     pub(crate) prelude_vals: HashMap<Wtf8String, RuntimeValue>,
     pub(crate) resolved_imports: HashMap<Wtf8String, RuntimeValue>,
+    pub(crate) pending_mutable_guard: Option<(Wtf8String, Option<Span>)>,
     pub(crate) next_import_idx: usize,
     pub(crate) next_binding_idx: usize,
 }
@@ -922,10 +924,24 @@ pub(crate) fn begin_vat_make(
         }
     };
 
-    // Collect free variables and span metadata before moving `given` into
+    // Check free variables and mutable guards before moving `given` into
     // `vat_program_of` (preserving error order: `vat_program_of` checks run
-    // before unbound-variable checks, with zero cloning of `CoreProgram`).
-    let free_occs = free_variable_occurrences(&given);
+    // before unbound-variable checks, and import resolution runs before
+    // `MutableGuard`, with zero cloning of `CoreProgram`).
+    let empty_bindings = ScopeBindings::new();
+    let grant_bindings: ScopeBindings = grant_entries
+        .keys()
+        .map(|k| {
+            (
+                k.clone(),
+                BindingInfo {
+                    kind: BindingKind::Grant,
+                },
+            )
+        })
+        .collect();
+    let binding_check =
+        check_core_bindings(&given, &empty_bindings, &grant_bindings, &empty_bindings);
     let given_span = given.span.clone();
 
     // 3. Desugar via `vat_program_of`.
@@ -939,16 +955,18 @@ pub(crate) fn begin_vat_make(
         }))
     })?;
 
-    // 4. Check free variables of `given` against `grant_entries`.
-    for (occ_name, occ_span) in &free_occs {
-        if !grant_entries.contains_key(occ_name) {
-            let span = inherit_program_span(occ_span.as_ref(), given_span.as_ref());
+    // 4. Report unbound free variables against `grant_entries`; defer
+    //    `MutableGuard` until after import resolution (matching JS `VatMaker`).
+    let pending_mutable_guard = match binding_check {
+        Ok(()) => None,
+        Err(BindingError::UnboundVariable { name, span }) => {
             return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
-                reference: Wtf8String::from(reference_text_of(occ_name)),
+                reference: Wtf8String::from(reference_text_of(&name)),
                 span,
             })));
         }
-    }
+        Err(BindingError::MutableGuard { name, span }) => Some((name, span)),
+    };
 
     // 5. Create child vat with its own exit breaker (`iota = 1`) and intrinsics (`iota = 0`).
     let is_system = vats_handle.is_system();
@@ -984,6 +1002,7 @@ pub(crate) fn begin_vat_make(
         given_span,
         prelude_vals,
         resolved_imports: HashMap::new(),
+        pending_mutable_guard,
         next_import_idx: 0,
         next_binding_idx: 0,
     })
@@ -1091,6 +1110,18 @@ pub(crate) fn advance_vat_make(
             }
             state.next_import_idx += 1;
             state.next_binding_idx = 0;
+        }
+        if let Some((ref_name, span)) = state.pending_mutable_guard.take() {
+            let mut re = problem_err(Problem::MutableGuard {
+                reference: Wtf8String::from(reference_text_of(&ref_name)),
+                span: span.clone(),
+            });
+            if state.for_host
+                && let Some(sp) = span
+            {
+                re = re.with_span(sp);
+            }
+            return Err(EvalError::Runtime(re));
         }
         Ok(None)
     })();

@@ -25,5 +25,12 @@ const j = #quant[m: 1];
 //               ^ type
 const k = #"a\tb"(1);
 //            ^ type
+const l = #hash["a b": x];
+//               ^ type
+const m = #hash[fid1: x];
+//        ^ punctuation.special
+//              ^ type
+const n = #hash[(t): x];
+//               ^ variable
 const s = "a b";
 //         ^ string

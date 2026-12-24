@@ -9,6 +9,6 @@ type IntrinsicsAst = #core.flan.ast.Intrinsics@1(null)
 [intrinsics
 object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), the
 target of the calls the comparison, arithmetic, bitwise, coercion, and
-instance-test operators, templates, spreads, messages, and the pickle, array,
-and record literals with an expression in them parse to. See [the intrinsics
+instance-test operators, templates, spreads, messages, and the literals with an
+expression in them parse to. See [the intrinsics
 object](./intrinsics-object.md).

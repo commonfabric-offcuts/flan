@@ -4319,6 +4319,8 @@ impl Reader {
                 exports,
                 doc,
                 span,
+                deferred_class_problem: None,
+                deferred_unused_problem: None,
             },
         ))))
     }
@@ -5312,6 +5314,8 @@ mod tests {
                         start: Some(0),
                         length: Some(1),
                     }),
+                    deferred_class_problem: None,
+                    deferred_unused_problem: None,
                 };
                 let val = core_program_to_value(&prog).expect("serialize");
                 let back = read_program_structure(&val).expect("read back");
