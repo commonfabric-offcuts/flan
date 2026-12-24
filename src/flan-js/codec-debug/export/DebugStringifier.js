@@ -3,10 +3,26 @@ import {
 } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
+import {
+  IntfOutputSink, LimitSink, Span, SpanKind, SpanSink, TextSink
+} from '@this/output';
 import { StringUtil, TagSyntax } from '@this/util';
 
 import { ObjectWalk } from '#p/ObjectWalk';
+
+/**
+ * What the breaker of a `LimitSink` throws to end a write at the limit on its
+ * text: not an error, and caught only by the write which made it (see
+ * {@link DebugStringifier}'s `#write()`). It is a plain object rather than an
+ * `Error`, since it never needs a stack.
+ */
+class TextLimitSignal {
+  // @defaultConstructor
+
+  static {
+    Object.freeze(this);
+  }
+}
 
 /**
  * Converter from values to the `debug` output form, per the manual's
@@ -23,9 +39,10 @@ import { ObjectWalk } from '#p/ObjectWalk';
  * apart, and the FVAL1 writer pays nothing for this one's existence.
  *
  * The form is never read back, so a value which is large is cut short, past
- * limits which the caller may give (`CutLimits`). With no limit on depth, a
- * value nested deep enough to exhaust the engine's call stack ends the write
- * with the engine's own error.
+ * limits which the caller may give (`CutLimits`). The writer cuts the value's
+ * parts, and the text as a whole is cut by a `LimitSink` between the writer and
+ * the caller's sink. With no limit on depth, a value nested deep enough to
+ * exhaust the engine's call stack ends the write with the engine's own error.
  *
  * Each `iota` and object which the text comes to more than once is labeled:
  * written once, with a label, and by that label alone after that. So where the
@@ -55,9 +72,10 @@ export class DebugStringifier {
    * caller gives none. Each is enough for what a person reads of a value, and
    * few enough that the rest does not hide it: 50 levels are 25 of pickles of
    * records, as an AST has; 100 items are some screens of lines; and 1000 code
-   * points are some lines of a terminal.
+   * points are some lines of a terminal. The whole text may be 100000, which is
+   * enough for 100 arrays of 100 small numbers each, a line to a number.
    */
-  static DEFAULT_LIMITS = new CutLimits(50, 100, 1000);
+  static DEFAULT_LIMITS = new CutLimits(50, 100, 1000, 100000);
 
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
@@ -167,13 +185,44 @@ export class DebugStringifier {
       throw FlanArgError.mustBe('limits', 'CutLimits');
     }
 
-    const writer = new Fval1Writer(out, Infinity, DebugStringifier.#tagText,
-      () => new ObjectWalk(value, showsState, limits), limits);
+    const writeTo = (sink) => {
+      const writer = new Fval1Writer(sink, Infinity, DebugStringifier.#tagText,
+        () => new ObjectWalk(value, showsState, limits), limits);
 
-    if (format === DebugStringifier.COMPACT) {
-      writer.writeCompact(value);
-    } else {
-      writer.writeIndented(value, indent);
+      if (format === DebugStringifier.COMPACT) {
+        writer.writeCompact(value);
+      } else {
+        writer.writeIndented(value, indent);
+      }
+    };
+
+    if (limits.maxText === Infinity) {
+      writeTo(out);
+      return;
+    }
+
+    const signal  = new TextLimitSignal();
+    const limited = new LimitSink(out, limits.maxText, () => {
+      throw signal;
+    });
+
+    try {
+      writeTo(limited);
+      limited.end();
+    } catch (e) {
+      if (e !== signal) {
+        throw e;
+      }
+
+      // How long the whole would be is not known without writing it.
+      const spaced = (format === DebugStringifier.INDENTED);
+
+      if (spaced && !limited.isEmpty) {
+        out.newline('');
+      }
+
+      out.emit(SpanKind.KEYWORD,
+        `...${spaced ? ' ' : ''}cut at ${limits.maxText}`);
     }
   }
 
