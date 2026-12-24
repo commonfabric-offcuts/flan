@@ -65,7 +65,6 @@ pub(crate) trait ForwarderHost {
     fn push_root(&mut self, val: RuntimeValue);
     fn truncate_roots(&mut self, len: usize);
     fn is_caller_ended(&self) -> bool;
-    fn is_interrupted(&self) -> bool;
 }
 
 /// Failure leaving a `Forwarder` stream read to be settled by the VM.
@@ -504,10 +503,6 @@ impl ByteChunkSource for WholeForwarderSource<'_> {
         if let Some(first) = self.pulled_first.take() {
             return Ok(first);
         }
-        if self.host.is_interrupted() {
-            self.err = Some(PendingFailure::RootFatal(EvalError::Interrupted));
-            return Err(sentinel_err());
-        }
         match call_read_some(&self.fwd, max_bytes, self.host) {
             Ok(opt) => Ok(opt),
             Err(failure) => {
@@ -527,9 +522,6 @@ fn read_whole_text(
     let mut collector = TextCollector::with_format(origin, fwd.source_name(), format_name);
     let mut first = true;
     loop {
-        if host.is_interrupted() {
-            return Err(PendingFailure::RootFatal(EvalError::Interrupted));
-        }
         let Some(bytes) = call_read_some(fwd, STREAM_BLOCK_SIZE, host)? else {
             let text = collector.finish().map_err(PendingFailure::Runtime)?;
             return Ok((text, origin));
@@ -773,10 +765,6 @@ impl ByteChunkSource for SeriesForwarderSource<'_> {
             self.record_chunk(first_mark, &first_bytes);
             return Ok(Some(first_bytes));
         }
-        if self.host.is_interrupted() {
-            self.err = Some(PendingFailure::RootFatal(EvalError::Interrupted));
-            return Err(sentinel_err());
-        }
         let mark = match call_mark(&self.fwd, self.host) {
             Ok(m) => m,
             Err(e) => {
@@ -891,9 +879,6 @@ fn read_separated_string(
     let mut first = true;
 
     loop {
-        if host.is_interrupted() {
-            return Err(PendingFailure::RootFatal(EvalError::Interrupted));
-        }
         let mark_roots = host.roots_len();
         let active_mark = call_mark(fwd, host)?;
         let bytes = call_read_some(fwd, piece, host)
@@ -977,9 +962,6 @@ fn read_terminated_string(
     let mut first = true;
 
     loop {
-        if host.is_interrupted() {
-            return Err(PendingFailure::RootFatal(EvalError::Interrupted));
-        }
         let mark_roots = host.roots_len();
         let active_mark = call_mark(fwd, host)?;
         let bytes = call_read_some(fwd, piece, host)
@@ -1095,8 +1077,5 @@ pub(crate) fn read_format_reader(
             .map(|opt| opt.map(|s| RuntimeValue::Data(Value::String(Wtf8String::from(s))))),
     };
     host.truncate_roots(saved_roots);
-    if matches!(res, Err(PendingFailure::RootFatal(EvalError::Interrupted))) {
-        reader.mark_aborted();
-    }
     res
 }
