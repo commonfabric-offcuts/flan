@@ -888,6 +888,59 @@ stderr:
 exit 1
 
 #
+# A guard which is a static member is the one of the class called on, which for a
+# subclass has a member class of its own: by argument and by result, of a static
+# method and of a static helper function. Each row is an object of the class's
+# part, one of its subclass's, and an `Int`; first for the class, and then for the
+# subclass.
+#
+
+$ flan --eval "$(cat staticGuards.flan)"
+[
+  [
+    [
+      @taken,
+      @taken,
+      @taken,
+      @taken
+    ],
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ],
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ]
+  ],
+  [
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ],
+    [
+      @taken,
+      @taken,
+      @taken,
+      @taken
+    ],
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ]
+  ]
+]
+--
+
+#
 # A class-side reference may be written wherever an operand may be, or as a
 # statement. The class's name is a reference to it up to the statement after a
 # declaration of the name.

@@ -285,6 +285,39 @@ nowhere@7+20: Cannot use `D` before its definition is evaluated.
 exit 1
 
 #
+# Likewise a variable with no span, where it's an operand or an argument: it's
+# located at the operator, the call, or the message which it's a part of.
+#
+
+$ flan operandPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+$ flan argPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+$ flan keywordPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+$ flan chainPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+#
 # An argument which produces `void`, with no span, is located at its call: in a
 # chain of `.overlay()` calls, at the one which it is an argument of. Likewise
 # with an error inside an argument there. One of a message which a program makes is

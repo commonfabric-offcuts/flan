@@ -240,6 +240,16 @@ stderr:
 --
 exit 1
 
+# Of an argument and a keyword which a construction does not take, the error is of the
+# keyword.
+
+$ flan --eval 'class A {}; => new A(1, k: 2)'
+--
+stderr:
+(program):1:16-29: Method `."op new"()` takes no keyword argument `k`.
+--
+exit 1
+
 # Every keyword which a construction does not take is named, in key order.
 
 $ flan --eval 'class A {}; class B extends A {}; => new B(k: 1, j: 2)'

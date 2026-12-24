@@ -6922,8 +6922,9 @@ fn collection_marks_the_values_which_continuations_hold() {
     // In each element, something calls `work()` while a function which nothing else holds
     // waits in a continuation: as the receiver of a call, an argument, a keyword argument, the
     // arguments applied beside keywords, an operand, the receiver of an index, or what's
-    // being coerced; and, for `checked`, as what a guard is checking. (`?[][[fn () => 0].length]`
-    // is `void`, with something made since the last collection.)
+    // being coerced; for `checked`, as what a guard is checking; as an argument beside one
+    // which a guard is checking; and in the record which a chain has made so far.
+    // (`?[][[fn () => 0].length]` is `void`, with something made since the last collection.)
     let src = r#"
 // Returns a function which nothing else holds.
 fn make(n) => fn () => n
@@ -6964,6 +6965,8 @@ fn call(f, n) => f() + n
 fn callKeyword(a: a, b: b) => a() + b
 fn callBoth(f, b: b) => f() + b
 
+fn callBeside(unused n :: slow, f) => f()
+
 const checked :: slow = make(9)
 
 => [
@@ -6974,12 +6977,14 @@ const checked :: slow = make(9)
   new Held(make(5)) + work(0),
   [make(6)][work(0)](),
   (new Held(make(7)) as Target).value(),
-  checked()
+  checked(),
+  callBeside(work(0), make(10)),
+  {}.overlay({ f: make(11) }, { g: 0 }).overlay({ g: work(0) })[@f]()
 ]
 "#;
     let (mut s, _) = new_session();
     s.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
     let val = s.eval(src, None, ParseMode::Program).expect("eval");
     let text = stringify_runtime_debug(&val.expect("non-void"), Layout::Compact).unwrap();
-    assert_eq!(text, "[1,2,3,4,5,6,7,9]");
+    assert_eq!(text, "[1,2,3,4,5,6,7,9,10,11]");
 }

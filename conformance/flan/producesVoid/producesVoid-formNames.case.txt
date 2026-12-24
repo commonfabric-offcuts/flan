@@ -138,6 +138,13 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'fn f(:k) => k; let ?v; => f(k: v)'
+--
+stderr:
+(program):1:32: Cannot use an expression which produces `void` as a keyword argument.
+--
+exit 1
+
 # `super(...)` calls the superclass's `op new`.
 $ flan --eval 'class A { constructor(unused x) {} }; class B extends A { constructor() { super(void) } }; new B()'
 --
@@ -228,5 +235,12 @@ $ flan --eval 'fn f() {}; => {}.overlay({ b: 1 }).without(@a, f())'
 --
 stderr:
 (program):1:48-50: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval 'let ?v; => {}.overlay({ b: 1 }).overlay(v, {})'
+--
+stderr:
+(program):1:41: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
