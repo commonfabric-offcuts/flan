@@ -53,8 +53,10 @@ Cargo's output goes to `out/rust-target`, from wherever in the project Cargo
 is run (as the project's [`.cargo/config.toml`](../../.cargo/config.toml)
 sets), and `scripts/dev-build` collects the deliverables into
 `out/flan-rust/`: `flan`, `fvi`, `fvi.wasm`, `flan.wasm`, and the extracted
-`flan.wit`. The one file a build may write here is `Cargo.lock`, which is
-checked in.
+`flan.wit`. They are debug builds, or with its `--release`, release builds,
+which are the ones to use and to time (see "Building" in
+[building](../../docs/development/building.md#building)). The one file a build
+may write here is `Cargo.lock`, which is checked in.
 
 `conformance-xfail.txt` lists the `flan` commands of the conformance suite which
 `out/flan-rust/flan` cannot run yet, each with the first thing it needs that is
