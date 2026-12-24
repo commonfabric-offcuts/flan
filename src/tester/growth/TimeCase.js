@@ -147,6 +147,10 @@ export class TimeCase {
       `const a = [${TimeCase.#list(n, String)}]; => a.map(fn (-, x) => x + 1).filter(fn (-, x) => x > 5).length`),
     new TimeCase('`==`', 15000, (n) =>
       `const a = [${TimeCase.#list(n, String)}]; const b = [${TimeCase.#list(n, String)}]; => a == b`),
+    new TimeCase('slices of an array, in turn', 4000, (n) =>
+      `const a = [${TimeCase.#list(n, String)}]; let i = 0; let c = 0; while (i < ${n}) { c += a[i..i].length; i += 1 }; => c`),
+    new TimeCase('`locate` with `from:`, in turn', 4000, (n) =>
+      `const a = [${TimeCase.#list(n, String)}]; let i = 0; let c = 0; while (i < ${n}) { c += a.locate(i, from: i); i += 1 }; => c`),
     new TimeCase('`split`', 150000,
       (n) => `"${'a,'.repeat(n)}".split(",").length`),
     new TimeCase('`locate`', 800000,

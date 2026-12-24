@@ -935,6 +935,13 @@ impl SparseRuntimeArray {
         &self.entries
     }
 
+    /// The part of [`entries`](Self::entries) at or after index `from`, found
+    /// by binary search.
+    pub fn entries_from(&self, from: usize) -> &[(usize, RuntimeValue)] {
+        let start = self.entries.partition_point(|(index, _)| *index < from);
+        &self.entries[start..]
+    }
+
     /// Looks up the element at `index`, returning `None` for out-of-bounds or
     /// holes.
     pub fn get(&self, index: usize) -> Option<&RuntimeValue> {
