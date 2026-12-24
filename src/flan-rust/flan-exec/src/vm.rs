@@ -160,6 +160,35 @@ impl StaticInitBatch {
     }
 }
 
+/// The stack frame of a built-in method or function, which a stack trace may need.
+#[derive(Clone)]
+pub(crate) struct BuiltInFrame {
+    name: Wtf8String,
+    /// The source which it's imported from, and which its span's `path` states.
+    source: &'static str,
+}
+
+impl BuiltInFrame {
+    fn new(name: impl Into<Wtf8String>, source: &'static str) -> Self {
+        Self {
+            name: name.into(),
+            source,
+        }
+    }
+
+    fn to_raw(&self) -> RawStackFrame {
+        RawStackFrame {
+            span: Some(Span {
+                path: Some(self.source.to_string()),
+                start: None,
+                length: None,
+            }),
+            name: Some(self.name.clone()),
+            built_in: true,
+        }
+    }
+}
+
 /// Built-in stack frames propagated into a call made by a built-in (Rules 3 & 4).
 #[derive(Clone, Default)]
 struct CallBuiltIns {
@@ -182,10 +211,10 @@ struct CallBuiltIns {
     is_checking_arg: bool,
     /// Built-in frames to attach to errors about making this call (arity,
     /// keywords, missing method, or a called `BuiltinFn`'s own error).
-    for_call: Vec<RawStackFrame>,
+    for_call: Vec<BuiltInFrame>,
     /// Built-in frames to attach to the callee's activation frame (and its
     /// argument-guard checks) once the call enters a Flan function or method.
-    for_callee: Vec<RawStackFrame>,
+    for_callee: Vec<BuiltInFrame>,
 }
 
 impl CallBuiltIns {
@@ -200,7 +229,7 @@ impl CallBuiltIns {
         }
     }
 
-    fn same(frames: Vec<RawStackFrame>) -> Self {
+    fn same(frames: Vec<BuiltInFrame>) -> Self {
         Self {
             is_callback: true,
             is_outermost: false,
@@ -211,13 +240,13 @@ impl CallBuiltIns {
         }
     }
 
-    fn single(name: impl Into<Wtf8String>, source: &str) -> Self {
-        Self::same(vec![RawStackFrame::built_in(name, source)])
+    fn single(name: impl Into<Wtf8String>, source: &'static str) -> Self {
+        Self::same(vec![BuiltInFrame::new(name, source)])
     }
 
-    fn implicit_guard(outer: &[RawStackFrame], is_outermost: bool) -> Self {
+    fn implicit_guard(outer: &[BuiltInFrame], is_outermost: bool) -> Self {
         let mut for_callee = Vec::with_capacity(outer.len() + 1);
-        for_callee.push(RawStackFrame::built_in("assertAccepts", "core:base"));
+        for_callee.push(BuiltInFrame::new("assertAccepts", "core:base"));
         for_callee.extend_from_slice(outer);
         Self {
             is_callback: true,
@@ -243,7 +272,7 @@ pub(crate) struct CallFrame {
     /// doesn't have written, and which is passing its arguments on to its superclass's.
     pub(crate) is_transparent: bool,
     pub(crate) is_outermost: bool,
-    pub(crate) built_ins: Vec<RawStackFrame>,
+    pub(crate) built_ins: Vec<BuiltInFrame>,
     pub(crate) locals: Vec<LocalSlot>,
 }
 
@@ -382,7 +411,7 @@ enum DriveStop {
     Done(Option<RuntimeValue>),
     SubcallReturn(Option<RuntimeValue>),
     SubcallUnwind(UnwindReason),
-    SubcallBoundaryErr(RuntimeError, Vec<RawStackFrame>),
+    SubcallBoundaryErr(RuntimeError, Vec<BuiltInFrame>),
     RootFatal(EvalError),
 }
 
@@ -422,7 +451,7 @@ struct ArgGuardState {
     method_name: Option<Wtf8String>,
     call_site: Site,
     is_outermost: bool,
-    built_ins: Vec<RawStackFrame>,
+    built_ins: Vec<BuiltInFrame>,
     locals: Vec<LocalSlot>,
     arg_guards: Vec<Option<RuntimeValue>>,
     result_guard: Option<RuntimeValue>,
@@ -583,7 +612,7 @@ enum GuardCallMode {
     /// Implicit runtime check carrying any enclosing callback built-ins (empty
     /// except for parameter guards of a function called by a built-in).
     Implicit {
-        outer_built_ins: Vec<RawStackFrame>,
+        outer_built_ins: Vec<BuiltInFrame>,
         is_outermost: bool,
     },
 }
@@ -591,10 +620,10 @@ enum GuardCallMode {
 impl GuardCallMode {
     /// Built-in frames for an error raised directly by the guard check itself
     /// (`NotAccepted`, `GivenFunctionResult`, `MethodResult`, `ComparedTooDeep`).
-    fn own_error_frames(&self) -> Vec<RawStackFrame> {
+    fn own_error_frames(&self) -> Vec<BuiltInFrame> {
         match self {
             Self::Direct { method_name, .. } => {
-                vec![RawStackFrame::built_in(method_name.clone(), "core:base")]
+                vec![BuiltInFrame::new(method_name.clone(), "core:base")]
             }
             Self::Implicit {
                 outer_built_ins, ..
@@ -756,11 +785,11 @@ struct VatCallCont {
     is_init: bool,
     callee_call_base: usize,
     call_site: Site,
-    call_built_ins: Vec<RawStackFrame>,
+    call_built_ins: Vec<BuiltInFrame>,
     /// Caller-side built-in frames for errors about making the call itself
     /// (`CallBuiltIns::for_call`), used when a forwarder call fails before
     /// any Flan code of `callee_vat` runs.
-    caller_for_call_built_ins: Vec<RawStackFrame>,
+    caller_for_call_built_ins: Vec<BuiltInFrame>,
     /// Whether the caller invoked this forwarder from a built-in callback
     /// (such as `[1].map(f)` or `fval1.readToEnd(s)`).
     caller_is_callback: bool,
@@ -1210,7 +1239,7 @@ pub(crate) struct Vm<'a> {
     /// Built-in stack frames settled for an error currently returning out of
     /// `step_expr` / `step_cont` (innermost call settles first, matching JS
     /// `FlanRuntimeError.withSpan`).
-    pending_built_ins: Option<Vec<RawStackFrame>>,
+    pending_built_ins: Option<Vec<BuiltInFrame>>,
 }
 
 impl<'a> Vm<'a> {
@@ -1285,7 +1314,7 @@ impl<'a> Vm<'a> {
 
     /// Settles built-in frames for the error currently unwinding out of a VM
     /// step, keeping the innermost frames if already settled.
-    fn settle_err_built_ins(&mut self, built_ins: Vec<RawStackFrame>) {
+    fn settle_err_built_ins(&mut self, built_ins: Vec<BuiltInFrame>) {
         if self.pending_built_ins.is_none() {
             self.pending_built_ins = Some(built_ins);
         }
@@ -1296,10 +1325,10 @@ impl<'a> Vm<'a> {
         &mut self,
         err: EvalError,
         name: impl Into<Wtf8String>,
-        source: &str,
+        source: &'static str,
     ) -> EvalError {
         if matches!(err, EvalError::Runtime(_)) {
-            self.settle_err_built_ins(vec![RawStackFrame::built_in(name, source)]);
+            self.settle_err_built_ins(vec![BuiltInFrame::new(name, source)]);
         }
         err
     }
@@ -1311,7 +1340,7 @@ impl<'a> Vm<'a> {
         err: EvalError,
         call_site: Site,
         name: &Wtf8String,
-        source: &str,
+        source: &'static str,
         is_intrinsics: bool,
         built_ins: &CallBuiltIns,
     ) -> EvalError {
@@ -1323,7 +1352,7 @@ impl<'a> Vm<'a> {
             {
                 self.settle_err_built_ins(built_ins.for_call.clone());
             } else {
-                self.settle_err_built_ins(vec![RawStackFrame::built_in(name.clone(), source)]);
+                self.settle_err_built_ins(vec![BuiltInFrame::new(name.clone(), source)]);
             }
         }
         err
@@ -1349,7 +1378,7 @@ impl<'a> Vm<'a> {
     fn relocate_if_system_error(
         &self,
         re: RuntimeError,
-        built_ins: Vec<RawStackFrame>,
+        built_ins: Vec<BuiltInFrame>,
     ) -> RuntimeError {
         let base = self.active_vat_call_base();
         if !re.is_self_located()
@@ -1810,7 +1839,7 @@ impl<'a> Vm<'a> {
         value: RuntimeValue,
         call_site: Site,
         after: GuardAfter,
-        outer_built_ins: Vec<RawStackFrame>,
+        outer_built_ins: Vec<BuiltInFrame>,
         is_outermost: bool,
     ) -> Result<VmAction, EvalError> {
         // Fast path for Class guards (`Class.assertAccepts` cannot be overridden).
@@ -2330,7 +2359,7 @@ impl<'a> Vm<'a> {
     fn capture_stack(
         &self,
         span: Option<Span>,
-        built_ins: Vec<RawStackFrame>,
+        built_ins: Vec<BuiltInFrame>,
     ) -> Vec<RawStackFrame> {
         let base = self.active_vat_call_base();
         // A transparent frame is left out, matching JS `ClassExec` (which runs such a
@@ -2339,7 +2368,8 @@ impl<'a> Vm<'a> {
             .filter(|&i| i == base || !self.call_stack[i].is_transparent)
             .collect();
         let Some(&top_idx) = visible.last() else {
-            let mut frames = built_ins;
+            let mut frames: Vec<RawStackFrame> =
+                built_ins.iter().map(BuiltInFrame::to_raw).collect();
             if base == 0 || span.as_ref().is_some_and(span_non_empty) {
                 frames.push(RawStackFrame {
                     span,
@@ -2362,7 +2392,7 @@ impl<'a> Vm<'a> {
             }
         };
         let mut frames = Vec::with_capacity(built_ins.len() + visible.len());
-        frames.extend(built_ins);
+        frames.extend(built_ins.iter().map(BuiltInFrame::to_raw));
         frames.push(raw_frame(top_idx, span));
         for pair in visible.windows(2).rev() {
             let (caller_idx, callee_idx) = (pair[0], pair[1]);
@@ -2370,7 +2400,7 @@ impl<'a> Vm<'a> {
             if callee.is_outermost {
                 break;
             }
-            frames.extend(callee.built_ins.iter().cloned());
+            frames.extend(callee.built_ins.iter().map(BuiltInFrame::to_raw));
             let call_span = self.span_in_frame(callee_idx - 1, callee.call_site);
             frames.push(raw_frame(caller_idx, Some(call_span)));
         }
@@ -2513,7 +2543,7 @@ impl<'a> Vm<'a> {
     fn unwind_forwarder_boundary_error(
         &mut self,
         re: &mut RuntimeError,
-        built_ins: &mut Vec<RawStackFrame>,
+        built_ins: &mut Vec<BuiltInFrame>,
     ) {
         if re.ends_run() || re.span().is_some() {
             return;
@@ -5799,7 +5829,7 @@ impl<'a> Vm<'a> {
         pos_args: Vec<RuntimeValue>,
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
-        caller_built_ins: &[RawStackFrame],
+        caller_built_ins: &[BuiltInFrame],
     ) -> Result<Arc<ErrorObject>, EvalError> {
         let method = Wtf8String::from("op new");
         check_positional_count(&method, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
@@ -6632,7 +6662,7 @@ impl<'a> Vm<'a> {
         let at_vat_boundary = call_site == Site::Nowhere;
         let mut call_built_ins = built_ins.for_call.clone();
         if !at_vat_boundary && !built_ins.is_callback && !built_ins.is_checking_arg {
-            call_built_ins.insert(0, RawStackFrame::built_in("init", "core:base"));
+            call_built_ins.insert(0, BuiltInFrame::new("init", "core:base"));
         }
 
         if self.vats.is_ended(caller_vat) {
@@ -6750,7 +6780,7 @@ impl<'a> Vm<'a> {
         let caller_for_call_built_ins = built_ins.for_call.clone();
         let mut call_built_ins = built_ins.for_call.clone();
         if !at_vat_boundary && !built_ins.is_callback && !built_ins.is_checking_arg {
-            call_built_ins.insert(0, RawStackFrame::built_in(method_name.clone(), "core:base"));
+            call_built_ins.insert(0, BuiltInFrame::new(method_name.clone(), "core:base"));
         }
 
         if self.vats.is_ended(caller_vat) {
@@ -8794,8 +8824,7 @@ impl<'a> Vm<'a> {
                 call_site,
                 built_ins,
             } => {
-                let mut sub_for_call =
-                    vec![RawStackFrame::built_in(method_name.clone(), "core:base")];
+                let mut sub_for_call = vec![BuiltInFrame::new(method_name.clone(), "core:base")];
                 sub_for_call.extend(built_ins.for_call.iter().cloned());
                 self.active_forwarder_reads.push((None, fwd.clone()));
                 let res = {
@@ -8828,8 +8857,7 @@ impl<'a> Vm<'a> {
                     .forwarder_stream()
                     .expect("Forwarder reader has forwarder stream")
                     .clone();
-                let mut sub_for_call =
-                    vec![RawStackFrame::built_in(method_name.clone(), "core:base")];
+                let mut sub_for_call = vec![BuiltInFrame::new(method_name.clone(), "core:base")];
                 sub_for_call.extend(built_ins.for_call.iter().cloned());
                 self.active_forwarder_reads
                     .push((Some(reader.clone()), fwd));

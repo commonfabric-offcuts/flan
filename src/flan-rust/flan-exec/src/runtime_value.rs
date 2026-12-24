@@ -1211,23 +1211,6 @@ pub struct RawStackFrame {
     pub built_in: bool,
 }
 
-impl RawStackFrame {
-    /// Creates a frame for a host-written built-in method or function, with
-    /// `builtIn: true`, its name, and its declaring import source as its span's
-    /// `path`.
-    pub fn built_in(name: impl Into<Wtf8String>, source: &str) -> Self {
-        Self {
-            span: Some(Span {
-                path: Some(source.to_string()),
-                start: None,
-                length: None,
-            }),
-            name: Some(name.into()),
-            built_in: true,
-        }
-    }
-}
-
 /// Representation of an [`ErrorObject`]'s stack: either raw captured frames
 /// (materialized lazily by `.stack`) or a validated user-provided `Array`.
 #[derive(Clone, Debug)]
