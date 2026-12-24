@@ -2,6 +2,9 @@
 //! session editing, `Ctrl-C`, CRLF paste, and `PENDIN` termios restoration.
 
 #[cfg(unix)]
+mod common;
+
+#[cfg(unix)]
 mod unix_tests {
     use std::fs::OpenOptions;
     use std::io::{Read, Write};
@@ -9,6 +12,8 @@ mod unix_tests {
     use std::process::{Child, Command, ExitStatus, Stdio};
     use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
+
+    use crate::common::read_rest;
 
     fn flan_bin() -> &'static str {
         env!("CARGO_BIN_EXE_flan")
@@ -113,10 +118,12 @@ mod unix_tests {
         }
     }
 
-    /// Waits up to `timeout` for `child` to exit while draining `master_fd`.
+    /// Waits up to `timeout` for `child` to exit, reading from `master_fd` all that it
+    /// writes. `slave_fd` is to have been open here all along (see `read_rest()`).
     fn wait_draining(
         child: &mut Child,
         master_fd: libc::c_int,
+        slave_fd: libc::c_int,
         transcript: &mut Vec<u8>,
         timeout: Duration,
     ) -> Option<ExitStatus> {
@@ -136,6 +143,7 @@ mod unix_tests {
                 }
             }
             if let Some(status) = child.try_wait().expect("try_wait") {
+                read_rest(master_fd, slave_fd, transcript);
                 return Some(status);
             }
             if Instant::now() >= deadline {
@@ -151,8 +159,8 @@ mod unix_tests {
         use std::os::unix::process::ExitStatusExt;
 
         let (master, slave) = open_pty();
-        // SAFETY: `slave` is open, and owned by the `Stdio` from here on.
-        let stdin = unsafe { Stdio::from_raw_fd(slave) };
+        // SAFETY: `slave` is open, and its duplicate is owned by the `Stdio`.
+        let stdin = unsafe { Stdio::from_raw_fd(libc::dup(slave)) };
         let mut child = ChildGuard(
             flan_cmd()
                 .stdin(stdin)
@@ -179,11 +187,15 @@ mod unix_tests {
         let status = wait_draining(
             &mut child.0,
             master,
+            slave,
             &mut transcript,
             Duration::from_secs(5),
         );
-        // SAFETY: `master` is open, and not used after this.
-        unsafe { libc::close(master) };
+        // SAFETY: Both are open, and not used after this.
+        unsafe {
+            libc::close(slave);
+            libc::close(master);
+        }
 
         assert_eq!(status.expect("still running").signal(), Some(libc::SIGINT));
     }
@@ -320,13 +332,19 @@ mod unix_tests {
 
         // Exit cleanly and verify exact termios restoration (no PENDIN left).
         master_file.write_all(b"/exit\r").unwrap();
-        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-            .unwrap_or_else(|| {
-                panic!(
-                    "flan did not exit after /exit; transcript={:?}",
-                    String::from_utf8_lossy(&log)
-                )
-            });
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            slave,
+            &mut log,
+            Duration::from_secs(5),
+        )
+        .unwrap_or_else(|| {
+            panic!(
+                "flan did not exit after /exit; transcript={:?}",
+                String::from_utf8_lossy(&log)
+            )
+        });
         assert_eq!(status.code(), Some(0));
 
         let mut after: libc::termios = unsafe { std::mem::zeroed() };
@@ -541,8 +559,14 @@ mod unix_tests {
 
         // 7. Trailing input after Ctrl-D in the same write is never evaluated.
         master_file.write_all(b"\x04999 + 1\r").unwrap();
-        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-            .expect("flan did not exit on Ctrl-D");
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            slave,
+            &mut log,
+            Duration::from_secs(5),
+        )
+        .expect("flan did not exit on Ctrl-D");
         assert_eq!(status.code(), Some(0));
         assert!(
             !String::from_utf8_lossy(&log).contains("1000\r\n"),
@@ -588,8 +612,14 @@ mod unix_tests {
         let mark = log.len();
         let pid = child.0.id() as libc::pid_t;
         assert_eq!(unsafe { libc::kill(pid, libc::SIGTERM) }, 0);
-        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-            .expect("flan did not exit on SIGTERM");
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            slave,
+            &mut log,
+            Duration::from_secs(5),
+        )
+        .expect("flan did not exit on SIGTERM");
         assert_eq!(status.signal(), Some(libc::SIGTERM));
         assert!(
             String::from_utf8_lossy(&log[mark..]).contains("\x1b[?2004l\x1b[>4;0m"),
@@ -809,8 +839,14 @@ mod unix_tests {
             );
 
             master_file.write_all(b"\x04").unwrap();
-            let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-                .expect("child did not exit");
+            let status = wait_draining(
+                &mut child.0,
+                master,
+                slave,
+                &mut log,
+                Duration::from_secs(5),
+            )
+            .expect("child did not exit");
             assert_eq!(status.code(), Some(0));
 
             let mut after: libc::termios = unsafe { std::mem::zeroed() };
@@ -955,8 +991,14 @@ mod unix_tests {
             );
 
             master_file.write_all(b"\x04").unwrap();
-            let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-                .expect("resumed child did not exit");
+            let status = wait_draining(
+                &mut child.0,
+                master,
+                slave,
+                &mut log,
+                Duration::from_secs(5),
+            )
+            .expect("resumed child did not exit");
             assert_eq!(status.code(), Some(0));
             unsafe { libc::close(slave) };
             drop(master_file);
@@ -1168,8 +1210,14 @@ mod unix_tests {
         );
 
         master_file.write_all(b"\x04").unwrap();
-        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-            .expect("child did not exit");
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            slave,
+            &mut log,
+            Duration::from_secs(5),
+        )
+        .expect("child did not exit");
         assert_eq!(status.code(), Some(0));
         unsafe { libc::close(slave) };
         drop(master_file);
@@ -1237,8 +1285,14 @@ mod unix_tests {
             );
 
             master_file.write_all(b"\x04").unwrap();
-            let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-                .expect("child did not exit");
+            let status = wait_draining(
+                &mut child.0,
+                master,
+                slave,
+                &mut log,
+                Duration::from_secs(5),
+            )
+            .expect("child did not exit");
             assert_eq!(status.code(), Some(0));
             unsafe { libc::close(slave) };
             drop(master_file);
@@ -1339,8 +1393,14 @@ mod unix_tests {
         );
 
         master_file.write_all(b"\x04").unwrap();
-        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-            .expect("dumb child did not exit");
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            slave,
+            &mut log,
+            Duration::from_secs(5),
+        )
+        .expect("dumb child did not exit");
         assert_eq!(status.code(), Some(0));
         unsafe { libc::close(slave) };
         drop(master_file);
@@ -1387,13 +1447,19 @@ mod unix_tests {
             master_file
                 .write_all(format!("{entry}\r").as_bytes())
                 .unwrap();
-            let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-                .unwrap_or_else(|| {
-                    panic!(
-                        "session did not exit for `{entry}`; output={:?}",
-                        String::from_utf8_lossy(&log)
-                    )
-                });
+            let status = wait_draining(
+                &mut child.0,
+                master,
+                slave,
+                &mut log,
+                Duration::from_secs(5),
+            )
+            .unwrap_or_else(|| {
+                panic!(
+                    "session did not exit for `{entry}`; output={:?}",
+                    String::from_utf8_lossy(&log)
+                )
+            });
             assert_eq!(
                 status.code(),
                 Some(expected_status),
@@ -1500,8 +1566,14 @@ mod unix_tests {
             String::from_utf8_lossy(&log[mark..])
         );
         master_file.write_all(b"\x03").unwrap();
-        let status = wait_draining(&mut child.0, master, &mut log, Duration::from_secs(5))
-            .expect("Ctrl-C session did not exit");
+        let status = wait_draining(
+            &mut child.0,
+            master,
+            slave,
+            &mut log,
+            Duration::from_secs(5),
+        )
+        .expect("Ctrl-C session did not exit");
         assert_eq!(status.code(), Some(1));
         let text = String::from_utf8_lossy(&log).replace("\r\n", "\n");
         assert!(

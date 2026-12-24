@@ -911,6 +911,14 @@ pub fn is_io_interrupted() -> bool {
     INTERRUPT_IO_ACTIVE.load(Ordering::Relaxed) && SIGINT_RECEIVED.load(Ordering::Relaxed)
 }
 
+/// Waits until a read of `fd` would not block, or a `SIGINT` arrives which is to
+/// interrupt it (see [`is_io_interrupted`]), so that one cannot come between a check for
+/// it and a read which then blocks. Where none is to, this doesn't wait.
+#[cfg(unix)]
+pub(crate) fn wait_to_read_unless_interrupted(fd: libc::c_int) {
+    unix::wait_to_read_unless_interrupted(fd);
+}
+
 /// RAII scope that activates `SIGINT` interruption of blocking reads/writes
 /// during an interactive entry's evaluation and result printing, clearing any
 /// stale or trailing `SIGINT` at both boundaries.
@@ -1000,12 +1008,12 @@ mod unix {
     use flan::tty::{Rgb, TERMINAL_QUERY, scan_terminal_reply};
 
     use super::{
-        FATAL_HANDLERS_INSTALLED, QUERY_FD, QUERY_KEYS_AS_INPUT, QUERY_SAVED_TERMIOS,
-        QUERY_STOP_BUF, QUERY_STOP_BUF_CAP, QUERY_STOP_LEN, QUERY_STOPPED, QUERY_TERMIOS_ACTIVE,
-        RAW_MODE_ACTIVE, SAVED_TERMIOS, SAVED_TERMIOS_VALID, SESSION_HANDLERS_INSTALLED,
-        SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED, SIGWINCH_PIPE_READ,
-        WaitPromptEvent, drain_sigwinch, handle_fatal, handle_query_sigtstp, query_signal_set,
-        wait_until_foreground,
+        FATAL_HANDLERS_INSTALLED, INTERRUPT_IO_ACTIVE, QUERY_FD, QUERY_KEYS_AS_INPUT,
+        QUERY_SAVED_TERMIOS, QUERY_STOP_BUF, QUERY_STOP_BUF_CAP, QUERY_STOP_LEN, QUERY_STOPPED,
+        QUERY_TERMIOS_ACTIVE, RAW_MODE_ACTIVE, SAVED_TERMIOS, SAVED_TERMIOS_VALID,
+        SESSION_HANDLERS_INSTALLED, SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED,
+        SIGWINCH_PIPE_READ, WaitPromptEvent, drain_sigwinch, handle_fatal, handle_query_sigtstp,
+        query_signal_set, wait_until_foreground,
     };
 
     const SUSPEND_TIMEOUT: Duration = Duration::from_millis(100);
@@ -1520,6 +1528,7 @@ mod unix {
             None
         };
 
+        let held = HeldSigint::new();
         loop {
             if SIGINT_RECEIVED.load(Ordering::SeqCst) {
                 return WaitPromptEvent::Sigint;
@@ -1541,32 +1550,15 @@ mod unix {
             };
             let max_fd = winch_fd.map_or(libc::STDIN_FILENO, |wfd| wfd.max(libc::STDIN_FILENO));
 
-            let mut tv = libc::timeval {
-                tv_sec: 0,
-                tv_usec: 0,
-            };
-            let tv_ptr = if let Some(dl) = deadline {
-                let Some(rem) = dl.checked_duration_since(Instant::now()) else {
-                    return WaitPromptEvent::Timeout;
-                };
-                tv.tv_sec = rem.as_secs().min(libc::time_t::MAX as u64) as libc::time_t;
-                tv.tv_usec = rem.subsec_micros() as libc::suseconds_t;
-                &raw mut tv
-            } else {
-                std::ptr::null_mut()
+            let remaining = match deadline {
+                None => None,
+                Some(dl) => match dl.checked_duration_since(Instant::now()) {
+                    None => return WaitPromptEvent::Timeout,
+                    left => left,
+                },
             };
 
-            // SAFETY: `fds` is initialized, `max_fd + 1 <= FD_SETSIZE`, and
-            // `tv_ptr` is either null or points to a valid `timeval`.
-            let rc = unsafe {
-                libc::select(
-                    max_fd + 1,
-                    fds as *mut libc::fd_set,
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    tv_ptr,
-                )
-            };
+            let rc = held.select(max_fd + 1, fds, remaining);
             if rc < 0 {
                 if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                     if SIGINT_RECEIVED.load(Ordering::SeqCst) {
@@ -1591,6 +1583,98 @@ mod unix {
             }
             if unsafe { libc::FD_ISSET(libc::STDIN_FILENO, fds) } {
                 return WaitPromptEvent::Readable;
+            }
+        }
+    }
+
+    /// `SIGINT`, held back for as long as this lives, but for within [`Self::select`]. So
+    /// one which arrives after a check of `SIGINT_RECEIVED` ends the wait which follows.
+    struct HeldSigint {
+        /// The signal mask from before.
+        mask: libc::sigset_t,
+    }
+
+    impl HeldSigint {
+        fn new() -> Self {
+            let mut held = MaybeUninit::<libc::sigset_t>::uninit();
+            let mut mask = MaybeUninit::<libc::sigset_t>::uninit();
+            // SAFETY: Each `sigset_t` is written before it's read.
+            unsafe {
+                libc::sigemptyset(held.as_mut_ptr());
+                libc::sigaddset(held.as_mut_ptr(), libc::SIGINT);
+                libc::sigprocmask(libc::SIG_BLOCK, held.as_ptr(), mask.as_mut_ptr());
+                Self {
+                    mask: mask.assume_init(),
+                }
+            }
+        }
+
+        /// Waits as `select()` does, for any of the first `count` descriptors which
+        /// are in `fds` to become readable, for as long as `timeout`, if there is one.
+        fn select(
+            &self,
+            count: libc::c_int,
+            fds: &mut libc::fd_set,
+            timeout: Option<Duration>,
+        ) -> libc::c_int {
+            let timeout = timeout.map(|t| libc::timespec {
+                tv_sec: t.as_secs().min(libc::time_t::MAX as u64) as libc::time_t,
+                tv_nsec: t.subsec_nanos() as libc::c_long,
+            });
+            // SAFETY: `fds` and the mask are initialized, and the timeout is null or a
+            // valid `timespec`.
+            unsafe {
+                libc::pselect(
+                    count,
+                    fds,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    timeout
+                        .as_ref()
+                        .map_or(std::ptr::null(), std::ptr::from_ref),
+                    &self.mask,
+                )
+            }
+        }
+    }
+
+    impl Drop for HeldSigint {
+        fn drop(&mut self) {
+            // SAFETY: The mask is the one which `new()` found.
+            unsafe {
+                libc::sigprocmask(libc::SIG_SETMASK, &self.mask, std::ptr::null_mut());
+            }
+        }
+    }
+
+    pub(super) fn wait_to_read_unless_interrupted(fd: libc::c_int) {
+        if !INTERRUPT_IO_ACTIVE.load(Ordering::Relaxed)
+            || fd < 0
+            || (fd as usize) >= libc::FD_SETSIZE
+        {
+            return;
+        }
+        // SAFETY: These take a descriptor, and nothing.
+        let (foreground, own) = unsafe { (libc::tcgetpgrp(fd), libc::getpgrp()) };
+        if foreground > 0 && foreground != own {
+            // The read of a terminal stops a job in the background, and waiting would not.
+            return;
+        }
+
+        let held = HeldSigint::new();
+        while !SIGINT_RECEIVED.load(Ordering::SeqCst) {
+            let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+            // SAFETY: `fd` is in `0..FD_SETSIZE`.
+            let fds = unsafe {
+                libc::FD_ZERO(fds.as_mut_ptr());
+                libc::FD_SET(fd, fds.as_mut_ptr());
+                fds.assume_init_mut()
+            };
+            let is_interrupted = held.select(fd + 1, fds, None) < 0
+                && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted;
+            if !is_interrupted {
+                // An error of the descriptor is for the read to find.
+                return;
             }
         }
     }
