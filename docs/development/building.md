@@ -1323,7 +1323,10 @@ Runs the unit tests three ways:
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
   bundles the tree's `*/test/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
-* `cargo test` and `cargo test --release` in the Rust workspace.
+* `cargo test` and `cargo test --release` in the Rust workspace, the latter
+  without the link-time optimization of the release build, which would be done
+  again for each test program, and changes nothing which the tests check. The
+  conformance suite can be run on the release build itself (see "Building").
 
 `--node`, `--browser`, or `--rust` selects runs; <code>--tree=<i>name</i></code>
 (repeatable) selects JS trees; `--build` runs `scripts/dev-build --js` first,
