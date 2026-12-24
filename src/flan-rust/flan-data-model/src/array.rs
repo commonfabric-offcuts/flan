@@ -170,10 +170,24 @@ impl FabricArray {
     /// Iterates over the array's elements and maximal runs of holes in index
     /// order, taking O(1) time per run of holes regardless of its length.
     pub fn items(&self) -> ArrayItems<'_> {
+        self.items_from(0)
+    }
+
+    /// Iterates like [`items`](Self::items), but starting at index `from`,
+    /// without visiting what is before it. If `from` is inside a run of holes,
+    /// the first item is just the rest of that run.
+    pub fn items_from(&self, from: usize) -> ArrayItems<'_> {
+        let storage = self.storage_ref();
+        let entry_pos = match storage {
+            Some(ArrayStorage::Sparse { entries, .. }) => {
+                entries.partition_point(|(index, _)| *index < from)
+            }
+            _ => from,
+        };
         ArrayItems {
-            storage: self.storage_ref(),
-            entry_pos: 0,
-            cursor: 0,
+            storage,
+            entry_pos,
+            cursor: from,
         }
     }
 
@@ -292,6 +306,15 @@ impl FabricArrayBuilder {
         Self::default()
     }
 
+    /// Creates an empty builder with room for `size` elements, not counting
+    /// holes.
+    pub fn with_capacity(size: usize) -> Self {
+        Self {
+            len: 0,
+            state: BuilderState::Dense(Vec::with_capacity(size)),
+        }
+    }
+
     /// Returns the builder's current length, holes included.
     pub fn len(&self) -> usize {
         self.len
@@ -335,12 +358,19 @@ impl FabricArrayBuilder {
             return Err(RuntimeError::array_too_long());
         }
         if let BuilderState::Dense(values) = &mut self.state {
-            let dense = std::mem::take(values);
-            let entries: Vec<(usize, Value)> = dense.into_iter().enumerate().collect();
+            let entries = std::mem::take(values).into_iter().enumerate().collect();
             self.state = BuilderState::Sparse(entries);
         }
         self.len = new_len as usize;
         Ok(())
+    }
+
+    /// Gives up building, and returns the elements so far, each with its index.
+    pub fn into_entries(self) -> Vec<(usize, Value)> {
+        match self.state {
+            BuilderState::Dense(values) => values.into_iter().enumerate().collect(),
+            BuilderState::Sparse(entries) => entries,
+        }
     }
 
     /// Finishes building and returns the immutable [`FabricArray`].
@@ -357,6 +387,59 @@ impl FabricArrayBuilder {
         };
         FabricArray {
             storage: Some(Arc::new(storage)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Gets a comparable form of an item: its index, and its element or its
+    /// count of holes.
+    fn shown(item: ArrayItem<'_>) -> (usize, Result<String, usize>) {
+        match item {
+            ArrayItem::Value { index, value } => (index, Ok(format!("{value:?}"))),
+            ArrayItem::Holes { index, count } => (index, Err(count)),
+        }
+    }
+
+    #[test]
+    fn items_from_gives_the_rest_of_the_items() {
+        // Each array is given as its elements, with `0` for a hole.
+        let arrays: [&[i64]; 6] = [
+            &[],
+            &[1, 2, 1, 3],
+            &[0, 0, 0],
+            &[0, 0, 1, 0, 0, 0, 2, 1, 0, 0],
+            &[1, 0, 2],
+            &[0, 1, 0, 0, 2],
+        ];
+
+        for slots in arrays {
+            let array = FabricArray::from_slots(
+                slots
+                    .iter()
+                    .map(|&n| (n != 0).then(|| Value::int(n)))
+                    .collect(),
+            )
+            .unwrap();
+
+            for from in 0..=slots.len() {
+                let expected: Vec<_> = array
+                    .items()
+                    .filter_map(|item| match item {
+                        ArrayItem::Holes { index, count } if index < from => {
+                            let end = index + count;
+                            (end > from).then(|| (from, Err(end - from)))
+                        }
+                        item => Some(shown(item)).filter(|(index, _)| *index >= from),
+                    })
+                    .collect();
+                let got: Vec<_> = array.items_from(from).map(shown).collect();
+
+                assert_eq!(got, expected, "{slots:?} from {from}");
+            }
         }
     }
 }

@@ -2344,6 +2344,54 @@ fn string_search_and_split_code_point_semantics() {
 }
 
 #[test]
+fn array_slices_and_searches_from_every_index() {
+    // `items` has the slots which the array should have. A function makes an
+    // array one of objects as well as of data.
+    let src = r#"
+const f = fn () => 1;
+let wrong = [];
+let checked = 0;
+fn check(items) {
+  const len = items.length;
+  let from = 0;
+  while (from <= len) {
+    let to = from;
+    while (to <= len) {
+      const slice = items[from..!to];
+      let same = slice.length == (to - from);
+      let i = from;
+      while (i < to) {
+        if ((slice[i - from] ?? @hole) :!=: (items[i] ?? @hole)) { same = false };
+        i += 1
+      };
+      if (!same) { wrong = [...wrong, [from, to]] };
+      checked += 1;
+      to += 1
+    };
+    let at = from;
+    while ((at < len) && ((items[at] ?? @hole) :!=: 1)) { at += 1 };
+    const expected = (at < len) ? at : @none;
+    if (((items.locate(1, :from) ?? @none) :!=: expected)
+        || ((items.locateSeq([1], :from) ?? @none) :!=: expected)) {
+      wrong = [...wrong, from]
+    };
+    from += 1
+  }
+}
+check([]);
+check([1, 2, 1, 3]);
+check([f, 1, 2, 1, f]);
+check([hole * 2, 1, hole * 3, 2, 1, hole * 2]);
+check([hole * 2, 1, hole * 3, f, 1, hole * 2]);
+=> [wrong, checked]
+"#;
+    assert_eq!(
+        eval_debug(src, ParseMode::Program).0.as_deref(),
+        Some("[[],169]")
+    );
+}
+
+#[test]
 fn blob_and_array_search_methods() {
     assert_eq!(
         eval_debug("#0x[01020302].startsWith(1)", ParseMode::Eval)
@@ -3187,6 +3235,106 @@ fn sparse_huge_arrays_reject_holes_without_dense_allocation() {
         err_msg.contains("hole") && err_msg.contains("0"),
         "expected hole error for huge sparse array in intrinsics.message, got: {err_msg}"
     );
+}
+
+#[test]
+fn collection_changes_keep_order_and_holes() {
+    for (value, change, expected) in [
+        // The last record which has a key gives its value.
+        (
+            "{ a: 1, b: 1 }",
+            "x.overlay({ a: 2 }, { b: 3 })",
+            "{a:2,b:3}",
+        ),
+        (
+            "{ a: 1, b: Int }",
+            "x.overlay({ b: 2 }, { b: 3 })",
+            "{a:1,b:3}",
+        ),
+        (
+            "{ a: 1, b: 1 }",
+            "x.overlay({ a: Int }, { c: 3 })",
+            "{a:#Class(Int),b:1,c:3}",
+        ),
+        ("{ a: 1, b: 1 }", "x.with(@a, 2)", "{a:2,b:1}"),
+        ("{ a: 1, b: 1 }", "x.with(@a, Int)", "{a:#Class(Int),b:1}"),
+        ("{ a: Int, b: 1 }", "x.with(@a, 2)", "{a:2,b:1}"),
+        ("{ a: Int, b: 1 }", "x.without(@a)", "{b:1}"),
+        // `map` keeps holes, wherever they are.
+        (
+            "[1, 2]",
+            "[...intrinsics.emptyArray(2), ...x, ...intrinsics.emptyArray(3)].map(fn (i, y) => i + y)",
+            "[hole*2,3,5,hole*3]",
+        ),
+        (
+            "[1, 2]",
+            "x.concat(intrinsics.emptyArray(1)).map(fn (unused i, y) => y)",
+            "[1,2,hole]",
+        ),
+        // `filter` leaves them out, even if it keeps every element.
+        (
+            "[1, 2]",
+            "x.concat(intrinsics.emptyArray(1), x).filter(fn (unused i, unused y) => true)",
+            "[1,2,1,2]",
+        ),
+        (
+            "[1, Int]",
+            "x.concat(intrinsics.emptyArray(1)).filter(fn (unused i, unused y) => true)",
+            "[1,#Class(Int)]",
+        ),
+    ] {
+        let src = format!("const change = fn (x) => {change}\n=> change({value})");
+        let (rendered, _) = eval_debug(&src, ParseMode::Program);
+        assert_eq!(rendered.as_deref(), Some(expected), "{src}");
+    }
+}
+
+#[test]
+fn array_walks_keep_what_they_hold_through_a_collection_at_every_allocation() {
+    // In each, nothing but the walk refers to the array it walks, or to what
+    // it has collected so far, and the functions called allocate.
+    let make = r#"
+        const make = fn (n) => fn () => (fn () => n)()
+        const holes = intrinsics.emptyArray(2)
+    "#;
+    let cases = [
+        (
+            r#"
+                let sum = 0
+                [make(1), make(2), ...holes, make(3)].forEach(fn (i, f) { sum += f() * (i + 1) })
+                => sum
+            "#,
+            "20",
+        ),
+        (
+            r#"
+                const makeNext = fn (i, f) => make(i + ((i == 0) ? f : f()))
+                const call = fn (unused i, f) => f()
+                => [7, make(1), make(2), ...holes, make(3)].map(makeNext).map(call)
+            "#,
+            "[7,2,4,hole*2,8]",
+        ),
+        (
+            r#"
+                const call = fn (unused i, f) => f()
+                const isKept = fn (unused i, f) => f() != 2
+                => [make(1), make(2), ...holes, make(3), make(4)].filter(isKept).map(call)
+            "#,
+            "[1,3,4]",
+        ),
+    ];
+
+    for (body, expected) in cases {
+        let (mut session, _) = new_session();
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        let src = format!("{make}{body}");
+        let res = session
+            .eval(&src, Some("program"), ParseMode::Program)
+            .unwrap_or_else(|e| panic!("{}", session.format_error(&e, Some(&src), None)))
+            .expect("non-void");
+        let rendered = stringify_runtime_debug(&res, Layout::Compact).unwrap();
+        assert_eq!(rendered, expected, "{body}");
+    }
 }
 
 #[test]
