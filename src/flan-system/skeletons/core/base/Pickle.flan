@@ -209,9 +209,9 @@ tag         ::= (component ".")+ component ("@" version)?
   syntax](../../../../../docs/flan/values.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
-  followed by an identifier other than `base64` and `quant` (which begin
-  forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget` alone, is
-  a syntax error, whatever follows it
+  followed by an identifier other than `base64`, `hash`, and `quant` (which
+  begin forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget`
+  alone, is a syntax error, whatever follows it
   (``The pickle tag `widget` must be quoted: write `#"widget"`.``). Such a
   tag is written quoted: `#"widget"(1)`.
 * The tag may be a

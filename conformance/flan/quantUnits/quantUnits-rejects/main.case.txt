@@ -1,8 +1,8 @@
 #
 # A program's `quant` is held to the rest of the `quant` syntax: `[` after
-# `#quant`, a unit (a tag or a string, never a part), the `:`, exactly one
-# number literal (never a part or another expression), and `]`. As FVAL1 input,
-# a quoted unit is the error, found first.
+# `#quant`, a unit, the `:`, exactly one expression, and `]`. As FVAL1 input, a
+# quoted unit is the error, found first, and a part in either place is one.
+# (What expressions a program's may have is in `computedValues-quantAndHash`.)
 #
 
 reject-1.flan:
@@ -27,43 +27,43 @@ reject-2.flan:
 #quant [(@x): 1]
 -- no-newline
 
-$ fvi --no-read --load-from=reject-2.flan
+$ fvi --read-format=fval1:whole-file < reject-2.flan
 --
 stderr:
-reject-2.flan:1:9: Unexpected token `(`; expected a unit.
+stdin:1:9: Unexpected token `(`; expected a unit.
 --
-exit 2
+exit 1
 
 reject-3.flan:
 #quant [x: (1)]
 -- no-newline
 
-$ fvi --no-read --load-from=reject-3.flan
+$ fvi --read-format=fval1:whole-file < reject-3.flan
 --
 stderr:
-reject-3.flan:1:12: Unexpected token `(`; expected a number.
+stdin:1:12: Unexpected token `(`; expected a number.
 --
-exit 2
+exit 1
 
 reject-4.flan:
 #quant [x: it]
 -- no-newline
 
-$ fvi --no-read --load-from=reject-4.flan
+$ fvi --read-format=fval1:whole-file < reject-4.flan
 --
 stderr:
-reject-4.flan:1:12: Unexpected token `it`; expected a number.
+stdin:1:12: Unexpected token `it`; expected a number.
 --
-exit 2
+exit 1
 
 reject-5.flan:
-#quant [x: 1 .class.name]
+#quant [x: 1 2]
 -- no-newline
 
 $ fvi --no-read --load-from=reject-5.flan
 --
 stderr:
-reject-5.flan:1:14: Unexpected token `.`; expected `]`.
+reject-5.flan:1:14: Unexpected token `2`; expected `]`.
 --
 exit 2
 
@@ -74,7 +74,7 @@ reject-6.flan:
 $ fvi --no-read --load-from=reject-6.flan
 --
 stderr:
-reject-6.flan:1:11: Unexpected token `]`; expected a number.
+reject-6.flan:1:11: Unexpected token `]`; expected an expression.
 --
 exit 2
 

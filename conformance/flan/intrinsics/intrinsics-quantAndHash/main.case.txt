@@ -1,7 +1,7 @@
 #
 # The intrinsics object's methods that make a `quant` and a `hash` of their
-# parts: `quantFrom(<unit>, <value>)` and `hashFrom(<tag>, <blob>)`. No form
-# calls them, since a literal of either has no expression in it.
+# parts: `quantFrom(<unit>, <value>)` and `hashFrom(<tag>, <blob>)`, which
+# the forms call (see `computedValues-quantAndHash`).
 #
 # Style departure: lines of the program files run past 80 columns: each is a row
 # of a table of cases.

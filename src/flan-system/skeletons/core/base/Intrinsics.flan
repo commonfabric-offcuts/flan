@@ -16,14 +16,11 @@ are not calls of a value's own methods.
 
 Every program has it as `intrinsics`, without an import. Most of it is for the
 calls which parsing generates, and a program mostly writes the form instead:
-`a + b`, and not `intrinsics."infix +"(a, b)`. These are for a program to call:
+`a + b`, and not `intrinsics."infix +"(a, b)`. These two are for a program to
+call:
 
 * [`.iota()`](#iota), which makes an `iota`.
 * [`.exit`](#exit), the breaker which ends the program's run.
-* [`.quantFrom()`](#quantfrom), which makes a [`quant`](./Quant.flan) of a unit
-  and a number.
-* [`.hashFrom()`](#hashfrom), which makes a [`hash`](./Hash.flan) of an
-  algorithm tag and a `blob`.
 
 ## Overview and semantics
 
@@ -35,8 +32,9 @@ of Flan which are not calls of a value's own methods are defined as: each
 the [coercion
 operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) `as`,
 is a call of one of its methods, and so is each
-[template](../../../../../docs/flan/templates.md#templates), each [pickle
-literal](./Pickle.flan#flan-syntax) with an expression in it, each
+[template](../../../../../docs/flan/templates.md#templates), each
+[pickle](./Pickle.flan#flan-syntax), [`quant`](./Quant.flan#flan-syntax), and
+[`hash`](./Hash.flan#flan-syntax) literal with an expression in it, each
 [message](./Message.flan#flan-syntax), and each array and record literal with an
 expression, a spread, or a `delete` entry in it begins with a call of its
 methods that make arrays and records.
@@ -86,10 +84,10 @@ true
 
 ## The operators call it directly
 
-An operator, a template, a spread, or a pickle, array, or record literal with an
-expression in it, calls the intrinsics object's method without looking up any
-variable, so what a program binds the name `intrinsics` to in an inner scope (or
-any other name) has no bearing on what the operator does. (At a program's top,
+An operator, a template, a spread, or a compound, `quant`, or `hash` literal
+with an expression in it, calls the intrinsics object's method without looking
+up any variable, so what a program binds the name `intrinsics` to in an inner
+scope (or any other name) has no bearing on what the operator does. (At a program's top,
 `intrinsics` is the prelude's, and may not be declared again.) In a program's
 [AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of such a call
 is an `Intrinsics` node, which stands for the object itself.
@@ -110,14 +108,13 @@ The methods are of these kinds:
   values](../../../../../docs/flan/comparing.md#what-an-operator-does) has what
   the comparison methods do.
 * What the other forms call: [`.interpolate()`](#interpolate),
-  [`.pickleFrom()`](#picklefrom), [`.message()`](#message),
-  [`.array()`](#array-1), [`.emptyArray()`](#emptyarray), and
-  [`.record()`](#record-1).
+  [`.pickleFrom()`](#picklefrom), [`.quantFrom()`](#quantfrom),
+  [`.hashFrom()`](#hashfrom), [`.message()`](#message), [`.array()`](#array-1),
+  [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
   [`core:base`](../../../../../docs/flan/imports.md#core) instead.
-* What no form calls: [`.iota()`](#iota), [`.exit`](#exit),
-  [`.quantFrom()`](#quantfrom), and [`.hashFrom()`](#hashfrom).
+* [`.iota()`](#iota) and [`.exit`](#exit).
 
 Each argument of a method must be a value. A call with a number of arguments
 which the method does not take is a [runtime
@@ -886,10 +883,10 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`hash`](./Hash.flan) of an algorithm tag and a payload. A [hash
-  literal](./Hash.flan#flan-syntax) has no expression in it, so this is how a
-  program makes one of parts which it computes. It hashes nothing, and does not
-  check the payload against the algorithm.
+  Makes a [`hash`](./Hash.flan) of an algorithm tag and a payload. It is what
+  the form [`#hash[...]`](./Hash.flan#flan-syntax) calls, but for one which is a
+  literal: `#hash[(t): b]` is `intrinsics.hashFrom(t, b)`. It hashes nothing, and
+  does not check the payload against the algorithm.
 
   It is not named `.hash()`, since every value has a method
   [`.hash()`](./Any.flan#hash), which makes the hash of that value. The
@@ -1062,9 +1059,9 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`quant`](./Quant.flan) of a unit and a value. A [`quant`
-  literal](./Quant.flan#flan-syntax) has no expression in it, so this is how a
-  program makes one of parts which it computes.
+  Makes a [`quant`](./Quant.flan) of a unit and a value. It is what a
+  [`quant` with an expression in it](./Quant.flan#flan-syntax) calls:
+  `#quant[(u): n]` is `intrinsics.quantFrom(u, n)`.
 
   ```console
   $ flan

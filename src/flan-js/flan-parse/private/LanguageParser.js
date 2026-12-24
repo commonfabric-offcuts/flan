@@ -1121,6 +1121,17 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses one expression between brackets, up to the `]` that ends it, which
+   * is left unconsumed, as in a bracket form.
+   *
+   * @override
+   * @returns {FlanExpression} The expression.
+   */
+  _impl_parseBracketExpression() {
+    return this.#parseBracketPart();
+  }
+
+  /**
    * Parses an expression among the entries of a compound literal, up to the
    * `,` or the closing bracket that ends it, which is left unconsumed.
    *
