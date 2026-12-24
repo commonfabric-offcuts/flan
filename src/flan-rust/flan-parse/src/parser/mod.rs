@@ -22,8 +22,8 @@ use std::fmt;
 
 use flan_ast::{
     ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
-    ImportDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag, Program, RecordKey,
-    RecordValue, ResultGuard, Statement, TemplateHole,
+    ImportDecl, MessageName, NamespaceRefUse, PairFormKind, ParamDecl, PickleTag, Program,
+    RecordKey, RecordValue, ResultGuard, Statement, TemplateHole,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -263,6 +263,8 @@ fn parse_program_inner<'a>(
             None
         },
         ident_names: parser.ident_names,
+        deferred_class_problem: parser.deferred_class_problem,
+        deferred_unused_problem: parser.deferred_unused_problem,
     })
 }
 
@@ -304,17 +306,8 @@ fn parse_imports_inner<'a>(
         &ScopeBindings::new(),
         ParseOptions::default(),
     );
-    let body = parser.parse_root()?;
-    if body.result.is_some() || !body.statements.is_empty() {
-        return Err(ParseError::Syntax(Box::new(SyntaxError::new(
-            "A prelude has import statements only.",
-            SyntaxLocation {
-                path: path.map(str::to_string),
-                line: None,
-                column: None,
-            },
-        ))));
-    }
+    parser.is_prelude = true;
+    let _body = parser.parse_root()?;
     if let Some(p) = path {
         let path_str = p.to_string();
         for imp in &mut parser.imports {
@@ -567,12 +560,14 @@ enum BlockPending {
     ExprStmtPrimary {
         first_pos: usize,
         first_was_paren: bool,
+        first_is_reserved: bool,
         signed: bool,
         doc_pos: Option<usize>,
         marked_unused: Option<usize>,
         exported: Option<usize>,
     },
     ExprStmtDone {
+        first_pos: usize,
         outer_stmt_nesting: Option<usize>,
         doc_pos: Option<usize>,
         marked_unused: Option<usize>,
@@ -747,6 +742,11 @@ enum PickleState {
         has_expr: bool,
         open_paren_pos: usize,
     },
+}
+
+enum PairFormState {
+    ComputedTag { open_paren_pos: usize },
+    Value { tag: PickleTag },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -983,6 +983,12 @@ enum ParseFrame {
         open_pos: usize,
         state: PickleState,
     },
+    ValuePairForm {
+        kind: PairFormKind,
+        open_pos: usize,
+        open_bracket_pos: usize,
+        state: PairFormState,
+    },
     ValueParenEntry,
     ValueExprEntry,
     ValueOptionalEntry,
@@ -1071,6 +1077,22 @@ impl DeclScopes {
     }
 
     #[inline]
+    fn get_in_current(&self, name: &Wtf8String) -> Option<DeclKind> {
+        self.stacks
+            .get(name)
+            .and_then(|s| s.last())
+            .and_then(|&(d, k)| (d == self.depth).then_some(k))
+    }
+
+    #[inline]
+    fn depth_of(&self, name: &Wtf8String) -> usize {
+        self.stacks
+            .get(name)
+            .and_then(|s| s.last())
+            .map_or(0, |&(d, _)| d)
+    }
+
+    #[inline]
     fn contains_any(&self, name: &Wtf8String) -> bool {
         self.stacks.contains_key(name)
     }
@@ -1082,6 +1104,21 @@ impl DeclScopes {
             .and_then(|s| s.last())
             .map(|&(_, k)| k)
     }
+}
+
+struct DeferredAssignment {
+    name: Wtf8String,
+    text: String,
+    kind: Option<DeclKind>,
+    depth: usize,
+    first_pos: usize,
+    mark_pos: Option<usize>,
+}
+
+struct ClassScope {
+    start: usize,
+    depth: usize,
+    assignments: Vec<DeferredAssignment>,
 }
 
 struct Parser<'a> {
@@ -1105,6 +1142,22 @@ struct Parser<'a> {
     outer_namespace_refs: Vec<NamespaceRefUse>,
     ns_import_index: HashMap<Wtf8String, usize>,
     namespace_refs: HashSet<Wtf8String>,
+    /// Byte position where the last `<ns>.<name>` reference to each namespace
+    /// started (`LanguageParser.#namespaceUses`).
+    namespace_uses: HashMap<Wtf8String, usize>,
+    /// Whether the input is a prelude (`parse_imports`), allowing only
+    /// `import` statements (`LanguageParser.#isPrelude`).
+    is_prelude: bool,
+    /// Per-block start byte offset of the current contiguous run of `fn` /
+    /// `class` statements (`LanguageParser.#runStart`).
+    run_starts: Vec<Option<usize>>,
+    /// Active class body scopes, outermost first (`LanguageParser.#classScopes`).
+    class_scopes: Vec<ClassScope>,
+    /// First parser-detected class rule violation (`(cp_offset, message)`).
+    deferred_class_problem: Option<(usize, String)>,
+    /// First parser-detected `unused` constructor argument violation
+    /// (`(cp_offset, message)`).
+    deferred_unused_problem: Option<(usize, String)>,
     block_names: Vec<Wtf8String>,
     imports_open: bool,
     /// Whether nothing at the program's top has been read yet (for file doc
@@ -1188,6 +1241,12 @@ impl<'a> Parser<'a> {
             outer_namespace_refs: Vec::new(),
             ns_import_index: HashMap::new(),
             namespace_refs: HashSet::new(),
+            namespace_uses: HashMap::new(),
+            is_prelude: false,
+            run_starts: Vec::new(),
+            class_scopes: Vec::new(),
+            deferred_class_problem: None,
+            deferred_unused_problem: None,
             block_names: Vec::new(),
             imports_open: true,
             at_program_start: true,
@@ -1249,18 +1308,6 @@ impl<'a> Parser<'a> {
     #[cold]
     fn syn_msg(&self, offset: usize, msg: impl Into<String>) -> ParseError {
         self.syn(SyntaxError::new(msg, self.loc(offset)))
-    }
-
-    #[cold]
-    fn syn_msg_cp(&self, cp_offset: usize, msg: impl Into<String>) -> ParseError {
-        let byte_offset = match &self.cp_offsets {
-            None => cp_offset.min(self.src().len()),
-            Some(tbl) => tbl
-                .iter()
-                .position(|&cp| cp >= cp_offset)
-                .unwrap_or(self.src().len()),
-        };
-        self.syn_msg(byte_offset, msg)
     }
 
     #[cold]
@@ -1436,6 +1483,7 @@ impl<'a> Parser<'a> {
         let combined = combined_buf.into_string();
         let span = self.span_from(start);
 
+        self.namespace_uses.insert(namespace.clone(), start);
         self.namespace_refs.insert(combined.clone());
         if let Some(&idx) = self.ns_import_index.get(&namespace) {
             let bindings = &mut self.imports[idx].bindings;
@@ -1463,6 +1511,38 @@ impl<'a> Parser<'a> {
             name: combined,
             span,
         })
+    }
+
+    fn check_not_namespace(
+        &self,
+        name: &Wtf8String,
+        name_pos: usize,
+        start: Option<usize>,
+    ) -> Result<(), ParseError> {
+        if let (Some(start), Some(&use_pos)) = (start, self.namespace_uses.get(name))
+            && use_pos >= start
+        {
+            return Err(self.syn_msg(
+                name_pos,
+                format!(
+                    "Cannot declare `{}`: it is used above as a namespace.",
+                    reference_text_of(name)
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    fn note_class_problem(&mut self, cp: usize, message: String) {
+        if self.deferred_class_problem.is_none() {
+            self.deferred_class_problem = Some((cp, message));
+        }
+    }
+
+    fn note_unused_problem(&mut self, cp: usize, message: String) {
+        if self.deferred_unused_problem.is_none() {
+            self.deferred_unused_problem = Some((cp, message));
+        }
     }
 
     /// Lookahead telling whether `{` (just consumed) begins a block rather than
@@ -1665,6 +1745,7 @@ impl<'a> Parser<'a> {
         match task {
             Task::BlockBody { closer, no_result } => {
                 self.decl_scopes.push_scope();
+                self.run_starts.push(None);
                 self.nesting += 1;
 
                 let at_top = closer.is_none() && self.decl_scopes.depth() == 1;
@@ -2197,6 +2278,13 @@ impl<'a> Parser<'a> {
                 open_pos,
                 state,
             } => self.resume_value_pickle(depth, open_pos, state, ret, stack),
+
+            ParseFrame::ValuePairForm {
+                kind,
+                open_pos,
+                open_bracket_pos,
+                state,
+            } => self.resume_value_pair_form(kind, open_pos, open_bracket_pos, state, ret, stack),
 
             ParseFrame::ValueParenEntry => {
                 let Ret::Expr(pe) = ret else {

@@ -610,6 +610,8 @@ mod tests {
                     exports: Vec::new(),
                     doc: None,
                     span: None,
+                    deferred_class_problem: None,
+                    deferred_unused_problem: None,
                 };
                 let val = core_program_to_value(&prog).expect("serialize");
                 let back = program_from_value(&val).expect("read and check deep AST");

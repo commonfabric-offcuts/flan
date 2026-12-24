@@ -262,6 +262,8 @@ fn lower_program_inner(
             exports: program.exports.clone(),
             doc: program.doc.clone(),
             span: root_span,
+            deferred_class_problem: program.deferred_class_problem.clone(),
+            deferred_unused_problem: program.deferred_unused_problem.clone(),
         },
         top_block_depth,
         written_import_start,
@@ -787,6 +789,7 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishPickle {
+        method: &'static str,
         static_tag: Option<(Wtf8String, Option<Span>)>,
         span: Option<Span>,
     },
@@ -1235,7 +1238,11 @@ impl Lowerer {
                         })));
                 }
 
-                LowerWork::FinishPickle { static_tag, span } => {
+                LowerWork::FinishPickle {
+                    method,
+                    static_tag,
+                    span,
+                } => {
                     let payload = self.expr_results.pop().expect("pickle payload");
                     let tag_expr = match static_tag {
                         Some((tag, tag_span)) => sym_lit(tag, tag_span),
@@ -1243,7 +1250,7 @@ impl Lowerer {
                     };
                     self.expr_results.push(call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from("pickleFrom"),
+                        Wtf8String::from(method),
                         vec![tag_expr, payload],
                         span,
                     ));
@@ -1902,10 +1909,37 @@ impl Lowerer {
                     PickleTag::Computed(e) => (None, Some(e.as_ref())),
                 };
                 work.push(LowerWork::FinishPickle {
+                    method: "pickleFrom",
                     static_tag,
                     span: opt_span(span),
                 });
                 work.push(LowerWork::Expr(payload));
+                if let Some(te) = tag_expr {
+                    work.push(LowerWork::Expr(te));
+                }
+            }
+            Expr::PairForm {
+                kind,
+                tag,
+                value,
+                span,
+            } => {
+                let (static_tag, tag_expr) = match tag {
+                    PickleTag::Static { tag: t, span: ts } => {
+                        (Some((t.clone(), opt_span(ts))), None)
+                    }
+                    PickleTag::Computed(e) => (None, Some(e.as_ref())),
+                };
+                let method = match kind {
+                    flan_ast::PairFormKind::Quant => "quantFrom",
+                    flan_ast::PairFormKind::Hash => "hashFrom",
+                };
+                work.push(LowerWork::FinishPickle {
+                    method,
+                    static_tag,
+                    span: opt_span(span),
+                });
+                work.push(LowerWork::Expr(value));
                 if let Some(te) = tag_expr {
                     work.push(LowerWork::Expr(te));
                 }
@@ -4111,8 +4145,8 @@ mod tests {
                     syn.location,
                     SyntaxLocation {
                         path: Some("(prelude)".to_string()),
-                        line: None,
-                        column: None,
+                        line: Some(1),
+                        column: Some(1),
                     }
                 );
             }
