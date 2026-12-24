@@ -135,6 +135,14 @@ export class TimeCase {
       `fn f(x) => x + 1; let i = 0; while (i < ${n}) { i = f(i) }; => i`),
     new TimeCase('garbage made in a loop', 10000, (n) =>
       `let i = 0; let a = []; while (i < ${n}) { a = [i, { k: i }]; i += 1 }; => a.length`),
+    new TimeCase('garbage made after a peak of what is live', 6000, (n) => {
+      const zeros = TimeCase.#list(n, () => '0');
+      const maps  = TimeCase.#list(8, () => 'a.map(fn (-, -) => fn () => 0)');
+      const fns   = TimeCase.#list(8, () => 'fn () => 0');
+
+      return `fn peak() { const a = [${zeros}]; => [${maps}].length }\n`
+        + `const c = peak(); let i = 0; while (i < ${4 * n}) { unused const f = [${fns}]; i += 1 }; => c`;
+    }),
     new TimeCase('errors caught in a loop', 10000, (n) =>
       `let i = 0; while (i < ${n}) { try { throw #a@1 {} } catch { void }; i += 1 }; => i`),
     new TimeCase('writes in a loop', 10000, (n) =>
