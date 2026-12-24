@@ -52,15 +52,6 @@ pub(crate) struct ParsedHole {
     pub(crate) array_spec: Option<ArraySpec>,
 }
 
-/// Counts UTF-16 code units in a [`Wtf8String`] (matching JS `string.length`).
-pub(crate) fn utf16_len(s: &Wtf8String) -> usize {
-    let mut len = 0usize;
-    for cp in s.code_points() {
-        len += if cp > 0xffff { 2 } else { 1 };
-    }
-    len
-}
-
 /// Maps a template directive name to its [`DataFormatKind`], if it names one of
 /// the five print formats (`fval1`, `fvj1`, `json`, `jsonc`, `debug`).
 pub(crate) fn directive_format(name: &Wtf8String) -> Option<DataFormatKind> {
@@ -706,7 +697,7 @@ pub(crate) fn apply_widths(
         let width = BigInt::from(display_width_wtf8(&text));
         if &width < min {
             let padding = min - width;
-            let cur_u16 = BigInt::from(utf16_len(&text));
+            let cur_u16 = BigInt::from(text.utf16_len());
             if cur_u16 + &padding > BigInt::from(MAX_STRING_UTF16_LEN) {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::TextTooLong {
@@ -737,7 +728,7 @@ pub(crate) fn push_checked_utf16(
     piece: &Wtf8String,
     err_span: &Span,
 ) -> Result<(), EvalError> {
-    let add = utf16_len(piece);
+    let add = piece.utf16_len();
     if cur_u16_len.saturating_add(add) > MAX_STRING_UTF16_LEN {
         return Err(EvalError::Runtime(
             problem_err(Problem::TextTooLong {

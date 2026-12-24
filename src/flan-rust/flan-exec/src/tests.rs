@@ -2628,6 +2628,40 @@ fn string_map_enforces_max_string_length_utf16_bound() {
 }
 
 #[test]
+fn templates_enforce_max_string_length_utf16_bound() {
+    let max = flan_data_model::MAX_STRING_LENGTH;
+    let span = flan_util::Span::default();
+
+    // Each is a piece of a template's result: 40 UTF-16 code units.
+    let pieces: [&[u32]; 4] = [&[0x61; 40], &[0xe9; 40], &[0x1f600; 20], &{
+        let mut pairs = [0xd83d; 40];
+        pairs
+            .iter_mut()
+            .skip(1)
+            .step_by(2)
+            .for_each(|cp| *cp = 0xde00);
+        pairs
+    }];
+
+    for cps in pieces {
+        let piece = flan_util::Wtf8String::from_code_points(cps.iter().copied()).unwrap();
+        let push = |mut units: usize| {
+            let mut buf = flan_util::Wtf8Buf::new();
+            crate::templates::push_checked_utf16(&mut buf, &mut units, &piece, &span)
+                .map(|()| (units, buf.into_string()))
+        };
+
+        assert_eq!(push(max - 40).unwrap(), (max, piece.clone()));
+        let err = push(max - 39).unwrap_err();
+        assert!(err.ends_run());
+        assert_eq!(
+            err.format_with_source(None, None),
+            "Text too long: more than 268435440 UTF-16 code units."
+        );
+    }
+}
+
+#[test]
 fn template_literals_multiline_and_non_ascii_text() {
     assert_eq!(eval_debug("``", ParseMode::Eval).0.as_deref(), Some("\"\""));
     assert_eq!(
