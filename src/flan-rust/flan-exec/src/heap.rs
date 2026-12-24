@@ -258,7 +258,7 @@ pub(crate) struct CellEntry {
 
 /// The guards of a function (which may be a class's constructor, method, or helper), once
 /// they're evaluated. Its calls share them.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ResolvedFnGuards {
     /// The arguments' guards, aligned with `func_code.arg_guards`.
     pub(crate) arg_guards: Vec<Option<RuntimeValue>>,

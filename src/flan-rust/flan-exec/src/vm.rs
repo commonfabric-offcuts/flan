@@ -3150,6 +3150,9 @@ impl<'a> Vm<'a> {
 
     /// Evaluates the guards of a function which the current frame's code makes.
     fn eval_fn_guards(&self, fc: &FuncCode) -> Result<Rc<ResolvedFnGuards>, EvalError> {
+        if let Some(guards) = &fc.const_guards {
+            return Ok(Rc::clone(guards));
+        }
         let eval = |g: &CompiledGuardRef| {
             self.eval_guard_ref(g)
                 .map_err(|e| attach_span(e, || self.stamp(&fc.enclosing_span)))
@@ -3214,7 +3217,7 @@ impl<'a> Vm<'a> {
                 vat_id: self.current_vat,
                 name: fc.name.clone(),
                 captures: Vec::new(),
-                guards: Rc::default(),
+                guards: fc.const_guards.clone().unwrap_or_default(),
                 deferred_guards: None,
             });
             func_ids.push((handle.id, func_code_id));
@@ -7442,8 +7445,7 @@ impl<'a> Vm<'a> {
                 CompiledDef::Fn(func_code_id) => {
                     let fc = &code.funcs[func_code_id.0 as usize];
                     let captures = self.populate_captures(&fc.capture_specs);
-                    let deferred_guards = if !fc.arg_guards.is_empty() || fc.result_guard.is_some()
-                    {
+                    let deferred_guards = if fc.const_guards.is_none() {
                         let arg_sources = fc
                             .arg_guards
                             .iter()
@@ -7468,7 +7470,7 @@ impl<'a> Vm<'a> {
                         vat_id: self.current_vat,
                         name: fc.name.clone(),
                         captures,
-                        guards: Rc::default(),
+                        guards: fc.const_guards.clone().unwrap_or_default(),
                         deferred_guards,
                     });
                     let cid = st.cells[st.next_idx];
@@ -7913,6 +7915,9 @@ impl<'a> Vm<'a> {
 
         let eval_fn_guards = |fc_id: FuncCodeId| -> Result<Rc<ResolvedFnGuards>, EvalError> {
             let fc = &code.funcs[fc_id.0 as usize];
+            if let Some(guards) = &fc.const_guards {
+                return Ok(Rc::clone(guards));
+            }
             let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
             for g in &fc.arg_guards {
                 if g.is_static_member {
