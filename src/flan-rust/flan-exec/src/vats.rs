@@ -3709,20 +3709,22 @@ const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
     }
 
     #[test]
-    fn a_vat_has_just_so_many_frames_however_calls_come_and_go() {
+    fn call_depth_limits_fall_at_the_same_call_however_calls_come_and_go() {
         const SRC: &str = r##"
 import { flanCode } from core:dataFormats
 
-const kid = vats.make(flanCode.parse("""
+const text = flanCode.parse("""
   import { string } from core:dataFormats
 
   fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
   fn bounce(n, f) => (n == 0) ? 0 : 1 + f(n - 1, bounce)
   fn fail(n, f) { if (n == 0) { throw #my.boom@1(null) }; return [f(n - 1, fail)] }
+  fn dive(n, f) => (n == 0) ? f() : 1 + dive(n - 1, f)
   fn read(stream) => string.readToEnd(stream)
 
-  => { :down, :bounce, :fail, :read }
-""")).init()
+  => { :bounce, :dive, :down, :fail, :read }
+""")
+const kid = vats.make(text).init()
 
 class Stream {
   const f
@@ -3751,12 +3753,20 @@ fn downAfter(n) {
   return down(n)
 }
 
+// Goes 451 frames deep in each of 8 more vats, and then on in `kid`.
+const others = [1, 2, 3, 4, 5, 6, 7, 8].map(fn (-, -) => vats.make(text).init())
+fn through(i, n) {
+  if (i == others.length) { return kid[@down](n) }
+  return others[i][@dive](450, fn () => through(i + 1, n))
+}
+
 const go = fn (what, n) => ({
   down:      fn () => down(n),
   kidDown:   fn () => kid[@down](n),
   bounce:    fn () => bounce(n, kid[@bounce]),
   kidBounce: fn () => kid[@bounce](n, bounce),
   downAfter: fn () => downAfter(n),
+  through:   fn () => through(0, n),
   read:      fn () => kid[@read](new Stream(fn () => down(n)))
 })[what]()
 "##;
@@ -3769,6 +3779,8 @@ const go = fn (what, n) => ({
             ("kidBounce", 1018),
             ("downAfter", 507),
             ("read", 506),
+            // This one ends at the 4096 frames which all vats have.
+            ("through", 467),
         ] {
             for (n, fits) in [(most, true), (most + 1, false)] {
                 let mut session = crate::Session::with_streams(
