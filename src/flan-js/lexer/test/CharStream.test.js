@@ -352,6 +352,19 @@ describe('CharStream over a chunk source', () => {
     expect(() => stream.atEnd).toThrow(error);
   });
 
+  test('`startsWith()` reads ahead only while the text may be the literal', () => {
+    const stream = new CharStream((function* () {
+      yield* 'abcd';
+      throw new Error('Read on.');
+    })());
+
+    expect(stream.startsWith('bcdefg')).toBe(false);
+    expect(stream.startsWith('abx')).toBe(false);
+    expect(stream.startsWith('abc')).toBe(true);
+    expect(stream.startsWith('abcx')).toBe(false);
+    expect(() => stream.startsWith('abcde')).toThrow('Read on.');
+  });
+
   test('`lookAhead()` rewinds, whether what it does returns or throws', () => {
     const stream = new CharStream(chunkySource('abcdefghij'));
     const mark   = stream.mark();

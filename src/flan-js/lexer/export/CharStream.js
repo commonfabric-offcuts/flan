@@ -530,7 +530,9 @@ export class CharStream {
 
   /**
    * Indicates whether the given literal text is at the current position. The
-   * literal must be no longer than {@link CharStream.MAX_LOOKAHEAD}.
+   * literal must be no longer than {@link CharStream.MAX_LOOKAHEAD}. The stream
+   * reads ahead only while what it has may be the start of the literal, so
+   * that a value which is complete does not wait for more text.
    *
    * @param {string} literal The literal.
    * @returns {boolean} `true` iff the text at the current position starts
@@ -538,7 +540,14 @@ export class CharStream {
    */
   startsWith(literal) {
     CharStream.#checkLookahead(literal.length);
-    this.#ensure(literal.length);
+
+    while ((this.#buffer.length - this.#index) < literal.length) {
+      if (!literal.startsWith(this.#buffer.slice(this.#index))
+          || !this.#pull()) {
+        return false;
+      }
+    }
+
     return this.#buffer.startsWith(literal, this.#index);
   }
 

@@ -666,6 +666,31 @@ describe('parseNext()', () => {
     expect(source.pulled()).toBe(2);
   });
 
+  test.each`
+    text
+    ${'[]'}
+    ${'{ }'}
+    ${'{a: 1}'}
+    ${'"a"'}
+    ${'#0x[]'}
+    ${'#0x [ ]'}
+    ${'#0x[00]'}
+    ${'#base64[]'}
+    ${'#base64[AA ]'}
+    ${'#base64[fid1: AA]'}
+    ${'#quant[m: 1]'}
+    ${'#a@1[]'}
+    ${'#a@1{}'}
+    ${'#.a()'}
+  `('reads nothing past a value which is complete: $text', ({ text }) => {
+    const chunks = (function* () {
+      yield* text;
+      throw new Error('Read on.');
+    })();
+
+    expect(Fval1Parser.parseNext(chunks).value).not.toBeNull();
+  });
+
   test('locates an error from the `origin` read option', () => {
     const origin = { line: 3, column: 5 };
 
