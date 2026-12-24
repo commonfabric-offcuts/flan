@@ -709,7 +709,7 @@ pub(super) fn write_fvj1_value(
                         }
                         let mut child_literal = literal;
                         if !literal {
-                            let has_reserved = rec.keys().any(|k| k.as_bytes().starts_with(b"/"));
+                            let has_reserved = rec.keys().any(|k| k.starts_with("/"));
                             if has_reserved {
                                 if is_fvj1_literal(ValRef::DataRecord(rec), levels)? {
                                     emit_open_tagged(sink, "/quote");
@@ -849,7 +849,7 @@ pub(super) fn write_fvj1_value(
                                 max: BigInt::from(MAX_DEPTH),
                             }));
                         }
-                        let has_reserved = map.keys().any(|k| k.as_bytes().starts_with(b"/"));
+                        let has_reserved = map.keys().any(|k| k.starts_with("/"));
                         if has_reserved {
                             emit_open_tagged(sink, "/object");
                             stack
@@ -961,7 +961,7 @@ fn push_message_write_tasks<'a>(
 // Iterative FVJ1 parser and decoder (`Fvj1Parser`, `Fvj1Decoder`)
 // ---------------------------------------------------------------------------
 
-pub(super) fn parse_fvj1_value(text: &Wtf8String) -> Result<Value, SyntaxError> {
+pub(super) fn parse_fvj1_value(text: &[u8]) -> Result<Value, SyntaxError> {
     let mut scanner = JsonScanner::new(text, false);
     scanner.skip_ws()?;
     if scanner.peek_byte().is_none() {
@@ -1240,9 +1240,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
             }
             JsonNode::Object(entries) => {
                 let mut entries = std::mem::take(entries);
-                let reserved_idx = entries
-                    .iter()
-                    .position(|(k, _, _)| k.as_bytes().starts_with(b"/"));
+                let reserved_idx = entries.iter().position(|(k, _, _)| k.starts_with("/"));
                 if let Some(ridx) = reserved_idx {
                     if entries.len() != 1 {
                         let (k, kl, _) = &entries[ridx];

@@ -708,7 +708,7 @@ pub(crate) fn apply_widths(
                 ));
             }
             let pad_count = usize::try_from(&padding).expect("checked <= MAX_STRING_UTF16_LEN");
-            let mut buf = Wtf8Buf::with_capacity(text.as_bytes().len() + pad_count);
+            let mut buf = Wtf8Buf::with_capacity(text.code_point_len() + pad_count);
             buf.push_wtf8(&text);
             for _ in 0..pad_count {
                 buf.push_char(' ');

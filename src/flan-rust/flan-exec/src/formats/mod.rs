@@ -47,7 +47,7 @@ use self::json::{parse_json_value, write_json_value};
 
 #[cfg(test)]
 pub(crate) fn parse_fvj1_for_test(text: &Wtf8String) -> Result<Value, SyntaxError> {
-    parse_fvj1_value(text)
+    parse_fvj1_value(&text.to_utf8_bytes())
 }
 
 #[cfg(test)]
@@ -55,7 +55,7 @@ pub(crate) fn parse_json_for_test(
     text: &Wtf8String,
     allow_comments: bool,
 ) -> Result<Value, SyntaxError> {
-    parse_json_value(text, allow_comments)
+    parse_json_value(&text.to_utf8_bytes(), allow_comments)
 }
 use self::reader::{
     AnyInputStream, FormatReaderHandle, read_whole_flan_code, read_whole_text, read_whole_value,
@@ -398,11 +398,10 @@ fn eval_parse(
         }
     };
 
-    let text: Cow<'_, Wtf8String> = match &args[0] {
-        RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
+    let text: Cow<'_, [u8]> = match &args[0] {
+        RuntimeValue::Data(Value::String(s)) => s.to_utf8_bytes(),
         RuntimeValue::Data(Value::Blob(b)) => {
-            let decoded = decode_utf8_blob(b.as_ref(), df.name(), &raw_path)?;
-            Cow::Owned(Wtf8String::from(decoded))
+            Cow::Borrowed(decode_utf8_blob(b, df.name(), &raw_path)?.as_bytes())
         }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
@@ -413,7 +412,7 @@ fn eval_parse(
             )));
         }
     };
-    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+    if exceeds_utf16_len(&text, MAX_STRING_LENGTH) {
         return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
             max: BigInt::from(MAX_STRING_LENGTH),
         })));
@@ -427,7 +426,7 @@ fn eval_parse(
         )
     };
     let val = match df {
-        DataFormatKind::String => Value::String(text.into_owned()),
+        DataFormatKind::String => Value::String(Wtf8String::from_utf8_bytes(&text)),
         DataFormatKind::Fval1 => parse_value_wtf8(&text, None).map_err(wrap_err)?,
         DataFormatKind::Json => parse_json_value(&text, false).map_err(wrap_err)?,
         DataFormatKind::Jsonc => parse_json_value(&text, true).map_err(wrap_err)?,
@@ -571,7 +570,7 @@ fn eval_flan_code_parse(
             )));
         }
     };
-    if exceeds_utf16_len(text.as_bytes(), MAX_STRING_LENGTH) {
+    if text.utf16_len() > MAX_STRING_LENGTH {
         return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
             max: BigInt::from(MAX_STRING_LENGTH),
         })));
@@ -641,13 +640,13 @@ fn eval_flan_code_parse(
 /// Strictly decodes raw bytes as UTF-8, reporting `NotWellFormed` with exact
 /// byte offset and 1-based line/column across `\r`, `\n`, and `\r\n` on the
 /// first invalid byte sequence (matching `Utf8.decode`).
-fn decode_utf8_blob(
-    bytes: &[u8],
+fn decode_utf8_blob<'a>(
+    bytes: &'a [u8],
     format_name: &'static str,
     raw_path: &Wtf8String,
-) -> Result<String, EvalError> {
+) -> Result<&'a str, EvalError> {
     match std::str::from_utf8(bytes) {
-        Ok(s) => Ok(s.to_string()),
+        Ok(s) => Ok(s),
         Err(err) => {
             let offset = err.valid_up_to();
             let valid_prefix = std::str::from_utf8(&bytes[..offset]).expect("valid UTF-8 prefix");

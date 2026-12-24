@@ -49,25 +49,24 @@ fn hash_sha256(
             algorithm: Wtf8String::from("sha256"),
         })));
     };
-    let digest = sha256_chunked(bytes, interrupt)?;
-    Value::hash("sha256", digest.as_slice()).map_err(EvalError::Runtime)
+    let mut hasher = Sha256::new();
+    update_checked(&mut hasher, bytes, interrupt)?;
+    Value::hash("sha256", hasher.finalize().as_slice()).map_err(EvalError::Runtime)
 }
 
-fn sha256_chunked(
+/// Hashes `bytes`, checking now and then for an interruption.
+fn update_checked(
+    hasher: &mut Sha256,
     bytes: &[u8],
     interrupt: Option<&InterruptSource>,
-) -> Result<[u8; 32], EvalError> {
-    if bytes.len() <= INTERRUPT_CHUNK_BYTES || interrupt.is_none() {
-        return Ok(Sha256::digest(bytes));
-    }
-    let mut hasher = Sha256::new();
+) -> Result<(), EvalError> {
     for chunk in bytes.chunks(INTERRUPT_CHUNK_BYTES) {
         if interrupt.is_some_and(InterruptSource::is_set) {
             return Err(EvalError::Interrupted);
         }
         hasher.update(chunk);
     }
-    Ok(hasher.finalize())
+    Ok(())
 }
 
 fn write_string_checked(
@@ -83,15 +82,15 @@ fn write_string_checked(
             },
         )));
     }
-    let bytes = text.as_bytes();
-    if bytes.len() <= DIRECT_STRING_MAX {
-        writer.write_byte(hash_tags::STRING);
-        writer.write_byte(bytes.len() as u8);
-        writer.write_bytes(bytes);
+    if text.utf8_len() <= DIRECT_STRING_MAX {
+        writer.write_string_wtf8(text);
     } else {
         writer.write_byte(hash_tags::STRING_HASH);
-        let digest = sha256_chunked(bytes, interrupt)?;
-        writer.write_bytes(&digest);
+        let mut hasher = Sha256::new();
+        for piece in text.utf8_pieces() {
+            update_checked(&mut hasher, &piece, interrupt)?;
+        }
+        writer.write_bytes(&hasher.finalize());
     }
     Ok(())
 }

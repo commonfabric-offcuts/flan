@@ -1504,11 +1504,7 @@ impl<'a> Checker<'a> {
             let class_id = cur.class_id;
             let shown = match shown_member {
                 Some(m) => {
-                    let stripped = if m.as_bytes().starts_with(b"get ") {
-                        m.slice_code_points(4, m.code_point_len())
-                    } else {
-                        m.clone()
-                    };
+                    let stripped = m.strip_prefix("get ").unwrap_or_else(|| m.clone());
                     format!("class.{}", name_text_of_wtf8(&stripped))
                 }
                 None => "class(*...)".to_string(),
@@ -1829,7 +1825,7 @@ fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String>
     let name = method.name.as_ref()?;
     let shown = name_text_of_wtf8(name);
     let what = if is_static { "static method" } else { "method" };
-    if name.as_bytes().starts_with(b"get ") {
+    if name.starts_with("get ") {
         if !method.args.is_empty() {
             return Some(format!(
                 "Cannot define getter `{shown}` with arguments: a getter call passes none."
@@ -1837,7 +1833,7 @@ fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String>
         }
         return None;
     }
-    if !name.as_bytes().starts_with(b"op ") {
+    if !name.starts_with("op ") {
         return None;
     }
     let Some(s) = name.as_str() else {
@@ -2337,7 +2333,7 @@ pub(crate) fn check_core_classes_in_expr(
                 let mut static_getter_names: HashSet<Wtf8String> = HashSet::new();
                 for m in &cls.static_methods {
                     if let Some(ref mn) = m.name
-                        && mn.as_bytes().starts_with(b"get ")
+                        && mn.starts_with("get ")
                     {
                         static_getter_names.insert(mn.clone());
                     }

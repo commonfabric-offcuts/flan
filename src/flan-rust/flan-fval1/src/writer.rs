@@ -36,6 +36,9 @@ const HASH_CHARS_PER_LINE: usize = 48;
 /// Minimum number of quotes opening and closing a multi-line string.
 const MIN_MULTILINE_QUOTES: usize = 3;
 
+/// The code point of a line break in a string.
+const NEWLINE: u32 = '\n' as u32;
+
 /// Default indentation width in spaces.
 const INDENT_STEP: usize = 2;
 
@@ -689,7 +692,7 @@ fn write_one<'a>(
                 Some((m, _)) => std::borrow::Cow::Owned(s.slice_code_points(0, m)),
                 None => std::borrow::Cow::Borrowed(s),
             };
-            if indented && shown.as_bytes().contains(&b'\n') {
+            if indented && shown.code_points().any(|cp| cp == NEWLINE) {
                 // A multi-line string that is the whole value (depth 0 and
                 // indent level 0) has no extra indentation; one inside any
                 // container (including a runtime container that starts data
@@ -1087,13 +1090,13 @@ fn write_multiline_string(
 
     sink.emit(SpanKind::String, &quotes);
 
-    let ends_with_newline = s.as_bytes().last() == Some(&b'\n');
+    let ends_with_newline = s.code_points().last() == Some(NEWLINE);
 
     let mut line = String::new();
     let mut in_u_run = false;
 
     for cp in s.code_points() {
-        if cp == b'\n' as u32 {
+        if cp == NEWLINE {
             if sink.should_stop() {
                 return;
             }
@@ -1129,33 +1132,22 @@ fn write_multiline_string(
 /// (after optional spaces and an optional `-`).
 fn multiline_quote_count(s: &Wtf8String) -> usize {
     let mut count = MIN_MULTILINE_QUOTES;
-    let bytes = s.as_bytes();
+    let mut cps = s.code_points().peekable();
 
-    let mut pos = 0;
-    while pos <= bytes.len() {
-        let mut i = pos;
-        while i < bytes.len() && bytes[i] == b' ' {
-            i += 1;
-        }
-        if i < bytes.len() && bytes[i] == b'-' {
-            i += 1;
-        }
-        let q_start = i;
-        while i < bytes.len() && bytes[i] == b'"' {
-            i += 1;
-        }
-        let q_len = i - q_start;
-        if q_len >= count {
-            count = q_len + 1;
-        }
+    loop {
+        while cps.next_if_eq(&u32::from(' ')).is_some() {}
+        cps.next_if_eq(&u32::from('-'));
 
-        match bytes[pos..].iter().position(|&b| b == b'\n') {
-            Some(rel) => pos += rel + 1,
-            None => break,
+        let mut quotes = 0;
+        while cps.next_if_eq(&u32::from('"')).is_some() {
+            quotes += 1;
+        }
+        count = count.max(quotes + 1);
+
+        if !cps.any(|cp| cp == NEWLINE) {
+            return count;
         }
     }
-
-    count
 }
 
 fn push_array<'a>(

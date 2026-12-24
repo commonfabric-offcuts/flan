@@ -1,3 +1,0 @@
-# `Wtf8String` keeps the index of its code points once something needs it. The
-# index is no part of how two compare, or of a hash, so one can still be a key.
-ignore-interior-mutability = ["flan_util::Wtf8String"]

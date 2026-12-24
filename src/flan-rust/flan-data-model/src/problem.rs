@@ -239,7 +239,8 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
         if i != 0 {
             out.push_str(" or ");
         }
-        let article = if matches!(c.as_bytes().first(), Some(b'A' | b'E' | b'I' | b'O' | b'U')) {
+        let first = c.code_point_at(0).and_then(char::from_u32);
+        let article = if matches!(first, Some('A' | 'E' | 'I' | 'O' | 'U')) {
             "an `"
         } else {
             "a `"
@@ -2759,14 +2760,8 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot call `super.");
-            if let Some(rest) = f.name.as_bytes().strip_prefix(b"get ") {
-                let mut rest_buf = Wtf8Buf::with_capacity(rest.len());
-                let mut pos = 0usize;
-                while let Some((cp, next)) = flan_util::decode_wtf8_next(rest, pos) {
-                    let _ = rest_buf.push_code_point(cp);
-                    pos = next;
-                }
-                push_member_name(out, &rest_buf.into_string());
+            if let Some(getter_name) = f.name.strip_prefix("get ") {
+                push_member_name(out, &getter_name);
             } else {
                 push_member_name(out, f.name);
                 out.push_str("()");
@@ -3754,12 +3749,7 @@ mod tests {
                 Value::Record(FabricRecord::from_map(m).unwrap()),
             )
             .unwrap();
-            assert_eq!(
-                render_problem_message(&p)
-                    .as_ref()
-                    .and_then(Wtf8String::as_str),
-                Some(expected_prefix)
-            );
+            assert_eq!(render_problem_message(&p), Some(expected_prefix.into()));
         }
 
         // Format name uppercasing is ASCII-only (`ßfval1` -> `ßFVAL1`).
@@ -3775,10 +3765,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            render_problem_message(&fmt_pickle)
-                .as_ref()
-                .and_then(Wtf8String::as_str),
-            Some("Cannot write the quant unit `px` as ßFVAL1.")
+            render_problem_message(&fmt_pickle),
+            Some("Cannot write the quant unit `px` as ßFVAL1.".into())
         );
 
         // Split surrogate pair problems render as expected and reject empty `formatName`.

@@ -901,14 +901,7 @@ fn unary_op_from_name(name: &Wtf8String) -> Option<UnaryOp> {
 }
 
 fn strip_get_prefix(name: &Wtf8String) -> Option<Wtf8String> {
-    if !name.as_bytes().starts_with(b"get ") || name.byte_len() <= 4 {
-        return None;
-    }
-    if let Some(s) = name.as_str() {
-        return Some(Wtf8String::from(&s[4..]));
-    }
-    let cps = name.code_points_from(4)?;
-    Wtf8String::from_code_points(cps).ok()
+    name.strip_prefix("get ").filter(|rest| !rest.is_empty())
 }
 
 fn is_bool_literal(expr: &CoreExpr, expected: bool) -> bool {
@@ -3468,9 +3461,7 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Literal(cidx);
             }
             CoreExpr::VarRef(vr) => {
-                if vr.name.as_bytes().starts_with(b"break ")
-                    && !self.break_targets.remove(&target_id)
-                {
+                if vr.name.starts_with("break ") && !self.break_targets.remove(&target_id) {
                     self.note_reachable_breaker(&vr.name);
                 }
                 let loc = self.resolve_var(&vr.name, target_id);
@@ -3897,7 +3888,7 @@ impl<'a> Compiler<'a> {
         let CoreExpr::VarRef(vr) = target else {
             return None;
         };
-        if !vr.name.as_bytes().starts_with(b"break ") {
+        if !vr.name.starts_with("break ") {
             return None;
         }
         let top = self.boundaries.last_mut().expect("active boundary");
@@ -4071,7 +4062,7 @@ impl<'a> Compiler<'a> {
             let is_escape_call = msg.name.as_str() == Some("break")
                 && matches!(
                     &*call.target,
-                    CoreExpr::VarRef(v) if v.name.as_bytes().starts_with(b"break ")
+                    CoreExpr::VarRef(v) if v.name.starts_with("break ")
                 );
             if is_escape_call
                 && msg.keywords.is_empty()

@@ -2661,6 +2661,75 @@ fn templates_enforce_max_string_length_utf16_bound() {
     }
 }
 
+// What takes text as UTF-8 takes any text which has no surrogate, and not only
+// ASCII, which is all that `Wtf8String::as_str()` gives.
+#[test]
+fn takes_text_which_is_not_ascii_as_utf8() {
+    let printed = |src: &str| eval_debug(src, ParseMode::Program).1;
+    let value = |src: &str| eval_debug(src, ParseMode::Eval).0.unwrap();
+    let error = |src: &str| eval_err_msg(src, ParseMode::Eval);
+
+    // Printing.
+    assert_eq!(printed(r#"stdout.printStr("é漢😀")"#), "é漢😀");
+    assert_eq!(
+        printed(r#"stdout.printStr("é漢", style: { bold: true })"#),
+        "\x1b[1mé漢\x1b[0m"
+    );
+    assert_eq!(
+        error(r#"stdout.printStr("é\u{d800}")"#),
+        "e:1:1-28: Cannot print a string with an unpaired surrogate."
+    );
+
+    // A path: this `FileSystem` has no files, so the path was taken as good.
+    assert!(!error(r#"fileSystem.openRead("é")"#).contains("EILSEQ"));
+    assert!(error(r#"fileSystem.openRead("é\u{d800}")"#).contains("EILSEQ"));
+
+    // The path of an error's frame, which is matched with that of the program.
+    let (mut session, _) = new_session();
+    let src = "try { => 1.x() } catch (e) { throw e }";
+    let err = session.eval(src, Some("ñ"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        session.format_error(&err, Some(src), Some("ñ")),
+        "ñ:1:10-14: Cannot call `.x()` on a value of class `Int`."
+    );
+
+    // Members' names.
+    assert_eq!(
+        error(r#"[1]."get é"()"#),
+        r#"e:1:1-13: Cannot get `."é"` of a value of class `Array`."#
+    );
+    let class = r#"class C { public go() { return super."get é"() } }; => new C().go()"#;
+    assert!(
+        error(class).ends_with(r#": Cannot call `super."é"`: class `Object` has no such method."#)
+    );
+
+    // An AST node's tag.
+    assert!(
+        error(r#"vats.make(#"core.flan.ast.é@1"(null))"#)
+            .ends_with("Unknown Flan AST type `core.flan.ast.é@1`.")
+    );
+
+    // Source text, as a string and as a `blob`, and its path.
+    let formats = "import { fval1, fvj1, json, string } from core:dataFormats; ";
+    assert_eq!(
+        value(&format!(
+            r#"{formats}=> [
+                fval1.parse("[\"é\u{{d800}}\"]"), json.parse("\"é\u{{d800}}\""),
+                fvj1.parse("fvj1:\"é\u{{d800}}\""), string.parse("é\u{{d800}}"),
+                fval1.parse(#0x[22c3a922]), json.parse(#0x[22c3a922]), string.parse(#0x[c3a9])]"#
+        )),
+        r#"[["é\u{d800}"],"é\u{d800}","é\u{d800}","é\u{d800}","é","é","é"]"#
+    );
+    let program = "import { flanCode } from core:dataFormats; => flanCode.parse";
+    for halves in ["", r"\u{d800,dc00}"] {
+        let at = if halves.is_empty() { 5 } else { 7 };
+        assert_eq!(
+            error(&format!(r#"{program}("\"é{halves}\" ]", path: "ñ")"#)),
+            format!("ñ:1:{at}: Unmatched `]`.")
+        );
+    }
+}
+
 #[test]
 fn template_literals_multiline_and_non_ascii_text() {
     assert_eq!(eval_debug("``", ParseMode::Eval).0.as_deref(), Some("\"\""));

@@ -31,11 +31,11 @@ pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError>
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
-/// Parses a single FVAL1 value from WTF-8 text in token order, preserving
-/// unpaired surrogates inside string literals and comments while locating any
-/// syntax error at its original 1-based line and column.
-pub fn parse_value_wtf8(text: &Wtf8String, path: Option<&str>) -> Result<Value, SyntaxError> {
-    let mut lexer = Lexer::new_wtf8(text, path);
+/// Parses a single FVAL1 value from well-formed WTF-8 `bytes` in token order,
+/// preserving unpaired surrogates inside string literals and comments while
+/// locating any syntax error at its original 1-based line and column.
+pub fn parse_value_wtf8(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {
+    let mut lexer = Lexer::new_wtf8(bytes, path);
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 

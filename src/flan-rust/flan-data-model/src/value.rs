@@ -247,7 +247,7 @@ pub enum Value {
     Int(FabricInt),
     /// IEEE 754 binary64 `float`
     Float(f64),
-    /// `string` (WTF-8 code point sequence)
+    /// `string` (code point sequence)
     String(Wtf8String),
     /// Validated `symbol` (at most [`MAX_SYMBOL_LENGTH`] code points)
     Symbol(FabricSymbol),

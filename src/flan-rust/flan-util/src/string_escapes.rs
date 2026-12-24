@@ -27,21 +27,21 @@ pub enum EscapeErrorKind {
 /// Error returned by [`cook_string_escapes`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EscapeError {
-    /// Byte offset of the offending `\` within the input WTF-8 buffer.
+    /// Byte offset of the offending `\` within the input, in generalized UTF-8.
     pub at_byte: usize,
     /// Kind of escape error.
     pub kind: EscapeErrorKind,
 }
 
-/// Cooks backslash escapes in a generalized UTF-8 string per Flan's string
-/// syntax: `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, `\u{...}` (comma-separated hex
-/// code points up to `10ffff`, surrogates allowed, optional ASCII spaces around
-/// commas), and `\` followed by `\n` (line continuation, produces nothing).
+/// Cooks backslash escapes in a string per Flan's string syntax: `\\`, `\"`,
+/// `\n`, `\t`, `\r`, `\e`, `\u{...}` (comma-separated hex code points up to
+/// `10ffff`, surrogates allowed, optional ASCII spaces around commas), and `\`
+/// followed by `\n` (line continuation, produces nothing).
 ///
 /// Adjacent surrogates produced across escapes or literal text stay separate in
 /// the resulting [`Wtf8String`].
 pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError> {
-    let bytes = input.as_bytes();
+    let bytes = &*input.to_utf8_bytes();
     if !bytes.contains(&b'\\') {
         return Ok(input.clone());
     }
@@ -51,12 +51,12 @@ pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError
 
     while i < bytes.len() {
         let Some(rel) = bytes[i..].iter().position(|&b| b == b'\\') else {
-            push_raw_wtf8_slice(&mut out, &bytes[i..]);
+            out.push_utf8_bytes(&bytes[i..]);
             break;
         };
         let bs = i + rel;
         if bs > i {
-            push_raw_wtf8_slice(&mut out, &bytes[i..bs]);
+            out.push_utf8_bytes(&bytes[i..bs]);
         }
 
         let Some(&next) = bytes.get(bs + 1) else {
@@ -100,14 +100,11 @@ pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError
             _ => {
                 let (cp, _) = crate::decode_wtf8_next(bytes, bs + 1)
                     .expect("input WTF-8 holds valid code points");
-                let mut ch_buf = Wtf8Buf::new();
-                ch_buf
-                    .push_code_point(cp)
-                    .expect("input WTF-8 holds valid code points");
                 return Err(EscapeError {
                     at_byte: bs,
                     kind: EscapeErrorKind::Escape {
-                        ch: ch_buf.into_string(),
+                        ch: Wtf8String::from_code_point(cp)
+                            .expect("input WTF-8 holds valid code points"),
                     },
                 });
             }
@@ -200,18 +197,6 @@ fn cook_unicode_escape(bytes: &[u8], bs: usize, out: &mut Wtf8Buf) -> Result<usi
     }
 
     Ok(cur)
-}
-
-/// Appends a well-formed generalized UTF-8 byte slice to `out` without merging
-/// adjacent surrogates across boundaries.
-fn push_raw_wtf8_slice(out: &mut Wtf8Buf, slice: &[u8]) {
-    let mut i = 0usize;
-    while let Some((cp, next)) = crate::decode_wtf8_next(slice, i) {
-        out.push_code_point(cp)
-            .expect("input WTF-8 holds valid code points");
-        i = next;
-    }
-    debug_assert_eq!(i, slice.len());
 }
 
 #[cfg(test)]

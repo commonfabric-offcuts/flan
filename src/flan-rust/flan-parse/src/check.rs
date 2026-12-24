@@ -835,28 +835,14 @@ struct Discard {
 }
 
 fn naming_of_breaker(breaker: Option<&Wtf8String>) -> IgnoredConstruct {
-    if let Some(b) = breaker
-        && let Some(s) = b.as_str()
-    {
-        if s == "break break" {
-            return IgnoredConstruct::While;
-        }
-        if s != "break continue"
-            && let Some(rest) = s.strip_prefix("break ")
-            && rest != "return"
-        {
-            return IgnoredConstruct::NamedBlock(Wtf8String::from(rest));
-        }
-    } else if let Some(b) = breaker
-        && b.as_bytes().starts_with(b"break ")
-    {
-        let mut buf = Wtf8Buf::new();
-        for cp in b.code_points().skip("break ".len()) {
-            let _ = buf.push_code_point(cp);
-        }
-        return IgnoredConstruct::NamedBlock(buf.into_string());
+    let Some(target) = breaker.and_then(|b| b.strip_prefix("break ")) else {
+        return IgnoredConstruct::Block;
+    };
+    match target.as_str() {
+        Some("break") => IgnoredConstruct::While,
+        Some("continue" | "return") => IgnoredConstruct::Block,
+        _ => IgnoredConstruct::NamedBlock(target),
     }
-    IgnoredConstruct::Block
 }
 
 fn format_ignored_result(construct: &IgnoredConstruct, last_in_function: bool) -> String {

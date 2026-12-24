@@ -178,11 +178,12 @@ pub fn parse_program_wtf8_with_options(
     prior_bindings: &ScopeBindings,
     options: ParseOptions,
 ) -> Result<Program, ParseError> {
-    if let Some(utf8) = source.as_str() {
-        return parse_program_with_options(utf8, path, mode, prelude, prior_bindings, options);
+    if let Some(utf8) = source.to_utf8() {
+        return parse_program_with_options(&utf8, path, mode, prelude, prior_bindings, options);
     }
+    let raw = source.to_utf8_bytes();
     let lossy = source.to_string_lossy();
-    let lexer = StatementLexer::with_wtf8_and_origin(source, &lossy, path, options.origin);
+    let lexer = StatementLexer::with_wtf8_and_origin(&raw, &lossy, path, options.origin);
     parse_program_inner(&lossy, lexer, path, mode, prelude, prior_bindings, options)
 }
 
@@ -284,11 +285,12 @@ pub fn parse_imports_wtf8(
     path: Option<&str>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
-    if let Some(utf8) = source.as_str() {
-        return parse_imports(utf8, path, universal_prelude);
+    if let Some(utf8) = source.to_utf8() {
+        return parse_imports(&utf8, path, universal_prelude);
     }
+    let raw = source.to_utf8_bytes();
     let lossy = source.to_string_lossy();
-    let lexer = StatementLexer::with_wtf8_and_origin(source, &lossy, path, Default::default());
+    let lexer = StatementLexer::with_wtf8_and_origin(&raw, &lossy, path, Default::default());
     parse_imports_inner(&lossy, lexer, path, universal_prelude)
 }
 

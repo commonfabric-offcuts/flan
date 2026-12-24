@@ -1467,7 +1467,7 @@ pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<W
     flan_data_model::render_problem_message(&projected)
 }
 
-/// Reportable stack frame span preserving raw WTF-8 `path` (including unpaired
+/// Reportable stack frame span preserving `path` as it is (including unpaired
 /// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
 pub(crate) struct FirstFrameSpan {
     pub(crate) path: Option<Wtf8String>,
@@ -1479,7 +1479,7 @@ impl FirstFrameSpan {
     fn as_utf8_span(&self) -> Option<Span> {
         let path = match &self.path {
             None => None,
-            Some(p) => Some(p.as_str()?.to_owned()),
+            Some(p) => Some(p.to_utf8()?.into_owned()),
         };
         Some(Span {
             path,

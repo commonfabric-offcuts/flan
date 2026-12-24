@@ -339,10 +339,9 @@ fn rec_get<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a Value> {
     rec.get(&Wtf8String::from(key))
 }
 
-fn parse_ast_tag(tag: &Wtf8String) -> Option<(&str, &str)> {
+fn parse_ast_tag(tag: &str) -> Option<(&str, &str)> {
     // Matches JS `/^core[.]flan[.]ast[.]([^.@]*)@(.*)$/`.
-    let s = tag.as_str()?;
-    let rest = s.strip_prefix("core.flan.ast.")?;
+    let rest = tag.strip_prefix("core.flan.ast.")?;
     let at_pos = rest.find('@')?;
     let type_name = &rest[..at_pos];
     let version = &rest[at_pos + 1..];
@@ -1245,7 +1244,8 @@ impl Reader {
         };
 
         let tag = pickle.tag();
-        let Some((type_name, version)) = parse_ast_tag(tag) else {
+        let tag_text = tag.to_utf8();
+        let Some((type_name, version)) = tag_text.as_deref().and_then(parse_ast_tag) else {
             return Err(err_not_a_node(
                 self.cur_path(),
                 &format!("a pickle tagged `{}`", content_of_wtf8(tag)),

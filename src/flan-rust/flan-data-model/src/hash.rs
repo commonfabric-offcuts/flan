@@ -222,15 +222,20 @@ impl<T: ByteTarget> Fid1Writer<T> {
     /// bytes, otherwise `tags::STRING_HASH` + SHA-256 of the WTF-8 bytes).
     #[inline]
     pub fn write_string_wtf8(&mut self, text: &Wtf8String) {
-        let bytes = text.as_bytes();
-        if bytes.len() <= DIRECT_STRING_MAX {
+        let len = text.utf8_len();
+        if len <= DIRECT_STRING_MAX {
             self.write_byte(tags::STRING);
-            self.write_byte(bytes.len() as u8);
-            self.write_bytes(bytes);
+            self.write_byte(len as u8);
+            for piece in text.utf8_pieces() {
+                self.write_bytes(&piece);
+            }
         } else {
             self.write_byte(tags::STRING_HASH);
-            let digest = Sha256::digest(bytes);
-            self.write_bytes(&digest);
+            let mut hasher = Sha256::new();
+            for piece in text.utf8_pieces() {
+                hasher.update(&piece);
+            }
+            self.write_bytes(&hasher.finalize());
         }
     }
 

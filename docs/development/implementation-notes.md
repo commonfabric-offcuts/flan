@@ -83,6 +83,22 @@ text. It runs programs which make text of text, from the generator `texts` of
 lead surrogate takes the place of the trail one, which nothing could take for a
 pair. A new way for a program to make text belongs in that generator.
 
+The Rust implementation holds all text as an array of its code points, in a
+type of its own (`Wtf8String`, in `flan-util`), so that a split pair is just two
+code points, and an index into a string is one into the array. The array has one
+of two widths, which the text decides: a byte for each code point where all of
+them are ASCII, and otherwise a `u32` for each. So text of ASCII, which is
+nearly all of it, takes no more room than in UTF-8, and is a Rust `str` as it
+stands; one other code point in a text makes the whole take 4 times that. Each
+text has only the one form, so that equality and hashing need not look past it.
+Whatever makes a string therefore goes through the type or its builder, which
+see to the form. Going to UTF-8 and back is for the edges: input, output, source
+text, and hashing.
+
+What can go wrong unnoticed there is `Wtf8String::as_str()`, which gives a `str`
+only for ASCII. That suits a comparison with a name of the system's own, and is
+wrong for text which may be anything, for which there is `to_utf8()`.
+
 ## Flan's parsed form and its evaluation
 
 Parsing a Flan program or expression produces an AST whose nodes are data, which
