@@ -54,6 +54,11 @@ pub trait ByteChunkSource {
         offset: usize,
         max_bytes: usize,
     ) -> Result<Option<Vec<u8>>, RuntimeError>;
+
+    /// Notifies the source that the parser will never rewind before
+    /// `byte_floor` (decoded UTF-8 byte offset from the start of the read),
+    /// allowing rolling-mark sources to release earlier marks promptly.
+    fn release_before(&mut self, _byte_floor: usize) {}
 }
 
 /// Error returned while parsing from a [`ByteChunkSource`].
@@ -93,6 +98,7 @@ pub struct StreamUtf8Buf<'a> {
     pending_len: usize,
     fed: usize,
     piece: usize,
+    rewind_floor: usize,
     eof: bool,
     pending_utf8_err: Option<usize>,
     stream_err: Option<StreamParseError>,
@@ -115,10 +121,19 @@ impl<'a> StreamUtf8Buf<'a> {
             pending_len: 0,
             fed: 0,
             piece: initial_piece.clamp(1, STREAM_BLOCK_SIZE),
+            rewind_floor: 0,
             eof: false,
             pending_utf8_err: None,
             stream_err: None,
         }
+    }
+
+    /// Updates the earliest decoded UTF-8 byte offset the parser may still
+    /// rewind to, forwarded to [`ByteChunkSource::release_before`] before
+    /// pulling subsequent chunks.
+    #[inline]
+    pub fn set_rewind_floor(&mut self, floor: usize) {
+        self.rewind_floor = floor;
     }
 
     /// Returns the starting [`StreamOrigin`].
@@ -217,6 +232,7 @@ impl<'a> StreamUtf8Buf<'a> {
             if self.eof {
                 return false;
             }
+            self.source.release_before(self.rewind_floor);
             match self.source.next_chunk(self.fed, self.piece) {
                 Err(re) => {
                     self.stream_err = Some(StreamParseError::Runtime(re));

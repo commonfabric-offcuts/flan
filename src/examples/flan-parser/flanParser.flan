@@ -11226,7 +11226,7 @@ class FlanParser {
   * args:
     * text: The text.
     * path: What to call the text, which the AST's span has as its `path`. By
-      default, it is `"text"`.
+      default, it is `"(text)"`.
     * form: The form of program which the text is of, as `flanCode.parse()` has
       it. By default, it is `@program`.
     * itemName: The name of the value which a program of the form `@topLevel`
@@ -11248,7 +11248,7 @@ class FlanParser {
         new Parser(this.tokens(prelude), prelude).imports(path)))
       : [])
 
-    return located(text, path ?? "text", fn (path) => (
+    return located(text, path ?? "(text)", fn (path) => (
       new Parser(this.tokens(text), text).program(
         path, form ?? @program, :?itemName,
         prelude: [UNIVERSAL_PRELUDE, ...given])))

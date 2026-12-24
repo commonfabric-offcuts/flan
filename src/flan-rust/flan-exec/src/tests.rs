@@ -6531,7 +6531,7 @@ fn split_surrogate_pairs_in_json_and_fvj1_read_write_and_error_order() {
             "[",
             "[\"😀\",\"\\u{d83d}😀\",\"\\u{d83d,de00}\",\"\\u{d83d,de00}\"],",
             "\"😀\",",
-            "\"text:1:8: Invalid `\\\\u` escape; four hex digits must follow.\",",
+            "\"(text):1:8: Invalid `\\\\u` escape; four hex digits must follow.\",",
             "\"Cannot write a string with a split surrogate pair as JSON.\",",
             "\"Cannot write a string with a split surrogate pair as JSON.\",",
             "\"Cannot write a value of class `OutputStream` as JSON.\",",

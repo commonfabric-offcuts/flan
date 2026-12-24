@@ -263,6 +263,7 @@ fn hash_fid1_or_flan(
                     | RuntimeValue::Intrinsics { .. }
                     | RuntimeValue::DataFormat(_)
                     | RuntimeValue::BuiltinFn(_)
+                    | RuntimeValue::HostFn(_)
                     | RuntimeValue::OutputStream(_)
                     | RuntimeValue::InputStream(_)
                     | RuntimeValue::RewindableInputStream(_)

@@ -10,14 +10,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use flan_ast::ImportDecl;
 use flan_ast::core_ast::{
     AstError, CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram,
-    CoreVarDef,
+    CoreVarDef, core_program_to_value,
 };
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
     BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions, ParseError,
     ParseMode, ScopeBindings, check_core_program, check_core_unbound, command_line_prelude_imports,
-    lower_repl_program, parse_program, program_from_value, reference_text_of,
+    declares_main, lower_program, lower_repl_program, parse_program, program_from_value,
+    reference_text_of,
 };
 use flan_util::{SOURCE_STDIN, Span, Wtf8String, name_text_of_wtf8, visible_of};
 
@@ -28,16 +29,22 @@ use crate::problem_err;
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, DebuggerHandle, ErrorObject, OutputStreamHandle, RuntimeValue,
-    StreamWriter, TerminalFacility, TerminalHandle, write_runtime_value_with_indent_step_and_state,
+    BuiltinClass, ClassObject, DebuggerHandle, ErrorObject, HostFnCallback, HostFnHandle,
+    OutputStreamHandle, RuntimeValue, StreamWriter, TerminalFacility, TerminalHandle,
+    project_problem_pickle, stringify_runtime_debug,
+    write_runtime_value_with_indent_step_and_state,
 };
-use crate::source::SourceStore;
+use crate::source::{SourceEntry, SourceStore};
 use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle};
 #[cfg(test)]
 use crate::streams::{EmptyByteSource, NoFileOpener};
+use crate::system_iotas;
 use crate::system_modules;
-use crate::vat_crossing::end_all_children_of;
-use crate::vats::{VatId, VatTable, VatsHandle};
+use crate::vat_crossing::{
+    VatMakeStep, advance_vat_make, begin_vat_make, end_all_children_of, end_vat_tree,
+    finish_vat_make_init,
+};
+use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
@@ -71,6 +78,28 @@ pub fn is_fval1_ast_source(source: &str) -> bool {
     source
         .trim_start_matches([' ', '\t', '\n', '\r'])
         .starts_with("fval1:")
+}
+
+/// Outcome of running an embedded system Flan program (such as `fviMain`) via
+/// [`Session::run_system_program`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SystemProgramOutcome {
+    /// `face.run()` returned normally (exit status `0`).
+    Returned,
+    /// The system program exited via `intrinsics.exit.break(status)`.
+    Exited(u8),
+    /// A write to `stdout` or `stderr` hit `EPIPE` (`ReaderGone`); end-of-run
+    /// cleanup was skipped and the host should exit immediately with `141`.
+    ReaderGone,
+    /// An error ended the system program's vat or escaped `face.run()` without
+    /// the program catching it (for `VatEnded`, unwrapped to the cause).
+    Error {
+        /// `true` when the message already begins with its location (a syntax /
+        /// `NotWellFormed` error) and must not receive a `subject:` prefix.
+        is_located: bool,
+        /// Rendered error message without any location in system Flan.
+        message: String,
+    },
 }
 
 /// Error returned while preparing or evaluating a Flan program.
@@ -582,6 +611,297 @@ impl Session {
     #[cfg(test)]
     pub(crate) fn set_gc_mode_for_test(&mut self, mode: crate::heap::TestGcMode) {
         self.heap.set_gc_mode(mode);
+    }
+
+    /// Returns the number of garbage-collection cycles run in this session.
+    #[cfg(test)]
+    pub(crate) fn gc_count_for_test(&self) -> u64 {
+        self.heap.gc_count()
+    }
+
+    /// Allocates a host callback `Function` owned by [`VatId::ROOT`] for
+    /// granting to a system Flan program.
+    pub fn alloc_host_fn(
+        &mut self,
+        name: impl Into<Wtf8String>,
+        arity: usize,
+        callback: Box<HostFnCallback>,
+    ) -> RuntimeValue {
+        let id = self.vats.root_mut().alloc_iota_id();
+        RuntimeValue::HostFn(HostFnHandle::new(
+            id,
+            VatId::ROOT,
+            name.into(),
+            arity,
+            callback,
+        ))
+    }
+
+    /// Runs an embedded system Flan program from `src/flan-system/programs/`
+    /// (such as `"fviMain"`) in a child system-Flan vat, passing a grant
+    /// record containing the 9 standard host capabilities (`argv`, `env`,
+    /// `stdin`, `stdout`, `stderr`, `fileSystem`, `terminal`, `debugger`,
+    /// `vats` — excluding `args`) plus `extra_grant` host functions.
+    pub fn run_system_program(
+        &mut self,
+        program_name: &str,
+        extra_grant: Vec<(Wtf8String, RuntimeValue)>,
+    ) -> Result<SystemProgramOutcome, EvalError> {
+        let Some(text) = system_modules::embedded_program_text(program_name) else {
+            return Err(system_modules::system_flan_error(
+                &format!("flan-system/programs/{program_name}.flan"),
+                format!("No embedded system Flan program named `{program_name}`."),
+            ));
+        };
+        self.run_system_program_text(program_name, text, extra_grant)
+    }
+
+    /// Runs a system Flan program given its source `text` (used by
+    /// [`Session::run_system_program`] and host-contract unit tests).
+    pub fn run_system_program_text(
+        &mut self,
+        program_name: &str,
+        text: &str,
+        extra_grant: Vec<(Wtf8String, RuntimeValue)>,
+    ) -> Result<SystemProgramOutcome, EvalError> {
+        let source_path = format!("flan-system/programs/{program_name}.flan");
+        let empty_scope = ScopeBindings::new();
+        let parsed = parse_program(
+            text,
+            Some(&source_path),
+            ParseMode::Program,
+            &self.universal_prelude_scope,
+            &empty_scope,
+        )
+        .map_err(|e| {
+            system_modules::system_flan_error(
+                &source_path,
+                EvalError::Parse(e).format_with_source(Some(text), Some(&source_path)),
+            )
+        })?;
+        let core_prog = lower_program(&parsed, &[], None);
+        if !declares_main(&core_prog) {
+            return Err(system_modules::system_flan_error(
+                &source_path,
+                "It declares no `main`; a program declares `main(grant)`.".to_string(),
+            ));
+        }
+        let prog_value = core_program_to_value(&core_prog).map_err(|e| {
+            system_modules::system_flan_error(
+                &source_path,
+                flan_fval1::format_runtime_error(&e, Some(text), Some(&source_path)),
+            )
+        })?;
+
+        let sys_vats_handle = VatsHandle::new_in_vat(system_iotas::INTERNAL_ID, VatId::ROOT, true);
+        let mut pending_make = begin_vat_make(
+            &sys_vats_handle,
+            &RuntimeValue::Data(prog_value),
+            None,
+            VatId::ROOT,
+            true,
+            &mut self.heap,
+            &mut self.vats,
+        )?;
+        let sys_vat_obj = loop {
+            match advance_vat_make(&mut pending_make, &mut self.vats, &mut self.heap)? {
+                VatMakeStep::EvalModule(pending_mod) => {
+                    let run_res = Vm::run_root(
+                        std::rc::Rc::clone(&pending_mod.code),
+                        &mut self.heap,
+                        &mut self.vats,
+                        pending_make.child_id,
+                        false,
+                        &self.top_level,
+                        &self.last_value,
+                        &pending_mod.extra_roots,
+                        None,
+                        self.interrupt_source.as_ref(),
+                    )
+                    .map_err(|e| system_modules::format_module_eval_error(&pending_mod, e))?;
+                    let rec = run_res
+                        .value
+                        .expect("module exports record result is never void");
+                    system_modules::finish_system_module_eval(
+                        &pending_mod,
+                        rec,
+                        &mut self.vats,
+                        pending_make.child_id,
+                    )?;
+                }
+                VatMakeStep::EvalInit { code, extra_roots } => {
+                    let run_res = Vm::run_root(
+                        code,
+                        &mut self.heap,
+                        &mut self.vats,
+                        pending_make.child_id,
+                        false,
+                        &self.top_level,
+                        &self.last_value,
+                        &extra_roots,
+                        None,
+                        self.interrupt_source.as_ref(),
+                    )?;
+                    let init_fn = run_res
+                        .value
+                        .expect("desugared VatProgram always evaluates to init Function");
+                    break finish_vat_make_init(pending_make, init_fn, &mut self.vats);
+                }
+            }
+        };
+        let sys_vat_id = sys_vat_obj.target_vat();
+
+        // Assemble the exact grant record specified in `src/flan-system/README.md`:
+        // the 9 standard host entries (`argv`, `env`, `stdin`, `stdout`, `stderr`,
+        // `fileSystem`, `terminal`, `debugger`, `vats` — no `args`) plus the
+        // host-specific entries (`extra_grant`).
+        let mut grant_map: BTreeMap<Wtf8String, RuntimeValue> = BTreeMap::new();
+        for key in [
+            "argv",
+            "debugger",
+            "env",
+            "fileSystem",
+            "stderr",
+            "stdin",
+            "stdout",
+            "terminal",
+            "vats",
+        ] {
+            let wk = Wtf8String::from(key);
+            if let Some(val) = self.grants.get(&wk) {
+                grant_map.insert(wk, val.clone());
+            }
+        }
+        for (k, v) in extra_grant {
+            grant_map.insert(k, v);
+        }
+        let sys_grant = RuntimeValue::RuntimeRecord(Arc::new(grant_map));
+
+        // Compile and run `__sysVat.init(__sysGrant).run()` in `VatId::ROOT`.
+        let mut driver_scope = ScopeBindings::new();
+        driver_scope.insert(
+            Wtf8String::from("__sysVat"),
+            BindingInfo {
+                kind: BindingKind::Grant,
+            },
+        );
+        driver_scope.insert(
+            Wtf8String::from("__sysGrant"),
+            BindingInfo {
+                kind: BindingKind::Grant,
+            },
+        );
+        let driver_parsed = parse_program(
+            "__sysVat.init(__sysGrant).run()",
+            None,
+            ParseMode::Program,
+            &self.universal_prelude_scope,
+            &driver_scope,
+        )
+        .expect("system program driver parses");
+        let driver_core = lower_program(&driver_parsed, &[], None);
+        let mut driver_grants = HashMap::new();
+        driver_grants.insert(Wtf8String::from("__sysVat"), RuntimeValue::Vat(sys_vat_obj));
+        driver_grants.insert(Wtf8String::from("__sysGrant"), sys_grant);
+        let empty_imports = HashMap::new();
+        let compile_env = CompileEnv {
+            imports: &empty_imports,
+            prelude: &self.prelude,
+            grants: &driver_grants,
+            top_level: &self.top_level,
+            auto_last_value: false,
+            last_value: None,
+            is_repl: false,
+            top_block_depth: 0,
+            module_iota_source: None,
+            module_exports: None,
+            iota_plan: None,
+        };
+        let driver_code = compile_core_program(
+            &driver_core,
+            std::rc::Rc::new(SourceEntry {
+                path: None,
+                text: None,
+            }),
+            &compile_env,
+        );
+        let extra_roots: Vec<RuntimeValue> = driver_grants.values().cloned().collect();
+        let run_res = Vm::run_root(
+            driver_code,
+            &mut self.heap,
+            &mut self.vats,
+            VatId::ROOT,
+            false,
+            &self.top_level,
+            &self.last_value,
+            &extra_roots,
+            None,
+            self.interrupt_source.as_ref(),
+        );
+
+        if matches!(run_res, Err(EvalError::ReaderGone)) {
+            return Ok(SystemProgramOutcome::ReaderGone);
+        }
+
+        let sys_ending = self.vats.get(sys_vat_id).and_then(|v| v.ending.clone());
+        end_vat_tree(
+            &mut self.vats,
+            &mut self.heap,
+            sys_vat_id,
+            VatEnding::new(Problem::EndedByController {}, Vec::new()),
+        );
+
+        if let Some(ending) = sys_ending {
+            let pickle = ending.end_reason();
+            if pickle.tag().as_str() == Some("core.problem.Exited@1")
+                && let Value::Record(rec) = pickle.payload()
+                && let Some(Value::Int(code)) = rec.get(&Wtf8String::from("status"))
+                && let Ok(byte) = u8::try_from(code.as_bigint())
+            {
+                return Ok(SystemProgramOutcome::Exited(byte));
+            }
+            let is_located = pickle.tag().as_str() == Some("core.problem.NotWellFormed@1");
+            let message = RuntimeError::thrown(pickle.clone())
+                .message()
+                .map(|m| m.to_string_lossy().into_owned())
+                .unwrap_or_else(|| ending.reason.to_string_lossy().into_owned());
+            return Ok(SystemProgramOutcome::Error {
+                is_located,
+                message,
+            });
+        }
+
+        match run_res {
+            Ok(_) => Ok(SystemProgramOutcome::Returned),
+            Err(EvalError::Exit(code)) => Ok(SystemProgramOutcome::Exited(code)),
+            Err(EvalError::Runtime(re)) => {
+                let is_located =
+                    re.problem().tag().as_str() == Some("core.problem.NotWellFormed@1");
+                let message = re
+                    .message()
+                    .map(|m| m.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| flan_fval1::format_runtime_error(&re, None, None));
+                Ok(SystemProgramOutcome::Error {
+                    is_located,
+                    message,
+                })
+            }
+            Err(EvalError::Thrown(err_obj)) => {
+                let (is_located, message) = format_system_program_thrown(&err_obj);
+                Ok(SystemProgramOutcome::Error {
+                    is_located,
+                    message,
+                })
+            }
+            Err(EvalError::Parse(pe)) => Ok(SystemProgramOutcome::Error {
+                is_located: true,
+                message: EvalError::Parse(pe).format_with_source(None, None),
+            }),
+            Err(other) => Ok(SystemProgramOutcome::Error {
+                is_located: false,
+                message: other.format_with_source(None, None),
+            }),
+        }
     }
 
     /// Formats a [`RuntimeValue`] as canonical `debug` text, including
@@ -1311,4 +1631,19 @@ fn first_var_ref_span(program: &CoreProgram, target: &Wtf8String) -> Option<Span
         }
     }
     None
+}
+
+/// Extracts `(is_located, catalog_message)` for an uncaught `ErrorObject`
+/// raised by a system program's `run()`, without attaching any system-Flan
+/// stack location.
+fn format_system_program_thrown(err_obj: &ErrorObject) -> (bool, String) {
+    if let Some(projected) = project_problem_pickle(&err_obj.problem) {
+        let is_located = projected.tag().as_str() == Some("core.problem.NotWellFormed@1");
+        let re = RuntimeError::thrown(projected);
+        if let Some(msg) = re.message() {
+            return (is_located, msg.to_string_lossy().into_owned());
+        }
+    }
+    let compact = stringify_runtime_debug(&err_obj.problem, Layout::Compact).unwrap_or_default();
+    (false, visible_of(&compact))
 }
