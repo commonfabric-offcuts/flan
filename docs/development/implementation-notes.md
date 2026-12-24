@@ -100,6 +100,26 @@ a comparison with a name of the system's own. For text which may be anything,
 `to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily taken
 for no text, which goes wrong unnoticed.
 
+### Slices
+
+In Flan, going through a string, an array, or a `blob` by taking the rest of it
+at each step (`x = x[1..]`) is an ordinary way to work, so it must not copy all
+the rest each time. In the Rust implementation, a slice which is at least half
+as long as the storage of what it is a slice of shares that storage, and has a
+start and an end of its own; any other slice is a copy. So a small slice never
+keeps a large value in memory, and going through the whole of a value copies
+less than its length in all. The rule is one function, `shares_storage()` (in
+`flan-util`, whose module `sharing` says more), which every type goes by.
+
+What a slice shares is not to be observable. Each slice of an array is an array
+of its own, never "the same" as another by identity. The collector marks only
+the elements which a slice shows, since nothing can get at the others through
+it. And the forms which text and arrays have by what is in them hold for slices
+too: text which is all ASCII is always held as ASCII, and an array which is all
+data as data. So that finding this out takes no look at the whole slice each
+time, a slice records where the last thing in it is which isn't ASCII, or isn't
+data.
+
 ## Flan's parsed form and its evaluation
 
 Parsing a Flan program or expression produces an AST whose nodes are data, which

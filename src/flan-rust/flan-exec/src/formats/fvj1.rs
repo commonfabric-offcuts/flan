@@ -802,15 +802,14 @@ pub(super) fn write_fvj1_value(
                         }
                         sink.emit(SpanKind::Delimiter, "[");
                         stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
-                        let entries = arr.entries();
                         let mut pieces: Vec<Result<&RuntimeValue, usize>> = Vec::new();
                         let mut cursor = 0usize;
-                        for (idx, elem) in entries {
-                            if *idx > cursor {
-                                pieces.push(Err(*idx - cursor));
+                        for (idx, elem) in arr.entries() {
+                            if idx > cursor {
+                                pieces.push(Err(idx - cursor));
                             }
                             pieces.push(Ok(elem));
-                            cursor = *idx + 1;
+                            cursor = idx + 1;
                         }
                         if arr.len() > cursor {
                             pieces.push(Err(arr.len() - cursor));

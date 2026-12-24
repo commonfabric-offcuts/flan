@@ -5,9 +5,8 @@
 //! the call.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
-use flan_data_model::{Problem, Value};
+use flan_data_model::{FabricBlob, Problem, Value};
 use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8};
 use num_bigint::{BigInt, Sign};
 
@@ -67,11 +66,11 @@ enum CollectionIterKind {
         changed: bool,
     },
     BlobForEach {
-        source: Arc<[u8]>,
+        source: FabricBlob,
         pos: usize,
     },
     BlobMap {
-        source: Arc<[u8]>,
+        source: FabricBlob,
         pos: usize,
         out: Vec<u8>,
         changed: bool,
@@ -263,12 +262,12 @@ impl CollectionIterState {
             },
             (RuntimeValue::Data(Value::Blob(b)), Some("forEach")) => {
                 CollectionIterKind::BlobForEach {
-                    source: Arc::clone(b),
+                    source: b.clone(),
                     pos: 0,
                 }
             }
             (RuntimeValue::Data(Value::Blob(b)), Some("map")) => CollectionIterKind::BlobMap {
-                source: Arc::clone(b),
+                source: b.clone(),
                 pos: 0,
                 out: Vec::with_capacity(b.len()),
                 changed: false,
@@ -500,7 +499,7 @@ impl CollectionIterState {
                     let res = if *changed {
                         Value::blob(std::mem::take(out))
                     } else {
-                        Value::Blob(Arc::clone(source))
+                        Value::Blob(source.clone())
                     };
                     return Ok(IterStep::Done(Some(RuntimeValue::Data(res))));
                 }

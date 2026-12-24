@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::mem;
+use std::ops::Range;
+use std::slice;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{
@@ -22,7 +24,7 @@ use flan_fval1::internal::{
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
-use flan_util::{Span, Wtf8String, content_of_wtf8};
+use flan_util::{Span, Wtf8String, content_of_wtf8, last_in, shares_storage};
 use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
@@ -907,14 +909,40 @@ impl OutputStreamHandle {
     }
 }
 
-/// Sparse runtime array holding at least one non-data [`RuntimeValue`].
-#[derive(Clone)]
+/// Runtime array, which may have holes, holding at least one element which isn't
+/// data. A slice of one shares its storage, where [that is
+/// right](flan_util::sharing).
 pub struct SparseRuntimeArray {
+    /// The storage: elements in the order of their indexes, each with its index.
+    stored: Arc<Vec<(usize, RuntimeValue)>>,
+    /// Which elements of `stored` are in this array, by position.
+    shown: Range<usize>,
+    /// How much more the index of each is in `stored` than in this array.
+    start: usize,
+    /// The length, holes included.
     len: usize,
-    entries: Vec<(usize, RuntimeValue)>,
+    /// The position in `stored` of the last element in this array which isn't
+    /// data.
+    last_object: usize,
 }
 
 impl SparseRuntimeArray {
+    /// Creates an array from its elements, at least one of which isn't data, in
+    /// the order of their indexes.
+    fn new(len: usize, entries: Vec<(usize, RuntimeValue)>) -> Self {
+        let last_object = entries
+            .iter()
+            .rposition(|(_, value)| !matches!(value, RuntimeValue::Data(_)))
+            .expect("not all data");
+        Self {
+            shown: 0..entries.len(),
+            stored: Arc::new(entries),
+            start: 0,
+            len,
+            last_object,
+        }
+    }
+
     /// Total length including holes.
     pub const fn len(&self) -> usize {
         self.len
@@ -927,34 +955,102 @@ impl SparseRuntimeArray {
 
     /// Number of present (non-hole) elements.
     pub fn size(&self) -> usize {
-        self.entries.len()
+        self.shown.len()
     }
 
     /// Present `(index, &RuntimeValue)` entries in ascending index order.
-    pub fn entries(&self) -> &[(usize, RuntimeValue)] {
-        &self.entries
+    pub fn entries(&self) -> RuntimeEntries<'_> {
+        self.entries_from(0)
     }
 
     /// The part of [`entries`](Self::entries) at or after index `from`, found
     /// by binary search.
-    pub fn entries_from(&self, from: usize) -> &[(usize, RuntimeValue)] {
-        let start = self.entries.partition_point(|(index, _)| *index < from);
-        &self.entries[start..]
+    pub fn entries_from(&self, from: usize) -> RuntimeEntries<'_> {
+        RuntimeEntries {
+            stored: self.stored[self.position(from)..self.shown.end].iter(),
+            start: self.start,
+        }
+    }
+
+    /// Returns the `pos`-th present entry, not counting holes, or `None` if there
+    /// are no more than `pos`.
+    pub fn present_at(&self, pos: usize) -> Option<(usize, &RuntimeValue)> {
+        self.stored[self.shown.clone()]
+            .get(pos)
+            .map(|(index, value)| (index - self.start, value))
     }
 
     /// Looks up the element at `index`, returning `None` for out-of-bounds or
     /// holes.
     pub fn get(&self, index: usize) -> Option<&RuntimeValue> {
-        self.entries
-            .binary_search_by_key(&index, |(i, _)| *i)
-            .ok()
-            .map(|pos| &self.entries[pos].1)
+        self.entries_from(index)
+            .next()
+            .filter(|(i, _)| *i == index)
+            .map(|(_, value)| value)
+    }
+
+    /// Returns the elements and holes in `from..to`, as an array.
+    pub(crate) fn slice(&self, from: usize, to: usize) -> Result<RuntimeValue, RuntimeError> {
+        let shown = self.position(from)..self.position(to);
+        let last_object = last_in(shown.clone(), self.last_object, |pos| {
+            !matches!(self.stored[pos].1, RuntimeValue::Data(_))
+        });
+
+        if let Some(last_object) = last_object
+            && shares_storage(shown.len(), self.stored.len())
+        {
+            return Ok(RuntimeValue::RuntimeArray(Arc::new(Self {
+                stored: Arc::clone(&self.stored),
+                shown,
+                start: self.start + from,
+                len: to - from,
+                last_object,
+            })));
+        }
+
+        let mut builder = RuntimeArrayBuilder::with_capacity(shown.len());
+        for (index, value) in self.entries_from(from).take(shown.len()) {
+            builder.push_holes(index - from - builder.len())?;
+            builder.push(value.clone())?;
+        }
+        builder.push_holes(to - from - builder.len())?;
+        builder.finish()
+    }
+
+    /// Returns the position in `stored` of the first element at or after `index`
+    /// in this array, or the end of this array's.
+    fn position(&self, index: usize) -> usize {
+        let shown = &self.stored[self.shown.clone()];
+        self.shown.start + shown.partition_point(|(i, _)| i - self.start < index)
     }
 }
 
+/// Iterator over the elements of a [`SparseRuntimeArray`], each with its index.
+#[derive(Clone)]
+pub struct RuntimeEntries<'a> {
+    stored: slice::Iter<'a, (usize, RuntimeValue)>,
+    start: usize,
+}
+
+impl<'a> Iterator for RuntimeEntries<'a> {
+    type Item = (usize, &'a RuntimeValue);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let (index, value) = self.stored.next()?;
+        Some((index - self.start, value))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.stored.size_hint()
+    }
+}
+
+impl ExactSizeIterator for RuntimeEntries<'_> {}
+
 impl RuntimeContainer for SparseRuntimeArray {
     fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
-        for (_, value) in &mut self.entries {
+        // What another slice shares is dropped with the last which does.
+        for (_, value) in Arc::get_mut(&mut self.stored).into_iter().flatten() {
             move_container(value, stack);
         }
     }
@@ -972,8 +1068,12 @@ impl Drop for SparseRuntimeArray {
 pub(crate) enum RuntimeArrayBuilder {
     /// Elements which are all data.
     Data(FabricArrayBuilder),
-    /// Elements of any kind, once one which isn't data has been put in.
-    Runtime(SparseRuntimeArray),
+    /// Elements of any kind, once one which isn't data has been put in, each with
+    /// its index.
+    Runtime {
+        len: usize,
+        entries: Vec<(usize, RuntimeValue)>,
+    },
 }
 
 impl RuntimeArrayBuilder {
@@ -992,7 +1092,7 @@ impl RuntimeArrayBuilder {
     pub(crate) fn len(&self) -> usize {
         match self {
             Self::Data(builder) => builder.len(),
-            Self::Runtime(array) => array.len(),
+            Self::Runtime { len, .. } => *len,
         }
     }
 
@@ -1001,7 +1101,7 @@ impl RuntimeArrayBuilder {
     pub(crate) fn entries_to_mark(&self) -> &[(usize, RuntimeValue)] {
         match self {
             Self::Data(_) => &[],
-            Self::Runtime(array) => array.entries(),
+            Self::Runtime { entries, .. } => entries,
         }
     }
 
@@ -1020,14 +1120,14 @@ impl RuntimeArrayBuilder {
                     .map(|(i, v)| (i, RuntimeValue::Data(v)))
                     .collect();
                 entries.push((len, value));
-                *self = Self::Runtime(SparseRuntimeArray {
+                *self = Self::Runtime {
                     len: len + 1,
                     entries,
-                });
+                };
             }
-            (Self::Runtime(array), value) => {
-                array.entries.push((len, value));
-                array.len += 1;
+            (Self::Runtime { len, entries }, value) => {
+                entries.push((*len, value));
+                *len += 1;
             }
         }
         Ok(())
@@ -1037,9 +1137,8 @@ impl RuntimeArrayBuilder {
     pub(crate) fn push_holes(&mut self, count: usize) -> Result<(), RuntimeError> {
         match self {
             Self::Data(builder) => builder.push_holes(count as u64)?,
-            Self::Runtime(array) => {
-                array.len = array
-                    .len
+            Self::Runtime { len, .. } => {
+                *len = len
                     .checked_add(count)
                     .filter(|&n| n <= MAX_ARRAY_LENGTH)
                     .ok_or_else(RuntimeError::array_too_long)?;
@@ -1092,7 +1191,9 @@ impl RuntimeArrayBuilder {
     pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
         Ok(match self {
             Self::Data(builder) => RuntimeValue::Data(Value::Array(builder.build())),
-            Self::Runtime(array) => RuntimeValue::RuntimeArray(Arc::new(array)),
+            Self::Runtime { len, entries } => {
+                RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray::new(len, entries)))
+            }
         })
     }
 }
@@ -1317,7 +1418,7 @@ impl RuntimeMessageObject {
                     ArrayItem::Holes { .. } => None,
                 })
                 .collect(),
-            RuntimeValue::RuntimeArray(a) => a.entries().iter().map(|(_, v)| v.clone()).collect(),
+            RuntimeValue::RuntimeArray(a) => a.entries().map(|(_, v)| v.clone()).collect(),
             _ => unreachable!("RuntimeMessageObject.args is always an Array"),
         }
     }
@@ -1886,11 +1987,11 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         RuntimeValue::RuntimeArray(arr) => {
             let mut cursor = 0usize;
             for (index, elem) in arr.entries() {
-                if *index > cursor {
+                if index > cursor {
                     return Err(format!("It has a hole at index {cursor}."));
                 }
-                check_frame(elem, *index)?;
-                cursor = *index + 1;
+                check_frame(elem, index)?;
+                cursor = index + 1;
             }
             if arr.len() > cursor {
                 return Err(format!("It has a hole at index {cursor}."));
@@ -2564,8 +2665,8 @@ fn fmt_runtime_array_debug(arr: &SparseRuntimeArray, f: &mut fmt::Formatter<'_>)
     let mut stack = vec![
         RuntimeDebugStep::Str("] }"),
         RuntimeDebugStep::ArrayEntries {
-            entries: &arr.entries,
-            pos: 0,
+            iter: arr.entries(),
+            first: true,
         },
         RuntimeDebugStep::Str(", entries: ["),
     ];
@@ -2583,8 +2684,8 @@ enum RuntimeDebugStep<'a> {
     Error(&'a ErrorObject),
     Str(&'static str),
     ArrayEntries {
-        entries: &'a [(usize, RuntimeValue)],
-        pos: usize,
+        iter: RuntimeEntries<'a>,
+        first: bool,
     },
     RecordEntries {
         iter: std::collections::btree_map::Iter<'a, Wtf8String, RuntimeValue>,
@@ -2636,8 +2737,8 @@ fn drive_runtime_debug_stack(
                     write!(f, "RuntimeArray(SparseRuntimeArray {{ len: {}", arr.len)?;
                     stack.push(RuntimeDebugStep::Str("] })"));
                     stack.push(RuntimeDebugStep::ArrayEntries {
-                        entries: &arr.entries,
-                        pos: 0,
+                        iter: arr.entries(),
+                        first: true,
                     });
                     stack.push(RuntimeDebugStep::Str(", entries: ["));
                 }
@@ -2677,17 +2778,13 @@ fn drive_runtime_debug_stack(
                 }
                 stack.push(RuntimeDebugStep::Val(&err.problem));
             }
-            RuntimeDebugStep::ArrayEntries { entries, pos } => {
-                if pos < entries.len() {
-                    if pos > 0 {
+            RuntimeDebugStep::ArrayEntries { mut iter, first } => {
+                if let Some((idx, elem)) = iter.next() {
+                    if !first {
                         f.write_str(", ")?;
                     }
-                    let (idx, ref elem) = entries[pos];
                     write!(f, "({idx}, ")?;
-                    stack.push(RuntimeDebugStep::ArrayEntries {
-                        entries,
-                        pos: pos + 1,
-                    });
+                    stack.push(RuntimeDebugStep::ArrayEntries { iter, first: false });
                     stack.push(RuntimeDebugStep::Str(")"));
                     stack.push(RuntimeDebugStep::Val(elem));
                 }
@@ -3293,7 +3390,7 @@ impl<'a> ArrayView<'a> {
     fn present_at(self, pos: usize) -> Option<(usize, CmpVal<'a>)> {
         match self {
             Self::Data(a) => a.present_at(pos).map(|(i, v)| (i, CmpVal::Data(v))),
-            Self::Runtime(a) => a.entries().get(pos).map(|(i, v)| (*i, CmpVal::Runtime(v))),
+            Self::Runtime(a) => a.present_at(pos).map(|(i, v)| (i, CmpVal::Runtime(v))),
         }
     }
 
@@ -4498,7 +4595,7 @@ impl<'a> ObjectWalk<'a> {
                     let mut count = 0usize;
                     let mut cursor = 0usize;
                     for (index, elem) in arr.entries() {
-                        if *index > cursor {
+                        if index > cursor {
                             if limits.max_items.is_some_and(|m| count >= m) {
                                 break;
                             }
@@ -4511,7 +4608,7 @@ impl<'a> ObjectWalk<'a> {
                         if !matches!(elem, RuntimeValue::Data(_)) {
                             parts.push(elem);
                         }
-                        cursor = *index + 1;
+                        cursor = index + 1;
                     }
                     for v in parts.drain(..).rev() {
                         pending.push((v, inner));
@@ -5124,7 +5221,8 @@ fn write_runtime_value_inner(
                                     }
                                 }
                                 RuntimeValue::RuntimeArray(a) => {
-                                    for (_, arg) in a.entries()[..shown_pos].iter().rev() {
+                                    let args: Vec<_> = a.entries().take(shown_pos).collect();
+                                    for (_, arg) in args.into_iter().rev() {
                                         push_sep(&mut stack, &mut idx);
                                         stack.push(WriteTask::Value {
                                             val: arg,
@@ -5150,7 +5248,7 @@ fn write_runtime_value_inner(
                                 max: BigInt::from(MAX_COMPARE_DEPTH),
                             }));
                         }
-                        let total_size = arr.entries().len();
+                        let total_size = arr.size();
                         if max_depth.is_some_and(|m| next_depth > m) {
                             write_cut_container(
                                 "[",
@@ -5218,12 +5316,12 @@ fn write_runtime_value_inner(
                             };
 
                         for (index, elem) in arr.entries() {
-                            if *index > cursor {
+                            if index > cursor {
                                 if max_items.is_some_and(|m| pieces.len() >= m) {
                                     is_cut = true;
                                     break;
                                 }
-                                push_hole_piece(&mut pieces, *index - cursor);
+                                push_hole_piece(&mut pieces, index - cursor);
                             }
                             if max_items.is_some_and(|m| pieces.len() >= m) {
                                 is_cut = true;
@@ -5234,7 +5332,7 @@ fn write_runtime_value_inner(
                                 indent_level: indent_level + 1,
                                 depth: next_depth,
                             }]);
-                            cursor = *index + 1;
+                            cursor = index + 1;
                         }
                         if !is_cut && arr.len() > cursor {
                             if max_items.is_some_and(|m| pieces.len() >= m) {
@@ -5597,10 +5695,11 @@ mod tests {
         MessageKeyword,
         ErrorProblem,
         ErrorCause,
+        ArraySlice,
     }
 
     impl Nesting {
-        const ALL: [Self; 7] = [
+        const ALL: [Self; 8] = [
             Self::ArrayElement,
             Self::RecordValue,
             Self::PicklePayload,
@@ -5608,14 +5707,18 @@ mod tests {
             Self::MessageKeyword,
             Self::ErrorProblem,
             Self::ErrorCause,
+            Self::ArraySlice,
         ];
 
         /// Puts `val` inside a new container, in this way. For a cause, `val`
         /// is first made the problem of an error, unless it is an error.
         fn wrap(self, val: RuntimeValue) -> RuntimeValue {
-            let array_of = |val| {
+            let array_of = |val, more| {
                 let mut b = RuntimeArrayBuilder::new();
                 b.push(val).unwrap();
+                for _ in 0..more {
+                    b.push(RuntimeValue::Data(Value::Null)).unwrap();
+                }
                 b.finish().unwrap()
             };
             let record_of =
@@ -5631,14 +5734,20 @@ mod tests {
             let no_args = || RuntimeValue::Data(Value::Array(FabricArray::empty()));
 
             match self {
-                Self::ArrayElement => array_of(val),
+                Self::ArrayElement => array_of(val, 0),
                 Self::RecordValue => record_of(val),
                 Self::PicklePayload => {
                     RuntimeValue::from_pickle(Wtf8String::from("P@1"), val).unwrap()
                 }
-                Self::MessageArg => message_of(array_of(val), None),
+                Self::MessageArg => message_of(array_of(val, 0), None),
                 Self::MessageKeyword => message_of(no_args(), Some(record_of(val))),
                 Self::ErrorProblem => RuntimeValue::Error(error_of(val, None)),
+                Self::ArraySlice => {
+                    let RuntimeValue::RuntimeArray(array) = array_of(val, 2) else {
+                        unreachable!("an array of what isn't data");
+                    };
+                    array.slice(0, 2).unwrap()
+                }
                 Self::ErrorCause => {
                     let cause = match val {
                         RuntimeValue::Error(e) => e,
@@ -5829,14 +5938,14 @@ mod tests {
                 Some(data) => {
                     RuntimeValue::Data(Value::Array(FabricArray::from_slots(data).unwrap()))
                 }
-                None => RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray {
-                    len: slots.len(),
-                    entries: slots
+                None => RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray::new(
+                    slots.len(),
+                    slots
                         .iter()
                         .enumerate()
                         .filter_map(|(i, slot)| Some((i, slot.clone()?)))
                         .collect(),
-                })),
+                ))),
             }
         }
         let ops = [
@@ -5883,6 +5992,73 @@ mod tests {
                 .collect();
             let got = RuntimeArrayBuilder::from_sparse_map(slots.len(), by_index).unwrap();
             assert_eq!(format!("{got:?}"), expected, "{sequence:?}, by index");
+        });
+    }
+
+    #[test]
+    fn slices_of_slices_are_as_arrays_made_otherwise() {
+        const LEN: u32 = 5;
+        let slots = [
+            None,
+            Some(RuntimeValue::Data(Value::int(1))),
+            Some(RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int))),
+        ];
+        let array_of = |slots: &[&Option<RuntimeValue>]| {
+            let mut builder = RuntimeArrayBuilder::new();
+            for slot in slots {
+                match slot {
+                    None => builder.push_holes(1).unwrap(),
+                    Some(value) => builder.push(value.clone()).unwrap(),
+                }
+            }
+            builder.finish().unwrap()
+        };
+        let slice = |array: &RuntimeValue, from, to| match array {
+            RuntimeValue::Data(Value::Array(a)) => {
+                RuntimeValue::Data(Value::Array(a.slice(from, to)))
+            }
+            RuntimeValue::RuntimeArray(a) => a.slice(from, to).unwrap(),
+            _ => unreachable!("an array"),
+        };
+
+        for_each_sequence(&slots, LEN, |slots| {
+            let whole = array_of(slots);
+            for start in 0..=slots.len() {
+                for end in start..=slots.len() {
+                    let one = slice(&whole, start, end);
+                    for from in 0..=end - start {
+                        for to in from..=end - start {
+                            let two = slice(&one, from, to);
+                            let expected = array_of(&slots[start + from..start + to]);
+
+                            // The debug form shows which kind of array it is.
+                            assert_eq!(format!("{two:?}"), format!("{expected:?}"));
+                            assert!(two.data_equals(&expected).unwrap());
+                            let (
+                                RuntimeValue::RuntimeArray(two),
+                                RuntimeValue::RuntimeArray(expected),
+                            ) = (&two, &expected)
+                            else {
+                                continue;
+                            };
+                            assert!(two.stored.len() <= 2 * two.size() + 1);
+                            assert_eq!(two.size(), expected.size());
+                            for i in 0..=to - from {
+                                let show = |v: Option<&RuntimeValue>| format!("{v:?}");
+                                assert_eq!(show(two.get(i)), show(expected.get(i)));
+                                assert_eq!(
+                                    format!("{:?}", two.present_at(i)),
+                                    format!("{:?}", expected.present_at(i))
+                                );
+                                assert_eq!(
+                                    format!("{:?}", two.entries_from(i).collect::<Vec<_>>()),
+                                    format!("{:?}", expected.entries_from(i).collect::<Vec<_>>())
+                                );
+                            }
+                        }
+                    }
+                }
+            }
         });
     }
 

@@ -7,7 +7,6 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
-use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
@@ -421,7 +420,7 @@ pub(crate) fn eval_op_as(
                 };
                 bytes.push(b);
             }
-            Ok(Some(RuntimeValue::Data(Value::Blob(bytes.into()))))
+            Ok(Some(RuntimeValue::Data(Value::blob(bytes))))
         }
         (
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
@@ -619,12 +618,12 @@ fn check_dense_array_no_holes(val: &RuntimeValue) -> Result<(), RuntimeError> {
             }
             let mut cursor = 0usize;
             for (idx, _) in arr.entries() {
-                if *idx > cursor {
+                if idx > cursor {
                     return Err(problem_err(Problem::ArgsHaveHole {
                         index: BigInt::from(cursor),
                     }));
                 }
-                cursor = *idx + 1;
+                cursor = idx + 1;
             }
             if arr.len() > cursor {
                 return Err(problem_err(Problem::ArgsHaveHole {
@@ -662,13 +661,13 @@ pub(crate) fn extract_dense_array_args(
             let mut out = Vec::with_capacity(arr.size());
             let mut cursor = 0usize;
             for (idx, elem) in arr.entries() {
-                if *idx > cursor {
+                if idx > cursor {
                     return Err(problem_err(Problem::ArgsHaveHole {
                         index: BigInt::from(cursor),
                     }));
                 }
                 out.push(elem.clone());
-                cursor = *idx + 1;
+                cursor = idx + 1;
             }
             if arr.len() > cursor {
                 return Err(problem_err(Problem::ArgsHaveHole {
@@ -1075,7 +1074,7 @@ pub(crate) fn eval_getter(
             Ok(Some(RuntimeValue::Data(Value::Symbol(tag.clone()))))
         }
         (RuntimeValue::Data(Value::Hash { payload, .. }), Some("blob")) => {
-            Ok(Some(RuntimeValue::Data(Value::Blob(payload.clone()))))
+            Ok(Some(RuntimeValue::Data(Value::blob(payload.clone()))))
         }
         (RuntimeValue::Data(Value::Quant { unit, .. }), Some("unit")) => {
             Ok(Some(RuntimeValue::Data(Value::Symbol(unit.clone()))))
@@ -1390,7 +1389,7 @@ pub(crate) fn eval_method_call(
             };
             Ok(Some(RuntimeValue::Data(Value::hash(
                 tag.as_wtf8().clone(),
-                Arc::clone(payload),
+                payload.to_arc(),
             )?)))
         }
         (RuntimeValue::Intrinsics { .. }, Some("message")) => {
@@ -1923,9 +1922,7 @@ pub(crate) fn eval_method_call(
             if from == 0 && to == bytes.len() {
                 return Ok(Some(target.clone()));
             }
-            Ok(Some(RuntimeValue::Data(Value::blob(
-                bytes[from..to].to_vec(),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Blob(bytes.slice(from, to)))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -2106,7 +2103,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::RuntimeArray(arr), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = arr.entries().iter().map(|(i, _)| Value::int(*i)).collect();
+            let keys: Vec<Value> = arr.entries().map(|(i, _)| Value::int(i)).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys)?,
             ))))
@@ -2246,7 +2243,7 @@ pub(crate) fn eval_method_call(
                     }
                     RuntimeValue::RuntimeArray(a) => {
                         for (index, val) in a.entries() {
-                            changes.set(*index, Some(val.clone()));
+                            changes.set(index, Some(val.clone()));
                         }
                     }
                     _ => unreachable!("overlay arguments already validated"),
@@ -2778,7 +2775,7 @@ fn expect_dense_array_seq_arg(
             if arr.size() != arr.len() {
                 let mut expected_idx = 0usize;
                 for (index, _) in arr.entries() {
-                    if *index != expected_idx {
+                    if index != expected_idx {
                         return Err(problem_err(Problem::ArgHasHole {
                             callee: Wtf8String::from("method"),
                             name: name.clone(),
@@ -2795,7 +2792,7 @@ fn expect_dense_array_seq_arg(
                     hole: BigInt::from(expected_idx),
                 }));
             }
-            Ok(arr.entries().iter().map(|(_, v)| v.clone()).collect())
+            Ok(arr.entries().map(|(_, v)| v.clone()).collect())
         }
         other => Err(arg_wrong_class(
             name,
@@ -2839,48 +2836,19 @@ fn string_split(s: &Wtf8String, sep: &Wtf8String) -> Result<Vec<Value>, RuntimeE
     Ok(parts)
 }
 
-/// Makes a slice of an array: its elements and holes in `from..to`, in time in
-/// proportion to the elements in the slice (but for finding `from` in an array
-/// with holes, which is a binary search).
+/// Makes a slice of an array: its elements and holes in `from..to`.
 fn slice_array(
     target: &RuntimeValue,
     from: usize,
     to: usize,
 ) -> Result<RuntimeValue, RuntimeError> {
-    let mut builder = RuntimeArrayBuilder::new();
-    let new_len = to - from;
-    if new_len == 0 {
-        return builder.finish();
-    }
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            for item in arr.items_from(from) {
-                match item {
-                    ArrayItem::Value { index, value } if index < to => {
-                        builder.push(RuntimeValue::Data(value.clone()))?;
-                    }
-                    ArrayItem::Holes { index, count } if index < to => {
-                        builder.push_holes(count.min(to - index))?;
-                    }
-                    _ => break,
-                }
-            }
+            Ok(RuntimeValue::Data(Value::Array(arr.slice(from, to))))
         }
-        RuntimeValue::RuntimeArray(arr) => {
-            let mut cursor = from;
-            for (index, val) in arr.entries_from(from) {
-                if *index >= to {
-                    break;
-                }
-                builder.push_holes(*index - cursor)?;
-                builder.push(val.clone())?;
-                cursor = *index + 1;
-            }
-            builder.push_holes(to - cursor)?;
-        }
+        RuntimeValue::RuntimeArray(arr) => arr.slice(from, to),
         _ => unreachable!("slice_array expects Array"),
     }
-    builder.finish()
 }
 
 fn array_matches_at(
@@ -2916,7 +2884,7 @@ fn array_locate(
         RuntimeValue::RuntimeArray(arr) => {
             for (index, val) in arr.entries_from(from) {
                 if val.data_equals(item)? {
-                    return Ok(Some(*index));
+                    return Ok(Some(index));
                 }
             }
             Ok(None)
@@ -2950,11 +2918,11 @@ fn array_locate_last(
         }
         RuntimeValue::RuntimeArray(arr) => {
             for (index, val) in arr.entries() {
-                if *index > from {
+                if index > from {
                     break;
                 }
                 if val.data_equals(item)? {
-                    found = Some(*index);
+                    found = Some(index);
                 }
             }
         }
@@ -2995,11 +2963,11 @@ fn array_locate_seq(
         }
         RuntimeValue::RuntimeArray(arr) => {
             for (index, _) in arr.entries_from(from) {
-                if *index > last {
+                if index > last {
                     break;
                 }
-                if array_matches_at(target, seq, *index)? {
-                    return Ok(Some(*index));
+                if array_matches_at(target, seq, index)? {
+                    return Ok(Some(index));
                 }
             }
         }
@@ -3041,11 +3009,11 @@ fn array_locate_last_seq(
         }
         RuntimeValue::RuntimeArray(arr) => {
             for (index, _) in arr.entries() {
-                if *index > last {
+                if index > last {
                     break;
                 }
-                if array_matches_at(target, seq, *index)? {
-                    found = Some(*index);
+                if array_matches_at(target, seq, index)? {
+                    found = Some(index);
                 }
             }
         }
@@ -3127,7 +3095,7 @@ pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize,
         RuntimeValue::Data(Value::Array(a)) => a
             .present_at(pos)
             .map(|(index, value)| (index, RuntimeValue::Data(value.clone()))),
-        RuntimeValue::RuntimeArray(a) => a.entries().get(pos).cloned(),
+        RuntimeValue::RuntimeArray(a) => a.present_at(pos).map(|(i, v)| (i, v.clone())),
         _ => unreachable!(),
     }
 }
@@ -3212,7 +3180,7 @@ fn array_sparse_map(val: &RuntimeValue) -> (usize, BTreeMap<usize, RuntimeValue>
             (arr.len(), map)
         }
         RuntimeValue::RuntimeArray(arr) => {
-            let map = arr.entries().iter().map(|(i, v)| (*i, v.clone())).collect();
+            let map = arr.entries().map(|(i, v)| (i, v.clone())).collect();
             (arr.len(), map)
         }
         _ => unreachable!(),

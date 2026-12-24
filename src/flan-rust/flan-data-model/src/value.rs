@@ -12,6 +12,7 @@ use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
 use crate::array::{ArrayStorage, FabricArray};
+use crate::blob::FabricBlob;
 use crate::message::{FabricMessage, MessageInner};
 use crate::pickle::{FabricPickle, PickleInner};
 use crate::problem::{MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
@@ -252,7 +253,7 @@ pub enum Value {
     /// Validated `symbol` (at most [`MAX_SYMBOL_LENGTH`] code points)
     Symbol(FabricSymbol),
     /// `blob` (immutable byte sequence)
-    Blob(Arc<[u8]>),
+    Blob(FabricBlob),
     /// `hash` (algorithm tag and payload bytes)
     Hash {
         /// Algorithm tag.
@@ -302,7 +303,7 @@ impl Value {
 
     /// Creates a `Value::Blob` from bytes.
     pub fn blob(bytes: impl Into<Arc<[u8]>>) -> Self {
-        Self::Blob(bytes.into())
+        Self::Blob(FabricBlob::new(bytes))
     }
 
     /// Creates a `Value::Hash`, enforcing [`MAX_SYMBOL_LENGTH`] on `tag`.
@@ -375,7 +376,7 @@ impl Value {
             Self::Float(x) => matches!(other, Self::Float(y) if float_data_equals(*x, *y)),
             Self::String(x) => matches!(other, Self::String(y) if x == y),
             Self::Symbol(x) => matches!(other, Self::Symbol(y) if x == y),
-            Self::Blob(x) => matches!(other, Self::Blob(y) if Arc::ptr_eq(x, y)),
+            Self::Blob(x) => matches!(other, Self::Blob(y) if x.ptr_eq(y)),
             Self::Hash {
                 tag: t1,
                 payload: p1,
@@ -772,6 +773,7 @@ fn storage_to_drop_frame(storage: ArrayStorage) -> DropFrame {
     match storage {
         ArrayStorage::Dense(values) => DropFrame::DenseArray { values, index: 0 },
         ArrayStorage::Sparse { entries, .. } => DropFrame::SparseArray { entries, index: 0 },
+        ArrayStorage::Slice { .. } => unreachable!("a slice is dropped as what it shares"),
     }
 }
 
@@ -961,7 +963,7 @@ fn data_equals_iter(
                     }
                 }
                 (Value::Blob(x), Value::Blob(y)) => {
-                    if x != y {
+                    if **x != **y {
                         return Ok(false);
                     }
                 }
@@ -1211,7 +1213,7 @@ fn data_compare_iter(
                     }
                 }
                 (Value::Blob(x), Value::Blob(y)) => {
-                    let ord = x.as_ref().cmp(y.as_ref());
+                    let ord = (**x).cmp(&**y);
                     if ord != Ordering::Equal {
                         return Ok(ord);
                     }
@@ -1423,6 +1425,11 @@ mod tests {
             v = Value::Array(FabricArray::from_values(vec![v]).unwrap());
         }
         v
+    }
+
+    #[test]
+    fn a_value_is_at_most_40_bytes() {
+        assert!(size_of::<Value>() <= 40, "{}", size_of::<Value>());
     }
 
     #[test]

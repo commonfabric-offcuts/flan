@@ -1598,7 +1598,7 @@ mod tests {
             "\"ab\"(... size 5)"
         );
 
-        let blob43 = Value::Blob((0u8..43u8).collect());
+        let blob43 = Value::blob((0u8..43u8).collect::<Vec<_>>());
         let len32 = DebugLimits {
             max_length: Some(32),
             ..DebugLimits::NONE

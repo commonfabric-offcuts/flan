@@ -536,7 +536,7 @@ pub(crate) fn extract_template_array_elements(
             if arr.size() != arr.len() {
                 let mut expected_idx = 0usize;
                 for (index, _) in arr.entries() {
-                    if *index != expected_idx {
+                    if index != expected_idx {
                         return Err(EvalError::Runtime(problem_err(
                             Problem::TemplateArrayHasHole {
                                 template_hole: BigInt::from(hole_number),
@@ -553,7 +553,7 @@ pub(crate) fn extract_template_array_elements(
                     },
                 )));
             }
-            Ok(arr.entries().iter().map(|(_, v)| v.clone()).collect())
+            Ok(arr.entries().map(|(_, v)| v.clone()).collect())
         }
         other => Err(EvalError::Runtime(problem_err(
             Problem::TemplateArrayNotArray {

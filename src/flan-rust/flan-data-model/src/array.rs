@@ -5,10 +5,14 @@
 //! containing any hole stores its total length and only its present
 //! `(index, Value)` pairs in sorted index order, so runs of holes up to
 //! [`MAX_ARRAY_LENGTH`] (`2^32 - 1`) take no memory in proportion to their
-//! length.
+//! length. A slice shares the storage of the array it is a slice of, where
+//! [that is right](flan_util::sharing).
 
 use std::fmt;
+use std::ops::Range;
 use std::sync::Arc;
+
+use flan_util::shares_storage;
 
 use crate::problem::{MAX_ARRAY_LENGTH, RuntimeError};
 use crate::value::{Value, drop_array_storage, fmt_array_debug};
@@ -23,6 +27,72 @@ pub(crate) enum ArrayStorage {
         len: usize,
         entries: Box<[(usize, Value)]>,
     },
+    /// Part of another array, whose storage it shares.
+    Slice {
+        /// The storage which holds it, `Dense` or `Sparse`.
+        whole: Arc<ArrayStorage>,
+        /// The index in `whole` of its first slot.
+        start: u32,
+        /// Its length, holes included.
+        len: u32,
+        /// Which elements of `whole` are in it, by position, not counting holes.
+        shown: Range<u32>,
+    },
+}
+
+impl ArrayStorage {
+    /// Returns what is in the array.
+    fn view(&self) -> ArrayView<'_> {
+        match self {
+            Self::Dense(values) => ArrayView::Dense(values),
+            Self::Sparse { len, entries } => ArrayView::Sparse {
+                start: 0,
+                len: *len,
+                entries,
+            },
+            Self::Slice {
+                whole,
+                start,
+                len,
+                shown,
+            } => {
+                let shown = shown.start as usize..shown.end as usize;
+                match &**whole {
+                    Self::Dense(values) => ArrayView::Dense(&values[shown]),
+                    Self::Sparse { entries, .. } => ArrayView::Sparse {
+                        start: *start as usize,
+                        len: *len as usize,
+                        entries: &entries[shown],
+                    },
+                    Self::Slice { .. } => unreachable!("a slice shares the storage of a whole"),
+                }
+            }
+        }
+    }
+}
+
+/// What is in an array, whether or not it is part of a larger one.
+#[derive(Clone, Copy)]
+enum ArrayView<'a> {
+    /// An element in each slot.
+    Dense(&'a [Value]),
+    /// `len` slots, of which some may be holes. The index of each entry is
+    /// `start` more than that of its slot.
+    Sparse {
+        start: usize,
+        len: usize,
+        entries: &'a [(usize, Value)],
+    },
+}
+
+impl ArrayView<'_> {
+    /// Returns the number of elements, not counting holes.
+    fn size(&self) -> usize {
+        match self {
+            Self::Dense(values) => values.len(),
+            Self::Sparse { entries, .. } => entries.len(),
+        }
+    }
 }
 
 /// One step yielded by [`FabricArray::items`]: either a present element or a
@@ -108,26 +178,23 @@ impl FabricArray {
         })
     }
 
-    fn storage_ref(&self) -> Option<&ArrayStorage> {
-        self.storage.as_deref()
+    fn view(&self) -> ArrayView<'_> {
+        self.storage
+            .as_ref()
+            .map_or(ArrayView::Dense(&[]), |storage| storage.view())
     }
 
     /// Returns the array's length, holes included.
     pub fn len(&self) -> usize {
-        match self.storage_ref() {
-            Some(ArrayStorage::Dense(values)) => values.len(),
-            Some(ArrayStorage::Sparse { len, .. }) => *len,
-            None => 0,
+        match self.view() {
+            ArrayView::Dense(values) => values.len(),
+            ArrayView::Sparse { len, .. } => len,
         }
     }
 
     /// Returns the number of present elements (excluding holes).
     pub fn size(&self) -> usize {
-        match self.storage_ref() {
-            Some(ArrayStorage::Dense(values)) => values.len(),
-            Some(ArrayStorage::Sparse { entries, .. }) => entries.len(),
-            None => 0,
-        }
+        self.view().size()
     }
 
     /// Returns `true` if the array has length 0.
@@ -138,10 +205,10 @@ impl FabricArray {
     /// Returns the element at `index`, or `None` if `index` is out of bounds
     /// or holds a hole.
     pub fn get(&self, index: usize) -> Option<&Value> {
-        match self.storage_ref()? {
-            ArrayStorage::Dense(values) => values.get(index),
-            ArrayStorage::Sparse { entries, .. } => entries
-                .binary_search_by_key(&index, |(i, _)| *i)
+        match self.view() {
+            ArrayView::Dense(values) => values.get(index),
+            ArrayView::Sparse { start, entries, .. } => entries
+                .binary_search_by_key(&index, |(i, _)| *i - start)
                 .ok()
                 .map(|pos| &entries[pos].1),
         }
@@ -150,15 +217,19 @@ impl FabricArray {
     /// Returns the index of the first hole in the array, or `None` if the
     /// array has no holes.
     pub fn first_hole(&self) -> Option<usize> {
-        match self.storage_ref()? {
-            ArrayStorage::Dense(_) => None,
-            ArrayStorage::Sparse { len, entries } => {
+        match self.view() {
+            ArrayView::Dense(_) => None,
+            ArrayView::Sparse {
+                start,
+                len,
+                entries,
+            } => {
                 for (expected, (actual, _)) in entries.iter().enumerate() {
-                    if *actual != expected {
+                    if *actual - start != expected {
                         return Some(expected);
                     }
                 }
-                if entries.len() < *len {
+                if entries.len() < len {
                     Some(entries.len())
                 } else {
                     None
@@ -177,30 +248,81 @@ impl FabricArray {
     /// without visiting what is before it. If `from` is inside a run of holes,
     /// the first item is just the rest of that run.
     pub fn items_from(&self, from: usize) -> ArrayItems<'_> {
-        let storage = self.storage_ref();
-        let entry_pos = match storage {
-            Some(ArrayStorage::Sparse { entries, .. }) => {
-                entries.partition_point(|(index, _)| *index < from)
-            }
-            _ => from,
-        };
         ArrayItems {
-            storage,
-            entry_pos,
+            view: self.view(),
+            entry_pos: self.size_before(from),
             cursor: from,
+        }
+    }
+
+    /// Returns how many elements are before index `index`.
+    fn size_before(&self, index: usize) -> usize {
+        match self.view() {
+            ArrayView::Dense(_) => index,
+            ArrayView::Sparse { start, entries, .. } => {
+                entries.partition_point(|(i, _)| *i - start < index)
+            }
+        }
+    }
+
+    /// Returns the elements and holes in `from..to`, as an array, sharing this
+    /// one's storage where [that is right](flan_util::sharing).
+    pub fn slice(&self, from: usize, to: usize) -> Self {
+        assert!(from <= to && to <= self.len());
+        let Some(storage) = self.storage.as_ref().filter(|_| from < to) else {
+            return Self::empty();
+        };
+        let shown = self.size_before(from)..self.size_before(to);
+        let (whole, start, first) = match &**storage {
+            ArrayStorage::Slice {
+                whole,
+                start,
+                shown,
+                ..
+            } => (whole, *start as usize, shown.start as usize),
+            _ => (storage, 0, 0),
+        };
+        let len = to - from;
+        let has_holes = shown.len() < len;
+
+        let storage = if shares_storage(shown.len(), whole.view().size()) {
+            // Each of these is an array's index or length, and so fits.
+            ArrayStorage::Slice {
+                whole: Arc::clone(whole),
+                start: (start + from) as u32,
+                len: len as u32,
+                shown: (first + shown.start) as u32..(first + shown.end) as u32,
+            }
+        } else {
+            let entries = shown.map(|pos| {
+                let (index, value) = self.present_at(pos).expect("in the array");
+                (index - from, value.clone())
+            });
+            if has_holes {
+                let entries = entries.collect();
+                ArrayStorage::Sparse { len, entries }
+            } else {
+                ArrayStorage::Dense(entries.map(|(_, value)| value).collect())
+            }
+        };
+        Self {
+            storage: Some(Arc::new(storage)),
         }
     }
 
     /// Returns the `entry_pos`-th present `(index, &Value)` pair in index
     /// order, or `None` if `entry_pos >= self.size()`.
     pub fn present_at(&self, entry_pos: usize) -> Option<(usize, &Value)> {
-        match self.storage_ref()? {
-            ArrayStorage::Dense(values) => values.get(entry_pos).map(|v| (entry_pos, v)),
-            ArrayStorage::Sparse { entries, .. } => entries.get(entry_pos).map(|(i, v)| (*i, v)),
+        match self.view() {
+            ArrayView::Dense(values) => values.get(entry_pos).map(|v| (entry_pos, v)),
+            ArrayView::Sparse { start, entries, .. } => {
+                entries.get(entry_pos).map(|(i, v)| (*i - start, v))
+            }
         }
     }
 
-    /// Returns `true` if `self` and `other` share the same underlying storage.
+    /// Returns `true` if `self` and `other` are the same array, and not just
+    /// equal ones, or slices which share storage.
     pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
         match (&self.storage, &other.storage) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
@@ -209,10 +331,17 @@ impl FabricArray {
     }
 
     /// Moves out the owned storage if this is the sole handle, leaving `self`
-    /// empty so its `Drop` is a no-op.
+    /// empty so its `Drop` is a no-op. Of a slice, it is the storage which the
+    /// slice shares, if nothing else does.
     pub(crate) fn into_unique_inner(mut self) -> Option<ArrayStorage> {
-        let arc = self.storage.take()?;
-        Arc::into_inner(arc)
+        self.take_unique_inner()
+    }
+
+    fn take_unique_inner(&mut self) -> Option<ArrayStorage> {
+        match Arc::into_inner(self.storage.take()?)? {
+            ArrayStorage::Slice { whole, .. } => Arc::into_inner(whole),
+            storage => Some(storage),
+        }
     }
 }
 
@@ -224,9 +353,7 @@ impl Default for FabricArray {
 
 impl Drop for FabricArray {
     fn drop(&mut self) {
-        if let Some(arc) = self.storage.take()
-            && let Some(storage) = Arc::into_inner(arc)
-        {
+        if let Some(storage) = self.take_unique_inner() {
             drop_array_storage(storage);
         }
     }
@@ -234,7 +361,7 @@ impl Drop for FabricArray {
 
 /// Resumable iterator over a [`FabricArray`]'s elements and hole runs.
 pub struct ArrayItems<'a> {
-    storage: Option<&'a ArrayStorage>,
+    view: ArrayView<'a>,
     entry_pos: usize,
     cursor: usize,
 }
@@ -243,35 +370,31 @@ impl<'a> Iterator for ArrayItems<'a> {
     type Item = ArrayItem<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        match self.storage? {
-            ArrayStorage::Dense(values) => {
+        match self.view {
+            ArrayView::Dense(values) => {
                 let value = values.get(self.entry_pos)?;
                 let index = self.entry_pos;
                 self.entry_pos += 1;
                 Some(ArrayItem::Value { index, value })
             }
-            ArrayStorage::Sparse { len, entries } => {
-                if let Some((idx, value)) = entries.get(self.entry_pos) {
-                    if self.cursor < *idx {
-                        let start = self.cursor;
-                        let count = *idx - start;
-                        self.cursor = *idx;
-                        return Some(ArrayItem::Holes {
-                            index: start,
-                            count,
-                        });
-                    }
+            ArrayView::Sparse {
+                start,
+                len,
+                entries,
+            } => {
+                let entry = entries.get(self.entry_pos);
+                let index = entry.map_or(len, |(i, _)| *i - start);
+                if self.cursor < index {
+                    let holes = ArrayItem::Holes {
+                        index: self.cursor,
+                        count: index - self.cursor,
+                    };
+                    self.cursor = index;
+                    Some(holes)
+                } else if let Some((_, value)) = entry {
                     self.entry_pos += 1;
-                    self.cursor = *idx + 1;
-                    Some(ArrayItem::Value { index: *idx, value })
-                } else if self.cursor < *len {
-                    let start = self.cursor;
-                    let count = *len - start;
-                    self.cursor = *len;
-                    Some(ArrayItem::Holes {
-                        index: start,
-                        count,
-                    })
+                    self.cursor = index + 1;
+                    Some(ArrayItem::Value { index, value })
                 } else {
                     None
                 }
@@ -441,5 +564,96 @@ mod tests {
                 assert_eq!(got, expected, "{slots:?} from {from}");
             }
         }
+    }
+
+    /// Whether an array is a slice which shares its storage.
+    fn is_shared(array: &FabricArray) -> bool {
+        matches!(array.storage.as_deref(), Some(ArrayStorage::Slice { .. }))
+    }
+
+    #[test]
+    fn slices_of_slices_are_as_arrays_made_otherwise() {
+        const LEN: usize = 6;
+        let (mut shared, mut copied) = (0, 0);
+
+        // Each array has a hole at the places whose bits aren't set.
+        for places in 0..1u32 << LEN {
+            let slots: Vec<Option<Value>> = (0..LEN)
+                .map(|i| (places & (1 << i) != 0).then(|| Value::int(i)))
+                .collect();
+            let whole = FabricArray::from_slots(slots.clone()).unwrap();
+            for start in 0..=LEN {
+                for end in start..=LEN {
+                    let one = whole.slice(start, end);
+                    for from in 0..=end - start {
+                        for to in from..=end - start {
+                            let two = one.slice(from, to);
+                            let part = &slots[start + from..start + to];
+                            let expected = FabricArray::from_slots(part.to_vec()).unwrap();
+
+                            assert_eq!(format!("{two:?}"), format!("{expected:?}"));
+                            assert_eq!(two.len(), expected.len());
+                            assert_eq!(two.size(), expected.size());
+                            assert_eq!(two.first_hole(), expected.first_hole());
+                            for i in 0..=part.len() {
+                                let show = |v: Option<&Value>| v.map(|v| format!("{v:?}"));
+                                let entry = |a: &FabricArray| {
+                                    a.present_at(i).map(|(at, v)| (at, format!("{v:?}")))
+                                };
+                                assert_eq!(show(two.get(i)), show(expected.get(i)));
+                                assert_eq!(entry(&two), entry(&expected));
+                                assert!(
+                                    two.items_from(i)
+                                        .map(shown)
+                                        .eq(expected.items_from(i).map(shown))
+                                );
+                            }
+                            if is_shared(&two) {
+                                shared += 1;
+                            } else {
+                                copied += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        assert!(shared > 1000 && copied > 1000, "{shared} and {copied}");
+    }
+
+    #[test]
+    fn drops_deep_nesting_through_slices_on_1mib_stack() {
+        std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut value = Value::Null;
+                for i in 0..200_000 {
+                    // The nested one is in a slice, or only in what it shares.
+                    let array =
+                        FabricArray::from_values(vec![value, Value::Null, Value::Null]).unwrap();
+                    let array = if i % 1000 == 999 {
+                        array.slice(1, 3)
+                    } else {
+                        array.slice(0, 2)
+                    };
+                    assert!(is_shared(&array));
+                    value = Value::Array(array);
+                }
+                drop(value);
+            })
+            .expect("spawn 1 MiB thread")
+            .join()
+            .expect("1 MiB thread finished cleanly");
+    }
+
+    #[test]
+    fn slices_are_arrays_of_their_own() {
+        let whole = FabricArray::from_values(vec![Value::int(1), Value::int(2)]).unwrap();
+        let one = whole.slice(0, 1);
+        assert!(is_shared(&one));
+        assert!(one.ptr_eq(&one.clone()));
+        assert!(!one.ptr_eq(&whole.slice(0, 1)));
+        assert!(!whole.slice(0, 2).ptr_eq(&whole));
     }
 }

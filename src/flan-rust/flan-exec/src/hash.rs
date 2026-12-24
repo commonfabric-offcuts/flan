@@ -14,7 +14,7 @@ use flan_data_model::{
 use flan_util::Wtf8String;
 
 use crate::problem_err;
-use crate::runtime_value::RuntimeValue;
+use crate::runtime_value::{RuntimeValue, SparseRuntimeArray};
 use crate::session::{EvalError, InterruptSource};
 
 /// Chunk size (64 KiB) between interrupt checks when hashing large byte/text
@@ -128,9 +128,8 @@ fn hash_fid1_or_flan(
         DataRecord(btree_map::Iter<'a, Wtf8String, Value>),
         DataMessageKeywords(&'a FabricRecord),
         RuntimeArray {
-            entries: &'a [(usize, RuntimeValue)],
-            len: usize,
-            entry_idx: usize,
+            array: &'a SparseRuntimeArray,
+            pos: usize,
             cursor: usize,
         },
         RuntimeRecord(btree_map::Iter<'a, Wtf8String, RuntimeValue>),
@@ -237,9 +236,8 @@ fn hash_fid1_or_flan(
                     RuntimeValue::RuntimeArray(arr) => {
                         writer.write_byte(hash_tags::ARRAY);
                         stack.push(Frame::RuntimeArray {
-                            entries: arr.entries(),
-                            len: arr.len(),
-                            entry_idx: 0,
+                            array: arr,
+                            pos: 0,
                             cursor: 0,
                         });
                     }
@@ -341,27 +339,21 @@ fn hash_fid1_or_flan(
                     stack.pop();
                 }
             }
-            Frame::RuntimeArray {
-                entries,
-                len,
-                entry_idx,
-                cursor,
-            } => {
-                if *entry_idx < entries.len() {
-                    let (idx, ref val) = entries[*entry_idx];
+            Frame::RuntimeArray { array, pos, cursor } => {
+                if let Some((idx, val)) = array.present_at(*pos) {
                     if *cursor < idx {
                         writer.write_byte(hash_tags::HOLE);
                         writer.write_leb128((idx - *cursor) as u64);
                         *cursor = idx;
                     } else {
-                        *entry_idx += 1;
+                        *pos += 1;
                         *cursor = idx + 1;
                         next = Some(WalkItem::Runtime(val));
                     }
-                } else if *cursor < *len {
+                } else if *cursor < array.len() {
                     writer.write_byte(hash_tags::HOLE);
-                    writer.write_leb128((*len - *cursor) as u64);
-                    *cursor = *len;
+                    writer.write_leb128((array.len() - *cursor) as u64);
+                    *cursor = array.len();
                 } else {
                     writer.write_byte(hash_tags::END);
                     stack.pop();

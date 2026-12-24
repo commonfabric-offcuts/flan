@@ -3440,6 +3440,36 @@ fn array_walks_keep_what_they_hold_through_a_collection_at_every_allocation() {
 }
 
 #[test]
+fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
+    // Each slice is all that refers to the functions in it, and calling one
+    // allocates. What a slice shares but doesn't show may be collected.
+    let src = r#"
+        const make = fn (n) => fn () => (fn () => n)()
+        const call = fn (unused i, f) => f()
+        let rest = [make(1), make(2), make(3), make(4), make(5), make(6), make(7)]
+        const inner = rest[1..6][1..4]
+        let sums = []
+        while (rest.length > 0) {
+          let sum = 0
+          rest.forEach(fn (unused i, f) { sum += f() })
+          sums = [...sums, sum]
+          rest = rest[1..]
+        }
+        => [sums, inner.map(call), inner[1..].map(call)]
+    "#;
+    let (mut session, _) = new_session();
+    session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+    let res = session
+        .eval(src, Some("program"), ParseMode::Program)
+        .unwrap_or_else(|e| panic!("{}", session.format_error(&e, Some(src), None)))
+        .expect("non-void");
+    assert_eq!(
+        stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+        "[[28,27,25,22,18,13,7],[3,4,5,6],[4,5,6]]"
+    );
+}
+
+#[test]
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique

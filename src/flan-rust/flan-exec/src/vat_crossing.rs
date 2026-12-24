@@ -271,7 +271,7 @@ pub(crate) fn cross_value(
                     RuntimeValue::Data(_) => unreachable!(),
                     RuntimeValue::RuntimeArray(ref arr) => {
                         let entries: Vec<(usize, RuntimeValue)> =
-                            arr.entries().iter().map(|(i, v)| (*i, v.clone())).collect();
+                            arr.entries().map(|(i, v)| (i, v.clone())).collect();
                         if entries.is_empty() {
                             step = CrossStep::Done(val);
                         } else {

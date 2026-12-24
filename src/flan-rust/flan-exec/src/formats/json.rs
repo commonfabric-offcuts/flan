@@ -234,13 +234,13 @@ pub(super) fn write_json_value(
                             continue;
                         }
                         let len = arr.len();
-                        let entries = arr.entries();
+                        let entries: Vec<_> = arr.entries().collect();
                         let has_hole = arr.size() != len;
                         let prefix_len = if has_hole {
                             entries
                                 .iter()
                                 .enumerate()
-                                .take_while(|(i, (idx, _))| *idx == *i)
+                                .take_while(|(i, (idx, _))| idx == i)
                                 .count()
                         } else {
                             entries.len()
@@ -278,7 +278,7 @@ pub(super) fn write_json_value(
                                 ));
                             }
                             stack.push(JsonWriteTask::Val {
-                                val: ValRef::Runtime(&entries[i].1),
+                                val: ValRef::Runtime(entries[i].1),
                                 indent_level: indent_level + 1,
                                 depth: next_depth,
                             });
