@@ -875,6 +875,19 @@ noExpr.fval1: At `body.funcs[0].staticVars[0]`: Static variable `k` has no initi
 exit 1
 
 #
+# A path which a static method's span gives is the path of its result guard's
+# span, also for a guard which is a static member and so is evaluated by the
+# static constructor, whose span gives another. Only an AST can say this.
+#
+
+$ flan resultGuardPath.fval1
+--
+stderr:
+(method)@30+1: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
 # A class-side reference may be written wherever an operand may be, or as a
 # statement. The class's name is a reference to it up to the statement after a
 # declaration of the name.

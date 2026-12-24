@@ -431,7 +431,6 @@ enum PendingAssignGuard {
     },
     InitCell {
         guard: RuntimeValue,
-        guard_span: Span,
         check_span: Span,
     },
 }
@@ -458,8 +457,8 @@ struct ArgGuardState {
     built_ins: Vec<RawStackFrame>,
     check_span: Span,
     locals: Vec<LocalSlot>,
-    arg_guards: Vec<Option<(RuntimeValue, Span)>>,
-    result_guard: Option<(RuntimeValue, Span, bool)>,
+    arg_guards: Vec<Option<RuntimeValue>>,
+    result_guard: Option<RuntimeValue>,
     next_check: usize,
 }
 
@@ -478,10 +477,10 @@ impl ArgGuardState {
                 LocalSlot::Cell(cid) => marker.mark_cell(*cid),
             }
         }
-        for (gv, _) in self.arg_guards.iter().flatten() {
+        for gv in self.arg_guards.iter().flatten() {
             marker.mark_value(gv);
         }
-        if let Some((gv, _, _)) = &self.result_guard {
+        if let Some(gv) = &self.result_guard {
             marker.mark_value(gv);
         }
     }
@@ -495,7 +494,7 @@ enum GuardAfter {
     LetStore {
         slot: u32,
         boxed: bool,
-        guard: Option<(RuntimeValue, Span)>,
+        guard: Option<RuntimeValue>,
         val: Option<RuntimeValue>,
     },
     CellWrite {
@@ -505,13 +504,11 @@ enum GuardAfter {
     InitCellWrite {
         cid: CellId,
         guard: RuntimeValue,
-        guard_span: Span,
         val: Option<RuntimeValue>,
     },
     InitCellOnly {
         cid: CellId,
         guard: RuntimeValue,
-        guard_span: Span,
     },
     MemberGuardDone,
     FnReturnDone {
@@ -528,9 +525,7 @@ impl GuardAfter {
                 marker.mark_opt_value(val);
             }
             Self::LetStore { guard, val, .. } => {
-                if let Some((gv, _)) = guard {
-                    marker.mark_value(gv);
-                }
+                marker.mark_opt_value(guard);
                 marker.mark_opt_value(val);
             }
             Self::CellWrite { cid, val } => {
@@ -544,7 +539,7 @@ impl GuardAfter {
                 marker.mark_value(guard);
                 marker.mark_opt_value(val);
             }
-            Self::InitCellOnly { cid, guard, .. } => {
+            Self::InitCellOnly { cid, guard } => {
                 marker.mark_cell(*cid);
                 marker.mark_value(guard);
             }
@@ -1044,7 +1039,7 @@ enum Cont {
     /// result guard / `result_opt`, and pops the active [`CallFrame`]).
     FnReturn {
         func_code_id: FuncCodeId,
-        result_guard: Option<(RuntimeValue, Span, bool)>,
+        result_guard: Option<RuntimeValue>,
         return_breaker: Option<BreakerId>,
     },
     /// Iterative higher-order collection method (`forEach`, `map`, `filter` on
@@ -1251,7 +1246,7 @@ impl Cont {
                 return_breaker,
                 ..
             } => {
-                if let Some((gv, _, _)) = result_guard {
+                if let Some(gv) = result_guard {
                     marker.mark_value(gv);
                 }
                 if let Some(bid) = return_breaker {
@@ -1697,24 +1692,13 @@ impl<'a> Vm<'a> {
                     CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
                 }
             }
-            VarLoc::Unbound => {
-                let sp = self.stamp(span);
-                Err(EvalError::Runtime(
-                    problem_err(Problem::UnboundVariable {
-                        reference: Wtf8String::from(flan_parse::reference_text_of(name)),
-                        span: Some(sp.clone()),
-                    })
-                    .with_span(sp),
-                ))
-            }
+            VarLoc::Unbound => Err(unbound_variable(name, self.stamp(span))),
         }
     }
 
-    fn eval_guard_ref(&self, g: &CompiledGuardRef) -> Result<(RuntimeValue, Span), EvalError> {
-        let gspan = self.stamp(&g.span);
+    fn eval_guard_ref(&self, g: &CompiledGuardRef) -> Result<RuntimeValue, EvalError> {
         let val = self.read_var_loc(g.loc, &g.name, &g.span)?;
-        let gv = require_val(val, "the receiver of a method call", &gspan)?;
-        Ok((gv, gspan))
+        require_guard(val, g, self.cur_source())
     }
 
     fn snapshot_var_loc(&self, loc: VarLoc) -> Option<CaptureSlot> {
@@ -1755,23 +1739,13 @@ impl<'a> Vm<'a> {
         slot: &Option<CaptureSlot>,
         g: &CompiledGuardRef,
         src: &Rc<SourceEntry>,
-    ) -> Result<(RuntimeValue, Span), EvalError> {
-        let gspan = stamp_span(&g.span, src);
+    ) -> Result<RuntimeValue, EvalError> {
         let val = match slot {
             Some(CaptureSlot::Value(v)) => v.clone(),
             Some(CaptureSlot::Cell(cid)) => self.read_cell_val(*cid, &g.span, src)?,
-            None => {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::UnboundVariable {
-                        reference: Wtf8String::from(flan_parse::reference_text_of(&g.name)),
-                        span: Some(gspan.clone()),
-                    })
-                    .with_span(gspan),
-                ));
-            }
+            None => return Err(unbound_variable(&g.name, stamp_span(&g.span, src))),
         };
-        let gv = require_val(val, "the receiver of a method call", &gspan)?;
-        Ok((gv, gspan))
+        require_guard(val, g, src)
     }
 
     fn resolve_deferred_func_guards(&mut self, fid: FuncId) -> Result<(), EvalError> {
@@ -1810,10 +1784,10 @@ impl<'a> Vm<'a> {
                 .as_ref()
                 .expect("result_source present")
                 .clone();
-            let (gv, gspan) = self
-                .eval_deferred_guard_slot(&slot, &rg.guard, &code.source)
-                .map_err(|e| attach_span_stamped(e, &fn_span))?;
-            Some((gv, gspan, rg.optional))
+            Some(
+                self.eval_deferred_guard_slot(&slot, &rg.guard, &code.source)
+                    .map_err(|e| attach_span_stamped(e, &fn_span))?,
+            )
         } else {
             None
         };
@@ -1828,10 +1802,9 @@ impl<'a> Vm<'a> {
         &self,
         cls_id: UserClassId,
         g: &CompiledGuardRef,
-    ) -> Result<(RuntimeValue, Span), EvalError> {
+    ) -> Result<RuntimeValue, EvalError> {
         let cls = self.heap.user_class(cls_id);
         let src = &cls.code.source;
-        let gspan = stamp_span(&g.span, src);
         let val = match g.loc {
             VarLoc::ConstVal(Some(idx)) => Some(cls.code.const_pool[idx.0 as usize].clone()),
             VarLoc::ConstVal(None) => None,
@@ -1843,18 +1816,11 @@ impl<'a> Vm<'a> {
                 }
             }
             VarLoc::Unbound => {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::UnboundVariable {
-                        reference: Wtf8String::from(flan_parse::reference_text_of(&g.name)),
-                        span: Some(gspan.clone()),
-                    })
-                    .with_span(gspan),
-                ));
+                return Err(unbound_variable(&g.name, stamp_span(&g.span, src)));
             }
             other => unreachable!("unexpected VarLoc {other:?} in class-level guard"),
         };
-        let gv = require_val(val, "the receiver of a method call", &gspan)?;
-        Ok((gv, gspan))
+        require_guard(val, g, src)
     }
 
     fn begin_guard_check(
@@ -1959,23 +1925,14 @@ impl<'a> Vm<'a> {
                     .write_cell(cid, val, self.checkpoint.as_deref_mut());
                 Ok(VmAction::Value(None))
             }
-            GuardAfter::InitCellWrite {
-                cid,
-                guard,
-                guard_span,
-                val,
-            } => {
-                self.heap.init_cell_guard(cid, guard, guard_span);
+            GuardAfter::InitCellWrite { cid, guard, val } => {
+                self.heap.init_cell_guard(cid, guard);
                 self.heap
                     .write_cell(cid, val, self.checkpoint.as_deref_mut());
                 Ok(VmAction::Value(None))
             }
-            GuardAfter::InitCellOnly {
-                cid,
-                guard,
-                guard_span,
-            } => {
-                self.heap.init_cell_guard(cid, guard, guard_span);
+            GuardAfter::InitCellOnly { cid, guard } => {
+                self.heap.init_cell_guard(cid, guard);
                 Ok(VmAction::Value(None))
             }
             GuardAfter::MemberGuardDone => Ok(VmAction::Value(None)),
@@ -2272,7 +2229,7 @@ impl<'a> Vm<'a> {
                 continue;
             };
             let arg_val = arg_val.clone();
-            if let Some((gv, _)) = st.arg_guards[check.guard_idx as usize].clone() {
+            if let Some(gv) = st.arg_guards[check.guard_idx as usize].clone() {
                 let check_span = st.check_span.clone();
                 if let RuntimeValue::Class(ref cls) = gv {
                     if !cls.is_instance(&arg_val) {
@@ -3328,10 +3285,10 @@ impl<'a> Vm<'a> {
             ));
         }
         let result_guard = if let Some(ref rg) = fc.result_guard {
-            let (gv, gspan) = self
-                .eval_guard_ref(&rg.guard)
-                .map_err(|e| attach_span_stamped(e, &fn_span))?;
-            Some((gv, gspan, rg.optional))
+            Some(
+                self.eval_guard_ref(&rg.guard)
+                    .map_err(|e| attach_span_stamped(e, &fn_span))?,
+            )
         } else {
             None
         };
@@ -3409,10 +3366,10 @@ impl<'a> Vm<'a> {
                 ));
             }
             let result_guard = if let Some(ref rg) = fc.result_guard {
-                let (gv, gspan) = self
-                    .eval_guard_ref(&rg.guard)
-                    .map_err(|e| attach_span_stamped(e, &fn_span))?;
-                Some((gv, gspan, rg.optional))
+                Some(
+                    self.eval_guard_ref(&rg.guard)
+                        .map_err(|e| attach_span_stamped(e, &fn_span))?,
+                )
             } else {
                 None
             };
@@ -3783,7 +3740,7 @@ impl<'a> Vm<'a> {
     fn finish_fn_return(
         &mut self,
         func_code_id: FuncCodeId,
-        result_guard: Option<(RuntimeValue, Span, bool)>,
+        result_guard: Option<RuntimeValue>,
         return_breaker: Option<BreakerId>,
         val: Option<RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
@@ -3794,22 +3751,15 @@ impl<'a> Vm<'a> {
         // Check result guard / `result_opt` while the callee frame is still
         // innermost on `call_stack` so any raised error captures this
         // activation in its stack trace (matching JS `FunctionExec`).
-        let (result_opt, body_span) = {
-            let f = self.frame();
-            (
-                f.code.funcs[func_code_id.0 as usize].result_opt,
-                stamp_span(
-                    &f.code.funcs[func_code_id.0 as usize].body_span,
-                    &f.code.source,
-                ),
-            )
-        };
+        let code = Rc::clone(&self.frame().code);
+        let fc = &code.funcs[func_code_id.0 as usize];
 
-        if let Some((guard_val, guard_span, guard_opt)) = result_guard {
-            let check_span = span_or(&guard_span, &body_span).clone();
+        if let Some(guard_val) = result_guard {
+            let guard_code = fc.result_guard.as_ref().expect("result guard compiled");
+            let check_span = self.stamp(span_or(&guard_code.guard.span, &fc.body_span));
             match val {
                 None => {
-                    if guard_opt {
+                    if guard_code.optional {
                         let _ = self.call_stack.pop().expect("callee call frame present");
                         self.maybe_collect_gc(None);
                         return Ok(VmAction::Value(None));
@@ -3864,7 +3814,7 @@ impl<'a> Vm<'a> {
                     );
                 }
             }
-        } else if val.is_none() && !result_opt {
+        } else if val.is_none() && !fc.result_opt {
             self.cont_stack.push(Cont::GuardCheckAfter {
                 after: GuardAfter::FnReturnDone {
                     func_code_id,
@@ -3875,7 +3825,7 @@ impl<'a> Vm<'a> {
                 problem_err(Problem::VoidUsed {
                     use_desc: Wtf8String::from("the result of this function"),
                 })
-                .with_span(body_span),
+                .with_span(self.stamp(&fc.body_span)),
             ));
         }
 
@@ -3926,7 +3876,7 @@ impl<'a> Vm<'a> {
                             return self.start_def_run(sid, entries.len(), run_span);
                         }
                         CompiledStmt::MemberGuard { guard, mode } => {
-                            let (gv, gspan) = self.eval_guard_ref(guard)?;
+                            let gv = self.eval_guard_ref(guard)?;
                             match mode {
                                 MemberGuardMode::StoreLocal(slot) => {
                                     self.frame_mut().locals[*slot as usize] =
@@ -3985,21 +3935,16 @@ impl<'a> Vm<'a> {
                                             gv.clone(),
                                             v,
                                             stamped_csp,
-                                            GuardAfter::InitCellOnly {
-                                                cid,
-                                                guard: gv,
-                                                guard_span: gspan,
-                                            },
+                                            GuardAfter::InitCellOnly { cid, guard: gv },
                                         );
                                     }
-                                    self.heap.init_cell_guard(cid, gv, gspan);
+                                    self.heap.init_cell_guard(cid, gv);
                                     continue;
                                 }
                                 MemberGuardMode::StoreStaticGuard {
                                     is_helper,
                                     fn_idx,
                                     arg_idx,
-                                    optional,
                                 } => {
                                     let Some(ClassEnv::Static {
                                         receiver_cls_id,
@@ -4017,9 +3962,9 @@ impl<'a> Vm<'a> {
                                                 [*fn_idx as usize];
                                         let f = self.heap.func_mut(fid);
                                         if let Some(aidx) = *arg_idx {
-                                            f.arg_guards[aidx as usize] = Some((gv, gspan));
+                                            f.arg_guards[aidx as usize] = Some(gv);
                                         } else {
-                                            f.result_guard = Some((gv, gspan, *optional));
+                                            f.result_guard = Some(gv);
                                         }
                                     } else {
                                         let smg = &mut self
@@ -4030,9 +3975,9 @@ impl<'a> Vm<'a> {
                                             .static_method_guards
                                             [*fn_idx as usize];
                                         if let Some(aidx) = *arg_idx {
-                                            smg.arg_guards[aidx as usize] = Some((gv, gspan));
+                                            smg.arg_guards[aidx as usize] = Some(gv);
                                         } else {
-                                            smg.result_guard = Some((gv, gspan, *optional));
+                                            smg.result_guard = Some(gv);
                                         }
                                     }
                                     continue;
@@ -4050,10 +3995,10 @@ impl<'a> Vm<'a> {
                             let stamped_stmt = self.stamp(stmt_span);
                             let eval_guard = match guard {
                                 Some(g) => {
-                                    let (gv, gspan) = self
+                                    let gv = self
                                         .eval_guard_ref(g)
                                         .map_err(|e| attach_span_stamped(e, &stamped_stmt))?;
-                                    Some((gv, span_or(&gspan, &stamped_stmt).clone()))
+                                    Some((gv, self.stamp(span_or(&g.span, stmt_span))))
                                 }
                                 None => None,
                             };
@@ -4081,15 +4026,15 @@ impl<'a> Vm<'a> {
                             let stamped_stmt = self.stamp(stmt_span);
                             let eval_guard = match guard {
                                 Some(g) => {
-                                    let (gv, gspan) = self
+                                    let gv = self
                                         .eval_guard_ref(g)
                                         .map_err(|e| attach_span_stamped(e, &stamped_stmt))?;
-                                    Some((gv, span_or(&gspan, &stamped_stmt).clone()))
+                                    Some((gv, self.stamp(span_or(&g.span, stmt_span))))
                                 }
                                 None => None,
                             };
                             if *boxed {
-                                let cid = self.heap.alloc_cell(None, eval_guard);
+                                let cid = self.heap.alloc_cell(None, eval_guard.map(|(gv, _)| gv));
                                 self.frame_mut().locals[*slot as usize] = LocalSlot::Cell(cid);
                             } else {
                                 self.frame_mut().locals[*slot as usize] = LocalSlot::Val(None);
@@ -4108,10 +4053,10 @@ impl<'a> Vm<'a> {
                             let stamped_stmt = self.stamp(stmt_span);
                             let eval_guard = match guard {
                                 Some(g) => {
-                                    let (gv, gspan) = self
+                                    let gv = self
                                         .eval_guard_ref(g)
                                         .map_err(|e| attach_span_stamped(e, &stamped_stmt))?;
-                                    Some((gv, span_or(&gspan, &stamped_stmt).clone()))
+                                    Some((gv, self.stamp(span_or(&g.span, stmt_span))))
                                 }
                                 None => None,
                             };
@@ -4147,17 +4092,16 @@ impl<'a> Vm<'a> {
                                     PendingAssignGuard::SkipCellGuard
                                 }
                                 AssignGuardMode::CheckedConstInit { guard, check_span } => {
-                                    let (gv, _) = self.eval_guard_ref(guard)?;
+                                    let gv = self.eval_guard_ref(guard)?;
                                     PendingAssignGuard::CheckedConst {
                                         guard: gv,
                                         check_span: self.stamp(check_span),
                                     }
                                 }
                                 AssignGuardMode::InitGuardedCell { guard, check_span } => {
-                                    let (gv, gspan) = self.eval_guard_ref(guard)?;
+                                    let gv = self.eval_guard_ref(guard)?;
                                     PendingAssignGuard::InitCell {
                                         guard: gv,
-                                        guard_span: gspan,
                                         check_span: self.stamp(check_span),
                                     }
                                 }
@@ -4410,11 +4354,11 @@ impl<'a> Vm<'a> {
                         .with_span(stmt_span),
                     ));
                 }
-                if let (Some((gv, gspan)), Some(v)) = (guard, val.clone()) {
+                if let (Some((gv, check_span)), Some(v)) = (guard, val.clone()) {
                     return self.begin_guard_check(
                         gv,
                         v,
-                        span_or(&gspan, &stmt_span).clone(),
+                        check_span,
                         GuardAfter::ConstStore { slot, val },
                     );
                 }
@@ -4438,19 +4382,20 @@ impl<'a> Vm<'a> {
                         .with_span(stmt_span),
                     ));
                 }
-                if let (Some((gv, gspan)), Some(v)) = (guard.clone(), val.clone()) {
+                if let (Some((gv, check_span)), Some(v)) = (guard.clone(), val.clone()) {
                     return self.begin_guard_check(
-                        gv,
+                        gv.clone(),
                         v,
-                        span_or(&gspan, &stmt_span).clone(),
+                        check_span,
                         GuardAfter::LetStore {
                             slot,
                             boxed,
-                            guard,
+                            guard: Some(gv),
                             val,
                         },
                     );
                 }
+                let guard = guard.map(|(gv, _)| gv);
                 if boxed {
                     let cid = self.heap.alloc_cell(val, guard);
                     self.frame_mut().locals[slot as usize] = LocalSlot::Cell(cid);
@@ -5273,13 +5218,7 @@ impl<'a> Vm<'a> {
                 ));
             }
             AssignTarget::Unbound => {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::UnboundVariable {
-                        reference: Wtf8String::from(flan_parse::reference_text_of(&name)),
-                        span: Some(stmt_span.clone()),
-                    })
-                    .with_span(stmt_span),
-                ));
+                return Err(unbound_variable(&name, stmt_span));
             }
         };
 
@@ -5290,7 +5229,7 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(None))
             }
             PendingAssignGuard::UseCellGuard => {
-                if let (Some((gv, _)), Some(v)) = (self.heap.cell(cid).guard.clone(), &new_val) {
+                if let (Some(gv), Some(v)) = (self.heap.cell(cid).guard.clone(), &new_val) {
                     return self.begin_guard_check(
                         gv,
                         v.clone(),
@@ -5315,11 +5254,7 @@ impl<'a> Vm<'a> {
                     .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
                 Ok(VmAction::Value(None))
             }
-            PendingAssignGuard::InitCell {
-                guard,
-                guard_span,
-                check_span,
-            } => {
+            PendingAssignGuard::InitCell { guard, check_span } => {
                 if let Some(ref v) = new_val {
                     return self.begin_guard_check(
                         guard.clone(),
@@ -5328,12 +5263,11 @@ impl<'a> Vm<'a> {
                         GuardAfter::InitCellWrite {
                             cid,
                             guard,
-                            guard_span,
                             val: new_val,
                         },
                     );
                 }
-                self.heap.init_cell_guard(cid, guard, guard_span);
+                self.heap.init_cell_guard(cid, guard);
                 self.heap
                     .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
                 Ok(VmAction::Value(None))
@@ -6804,8 +6738,8 @@ impl<'a> Vm<'a> {
         func_id: Option<FuncId>,
         class_env: Option<ClassEnv>,
         method_name: Option<Wtf8String>,
-        arg_guards: Vec<Option<(RuntimeValue, Span)>>,
-        result_guard: Option<(RuntimeValue, Span, bool)>,
+        arg_guards: Vec<Option<RuntimeValue>>,
+        result_guard: Option<RuntimeValue>,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Option<Span>,
@@ -6835,8 +6769,8 @@ impl<'a> Vm<'a> {
         func_id: Option<FuncId>,
         class_env: Option<ClassEnv>,
         method_name: Option<Wtf8String>,
-        arg_guards: Vec<Option<(RuntimeValue, Span)>>,
-        result_guard: Option<(RuntimeValue, Span, bool)>,
+        arg_guards: Vec<Option<RuntimeValue>>,
+        result_guard: Option<RuntimeValue>,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Option<Span>,
@@ -8542,10 +8476,10 @@ impl<'a> Vm<'a> {
                 if rg.guard.is_static_member {
                     None
                 } else {
-                    let (gv, gspan) = self
-                        .eval_guard_in_class(cls_id, &rg.guard)
-                        .map_err(|e| attach_span_stamped(e, &fn_span))?;
-                    Some((gv, gspan, rg.optional))
+                    Some(
+                        self.eval_guard_in_class(cls_id, &rg.guard)
+                            .map_err(|e| attach_span_stamped(e, &fn_span))?,
+                    )
                 }
             } else {
                 None
@@ -9761,6 +9695,34 @@ fn require_val(
             .with_span(span.clone()),
         )
     })
+}
+
+/// Returns the value of the guard `g`, which must not be `void`. `source` is the one which
+/// `g` is written in.
+fn require_guard(
+    val: Option<RuntimeValue>,
+    g: &CompiledGuardRef,
+    source: &SourceEntry,
+) -> Result<RuntimeValue, EvalError> {
+    val.ok_or_else(|| {
+        EvalError::Runtime(
+            problem_err(Problem::VoidUsed {
+                use_desc: Wtf8String::from("the receiver of a method call"),
+            })
+            .with_span(stamp_span(&g.span, source)),
+        )
+    })
+}
+
+/// Makes the error of a reference at `span` to a variable which there isn't.
+fn unbound_variable(name: &Wtf8String, span: Span) -> EvalError {
+    EvalError::Runtime(
+        problem_err(Problem::UnboundVariable {
+            reference: Wtf8String::from(flan_parse::reference_text_of(name)),
+            span: Some(span.clone()),
+        })
+        .with_span(span),
+    )
 }
 
 fn require_bool(

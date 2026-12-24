@@ -440,7 +440,6 @@ pub(crate) enum MemberGuardMode {
         is_helper: bool,
         fn_idx: u32,
         arg_idx: Option<u32>,
-        optional: bool,
     },
 }
 
@@ -1258,7 +1257,6 @@ struct StaticMemberGuardSpec<'a> {
     is_helper: bool,
     fn_idx: u32,
     arg_idx: Option<u32>,
-    optional: bool,
 }
 
 enum CompileFnKind<'a> {
@@ -3226,7 +3224,6 @@ impl<'a> Compiler<'a> {
                                         is_helper: false,
                                         fn_idx: m_idx as u32,
                                         arg_idx: Some(g_idx),
-                                        optional: false,
                                     });
                                 }
                                 g_idx += 1;
@@ -3242,7 +3239,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: false,
                                     fn_idx: m_idx as u32,
                                     arg_idx: None,
-                                    optional: false,
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
@@ -3254,7 +3250,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: false,
                                     fn_idx: m_idx as u32,
                                     arg_idx: None,
-                                    optional: true,
                                 });
                             }
                             _ => {}
@@ -3271,7 +3266,6 @@ impl<'a> Compiler<'a> {
                                         is_helper: true,
                                         fn_idx: h_idx as u32,
                                         arg_idx: Some(g_idx),
-                                        optional: false,
                                     });
                                 }
                                 g_idx += 1;
@@ -3287,7 +3281,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: true,
                                     fn_idx: h_idx as u32,
                                     arg_idx: None,
-                                    optional: false,
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
@@ -3299,7 +3292,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: true,
                                     fn_idx: h_idx as u32,
                                     arg_idx: None,
-                                    optional: true,
                                 });
                             }
                             _ => {}
@@ -4535,7 +4527,6 @@ impl<'a> Compiler<'a> {
                         is_helper: smg.is_helper,
                         fn_idx: smg.fn_idx,
                         arg_idx: smg.arg_idx,
-                        optional: smg.optional,
                     },
                 };
                 preamble.push(sid);
@@ -4790,7 +4781,6 @@ impl<'a> Compiler<'a> {
                     is_helper: smg.is_helper,
                     fn_idx: smg.fn_idx,
                     arg_idx: smg.arg_idx,
-                    optional: smg.optional,
                 },
             };
             compiled_stmts.push(sid);
