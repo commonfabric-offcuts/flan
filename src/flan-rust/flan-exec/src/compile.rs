@@ -3834,7 +3834,8 @@ impl<'a> Compiler<'a> {
             CoreExpr::SuperConstruct(sc) => {
                 let own_sp = self.resolve_span(sc.span.as_ref());
                 self.push_resolved_span(own_sp.clone(), stack);
-                let call_span = if span_non_empty(&own_sp) {
+                let has_own_span = span_non_empty(&own_sp);
+                let call_span = if has_own_span {
                     own_sp
                 } else {
                     self.current_ctor_span.clone().unwrap_or_default()
@@ -3843,16 +3844,18 @@ impl<'a> Compiler<'a> {
                     && let Some((static_args, arr_call_sp, arr_msg_sp)) =
                         match_static_array_args(&sc.args)
                 {
-                    let fused_arr_span = self.resolve_fused_spans(&[arr_call_sp, arr_msg_sp]);
+                    let mut args_span = self.resolve_fused_spans(&[arr_call_sp, arr_msg_sp]);
+                    if !span_non_empty(&args_span) && !has_own_span {
+                        // Only the call itself is at the constructor. An argument
+                        // is at what's around the call.
+                        args_span = self.cur_span().clone();
+                    }
                     let mut pos_args = Vec::with_capacity(static_args.len());
                     let mut children = Vec::with_capacity(static_args.len());
                     for arg in static_args {
                         let inner_id = self.reserve_expr();
-                        let eid = self.wrap_expr_span(inner_id, &fused_arr_span);
-                        pos_args.push((
-                            eid,
-                            self.resolve_exec_span_with_fallback(arg, &fused_arr_span),
-                        ));
+                        let eid = self.wrap_expr_span(inner_id, &args_span);
+                        pos_args.push((eid, self.resolve_exec_span_with_fallback(arg, &args_span)));
                         children.push((arg, inner_id));
                     }
                     self.exprs[target_id.0 as usize] = CompiledExpr::SuperConstruct {
@@ -3861,7 +3864,7 @@ impl<'a> Compiler<'a> {
                         span: call_span,
                     };
                     for (ast, eid) in children.into_iter().rev() {
-                        Self::push_expr_with_span(ast, eid, &fused_arr_span, stack);
+                        Self::push_expr_with_span(ast, eid, &args_span, stack);
                     }
                     return;
                 }
