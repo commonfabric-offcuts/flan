@@ -65,11 +65,12 @@ input, and leaves the stream at its end on success.
   input is parsed incrementally as it arrives rather than buffered to its end
   first, so a syntax error may be reported before the end of the input (and
   before a later I/O error from the stream's source).
-* With `string`, the rest of the input is read to its end as one `string`, which
-  is empty if the input has already ended.
-* With `flanCode`, the rest of the input is read to its end, and then parsed as
-  a Flan program: see [reading Flan
-  code](./base/FlanCodeFormat.flan#reading-flan-code).
+* With `string`, the rest of the input is [read
+  whole](#reading-the-input-whole) as one `string`, which is empty if the input
+  has already ended.
+* With `flanCode`, the rest of the input is [read
+  whole](#reading-the-input-whole), and then parsed as a Flan program: see
+  [reading Flan code](./base/FlanCodeFormat.flan#reading-flan-code).
 
 The input is decoded as UTF-8 (see [Text
 encoding](../../../../docs/formats/fval1/README.md#text-encoding)). Input which
@@ -79,9 +80,10 @@ begins with [the name of the stream's
 source](./base/InputStream.flan#the-name-of-the-source) (``(stdin):2:5:
 Unmatched `]`.``) and is counted from the stream's `.location` on a
 `RewindableInputStream`, or from where the read began on a plain `InputStream`.
-After a read of any format but `flanCode` fails with a syntax error, how much of
-the input it took is unspecified, so what a later read of that stream gives is
-unspecified as well. Giving a plain `InputStream` to `.reader()` raises
+After a read fails with a syntax error, except for one which reads the input
+whole, how much of the input it took is unspecified, so what a later read of
+that stream gives is unspecified as well. Giving a plain `InputStream` to
+`.reader()` raises
 [`StreamNotRewindable`](../../../../docs/flan/errors.md#streamnotrewindable);
 any other wrong first argument or invalid keyword argument is a [runtime
 error](../../../../docs/flan/errors.md#runtime-errors), as is a read which the
@@ -122,6 +124,24 @@ $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdout)'
 $ printf '1' | flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin)'
 (program):1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
 ```
+
+### Reading the input whole
+
+`string.readToEnd()` and `flanCode.readToEnd()` read all of the input, whatever
+is in it, before they do anything with its text. So:
+
+* If the stream fails, as when its source does, or when the read passes a mark's
+  [limit](./base/RewindableInputStream.flan#mark), that is the error, whatever
+  was read before.
+* Otherwise, the input is at its end after the read, even if the read is an
+  error. An invalid UTF-8 byte sequence, wherever in the input it is, is an
+  error before anything else about the text is.
+
+The exception is text longer than a [string can
+be](../../../../docs/limits.md#sizes), which is an error as soon as that much has
+been read.
+
+### Reading a series
 
 A program reads the values of an input to its end by making a reader once and
 looping until `.read()` produces `void`; an input which is exactly one value is

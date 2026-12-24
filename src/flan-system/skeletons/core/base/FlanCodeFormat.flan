@@ -30,18 +30,9 @@ of a series. Text which is not a well-formed program is a [syntax
 error](../../../../../docs/flan/errors.md#syntax-errors), located in the input
 as a whole, as a value format's is.
 
-The input is read to its end before any of it is parsed, whatever is in it. So:
-
-* If the stream fails, as when its source does, or when the read passes a mark's
-  [limit](./RewindableInputStream.flan#mark), that is the error, whatever was
-  read before.
-* Otherwise, the input is at its end after the read, whether the text is
-  well-formed or not. If the input has an invalid UTF-8 byte sequence, wherever
-  it is, that is the error, rather than a syntax error of the text before it.
-
-The exception is text longer than a [string can
-be](../../../../../docs/limits.md#sizes), which is an error as soon as that much
-has been read.
+The input is [read whole](../dataFormats.flan#reading-the-input-whole) before any
+of it is parsed. So any error of reading it, an invalid UTF-8 byte sequence
+included, comes before a syntax error of its text.
 
 ```console
 $ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin).tag'
