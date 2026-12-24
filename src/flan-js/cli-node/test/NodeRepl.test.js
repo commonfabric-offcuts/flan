@@ -793,9 +793,13 @@ describe('NodeRepl (real PTY end-to-end)', () => {
   test('interrupts huge result printing without killing the session and survives a second Ctrl-C', () => {
     const printRes = runFlanPty(['--tty=none'], [
       {
-        // As many items as there may be with none cut, a few levels deep.
-        send: 'let a = 0; let k = 0; while (k < 3) { let r = []; '
-          + 'while (r.length < 100) { r = [...r, a] }; a = r; k += 1 }\r',
+        // Within the limits past which a result is cut short, but still about
+        // 900 kB: some 900 lines, nearly all of them a string of the most
+        // characters which is written. So it is far from written when the
+        // `Ctrl-C` comes, since nothing is read from the terminal meanwhile.
+        send: 'let s = "x"; let k = 0; while (k < 10) { s = `${s}${s}`; k += 1 }; '
+          + 'let r = []; while (r.length < 100) { r = [...r, s] }; '
+          + 'let a = []; while (a.length < 9) { a = [...a, r] }\r',
         wait: 2.0
       },
       { send: 'const kept = a.length; a\r', until: '[\r\n  [', wait: 5.0 },
@@ -809,7 +813,8 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(printRes.ttyRestored).toBe(true);
     expect(printRes.output).toContain('Interrupted while printing.');
     expect(printRes.output).not.toContain('Checkpoint restored');
-    expect(printRes.output).toContain('[\r\n  100,\r\n  100\r\n]');
+    expect(printRes.output).not.toContain('... cut at');
+    expect(printRes.output).toContain('[\r\n  9,\r\n  9\r\n]');
 
     const followUpRes = runFlanPty(['--tty=none'], [
       { send: 'const alive = 42\r', wait: 0.25 },

@@ -4,8 +4,8 @@
 #
 
 #
-# The defaults are 50 levels, 100 items, and a length of 1000. (That of the
-# whole text is in `cutting-text.case.txt`.)
+# The defaults are 50 levels, 100 items, and a length of 1000. (Those
+# of the whole text are in `cutting-text.case.txt` and `cutting-lines.case.txt`.)
 #
 
 $ fvi --no-read 'fn nest(n) { let x = 0; let i = 0; while (i < n) { x = [x]; i += 1 }; return x }; `$debug{nest(50)}`; `$debug{nest(51)}`; `$debug{nest(5000)}` == `$debug{nest(51)}`'

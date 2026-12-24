@@ -322,8 +322,33 @@ impl<T: ByteTarget> Fid1Writer<T> {
         self.write_tagged_i64(tags::IOTA, seq);
     }
 
+    fn write_string_for(
+        &mut self,
+        text: &Wtf8String,
+        reject_split_pairs: bool,
+    ) -> Result<(), RuntimeError> {
+        if reject_split_pairs && text.has_split_surrogate_pair() {
+            return Err(
+                RuntimeError::try_new(Problem::SplitSurrogatePairNotHashable {
+                    algorithm: Wtf8String::from("fid1"),
+                })
+                .expect("valid SplitSurrogatePairNotHashable problem"),
+            );
+        }
+        self.write_string_wtf8(text);
+        Ok(())
+    }
+
     /// Encodes a pure data [`Value`] iteratively into this writer.
-    pub fn encode_value(&mut self, root: &Value) {
+    ///
+    /// When `reject_split_pairs` is `true` (for `fid1`), any string or name
+    /// containing a split surrogate pair returns
+    /// [`Problem::SplitSurrogatePairNotHashable`].
+    pub fn encode_value(
+        &mut self,
+        root: &Value,
+        reject_split_pairs: bool,
+    ) -> Result<(), RuntimeError> {
         enum Frame<'a> {
             Array(ArrayItems<'a>),
             Record(btree_map::Iter<'a, Wtf8String, Value>),
@@ -347,11 +372,38 @@ impl<T: ByteTarget> Fid1Writer<T> {
                         self.write_byte(tags::FLOAT);
                         self.write_float64(*f);
                     }
-                    Value::String(s) => self.write_string_wtf8(s),
-                    Value::Symbol(s) => self.write_symbol(s.as_wtf8()),
+                    Value::String(s) => self.write_string_for(s, reject_split_pairs)?,
+                    Value::Symbol(s) => {
+                        self.write_byte(tags::SYMBOL);
+                        self.write_string_for(s.as_wtf8(), reject_split_pairs)?;
+                    }
                     Value::Blob(bytes) => self.write_blob(bytes),
-                    Value::Hash { tag, payload } => self.write_hash(tag.as_wtf8(), payload),
-                    Value::Quant { unit, value } => self.write_quant(unit.as_wtf8(), value),
+                    Value::Hash { tag, payload } => {
+                        self.write_byte(tags::HASH);
+                        self.write_string_for(tag.as_wtf8(), reject_split_pairs)?;
+                        self.write_leb128(payload.len() as u64);
+                        self.write_bytes(payload);
+                    }
+                    Value::Quant { unit, value } => {
+                        if let Some(unit_str) = unit.as_wtf8().as_str()
+                            && let Some(tag) = standard_quant_hash_tag(unit_str)
+                            && let QuantNumber::Int(n) = value
+                        {
+                            self.write_tagged_bigint(tag, n.as_bigint());
+                        } else {
+                            self.write_byte(tags::QUANT);
+                            self.write_string_for(unit.as_wtf8(), reject_split_pairs)?;
+                            match value {
+                                QuantNumber::Int(n) => {
+                                    self.write_tagged_bigint(tags::INT, n.as_bigint());
+                                }
+                                QuantNumber::Float(f) => {
+                                    self.write_byte(tags::FLOAT);
+                                    self.write_float64(*f);
+                                }
+                            }
+                        }
+                    }
                     Value::Array(arr) => {
                         self.write_byte(tags::ARRAY);
                         stack.push(Frame::Array(arr.items()));
@@ -362,12 +414,12 @@ impl<T: ByteTarget> Fid1Writer<T> {
                     }
                     Value::Pickle(p) => {
                         self.write_byte(tags::PICKLE);
-                        self.write_string_wtf8(p.tag());
+                        self.write_string_for(p.tag(), reject_split_pairs)?;
                         next = Some(p.payload());
                     }
                     Value::Message(m) => {
                         self.write_byte(tags::MESSAGE);
-                        self.write_string_wtf8(m.name());
+                        self.write_string_for(m.name(), reject_split_pairs)?;
                         stack.push(Frame::MessageKeywords(m.keywords()));
                         self.write_byte(tags::ARRAY);
                         stack.push(Frame::Array(m.args().items()));
@@ -377,7 +429,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
             }
 
             let Some(top) = stack.last_mut() else {
-                return;
+                return Ok(());
             };
 
             match top {
@@ -409,7 +461,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
                 }
                 Frame::Record(iter) => {
                     if let Some((key, value)) = iter.next() {
-                        self.write_string_wtf8(key);
+                        self.write_string_for(key, reject_split_pairs)?;
                         next = Some(value);
                     } else {
                         self.write_byte(tags::END);
@@ -422,24 +474,26 @@ impl<T: ByteTarget> Fid1Writer<T> {
 }
 
 /// Computes the 32-byte `fid1` SHA-256 digest of a pure data [`Value`].
-pub fn fid1_digest(value: &Value) -> [u8; 32] {
+pub fn fid1_digest(value: &Value) -> Result<[u8; 32], RuntimeError> {
     let mut writer = Fid1Writer::new(Sha256::new());
-    writer.encode_value(value);
-    writer.finish()
+    writer.encode_value(value, true)?;
+    Ok(writer.finish())
 }
 
 /// Produces the raw `fid1` hash byte stream of a pure data [`Value`].
-pub fn fid1_stream(value: &Value) -> Vec<u8> {
+pub fn fid1_stream(value: &Value) -> Result<Vec<u8>, RuntimeError> {
     let mut writer = Fid1Writer::new(Vec::new());
-    writer.encode_value(value);
-    writer.finish()
+    writer.encode_value(value, true)?;
+    Ok(writer.finish())
 }
 
 /// Computes the 32-byte `flan` SHA-256 digest of a pure data [`Value`].
 pub fn flan_digest(value: &Value) -> [u8; 32] {
     let mut writer = Fid1Writer::new(Sha256::new());
     writer.write_bytes(FLAN_HASH_PREFIX);
-    writer.encode_value(value);
+    writer
+        .encode_value(value, false)
+        .expect("flan hash accepts every pure data value");
     writer.finish()
 }
 
@@ -448,7 +502,9 @@ pub fn flan_digest(value: &Value) -> [u8; 32] {
 pub fn flan_stream(value: &Value) -> Vec<u8> {
     let mut writer = Fid1Writer::new(Vec::new());
     writer.write_bytes(FLAN_HASH_PREFIX);
-    writer.encode_value(value);
+    writer
+        .encode_value(value, false)
+        .expect("flan hash accepts every pure data value");
     writer.finish()
 }
 
@@ -457,7 +513,7 @@ pub fn flan_stream(value: &Value) -> Vec<u8> {
 pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, RuntimeError> {
     match algorithm.as_str() {
         Some("fid1") => {
-            let digest = fid1_digest(value);
+            let digest = fid1_digest(value)?;
             Value::hash("fid1", digest.as_slice())
         }
         Some("flan") => {
@@ -500,48 +556,64 @@ mod tests {
 
     #[test]
     fn encodes_primitives_and_boundaries_matching_spec() {
-        assert_eq!(to_hex(&fid1_stream(&Value::Null)), "20");
-        assert_eq!(to_hex(&fid1_stream(&Value::Boolean(true))), "2201");
-        assert_eq!(to_hex(&fid1_stream(&Value::Boolean(false))), "2200");
-        assert_eq!(to_hex(&fid1_stream(&Value::Undefined)), "21");
+        assert_eq!(to_hex(&fid1_stream(&Value::Null).unwrap()), "20");
+        assert_eq!(to_hex(&fid1_stream(&Value::Boolean(true)).unwrap()), "2201");
+        assert_eq!(
+            to_hex(&fid1_stream(&Value::Boolean(false)).unwrap()),
+            "2200"
+        );
+        assert_eq!(to_hex(&fid1_stream(&Value::Undefined).unwrap()), "21");
 
         // Int boundaries in minimal two's complement.
-        assert_eq!(to_hex(&fid1_stream(&Value::int(0))), "260100");
-        assert_eq!(to_hex(&fid1_stream(&Value::int(127))), "26017f");
-        assert_eq!(to_hex(&fid1_stream(&Value::int(128))), "26020080");
-        assert_eq!(to_hex(&fid1_stream(&Value::int(-1))), "2601ff");
-        assert_eq!(to_hex(&fid1_stream(&Value::int(-128))), "260180");
-        assert_eq!(to_hex(&fid1_stream(&Value::int(-129))), "2602ff7f");
+        assert_eq!(to_hex(&fid1_stream(&Value::int(0)).unwrap()), "260100");
+        assert_eq!(to_hex(&fid1_stream(&Value::int(127)).unwrap()), "26017f");
+        assert_eq!(to_hex(&fid1_stream(&Value::int(128)).unwrap()), "26020080");
+        assert_eq!(to_hex(&fid1_stream(&Value::int(-1)).unwrap()), "2601ff");
+        assert_eq!(to_hex(&fid1_stream(&Value::int(-128)).unwrap()), "260180");
+        assert_eq!(to_hex(&fid1_stream(&Value::int(-129)).unwrap()), "2602ff7f");
 
         // Float NaN canonicalization and signed zero.
         let weird_nan = f64::from_bits(0xfff8_0000_0000_1234);
         assert_eq!(
-            to_hex(&fid1_stream(&Value::Float(weird_nan))),
+            to_hex(&fid1_stream(&Value::Float(weird_nan)).unwrap()),
             "237ff8000000000000"
         );
         assert_eq!(
-            to_hex(&fid1_stream(&Value::Float(-0.0))),
+            to_hex(&fid1_stream(&Value::Float(-0.0)).unwrap()),
             "238000000000000000"
         );
         assert_eq!(
-            to_hex(&fid1_stream(&Value::Float(0.0))),
+            to_hex(&fid1_stream(&Value::Float(0.0)).unwrap()),
             "230000000000000000"
         );
 
         // String 64-byte direct vs 65-byte hashed boundary and lone surrogate.
         assert_eq!(
-            to_hex(&fid1_stream(&Value::string("a".repeat(64)))),
+            to_hex(&fid1_stream(&Value::string("a".repeat(64))).unwrap()),
             format!("2440{}", "61".repeat(64))
         );
         assert_eq!(
-            to_hex(&fid1_stream(&Value::string("a".repeat(65)))),
+            to_hex(&fid1_stream(&Value::string("a".repeat(65))).unwrap()),
             "f0635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0"
         );
         let mut lone = Wtf8Buf::new();
         lone.push_code_point(0xd800).unwrap();
         assert_eq!(
-            to_hex(&fid1_stream(&Value::String(lone.into_string()))),
+            to_hex(&fid1_stream(&Value::String(lone.into_string())).unwrap()),
             "2403eda080"
+        );
+
+        // Split surrogate pair is refused by `fid1`, accepted as 6 bytes by `flan`.
+        let split = Wtf8String::from_code_points([0xd83d, 0xde00]).unwrap();
+        let split_val = Value::String(split);
+        let err = fid1_digest(&split_val).unwrap_err();
+        assert_eq!(
+            err.problem().tag().as_str(),
+            Some("core.problem.SplitSurrogatePairNotHashable@1")
+        );
+        assert_eq!(
+            to_hex(&flan_stream(&split_val)),
+            "666c616e3a2406eda0bdedb880"
         );
     }
 
@@ -555,7 +627,7 @@ mod tests {
                 for _ in 0..100_000 {
                     v = Value::Array(FabricArray::from_values(vec![v]).unwrap());
                 }
-                let d1 = fid1_digest(&v);
+                let d1 = fid1_digest(&v).unwrap();
                 let d2 = flan_digest(&v);
                 assert_ne!(d1, d2);
                 // Verify stream matches direct digest for deep nesting.

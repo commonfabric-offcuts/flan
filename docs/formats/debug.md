@@ -189,7 +189,7 @@ begins with `#0x`. Flan does not read a label.
 ## Cutting large values short
 
 The form writes a large value only in part, and in place of the rest, the size
-of the whole. There are four limits, the last of them on the [text as a
+of the whole. There are five limits, the last two of them on the [text as a
 whole](#the-limit-on-the-whole-text), each of which a keyword argument of the
 same name sets, to a positive `int`, or to `@none` for no limit:
 
@@ -201,7 +201,10 @@ same name sets, to a positive `int`, or to `@none` for no limit:
   holes, which is written as one thing, counts as one.
 * `maxLength`: the code points of a `string`, or the bytes of a `blob`, `1000` by
   default.
-* `maxText`: the code points of the text, `100000` by default.
+* `maxText`: the code points of the whole text, `100000` by default in the
+  compact layout.
+* `maxLines`: the lines of the whole text, `1000` by default in the indented
+  layout, which is the only one that takes it.
 
 They are the same whatever the text is for and wherever it goes, a file
 included. The methods which take the keyword arguments are [`debug`'s
@@ -209,11 +212,11 @@ included. The methods which take the keyword arguments are [`debug`'s
 and those of a
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan) which
 render a value, and so does a [template](../flan/templates.md)'s `$debug{...}`.
-`fvi` has `--write-format=debug:full`, which sets all four to `@none`.
+`fvi` has `--write-format=debug:full`, which turns them all off.
 
-In place of what the first three leave out is <code>... size <i>n</i></code>, or in the
-compact layout, <code>...size <i>n</i></code>. _n_ is the size of the whole
-value, what is written of it included, and is what the value's own `.size`
+In place of what the first three leave out is <code>... size <i>n</i></code>, or
+in the compact layout, <code>...size <i>n</i></code>. _n_ is the size of the
+whole value, what is written of it included, and is what the value's own `.size`
 gives: the elements of an array, with no hole counted; the entries of a record
 (or of an object's state); the code points of a `string`; or the bytes of a
 `blob`. For a message, which has no `.size`, it is the number of its arguments,
@@ -265,15 +268,25 @@ stack, with the state of any objects shown counted in, which ends the run (see
 
 A value whose parts are each within the other limits can still have an enormous
 text, since each of 100 items may have 100 of its own, and so on. So the text
-stops at `maxText`, wherever in the value that is, and ends with <code>... cut at
-<i>limit</i></code>, or in the compact layout, <code>...cut at
-<i>limit</i></code>. How long the whole would be is not known, since that would
-take writing it.
+stops at `maxText` or `maxLines`, wherever in the value that is, and says so at
+its end: <code>... cut at <i>n</i> characters</code>, or <code>... cut at
+<i>n</i> lines</code>, with no space after the `...` in the compact layout. (A
+character here is a code point.) How long the whole would be is not known, since
+that would take writing it.
 
-* The text stops after the last of its [spans](./styled-output.md#the-kinds-of-span)
-  which is whole within the limit, so no number, string, or name is cut in the
-  middle. (Of a multi-line string, each line is a span.) Whitespace after that
-  span is left out.
+* Each layout has the limit which suits it by default: the compact one, whose
+  text is all on one line, `maxText`, and the indented one, `maxLines`. The two
+  are alternatives. Where either is given, the other has no limit, unless it is
+  given too, and then the text stops at whichever it reaches first. So
+  `maxText: @none` by itself is enough for no limit on the whole text.
+* `maxLines` with `layout: @compact` is an error, as `indent` is. In a template,
+  a `$debug{...}` which gives `maxLines` is indented, as one which gives
+  `indent` is.
+* The text stops after the last of its
+  [spans](./styled-output.md#the-kinds-of-span) which is whole within the limit,
+  so no number, string, or name is cut in the middle, and with `maxLines`, no
+  line is. (Of a multi-line string, each line is a span, and counts as a line.)
+  Whitespace after that span is left out.
 * What says so is not counted in the limit. In the indented layout, it is on a
   line of its own, with no indentation.
 * All of the text counts, its line breaks and its indentation too, but neither
@@ -288,14 +301,14 @@ take writing it.
 ```console
 $ flan
 > import { debug } from core:dataFormats
-> debug.write(stdout, { a: [1, 2, 3], b: "some text" }, maxText: 28)
+> debug.write(stdout, { a: [1, 2, 3], b: "some text" }, maxLines: 4)
 {
   a: [
     1,
     2,
-... cut at 28
+... cut at 4 lines
 > debug.write(stdout, [1000, 2000, 3000], layout: @compact, maxText: 8)
-[1000,...cut at 8
+[1000,...cut at 8 characters
 ```
 
 A label is found as if there were no such limit. So an object which comes up

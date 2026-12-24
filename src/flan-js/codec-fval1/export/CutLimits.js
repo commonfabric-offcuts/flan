@@ -6,9 +6,10 @@ import { FlanArgError } from '@this/error';
  * of the rest, the size of the whole. Each is a positive integer, or
  * `Infinity` for no limit.
  *
- * The last of them, `maxText`, is not of a part of the value but of the text as
- * a whole, and a writer does not know of it: whoever has the text written gives
- * the writer a sink which stops it there (`@this/output`'s `LimitSink`).
+ * The last two, `maxText` and `maxLines`, are not of a part of the value but of
+ * the text as a whole, and a writer does not know of them: whoever has the text
+ * written gives the writer a sink which stops it at the first it reaches
+ * (`@this/output`'s `LimitSink`).
  */
 export class CutLimits {
   /** @type {number} The most levels of nesting written. */
@@ -29,6 +30,9 @@ export class CutLimits {
   /** @type {number} The most code points of the whole text. */
   #maxText;
 
+  /** @type {number} The most lines of the whole text. */
+  #maxLines;
+
   /**
    * Constructs an instance.
    *
@@ -43,12 +47,16 @@ export class CutLimits {
    *   `blob`.
    * @param {number} [maxText] The most code points of the whole text. Default
    *   `Infinity`.
+   * @param {number} [maxLines] The most lines of the whole text. Default
+   *   `Infinity`.
    */
-  constructor(maxDepth, maxItems, maxLength, maxText = Infinity) {
+  constructor(maxDepth, maxItems, maxLength, maxText = Infinity,
+      maxLines = Infinity) {
     this.#maxDepth  = CutLimits.#mustBeLimit('maxDepth', maxDepth);
     this.#maxItems  = CutLimits.#mustBeLimit('maxItems', maxItems);
     this.#maxLength = CutLimits.#mustBeLimit('maxLength', maxLength);
     this.#maxText   = CutLimits.#mustBeLimit('maxText', maxText);
+    this.#maxLines  = CutLimits.#mustBeLimit('maxLines', maxLines);
     Object.freeze(this);
   }
 
@@ -77,6 +85,11 @@ export class CutLimits {
     return this.#maxLength;
   }
 
+  /** @returns {number} The most lines of the whole text. */
+  get maxLines() {
+    return this.#maxLines;
+  }
+
   /** @returns {number} The most code points of the whole text. */
   get maxText() {
     return this.#maxText;
@@ -92,7 +105,8 @@ export class CutLimits {
     return (this.#maxDepth === other.#maxDepth)
       && (this.#maxItems === other.#maxItems)
       && (this.#maxLength === other.#maxLength)
-      && (this.#maxText === other.#maxText);
+      && (this.#maxText === other.#maxText)
+      && (this.#maxLines === other.#maxLines);
   }
 
   //

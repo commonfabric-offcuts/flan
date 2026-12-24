@@ -17,7 +17,7 @@ use flan_data_model::{
     Value,
 };
 use flan_fval1::internal::{
-    format_debug_tag, format_key, format_name, write_cut_container,
+    format_debug_tag, format_key, format_name, with_debug_limit_sink, write_cut_container,
     write_value_at_indent_step_and_depth_with_limits,
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
@@ -4020,12 +4020,13 @@ fn check_depth(depth: usize) -> Result<(), RuntimeError> {
     Ok(())
 }
 
-/// Renders `value` as canonical `debug` text with default cut limits.
+/// Renders `value` as canonical `debug` text with default cut limits for
+/// `layout`.
 pub fn stringify_runtime_debug(
     value: &RuntimeValue,
     layout: Layout,
 ) -> Result<String, RuntimeError> {
-    stringify_runtime_debug_with_limits(value, layout, DebugLimits::DEFAULT)
+    stringify_runtime_debug_with_limits(value, layout, DebugLimits::default_for(layout))
 }
 
 /// Renders `value` as canonical `debug` text with explicit `limits`.
@@ -4462,7 +4463,7 @@ pub(crate) fn write_runtime_value_with_indent_step(
 /// Iteratively writes `value` to `sink` in FVAL1 or `debug` format, optionally
 /// including user-object state records when `state_heap` is `Some` (for host
 /// result rendering in `flan` / `debugger.inspect`), using
-/// [`DebugLimits::DEFAULT`] for `debug` output.
+/// [`DebugLimits::default_for`] for `debug` output.
 pub(crate) fn write_runtime_value_with_indent_step_and_state(
     value: &RuntimeValue,
     layout: Layout,
@@ -4477,7 +4478,7 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
         mode,
         indent_step,
         state_heap,
-        DebugLimits::DEFAULT,
+        DebugLimits::default_for(layout),
         sink,
     )
 }
@@ -4485,6 +4486,20 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state(
 /// Iteratively writes `value` to `sink` in FVAL1 or `debug` format with
 /// explicit [`DebugLimits`] (applied when `mode` is [`FormatMode::Debug`]).
 pub(crate) fn write_runtime_value_with_indent_step_and_state_and_limits(
+    value: &RuntimeValue,
+    layout: Layout,
+    mode: FormatMode,
+    indent_step: usize,
+    state_heap: Option<&SessionHeap>,
+    limits: DebugLimits,
+    sink: &mut dyn OutputSink,
+) -> Result<(), RuntimeError> {
+    with_debug_limit_sink(layout, mode, limits, sink, |sink| {
+        write_runtime_value_inner(value, layout, mode, indent_step, state_heap, limits, sink)
+    })
+}
+
+fn write_runtime_value_inner(
     value: &RuntimeValue,
     layout: Layout,
     mode: FormatMode,
@@ -4584,7 +4599,8 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state_and_limits(
                             continue;
                         }
                         if total == 0 {
-                            sink.emit(SpanKind::Delimiter, "{}");
+                            sink.emit(SpanKind::Delimiter, "{");
+                            sink.emit(SpanKind::Delimiter, "}");
                             continue;
                         }
                         sink.emit(SpanKind::Delimiter, "{");
@@ -4885,7 +4901,8 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state_and_limits(
                             continue;
                         }
                         if arr.is_empty() {
-                            sink.emit(SpanKind::Delimiter, "[]");
+                            sink.emit(SpanKind::Delimiter, "[");
+                            sink.emit(SpanKind::Delimiter, "]");
                             continue;
                         }
                         sink.emit(SpanKind::Delimiter, "[");
@@ -5014,7 +5031,8 @@ pub(crate) fn write_runtime_value_with_indent_step_and_state_and_limits(
                             continue;
                         }
                         if total == 0 {
-                            sink.emit(SpanKind::Delimiter, "{}");
+                            sink.emit(SpanKind::Delimiter, "{");
+                            sink.emit(SpanKind::Delimiter, "}");
                             continue;
                         }
                         sink.emit(SpanKind::Delimiter, "{");

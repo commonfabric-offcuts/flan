@@ -38,10 +38,22 @@ pub(super) fn json_float_text(x: f64) -> String {
     buf.format_finite(x).to_string()
 }
 
-/// Formats a WTF-8 string as a JSON string literal (`"` and `\` escaped,
-/// control characters U+0000..=U+001F as `\b`/`\f`/`\n`/`\r`/`\t` or
+/// Formats a generalized UTF-8 string as a JSON string literal (`"` and `\`
+/// escaped, control characters U+0000..=U+001F as `\b`/`\f`/`\n`/`\r`/`\t` or
 /// `\u00xx`, lone surrogates as `\uxxxx`, all other code points literal).
-pub(super) fn json_string_text(s: &Wtf8String) -> String {
+///
+/// Returns [`Problem::SplitSurrogatePairNotWritable`] when `s` contains a split
+/// surrogate pair, because JSON would read the adjacent `\u` escapes back as
+/// a single supplementary code point.
+pub(super) fn json_string_text(
+    s: &Wtf8String,
+    format_name: &'static str,
+) -> Result<String, RuntimeError> {
+    if s.has_split_surrogate_pair() {
+        return Err(problem_err(Problem::SplitSurrogatePairNotWritable {
+            format_name: Wtf8String::from(format_name),
+        }));
+    }
     let mut out = String::with_capacity(s.as_bytes().len() + 2);
     out.push('"');
     for cp in s.code_points() {
@@ -64,7 +76,7 @@ pub(super) fn json_string_text(s: &Wtf8String) -> String {
         }
     }
     out.push('"');
-    out
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------
@@ -77,6 +89,7 @@ enum JsonWriteTask<'a> {
         indent_level: usize,
         depth: usize,
     },
+    Key(&'a Wtf8String),
     Emit(SpanKind, Cow<'static, str>),
     Hole,
 }
@@ -101,6 +114,7 @@ pub(super) fn write_json_value(
         }
         match task {
             JsonWriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            JsonWriteTask::Key(k) => sink.emit(SpanKind::Key, &json_string_text(k, "json")?),
             JsonWriteTask::Hole => return Err(problem_err(Problem::JsonHolesNotWritable {})),
             JsonWriteTask::Val {
                 val,
@@ -117,7 +131,7 @@ pub(super) fn write_json_value(
                         sink.emit(SpanKind::Boolean, if *b { "true" } else { "false" });
                     }
                     ValRef::Data(Value::String(s)) => {
-                        sink.emit(SpanKind::String, &json_string_text(s));
+                        sink.emit(SpanKind::String, &json_string_text(s, "json")?);
                     }
                     ValRef::Data(Value::Float(f)) => {
                         if !f.is_finite() {
@@ -336,10 +350,7 @@ pub(super) fn write_json_value(
                                 SpanKind::Punctuation,
                                 Cow::Borrowed(":"),
                             ));
-                            stack.push(JsonWriteTask::Emit(
-                                SpanKind::Key,
-                                Cow::Owned(json_string_text(k)),
-                            ));
+                            stack.push(JsonWriteTask::Key(k));
                             if indented {
                                 stack.push(JsonWriteTask::Emit(
                                     SpanKind::Indent,
@@ -408,10 +419,7 @@ pub(super) fn write_json_value(
                                 SpanKind::Punctuation,
                                 Cow::Borrowed(":"),
                             ));
-                            stack.push(JsonWriteTask::Emit(
-                                SpanKind::Key,
-                                Cow::Owned(json_string_text(k)),
-                            ));
+                            stack.push(JsonWriteTask::Key(k));
                             if indented {
                                 stack.push(JsonWriteTask::Emit(
                                     SpanKind::Indent,
@@ -742,12 +750,27 @@ impl<'a> JsonScanner<'a> {
                     0x75 => {
                         let unit = self.read_hex4(esc_loc.clone())?;
                         raw_units += 4;
-                        // Match `JsonStringTokenizer`: `\uXXXX` denotes one
-                        // UTF-16 code unit, so `Wtf8Buf::push_code_point`
-                        // naturally merges adjacent lead + trail surrogates
-                        // (including when a literal or second `\u` follows)
-                        // while keeping unpaired surrogates lone.
-                        let _ = buf.push_code_point(unit);
+                        // Match `JsonStringTokenizer.#scanTrail`: a `\u` escape
+                        // of a lead surrogate directly followed by a `\u`
+                        // escape of a trail surrogate combines into the
+                        // supplementary code point; anything else (including a
+                        // raw trail surrogate or a malformed `\u`) is left in
+                        // place so its own position and splitting are kept.
+                        if (0xd800..=0xdbff).contains(&unit)
+                            && self.peek_byte() == Some(b'\\')
+                            && self.peek_byte_at(1) == Some(b'u')
+                            && let Some(trail) = self.peek_hex4_at(2)
+                            && (0xdc00..=0xdfff).contains(&trail)
+                        {
+                            for _ in 0..6 {
+                                self.bump();
+                            }
+                            raw_units += 6;
+                            let combined = 0x1_0000 + ((unit - 0xd800) << 10) + (trail - 0xdc00);
+                            let _ = buf.push_code_point(combined);
+                        } else {
+                            let _ = buf.push_code_point(unit);
+                        }
                     }
                     other => {
                         return Err(SyntaxError::new(
@@ -768,6 +791,21 @@ impl<'a> JsonScanner<'a> {
             }
             let _ = buf.push_code_point(cp);
         }
+    }
+
+    fn peek_hex4_at(&mut self, offset: usize) -> Option<u32> {
+        let mut val = 0u32;
+        for i in 0..4 {
+            let b = self.peek_byte_at(offset + i)?;
+            let digit = match b {
+                b'0'..=b'9' => u32::from(b - b'0'),
+                b'A'..=b'F' => u32::from(b - b'A' + 10),
+                b'a'..=b'f' => u32::from(b - b'a' + 10),
+                _ => return None,
+            };
+            val = (val << 4) | digit;
+        }
+        Some(val)
     }
 
     fn read_hex4(&mut self, err_loc: SyntaxLocation) -> Result<u32, SyntaxError> {
