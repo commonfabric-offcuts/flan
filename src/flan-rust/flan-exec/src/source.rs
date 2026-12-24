@@ -137,3 +137,13 @@ pub(crate) fn stamp_span(span: &Span, source: &SourceEntry) -> Span {
         span.clone()
     }
 }
+
+/// Returns whether `span` states anything.
+pub(crate) fn span_non_empty(span: &Span) -> bool {
+    span.path.is_some() || span.start.is_some() || span.length.is_some()
+}
+
+/// Returns the span of a part of something, or if it's empty, the whole's.
+pub(crate) fn span_or<'a>(part: &'a Span, whole: &'a Span) -> &'a Span {
+    if span_non_empty(part) { part } else { whole }
+}

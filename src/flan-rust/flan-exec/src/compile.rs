@@ -25,7 +25,7 @@ use flan_util::{Span, Wtf8String};
 
 use crate::heap::CellId;
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
-use crate::source::SourceEntry;
+use crate::source::{SourceEntry, span_non_empty};
 use crate::system_iotas;
 
 /// Index into [`CodeUnit::exprs`].
@@ -418,6 +418,15 @@ pub(crate) enum RecordChainStep {
     Without { args: Vec<PosArg>, span: Span },
 }
 
+impl RecordChainStep {
+    /// Returns the call's arguments, and its span.
+    pub(crate) fn parts(&self) -> (&[PosArg], &Span) {
+        match self {
+            Self::Overlay { args, span } | Self::Without { args, span } => (args, span),
+        }
+    }
+}
+
 /// How a [`CompiledStmt::MemberGuard`] acts after evaluating its guard.
 #[derive(Clone, Debug)]
 pub(crate) enum MemberGuardMode {
@@ -747,6 +756,53 @@ pub(crate) enum CompiledExpr {
     },
 }
 
+impl CompiledExpr {
+    /// Returns the expression's own span as it was compiled, without the path of its
+    /// source. It's empty for one which can't be the place of an error.
+    pub(crate) fn span(&self) -> &Span {
+        static NONE: Span = Span {
+            path: None,
+            start: None,
+            length: None,
+        };
+
+        match self {
+            Self::Var { span, .. }
+            | Self::Unary { span, .. }
+            | Self::Binary { span, .. }
+            | Self::Logical { span, .. }
+            | Self::VoidWrangler { span, .. }
+            | Self::IsPresent { span, .. }
+            | Self::IsVoid { span, .. }
+            | Self::If { span, .. }
+            | Self::Block { span, .. }
+            | Self::Loop { span, .. }
+            | Self::Try { span, .. }
+            | Self::Throw { span, .. }
+            | Self::Get { span, .. }
+            | Self::MethodCall { span, .. }
+            | Self::Call { span, .. }
+            | Self::MessageLiteral { span, .. }
+            | Self::ApplyParts { span, .. }
+            | Self::ApplyMessage { span, .. }
+            | Self::Index { span, .. }
+            | Self::SuperConstruct { span, .. }
+            | Self::SuperGet { span, .. }
+            | Self::SuperMethodCall { span, .. }
+            | Self::StaticRef { span, .. }
+            | Self::Return { span, .. }
+            | Self::LocalBreak { span, .. }
+            | Self::SpanWrap { span, .. } => span,
+            Self::Placeholder
+            | Self::Literal(_)
+            | Self::Void
+            | Self::MakeFn(_)
+            | Self::MakeClass(_)
+            | Self::RecordChain { .. } => &NONE,
+        }
+    }
+}
+
 /// Shared immutable compiled unit for one Flan program, module, or REPL entry.
 pub(crate) struct CodeUnit {
     pub(crate) source: Rc<SourceEntry>,
@@ -768,10 +824,6 @@ pub(crate) struct CodeUnit {
     /// Optional desugaring outermost call expression (`main(...)` or
     /// `vatBody(...)`) whose callee frame ends stack traces.
     pub(crate) outermost_call: Option<ExprId>,
-}
-
-fn span_non_empty(sp: &Span) -> bool {
-    sp.path.is_some() || sp.start.is_some() || sp.length.is_some()
 }
 
 fn span_or_default(sp: Option<&Span>) -> Span {
