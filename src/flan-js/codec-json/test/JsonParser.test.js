@@ -547,6 +547,15 @@ describe.each(PARSERS)('$name on surrogates', ({ Parser }) => {
     expect(compact(Parser.parseOne(text))).toBe(literal);
   });
 
+  test('holds none of the text after a pair', () => {
+    const stream    = new CharStream(chunky(`["\\ud83d\\ude00", ${'1, '.repeat(500)}`));
+    const tokenizer = new JsonTokenizer(stream);
+
+    while (tokenizer.next().kind !== 'end') {
+      expect(stream._testing_bufferLength()).toBeLessThan(30);
+    }
+  });
+
   test('an escape which is not one is located at its own backslash', () => {
     expect(() => Parser.parseOne('"\\ud83d\\u12"')).toThrow(/^1:8: /);
   });

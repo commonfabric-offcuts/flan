@@ -142,14 +142,14 @@ The series is read from stdin unless one or more
 <code>--read-from=<i>path</i></code> options are given; see below.
 
 Input is read incrementally, and each value is processed as soon as it has
-been read, along with at most one character after it (so a value that ends
-a line is processed once that line has arrived). Results are written in
-batches, and every result is written before `fvi` reads, or waits for, more
-input: a value in a stream is written before the rest of the input arrives,
-and an input of any length is read in memory bounded by its longest value.
-Processing stops at the first value that cannot be parsed or (if an
-expression is given) evaluated, with an error after any output already
-produced for the values before it.
+been read. Where only what follows a value can show that it is over, as for a
+number, that takes one character after it too (so a value that ends a line is
+processed once that line has arrived). Results are written in batches, and
+every result is written before `fvi` reads, or waits for, more input: a value in
+a stream is written before the rest of the input arrives, and an input of any
+length is read in memory bounded by its longest value. Processing stops at the
+first value that cannot be parsed or (if an expression is given) evaluated, with
+an error after any output already produced for the values before it.
 
 ```console
 $ fvi <<<$'true\nfalse'

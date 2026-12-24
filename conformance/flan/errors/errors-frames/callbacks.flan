@@ -64,3 +64,13 @@ show("argument guard",   fn () => ["a"].map(onlyInt))
 show("built-in",         fn () => [1].map(modeOf))
 show("result",           fn () => [1].filter(fn (-, x) => x))
 show("not callable",     fn () => [1].map(1))
+
+const Passes = from(fn (-) => true)
+
+fn directLast(x :: Passes, y :: Direct) => [x, y]
+fn testedLast(x :: Passes, y :: Passes, z :: Tested) => [x, y, z]
+fn inMapLast(x :: Passes, y :: Elements) => [x, y]
+
+show("later guard, direct", fn () => directLast(1, 1))
+show("later guard, from()", fn () => testedLast(1, 1, 1))
+show("later guard, in map", fn () => [[1]].map(inMapLast))

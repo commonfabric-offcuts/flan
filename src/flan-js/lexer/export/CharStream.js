@@ -114,6 +114,9 @@ export class CharStream {
   /** @type {boolean} Whether the source has delivered its last chunk. */
   #exhausted = false;
 
+  /** @type {*} What the source threw, or `null` if it has thrown nothing. */
+  #sourceError = null;
+
   /** @type {number} How many marks are live. */
   #markDepth = 0;
 
@@ -190,6 +193,14 @@ export class CharStream {
   /** @returns {?string} The source path, or `null`. */
   get path() {
     return this.#path;
+  }
+
+  /**
+   * @returns {*} What the source threw, or `null` if it has thrown nothing. So
+   * an error which is this one says nothing of the text before it.
+   */
+  get sourceError() {
+    return this.#sourceError;
   }
 
   /**
@@ -285,6 +296,25 @@ export class CharStream {
       column:     lineColumn?.column ?? null,
       valueIndex: this.#valueIndex
     });
+  }
+
+  /**
+   * Reads ahead: does some reading, and rewinds to where it began, whether the
+   * reading returns or throws. (A mark which something thrown leaves behind,
+   * unused, would be in the way of any taken before it.)
+   *
+   * @template T
+   * @param {() => T} read The reading.
+   * @returns {T} What `read` returns.
+   */
+  lookAhead(read) {
+    const mark = this.mark();
+
+    try {
+      return read();
+    } finally {
+      mark.reset();
+    }
   }
 
   /**
@@ -500,7 +530,9 @@ export class CharStream {
 
   /**
    * Indicates whether the given literal text is at the current position. The
-   * literal must be no longer than {@link CharStream.MAX_LOOKAHEAD}.
+   * literal must be no longer than {@link CharStream.MAX_LOOKAHEAD}. The stream
+   * reads ahead only while what it has may be the start of the literal, so
+   * that a value which is complete does not wait for more text.
    *
    * @param {string} literal The literal.
    * @returns {boolean} `true` iff the text at the current position starts
@@ -508,7 +540,14 @@ export class CharStream {
    */
   startsWith(literal) {
     CharStream.#checkLookahead(literal.length);
-    this.#ensure(literal.length);
+
+    while ((this.#buffer.length - this.#index) < literal.length) {
+      if (!literal.startsWith(this.#buffer.slice(this.#index))
+          || !this.#pull()) {
+        return false;
+      }
+    }
+
     return this.#buffer.startsWith(literal, this.#index);
   }
 
@@ -642,6 +681,27 @@ export class CharStream {
   }
 
   /**
+   * Gets the next chunk from the source. Once the source has thrown, so does
+   * every call: a generator which has thrown says, if asked again, that it is
+   * done, and a reader which looked ahead, and dropped the error, would take
+   * the text to end there.
+   *
+   * @returns {{ value?: string, done?: boolean }} What the source gives.
+   */
+  #nextChunk() {
+    if (this.#sourceError !== null) {
+      throw this.#sourceError;
+    }
+
+    try {
+      return this.#source.next();
+    } catch (e) {
+      this.#sourceError = e;
+      throw e;
+    }
+  }
+
+  /**
    * Pulls chunks from the source until the buffer holds the given number of
    * characters from the current position, or the source is exhausted.
    *
@@ -672,7 +732,7 @@ export class CharStream {
       return false;
     }
 
-    const { value: chunk, done } = this.#source.next();
+    const { value: chunk, done } = this.#nextChunk();
 
     this.#trim();
 

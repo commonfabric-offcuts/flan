@@ -42,6 +42,13 @@ after-crlf.txt: values
 "1\r\n" #0x [ff]
 --
 
+#
+# An invalid sequence in the middle of a tag.
+#
+in-tag.txt: values
+"#core.fla" #0x [ff] "n@1(2)\n"
+--
+
 control.txt: values
 "\"a" #0x [01] "b\"\n"
 --
@@ -97,6 +104,13 @@ $ fvi < after-crlf.txt
 --
 stderr:
 (stdin):2:1: Invalid UTF-8 byte sequence at byte 3.
+--
+exit 1
+
+$ fvi < in-tag.txt
+--
+stderr:
+(stdin):1:10: Invalid UTF-8 byte sequence at byte 9.
 --
 exit 1
 
