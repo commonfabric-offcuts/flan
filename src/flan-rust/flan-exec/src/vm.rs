@@ -1501,6 +1501,20 @@ impl<'a> Vm<'a> {
         rebuilt.expect("chain had at least one error")
     }
 
+    /// Pops the current frame, whose function is being left for `reason`, and returns the
+    /// reason to go on with: an `Error` gets its number then, but not from a frame which
+    /// stack traces leave out, since that's of no function of the program's.
+    fn leave_function(&mut self, reason: UnwindReason) -> UnwindReason {
+        let reason = match reason {
+            UnwindReason::Error(err_obj) if !self.frame().is_transparent => {
+                UnwindReason::Error(self.renumber_internal_error(err_obj))
+            }
+            other => other,
+        };
+        self.call_stack.pop().expect("callee call frame present");
+        reason
+    }
+
     fn maybe_collect_gc(&mut self, current_val: Option<&RuntimeValue>) {
         if !self.heap.should_gc_with_vats(self.vats) {
             return;
@@ -2708,7 +2722,15 @@ impl<'a> Vm<'a> {
                         let stack =
                             ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
                         let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
-                        let err_obj = self.make_error_object(problem, None, stack);
+                        // It takes its number once it leaves the function it arose in, or is
+                        // caught, and none if a `finally` goes elsewhere first.
+                        let err_obj = Arc::new(ErrorObject::in_vat(
+                            system_iotas::INTERNAL_ID,
+                            self.current_vat,
+                            problem,
+                            None,
+                            stack,
+                        ));
                         match self.unwind(UnwindReason::Error(err_obj)) {
                             Ok(next) => step_res = Ok(next),
                             Err(e) => return DriveStop::RootFatal(e),
@@ -3285,24 +3307,13 @@ impl<'a> Vm<'a> {
                         if let Some(bid) = return_breaker {
                             self.heap.finish_breaker(bid);
                         }
-                        let popped = self.call_stack.pop().expect("callee call frame present");
-                        reason = match other {
-                            UnwindReason::Error(err_obj) if !popped.code.is_internal => {
-                                UnwindReason::Error(self.renumber_internal_error(err_obj))
-                            }
-                            other => other,
-                        };
+                        reason = self.leave_function(other);
                     }
                 },
                 Cont::GuardCheckAfter(after)
                     if matches!(*after, GuardAfter::FnReturnDone { .. }) =>
                 {
-                    let popped = self.call_stack.pop().expect("callee call frame present");
-                    if !popped.code.is_internal
-                        && let UnwindReason::Error(err_obj) = reason
-                    {
-                        reason = UnwindReason::Error(self.renumber_internal_error(err_obj));
-                    }
+                    reason = self.leave_function(reason);
                 }
                 Cont::MakeClassSuper {
                     after: MakeClassAfter::DefRun(st),
