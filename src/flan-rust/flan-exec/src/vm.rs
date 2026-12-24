@@ -37,12 +37,12 @@ use crate::methods::{
     arg_wrong_class, array_get, array_len, array_size, check_allowed_keywords, check_no_keywords,
     check_positional_count, eval_as, eval_binary, eval_getter, eval_index, eval_method_call,
     eval_unary, expect_key_class, extract_dense_array_args, is_record, missing_method_error,
-    record_contains_key, record_extend_into, record_len, record_map,
+    record_contains_key, record_len, record_map,
 };
 use crate::problem_err;
 use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, RawStackFrame,
-    RuntimeArrayBuilder, RuntimeValue, validate_stack_array,
+    RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue, validate_stack_array,
 };
 use crate::session::{EvalError, InterruptSource};
 use crate::site::Site;
@@ -1040,52 +1040,51 @@ enum Cont {
     RecordChain(Box<RecordChainState>),
 }
 
+/// What a [`CompiledExpr::RecordChain`] has made so far.
 enum RecordChainAcc {
-    Borrowed(RuntimeValue),
-    Owned(BTreeMap<Wtf8String, RuntimeValue>),
+    /// A record which there was already.
+    Record(RuntimeValue),
+    /// The record being made, once a step has changed something.
+    Builder(RuntimeRecordBuilder),
 }
 
 impl RecordChainAcc {
     fn len(&self) -> usize {
         match self {
-            Self::Borrowed(v) => record_len(v),
-            Self::Owned(m) => m.len(),
+            Self::Record(v) => record_len(v),
+            Self::Builder(b) => b.len(),
         }
     }
 
     fn contains_key(&self, key: &Wtf8String) -> bool {
         match self {
-            Self::Borrowed(v) => record_contains_key(v, key),
-            Self::Owned(m) => m.contains_key(key),
+            Self::Record(v) => record_contains_key(v, key),
+            Self::Builder(b) => b.contains_key(key),
         }
     }
 
-    fn make_owned(&mut self) -> &mut BTreeMap<Wtf8String, RuntimeValue> {
-        if let Self::Borrowed(v) = self {
-            let map = record_map(v);
-            *self = Self::Owned(map);
+    /// Returns the builder of the record, first starting one if there isn't one yet.
+    fn builder(&mut self) -> &mut RuntimeRecordBuilder {
+        if let Self::Record(v) = self {
+            *self = Self::Builder(RuntimeRecordBuilder::from_record(v));
         }
-        let Self::Owned(map) = self else {
+        let Self::Builder(b) = self else {
             unreachable!()
         };
-        map
+        b
     }
 
     fn into_value(self) -> Result<RuntimeValue, EvalError> {
         match self {
-            Self::Borrowed(v) => Ok(v),
-            Self::Owned(map) => Ok(RuntimeValue::from_record_map(map)?),
+            Self::Record(v) => Ok(v),
+            Self::Builder(b) => Ok(b.finish()?),
         }
     }
 
     fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
-            Self::Borrowed(v) => marker.mark_value(v),
-            Self::Owned(map) => {
-                for v in map.values() {
-                    marker.mark_value(v);
-                }
-            }
+            Self::Record(v) => marker.mark_value(v),
+            Self::Builder(b) => b.trace_gc(marker),
         }
     }
 }
@@ -3115,7 +3114,7 @@ impl<'a> Vm<'a> {
                     expr_id,
                     step_idx: 0,
                     arg_idx: 0,
-                    acc: RecordChainAcc::Borrowed(base_val),
+                    acc: RecordChainAcc::Record(base_val),
                     cur_args: Vec::new(),
                 });
                 self.advance_record_chain(st)
@@ -5085,13 +5084,11 @@ impl<'a> Vm<'a> {
                         // Nothing to change; preserve identity.
                     } else if count == 1 {
                         let idx = last_non_empty_idx.expect("one non-empty arg");
-                        st.acc = RecordChainAcc::Borrowed(st.cur_args.swap_remove(idx));
+                        st.acc = RecordChainAcc::Record(st.cur_args.swap_remove(idx));
                     } else {
-                        let map = st.acc.make_owned();
-                        for arg in st.cur_args.drain(..) {
-                            if record_len(&arg) != 0 {
-                                record_extend_into(map, &arg);
-                            }
+                        let builder = st.acc.builder();
+                        for arg in &st.cur_args {
+                            builder.extend_from_runtime(arg);
                         }
                     }
                 }
@@ -5111,9 +5108,9 @@ impl<'a> Vm<'a> {
                         }
                     }
                     if !keys.is_empty() {
-                        let map = st.acc.make_owned();
+                        let builder = st.acc.builder();
                         for key in keys {
-                            map.remove(&key);
+                            builder.remove(&key);
                         }
                     }
                 }
