@@ -1092,6 +1092,13 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     Some((&var.expr, b.span.as_ref(), var.span.as_ref()))
 }
 
+/// Returns whether `expr` is `intrinsics.record(...)`, as the keyword arguments of a call
+/// are where each is written by itself.
+fn is_call_of_record(expr: &CoreExpr) -> bool {
+    matches!(expr, CoreExpr::Call(c) if matches!(&*c.target, CoreExpr::Intrinsics)
+        && matches!(&*c.message, CoreExpr::Message(m) if m.name.as_str() == Some("record")))
+}
+
 /// If `args_expr` is `Literal([])` or `intrinsics.array(e0, e1, ...)`, returns
 /// the static positional argument expressions slice (empty for `[]`) along with
 /// any spans carried by the fused `Call(@array)` and its `Message`.
@@ -3865,21 +3872,21 @@ impl<'a> Compiler<'a> {
             CoreExpr::SuperConstruct(sc) => {
                 let own_sp = self.resolve_span(sc.span.as_ref());
                 self.push_resolved_span(own_sp.clone(), stack);
-                let has_own_span = span_non_empty(&own_sp);
-                let call_span = if has_own_span {
-                    own_sp
+                // With no span of its own, the call is at the constructor; but its
+                // arguments are at what's around the call.
+                let (call_span, around_args) = if span_non_empty(&own_sp) {
+                    (own_sp, Span::default())
                 } else {
-                    self.current_ctor_span.clone().unwrap_or_default()
+                    let ctor_span = self.current_ctor_span.clone().unwrap_or_default();
+                    (ctor_span, self.cur_span().clone())
                 };
                 if sc.keywords.is_none()
                     && let Some((static_args, arr_call_sp, arr_msg_sp)) =
                         match_static_array_args(&sc.args)
                 {
                     let mut args_span = self.resolve_fused_spans(&[arr_call_sp, arr_msg_sp]);
-                    if !span_non_empty(&args_span) && !has_own_span {
-                        // Only the call itself is at the constructor. An argument
-                        // is at what's around the call.
-                        args_span = self.cur_span().clone();
+                    if !span_non_empty(&args_span) {
+                        args_span = around_args;
                     }
                     let mut pos_args = Vec::with_capacity(static_args.len());
                     let mut children = Vec::with_capacity(static_args.len());
@@ -3899,9 +3906,19 @@ impl<'a> Compiler<'a> {
                     }
                     return;
                 }
-                let args_id = self.reserve_expr();
-                let kw_spec = sc.keywords.as_deref().map(|kw| {
-                    let kid = self.reserve_expr();
+                let args_inner = self.reserve_expr();
+                let args_id = self.wrap_expr_span(args_inner, &around_args);
+                let kw = sc.keywords.as_deref().map(|kw| {
+                    let kw_inner = self.reserve_expr();
+                    (kw, kw_inner)
+                });
+                // A record which spreads others is made by the call, and is at its place.
+                let around_kw = match kw {
+                    Some((kw, _)) if is_call_of_record(kw) => around_args.clone(),
+                    _ => Span::default(),
+                };
+                let kw_spec = kw.map(|(kw, kw_inner)| {
+                    let kid = self.wrap_expr_span(kw_inner, &around_kw);
                     (kid, self.resolve_exec_span(kw))
                 });
                 self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts {
@@ -3909,21 +3926,13 @@ impl<'a> Compiler<'a> {
                     name: Wtf8String::from("op new"),
                     args: args_id,
                     args_span: self.resolve_exec_span(&sc.args),
-                    keywords: kw_spec.clone(),
+                    keywords: kw_spec,
                     span: call_span,
                 };
-                if let (Some(kw_ast), Some((kid, _))) = (sc.keywords.as_deref(), kw_spec) {
-                    stack.push(CompileWork::Expr {
-                        ast: kw_ast,
-                        target_id: kid,
-                        top_depth: 0,
-                    });
+                if let Some((kw, kw_inner)) = kw {
+                    Self::push_expr_with_span(kw, kw_inner, &around_kw, stack);
                 }
-                stack.push(CompileWork::Expr {
-                    ast: &sc.args,
-                    target_id: args_id,
-                    top_depth: 0,
-                });
+                Self::push_expr_with_span(&sc.args, args_inner, &around_args, stack);
             }
             CoreExpr::Super(_) => {
                 unreachable!("bare CoreExpr::Super is rejected by parser and ClassChecks");

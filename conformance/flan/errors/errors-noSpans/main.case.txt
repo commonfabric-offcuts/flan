@@ -402,6 +402,29 @@ nowhere@11+9: Cannot use an expression which produces `void` as a method argumen
 --
 exit 1
 
+$ flan superConstructSpread.fval1
+--
+stderr:
+nowhere@11+9: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan superConstructKeyword.fval1
+--
+stderr:
+nowhere@11+9: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+# But the keyword arguments together are the call's to check.
+
+$ flan superConstructKeywords.fval1
+--
+stderr:
+nowhere@7+20: Keyword arguments must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
 #
 # If the constructor's span gives a `path` alone, that's the call's place; and if
 # nothing of its class has a span, its place is what's around the class.
