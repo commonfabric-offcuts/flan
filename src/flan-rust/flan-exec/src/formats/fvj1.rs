@@ -878,7 +878,8 @@ pub(super) fn write_fvj1_value(
                         }
                     }
                     ValRef::Runtime(RuntimeValue::RuntimePickle(p)) => {
-                        let tag_s = check_fvj1_pickle_writable(&p.0, ValRef::Runtime(&p.1))?;
+                        let tag_s =
+                            check_fvj1_pickle_writable(&p.tag, ValRef::Runtime(&p.payload))?;
                         if levels == 0 {
                             return Err(problem_err(Problem::WrittenTooDeep {
                                 max: BigInt::from(MAX_DEPTH),
@@ -887,7 +888,7 @@ pub(super) fn write_fvj1_value(
                         emit_open_tagged(sink, tag_s);
                         stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         stack.push(Fvj1WriteTask::Encode {
-                            val: ValRef::Runtime(&p.1),
+                            val: ValRef::Runtime(&p.payload),
                             levels: levels - 1,
                             literal: false,
                         });

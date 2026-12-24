@@ -50,6 +50,11 @@ impl FabricRecord {
         })
     }
 
+    /// Copies the record's properties into a map.
+    pub fn to_map(&self) -> BTreeMap<Wtf8String, Value> {
+        self.entries.as_deref().cloned().unwrap_or_default()
+    }
+
     /// Returns the number of properties in the record.
     pub fn len(&self) -> usize {
         self.entries.as_deref().map_or(0, BTreeMap::len)

@@ -19,7 +19,7 @@ use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeValue,
+    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue,
 };
 use crate::session::{EvalError, InterruptSource};
 
@@ -506,13 +506,13 @@ pub(crate) fn eval_op_as(
                         ));
                     }
                 };
-                let RuntimeValue::Data(Value::Symbol(ref sym)) = k_val else {
+                let RuntimeValue::Data(Value::Symbol(sym)) = k_val else {
                     return Err(array_as_err(
                         "Record",
                         format!("the `key` of element {i} is not a `symbol`"),
                     ));
                 };
-                let name = sym.as_wtf8().clone();
+                let name = sym.into_wtf8();
                 if let Some(&first) = seen.get(&name) {
                     return Err(array_as_err(
                         "Record",
@@ -1072,9 +1072,9 @@ pub(crate) fn eval_getter(
             Ok(Some(RuntimeValue::Data(p.payload().clone())))
         }
         (RuntimeValue::RuntimePickle(p), Some("tag")) => {
-            Ok(Some(RuntimeValue::Data(Value::symbol(p.0.clone())?)))
+            Ok(Some(RuntimeValue::Data(Value::symbol(p.tag.clone())?)))
         }
-        (RuntimeValue::RuntimePickle(p), Some("payload")) => Ok(Some(p.1.clone())),
+        (RuntimeValue::RuntimePickle(p), Some("payload")) => Ok(Some(p.payload.clone())),
         (RuntimeValue::Data(Value::Hash { tag, .. }), Some("tag")) => {
             Ok(Some(RuntimeValue::Data(Value::Symbol(tag.clone()))))
         }
@@ -1316,7 +1316,7 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Intrinsics { .. }, Some("array")) => {
             check_no_keywords(name, keywords)?;
-            let mut builder = RuntimeArrayBuilder::new();
+            let mut builder = RuntimeArrayBuilder::with_capacity(args.len());
             for arg in args {
                 builder.push(arg.clone())?;
             }
@@ -1332,13 +1332,13 @@ pub(crate) fn eval_method_call(
                     single: false,
                 })));
             }
-            let mut map = BTreeMap::new();
+            let mut builder = RuntimeRecordBuilder::new();
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
                 let key = expect_key_class(name, pos, &chunk[0])?;
-                map.insert(key, chunk[1].clone());
+                builder.insert(key, chunk[1].clone());
             }
-            Ok(Some(RuntimeValue::from_record_map(map)?))
+            Ok(Some(builder.finish()?))
         }
         (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
@@ -2136,7 +2136,7 @@ pub(crate) fn eval_method_call(
             if (array_len(target) as u64) + (args.len() as u64) > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            let mut builder = RuntimeArrayBuilder::new();
+            let mut builder = RuntimeArrayBuilder::with_capacity(array_size(target) + args.len());
             builder.extend_from_runtime(target)?;
             for arg in args {
                 builder.push(arg.clone())?;
@@ -2173,7 +2173,8 @@ pub(crate) fn eval_method_call(
             if total_len > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            let mut builder = RuntimeArrayBuilder::new();
+            let size = array_size(target) + args.iter().map(array_size).sum::<usize>();
+            let mut builder = RuntimeArrayBuilder::with_capacity(size);
             builder.extend_from_runtime(target)?;
             for arg in args {
                 builder.extend_from_runtime(arg)?;
@@ -2360,11 +2361,11 @@ fn record_overlay(
     if count == 1 {
         return Ok(non_empty.expect("one non-empty record").clone());
     }
-    let mut map = record_map(target);
+    let mut builder = RuntimeRecordBuilder::from_record(target);
     for arg in others {
-        map.extend(record_map(arg));
+        builder.extend_from_runtime(arg);
     }
-    RuntimeValue::from_record_map(map)
+    builder.finish()
 }
 
 pub(crate) fn arg_wrong_class(
@@ -2529,11 +2530,11 @@ fn record_with_pairs(
     if !changed {
         return Ok(target.clone());
     }
-    let mut map = record_map(target);
+    let mut builder = RuntimeRecordBuilder::from_record(target);
     for (key, value) in pairs.into_entries() {
-        map.insert(key, value);
+        builder.insert(key, value);
     }
-    Ok(RuntimeValue::from_record_map(map)?)
+    Ok(builder.finish()?)
 }
 
 /// Removes `keys` from a record with `FabricRecord._model_without` semantics,
@@ -2551,11 +2552,11 @@ fn record_without_keys(
     if to_remove.is_empty() {
         return Ok(target.clone());
     }
-    let mut map = record_map(target);
+    let mut builder = RuntimeRecordBuilder::from_record(target);
     for key in to_remove {
-        map.remove(&key);
+        builder.remove(&key);
     }
-    Ok(RuntimeValue::from_record_map(map)?)
+    Ok(builder.finish()?)
 }
 
 pub(crate) fn expect_key_class(
@@ -2920,6 +2921,9 @@ fn wtf8_from_valid_bytes(bytes: &[u8]) -> Wtf8String {
     buf.into_string()
 }
 
+/// Makes a slice of an array: its elements and holes in `from..to`, in time in
+/// proportion to the elements in the slice (but for finding `from` in an array
+/// with holes, which is a binary search).
 fn slice_array(
     target: &RuntimeValue,
     from: usize,
@@ -2932,49 +2936,29 @@ fn slice_array(
     }
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            let mut cursor = from;
-            for item in arr.items() {
+            for item in arr.items_from(from) {
                 match item {
-                    ArrayItem::Value { index, value } => {
-                        if index >= to {
-                            break;
-                        }
-                        if index >= from {
-                            if index > cursor {
-                                builder.push_holes(index - cursor)?;
-                            }
-                            builder.push(RuntimeValue::Data(value.clone()))?;
-                            cursor = index + 1;
-                        }
+                    ArrayItem::Value { index, value } if index < to => {
+                        builder.push(RuntimeValue::Data(value.clone()))?;
                     }
-                    ArrayItem::Holes { index, .. } => {
-                        if index >= to {
-                            break;
-                        }
+                    ArrayItem::Holes { index, count } if index < to => {
+                        builder.push_holes(count.min(to - index))?;
                     }
+                    _ => break,
                 }
-            }
-            if to > cursor {
-                builder.push_holes(to - cursor)?;
             }
         }
         RuntimeValue::RuntimeArray(arr) => {
             let mut cursor = from;
-            for (index, val) in arr.entries() {
+            for (index, val) in arr.entries_from(from) {
                 if *index >= to {
                     break;
                 }
-                if *index >= from {
-                    if *index > cursor {
-                        builder.push_holes(*index - cursor)?;
-                    }
-                    builder.push(val.clone())?;
-                    cursor = *index + 1;
-                }
+                builder.push_holes(*index - cursor)?;
+                builder.push(val.clone())?;
+                cursor = *index + 1;
             }
-            if to > cursor {
-                builder.push_holes(to - cursor)?;
-            }
+            builder.push_holes(to - cursor)?;
         }
         _ => unreachable!("slice_array expects Array"),
     }
@@ -3002,9 +2986,8 @@ fn array_locate(
 ) -> Result<Option<usize>, RuntimeError> {
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items() {
+            for entry in arr.items_from(from) {
                 if let ArrayItem::Value { index, value } = entry
-                    && index >= from
                     && RuntimeValue::Data(value.clone()).data_equals(item)?
                 {
                     return Ok(Some(index));
@@ -3013,8 +2996,8 @@ fn array_locate(
             Ok(None)
         }
         RuntimeValue::RuntimeArray(arr) => {
-            for (index, val) in arr.entries() {
-                if *index >= from && val.data_equals(item)? {
+            for (index, val) in arr.entries_from(from) {
+                if val.data_equals(item)? {
                     return Ok(Some(*index));
                 }
             }
@@ -3077,13 +3060,13 @@ fn array_locate_seq(
     let last = len - seq.len();
     match target {
         RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items() {
+            for entry in arr.items_from(from) {
                 match entry {
                     ArrayItem::Value { index, .. } => {
                         if index > last {
                             break;
                         }
-                        if index >= from && array_matches_at(target, seq, index)? {
+                        if array_matches_at(target, seq, index)? {
                             return Ok(Some(index));
                         }
                     }
@@ -3093,11 +3076,11 @@ fn array_locate_seq(
             }
         }
         RuntimeValue::RuntimeArray(arr) => {
-            for (index, _) in arr.entries() {
+            for (index, _) in arr.entries_from(from) {
                 if *index > last {
                     break;
                 }
-                if *index >= from && array_matches_at(target, seq, *index)? {
+                if array_matches_at(target, seq, *index)? {
                     return Ok(Some(*index));
                 }
             }
@@ -3219,6 +3202,18 @@ pub(crate) fn array_get(val: &RuntimeValue, index: usize) -> Option<RuntimeValue
     }
 }
 
+/// Returns the `pos`-th element of an array, not counting holes, and its index;
+/// or `None` if it has no more than `pos` elements.
+pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize, RuntimeValue)> {
+    match val {
+        RuntimeValue::Data(Value::Array(a)) => a
+            .present_at(pos)
+            .map(|(index, value)| (index, RuntimeValue::Data(value.clone()))),
+        RuntimeValue::RuntimeArray(a) => a.entries().get(pos).cloned(),
+        _ => unreachable!(),
+    }
+}
+
 fn array_with_changes(
     target: &RuntimeValue,
     changes: OrderedChanges<usize, Option<RuntimeValue>>,
@@ -3328,7 +3323,7 @@ pub(crate) fn record_map(val: &RuntimeValue) -> BTreeMap<Wtf8String, RuntimeValu
             .iter()
             .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
             .collect(),
-        RuntimeValue::RuntimeRecord(map) => (**map).clone(),
+        RuntimeValue::RuntimeRecord(map) => map.to_map(),
         _ => unreachable!(),
     }
 }
