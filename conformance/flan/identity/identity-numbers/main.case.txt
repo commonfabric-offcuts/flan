@@ -199,6 +199,19 @@ $ flan made.flan
 --
 
 #
+# An object takes its number before its constructor is called, and so though the
+# call fails, whether or not the class has a constructor written.
+#
+
+$ flan --eval 'class A { }; class B { constructor() { } }; class C { constructor(-) { } }; => [fn () => new A(1), fn () => new B(1), fn () => new C()].map(fn (-, f) { const n = intrinsics.iota().sequence; try { f() } catch { }; => intrinsics.iota().sequence - n })'
+[
+  3,
+  3,
+  3
+]
+--
+
+#
 # It makes no difference how a break is written, with an optional value or a
 # plain one, or whether it is in a nested function, a template, or the value of
 # another. Each number is how many a function takes: first of ones whose

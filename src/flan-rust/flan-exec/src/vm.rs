@@ -8028,7 +8028,6 @@ impl<'a> Vm<'a> {
         }
         chain.reverse();
 
-        // Validate simple zero-arg constructor arity before allocating the object.
         let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg, obj_iota_override) = {
             let entry = self.heap.user_class(cls_handle.id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
@@ -8041,13 +8040,6 @@ impl<'a> Vm<'a> {
             )
         };
         let _ = own_class_idx;
-
-        if ctor_is_simple_zero_arg {
-            let new_name = Wtf8String::from("op new");
-            check_no_keywords(&new_name, &keywords).map_err(|e| self.error_at(e, call_site))?;
-            check_positional_count(&new_name, 0, Some(0), pos_args.len())
-                .map_err(|e| self.error_at(e, call_site))?;
-        }
 
         let obj_iota = obj_iota_override.unwrap_or_else(|| self.alloc_iota_id());
 
@@ -8128,6 +8120,13 @@ impl<'a> Vm<'a> {
                     self.heap.func_mut(fid).captures = caps;
                 }
             }
+        }
+
+        if ctor_is_simple_zero_arg {
+            let new_name = Wtf8String::from("op new");
+            check_no_keywords(&new_name, &keywords).map_err(|e| self.error_at(e, call_site))?;
+            check_positional_count(&new_name, 0, Some(0), pos_args.len())
+                .map_err(|e| self.error_at(e, call_site))?;
         }
 
         let own_lvl_idx = (chain.len() - 1) as u16;
