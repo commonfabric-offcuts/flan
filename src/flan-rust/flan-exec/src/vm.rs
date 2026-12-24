@@ -1044,7 +1044,10 @@ enum Cont {
     },
     /// Iterative higher-order collection method (`forEach`, `map`, `filter` on
     /// `Array`, `Record`, `String`, `Blob`).
-    CollectionIter(Box<CollectionIterState>),
+    CollectionIter {
+        state: Box<CollectionIterState>,
+        call_span: Span,
+    },
     /// Running template interpolation (including iterative `array: { map: fn }`
     /// callbacks on the VM continuation stack).
     Interpolate(Box<InterpolateState>),
@@ -1253,7 +1256,7 @@ impl Cont {
                     marker.mark_breaker(*bid);
                 }
             }
-            Self::CollectionIter(state) => state.mark_gc(marker),
+            Self::CollectionIter { state, .. } => state.mark_gc(marker),
             Self::Interpolate(state) => {
                 for v in &state.holes {
                     marker.mark_value(v);
@@ -5131,12 +5134,13 @@ impl<'a> Vm<'a> {
                 }
                 self.unwind(UnwindReason::Return(val))
             }
-            Cont::CollectionIter(state) => {
+            Cont::CollectionIter { state, call_span } => {
                 let method_name = state.method_name();
-                let step = state
-                    .resume(val)
-                    .map_err(|e| self.with_builtin_frame(e, method_name, "core:base"))?;
-                self.run_collection_iter_step(step)
+                let step = state.resume(val).map_err(|e| {
+                    let err = attach_span_stamped(e, &call_span);
+                    self.with_builtin_frame(err, method_name, "core:base")
+                })?;
+                self.run_collection_iter_step(step, call_span)
             }
             Cont::Interpolate(state) => self.resume_interpolate(state, val),
             Cont::RecordChain(mut state) => {
@@ -5946,7 +5950,7 @@ impl<'a> Vm<'a> {
         if let Some(name) = method_name {
             // Iterative higher-order collection methods on the VM stack.
             if let Some(step) =
-                CollectionIterState::try_start(&recv, &name, &pos_args, &keywords, &span, self.heap)
+                CollectionIterState::try_start(&recv, &name, &pos_args, &keywords, self.heap)
                     .map_err(|e| {
                         self.finish_builtin_call_err(
                             e,
@@ -5958,7 +5962,7 @@ impl<'a> Vm<'a> {
                         )
                     })?
             {
-                return self.run_collection_iter_step(step);
+                return self.run_collection_iter_step(step, span);
             }
 
             // User-defined class static method dispatch (universal `Class`
@@ -6360,17 +6364,23 @@ impl<'a> Vm<'a> {
         Ok(self.make_error_object(problem, cause, error_stack))
     }
 
-    fn run_collection_iter_step(&mut self, step: IterStep) -> Result<VmAction, EvalError> {
+    fn run_collection_iter_step(
+        &mut self,
+        step: IterStep,
+        call_span: Span,
+    ) -> Result<VmAction, EvalError> {
         match step {
             IterStep::Done(val) => Ok(VmAction::Value(val)),
             IterStep::Call {
                 method_name,
                 callback,
                 args,
-                call_span,
                 state,
             } => {
-                self.cont_stack.push(Cont::CollectionIter(state));
+                self.cont_stack.push(Cont::CollectionIter {
+                    state,
+                    call_span: call_span.clone(),
+                });
                 self.dispatch_call_with_built_ins(
                     callback,
                     None,
@@ -6406,25 +6416,27 @@ impl<'a> Vm<'a> {
 
         let mut iter = pos_args.into_iter();
         let pieces_val = iter.next().expect("checked min 1 arg");
-        let cooked = cook_pieces(&pieces_val, &call_span)
-            .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+        let cooked = cook_pieces(&pieces_val).map_err(|e| self.interpolate_error(e, &call_span))?;
         let holes: Vec<RuntimeValue> = iter.collect();
 
         if cooked.len() != holes.len() + 1 {
-            return Err(self.with_builtin_frame(
-                EvalError::Runtime(
-                    problem_err(Problem::TemplateHoleCount {
-                        pieces: BigInt::from(cooked.len()),
-                        holes: BigInt::from(holes.len()),
-                    })
-                    .with_span(call_span),
-                ),
-                "interpolate",
-                "core:base",
+            return Err(self.interpolate_error(
+                EvalError::Runtime(problem_err(Problem::TemplateHoleCount {
+                    pieces: BigInt::from(cooked.len()),
+                    holes: BigInt::from(holes.len()),
+                })),
+                &call_span,
             ));
         }
 
         self.start_interpolate(cooked, holes, call_span)
+    }
+
+    /// Gives an error of `intrinsics.interpolate()`'s own its place, the call's, and
+    /// its frame.
+    fn interpolate_error(&mut self, err: EvalError, call_span: &Span) -> EvalError {
+        let err = attach_span_stamped(err, call_span);
+        self.with_builtin_frame(err, "interpolate", "core:base")
     }
 
     fn start_interpolate(
@@ -6436,8 +6448,8 @@ impl<'a> Vm<'a> {
         let mut result = Wtf8Buf::new();
         let mut result_u16_len = 0usize;
         if let Some(first) = cooked_pieces.first() {
-            push_checked_utf16(&mut result, &mut result_u16_len, first, &call_span)
-                .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+            push_checked_utf16(&mut result, &mut result_u16_len, first)
+                .map_err(|e| self.interpolate_error(e, &call_span))?;
         }
         let state = Box::new(InterpolateState {
             cooked_pieces,
@@ -6491,30 +6503,19 @@ impl<'a> Vm<'a> {
                 let call_span = state.call_span.clone();
                 let mut buf = arr.buf;
                 let mut buf_u16_len = arr.buf_u16_len;
-                push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close, &call_span)
-                    .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+                push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close)
+                    .map_err(|e| self.interpolate_error(e, &call_span))?;
                 let rendered = apply_widths(
                     buf.into_string(),
                     arr.parsed.min_width.as_ref(),
                     arr.parsed.max_width.as_ref(),
-                    &call_span,
                 )
-                .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
-                push_checked_utf16(
-                    &mut state.result,
-                    &mut state.result_u16_len,
-                    &rendered,
-                    &call_span,
-                )
-                .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+                .map_err(|e| self.interpolate_error(e, &call_span))?;
+                push_checked_utf16(&mut state.result, &mut state.result_u16_len, &rendered)
+                    .map_err(|e| self.interpolate_error(e, &call_span))?;
                 let next_piece = &state.cooked_pieces[state.hole_idx + 1];
-                push_checked_utf16(
-                    &mut state.result,
-                    &mut state.result_u16_len,
-                    next_piece,
-                    &call_span,
-                )
-                .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+                push_checked_utf16(&mut state.result, &mut state.result_u16_len, next_piece)
+                    .map_err(|e| self.interpolate_error(e, &call_span))?;
                 state.hole_idx += 1;
                 continue;
             }
@@ -6528,26 +6529,22 @@ impl<'a> Vm<'a> {
             let hole_number = state.hole_idx + 1;
             let call_span = state.call_span.clone();
             let hv = &state.holes[state.hole_idx];
-            let parsed = parse_hole(hv, hole_number, &call_span, self.heap)
-                .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+            let parsed = parse_hole(hv, hole_number, self.heap)
+                .map_err(|e| self.interpolate_error(e, &call_span))?;
 
             let raw_text = if let Some(ref spec) = parsed.array_spec {
                 match &parsed.value {
                     None => Wtf8String::empty(),
                     Some(val) => {
-                        let elements =
-                            extract_template_array_elements(val, hole_number, &call_span).map_err(
-                                |e| self.with_builtin_frame(e, "interpolate", "core:base"),
-                            )?;
+                        let elements = extract_template_array_elements(val, hole_number)
+                            .map_err(|e| self.interpolate_error(e, &call_span))?;
                         if elements.is_empty() {
                             spec.empty.clone()
                         } else if spec.map.is_some() {
                             let mut buf = Wtf8Buf::new();
                             let mut buf_u16_len = 0usize;
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &call_span)
-                                .map_err(|e| {
-                                    self.with_builtin_frame(e, "interpolate", "core:base")
-                                })?;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open)
+                                .map_err(|e| self.interpolate_error(e, &call_span))?;
                             state.active_array = Some(ActiveArrayMap {
                                 parsed,
                                 elements,
@@ -6559,10 +6556,8 @@ impl<'a> Vm<'a> {
                         } else {
                             let mut buf = Wtf8Buf::new();
                             let mut buf_u16_len = 0usize;
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open, &call_span)
-                                .map_err(|e| {
-                                    self.with_builtin_frame(e, "interpolate", "core:base")
-                                })?;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open)
+                                .map_err(|e| self.interpolate_error(e, &call_span))?;
                             let count = elements.len();
                             for (i, elem) in elements.iter().enumerate() {
                                 let sep = sep_before(i, count, spec);
@@ -6571,29 +6566,15 @@ impl<'a> Vm<'a> {
                                     parsed.directive.as_ref(),
                                     &parsed.format_options,
                                     hole_number,
-                                    &call_span,
                                 )
-                                .map_err(|e| {
-                                    self.with_builtin_frame(e, "interpolate", "core:base")
-                                })?;
-                                push_checked_utf16(&mut buf, &mut buf_u16_len, sep, &call_span)
-                                    .map_err(|e| {
-                                        self.with_builtin_frame(e, "interpolate", "core:base")
-                                    })?;
-                                push_checked_utf16(
-                                    &mut buf,
-                                    &mut buf_u16_len,
-                                    &item_text,
-                                    &call_span,
-                                )
-                                .map_err(|e| {
-                                    self.with_builtin_frame(e, "interpolate", "core:base")
-                                })?;
+                                .map_err(|e| self.interpolate_error(e, &call_span))?;
+                                push_checked_utf16(&mut buf, &mut buf_u16_len, sep)
+                                    .map_err(|e| self.interpolate_error(e, &call_span))?;
+                                push_checked_utf16(&mut buf, &mut buf_u16_len, &item_text)
+                                    .map_err(|e| self.interpolate_error(e, &call_span))?;
                             }
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close, &call_span)
-                                .map_err(|e| {
-                                    self.with_builtin_frame(e, "interpolate", "core:base")
-                                })?;
+                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close)
+                                .map_err(|e| self.interpolate_error(e, &call_span))?;
                             buf.into_string()
                         }
                     }
@@ -6604,33 +6585,21 @@ impl<'a> Vm<'a> {
                     parsed.directive.as_ref(),
                     &parsed.format_options,
                     hole_number,
-                    &call_span,
                 )
-                .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?
+                .map_err(|e| self.interpolate_error(e, &call_span))?
             };
 
             let rendered = apply_widths(
                 raw_text,
                 parsed.min_width.as_ref(),
                 parsed.max_width.as_ref(),
-                &call_span,
             )
-            .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
-            push_checked_utf16(
-                &mut state.result,
-                &mut state.result_u16_len,
-                &rendered,
-                &call_span,
-            )
-            .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+            .map_err(|e| self.interpolate_error(e, &call_span))?;
+            push_checked_utf16(&mut state.result, &mut state.result_u16_len, &rendered)
+                .map_err(|e| self.interpolate_error(e, &call_span))?;
             let next_piece = &state.cooked_pieces[state.hole_idx + 1];
-            push_checked_utf16(
-                &mut state.result,
-                &mut state.result_u16_len,
-                next_piece,
-                &call_span,
-            )
-            .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+            push_checked_utf16(&mut state.result, &mut state.result_u16_len, next_piece)
+                .map_err(|e| self.interpolate_error(e, &call_span))?;
             state.hole_idx += 1;
         }
     }
@@ -6648,16 +6617,12 @@ impl<'a> Vm<'a> {
             .expect("resume_interpolate called with active_array");
         let idx = arr.elem_idx;
         let Some(mapped) = val else {
-            return Err(self.with_builtin_frame(
-                EvalError::Runtime(
-                    problem_err(Problem::TemplateArrayMapVoid {
-                        template_hole: BigInt::from(hole_number),
-                        index: BigInt::from(idx),
-                    })
-                    .with_span(call_span),
-                ),
-                "interpolate",
-                "core:base",
+            return Err(self.interpolate_error(
+                EvalError::Runtime(problem_err(Problem::TemplateArrayMapVoid {
+                    template_hole: BigInt::from(hole_number),
+                    index: BigInt::from(idx),
+                })),
+                &call_span,
             ));
         };
         let count = arr.elements.len();
@@ -6672,31 +6637,28 @@ impl<'a> Vm<'a> {
             arr.parsed.directive.as_ref(),
             &arr.parsed.format_options,
             hole_number,
-            &call_span,
         )
-        .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+        .map_err(|e| self.interpolate_error(e, &call_span))?;
         if arr
             .buf_u16_len
             .saturating_add(utf16_len(sep))
             .saturating_add(utf16_len(&item_text))
             > MAX_STRING_UTF16_LEN
         {
-            return Err(self.with_builtin_frame(
+            return Err(self.interpolate_error(
                 EvalError::Runtime(
                     problem_err(Problem::TextTooLong {
                         max: BigInt::from(MAX_STRING_UTF16_LEN),
                     })
-                    .ending_run()
-                    .with_span(call_span),
+                    .ending_run(),
                 ),
-                "interpolate",
-                "core:base",
+                &call_span,
             ));
         }
-        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep, &call_span)
-            .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
-        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text, &call_span)
-            .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
+        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep)
+            .map_err(|e| self.interpolate_error(e, &call_span))?;
+        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text)
+            .map_err(|e| self.interpolate_error(e, &call_span))?;
         arr.elem_idx += 1;
         self.advance_interpolate(state)
     }
@@ -8401,7 +8363,7 @@ impl<'a> Vm<'a> {
             | Cont::CoercionAfterOpAsFrom { .. }
             | Cont::CoercionVerifyInstanceOf { .. }
             | Cont::FinishConstruct { .. }
-            | Cont::CollectionIter(_) => None,
+            | Cont::CollectionIter { .. } => None,
         }
     }
 

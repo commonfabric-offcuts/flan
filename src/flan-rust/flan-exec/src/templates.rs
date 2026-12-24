@@ -4,14 +4,15 @@
 //! `vm.rs`; this module handles piece escape cooking, hole record & keyword
 //! parsing, directive rendering (delegating to `formats.rs`), WTF-8 display-
 //! width truncation (`flan_text_width::truncate_wtf8_to_width`), right-padding,
-//! and `TextTooLong` enforcement.
+//! and `TextTooLong` enforcement. An error made here has no span: the VM gives it
+//! that of the call.
 
 use std::collections::BTreeMap;
 
 use flan_data_model::{ArrayItem, Problem, Value};
 use flan_text_width::{display_width_wtf8, truncate_wtf8_to_width};
 use flan_util::{
-    EscapeError, EscapeErrorKind, Span, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes,
+    EscapeError, EscapeErrorKind, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes,
     list_of,
 };
 use num_bigint::{BigInt, Sign};
@@ -94,24 +95,18 @@ fn is_debug_limit_keyword(key: &str) -> bool {
 
 /// Validates and cooks the `pieces` argument of `intrinsics.interpolate`,
 /// returning one cooked [`Wtf8String`] per piece (`TemplateRenderer.#piecesOf`).
-pub(crate) fn cook_pieces(
-    pieces: &RuntimeValue,
-    call_span: &Span,
-) -> Result<Vec<Wtf8String>, EvalError> {
+pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<Wtf8String>, EvalError> {
     let len = match pieces {
         RuntimeValue::Data(Value::Array(arr)) => arr.len(),
         RuntimeValue::RuntimeArray(arr) => arr.len(),
         other => {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ArgWrongClass {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("interpolate"),
-                    index: BigInt::from(1),
-                    expected: vec![Wtf8String::from("Array")],
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                })
-                .with_span(call_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("interpolate"),
+                index: BigInt::from(1),
+                expected: vec![Wtf8String::from("Array")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })));
         }
     };
 
@@ -130,25 +125,19 @@ pub(crate) fn cook_pieces(
                     content_of_wtf8(&Wtf8String::from(v.class_name().as_ref()))
                 ),
             };
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ArgWrongValue {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("interpolate"),
-                    index: BigInt::from(1),
-                    expected: Wtf8String::from("an array of `string`s"),
-                    actual: Wtf8String::from(actual),
-                })
-                .with_span(call_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("interpolate"),
+                index: BigInt::from(1),
+                expected: Wtf8String::from("an array of `string`s"),
+                actual: Wtf8String::from(actual),
+            })));
         };
         let cooked = cook_string_escapes(raw).map_err(|err| {
-            EvalError::Runtime(
-                problem_err(Problem::TemplateEscapeNotWellFormed {
-                    piece: BigInt::from(i),
-                    why: escape_why(&err),
-                })
-                .with_span(call_span.clone()),
-            )
+            EvalError::Runtime(problem_err(Problem::TemplateEscapeNotWellFormed {
+                piece: BigInt::from(i),
+                why: escape_why(&err),
+            }))
         })?;
         out.push(cooked);
     }
@@ -177,7 +166,6 @@ fn escape_why(err: &EscapeError) -> Wtf8String {
 pub(crate) fn parse_hole(
     hole: &RuntimeValue,
     hole_number: usize,
-    call_span: &Span,
     heap: &SessionHeap,
 ) -> Result<ParsedHole, EvalError> {
     // Which argument of `interpolate` the hole is: the pieces are the first.
@@ -185,16 +173,13 @@ pub(crate) fn parse_hole(
     let entries = match hole {
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_) => record_map(hole),
         other => {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ArgWrongClass {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("interpolate"),
-                    index: BigInt::from(arg_index),
-                    expected: vec![Wtf8String::from("Record")],
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                })
-                .with_span(call_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("interpolate"),
+                index: BigInt::from(arg_index),
+                expected: vec![Wtf8String::from("Record")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+            })));
         }
     };
 
@@ -210,16 +195,13 @@ pub(crate) fn parse_hole(
             } else {
                 format!("a record with the keys {list}")
             };
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ArgWrongValue {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("interpolate"),
-                    index: BigInt::from(arg_index),
-                    expected: Wtf8String::from(HOLE_EXPECTED),
-                    actual: Wtf8String::from(actual),
-                })
-                .with_span(call_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("interpolate"),
+                index: BigInt::from(arg_index),
+                expected: Wtf8String::from(HOLE_EXPECTED),
+                actual: Wtf8String::from(actual),
+            })));
         }
     }
 
@@ -227,19 +209,16 @@ pub(crate) fn parse_hole(
         None => None,
         Some(RuntimeValue::Data(Value::Symbol(s))) => Some(s.as_wtf8().clone()),
         Some(other) => {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ArgWrongValue {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("interpolate"),
-                    index: BigInt::from(arg_index),
-                    expected: Wtf8String::from(HOLE_EXPECTED),
-                    actual: Wtf8String::from(format!(
-                        "a `name` of class `{}`",
-                        content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
-                    )),
-                })
-                .with_span(call_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("interpolate"),
+                index: BigInt::from(arg_index),
+                expected: Wtf8String::from(HOLE_EXPECTED),
+                actual: Wtf8String::from(format!(
+                    "a `name` of class `{}`",
+                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                )),
+            })));
         }
     };
 
@@ -249,24 +228,21 @@ pub(crate) fn parse_hole(
             record_map(v)
         }
         Some(other) => {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::ArgWrongValue {
-                    callee: Wtf8String::from("method"),
-                    name: Wtf8String::from("interpolate"),
-                    index: BigInt::from(arg_index),
-                    expected: Wtf8String::from(HOLE_EXPECTED),
-                    actual: Wtf8String::from(format!(
-                        "`keywords` of class `{}`",
-                        content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
-                    )),
-                })
-                .with_span(call_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+                callee: Wtf8String::from("method"),
+                name: Wtf8String::from("interpolate"),
+                index: BigInt::from(arg_index),
+                expected: Wtf8String::from(HOLE_EXPECTED),
+                actual: Wtf8String::from(format!(
+                    "`keywords` of class `{}`",
+                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                )),
+            })));
         }
     };
 
     let value = entries.get(&Wtf8String::from("value")).cloned();
-    validate_hole_parts(value, directive, kw_entries, hole_number, call_span, heap)
+    validate_hole_parts(value, directive, kw_entries, hole_number, heap)
 }
 
 /// Validates already-decomposed hole parts (`value`, `directive`, `keywords`)
@@ -276,7 +252,6 @@ pub(crate) fn validate_hole_parts(
     directive: Option<Wtf8String>,
     keywords: BTreeMap<Wtf8String, RuntimeValue>,
     hole_number: usize,
-    call_span: &Span,
     heap: &SessionHeap,
 ) -> Result<ParsedHole, EvalError> {
     let mut min_width: Option<BigInt> = None;
@@ -298,34 +273,32 @@ pub(crate) fn validate_hole_parts(
         .collect();
     if !unknown_keys.is_empty() {
         if !is_known_directive(directive.as_ref()) {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::TemplateUnknownDirective {
+            return Err(EvalError::Runtime(problem_err(
+                Problem::TemplateUnknownDirective {
                     template_hole: BigInt::from(hole_number),
                     directive: directive.expect("non-null unknown directive"),
-                })
-                .with_span(call_span.clone()),
-            ));
+                },
+            )));
         }
-        return Err(EvalError::Runtime(
-            problem_err(Problem::TemplateKeywordUnknown {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::TemplateKeywordUnknown {
                 template_hole: BigInt::from(hole_number),
                 directive,
                 keys: unknown_keys,
-            })
-            .with_span(call_span.clone()),
-        ));
+            },
+        )));
     }
 
     for (key, kw_val) in &keywords {
         match key.as_str() {
             Some("minWidth") => {
-                min_width = Some(parse_width_keyword(key, kw_val, call_span)?);
+                min_width = Some(parse_width_keyword(key, kw_val)?);
             }
             Some("maxWidth") => {
-                max_width = Some(parse_width_keyword(key, kw_val, call_span)?);
+                max_width = Some(parse_width_keyword(key, kw_val)?);
             }
             Some("array") => {
-                array_spec = Some(parse_array_spec(kw_val, call_span, heap)?);
+                array_spec = Some(parse_array_spec(kw_val, heap)?);
             }
             Some(ks)
                 if (is_format_keyword(ks) && has_format)
@@ -340,24 +313,22 @@ pub(crate) fn validate_hole_parts(
     if let (Some(min), Some(max)) = (&min_width, &max_width)
         && max < min
     {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::TemplateMaxBelowMin {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::TemplateMaxBelowMin {
                 template_hole: BigInt::from(hole_number),
                 min: min.clone(),
                 max: max.clone(),
-            })
-            .with_span(call_span.clone()),
-        ));
+            },
+        )));
     }
 
     if !is_known_directive(directive.as_ref()) {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::TemplateUnknownDirective {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::TemplateUnknownDirective {
                 template_hole: BigInt::from(hole_number),
                 directive: directive.expect("non-null unknown directive"),
-            })
-            .with_span(call_span.clone()),
-        ));
+            },
+        )));
     }
 
     Ok(ParsedHole {
@@ -370,65 +341,45 @@ pub(crate) fn validate_hole_parts(
     })
 }
 
-fn parse_width_keyword(
-    key: &Wtf8String,
-    value: &RuntimeValue,
-    hole_span: &Span,
-) -> Result<BigInt, EvalError> {
+fn parse_width_keyword(key: &Wtf8String, value: &RuntimeValue) -> Result<BigInt, EvalError> {
     let RuntimeValue::Data(Value::Int(n)) = value else {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::OptionWrongClass {
-                key: key.clone(),
-                expected: vec![Wtf8String::from("Int")],
-                class_name: Wtf8String::from(value.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
-            })
-            .with_span(hole_span.clone()),
-        ));
+        return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+            key: key.clone(),
+            expected: vec![Wtf8String::from("Int")],
+            class_name: Wtf8String::from(value.class_name().as_ref()),
+            subject: Wtf8String::from("keyword"),
+        })));
     };
     if n.sign() == Sign::Minus {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::OptionNegative {
-                key: key.clone(),
-                value: n.as_bigint().clone(),
-                subject: Wtf8String::from("keyword"),
-            })
-            .with_span(hole_span.clone()),
-        ));
+        return Err(EvalError::Runtime(problem_err(Problem::OptionNegative {
+            key: key.clone(),
+            value: n.as_bigint().clone(),
+            subject: Wtf8String::from("keyword"),
+        })));
     }
     Ok(n.as_bigint().clone())
 }
 
-fn parse_array_spec(
-    value: &RuntimeValue,
-    hole_span: &Span,
-    heap: &SessionHeap,
-) -> Result<ArraySpec, EvalError> {
+fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpec, EvalError> {
     let key = Wtf8String::from("array");
     let bad = |why: String| -> EvalError {
-        EvalError::Runtime(
-            problem_err(Problem::OptionNotWellFormed {
-                key: key.clone(),
-                expected: Wtf8String::from(ARRAY_EXPECTED),
-                why: Wtf8String::from(why),
-                subject: Wtf8String::from("keyword"),
-            })
-            .with_span(hole_span.clone()),
-        )
+        EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
+            key: key.clone(),
+            expected: Wtf8String::from(ARRAY_EXPECTED),
+            why: Wtf8String::from(why),
+            subject: Wtf8String::from("keyword"),
+        }))
     };
 
     let entries = match value {
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_) => record_map(value),
         other => {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::OptionWrongClass {
-                    key,
-                    expected: vec![Wtf8String::from("Record")],
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                    subject: Wtf8String::from("keyword"),
-                })
-                .with_span(hole_span.clone()),
-            ));
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                key,
+                expected: vec![Wtf8String::from("Record")],
+                class_name: Wtf8String::from(other.class_name().as_ref()),
+                subject: Wtf8String::from("keyword"),
+            })));
         }
     };
 
@@ -491,8 +442,7 @@ fn parse_array_spec(
                                     class_name: oh.class.name.clone(),
                                     is_static: None,
                                 })
-                                .ending_run()
-                                .with_span(hole_span.clone()),
+                                .ending_run(),
                             ));
                         }
                         if !heap
@@ -514,8 +464,7 @@ fn parse_array_spec(
                                     class_name: uh.name.clone(),
                                     is_static: Some(true),
                                 })
-                                .ending_run()
-                                .with_span(hole_span.clone()),
+                                .ending_run(),
                             ));
                         }
                         if !cls
@@ -572,20 +521,18 @@ fn parse_array_spec(
 pub(crate) fn extract_template_array_elements(
     value: &RuntimeValue,
     hole_number: usize,
-    call_span: &Span,
 ) -> Result<Vec<RuntimeValue>, EvalError> {
     match value {
         RuntimeValue::Data(Value::Array(arr)) => {
             if arr.size() != arr.len() {
                 for item in arr.items() {
                     if let ArrayItem::Holes { index, .. } = item {
-                        return Err(EvalError::Runtime(
-                            problem_err(Problem::TemplateArrayHasHole {
+                        return Err(EvalError::Runtime(problem_err(
+                            Problem::TemplateArrayHasHole {
                                 template_hole: BigInt::from(hole_number),
                                 hole: BigInt::from(index),
-                            })
-                            .with_span(call_span.clone()),
-                        ));
+                            },
+                        )));
                     }
                 }
             }
@@ -602,33 +549,30 @@ pub(crate) fn extract_template_array_elements(
                 let mut expected_idx = 0usize;
                 for (index, _) in arr.entries() {
                     if *index != expected_idx {
-                        return Err(EvalError::Runtime(
-                            problem_err(Problem::TemplateArrayHasHole {
+                        return Err(EvalError::Runtime(problem_err(
+                            Problem::TemplateArrayHasHole {
                                 template_hole: BigInt::from(hole_number),
                                 hole: BigInt::from(expected_idx),
-                            })
-                            .with_span(call_span.clone()),
-                        ));
+                            },
+                        )));
                     }
                     expected_idx += 1;
                 }
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::TemplateArrayHasHole {
+                return Err(EvalError::Runtime(problem_err(
+                    Problem::TemplateArrayHasHole {
                         template_hole: BigInt::from(hole_number),
                         hole: BigInt::from(expected_idx),
-                    })
-                    .with_span(call_span.clone()),
-                ));
+                    },
+                )));
             }
             Ok(arr.entries().iter().map(|(_, v)| v.clone()).collect())
         }
-        other => Err(EvalError::Runtime(
-            problem_err(Problem::TemplateArrayNotArray {
+        other => Err(EvalError::Runtime(problem_err(
+            Problem::TemplateArrayNotArray {
                 template_hole: BigInt::from(hole_number),
                 class_name: Wtf8String::from(other.class_name().as_ref()),
-            })
-            .with_span(call_span.clone()),
-        )),
+            },
+        ))),
     }
 }
 
@@ -639,7 +583,6 @@ pub(crate) fn render_value_by_directive(
     directive: Option<&Wtf8String>,
     format_options: &BTreeMap<Wtf8String, RuntimeValue>,
     hole_number: usize,
-    call_span: &Span,
 ) -> Result<Wtf8String, EvalError> {
     let Some(val) = value else {
         return Ok(Wtf8String::empty());
@@ -650,26 +593,23 @@ pub(crate) fn render_value_by_directive(
             other => {
                 let empty = BTreeMap::new();
                 render_value_in_format(DataFormatKind::Debug, other, &empty)
-                    .map_err(|e| attach_call_span(e, call_span))
             }
         };
     };
     if dir.as_str() == Some("quote") {
         if !matches!(val, RuntimeValue::Data(Value::String(_))) {
-            return Err(EvalError::Runtime(
-                problem_err(Problem::TemplateQuoteNotString {
+            return Err(EvalError::Runtime(problem_err(
+                Problem::TemplateQuoteNotString {
                     template_hole: BigInt::from(hole_number),
                     class_name: Wtf8String::from(val.class_name().as_ref()),
-                })
-                .with_span(call_span.clone()),
-            ));
+                },
+            )));
         }
         let empty = BTreeMap::new();
-        return render_value_in_format(DataFormatKind::Fval1, val, &empty)
-            .map_err(|e| attach_call_span(e, call_span));
+        return render_value_in_format(DataFormatKind::Fval1, val, &empty);
     }
     let df = directive_format(dir).expect("directive already validated");
-    render_value_in_format(df, val, format_options).map_err(|e| attach_call_span(e, call_span))
+    render_value_in_format(df, val, format_options)
 }
 
 /// Returns the separator before element `at` of `count` elements in an `array`
@@ -694,7 +634,6 @@ pub(crate) fn apply_widths(
     mut text: Wtf8String,
     min_width: Option<&BigInt>,
     max_width: Option<&BigInt>,
-    hole_span: &Span,
 ) -> Result<Wtf8String, EvalError> {
     if let Some(max) = max_width
         && let Ok(max_cols) = usize::try_from(max)
@@ -712,8 +651,7 @@ pub(crate) fn apply_widths(
                     problem_err(Problem::TextTooLong {
                         max: BigInt::from(MAX_STRING_UTF16_LEN),
                     })
-                    .ending_run()
-                    .with_span(hole_span.clone()),
+                    .ending_run(),
                 ));
             }
             let pad_count = usize::try_from(&padding).expect("checked <= MAX_STRING_UTF16_LEN");
@@ -735,7 +673,6 @@ pub(crate) fn push_checked_utf16(
     buf: &mut Wtf8Buf,
     cur_u16_len: &mut usize,
     piece: &Wtf8String,
-    err_span: &Span,
 ) -> Result<(), EvalError> {
     let add = utf16_len(piece);
     if cur_u16_len.saturating_add(add) > MAX_STRING_UTF16_LEN {
@@ -743,18 +680,10 @@ pub(crate) fn push_checked_utf16(
             problem_err(Problem::TextTooLong {
                 max: BigInt::from(MAX_STRING_UTF16_LEN),
             })
-            .ending_run()
-            .with_span(err_span.clone()),
+            .ending_run(),
         ));
     }
     buf.push_wtf8(piece);
     *cur_u16_len += add;
     Ok(())
-}
-
-fn attach_call_span(err: EvalError, call_span: &Span) -> EvalError {
-    match err {
-        EvalError::Runtime(e) => EvalError::Runtime(e.with_span(call_span.clone())),
-        other => other,
-    }
 }

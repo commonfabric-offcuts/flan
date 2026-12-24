@@ -2564,14 +2564,13 @@ fn collection_callback_validation_errors() {
 #[test]
 fn string_map_enforces_max_string_length_utf16_bound() {
     let max = flan_data_model::MAX_STRING_LENGTH;
-    let span = flan_util::Span::default();
     // 134,217,720 emoji = 268,435,440 UTF-16 code units fits exactly.
     assert_eq!(
-        crate::higher_order::check_string_map_utf16_bound(max - 2, 0x1F600, &span).unwrap(),
+        crate::higher_order::check_string_map_utf16_bound(max - 2, 0x1F600).unwrap(),
         max
     );
     // One more emoji (268,435,442 UTF-16 code units) fails with `TextTooLong` (`ends_run`).
-    let err = crate::higher_order::check_string_map_utf16_bound(max, 0x1F600, &span).unwrap_err();
+    let err = crate::higher_order::check_string_map_utf16_bound(max, 0x1F600).unwrap_err();
     assert!(err.ends_run());
     assert_eq!(
         err.format_with_source(None, None),
