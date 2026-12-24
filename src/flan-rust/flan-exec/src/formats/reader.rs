@@ -3,6 +3,7 @@
 //! `FabricFormatReader`, `WholeStreamReader`, `SeparatedStringReader`,
 //! `TerminatedStringReader`, `ValueStreamReader`, and `TextCollector`.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
@@ -27,7 +28,7 @@ use crate::streams::{
     InputStreamHandle, RewindableChunkSource, RewindableInputStreamHandle, WholeChunkSource,
     stream_object_name,
 };
-use crate::vats::VatId;
+use crate::vats::{ForwarderHandle, VatId};
 
 use super::fvj1::{parse_fvj1_next_from_stream, parse_fvj1_one_from_stream};
 use super::json::{parse_json_next_from_stream, parse_json_one_from_stream};
@@ -47,22 +48,23 @@ impl<'a> AnyInputStream<'a> {
     }
 }
 
-/// Tags a [`SyntaxError`] with `format_name` and the stream's raw `Wtf8String` path.
-fn tag_syntax_error(
+/// Tags a [`SyntaxError`] with `format_name` and the stream's optional raw
+/// `Wtf8String` path.
+pub(super) fn tag_syntax_error(
     err: SyntaxError,
     format_name: &'static str,
-    raw_path: &Wtf8String,
+    raw_path: Option<&Wtf8String>,
 ) -> RuntimeError {
-    err.into_runtime_error_with_path(Some(format_name), Some(raw_path))
+    err.into_runtime_error_with_path(Some(format_name), raw_path)
         .expect("static format name fits MAX_SYMBOL_LENGTH")
 }
 
 /// Maps a [`StreamParseError`] into a [`RuntimeError`] tagged with `format_name`
-/// and `raw_path`.
-fn map_stream_parse_error(
+/// and optional `raw_path`.
+pub(super) fn map_stream_parse_error(
     err: StreamParseError,
     format_name: &'static str,
-    raw_path: &Wtf8String,
+    raw_path: Option<&Wtf8String>,
 ) -> RuntimeError {
     match err {
         StreamParseError::Syntax(s) => tag_syntax_error(s, format_name, raw_path),
@@ -74,8 +76,8 @@ fn map_stream_parse_error(
 // TextCollector (incremental UTF-8 validation + LineTally + MAX_STRING_LENGTH)
 // ---------------------------------------------------------------------------
 
-struct TextCollector<'a> {
-    path: &'a Wtf8String,
+pub(super) struct TextCollector<'a> {
+    path: Option<Cow<'a, Wtf8String>>,
     format_name: &'static str,
     origin_byte: usize,
     decoded_bytes: usize,
@@ -83,17 +85,22 @@ struct TextCollector<'a> {
     tally: LineTally,
     pending: [u8; 4],
     pending_len: usize,
+    has_content: bool,
     out: String,
 }
 
 impl<'a> TextCollector<'a> {
-    fn new(origin: StreamOrigin, path: &'a Wtf8String) -> Self {
+    pub(super) fn new(origin: StreamOrigin, path: Option<&'a Wtf8String>) -> Self {
         Self::with_format(origin, path, "string")
     }
 
-    fn with_format(origin: StreamOrigin, path: &'a Wtf8String, format_name: &'static str) -> Self {
+    pub(super) fn with_format(
+        origin: StreamOrigin,
+        path: Option<&'a Wtf8String>,
+        format_name: &'static str,
+    ) -> Self {
         Self {
-            path,
+            path: path.map(Cow::Borrowed),
             format_name,
             origin_byte: origin.byte,
             decoded_bytes: 0,
@@ -101,11 +108,20 @@ impl<'a> TextCollector<'a> {
             tally: LineTally::starting_at(origin.line, origin.column, origin.after_cr),
             pending: [0; 4],
             pending_len: 0,
+            has_content: false,
             out: String::new(),
         }
     }
 
-    fn skip_byte(&mut self) {
+    pub(super) fn set_after_cr(&mut self) {
+        self.tally = LineTally::starting_at(self.tally.line(), self.tally.column(), true);
+    }
+
+    pub(super) fn has_content(&self) -> bool {
+        self.has_content
+    }
+
+    pub(super) fn skip_byte(&mut self) {
         self.origin_byte += 1;
     }
 
@@ -136,13 +152,14 @@ impl<'a> TextCollector<'a> {
                 column: Some(self.tally.column()),
             },
         );
-        tag_syntax_error(syn, self.format_name, self.path)
+        tag_syntax_error(syn, self.format_name, self.path.as_deref())
     }
 
-    fn append(&mut self, mut slice: &[u8]) -> Result<(), RuntimeError> {
+    pub(super) fn append(&mut self, mut slice: &[u8]) -> Result<(), RuntimeError> {
         if slice.is_empty() {
             return Ok(());
         }
+        self.has_content = true;
         if self.pending_len > 0 {
             let take = (4 - self.pending_len).min(slice.len());
             let mut tmp = [0u8; 4];
@@ -198,7 +215,7 @@ impl<'a> TextCollector<'a> {
         }
     }
 
-    fn finish(self) -> Result<String, RuntimeError> {
+    pub(super) fn finish(self) -> Result<String, RuntimeError> {
         if self.pending_len > 0 {
             return Err(self.invalid_utf8_err());
         }
@@ -242,13 +259,13 @@ fn decode_single_slice(
                     column: Some(tally.column()),
                 },
             );
-            Err(tag_syntax_error(syn, "string", path))
+            Err(tag_syntax_error(syn, "string", Some(path)))
         }
     }
 }
 
 /// Finds the first break byte (`\n` or `\r` when `newline`, else `0x00`).
-fn index_of_break(bytes: &[u8], newline: bool) -> Option<usize> {
+pub(super) fn index_of_break(bytes: &[u8], newline: bool) -> Option<usize> {
     if newline {
         bytes.iter().position(|&b| b == b'\n' || b == b'\r')
     } else {
@@ -270,7 +287,7 @@ pub(crate) fn read_whole_text(stream: AnyInputStream<'_>) -> Result<String, Eval
         }
         AnyInputStream::Rewindable(s) => s.checked_origin()?,
     };
-    let mut collector = TextCollector::new(origin, path);
+    let mut collector = TextCollector::new(origin, Some(path));
     loop {
         let chunk = match stream {
             AnyInputStream::Plain(s) => s.read_some(STREAM_BLOCK_SIZE)?,
@@ -283,6 +300,52 @@ pub(crate) fn read_whole_text(stream: AnyInputStream<'_>) -> Result<String, Eval
     }
 }
 
+/// Parses already-decoded UTF-8 `text` as a Flan program (`flanCode.readToEnd`)
+/// with optional stream `path` and `origin`.
+pub(super) fn parse_flan_code_text(
+    text: &str,
+    path: Option<&Wtf8String>,
+    origin: StreamOrigin,
+) -> Result<Value, EvalError> {
+    let format_name = DataFormatKind::FlanCode.name();
+    let wrap_parse_err = |e: ParseError| match e {
+        ParseError::Syntax(syn) => EvalError::Runtime(tag_syntax_error(*syn, format_name, path)),
+        ParseError::Runtime(r) => EvalError::Runtime(r),
+        ParseError::Unsupported(u) => EvalError::Unsupported(u),
+    };
+
+    let path_lossy = path.map(Wtf8String::to_string_lossy);
+    let prelude_scope = prelude_scope_bindings(&[]);
+    let empty_top = HashMap::new();
+    let opts = ParseOptions {
+        keep_docs: false,
+        origin,
+        bound_inside: None,
+    };
+
+    let program = parse_program_with_options(
+        text,
+        path_lossy.as_deref(),
+        ParseMode::Program,
+        &prelude_scope,
+        &empty_top,
+        opts,
+    )
+    .map_err(wrap_parse_err)?;
+    let core_prog = lower_program(&program, &[], None);
+    check_core_syntax_with_origin(
+        &core_prog,
+        text,
+        path_lossy.as_deref(),
+        CoreCheckOptions::default(),
+        &[],
+        origin,
+    )
+    .map_err(wrap_parse_err)?;
+    let val = core_program_to_value_with_path(&core_prog, path)?;
+    Ok(val)
+}
+
 /// Reads the whole rest of `stream` as one Flan program (`flanCode.readToEnd`).
 pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, EvalError> {
     let path = stream.name();
@@ -293,7 +356,8 @@ pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, 
         }
         AnyInputStream::Rewindable(s) => s.checked_origin()?,
     };
-    let mut collector = TextCollector::with_format(origin, path, DataFormatKind::FlanCode.name());
+    let mut collector =
+        TextCollector::with_format(origin, Some(path), DataFormatKind::FlanCode.name());
     let text = loop {
         let chunk = match stream {
             AnyInputStream::Plain(s) => s.read_some(STREAM_BLOCK_SIZE)?,
@@ -304,44 +368,42 @@ pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, 
         };
         collector.append(&bytes)?;
     };
+    parse_flan_code_text(&text, Some(path), origin)
+}
 
-    let format_name = DataFormatKind::FlanCode.name();
-    let wrap_parse_err = |e: ParseError| match e {
-        ParseError::Syntax(syn) => EvalError::Runtime(tag_syntax_error(*syn, format_name, path)),
-        ParseError::Runtime(r) => EvalError::Runtime(r),
-        ParseError::Unsupported(u) => EvalError::Unsupported(u),
-    };
+/// Parses one whole value in `df` from `src` starting at `origin`.
+pub(super) fn parse_value_one(
+    df: DataFormatKind,
+    src: &mut dyn flan_fval1::ByteChunkSource,
+    origin: StreamOrigin,
+) -> Result<Value, StreamParseError> {
+    match df {
+        DataFormatKind::Fval1 => parse_one_from_stream(src, None, origin),
+        DataFormatKind::Json => parse_json_one_from_stream(src, origin, false),
+        DataFormatKind::Jsonc => parse_json_one_from_stream(src, origin, true),
+        DataFormatKind::Fvj1 => parse_fvj1_one_from_stream(src, origin),
+        DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
+            unreachable!("parse_value_one only called for value formats")
+        }
+    }
+}
 
-    let path_lossy = path.to_string_lossy();
-    let prelude_scope = prelude_scope_bindings(&[]);
-    let empty_top = HashMap::new();
-    let opts = ParseOptions {
-        keep_docs: false,
-        origin,
-        bound_inside: None,
-    };
-
-    let program = parse_program_with_options(
-        &text,
-        Some(&path_lossy),
-        ParseMode::Program,
-        &prelude_scope,
-        &empty_top,
-        opts,
-    )
-    .map_err(wrap_parse_err)?;
-    let core_prog = lower_program(&program, &[], None);
-    check_core_syntax_with_origin(
-        &core_prog,
-        &text,
-        Some(&path_lossy),
-        CoreCheckOptions::default(),
-        &[],
-        origin,
-    )
-    .map_err(wrap_parse_err)?;
-    let val = core_program_to_value_with_path(&core_prog, Some(path))?;
-    Ok(val)
+/// Parses the next value in a series of `df` from `src` starting at `origin`,
+/// returning `(Option<Value>, consumed_bytes)`.
+pub(super) fn parse_value_next(
+    df: DataFormatKind,
+    src: &mut dyn flan_fval1::ByteChunkSource,
+    origin: StreamOrigin,
+) -> Result<(Option<Value>, usize), StreamParseError> {
+    match df {
+        DataFormatKind::Fval1 => parse_next_from_stream(src, None, origin),
+        DataFormatKind::Json => parse_json_next_from_stream(src, origin, false),
+        DataFormatKind::Jsonc => parse_json_next_from_stream(src, origin, true),
+        DataFormatKind::Fvj1 => parse_fvj1_next_from_stream(src, origin),
+        DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
+            unreachable!("parse_value_next only called for value formats")
+        }
+    }
 }
 
 /// Reads the whole rest of `stream` as exactly one value in `df`
@@ -362,22 +424,14 @@ pub(crate) fn read_whole_value(
         AnyInputStream::Plain(s) => WholeChunkSource::plain(s),
         AnyInputStream::Rewindable(s) => WholeChunkSource::rewindable(s),
     };
-    let res = match df {
-        DataFormatKind::Fval1 => parse_one_from_stream(&mut src, None, origin),
-        DataFormatKind::Json => parse_json_one_from_stream(&mut src, origin, false),
-        DataFormatKind::Jsonc => parse_json_one_from_stream(&mut src, origin, true),
-        DataFormatKind::Fvj1 => parse_fvj1_one_from_stream(&mut src, origin),
-        DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
-            unreachable!("read_whole_value only called for value formats")
-        }
-    };
+    let res = parse_value_one(df, &mut src, origin);
     if src.is_reader_gone() {
         return Err(EvalError::ReaderGone);
     }
     if src.is_interrupted() {
         return Err(EvalError::Interrupted);
     }
-    res.map_err(|e| EvalError::Runtime(map_stream_parse_error(e, df.name(), path)))
+    res.map_err(|e| EvalError::Runtime(map_stream_parse_error(e, df.name(), Some(path))))
 }
 
 // ---------------------------------------------------------------------------
@@ -385,15 +439,22 @@ pub(crate) fn read_whole_value(
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ReaderKind {
+pub(super) enum ReaderKind {
     Value(DataFormatKind),
     StringSeparated { newline: bool },
     StringTerminated { newline: bool },
 }
 
+/// Underlying stream held by a [`FormatReaderHandle`].
+#[derive(Clone)]
+pub(crate) enum ReaderStream {
+    Rewindable(RewindableInputStreamHandle),
+    Forwarder(ForwarderHandle),
+}
+
 struct FormatReaderState {
     kind: ReaderKind,
-    stream: RewindableInputStreamHandle,
+    stream: Option<RewindableInputStreamHandle>,
     /// For `StringSeparated`: whether a string is still owed before returning `void`.
     owed: bool,
     /// For `StringSeparated`: whether the last separator consumed was `\r`.
@@ -403,11 +464,17 @@ struct FormatReaderState {
 }
 
 impl FormatReaderState {
+    fn rewindable(&self) -> &RewindableInputStreamHandle {
+        self.stream
+            .as_ref()
+            .expect("same-vat read only called for RewindableInputStream reader")
+    }
+
     fn read_next(&mut self) -> Result<Option<Value>, EvalError> {
         if self.aborted {
             return Err(EvalError::Runtime(problem_err(
                 Problem::StreamReadStopped {
-                    object_name: stream_object_name(self.stream.name()),
+                    object_name: stream_object_name(self.rewindable().name()),
                     kind: Wtf8String::from("reader"),
                 },
             )));
@@ -423,24 +490,17 @@ impl FormatReaderState {
         };
         if matches!(res, Err(EvalError::Interrupted)) {
             self.aborted = true;
-            self.stream.abort_from_interrupt();
+            self.rewindable().abort_from_interrupt();
         }
         res
     }
 
     fn read_value(&mut self, df: DataFormatKind) -> Result<Option<Value>, EvalError> {
-        let origin = self.stream.checked_origin()?;
-        let path = self.stream.name();
-        let mut src = RewindableChunkSource::new(&self.stream);
-        let res = match df {
-            DataFormatKind::Fval1 => parse_next_from_stream(&mut src, None, origin),
-            DataFormatKind::Json => parse_json_next_from_stream(&mut src, origin, false),
-            DataFormatKind::Jsonc => parse_json_next_from_stream(&mut src, origin, true),
-            DataFormatKind::Fvj1 => parse_fvj1_next_from_stream(&mut src, origin),
-            DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
-                unreachable!("ReaderKind::Value only holds value formats")
-            }
-        };
+        let stream = self.rewindable();
+        let origin = stream.checked_origin()?;
+        let path = stream.name();
+        let mut src = RewindableChunkSource::new(stream);
+        let res = parse_value_next(df, &mut src, origin);
         if src.is_reader_gone() {
             return Err(EvalError::ReaderGone);
         }
@@ -448,8 +508,8 @@ impl FormatReaderState {
             return Err(EvalError::Interrupted);
         }
         let (val, consumed) =
-            res.map_err(|e| EvalError::Runtime(map_stream_parse_error(e, df.name(), path)))?;
-        self.stream.consume(consumed);
+            res.map_err(|e| EvalError::Runtime(map_stream_parse_error(e, df.name(), Some(path))))?;
+        self.rewindable().consume(consumed);
         Ok(val)
     }
 
@@ -457,9 +517,10 @@ impl FormatReaderState {
         if !self.owed {
             return Ok(None);
         }
-        self.stream.check_open()?;
-        let path = self.stream.name().clone();
-        let Some(first) = self.stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
+        let stream = self.rewindable().clone();
+        stream.check_open()?;
+        let path = stream.name().clone();
+        let Some(first) = stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
             self.after_cr = false;
             self.owed = false;
             return Ok(Some(String::new()));
@@ -483,7 +544,7 @@ impl FormatReaderState {
             let text = if slice.is_empty() {
                 String::new()
             } else {
-                let origin = self.stream.checked_origin()?;
+                let origin = stream.checked_origin()?;
                 match decode_single_slice(origin, skipped, slice, &path) {
                     Ok(t) => t,
                     Err(e) => {
@@ -492,39 +553,39 @@ impl FormatReaderState {
                     }
                 }
             };
-            self.stream.consume(consumed);
+            stream.consume(consumed);
             self.owed = true;
             self.after_cr = saw_cr;
             return Ok(Some(text));
         }
 
-        let mut origin = self.stream.checked_origin()?;
+        let mut origin = stream.checked_origin()?;
         if skipped {
             origin.after_cr = false;
         }
-        let mut collector = TextCollector::new(origin, &path);
+        let mut collector = TextCollector::new(origin, Some(&path));
         self.after_cr = false;
         if skipped {
             collector.skip_byte();
         }
         collector.append(first_search)?;
-        self.stream.consume(first.len());
+        stream.consume(first.len());
 
         loop {
-            let Some(chunk) = self.stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
+            let Some(chunk) = stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
                 self.owed = false;
                 return collector.finish().map(Some).map_err(EvalError::Runtime);
             };
             let Some(at) = index_of_break(&chunk, newline) else {
                 collector.append(&chunk)?;
-                self.stream.consume(chunk.len());
+                stream.consume(chunk.len());
                 continue;
             };
             let consumed = at + 1;
             let saw_cr = newline && chunk[at] == b'\r';
             collector.append(&chunk[..at])?;
             let result = collector.finish()?;
-            self.stream.consume(consumed);
+            stream.consume(consumed);
             self.owed = true;
             self.after_cr = saw_cr;
             return Ok(Some(result));
@@ -532,9 +593,10 @@ impl FormatReaderState {
     }
 
     fn read_terminated(&mut self, newline: bool) -> Result<Option<String>, EvalError> {
-        self.stream.check_open()?;
-        let path = self.stream.name().clone();
-        let Some(first) = self.stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
+        let stream = self.rewindable().clone();
+        stream.check_open()?;
+        let path = stream.name().clone();
+        let Some(first) = stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
             return Ok(None);
         };
 
@@ -544,15 +606,15 @@ impl FormatReaderState {
             if !is_cr || at + 1 < first.len() {
                 let is_pair = is_cr && first[at + 1] == b'\n';
                 let consumed = at + if is_pair { 2 } else { 1 };
-                let origin = self.stream.checked_origin()?;
+                let origin = stream.checked_origin()?;
                 let text = decode_single_slice(origin, false, &first[..consumed], &path)?;
-                self.stream.consume(consumed);
+                stream.consume(consumed);
                 return Ok(Some(text));
             }
         }
 
-        let origin = self.stream.checked_origin()?;
-        let mut collector = TextCollector::new(origin, &path);
+        let origin = stream.checked_origin()?;
+        let mut collector = TextCollector::new(origin, Some(&path));
         let mut view = first;
         let mut at_opt = first_at;
 
@@ -560,30 +622,30 @@ impl FormatReaderState {
             match at_opt {
                 None => {
                     collector.append(&view)?;
-                    self.stream.consume(view.len());
+                    stream.consume(view.len());
                 }
                 Some(at) => {
                     let is_cr = newline && view[at] == b'\r';
                     if is_cr && at + 1 == view.len() {
                         collector.append(&view)?;
-                        self.stream.consume(view.len());
-                        if let Some(next) = self.stream.peek_at(0, 1)?
+                        stream.consume(view.len());
+                        if let Some(next) = stream.peek_at(0, 1)?
                             && next[0] == b'\n'
                         {
                             collector.append(&next)?;
-                            self.stream.consume(1);
+                            stream.consume(1);
                         }
                         return collector.finish().map(Some).map_err(EvalError::Runtime);
                     }
                     let is_pair = is_cr && view[at + 1] == b'\n';
                     let consumed = at + if is_pair { 2 } else { 1 };
                     collector.append(&view[..consumed])?;
-                    self.stream.consume(consumed);
+                    stream.consume(consumed);
                     return collector.finish().map(Some).map_err(EvalError::Runtime);
                 }
             }
 
-            let Some(next_view) = self.stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
+            let Some(next_view) = stream.peek_at(0, STREAM_BLOCK_SIZE)? else {
                 return collector.finish().map(Some).map_err(EvalError::Runtime);
             };
             at_opt = index_of_break(&next_view, newline);
@@ -592,40 +654,89 @@ impl FormatReaderState {
     }
 }
 
+struct FormatReaderInner {
+    id: i64,
+    vat_id: VatId,
+    kind: ReaderKind,
+    stream_ref: ReaderStream,
+    state: Mutex<FormatReaderState>,
+}
+
 /// Handle to a Flan `FormatReader` returned by `format.reader(...)`.
 #[derive(Clone)]
 pub struct FormatReaderHandle {
-    id: i64,
-    vat_id: VatId,
-    state: Arc<Mutex<FormatReaderState>>,
+    inner: Arc<FormatReaderInner>,
 }
 
 impl fmt::Debug for FormatReaderHandle {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FormatReaderHandle")
-            .field("id", &self.id)
+            .field("id", &self.inner.id)
             .finish()
     }
 }
 
 impl FormatReaderHandle {
-    /// Creates a `FormatReader` for a value format (`fval1`, `fvj1`, `json`, `jsonc`).
+    /// Creates a `FormatReader` for a value format (`fval1`, `fvj1`, `json`, `jsonc`)
+    /// over a same-vat `RewindableInputStream`.
     pub fn for_value(id: i64, format: DataFormatKind, stream: RewindableInputStreamHandle) -> Self {
         let vat_id = stream.vat_id();
+        Self::for_value_in_vat(id, vat_id, format, stream)
+    }
+
+    /// Creates a `FormatReader` for a value format in `vat_id` over a
+    /// `RewindableInputStream`.
+    pub(crate) fn for_value_in_vat(
+        id: i64,
+        vat_id: VatId,
+        format: DataFormatKind,
+        stream: RewindableInputStreamHandle,
+    ) -> Self {
+        let kind = ReaderKind::Value(format);
         Self {
-            id,
-            vat_id,
-            state: Arc::new(Mutex::new(FormatReaderState {
-                kind: ReaderKind::Value(format),
-                stream,
-                owed: false,
-                after_cr: false,
-                aborted: false,
-            })),
+            inner: Arc::new(FormatReaderInner {
+                id,
+                vat_id,
+                kind,
+                stream_ref: ReaderStream::Rewindable(stream.clone()),
+                state: Mutex::new(FormatReaderState {
+                    kind,
+                    stream: Some(stream),
+                    owed: false,
+                    after_cr: false,
+                    aborted: false,
+                }),
+            }),
         }
     }
 
-    /// Creates a `FormatReader` for a `string` split mode.
+    /// Creates a `FormatReader` for a value format in `vat_id` over a `Forwarder`.
+    pub(crate) fn for_value_forwarder(
+        id: i64,
+        vat_id: VatId,
+        format: DataFormatKind,
+        fwd: ForwarderHandle,
+    ) -> Self {
+        let kind = ReaderKind::Value(format);
+        Self {
+            inner: Arc::new(FormatReaderInner {
+                id,
+                vat_id,
+                kind,
+                stream_ref: ReaderStream::Forwarder(fwd),
+                state: Mutex::new(FormatReaderState {
+                    kind,
+                    stream: None,
+                    owed: false,
+                    after_cr: false,
+                    aborted: false,
+                }),
+            }),
+        }
+    }
+
+    /// Creates a `FormatReader` for a `string` split mode over a same-vat
+    /// `RewindableInputStream`.
     pub fn for_string(
         id: i64,
         stream: RewindableInputStreamHandle,
@@ -633,37 +744,143 @@ impl FormatReaderHandle {
         terminated: bool,
     ) -> Self {
         let vat_id = stream.vat_id();
+        Self::for_string_in_vat(id, vat_id, stream, newline, terminated)
+    }
+
+    /// Creates a `FormatReader` for a `string` split mode in `vat_id` over a
+    /// `RewindableInputStream`.
+    pub(crate) fn for_string_in_vat(
+        id: i64,
+        vat_id: VatId,
+        stream: RewindableInputStreamHandle,
+        newline: bool,
+        terminated: bool,
+    ) -> Self {
         let kind = if terminated {
             ReaderKind::StringTerminated { newline }
         } else {
             ReaderKind::StringSeparated { newline }
         };
         Self {
-            id,
-            vat_id,
-            state: Arc::new(Mutex::new(FormatReaderState {
+            inner: Arc::new(FormatReaderInner {
+                id,
+                vat_id,
                 kind,
-                stream,
-                owed: !terminated,
-                after_cr: false,
-                aborted: false,
-            })),
+                stream_ref: ReaderStream::Rewindable(stream.clone()),
+                state: Mutex::new(FormatReaderState {
+                    kind,
+                    stream: Some(stream),
+                    owed: !terminated,
+                    after_cr: false,
+                    aborted: false,
+                }),
+            }),
+        }
+    }
+
+    /// Creates a `FormatReader` for a `string` split mode in `vat_id` over a
+    /// `Forwarder`.
+    pub(crate) fn for_string_forwarder(
+        id: i64,
+        vat_id: VatId,
+        fwd: ForwarderHandle,
+        newline: bool,
+        terminated: bool,
+    ) -> Self {
+        let kind = if terminated {
+            ReaderKind::StringTerminated { newline }
+        } else {
+            ReaderKind::StringSeparated { newline }
+        };
+        Self {
+            inner: Arc::new(FormatReaderInner {
+                id,
+                vat_id,
+                kind,
+                stream_ref: ReaderStream::Forwarder(fwd),
+                state: Mutex::new(FormatReaderState {
+                    kind,
+                    stream: None,
+                    owed: !terminated,
+                    after_cr: false,
+                    aborted: false,
+                }),
+            }),
         }
     }
 
     /// Returns this reader's unique sequence number.
-    pub const fn id(&self) -> i64 {
-        self.id
+    pub fn id(&self) -> i64 {
+        self.inner.id
     }
 
     /// Returns the vat that owns this reader handle.
-    pub const fn vat_id(&self) -> VatId {
-        self.vat_id
+    pub fn vat_id(&self) -> VatId {
+        self.inner.vat_id
+    }
+
+    /// Returns the underlying stream held by this reader (for GC tracing and
+    /// forwarder dispatch).
+    pub(crate) fn stream_ref(&self) -> &ReaderStream {
+        &self.inner.stream_ref
+    }
+
+    /// Returns `true` if this reader reads through a `Forwarder` stream.
+    pub(crate) fn is_forwarder(&self) -> bool {
+        matches!(self.inner.stream_ref, ReaderStream::Forwarder(_))
+    }
+
+    /// Returns the forwarder stream if this reader wraps a `Forwarder`.
+    pub(crate) fn forwarder_stream(&self) -> Option<&ForwarderHandle> {
+        match &self.inner.stream_ref {
+            ReaderStream::Forwarder(f) => Some(f),
+            ReaderStream::Rewindable(_) => None,
+        }
+    }
+
+    pub(super) fn kind(&self) -> ReaderKind {
+        self.inner.kind
+    }
+
+    pub(super) fn is_aborted(&self) -> bool {
+        self.inner
+            .state
+            .lock()
+            .expect("format reader mutex not poisoned")
+            .aborted
+    }
+
+    pub(crate) fn mark_aborted(&self) {
+        self.inner
+            .state
+            .lock()
+            .expect("format reader mutex not poisoned")
+            .aborted = true;
+    }
+
+    pub(super) fn separated_state(&self) -> (bool, bool) {
+        let st = self
+            .inner
+            .state
+            .lock()
+            .expect("format reader mutex not poisoned");
+        (st.owed, st.after_cr)
+    }
+
+    pub(super) fn set_separated_state(&self, owed: bool, after_cr: bool) {
+        let mut st = self
+            .inner
+            .state
+            .lock()
+            .expect("format reader mutex not poisoned");
+        st.owed = owed;
+        st.after_cr = after_cr;
     }
 
     /// Reads the next value or string of the series, or `None` (`void`) at EOF.
     pub fn read(&self) -> Result<Option<Value>, EvalError> {
-        self.state
+        self.inner
+            .state
             .lock()
             .expect("format reader mutex not poisoned")
             .read_next()

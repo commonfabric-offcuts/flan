@@ -8,6 +8,7 @@
 //! `wasm32-wasip2`.
 
 pub mod errno;
+pub mod fvi;
 pub mod grants;
 pub mod streams;
 pub mod terminal;

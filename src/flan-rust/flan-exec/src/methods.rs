@@ -990,6 +990,9 @@ pub(crate) fn eval_getter(
         (RuntimeValue::BuiltinFn(bf), Some("name")) => Ok(Some(RuntimeValue::Data(
             Value::symbol(bf.name()).expect("builtin function name fits MAX_SYMBOL_LENGTH"),
         ))),
+        (RuntimeValue::HostFn(hf), Some("name")) => {
+            Ok(Some(RuntimeValue::Data(Value::symbol(hf.name().clone())?)))
+        }
         (RuntimeValue::Guard(gh), Some("name")) => {
             Ok(Some(RuntimeValue::Data(Value::symbol(gh.name.clone())?)))
         }
@@ -1111,11 +1114,13 @@ pub(crate) fn eval_getter(
 }
 
 /// Evaluates a built-in method call `target.name(args..., keywords...)`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn eval_method_call(
     target: &RuntimeValue,
     name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    current_vat: crate::vats::VatId,
     next_iota_id: &mut i64,
     heap: &crate::heap::SessionHeap,
     interrupt: Option<&InterruptSource>,
@@ -1274,6 +1279,7 @@ pub(crate) fn eval_method_call(
                 name,
                 args,
                 keywords,
+                current_vat,
                 next_iota_id,
                 interrupt,
             ) {

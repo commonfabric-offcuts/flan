@@ -491,6 +491,7 @@ enum JsonSource<'a> {
 pub(super) struct JsonScanner<'a> {
     source: JsonSource<'a>,
     pos: usize,
+    token_start: Option<usize>,
     line: usize,
     col: usize,
     prev_cr: bool,
@@ -502,6 +503,7 @@ impl<'a> JsonScanner<'a> {
         Self {
             source: JsonSource::Slice(text.as_bytes()),
             pos: 0,
+            token_start: None,
             line: 1,
             col: 1,
             prev_cr: false,
@@ -514,6 +516,7 @@ impl<'a> JsonScanner<'a> {
         Self {
             source: JsonSource::Stream(Box::new(stream)),
             pos: 0,
+            token_start: None,
             line: origin.line,
             col: origin.column,
             prev_cr: origin.after_cr,
@@ -543,9 +546,13 @@ impl<'a> JsonScanner<'a> {
 
     #[inline]
     fn ensure_at(&mut self, idx: usize) -> bool {
+        let floor = self.token_start.unwrap_or(self.pos).min(self.pos);
         match &mut self.source {
             JsonSource::Slice(b) => idx < b.len(),
-            JsonSource::Stream(s) => s.ensure_at(idx),
+            JsonSource::Stream(s) => {
+                s.set_rewind_floor(floor);
+                s.ensure_at(idx)
+            }
         }
     }
 
@@ -670,7 +677,8 @@ impl<'a> JsonScanner<'a> {
                 loc,
             });
         };
-        match b {
+        self.token_start = Some(start);
+        let res = match b {
             b'[' | b']' | b'{' | b'}' | b':' | b',' => {
                 self.bump();
                 Ok(JsonTok {
@@ -691,7 +699,9 @@ impl<'a> JsonScanner<'a> {
                     loc,
                 ))
             }
-        }
+        };
+        self.token_start = None;
+        res
     }
 
     fn read_string(

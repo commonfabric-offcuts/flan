@@ -481,6 +481,7 @@ fn parse_array_spec(
                 match v {
                     RuntimeValue::Function(_)
                     | RuntimeValue::BuiltinFn(_)
+                    | RuntimeValue::HostFn(_)
                     | RuntimeValue::Forwarder(_) => {}
                     RuntimeValue::UserObject(oh) => {
                         let obj = heap.user_object(oh.id);

@@ -10,9 +10,10 @@ pub use flan_data_model::{
     format_float, render_problem_message,
 };
 pub use flan_exec::{
-    self as exec, BuiltinClass, ClassObject, EvalError, FuncHandle, HostGrants, IotaObject,
-    NoTerminalFacility, OutputStreamHandle, RuntimeMessageObject, RuntimeValue, Session,
-    TerminalFacility, stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
+    self as exec, BuiltinClass, ClassObject, EvalError, FuncHandle, HostFnCallback, HostFnContext,
+    HostFnHandle, HostGrants, IotaObject, NoTerminalFacility, OutputStreamHandle,
+    RuntimeMessageObject, RuntimeValue, Session, SystemProgramOutcome, TerminalFacility,
+    stringify_runtime_debug, stringify_runtime_fval1, write_runtime_debug,
 };
 /// FVAL1 reader, canonical writer, and `debug` writer.
 pub mod fval1 {

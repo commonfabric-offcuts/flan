@@ -403,6 +403,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => Some(Self::Capability(t.vat_id(), t.id(), t.uid())),
             RuntimeValue::Vats(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
             RuntimeValue::Vat(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
+            RuntimeValue::HostFn(h) => Some(Self::Capability(h.vat_id(), h.id(), 0)),
             RuntimeValue::Forwarder(f) => Some(Self::Forwarder(f.uid())),
             RuntimeValue::Intrinsics {
                 id,
@@ -463,6 +464,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => (t.vat_id(), t.id()),
             RuntimeValue::Vats(v) => (v.vat_id(), v.id()),
             RuntimeValue::Vat(v) => (v.vat_id(), v.id()),
+            RuntimeValue::HostFn(h) => (h.vat_id(), h.id()),
             RuntimeValue::Forwarder(f) => (f.vat_id(), f.id()),
             RuntimeValue::Intrinsics {
                 id,
@@ -985,8 +987,9 @@ impl VatTable {
         self.ended_vat_count
     }
 
-    /// Total number of vats currently retained in the table (including root).
-    #[cfg(test)]
+    /// Total number of vats currently retained in the table (including root and
+    /// unreaped ended vats).
+    #[inline]
     pub(crate) fn vat_count(&self) -> usize {
         self.vats.len()
     }
@@ -3056,6 +3059,189 @@ const before = intrinsics.iota().sequence
     }
 
     #[test]
+    fn forwarder_format_reader_gc_roots_stream_marks_and_identities_under_forced_gc() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+class Mark {
+  let released = 0
+  public rewind() {}
+  public release() { released += 1 }
+}
+
+class Source {
+  let chunks = [#0x[313020], #0x[3230]]
+  let marks = []
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() {
+    let i = 0
+    while (i < 30) { i = (fn (x) => x + 1)(i) }
+    const m = new Mark()
+    marks = [...marks, m]
+    return m
+  }
+  public readSome(unused max) {
+    let i = 0
+    while (i < 30) { i = (fn (x) => x + 1)(i) }
+    if (chunks.length == 0) { return }
+    const next = chunks[0]
+    chunks = chunks[1..]
+    return next
+  }
+  public readBytes(n) => (n == 2) ? #0x[3130] : #0x[3230]
+  public markCount() => marks.length
+}
+
+const child = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main() => fn (src) {
+    let s = src
+    const r = fval1.reader(s)
+    // Drop the direct reference to `s`; only `r` keeps the Forwarder alive.
+    s = 0
+    let i = 0
+    while (i < 60) { i = (fn (x) => x + 1)(i) }
+    const a = r.read()
+    const b = r.read()
+    const c = r.read() ?? @eof
+    return [a, b, c, intrinsics.iota().sequence]
+  }
+""")).init()
+
+const srcObj = new Source()
+const res = child(srcObj)
+=> [res, srcObj.markCount(), intrinsics.iota().sequence]
+"#;
+        let mut results = Vec::new();
+        for mode in [
+            TestGcMode::Disabled,
+            TestGcMode::Normal,
+            TestGcMode::ForceEveryAlloc,
+        ] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            results.push((mode, rendered));
+        }
+        assert_eq!(
+            results[0].1, results[1].1,
+            "Disabled vs Normal differed: {:?}",
+            results
+        );
+        assert_eq!(
+            results[0].1, results[2].1,
+            "Disabled vs ForceEveryAlloc differed: {:?}",
+            results
+        );
+        assert!(
+            results[0].1.starts_with("[[10,20,@eof,"),
+            "unexpected result: {}",
+            results[0].1
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_cleanup_nonlocal_break_and_location_fallback() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let log = []
+class ThrowMark {
+  public release() {
+    log = [...log, @releaseThrow]
+    throw #app.ReleaseErr@1 {}
+  }
+}
+class ThrowSource {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new ThrowMark()
+  public readSome(unused n) {
+    log = [...log, @readThrow]
+    throw #app.ReadErr@1 {}
+  }
+}
+class BreakMark {
+  public release() { log = [...log, @releaseBreak] }
+}
+class BreakSource {
+  const brk
+  constructor(b) { brk = b }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new BreakMark()
+  public readSome(unused n) {
+    log = [...log, @readBreak]
+    brk.break(@escaped)
+  }
+}
+class NoLoc {
+  let done = false
+  public readSome(unused n) {
+    if (done) { return }
+    done = true
+    return #0x[3432]
+  }
+}
+class BadLoc {
+  public "get location"() => [][@x]
+  public readSome(unused n) => void
+}
+
+const child = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main() => {
+    whole: fn (s) => try { => fval1.readToEnd(s) } catch (e) { => e.problem.tag },
+    series: fn (s) => try { => fval1.reader(s).read() } catch (e) { => e.problem.tag },
+    withBreak: fn (mk) => block out {
+      fval1.reader(mk(breaker out)).read()
+      => @none
+    }
+  }
+""")).init()
+
+=> [
+  child[@series](new ThrowSource()),
+  child[@withBreak](fn (b) => new BreakSource(b)),
+  child[@whole](new NoLoc()),
+  child[@series](new NoLoc()),
+  child[@whole](new BadLoc()),
+  log
+]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(
+            rendered,
+            "[@app.ReadErr@1,@escaped,42,@core.problem.ObjectLacksMethod@1,@core.problem.IndexNotInt@1,[@readThrow,@releaseThrow,@readBreak,@releaseBreak]]"
+        );
+    }
+
+    #[test]
     fn passed_on_errors_locate_at_caller_and_keep_callee_program_stacks() {
         let src = r#"
 import { flanCode } from core:dataFormats
@@ -3230,6 +3416,1165 @@ fn head(r) {
                 "tAfterCall:1",
                 "}"
             )
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_nested_reads_bounded_on_1mib_stack() {
+        let run = || {
+            // Case 1: immediate recursion inside `readSome` (each level enters
+            // `fval1.reader(s).read()` and recurses before yielding bytes).
+            // Case 2: multi-chunk recursion inside `readSome` (first chunk
+            // returns `[`, second chunk recurses) — both cases must hit
+            // `MAX_FORWARDER_READ_DEPTH` cleanly before overflowing a 1 MiB
+            // native stack or WASI stack.
+            let src = r#"
+import { flanCode } from core:dataFormats
+
+class Mark {
+  public rewind() {}
+  public release() {}
+}
+
+class Recur {
+  let childRead = 0
+  public set(f) { childRead = f }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new Mark()
+  public readSome(unused n) => childRead()
+}
+
+class MultiChunkRecur {
+  let childRead = 0
+  let step = 0
+  public set(f) { childRead = f }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new Mark()
+  public readSome(unused n) {
+    step += 1
+    if ((step % 2) == 1) {
+      return #0x[5b]
+    }
+    return childRead()
+  }
+}
+
+const rec1 = new Recur()
+const v1 = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn step() {
+    try {
+      return try { => fval1.reader(s).read() } catch (e) { => [@caught, e] }
+    } finally {
+      return @swallowed
+    }
+  }
+  fn main() => fn () => step()
+"""), grant: { s: rec1 })
+const r1 = v1.init()
+rec1.set(r1)
+const res1 = try { r1(); => @ok } catch (e) { => [v1.ended, e.problem.tag, e.cause.problem.tag] }
+
+const rec2 = new MultiChunkRecur()
+const v2 = vats.make(flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn step() {
+    try {
+      return try { => fval1.reader(s).read() } catch (e) { => [@caught, e] }
+    } finally {
+      return @swallowed
+    }
+  }
+  fn main() => fn () => step()
+"""), grant: { s: rec2 })
+const r2 = v2.init()
+rec2.set(r2)
+const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.problem.tag, e.cause.problem.tag] }
+
+=> [res1, res2]
+"#;
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered,
+                "[[true,@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[true,@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+            );
+        };
+        #[cfg(target_arch = "wasm32")]
+        run();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let handle = std::thread::Builder::new()
+                .name("fwd-stream-1mib".to_string())
+                .stack_size(1024 * 1024)
+                .spawn(run)
+                .expect("spawn 1MiB thread");
+            handle
+                .join()
+                .expect("1MiB thread completed without stack overflow");
+        }
+    }
+
+    #[test]
+    fn unreaped_ended_vats_grow_gc_threshold_geometrically() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+const p = flanCode.parse("=> 1")
+let i = 0
+while (i < 10000) {
+  vats.make(p).end()
+  i += 1
+}
+=> i
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(rendered, "10000");
+        // With retained vats counted toward `gc_threshold`, 10,000 unreaped
+        // ended vats trigger O(log N) collections instead of O(N) collections.
+        let gc_count = session.gc_count_for_test();
+        assert!(
+            gc_count <= 10,
+            "expected O(log N) collections for 10,000 unreaped ended vats, got {gc_count}"
+        );
+    }
+
+    #[test]
+    fn vats_make_grant_marked_while_loading_system_module() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+const p = flanCode.parse("import { parse } from core:options\nfn main() => [f(), o.x(), parse.class.name]")
+class C { const a; constructor(b) { a = b }; public x() => a }
+let i = 0
+let bad = 0
+while (i < 20) {
+  const n = i
+  const r = vats.make(p, grant: { f: fn () => n, o: new C([n]) }).init()
+  if (r[0] != n || r[1][0] != n || r[2] != @Function) { bad += 1 }
+  i += 1
+}
+=> bad
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(rendered, "0", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn ended_vat_kept_in_table_while_call_into_it_is_in_progress() {
+        // Both a Flan-function call into `c` and a built-in `Guard.accepts`
+        // call on a forwarder to `c` (which has `Cont::VatCall` frames for `c`
+        // without any `CallFrame` of `c`) must keep `c` in `VatTable` across
+        // GC after `c` exits, is reaped by its controller, and every `Vat` and
+        // `Forwarder` reference to `c` is cleared while the call is still
+        // active. Unwinding must then report `c`'s real `Exited { status }`
+        // rather than a missing-vat `EndedByController` fallback.
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let exSlot = 0
+fn setEx(f) { exSlot = f }
+fn triggerExit(f, code) {
+  try { f(code) } catch (unused e) {}
+}
+fn pad(n) {
+  let k = 0
+  while (k < n) { k = (fn (x) => x + 1)(k) }
+}
+
+const m = vats.make(flanCode.parse("""
+  fn main() => {
+    runFn: fn (p, cb) => try {
+      vats.make(p, grant: { :setEx }).init()[@outer](cb)
+      => @unexpected
+    } catch (e) {
+      => [e.problem.tag, e.cause.problem.tag, e.cause.problem.payload[@status]]
+    },
+    runGuard: fn (p, cb) => try {
+      vats.make(p, grant: { :setEx, :cb }).init()[@guard].accepts(1)
+      => @unexpected
+    } catch (e) {
+      => [e.problem.tag, e.cause.problem.tag, e.cause.problem.payload[@status]]
+    }
+  }
+"""), grant: { :vats, :setEx })
+const mFace = m.init()
+
+const cFnProg = flanCode.parse("""
+  fn main() {
+    setEx(fn (code) { intrinsics.exit.break(code) })
+    return { outer: fn (cb) => cb(0) }
+  }
+""")
+
+const cGuardProg = flanCode.parse("""
+  import guards from core:guards
+  fn main() {
+    setEx(fn (code) { intrinsics.exit.break(code) })
+    return { guard: guards.from(cb) }
+  }
+""")
+
+fn makeCb(code) => fn (unused x) {
+  triggerExit(exSlot, code)
+  exSlot = 0
+  m.reap(m.children[0])
+  pad(30)
+  return true
+}
+
+const rFn = mFace[@runFn](cFnProg, makeCb(42))
+const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
+=> [rFn, rGuard]
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            session.set_gc_mode_for_test(mode);
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered,
+                "[[@core.problem.VatEnded@1,@core.problem.Exited@1,42],[@core.problem.VatEnded@1,@core.problem.Exited@1,77]]",
+                "failed under {mode:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn total_call_depth_limit_4096_enforced_across_vats() {
+        // Exercises `MAX_TOTAL_CALL_DEPTH = 4096` cleanly below the per-vat
+        // `MAX_CALL_DEPTH = 512` cap across:
+        // 1. A 10-vat ring right below 4096 (4090 frames -> succeeds) vs right
+        //    above 4096 (4100 frames -> stackOverflow on forwarder call).
+        // 2. A chain of 9 vats × 454 frames (= 4086) entering a 10th vat whose
+        //    own local recursion crosses 4096 (`invoke_user_function`).
+        // 3. A chain of 9 vats × 455 frames (= 4095) calling `v.init()` across
+        //    4096 (`start_vat_init`).
+        let handle = std::thread::Builder::new()
+            .name("total-depth-4096".to_string())
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let src = r#"
+import { flanCode } from core:dataFormats
+
+const ringProg = flanCode.parse("""
+  fn main() {
+    let next = null
+    fn setNext(f) { next = f }
+    fn step(n) => n == 0 ? 0 : 1 + next(n - 1)
+    return { :setNext, :step }
+  }
+""")
+let ring = []
+let i = 0
+while (i < 10) {
+  ring = [...ring, vats.make(ringProg).init()]
+  i += 1
+}
+i = 0
+while (i < 10) {
+  ring[i][@setNext](ring[(i + 1) % 10][@step])
+  i += 1
+}
+const justUnder = ring[0][@step](4090)
+const justOverFwd = try { => ring[0][@step](4100) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
+
+const diveProg = flanCode.parse("""
+  fn main() {
+    fn dive(n, cont) => n == 0 ? cont() : 1 + dive(n - 1, cont)
+    return dive
+  }
+""")
+fn makeChain(count, perVat, leaf) {
+  let acc = leaf
+  let k = 0
+  while (k < count) {
+    const d = vats.make(diveProg).init()
+    const next = acc
+    acc = fn () => d(perVat, next)
+    k += 1
+  }
+  return acc
+}
+
+// Each `makeChain` link adds 1 root closure frame + `(perVat + 1)` frames in
+// `dive`, so 9 links + root + leaf closure = `9 * perVat + 20` frames.
+// With `perVat = 452`, total depth is 4088 (< 4096) and every vat has < 460
+// frames (< MAX_CALL_DEPTH = 512).
+const localLeafProg = flanCode.parse("""
+  fn main() {
+    fn localDive(n) => n == 0 ? 0 : 1 + localDive(n - 1)
+    fn padInit(n, p) => n == 0 ? vats.make(p).init() : padInit(n - 1, p)
+    return { :localDive, :padInit }
+  }
+""")
+const initLeafProg = flanCode.parse("fn main() => 1")
+
+const localLeaf = vats.make(localLeafProg, grant: { :vats }).init()
+const underLocal = makeChain(9, 452, fn () => localLeaf[@localDive](6))()
+const overLocal = try {
+  => makeChain(9, 452, fn () => localLeaf[@localDive](12))()
+} catch (e) {
+  => [e.problem.tag, e.cause.problem.tag]
+}
+
+const initRunner = vats.make(localLeafProg, grant: { :vats }).init()
+const underInit = makeChain(9, 452, fn () => initRunner[@padInit](4, initLeafProg))()
+const overInit = try {
+  => makeChain(9, 452, fn () => initRunner[@padInit](8, initLeafProg))()
+} catch (e) {
+  => [e.problem.tag, e.cause.problem.tag]
+}
+
+=> [justUnder, justOverFwd, underLocal, overLocal, underInit, overInit]
+"#;
+                let mut session = crate::Session::with_streams(
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                );
+                let val = session
+                    .eval(src, None, ParseMode::Program)
+                    .expect("eval")
+                    .expect("non-void");
+                let rendered = session
+                    .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                    .expect("stringify");
+                assert_eq!(
+                    rendered,
+                    "[4090,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4074,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4069,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+                );
+            })
+            .expect("spawn thread");
+        handle.join().expect("thread completed");
+    }
+
+    #[test]
+    fn forwarded_guard_assert_accepts_frames_match_js() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+import { arrayOf } from core:guards
+
+class BadArity {
+  public accepts() => true
+  public assertAccepts(unused x) {}
+}
+
+const deadVat = vats.make(flanCode.parse("fn main() => fn () => 42"))
+const dead = deadVat.init()
+deadVat.end()
+
+const K = vats.make(flanCode.parse("""
+  import { arrayOf, union, from } from core:guards
+  fn names(f) => try { => f() } catch (e) { => e.stack.map(fn (-, x) => x[@name] ?? "-") }
+  fn run(g, v) => {
+    const_:   names(fn () { const x :: g = v; return x }),
+    let_:     names(fn () { let x :: g = v; return x }),
+    assign_:  names(fn () { let x :: ?g; x = v; return x }),
+    result_:  names(fn () { return (fn () :: g => v)() }),
+    arg_:     names(fn () { return (fn (x :: g) => x)(v) }),
+    expl_:    names(fn () { return g.assertAccepts(v) }),
+    arrArg:   names(fn () { const h = arrayOf(g); return (fn (x :: h) => x)([1]) }),
+    arrConst: names(fn () { const h = arrayOf(g); const x :: h = [1]; return x }),
+    uniArg:   names(fn () { const h = union(String, g); return (fn (x :: h) => x)(1) }),
+    fromArg:  names(fn () { const h = from(g); return (fn (x :: h) => x)(1) })
+  }
+  fn main() => run
+""")).init()
+
+fn sameNames(f) => try { => f() } catch (e) { => e.stack.map(fn (-, x) => x[@name] ?? "-") }
+const sameArrBadArity = sameNames(fn () {
+  const h = arrayOf(new BadArity())
+  return (fn (x :: h) => x)([1])
+})
+
+const rRefuse = K(arrayOf(Int), "a")
+const rDead = K(dead, "a")
+const rNoAcc = K(fn (x) => x, "a")
+const rThreeVat = K(arrayOf(dead), [1])
+
+=> [
+  // Refusing forwarded guard: implicit checks omit `*assertAccepts`, explicit keeps it.
+  rRefuse[@const_],
+  rRefuse[@let_],
+  rRefuse[@assign_],
+  rRefuse[@result_],
+  rRefuse[@arg_],
+  rRefuse[@expl_],
+  // Dead forwarded guard: `const`/`let`/assign/result/expl keep `*assertAccepts`, `arg` omits it.
+  rDead[@const_],
+  rDead[@let_],
+  rDead[@assign_],
+  rDead[@result_],
+  rDead[@arg_],
+  rDead[@expl_],
+  // `arrayOf(g)` / `union(String, g)` / `from(g)` with failing forwarder `g`: keeps `*assertAccepts`.
+  rNoAcc[@arrArg],
+  rNoAcc[@arrConst],
+  rNoAcc[@uniArg],
+  rDead[@arrArg],
+  rDead[@uniArg],
+  rDead[@fromArg],
+  // 3-vat `arrayOf(dead)`: `const`/explicit keep `*assertAccepts`, `arg` omits it.
+  rThreeVat[@const_],
+  rThreeVat[@arg_],
+  rThreeVat[@expl_],
+  // Same-vat `arrayOf(badArity)` still omits `*assertAccepts`.
+  sameArrBadArity
+]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        let expected = concat!(
+            "[",
+            // rRefuse
+            "[\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[\"-\",\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // rDead
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // rNoAcc + rDead inside arrayOf/union/from
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // rThreeVat
+            "[@assertAccepts,\"-\",@names,@run],",
+            "[\"-\",@names,@run],",
+            "[@assertAccepts,\"-\",@names,@run],",
+            // sameArrBadArity
+            "[\"-\",@sameNames,\"-\"]",
+            "]"
+        );
+        assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn forwarder_reader_interrupted_mid_multi_chunk_value_marked_stopped() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let flag = Arc::new(AtomicBool::new(false));
+        let flag_reader = Arc::clone(&flag);
+        let flag_trigger = Arc::clone(&flag);
+
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        session.set_interrupt_source(Some(crate::session::InterruptSource::Shared(flag_reader)));
+
+        // Create a forwarder stream in a child vat that yields chunk 1 (`[1`),
+        // then spins until the interrupt fires during chunk 2.
+        let setup = r#"
+import { flanCode, json } from core:dataFormats
+const streamVat = vats.make(flanCode.parse("""
+  class M {
+    public rewind() {}
+    public release() {}
+  }
+  class SlowStream {
+    let n = 0
+    public "get location"() => { byte: 0, line: 1, column: 1 }
+    public mark() => new M()
+    public readSome(unused max) {
+      n += 1
+      if (n == 1) { return #0x[5b31] }
+      let i = 0
+      while (true) { i += 1 }
+    }
+    public readBytes(unused k) => #0x[]
+  }
+  fn main() => new SlowStream()
+"""))
+const fwd = streamVat.init()
+const r = json.reader(fwd)
+"#;
+        session
+            .eval(setup, None, ParseMode::Repl)
+            .expect("setup succeeds");
+
+        // Trigger the interrupt from another thread shortly after `r.read()` starts
+        // spinning inside chunk 2 of the multi-chunk JSON value.
+        let trigger = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            flag_trigger.store(true, Ordering::SeqCst);
+        });
+        let res = session.eval("r.read()", None, ParseMode::Repl);
+        trigger.join().expect("trigger joined");
+        assert!(
+            matches!(res, Err(crate::session::EvalError::Interrupted)),
+            "expected Interrupted, got {res:?}"
+        );
+
+        // Clear the interrupt flag and read again: the reader must report
+        // `StreamReadStopped` ("a read of it was stopped"), NOT `VatEnded`.
+        flag.store(false, Ordering::SeqCst);
+        let after = session
+            .eval(
+                r#"
+import { messageOf } from core:errors
+=> try { r.read(); => "ok" } catch (e) { => [e.problem.tag, messageOf(e)] }
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("after eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&after, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert!(
+            rendered.contains("@core.problem.StreamReadStopped@1")
+                && rendered.contains("a read of it was stopped. Make a new one."),
+            "expected StreamReadStopped after Ctrl-C, got {rendered}"
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_detects_preceding_cr_and_grows_piece_sizes() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+class M {
+  public rewind() {}
+  public release() {}
+}
+
+// Stream starting immediately after `\r` (byte 5, line 2, col 1), where the
+// first byte is `\n` followed by invalid UTF-8 `\xff` (or invalid JSON `~`).
+// Because `\n` completes the preceding `\r\n`, the line stays 2 and the error
+// is at line 2, column 1 (not line 3, column 1).
+class AfterCrStream {
+  let chunks
+  let at = 0
+  constructor(cs) { chunks = cs }
+  public "get location"() => (at == 0) ? { byte: 5, line: 2, column: 1 } : { byte: 5 + at, line: 2, column: 1 }
+  public mark() => new M()
+  public readSome(unused max) {
+    if (chunks.length == 0) { return }
+    const c = chunks[0]
+    chunks = chunks[1..]
+    at += c.length
+    return c
+  }
+  public readBytes(unused n) => #0x[]
+}
+
+// Records every `max` argument passed to `readSome(max)` across 10 chunks.
+let seenJson = []
+let seenSep = []
+let seenTerm = []
+class PieceStream {
+  let left
+  let onSize
+  constructor(cs, cb) { left = cs; onSize = cb }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new M()
+  public readSome(max) {
+    onSize(max)
+    if (left.length == 0) { return }
+    const c = left[0]
+    left = left[1..]
+    return c
+  }
+  public readBytes(unused n) => #0x[]
+}
+
+const child = vats.make(flanCode.parse("""
+  import { json, string } from core:dataFormats
+  import { messageOf } from core:errors
+  fn errMsg(f) => try { f(); => "ok" } catch (e) { => messageOf(e) }
+  fn main() => {
+    wholeJson: fn (s) => errMsg(fn () => json.readToEnd(s)),
+    wholeStr:  fn (s) => errMsg(fn () => string.readToEnd(s)),
+    seriesJson: fn (s) => errMsg(fn () => json.reader(s).read()),
+    sepStr:    fn (s) => errMsg(fn () => string.reader(s, split: @nullSeparated).read()),
+    termStr:   fn (s) => errMsg(fn () => string.reader(s, split: @nullTerminated).read()),
+    runJson:   fn (s) => json.reader(s).read(),
+    runSep:    fn (s) => string.reader(s).read(),
+    runTerm:   fn (s) => string.reader(s, split: @newlineTerminated).read()
+  }
+""")).init()
+
+const wholeJsonErr = child[@wholeJson](new AfterCrStream([#0x[0a7e]]))
+const wholeStrErr = child[@wholeStr](new AfterCrStream([#0x[0aff]]))
+const seriesJsonErr = child[@seriesJson](new AfterCrStream([#0x[0a7e]]))
+const sepStrErr = child[@sepStr](new AfterCrStream([#0x[0aff]]))
+const termStrErr = child[@termStr](new AfterCrStream([#0x[0aff]]))
+
+const jsonChunks = [#0x[5b31], #0x[2c32], #0x[2c33], #0x[2c34], #0x[2c35], #0x[2c36], #0x[2c37], #0x[2c38], #0x[2c39], #0x[5d]]
+child[@runJson](new PieceStream(jsonChunks, fn (n) { seenJson = [...seenJson, n] }))
+const strChunks = [#0x[61], #0x[62], #0x[63], #0x[64], #0x[65], #0x[66], #0x[67], #0x[68], #0x[69], #0x[0a]]
+child[@runSep](new PieceStream(strChunks, fn (n) { seenSep = [...seenSep, n] }))
+child[@runTerm](new PieceStream(strChunks, fn (n) { seenTerm = [...seenTerm, n] }))
+
+=> [
+  wholeJsonErr,
+  wholeStrErr,
+  seriesJsonErr,
+  sepStrErr,
+  termStrErr,
+  seenJson,
+  seenSep,
+  seenTerm
+]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        let expected_sizes = "[256,512,1024,2048,4096,8192,16384,32768,65536,65536]";
+        assert_eq!(
+            rendered,
+            format!(
+                "[\"AfterCrStream:2:1: Unexpected character: `~`.\",\"AfterCrStream:2:1: Invalid UTF-8 byte sequence at byte 6.\",\"AfterCrStream:2:1: Unexpected character: `~`.\",\"AfterCrStream:2:1: Invalid UTF-8 byte sequence at byte 6.\",\"AfterCrStream:2:1: Invalid UTF-8 byte sequence at byte 6.\",{expected_sizes},{expected_sizes},{expected_sizes}]"
+            )
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_releases_marks_early_and_newest_first_on_read_error() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let log = []
+let marks = 0
+class M {
+  const n
+  constructor(a) { n = a }
+  public rewind() { log = [...log, `rewind${n}`] }
+  public release() { log = [...log, `release${n}`] }
+}
+class S {
+  let left
+  let throwOnEmpty
+  constructor(a, t) { left = a; throwOnEmpty = t }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() { marks += 1; log = [...log, `mark${marks}`]; return new M(marks) }
+  public readSome(unused max) {
+    if (left.length == 0) {
+      if (throwOnEmpty) { throw #boom@1 {} }
+      return
+    }
+    const next = left[0]
+    left = left[1..]
+    return next
+  }
+  public readBytes(n) => (n == 1) ? #0x[5d] : #0x[]
+}
+class NoLoc {
+  let done = false
+  public readSome(unused max) {
+    if (done) { return }
+    done = true
+    return #0x[3432]
+  }
+}
+class Other {}
+class ThrowsObjLacksLoc {
+  public "get location"() => (new Other()).location
+  public readSome(unused max) => void
+}
+
+const child = vats.make(flanCode.parse("""
+  import { json, fval1 } from core:dataFormats
+  fn main() => {
+    read: fn (s) => try { => json.reader(s).read() } catch { => @err },
+    wholeIota: fn (s) {
+      const a = intrinsics.iota().sequence
+      const v = fval1.readToEnd(s)
+      const b = intrinsics.iota().sequence
+      return [v, b - a]
+    },
+    wholeErr: fn (s) => try { => fval1.readToEnd(s) } catch (e) { => e.problem.tag }
+  }
+""")).init()
+
+// 1. Early rolling mark release (`given/marks.flan`).
+marks = 0; log = []
+const v1 = child[@read](new S([#0x[5b31], #0x[2c32], #0x[2c33], #0x[5d5d]], false))
+const log1 = log
+
+// 2. `readSome` throws on chunk 3: newest mark (`mark3`) released first.
+marks = 0; log = []
+const v2 = child[@read](new S([#0x[5b31], #0x[2c32]], true))
+const log2 = log
+
+// 3. Syntax error on chunk 3: remaining marks released in order (`release2`, `release3`).
+marks = 0; log = []
+const v3 = child[@read](new S([#0x[5b31], #0x[2c32], #0x[2c7d]], false))
+const log3 = log
+
+// 4. `get location` fallback consumes no caller iota, and does not swallow
+//    `ObjectLacksMethod` thrown inside a user `get location` getter.
+const noLocRes = child[@wholeIota](new NoLoc())
+const userThrowRes = child[@wholeErr](new ThrowsObjLacksLoc())
+
+=> [v1, log1, v2, log2, v3, log3, noLocRes, userThrowRes]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(
+            rendered,
+            "[[1.0,2.0,3.0],[\"mark1\",\"mark2\",\"release1\",\"mark3\",\"release2\",\"mark4\",\"rewind4\",\"release3\",\"release4\"],@err,[\"mark1\",\"mark2\",\"release1\",\"mark3\",\"release3\",\"release2\"],@err,[\"mark1\",\"mark2\",\"release1\",\"mark3\",\"release2\",\"release3\"],[42,1],@core.problem.ObjectLacksMethod@1]"
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_roots_nested_read_objects_under_forced_gc() {
+        // Under ForceEveryAlloc, an outer `json.reader(s1).read()` invokes an
+        // inner `json.reader(s2).read()` inside `s1.readSome()`, where neither
+        // stream nor its marks are retained in any Flan variable after creation.
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let released = 0
+class EphemeralMark {
+  public rewind() {}
+  public release() { released += 1 }
+}
+
+class InnerSource {
+  let chunks = [#0x[5b3130], #0x[2c3230], #0x[5d]]
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() {
+    let i = 0
+    while (i < 10) { i = (fn (x) => x + 1)(i) }
+    return new EphemeralMark()
+  }
+  public readSome(unused max) {
+    let i = 0
+    while (i < 10) { i = (fn (x) => x + 1)(i) }
+    if (chunks.length == 0) { return }
+    const c = chunks[0]
+    chunks = chunks[1..]
+    return c
+  }
+  public readBytes(unused n) => #0x[]
+}
+
+const child = vats.make(flanCode.parse("""
+  import { json } from core:dataFormats
+  fn main() => fn (s) => json.reader(s).read()
+""")).init()
+
+class OuterSource {
+  let step = 0
+  let innerVal = 0
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new EphemeralMark()
+  public readSome(unused max) {
+    step += 1
+    if (step == 1) { return #0x[5b31] }
+    if (step == 2) {
+      // Nested read made from inside the parser's `readSome`, passing a brand-new
+      // unreferenced `InnerSource` whose marks and forwarders live only on the
+      // host's GC root stack.
+      innerVal = child(new InnerSource())
+      return #0x[2c325d]
+    }
+    return
+  }
+  public readBytes(unused n) => #0x[]
+  public getInner() => innerVal
+}
+
+const outer = new OuterSource()
+const outerVal = child(outer)
+=> [outerVal, outer.getInner(), released]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(rendered, "[[1.0,2.0],[10.0,20.0],5]");
+    }
+
+    #[test]
+    fn forwarder_stream_interrupt_in_reader_loop_ends_child_vat_and_stops_reader() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        struct InterruptingSpaceSource {
+            flag: Arc<AtomicBool>,
+            reads: Arc<AtomicUsize>,
+            trip_at: usize,
+        }
+
+        impl crate::streams::ByteSource for InterruptingSpaceSource {
+            fn read(&mut self, buf: &mut [u8]) -> Result<usize, crate::streams::StreamReadError> {
+                let n = self.reads.fetch_add(1, Ordering::SeqCst) + 1;
+                assert!(
+                    n <= 8,
+                    "reader loop ignored interrupt flag after {n} native reads"
+                );
+                if n == self.trip_at {
+                    self.flag.store(true, Ordering::SeqCst);
+                }
+                let take = buf.len().min(16);
+                buf[..take].fill(b' ');
+                Ok(take)
+            }
+        }
+
+        let cases = [
+            ("string_whole", "string", "string.readToEnd(s)"),
+            ("fval1_whole", "fval1", "fval1.readToEnd(s)"),
+            ("json_series", "json", "json.reader(s).read()"),
+            ("string_sep", "string", "string.reader(s).read()"),
+            (
+                "string_term",
+                "string",
+                "string.reader(s, split: @newlineTerminated).read()",
+            ),
+        ];
+
+        for (label, fmt_import, expr) in cases {
+            let flag = Arc::new(AtomicBool::new(false));
+            let reads = Arc::new(AtomicUsize::new(0));
+            let mut session = crate::Session::with_grants(crate::session::HostGrants {
+                stdin_source: Box::new(InterruptingSpaceSource {
+                    flag: Arc::clone(&flag),
+                    reads: Arc::clone(&reads),
+                    trip_at: 2,
+                }),
+                stdin_is_tty: false,
+                stdin_closed: false,
+                file_opener: Arc::new(crate::streams::NoFileOpener),
+                stdout_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+                stdout_is_tty: false,
+                stdout_cols: None,
+                stderr_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+                stderr_is_tty: false,
+                stderr_cols: None,
+                terminal: None,
+                args: Vec::new(),
+                argv: Vec::new(),
+                env: std::collections::BTreeMap::new(),
+            });
+            session.set_interrupt_source(Some(crate::session::InterruptSource::Shared(
+                Arc::clone(&flag),
+            )));
+
+            let setup = format!(
+                r#"
+import {{ RewindableInputStream }} from core:base
+import {{ flanCode }} from core:dataFormats
+const z = new RewindableInputStream(stdin)
+const v = vats.make(flanCode.parse("""
+  import {{ {fmt_import} }} from core:dataFormats
+  fn main() => fn (s) => {expr}
+"""))
+const f = v.init()
+"#
+            );
+            session
+                .eval(&setup, None, ParseMode::Repl)
+                .unwrap_or_else(|e| panic!("{label}: setup failed: {e}"));
+
+            let res = session.eval("f(z)", None, ParseMode::Repl);
+            assert!(
+                matches!(res, Err(crate::session::EvalError::Interrupted)),
+                "{label}: expected Interrupted, got {res:?}"
+            );
+
+            // Reset interrupt flag and verify the child vat ended and the
+            // interrupted rewindable stream is marked stopped.
+            flag.store(false, Ordering::SeqCst);
+            reads.store(0, Ordering::SeqCst);
+            let check = session
+                .eval(
+                    "=> [v.ended, try { z.readBytes(1); => @ok } catch (e) { => e.problem.tag }]",
+                    None,
+                    ParseMode::Repl,
+                )
+                .unwrap_or_else(|e| panic!("{label}: post-interrupt check failed: {e}"))
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&check, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered, "[true,@core.problem.StreamReadStopped@1]",
+                "{label}: child vat must end on reader-loop interrupt and abort active stream"
+            );
+        }
+
+        // Also check interrupting a root-vat reader whose Forwarder points to a
+        // child vat's RewindableInputStream: the reader itself must be marked
+        // stopped (`StreamReadStopped`) after the interrupt.
+        let flag = Arc::new(AtomicBool::new(false));
+        let reads = Arc::new(AtomicUsize::new(0));
+        let mut session = crate::Session::with_grants(crate::session::HostGrants {
+            stdin_source: Box::new(InterruptingSpaceSource {
+                flag: Arc::clone(&flag),
+                reads: Arc::clone(&reads),
+                trip_at: 2,
+            }),
+            stdin_is_tty: false,
+            stdin_closed: false,
+            file_opener: Arc::new(crate::streams::NoFileOpener),
+            stdout_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+            stdout_is_tty: false,
+            stdout_cols: None,
+            stderr_writer: crate::runtime_value::IoStreamWriter::boxed(Box::new(Vec::new())),
+            stderr_is_tty: false,
+            stderr_cols: None,
+            terminal: None,
+            args: Vec::new(),
+            argv: Vec::new(),
+            env: std::collections::BTreeMap::new(),
+        });
+        session.set_interrupt_source(Some(crate::session::InterruptSource::Shared(Arc::clone(
+            &flag,
+        ))));
+        session
+            .eval(
+                r#"
+import { flanCode, string } from core:dataFormats
+const v = vats.make(flanCode.parse("""
+  import { RewindableInputStream } from core:base
+  fn main() => new RewindableInputStream(raw)
+"""), grant: { raw: stdin })
+const fwd = v.init()
+const r = string.reader(fwd)
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup root reader");
+        let res = session.eval("r.read()", None, ParseMode::Repl);
+        assert!(
+            matches!(res, Err(crate::session::EvalError::Interrupted)),
+            "root reader: expected Interrupted, got {res:?}"
+        );
+        flag.store(false, Ordering::SeqCst);
+        let after = session
+            .eval(
+                r#"
+=> try { r.read(); => @ok } catch (e) { => e.problem.tag }
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("after root reader")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&after, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(rendered, "@core.problem.StreamReadStopped@1");
+    }
+
+    #[test]
+    fn forwarder_read_to_end_failure_does_not_leak_roots() {
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        session
+            .eval(
+                r#"
+class Up {
+  const pad
+  constructor(x) { pad = x }
+  public "get location"() { throw #my.err@1(pad.length) }
+}
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup Up");
+        session
+            .eval(
+                r#"
+import { flanCode } from core:dataFormats
+const child = vats.make(flanCode.parse("""
+  import { fval1, json, flanCode } from core:dataFormats
+  fn main() => {
+    f: fn (s) => fval1.readToEnd(s),
+    j: fn (s) => json.readToEnd(s),
+    c: fn (s) => flanCode.readToEnd(s)
+  }
+""")).init()
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup child");
+        session
+            .eval(
+                r#"
+fn runBatch(n) {
+  let i = 0
+  let bad = 0
+  while (i < n) {
+    try { child[@f](new Up([i, i, i])) } catch { bad += 1 }
+    try { child[@j](new Up([i, i, i])) } catch { bad += 1 }
+    try { child[@c](new Up([i, i, i])) } catch { bad += 1 }
+    i += 1
+  }
+  return bad
+}
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("setup runBatch");
+
+        // Warm up once, then force GC to establish baseline live object counts.
+        session
+            .eval("runBatch(5)", None, ParseMode::Repl)
+            .expect("warmup");
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        session
+            .eval("new Up([0])", None, ParseMode::Repl)
+            .expect("gc0");
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::Normal);
+        let (baseline_objs, _) = session.live_user_counts();
+
+        // Run 200 failed iterations (600 failed readToEnd calls). Without root
+        // cleanup on error, all 600 `Up` instances stay rooted and alive.
+        let val = session
+            .eval("=> runBatch(200)", None, ParseMode::Repl)
+            .expect("batch")
+            .expect("non-void");
+        assert_eq!(
+            session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify"),
+            "600"
+        );
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        session
+            .eval("new Up([1])", None, ParseMode::Repl)
+            .expect("gc1");
+        let (after_objs, _) = session.live_user_counts();
+        assert!(
+            after_objs <= baseline_objs + 5,
+            "failed readToEnd leaked roots: baseline={baseline_objs}, after={after_objs}"
         );
     }
 }

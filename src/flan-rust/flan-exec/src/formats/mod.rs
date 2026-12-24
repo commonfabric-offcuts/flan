@@ -4,6 +4,7 @@
 //! `FabricDebugFormat`, `FabricValueFormat`, `FabricStringFormat`,
 //! `FabricFlanCodeFormat`, `PrintFormat`, and `ValueFormatter`.
 
+pub(crate) mod forwarder_stream;
 mod fvj1;
 mod json;
 pub(crate) mod reader;
@@ -38,6 +39,7 @@ use crate::runtime_value::{
     write_runtime_value_with_indent_step_and_state_and_limits,
 };
 use crate::session::{EvalError, InterruptSource};
+use crate::vats::VatId;
 
 use self::fvj1::{parse_fvj1_value, write_fvj1_value};
 use self::json::{parse_json_value, write_json_value};
@@ -114,6 +116,7 @@ pub(crate) fn eval_data_format_method(
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    current_vat: VatId,
     next_iota_id: &mut i64,
     interrupt: Option<&InterruptSource>,
 ) -> Option<Result<Option<RuntimeValue>, EvalError>> {
@@ -150,7 +153,14 @@ pub(crate) fn eval_data_format_method(
             | DataFormatKind::Jsonc
             | DataFormatKind::String,
             Some("reader"),
-        ) => Some(eval_reader(df, method_name, args, keywords, next_iota_id)),
+        ) => Some(eval_reader(
+            df,
+            method_name,
+            args,
+            keywords,
+            current_vat,
+            next_iota_id,
+        )),
 
         // `.readToEnd(stream)`
         (
@@ -227,6 +237,7 @@ fn eval_reader(
     method_name: &Wtf8String,
     args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    current_vat: VatId,
     next_iota_id: &mut i64,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
@@ -262,12 +273,36 @@ fn eval_reader(
         (true, false)
     };
 
-    let stream = match &args[0] {
-        RuntimeValue::RewindableInputStream(s) => s.clone(),
-        RuntimeValue::Forwarder(_) => {
-            return Err(EvalError::Unsupported(
-                "Reading from a `Forwarder` stream is not supported yet.".to_string(),
-            ));
+    let reader = match &args[0] {
+        RuntimeValue::RewindableInputStream(s) => {
+            let id = *next_iota_id;
+            *next_iota_id += 1;
+            if df == DataFormatKind::String {
+                FormatReaderHandle::for_string_in_vat(
+                    id,
+                    current_vat,
+                    s.clone(),
+                    split_mode.0,
+                    split_mode.1,
+                )
+            } else {
+                FormatReaderHandle::for_value_in_vat(id, current_vat, df, s.clone())
+            }
+        }
+        RuntimeValue::Forwarder(fwd) => {
+            let id = *next_iota_id;
+            *next_iota_id += 1;
+            if df == DataFormatKind::String {
+                FormatReaderHandle::for_string_forwarder(
+                    id,
+                    current_vat,
+                    fwd.clone(),
+                    split_mode.0,
+                    split_mode.1,
+                )
+            } else {
+                FormatReaderHandle::for_value_forwarder(id, current_vat, df, fwd.clone())
+            }
         }
         RuntimeValue::InputStream(_) => {
             return Err(EvalError::Runtime(problem_err(
@@ -284,13 +319,6 @@ fn eval_reader(
         }
     };
 
-    let id = *next_iota_id;
-    *next_iota_id += 1;
-    let reader = if df == DataFormatKind::String {
-        FormatReaderHandle::for_string(id, stream, split_mode.0, split_mode.1)
-    } else {
-        FormatReaderHandle::for_value(id, df, stream)
-    };
     Ok(Some(RuntimeValue::FormatReader(reader)))
 }
 

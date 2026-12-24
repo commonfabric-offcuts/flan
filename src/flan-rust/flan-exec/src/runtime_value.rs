@@ -581,6 +581,12 @@ pub trait StreamWriter: Send {
     /// (standard streams keep their OS descriptors open).
     fn close(&mut self) {}
 
+    /// Returns whether the underlying host stream has been closed externally
+    /// (for example, `fvi`'s `-` result file once `stdout` is closed).
+    fn is_closed(&self) -> bool {
+        false
+    }
+
     /// Resolves default `(Option<Palette>, RenderWidth)` for value writes when
     /// the caller omits `palette` and/or `width`. Default returns no palette
     /// and unlimited width (matching a non-terminal stream with no `--tty`).
@@ -805,7 +811,8 @@ impl OutputStreamHandle {
 
     /// Returns whether this stream has been closed.
     pub fn is_closed(&self) -> bool {
-        self.state.lock().expect("stream mutex not poisoned").closed
+        let guard = self.state.lock().expect("stream mutex not poisoned");
+        guard.closed || guard.writer.is_closed()
     }
 
     /// Resolves the stream's default `(Option<Palette>, RenderWidth)` for a
@@ -817,7 +824,7 @@ impl OutputStreamHandle {
         explicit_width: Option<RenderWidth>,
     ) -> Result<(Option<Palette>, RenderWidth), EvalError> {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
-        if guard.closed {
+        if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
@@ -831,7 +838,7 @@ impl OutputStreamHandle {
     /// Fails with [`Problem::StreamClosed`] if this stream has been closed.
     pub fn check_open(&self) -> Result<(), EvalError> {
         let guard = self.state.lock().expect("stream mutex not poisoned");
-        if guard.closed {
+        if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
@@ -865,7 +872,7 @@ impl OutputStreamHandle {
     /// closed or if the host write/flush fails.
     pub fn print_str(&self, bytes: &[u8]) -> Result<(), EvalError> {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
-        if guard.closed {
+        if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
@@ -881,7 +888,7 @@ impl OutputStreamHandle {
     /// if the host write/flush fails.
     pub fn write_bytes(&self, bytes: &[u8]) -> Result<(), EvalError> {
         let mut guard = self.state.lock().expect("stream mutex not poisoned");
-        if guard.closed {
+        if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
                 kind: Wtf8String::from("output"),
@@ -1844,6 +1851,115 @@ impl DataFormatKind {
 
 /// Built-in function objects exported by `core:errors`, `core:guards`, and
 /// `core:tty`.
+/// Context passed to a host callback function ([`HostFnHandle`]) when invoked
+/// from Flan code, allowing it to allocate root-vat [`OutputStreamHandle`]s.
+pub struct HostFnContext<'a> {
+    vats: &'a mut crate::vats::VatTable,
+}
+
+impl<'a> HostFnContext<'a> {
+    pub(crate) fn new(vats: &'a mut crate::vats::VatTable) -> Self {
+        Self { vats }
+    }
+
+    /// Allocates a new [`OutputStreamHandle`] owned by [`VatId::ROOT`] with a
+    /// fresh sequential iota.
+    pub fn alloc_output_stream(
+        &mut self,
+        name: impl Into<Wtf8String>,
+        writer: Box<dyn StreamWriter>,
+        is_terminal: bool,
+        columns: Option<usize>,
+    ) -> OutputStreamHandle {
+        let id = self.vats.root_mut().alloc_iota_id();
+        OutputStreamHandle::with_stream_writer_in_vat(
+            id,
+            VatId::ROOT,
+            name,
+            writer,
+            is_terminal,
+            columns,
+        )
+    }
+}
+
+/// Callback signature for a [`HostFnHandle`].
+pub type HostFnCallback = dyn Fn(&[RuntimeValue], &mut HostFnContext<'_>) -> Result<Option<RuntimeValue>, EvalError>
+    + Send
+    + Sync;
+
+struct HostFnInner {
+    id: i64,
+    vat_id: VatId,
+    name: Wtf8String,
+    arity: usize,
+    callback: Box<HostFnCallback>,
+}
+
+/// Handle to a host-supplied `Function` granted to a system Flan program
+/// (such as `fviMain`'s `openResultFile`, `setStreamDefaults`, `noteContext`,
+/// and `endPartialLine`).
+#[derive(Clone)]
+pub struct HostFnHandle(Arc<HostFnInner>);
+
+impl fmt::Debug for HostFnHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HostFnHandle")
+            .field("id", &self.0.id)
+            .field("name", &self.0.name)
+            .field("arity", &self.0.arity)
+            .finish()
+    }
+}
+
+impl HostFnHandle {
+    /// Creates a new host function handle owned by `vat_id`.
+    pub(crate) fn new(
+        id: i64,
+        vat_id: VatId,
+        name: Wtf8String,
+        arity: usize,
+        callback: Box<HostFnCallback>,
+    ) -> Self {
+        Self(Arc::new(HostFnInner {
+            id,
+            vat_id,
+            name,
+            arity,
+            callback,
+        }))
+    }
+
+    /// Returns this function's iota sequence ID.
+    pub fn id(&self) -> i64 {
+        self.0.id
+    }
+
+    /// Returns the vat that owns this function.
+    pub fn vat_id(&self) -> VatId {
+        self.0.vat_id
+    }
+
+    /// Returns this function's name.
+    pub fn name(&self) -> &Wtf8String {
+        &self.0.name
+    }
+
+    /// Returns the exact positional argument count required by this function.
+    pub fn arity(&self) -> usize {
+        self.0.arity
+    }
+
+    /// Invokes the underlying host callback with positional arguments.
+    pub(crate) fn invoke(
+        &self,
+        args: &[RuntimeValue],
+        ctx: &mut HostFnContext<'_>,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        (self.0.callback)(args, ctx)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum BuiltinFn {
     /// `core:errors.locationOf`
@@ -2172,6 +2288,8 @@ pub enum RuntimeValue {
     DataFormat(DataFormatKind),
     /// A shared built-in `Function` object from `core:errors` or `core:tty`.
     BuiltinFn(BuiltinFn),
+    /// A host-supplied `Function` granted to a system Flan program.
+    HostFn(HostFnHandle),
     /// An `OutputStream` object (`stdout`, `stderr`, or an opened write file).
     OutputStream(OutputStreamHandle),
     /// An `InputStream` object (`stdin`, or an opened read file).
@@ -2260,6 +2378,9 @@ impl RuntimeValue {
             }
             Self::DataFormat(x) => matches!(other, Self::DataFormat(y) if x == y),
             Self::BuiltinFn(x) => matches!(other, Self::BuiltinFn(y) if x == y),
+            Self::HostFn(x) => {
+                matches!(other, Self::HostFn(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+            }
             Self::OutputStream(x) => {
                 matches!(other, Self::OutputStream(y) if x.id == y.id && x.uid == y.uid && x.vat_id == y.vat_id)
             }
@@ -2381,6 +2502,7 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Breaker(bh) => write!(f, "Breaker({bh:?})")?,
                 RuntimeValue::DataFormat(df) => write!(f, "DataFormat({df:?})")?,
                 RuntimeValue::BuiltinFn(bf) => write!(f, "BuiltinFn({bf:?})")?,
+                RuntimeValue::HostFn(hf) => write!(f, "HostFn({hf:?})")?,
                 RuntimeValue::UserObject(oh) => write!(f, "UserObject({oh:?})")?,
                 RuntimeValue::Guard(gh) => write!(f, "Guard({gh:?})")?,
                 RuntimeValue::Error(err) => {
@@ -2653,7 +2775,7 @@ impl RuntimeValue {
             Self::Class(cls) => cls.class_of(),
             Self::Intrinsics { .. } => ClassObject::Class(BuiltinClass::Intrinsics),
             Self::DataFormat(df) => ClassObject::Class(df.class()),
-            Self::BuiltinFn(_) => ClassObject::Class(BuiltinClass::Function),
+            Self::BuiltinFn(_) | Self::HostFn(_) => ClassObject::Class(BuiltinClass::Function),
             Self::OutputStream(_) => ClassObject::Class(BuiltinClass::OutputStream),
             Self::InputStream(_) => ClassObject::Class(BuiltinClass::InputStream),
             Self::RewindableInputStream(_) => {
@@ -2702,6 +2824,7 @@ impl RuntimeValue {
             | Self::Intrinsics { .. }
             | Self::DataFormat(_)
             | Self::BuiltinFn(_)
+            | Self::HostFn(_)
             | Self::OutputStream(_)
             | Self::InputStream(_)
             | Self::RewindableInputStream(_)
@@ -2735,6 +2858,7 @@ impl RuntimeValue {
                 | Self::Intrinsics { .. }
                 | Self::DataFormat(_)
                 | Self::BuiltinFn(_)
+                | Self::HostFn(_)
                 | Self::OutputStream(_)
                 | Self::InputStream(_)
                 | Self::RewindableInputStream(_)
@@ -2763,6 +2887,7 @@ impl RuntimeValue {
             Self::Intrinsics { .. } => Some(Wtf8String::from("intrinsics")),
             Self::DataFormat(df) => Some(Wtf8String::from(df.name())),
             Self::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
+            Self::HostFn(hf) => Some(hf.name().clone()),
             Self::OutputStream(s) => Some(s.name().clone()),
             Self::InputStream(s) => Some(s.name().clone()),
             Self::RewindableInputStream(s) => Some(s.name().clone()),
@@ -2799,6 +2924,11 @@ impl RuntimeValue {
             Self::BuiltinFn(bf) => Some(IotaObject::shared(
                 bf.iota_id(),
                 Some(Wtf8String::from(bf.name())),
+            )),
+            Self::HostFn(hf) => Some(IotaObject::in_vat(
+                hf.id(),
+                hf.vat_id(),
+                Some(hf.name().clone()),
             )),
             Self::OutputStream(s) => Some(IotaObject::in_vat(
                 s.id(),
@@ -2884,6 +3014,11 @@ impl RuntimeValue {
                 Wtf8String::from("Function"),
                 BuiltinClass::Function.id(),
                 bf.iota_id(),
+            )),
+            Self::HostFn(hf) => Some((
+                Wtf8String::from("Function"),
+                BuiltinClass::Function.id(),
+                hf.id(),
             )),
             Self::OutputStream(s) => Some((
                 Wtf8String::from("OutputStream"),
@@ -3133,6 +3268,14 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 CmpVal::Runtime(RuntimeValue::BuiltinFn(y)),
             ) => {
                 if x != y {
+                    return Ok(false);
+                }
+            }
+            (
+                CmpVal::Runtime(RuntimeValue::HostFn(x)),
+                CmpVal::Runtime(RuntimeValue::HostFn(y)),
+            ) => {
+                if x.id() != y.id() || x.vat_id() != y.vat_id() {
                     return Ok(false);
                 }
             }
@@ -4102,6 +4245,7 @@ impl RuntimeValue {
             }
             Self::DataFormat(df) => Some(IdentityKey::SharedObject(df.iota_id())),
             Self::BuiltinFn(bf) => Some(IdentityKey::SharedObject(bf.iota_id())),
+            Self::HostFn(hf) => Some(IdentityKey::Capability(hf.vat_id(), hf.id(), 0)),
             Self::OutputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), s.uid())),
             Self::InputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), s.uid())),
             Self::RewindableInputStream(s) => Some(IdentityKey::Capability(s.vat_id(), s.id(), 0)),
@@ -5185,6 +5329,9 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
         RuntimeValue::BuiltinFn(bf) => {
             let name = Wtf8String::from(bf.name());
             emit_identity_str("Function", Some(&name), bf.iota_id(), indented, sink);
+        }
+        RuntimeValue::HostFn(hf) => {
+            emit_identity_str("Function", Some(hf.name()), hf.id(), indented, sink);
         }
         RuntimeValue::OutputStream(s) => {
             emit_identity_str("OutputStream", Some(s.name()), s.id(), indented, sink);

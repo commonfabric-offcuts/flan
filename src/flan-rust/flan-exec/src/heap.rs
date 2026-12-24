@@ -1341,7 +1341,8 @@ impl SessionHeap {
             + self.live_user_classes
             + self.live_user_objects
             + self.live_guards
-            + vats.total_weak_entries();
+            + vats.total_weak_entries()
+            + vats.vat_count().saturating_mul(4);
         self.gc_threshold = (total_live.saturating_mul(2)).max(GC_MIN_THRESHOLD);
     }
 }
@@ -1642,6 +1643,24 @@ fn trace_runtime_value<'a, 'v>(
                 weak.mark_capability(r.vat_id(), r.id(), 0, ephemeron_stack);
                 weak.mark_iota(r.vat_id(), r.id(), ephemeron_stack);
             }
+            match r.stream_ref() {
+                crate::formats::reader::ReaderStream::Rewindable(s) => {
+                    if weak.active {
+                        weak.mark_capability(s.vat_id(), s.id(), 0, ephemeron_stack);
+                        weak.mark_iota(s.vat_id(), s.id(), ephemeron_stack);
+                    }
+                }
+                crate::formats::reader::ReaderStream::Forwarder(f) => {
+                    if track_live_vats {
+                        live_vats.insert(f.origin_vat());
+                    }
+                    if weak.active {
+                        weak.mark_capability(f.vat_id(), f.id(), f.uid(), ephemeron_stack);
+                        weak.mark_iota(f.vat_id(), f.id(), ephemeron_stack);
+                        weak.mark_forwarder(f.uid(), ephemeron_stack);
+                    }
+                }
+            }
         }
         RuntimeValue::Vats(v) => {
             if track_live_vats {
@@ -1714,6 +1733,15 @@ fn trace_runtime_value<'a, 'v>(
             if seen_containers.insert(Arc::as_ptr(m) as usize) {
                 val_stack.push(&m.args);
                 val_stack.push(&m.keywords);
+            }
+        }
+        RuntimeValue::HostFn(h) => {
+            if track_live_vats {
+                live_vats.insert(h.vat_id());
+            }
+            if weak.active {
+                weak.mark_capability(h.vat_id(), h.id(), 0, ephemeron_stack);
+                weak.mark_iota(h.vat_id(), h.id(), ephemeron_stack);
             }
         }
         RuntimeValue::Data(_) | RuntimeValue::DataFormat(_) | RuntimeValue::BuiltinFn(_) => {}
