@@ -5024,6 +5024,8 @@ impl<'a> Vm<'a> {
                     ..
                 } => "the value of a `break` or `return`",
                 CompiledExpr::MessageLiteral { .. } => "a message argument",
+                // It's a call of the superclass's `op new`.
+                CompiledExpr::SuperConstruct { .. } => "a method argument",
                 _ => arg_use_desc(method_name_of(expr)),
             };
             (use_desc, arg_span)
