@@ -1079,7 +1079,14 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
         std::thread::sleep(Duration::from_millis(30));
         repl.write_all(b"\x030 + 2\r");
         repl.read_until_from(mark, b"42", Duration::from_secs(5));
-        repl.read_until_from(mark, PROMPT_READY, Duration::from_secs(5));
+        // The prompt after the result, and not the one after `Interrupted.`:
+        // before it, the terminal would take `Ctrl-D` for itself.
+        let result = mark
+            + repl.buf[mark..]
+                .windows(2)
+                .position(|w| w == b"42")
+                .expect("`42` was just read");
+        repl.read_until_from(result, PROMPT_READY, Duration::from_secs(5));
         repl.write_all(b"\x04");
         let (status, out) = repl.wait_exit(Duration::from_secs(5));
         assert!(status.success(), "entry ^C failed: {status:?}, out={out:?}");
