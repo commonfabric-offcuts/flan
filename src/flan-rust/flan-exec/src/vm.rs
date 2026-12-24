@@ -2884,11 +2884,7 @@ impl<'a> Vm<'a> {
                         breaker_id,
                     });
                 }
-                self.cont_stack.push(Cont::Block {
-                    stmts_expr: expr_id,
-                    next_stmt: 0,
-                });
-                Ok(VmAction::Value(None))
+                self.advance_block(expr_id, 0)
             }
             CompiledExpr::Loop { body, .. } => {
                 self.cont_stack.push(Cont::Loop {
@@ -3655,242 +3651,241 @@ impl<'a> Vm<'a> {
         Ok(VmAction::Value(val))
     }
 
-    fn step_cont(&mut self, cont: Cont, val: Option<RuntimeValue>) -> Result<VmAction, EvalError> {
-        match cont {
-            Cont::Block {
-                stmts_expr,
-                mut next_stmt,
-            } => {
-                // Safe point for cycle-collecting GC at statement boundaries.
-                self.maybe_collect_gc(None);
+    /// Runs the statements of the block `stmts_expr` from `next_stmt` on, and after the
+    /// last, starts on its result, if it has one.
+    fn advance_block(
+        &mut self,
+        stmts_expr: ExprId,
+        mut next_stmt: usize,
+    ) -> Result<VmAction, EvalError> {
+        // Safe point for cycle-collecting GC at statement boundaries.
+        self.maybe_collect_gc(None);
 
-                let code = Rc::clone(&self.frame().code);
-                let (stmts, result): (&[StmtId], Option<&CompiledBlockResult>) =
-                    match &code.exprs[stmts_expr.0 as usize] {
-                        CompiledExpr::Block { stmts, result, .. } => (stmts, result.as_ref()),
-                        _ => unreachable!("Cont::Block points to CompiledExpr::Block"),
-                    };
+        let code = Rc::clone(&self.frame().code);
+        let (stmts, result): (&[StmtId], Option<&CompiledBlockResult>) =
+            match &code.exprs[stmts_expr.0 as usize] {
+                CompiledExpr::Block { stmts, result, .. } => (stmts, result.as_ref()),
+                _ => unreachable!("Cont::Block points to CompiledExpr::Block"),
+            };
 
-                while next_stmt < stmts.len() {
-                    let sid = stmts[next_stmt];
-                    next_stmt += 1;
-                    match &code.stmts[sid.0 as usize] {
-                        CompiledStmt::Placeholder => unreachable!("placeholder stmt"),
-                        CompiledStmt::FuncsRun { entries } => {
-                            self.eval_funcs_run(entries)?;
-                            if self.heap.should_gc_with_vats(self.vats) {
+        while next_stmt < stmts.len() {
+            let sid = stmts[next_stmt];
+            next_stmt += 1;
+            match &code.stmts[sid.0 as usize] {
+                CompiledStmt::Placeholder => unreachable!("placeholder stmt"),
+                CompiledStmt::FuncsRun { entries } => {
+                    self.eval_funcs_run(entries)?;
+                    if self.heap.should_gc_with_vats(self.vats) {
+                        self.cont_stack.push(Cont::Block {
+                            stmts_expr,
+                            next_stmt,
+                        });
+                        self.maybe_collect_gc(None);
+                        self.cont_stack.pop();
+                    }
+                    continue;
+                }
+                CompiledStmt::DefRun { .. } => {
+                    self.cont_stack.push(Cont::Block {
+                        stmts_expr,
+                        next_stmt,
+                    });
+                    return self.start_def_run(sid);
+                }
+                CompiledStmt::MemberGuard { guard, mode } => {
+                    let gv = self.eval_guard_ref(guard)?;
+                    match mode {
+                        MemberGuardMode::StoreLocal(slot) => {
+                            self.frame_mut().locals[*slot as usize] = LocalSlot::Val(Some(gv));
+                            continue;
+                        }
+                        MemberGuardMode::CheckCell { level_slot, .. } => {
+                            let env = self
+                                .frame()
+                                .class_env
+                                .expect("MemberGuard inside constructor");
+                            let CaptureSlot::Cell(cid) = *self.read_level_slot(env, *level_slot)
+                            else {
+                                unreachable!("member level slot holds CellId");
+                            };
+                            if let Some(cur_val) = self.heap.cell(cid).value.clone() {
                                 self.cont_stack.push(Cont::Block {
                                     stmts_expr,
                                     next_stmt,
                                 });
-                                self.maybe_collect_gc(None);
-                                self.cont_stack.pop();
+                                return self.begin_guard_check(
+                                    gv,
+                                    cur_val,
+                                    Site::Stmt(sid),
+                                    GuardAfter::MemberGuardDone,
+                                );
                             }
                             continue;
                         }
-                        CompiledStmt::DefRun { .. } => {
-                            self.cont_stack.push(Cont::Block {
-                                stmts_expr,
-                                next_stmt,
-                            });
-                            return self.start_def_run(sid);
-                        }
-                        CompiledStmt::MemberGuard { guard, mode } => {
-                            let gv = self.eval_guard_ref(guard)?;
-                            match mode {
-                                MemberGuardMode::StoreLocal(slot) => {
-                                    self.frame_mut().locals[*slot as usize] =
-                                        LocalSlot::Val(Some(gv));
-                                    continue;
-                                }
-                                MemberGuardMode::CheckCell { level_slot, .. } => {
-                                    let env = self
-                                        .frame()
-                                        .class_env
-                                        .expect("MemberGuard inside constructor");
-                                    let CaptureSlot::Cell(cid) =
-                                        *self.read_level_slot(env, *level_slot)
-                                    else {
-                                        unreachable!("member level slot holds CellId");
-                                    };
-                                    if let Some(cur_val) = self.heap.cell(cid).value.clone() {
-                                        self.cont_stack.push(Cont::Block {
-                                            stmts_expr,
-                                            next_stmt,
-                                        });
-                                        return self.begin_guard_check(
-                                            gv,
-                                            cur_val,
-                                            Site::Stmt(sid),
-                                            GuardAfter::MemberGuardDone,
-                                        );
-                                    }
-                                    continue;
-                                }
-                                MemberGuardMode::InitCell {
-                                    level_slot,
-                                    check_span,
-                                } => {
-                                    let env = self
-                                        .frame()
-                                        .class_env
-                                        .expect("MemberGuard inside constructor");
-                                    let CaptureSlot::Cell(cid) =
-                                        *self.read_level_slot(env, *level_slot)
-                                    else {
-                                        unreachable!("member level slot holds CellId");
-                                    };
-                                    let cur_val = self.heap.cell(cid).value.clone();
-                                    if let (Some(v), Some(_)) = (cur_val, check_span) {
-                                        self.cont_stack.push(Cont::Block {
-                                            stmts_expr,
-                                            next_stmt,
-                                        });
-                                        return self.begin_guard_check(
-                                            gv.clone(),
-                                            v,
-                                            Site::Stmt(sid),
-                                            GuardAfter::InitCellOnly { cid, guard: gv },
-                                        );
-                                    }
-                                    self.heap.init_cell_guard(cid, gv);
-                                    continue;
-                                }
-                                MemberGuardMode::StoreStaticGuard {
-                                    is_helper,
-                                    fn_idx,
-                                    arg_idx,
-                                } => {
-                                    let Some(ClassEnv::Static {
-                                        receiver_cls_id,
-                                        level_idx,
-                                        ..
-                                    }) = self.frame().class_env
-                                    else {
-                                        unreachable!("StoreStaticGuard inside static constructor");
-                                    };
-                                    if *is_helper {
-                                        let fid =
-                                            self.heap.user_class(receiver_cls_id).static_levels
-                                                [level_idx as usize]
-                                                .static_helper_ids
-                                                [*fn_idx as usize];
-                                        let f = self.heap.func_mut(fid);
-                                        if let Some(aidx) = *arg_idx {
-                                            f.arg_guards[aidx as usize] = Some(gv);
-                                        } else {
-                                            f.result_guard = Some(gv);
-                                        }
-                                    } else {
-                                        let smg = &mut self
-                                            .heap
-                                            .user_class_mut(receiver_cls_id)
-                                            .static_levels
-                                            [level_idx as usize]
-                                            .static_method_guards
-                                            [*fn_idx as usize];
-                                        if let Some(aidx) = *arg_idx {
-                                            smg.arg_guards[aidx as usize] = Some(gv);
-                                        } else {
-                                            smg.result_guard = Some(gv);
-                                        }
-                                    }
-                                    continue;
-                                }
-                            }
-                        }
-                        CompiledStmt::Const {
-                            guard,
-                            value,
-                            stmt_span,
-                            ..
+                        MemberGuardMode::InitCell {
+                            level_slot,
+                            check_span,
                         } => {
-                            let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
-                            self.cont_stack.push(Cont::Block {
-                                stmts_expr,
-                                next_stmt,
-                            });
-                            self.cont_stack.push(Cont::Const {
-                                stmt_id: sid,
-                                guard,
-                            });
-                            return self.eval(*value);
-                        }
-                        CompiledStmt::Let {
-                            slot,
-                            boxed,
-                            guard,
-                            value: None,
-                            stmt_span,
-                            ..
-                        } => {
-                            let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
-                            self.bind_let(*slot, *boxed, guard, None);
-                            continue;
-                        }
-                        CompiledStmt::Let {
-                            guard,
-                            value: Some(init),
-                            stmt_span,
-                            ..
-                        } => {
-                            let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
-                            self.cont_stack.push(Cont::Block {
-                                stmts_expr,
-                                next_stmt,
-                            });
-                            self.cont_stack.push(Cont::Let {
-                                stmt_id: sid,
-                                guard,
-                            });
-                            return self.eval(*init);
-                        }
-                        CompiledStmt::Assign {
-                            value, guard_mode, ..
-                        } => {
-                            let guard = match guard_mode {
-                                AssignGuardMode::Normal | AssignGuardMode::PendingGuardedArg => {
-                                    None
-                                }
-                                AssignGuardMode::CheckedConstInit { guard, .. }
-                                | AssignGuardMode::InitGuardedCell { guard, .. } => {
-                                    Some(self.eval_guard_ref(guard)?)
-                                }
-                                AssignGuardMode::SlotChecked { guard_slot, .. } => {
-                                    let LocalSlot::Val(Some(gv)) =
-                                        &self.frame().locals[*guard_slot as usize]
-                                    else {
-                                        unreachable!("pre-evaluated const member guard present");
-                                    };
-                                    Some(gv.clone())
-                                }
+                            let env = self
+                                .frame()
+                                .class_env
+                                .expect("MemberGuard inside constructor");
+                            let CaptureSlot::Cell(cid) = *self.read_level_slot(env, *level_slot)
+                            else {
+                                unreachable!("member level slot holds CellId");
                             };
-                            self.cont_stack.push(Cont::Block {
-                                stmts_expr,
-                                next_stmt,
-                            });
-                            self.cont_stack.push(Cont::Assign {
-                                stmt_id: sid,
-                                guard,
-                            });
-                            return self.eval(*value);
+                            let cur_val = self.heap.cell(cid).value.clone();
+                            if let (Some(v), Some(_)) = (cur_val, check_span) {
+                                self.cont_stack.push(Cont::Block {
+                                    stmts_expr,
+                                    next_stmt,
+                                });
+                                return self.begin_guard_check(
+                                    gv.clone(),
+                                    v,
+                                    Site::Stmt(sid),
+                                    GuardAfter::InitCellOnly { cid, guard: gv },
+                                );
+                            }
+                            self.heap.init_cell_guard(cid, gv);
+                            continue;
                         }
-                        CompiledStmt::Expr(eid) => {
-                            self.cont_stack.push(Cont::Block {
-                                stmts_expr,
-                                next_stmt,
-                            });
-                            return self.eval(*eid);
+                        MemberGuardMode::StoreStaticGuard {
+                            is_helper,
+                            fn_idx,
+                            arg_idx,
+                        } => {
+                            let Some(ClassEnv::Static {
+                                receiver_cls_id,
+                                level_idx,
+                                ..
+                            }) = self.frame().class_env
+                            else {
+                                unreachable!("StoreStaticGuard inside static constructor");
+                            };
+                            if *is_helper {
+                                let fid = self.heap.user_class(receiver_cls_id).static_levels
+                                    [level_idx as usize]
+                                    .static_helper_ids[*fn_idx as usize];
+                                let f = self.heap.func_mut(fid);
+                                if let Some(aidx) = *arg_idx {
+                                    f.arg_guards[aidx as usize] = Some(gv);
+                                } else {
+                                    f.result_guard = Some(gv);
+                                }
+                            } else {
+                                let smg = &mut self
+                                    .heap
+                                    .user_class_mut(receiver_cls_id)
+                                    .static_levels[level_idx as usize]
+                                    .static_method_guards[*fn_idx as usize];
+                                if let Some(aidx) = *arg_idx {
+                                    smg.arg_guards[aidx as usize] = Some(gv);
+                                } else {
+                                    smg.result_guard = Some(gv);
+                                }
+                            }
+                            continue;
                         }
                     }
                 }
-
-                if let Some(res) = result {
-                    self.eval(res.expr)
-                } else {
-                    Ok(VmAction::Value(None))
+                CompiledStmt::Const {
+                    guard,
+                    value,
+                    stmt_span,
+                    ..
+                } => {
+                    let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
+                    self.cont_stack.push(Cont::Block {
+                        stmts_expr,
+                        next_stmt,
+                    });
+                    self.cont_stack.push(Cont::Const {
+                        stmt_id: sid,
+                        guard,
+                    });
+                    return self.eval(*value);
+                }
+                CompiledStmt::Let {
+                    slot,
+                    boxed,
+                    guard,
+                    value: None,
+                    stmt_span,
+                    ..
+                } => {
+                    let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
+                    self.bind_let(*slot, *boxed, guard, None);
+                    continue;
+                }
+                CompiledStmt::Let {
+                    guard,
+                    value: Some(init),
+                    stmt_span,
+                    ..
+                } => {
+                    let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
+                    self.cont_stack.push(Cont::Block {
+                        stmts_expr,
+                        next_stmt,
+                    });
+                    self.cont_stack.push(Cont::Let {
+                        stmt_id: sid,
+                        guard,
+                    });
+                    return self.eval(*init);
+                }
+                CompiledStmt::Assign {
+                    value, guard_mode, ..
+                } => {
+                    let guard = match guard_mode {
+                        AssignGuardMode::Normal | AssignGuardMode::PendingGuardedArg => None,
+                        AssignGuardMode::CheckedConstInit { guard, .. }
+                        | AssignGuardMode::InitGuardedCell { guard, .. } => {
+                            Some(self.eval_guard_ref(guard)?)
+                        }
+                        AssignGuardMode::SlotChecked { guard_slot, .. } => {
+                            let LocalSlot::Val(Some(gv)) =
+                                &self.frame().locals[*guard_slot as usize]
+                            else {
+                                unreachable!("pre-evaluated const member guard present");
+                            };
+                            Some(gv.clone())
+                        }
+                    };
+                    self.cont_stack.push(Cont::Block {
+                        stmts_expr,
+                        next_stmt,
+                    });
+                    self.cont_stack.push(Cont::Assign {
+                        stmt_id: sid,
+                        guard,
+                    });
+                    return self.eval(*value);
+                }
+                CompiledStmt::Expr(eid) => {
+                    self.cont_stack.push(Cont::Block {
+                        stmts_expr,
+                        next_stmt,
+                    });
+                    return self.eval(*eid);
                 }
             }
+        }
+
+        if let Some(res) = result {
+            self.eval(res.expr)
+        } else {
+            Ok(VmAction::Value(None))
+        }
+    }
+
+    fn step_cont(&mut self, cont: Cont, val: Option<RuntimeValue>) -> Result<VmAction, EvalError> {
+        match cont {
+            Cont::Block {
+                stmts_expr,
+                next_stmt,
+            } => self.advance_block(stmts_expr, next_stmt),
             Cont::BlockExit { breaker_id, .. } => {
                 if let Some(bid) = breaker_id {
                     self.heap.finish_breaker(bid);
