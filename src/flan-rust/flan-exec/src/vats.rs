@@ -1558,8 +1558,7 @@ mod tests {
             vat_id,
             name: None,
             captures: Vec::new(),
-            arg_guards: Vec::new(),
-            result_guard: None,
+            guards: Default::default(),
             deferred_guards: None,
         });
         RuntimeValue::Function(fh)
@@ -2176,8 +2175,7 @@ mod tests {
             vat_id: vat_a,
             name: None,
             captures: vec![crate::heap::CaptureSlot::Cell(cell)],
-            arg_guards: Vec::new(),
-            result_guard: None,
+            guards: Default::default(),
             deferred_guards: None,
         });
         let origin_val = RuntimeValue::Function(origin_fh);

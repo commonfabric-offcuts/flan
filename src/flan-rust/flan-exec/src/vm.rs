@@ -18,8 +18,8 @@ use num_bigint::{BigInt, Sign};
 use crate::compile::{
     AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
     CompiledBlockResult, CompiledDef, CompiledExpr, CompiledGuardRef, CompiledStmt, ExprId,
-    FuncCodeId, KwArg, MemberGuardMode, MemberVarKind, PosArg, RecordChainStep, StaticRefContext,
-    StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    FuncCode, FuncCodeId, KwArg, MemberGuardMode, MemberVarKind, PosArg, RecordChainStep,
+    StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::formats::forwarder_stream::{
     ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
@@ -453,8 +453,7 @@ struct ArgGuardState {
     is_outermost: bool,
     built_ins: Vec<BuiltInFrame>,
     locals: Vec<LocalSlot>,
-    arg_guards: Vec<Option<RuntimeValue>>,
-    result_guard: Option<RuntimeValue>,
+    guards: Rc<ResolvedFnGuards>,
     next_check: usize,
 }
 
@@ -473,10 +472,7 @@ impl ArgGuardState {
                 LocalSlot::Cell(cid) => marker.mark_cell(*cid),
             }
         }
-        for gv in self.arg_guards.iter().flatten() {
-            marker.mark_value(gv);
-        }
-        if let Some(gv) = &self.result_guard {
+        for gv in self.guards.iter() {
             marker.mark_value(gv);
         }
     }
@@ -975,7 +971,7 @@ enum Cont {
     /// result guard / `result_opt`, and pops the active [`CallFrame`]).
     FnReturn {
         func_code_id: FuncCodeId,
-        result_guard: Option<RuntimeValue>,
+        guards: Rc<ResolvedFnGuards>,
         return_breaker: Option<BreakerId>,
     },
     /// Iterative higher-order collection method (`forEach`, `map`, `filter` on
@@ -1159,11 +1155,11 @@ impl Cont {
                 marker.mark_value(problem);
             }
             Self::FnReturn {
-                result_guard,
+                guards,
                 return_breaker,
                 ..
             } => {
-                if let Some(gv) = result_guard {
+                for gv in guards.iter() {
                     marker.mark_value(gv);
                 }
                 if let Some(bid) = return_breaker {
@@ -1794,8 +1790,10 @@ impl<'a> Vm<'a> {
             None
         };
         let f = self.heap.func_mut(fid);
-        f.arg_guards = arg_guards;
-        f.result_guard = result_guard;
+        f.guards = Rc::new(ResolvedFnGuards {
+            arg_guards,
+            result_guard,
+        });
         f.deferred_guards = None;
         Ok(())
     }
@@ -2237,7 +2235,7 @@ impl<'a> Vm<'a> {
                 continue;
             };
             let arg_val = arg_val.clone();
-            if let Some(gv) = st.arg_guards[check.guard_idx as usize].clone() {
+            if let Some(gv) = st.guards.arg_guards[check.guard_idx as usize].clone() {
                 let call_site = st.call_site;
                 if let RuntimeValue::Class(ref cls) = gv {
                     if !cls.is_instance(&arg_val) {
@@ -2284,7 +2282,7 @@ impl<'a> Vm<'a> {
         let body = fc.body;
         self.cont_stack.push(Cont::FnReturn {
             func_code_id: st.func_code_id,
-            result_guard: st.result_guard,
+            guards: st.guards,
             return_breaker,
         });
         self.call_stack.push(CallFrame {
@@ -3096,26 +3094,28 @@ impl<'a> Vm<'a> {
         })
     }
 
+    /// Evaluates the guards of a function which the current frame's code makes.
+    fn eval_fn_guards(&self, fc: &FuncCode) -> Result<Rc<ResolvedFnGuards>, EvalError> {
+        let eval = |g: &CompiledGuardRef| {
+            self.eval_guard_ref(g)
+                .map_err(|e| attach_span(e, || self.stamp(&fc.enclosing_span)))
+        };
+        let arg_guards = fc.arg_guards.iter().map(|g| eval(g).map(Some));
+        Ok(Rc::new(ResolvedFnGuards {
+            arg_guards: arg_guards.collect::<Result<_, _>>()?,
+            result_guard: fc
+                .result_guard
+                .as_ref()
+                .map(|rg| eval(&rg.guard))
+                .transpose()?,
+        }))
+    }
+
     fn eval_make_fn(&mut self, func_code_id: FuncCodeId) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
         let fc = &code.funcs[func_code_id.0 as usize];
 
-        let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
-        for g in &fc.arg_guards {
-            arg_guards
-                .push(Some(self.eval_guard_ref(g).map_err(|e| {
-                    attach_span(e, || self.stamp(&fc.enclosing_span))
-                })?));
-        }
-        let result_guard = if let Some(ref rg) = fc.result_guard {
-            Some(
-                self.eval_guard_ref(&rg.guard)
-                    .map_err(|e| attach_span(e, || self.stamp(&fc.enclosing_span)))?,
-            )
-        } else {
-            None
-        };
-
+        let guards = self.eval_fn_guards(fc)?;
         let captures = self.populate_captures(&fc.capture_specs);
         let iota_id = fc.iota_override.unwrap_or_else(|| self.alloc_iota_id());
 
@@ -3126,8 +3126,7 @@ impl<'a> Vm<'a> {
             vat_id: self.current_vat,
             name: fc.name.clone(),
             captures,
-            arg_guards,
-            result_guard,
+            guards,
             deferred_guards: None,
         });
         if let Some(self_slot) = fc.self_capture_slot {
@@ -3161,8 +3160,7 @@ impl<'a> Vm<'a> {
                 vat_id: self.current_vat,
                 name: fc.name.clone(),
                 captures: Vec::new(),
-                arg_guards: Vec::new(),
-                result_guard: None,
+                guards: Rc::default(),
                 deferred_guards: None,
             });
             func_ids.push((handle.id, func_code_id));
@@ -3180,24 +3178,8 @@ impl<'a> Vm<'a> {
         // Pass 3: evaluate dynamic argument and result guards in source order.
         for &(fid, func_code_id) in &func_ids {
             let fc = &code.funcs[func_code_id.0 as usize];
-            let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
-            for g in &fc.arg_guards {
-                arg_guards
-                    .push(Some(self.eval_guard_ref(g).map_err(|e| {
-                        attach_span(e, || self.stamp(&fc.enclosing_span))
-                    })?));
-            }
-            let result_guard = if let Some(ref rg) = fc.result_guard {
-                Some(
-                    self.eval_guard_ref(&rg.guard)
-                        .map_err(|e| attach_span(e, || self.stamp(&fc.enclosing_span)))?,
-                )
-            } else {
-                None
-            };
-            let f = self.heap.func_mut(fid);
-            f.arg_guards = arg_guards;
-            f.result_guard = result_guard;
+            let guards = self.eval_fn_guards(fc)?;
+            self.heap.func_mut(fid).guards = guards;
         }
 
         Ok(())
@@ -3272,24 +3254,14 @@ impl<'a> Vm<'a> {
                 }
                 Cont::FnReturn {
                     func_code_id,
-                    result_guard,
+                    guards,
                     return_breaker,
                 } => match reason {
                     UnwindReason::Return(val) => {
-                        return self.finish_fn_return(
-                            func_code_id,
-                            result_guard,
-                            return_breaker,
-                            val,
-                        );
+                        return self.finish_fn_return(func_code_id, &guards, return_breaker, val);
                     }
                     UnwindReason::Breaker { id, val } if return_breaker == Some(id) => {
-                        return self.finish_fn_return(
-                            func_code_id,
-                            result_guard,
-                            return_breaker,
-                            val,
-                        );
+                        return self.finish_fn_return(func_code_id, &guards, return_breaker, val);
                     }
                     other => {
                         if let Some(bid) = return_breaker {
@@ -3564,7 +3536,7 @@ impl<'a> Vm<'a> {
     fn finish_fn_return(
         &mut self,
         func_code_id: FuncCodeId,
-        result_guard: Option<RuntimeValue>,
+        guards: &ResolvedFnGuards,
         return_breaker: Option<BreakerId>,
         val: Option<RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
@@ -3578,7 +3550,7 @@ impl<'a> Vm<'a> {
         let code = Rc::clone(&self.frame().code);
         let fc = &code.funcs[func_code_id.0 as usize];
 
-        if let Some(guard_val) = result_guard {
+        if let Some(guard_val) = &guards.result_guard {
             match val {
                 None => {
                     if fc.result_guard.as_ref().is_some_and(|g| g.optional) {
@@ -3601,7 +3573,7 @@ impl<'a> Vm<'a> {
                     ));
                 }
                 Some(v) => {
-                    if let RuntimeValue::Class(ref cls) = guard_val {
+                    if let RuntimeValue::Class(cls) = guard_val {
                         if !cls.is_instance(&v) {
                             self.cont_stack.push(Cont::GuardCheckAfter(Box::new(
                                 GuardAfter::FnReturnDone {
@@ -3627,7 +3599,7 @@ impl<'a> Vm<'a> {
                     // succeeds, fails synchronously, or throws later, `unwind()`
                     // pops the callee frame exactly once.
                     return self.begin_guard_check(
-                        guard_val,
+                        guard_val.clone(),
                         v.clone(),
                         Site::Result(func_code_id),
                         GuardAfter::FnReturnDone {
@@ -3763,27 +3735,21 @@ impl<'a> Vm<'a> {
                             else {
                                 unreachable!("StoreStaticGuard inside static constructor");
                             };
-                            if *is_helper {
+                            let fn_guards = if *is_helper {
                                 let fid = self.heap.user_class(receiver_cls_id).static_levels
                                     [level_idx as usize]
                                     .static_helper_ids[*fn_idx as usize];
-                                let f = self.heap.func_mut(fid);
-                                if let Some(aidx) = *arg_idx {
-                                    f.arg_guards[aidx as usize] = Some(gv);
-                                } else {
-                                    f.result_guard = Some(gv);
-                                }
+                                &mut self.heap.func_mut(fid).guards
                             } else {
-                                let smg = &mut self
-                                    .heap
-                                    .user_class_mut(receiver_cls_id)
-                                    .static_levels[level_idx as usize]
-                                    .static_method_guards[*fn_idx as usize];
-                                if let Some(aidx) = *arg_idx {
-                                    smg.arg_guards[aidx as usize] = Some(gv);
-                                } else {
-                                    smg.result_guard = Some(gv);
-                                }
+                                &mut self.heap.user_class_mut(receiver_cls_id).static_levels
+                                    [level_idx as usize]
+                                    .static_method_guards[*fn_idx as usize]
+                            };
+                            let fn_guards = Rc::make_mut(fn_guards);
+                            if let Some(aidx) = *arg_idx {
+                                fn_guards.arg_guards[aidx as usize] = Some(gv);
+                            } else {
+                                fn_guards.result_guard = Some(gv);
                             }
                             continue;
                         }
@@ -4727,9 +4693,9 @@ impl<'a> Vm<'a> {
             }
             Cont::FnReturn {
                 func_code_id,
-                result_guard,
+                guards,
                 return_breaker,
-            } => self.finish_fn_return(func_code_id, result_guard, return_breaker, val),
+            } => self.finish_fn_return(func_code_id, &guards, return_breaker, val),
         }
     }
 
@@ -6235,16 +6201,14 @@ impl<'a> Vm<'a> {
         let f = self.heap.func(func_id);
         let callee_code = Rc::clone(&f.code);
         let fc_idx = f.func_idx;
-        let arg_guards = f.arg_guards.clone();
-        let result_guard = f.result_guard.clone();
+        let guards = Rc::clone(&f.guards);
         self.invoke_func_code_with_built_ins(
             callee_code,
             fc_idx,
             Some(func_id),
             None,
             None,
-            arg_guards,
-            result_guard,
+            guards,
             pos_args,
             keywords,
             call_site,
@@ -6260,8 +6224,7 @@ impl<'a> Vm<'a> {
         func_id: Option<FuncId>,
         class_env: Option<ClassEnv>,
         method_name: Option<Wtf8String>,
-        arg_guards: Vec<Option<RuntimeValue>>,
-        result_guard: Option<RuntimeValue>,
+        guards: Rc<ResolvedFnGuards>,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
@@ -6272,8 +6235,7 @@ impl<'a> Vm<'a> {
             func_id,
             class_env,
             method_name,
-            arg_guards,
-            result_guard,
+            guards,
             pos_args,
             keywords,
             call_site,
@@ -6289,8 +6251,7 @@ impl<'a> Vm<'a> {
         func_id: Option<FuncId>,
         class_env: Option<ClassEnv>,
         method_name: Option<Wtf8String>,
-        arg_guards: Vec<Option<RuntimeValue>>,
-        result_guard: Option<RuntimeValue>,
+        guards: Rc<ResolvedFnGuards>,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
@@ -6356,14 +6317,13 @@ impl<'a> Vm<'a> {
 
         // 3. Resolve deferred guards (if a `DefRun` function was called before
         //    Pass 2 completed) and check call stack depth (`MAX_CALL_DEPTH = 512`).
-        let (arg_guards, result_guard) = if let Some(fid) = func_id
+        let guards = if let Some(fid) = func_id
             && self.heap.func(fid).deferred_guards.is_some()
         {
             self.resolve_deferred_func_guards(fid)?;
-            let f = self.heap.func(fid);
-            (f.arg_guards.clone(), f.result_guard.clone())
+            Rc::clone(&self.heap.func(fid).guards)
         } else {
-            (arg_guards, result_guard)
+            guards
         };
         let per_vat_depth = self
             .call_stack
@@ -6436,8 +6396,7 @@ impl<'a> Vm<'a> {
                 is_outermost: built_ins.is_outermost,
                 built_ins: built_ins.for_callee,
                 locals,
-                arg_guards,
-                result_guard,
+                guards,
                 next_check: 0,
             }));
         }
@@ -6462,7 +6421,7 @@ impl<'a> Vm<'a> {
         let body = fc.body;
         self.cont_stack.push(Cont::FnReturn {
             func_code_id: fc_idx,
-            result_guard,
+            guards,
             return_breaker,
         });
         self.call_stack.push(CallFrame {
@@ -7429,11 +7388,11 @@ impl<'a> Vm<'a> {
             captures,
             guards: ClassResolvedGuards {
                 resolved: false,
-                ctor: ResolvedFnGuards::default(),
-                methods: vec![ResolvedFnGuards::default(); cc.methods.len()],
-                helpers: vec![ResolvedFnGuards::default(); cc.helpers.len()],
-                static_methods: vec![ResolvedFnGuards::default(); cc.static_methods.len()],
-                static_helpers: vec![ResolvedFnGuards::default(); cc.static_helpers.len()],
+                ctor: Rc::default(),
+                methods: vec![Rc::default(); cc.methods.len()],
+                helpers: vec![Rc::default(); cc.helpers.len()],
+                static_methods: vec![Rc::default(); cc.static_methods.len()],
+                static_helpers: vec![Rc::default(); cc.static_helpers.len()],
             },
             method_table,
             static_method_table,
@@ -7520,8 +7479,7 @@ impl<'a> Vm<'a> {
                         vat_id: self.current_vat,
                         name: fc.name.clone(),
                         captures,
-                        arg_guards: Vec::new(),
-                        result_guard: None,
+                        guards: Rc::default(),
                         deferred_guards,
                     });
                     let cid = st.cells[st.next_idx];
@@ -7660,8 +7618,7 @@ impl<'a> Vm<'a> {
                     vat_id: self.current_vat,
                     name: Some(hname.clone()),
                     captures: Vec::new(),
-                    arg_guards: hg.arg_guards.clone(),
-                    result_guard: hg.result_guard.clone(),
+                    guards: Rc::clone(hg),
                     deferred_guards: None,
                 });
                 static_helper_ids.push(fh.id);
@@ -7743,8 +7700,7 @@ impl<'a> Vm<'a> {
                     level_idx: lvl_idx,
                 }),
                 None,
-                Vec::new(),
-                None,
+                Rc::default(),
                 Vec::new(),
                 BTreeMap::new(),
                 call_site,
@@ -7966,7 +7922,7 @@ impl<'a> Vm<'a> {
         };
         let cc = &code.classes[class_idx.0 as usize];
 
-        let eval_fn_guards = |fc_id: FuncCodeId| -> Result<ResolvedFnGuards, EvalError> {
+        let eval_fn_guards = |fc_id: FuncCodeId| -> Result<Rc<ResolvedFnGuards>, EvalError> {
             let fc = &code.funcs[fc_id.0 as usize];
             let mut arg_guards = Vec::with_capacity(fc.arg_guards.len());
             for g in &fc.arg_guards {
@@ -7989,10 +7945,10 @@ impl<'a> Vm<'a> {
             } else {
                 None
             };
-            Ok(ResolvedFnGuards {
+            Ok(Rc::new(ResolvedFnGuards {
                 arg_guards,
                 result_guard,
-            })
+            }))
         };
 
         let ctor_guards = eval_fn_guards(cc.ctor)?;
@@ -8126,8 +8082,7 @@ impl<'a> Vm<'a> {
                         vat_id: self.current_vat,
                         name: Some(hname.clone()),
                         captures: Vec::new(),
-                        arg_guards: hg.arg_guards.clone(),
-                        result_guard: hg.result_guard.clone(),
+                        guards: Rc::clone(hg),
                         deferred_guards: None,
                     });
                     helper_ids.push((fh.id, *hfid));
@@ -8148,7 +8103,7 @@ impl<'a> Vm<'a> {
         }
 
         let own_lvl_idx = (chain.len() - 1) as u16;
-        let ctor_guards = self.heap.user_class(cls_handle.id).guards.ctor.clone();
+        let ctor_guards = Rc::clone(&self.heap.user_class(cls_handle.id).guards.ctor);
 
         self.cont_stack.push(Cont::FinishConstruct {
             obj: obj_handle.clone(),
@@ -8163,8 +8118,7 @@ impl<'a> Vm<'a> {
                 level_idx: own_lvl_idx,
             }),
             None,
-            ctor_guards.arg_guards,
-            ctor_guards.result_guard,
+            ctor_guards,
             pos_args,
             keywords,
             call_site,
@@ -8222,7 +8176,7 @@ impl<'a> Vm<'a> {
                         Rc::clone(&entry.code),
                         cc.ctor,
                         cc.ctor_is_simple_zero_arg,
-                        entry.guards.ctor.clone(),
+                        Rc::clone(&entry.guards.ctor),
                     )
                 };
                 if ctor_is_simple_zero_arg {
@@ -8242,8 +8196,7 @@ impl<'a> Vm<'a> {
                         level_idx: lvl_idx - 1,
                     }),
                     None,
-                    ctor_guards.arg_guards,
-                    ctor_guards.result_guard,
+                    ctor_guards,
                     pos_args,
                     keywords,
                     call_site,
@@ -8390,7 +8343,7 @@ impl<'a> Vm<'a> {
             (
                 Rc::clone(&def_entry.code),
                 cc.methods[method_idx as usize].1,
-                def_entry.guards.methods[method_idx as usize].clone(),
+                Rc::clone(&def_entry.guards.methods[method_idx as usize]),
             )
         };
         self.invoke_func_code_with_built_ins(
@@ -8403,8 +8356,7 @@ impl<'a> Vm<'a> {
                 level_idx: lvl_idx,
             }),
             Some(method_name),
-            guards.arg_guards,
-            guards.result_guard,
+            guards,
             pos_args,
             keywords,
             call_site,
@@ -8549,8 +8501,7 @@ impl<'a> Vm<'a> {
                 level_idx: lvl_idx,
             }),
             Some(method_name),
-            guards.arg_guards,
-            guards.result_guard,
+            guards,
             pos_args,
             keywords,
             call_site,
@@ -8604,7 +8555,7 @@ impl<'a> Vm<'a> {
                         (
                             Rc::clone(&def_entry.code),
                             cc.methods[method_idx as usize].1,
-                            def_entry.guards.methods[method_idx as usize].clone(),
+                            Rc::clone(&def_entry.guards.methods[method_idx as usize]),
                         )
                     };
                     return self.invoke_func_code(
@@ -8617,8 +8568,7 @@ impl<'a> Vm<'a> {
                             level_idx: lvl_idx,
                         }),
                         Some(method_name),
-                        guards.arg_guards,
-                        guards.result_guard,
+                        guards,
                         pos_args,
                         keywords,
                         call_site,
@@ -8726,8 +8676,7 @@ impl<'a> Vm<'a> {
                             level_idx: lvl_idx,
                         }),
                         Some(method_name),
-                        guards.arg_guards,
-                        guards.result_guard,
+                        guards,
                         pos_args,
                         keywords,
                         call_site,
