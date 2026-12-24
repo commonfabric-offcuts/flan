@@ -291,3 +291,41 @@ $ flan --debug-ast --eval 'try { => 1 } catch (unused e) { => 2 } finally { 3 }'
   }
 }
 --
+
+#
+# A handler or a `finally` which is just a variable, as only an AST made
+# otherwise than by parsing has, and which cannot be read: that is an error like
+# another in its place, which a `try` around catches, also from another vat.
+#
+
+$ flan handlerLeaf.fval1
+caught
+--
+
+$ flan finallyLeaf.fval1
+caught
+--
+
+$ flan uncaughtLeaf.fval1
+--
+stderr:
+nowhere@30+1: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+$ flan uncaughtFinallyLeaf.fval1
+--
+stderr:
+nowhere@30+1: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+$ flan leafInVat.flan uncaughtLeaf.fval1
+caught @core.problem.DefinitionNotEvaluated@1
+finally
+--
+
+$ flan leafInVat.flan uncaughtFinallyLeaf.fval1
+caught @core.problem.DefinitionNotEvaluated@1
+finally
+--

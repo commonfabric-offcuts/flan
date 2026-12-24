@@ -1,0 +1,77 @@
+fval1: #core.flan.ast.Program@1 {
+  span: { path: "nowhere", start: 0, length: 90 },
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:base",
+      bindings: [{ key: @Object, name: @Object }]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Function@1 {
+        name: @f,
+        args: [],
+        expr: #core.flan.ast.Block@1 {
+          span: { start: 2, length: 70 },
+          statements: [],
+          result: #core.flan.ast.Call@1 {
+            span: { start: 7, length: 20 },
+            target: #core.flan.ast.Intrinsics@1(null),
+            message: #core.flan.ast.Message@1 {
+              name: @"infix +",
+              args: [#core.flan.ast.Literal@1 { value: 1 }, #core.flan.ast.VarRef@1 { name: @D }]
+            }
+          }
+        }
+      },
+      #core.flan.ast.Class@1 {
+        name: @C,
+        unused: true,
+        superclass: #core.flan.ast.Call@1 {
+          target: #core.flan.ast.VarRef@1 { name: @f },
+          message: #core.flan.ast.Message@1 {
+            name: @"op ()",
+            args: []
+          }
+        },
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          resultOpt: true,
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          resultOpt: true,
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.Literal@1 { value: [] }
+              }
+            ]
+          }
+        }
+      },
+      #core.flan.ast.Class@1 {
+        name: @D,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          resultOpt: true,
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          resultOpt: true,
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.Literal@1 { value: [] }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    statements: []
+  }
+}

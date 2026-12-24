@@ -27,6 +27,26 @@ $ flan --eval "$(cat end.flan)"
 ]
 --
 
+# An `init()` of a vat which has ended, or ends in the course of it, has its own
+# frame in the error's stack.
+
+$ flan --eval "$(cat init.flan)"
+[
+  [
+    @init,
+    @"-",
+    @namesOf,
+    @"-"
+  ],
+  [
+    @init,
+    @"-",
+    @namesOf,
+    @"-"
+  ]
+]
+--
+
 # An `endReason` from each other way a vat ends: its `exit`, an error which
 # ends the run, and a failure of the engine (nothing of which but the tag is
 # specified). `end()` afterward keeps it.

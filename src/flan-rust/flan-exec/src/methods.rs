@@ -3266,22 +3266,6 @@ pub(crate) fn record_len(val: &RuntimeValue) -> usize {
     }
 }
 
-pub(crate) fn record_extend_into(map: &mut BTreeMap<Wtf8String, RuntimeValue>, val: &RuntimeValue) {
-    match val {
-        RuntimeValue::Data(Value::Record(rec)) => {
-            for (k, v) in rec.iter() {
-                map.insert(k.clone(), RuntimeValue::Data(v.clone()));
-            }
-        }
-        RuntimeValue::RuntimeRecord(other) => {
-            for (k, v) in other.iter() {
-                map.insert(k.clone(), v.clone());
-            }
-        }
-        _ => unreachable!(),
-    }
-}
-
 pub(crate) fn record_contains_key(val: &RuntimeValue, key: &Wtf8String) -> bool {
     match val {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).is_some(),
