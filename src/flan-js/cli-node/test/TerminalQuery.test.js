@@ -666,6 +666,92 @@ describe('a key which sends a signal, typed as a terminal which does not answer 
     expect(result.stdout).toMatch(/"#123456",\s+#0x\[61620a\]/);
   });
 
+  describe('a `flan` session stopped by `Ctrl-Z`, and then sent a signal which ends it', () => {
+    /**
+     * @type {string} Python program that runs a command as a shell with job
+     * control does, until it has stopped; takes the terminal back; has the
+     * command go on in the background until it stops again, if told to; and
+     * then kills it as a shell's `kill` does. The command comes after `stopped`
+     * or `background`, and the signal's name. It ends with the number of the
+     * signal which ended the command, or else with 99.
+     */
+    const JOB_KILLER = [
+      'import os, signal, sys',
+      'signal.signal(signal.SIGTTOU, signal.SIG_IGN)',
+      'pid = os.fork()',
+      'if pid == 0:',
+      '  os.setpgid(0, 0)',
+      '  os.tcsetpgrp(0, os.getpid())',
+      '  signal.signal(signal.SIGTTOU, signal.SIG_DFL)',
+      '  os.execv(sys.argv[3], sys.argv[3:])',
+      'def wait():',
+      '  return os.waitpid(pid, os.WUNTRACED)[1]',
+      'status = wait()',
+      'os.tcsetpgrp(0, os.getpgrp())',
+      'if sys.argv[1] == "background" and os.WIFSTOPPED(status):',
+      '  os.killpg(pid, signal.SIGCONT)',
+      '  status = wait()',
+      'if not os.WIFSTOPPED(status):',
+      '  sys.exit(99)',
+      'os.killpg(pid, getattr(signal, sys.argv[2]))',
+      'os.killpg(pid, signal.SIGCONT)',
+      'status = wait()',
+      'if os.WIFSTOPPED(status):',
+      '  os.killpg(pid, signal.SIGKILL)',
+      '  wait()',
+      '  sys.exit(99)',
+      'sys.exit(os.WTERMSIG(status) if os.WIFSIGNALED(status) else 99)'
+    ].join('\n');
+
+    test.each([
+      ['stopped',    'SIGTERM', 15],
+      ['stopped',    'SIGHUP',  1],
+      ['background', 'SIGTERM', 15],
+      ['background', 'SIGHUP',  1]
+    ])('is ended by it, when %s, by `%s`', (where, signal, number) => {
+      const cmd = ['python3', '-c', JOB_KILLER, where, signal,
+        process.execPath, FLAN];
+      const streams = {
+        stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: ''
+      };
+
+      // At the prompt, and as an entry asks the terminal.
+      const atPrompt = runOnTerminal(
+        cmd, { ...streams, steps: [{ until: '> ', send: '\x1a' }] });
+      const asking   = runOnTerminal(cmd, {
+        ...streams,
+        answerParts: [],
+        steps:       [
+          { until: '> ', send: `${ASKS}\r` },
+          { afterQuery: true, send: '\x1a' }
+        ]
+      });
+
+      expect(atPrompt.status).toBe(number);
+      expect(asking.status).toBe(number);
+    });
+  });
+
+  test('a signal which arrives before an entry of a `flan` session asks ends the session after it', () => {
+    const result = runOnTerminal(
+      ['/bin/sh', '-c', 'echo "pid:$$"; exec "$@"', 'sh', process.execPath,
+        FLAN], {
+        stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+        steps: [
+          {
+            until: '> ',
+            send:  'stdout.printStr(`rea${"dy"}`); stdin.readSome(9); '
+              + 'terminal.queryBackground()\r'
+          },
+          { until: 'ready', signal: 'SIGTERM' },
+          { send: '\n' }
+        ]
+      });
+
+    expect(result.status).toBe(-15);
+    expect(result.queries).toBe(2);
+  });
+
   test('`Ctrl-C` interrupts an entry of a `flan` session, and keeps what else was typed for the prompt', () => {
     const result = runOnTerminal([process.execPath, FLAN], {
       stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',

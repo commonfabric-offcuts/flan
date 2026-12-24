@@ -80,6 +80,19 @@ import { TerminalReply } from '@this/cli-common';
  * The keys are told by their usual bytes: Node cannot say whether the terminal
  * was set (with `stty`) to have others, or none.
  *
+ * `Ctrl-Z` stops the process in the middle of synchronous code, where a
+ * session's listeners for `SIGTERM` and `SIGHUP` cannot run. So from then until
+ * we set the terminal's mode again, which stops the process anew if it is in
+ * the background, those signals have their default action, and end the process
+ * as they do any other stopped job. The terminal is as we found it meanwhile.
+ * We leave the listeners alone at any other time, since taking one off drops a
+ * signal which has arrived and which it has yet to hear of.
+ *
+ * One thing is Node's, and not to be mended here: it notes the settings of a
+ * terminal among its standard streams as it starts, and puts them back as it
+ * exits. For a job started in the background, those can be the ones with which
+ * the shell edits its own command line.
+ *
  * A session's own question is asked with its prompt to come, where these keys
  * are the line editor's, so there they are input like any other.
  *
@@ -188,20 +201,26 @@ export class TerminalQuery {
    *   there was no usable answer.
    */
   static queryBackground(keepInput) {
+    let wasStopped = false;
+
     for (;;) {
-      const { complete, color, input, signals } = TerminalQuery.#exchange();
+      const { complete, color, input, signals } =
+        TerminalQuery.#exchange(wasStopped);
 
       if (input.length !== 0) {
         keepInput(input);
       }
 
-      for (const signal of signals) {
-        process.kill(0, signal);
-        Atomics.wait(
-          TerminalQuery.#waitCell, 0, 0, TerminalQuery.#SIGNAL_WAIT_MSEC);
-      }
+      wasStopped = signals.includes('SIGTSTP');
+      TerminalQuery.#withListeners(!wasStopped, () => {
+        for (const signal of signals) {
+          process.kill(0, signal);
+          Atomics.wait(
+            TerminalQuery.#waitCell, 0, 0, TerminalQuery.#SIGNAL_WAIT_MSEC);
+        }
+      });
 
-      if (complete || !signals.includes('SIGTSTP')) {
+      if (complete || !wasStopped) {
         return color;
       }
     }
@@ -309,9 +328,11 @@ export class TerminalQuery {
    * Does one exchange with the controlling terminal, up to its end, or a key
    * which sends a signal, or the end of the time for it.
    *
+   * @param {boolean} wasStopped Whether the process has just been stopped, so
+   *   that it may be in the background.
    * @returns {ExchangeResult} What it came to.
    */
-  static #exchange() {
+  static #exchange(wasStopped) {
     const fd = TerminalQuery.#openElseNull();
 
     if (fd === null) {
@@ -327,8 +348,11 @@ export class TerminalQuery {
     let bytes  = TerminalQuery.#EMPTY;
 
     try {
-      stream = new nodeTty.ReadStream(fd);
-      stream.setRawMode(true);
+      const opened = new nodeTty.ReadStream(fd);
+
+      stream = opened;
+      TerminalQuery.#withListeners(
+        !wasStopped, () => opened.setRawMode(true));
       nodeFs.writeSync(fd, TerminalReply.QUERY);
       bytes = TerminalQuery.#readReplies(fd);
     } catch {
@@ -433,6 +457,32 @@ export class TerminalQuery {
     }
 
     return TerminalQuery.#concat(chunks);
+  }
+
+  /**
+   * Runs a function with the process's listeners for `SIGTERM` and `SIGHUP`
+   * as they are, or else with those signals having their default action
+   * meanwhile (see the class comment).
+   *
+   * @param {boolean} keep Whether to keep the listeners.
+   * @param {() => void} fn The function.
+   */
+  static #withListeners(keep, fn) {
+    const names     = keep ? [] : ['SIGTERM', 'SIGHUP'];
+    const listeners = names.flatMap((name) =>
+      process.listeners(name).map((listener) => ({ name, listener })));
+
+    for (const { name, listener } of listeners) {
+      process.off(name, listener);
+    }
+
+    try {
+      fn();
+    } finally {
+      for (const { name, listener } of listeners) {
+        process.on(name, listener);
+      }
+    }
   }
 
   /**
