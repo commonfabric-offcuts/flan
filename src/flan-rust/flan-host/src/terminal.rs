@@ -7,9 +7,9 @@
 
 use std::fs::File;
 use std::io::IsTerminal;
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(unix)]
-use std::sync::atomic::AtomicI32;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize};
 
 use flan::tty::{Rgb, StreamFacts};
 

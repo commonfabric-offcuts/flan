@@ -1131,7 +1131,8 @@ line of the first entry whose output differs.
 ## Building
 
 ```
-scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--sea]
+scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--release] \
+    [--sea]
 ```
 
 JavaScript: assembles `src/flan-js` as a Node-resolvable tree under
@@ -1212,10 +1213,27 @@ there too, and makes no `target/` in the source tree. The build collects the
 deliverables in `out/flan-rust/`: `flan` and `fvi` (native CLIs), `fvi.wasm`
 (the CLI for `wasmtime`), and `flan.wasm` with its extracted `flan.wit`.
 `--rust-native` builds the two native CLIs alone, which needs no WASM tools.
-Debug builds for now.
 Cargo runs offline and with the workspace's checked-in `Cargo.lock` as it
 stands, using the crates that `scripts/dev-install-deps` fetched into its
 cache; the build checks for them first.
+
+The Rust is built in one of two ways, the native deliverables and the WASM ones
+alike. Either way they go to `out/flan-rust/`, so what is there is whichever was
+built last:
+
+* Without `--release`, a **debug build**, as with Cargo itself. It is the
+  quicker to make, above all after an edit, and it checks itself as it runs: an
+  integer overflow or a failed `debug_assert!` ends it with a panic. It isn't
+  optimized, and it does nothing more for whoever runs it.
+* With `--release`, a **release build**, optimized as the workspace's
+  `Cargo.toml` says (`[profile.release]`). This is the one to use, and the one to
+  time: a debug build's speed says nothing about that of the Rust.
+
+`--release` goes with `--rust`, with `--rust-native`, or with neither side
+named, and is an error where the options leave the Rust out (`--js` or `--sea`
+alone). The scripts which run what is in `out/flan-rust/`, such as
+`scripts/dev-conformance` and `scripts/dev-check-rust`, take either build, and
+their own `--build` makes a debug one.
 
 `--js`, `--rust`, or `--rust-native` builds just that side. `--clean` first
 removes everything in `out/` except what `scripts/dev-install-deps` installed
@@ -1305,7 +1323,10 @@ Runs the unit tests three ways:
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
   bundles the tree's `*/test/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
-* `cargo test` and `cargo test --release` in the Rust workspace.
+* `cargo test` and `cargo test --release` in the Rust workspace, the latter
+  without the link-time optimization of the release build, which would be done
+  again for each test program, and changes nothing which the tests check. The
+  conformance suite can be run on the release build itself (see "Building").
 
 `--node`, `--browser`, or `--rust` selects runs; <code>--tree=<i>name</i></code>
 (repeatable) selects JS trees; `--build` runs `scripts/dev-build --js` first,
