@@ -87,7 +87,8 @@ if: callers.flan@1552+1: (none)
 # it calls, in front of the program's which called the built-in: a function which
 # a method is given, an operator's method, `op as`, a guard's method, and a
 # template's `map`. What is wrong with such a call is an error of the built-in's,
-# since that is what makes it.
+# since that is what makes it. A guard's method has its frame only for the check
+# which it makes, not for those of the call's other arguments.
 #
 
 $ flan callbacks.flan
@@ -111,6 +112,9 @@ argument guard: callbacks.flan@2231+18: *map, (none)
 built-in: callbacks.flan@2285+15: *map, (none)
 result: callbacks.flan@2336+26: *filter, (none)
 not callable: callbacks.flan@2398+10: *map, (none)
+later guard, direct: callbacks.flan@983+15: assertAccepts, (none)
+later guard, from(): callbacks.flan@1117+15: test, *assertAccepts, (none)
+later guard, in map: callbacks.flan@937+15: accepts, *assertAccepts, *map, (none)
 --
 
 #

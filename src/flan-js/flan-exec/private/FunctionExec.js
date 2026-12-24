@@ -841,7 +841,10 @@ export class FunctionExec {
         const value = locals[checks[i].slot];
 
         if (value !== null) {
-          // An omitted optional argument is not checked.
+          // An omitted optional argument is not checked. The check of the one
+          // before may have recorded a site of its own (see
+          // `Frames.noteCallback()`).
+          Frames.state.callSite = callSite;
           FunctionExec.#checkArg(
             /** @type {BaseFabricValue} */ (guards[i]), value);
         }
