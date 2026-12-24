@@ -222,3 +222,14 @@ stderr:
 (program):1:48-50: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
+
+#
+# An argument of `super(...)` is one of a method call, `op new`.
+#
+
+$ flan --eval 'class A { constructor(-) {} }; class B extends A { constructor() { super(void) } }; => new B()'
+--
+stderr:
+(program):1:74-77: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
