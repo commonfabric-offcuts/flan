@@ -178,17 +178,17 @@ exit 1
 # evaluated for good, has its guards, of arguments and of the result.
 #
 
-$ flan --eval 'class A {}; fn pick(n :: Int) => (n == 1) ? A : Object; unused class B extends pick("s") {}'
+$ flan --eval 'class A {}; fn pick(unused n :: A) => A; unused class B extends pick("s") {}'
 --
 stderr:
-(program):1:80-88: The value must be accepted by `Int`; got a value of class `String`.
+(program):1:65-73: The value must be accepted by `A`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'class A {}; fn pick(unused n) :: Int => A; unused class B extends pick(1) {}'
+$ flan --eval 'class A {}; fn pick(unused n) :: A => A; unused class B extends pick(1) {}'
 --
 stderr:
-(program):1:34-36: The value must be accepted by `Int`; got a value of class `metaclass A`.
+(program):1:34: The value must be accepted by `A`; got a value of class `metaclass A`.
 --
 exit 1
 
