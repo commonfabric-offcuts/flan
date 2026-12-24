@@ -502,6 +502,7 @@ impl CallReceiver {
     }
 }
 
+/// A function which is about to be entered, as its arguments' guards are checked.
 struct ArgGuardState {
     code: Rc<CodeUnit>,
     func_code_id: FuncCodeId,
@@ -2022,7 +2023,7 @@ impl<'a> Vm<'a> {
                 self.maybe_collect_gc(val.as_ref());
                 Ok(VmAction::Value(val))
             }
-            GuardAfter::ArgGuardContinue(st) => self.advance_arg_guard_loop(st),
+            GuardAfter::ArgGuardContinue(st) => self.enter_function(*st),
         }
     }
 
@@ -2292,51 +2293,46 @@ impl<'a> Vm<'a> {
         }
     }
 
-    fn advance_arg_guard_loop(
-        &mut self,
-        mut st: Box<ArgGuardState>,
-    ) -> Result<VmAction, EvalError> {
-        let checks_len = st.code.funcs[st.func_code_id.0 as usize]
-            .arg_guard_checks
-            .len();
-        while st.next_check < checks_len {
-            let check = st.code.funcs[st.func_code_id.0 as usize].arg_guard_checks[st.next_check];
+    /// Enters a function, once the arguments' guards which are left to check, from
+    /// `st.next_check` on, accept them. An error of one is at the call.
+    fn enter_function(&mut self, mut st: ArgGuardState) -> Result<VmAction, EvalError> {
+        let fc = &st.code.funcs[st.func_code_id.0 as usize];
+        while let Some(check) = fc.arg_guard_checks.get(st.next_check) {
             st.next_check += 1;
             let LocalSlot::Val(Some(arg_val)) = &st.locals[check.slot as usize] else {
                 continue;
             };
-            let arg_val = arg_val.clone();
-            if let Some(gv) = st.guards.arg_guards[check.guard_idx as usize].clone() {
-                let call_site = st.call_site;
-                if let RuntimeValue::Class(ref cls) = gv {
-                    if !cls.is_instance(&arg_val) {
-                        self.settle_err_built_ins(st.built_ins);
-                        return Err(self.error_at(
-                            problem_err(Problem::NotAccepted {
-                                guard_name: Some(cls.name_wtf8()),
-                                class_name: arg_val.class_name_wtf8(),
-                                span: None,
-                            }),
-                            call_site,
-                        ));
-                    }
-                    continue;
+            let Some(guard) = &st.guards.arg_guards[check.guard_idx as usize] else {
+                continue;
+            };
+            let call_site = st.call_site;
+            if let RuntimeValue::Class(cls) = guard {
+                if !cls.is_instance(arg_val) {
+                    let err = problem_err(Problem::NotAccepted {
+                        guard_name: Some(cls.name_wtf8()),
+                        class_name: arg_val.class_name_wtf8(),
+                        span: None,
+                    });
+                    self.settle_err_built_ins(st.built_ins);
+                    return Err(self.error_at(err, call_site));
                 }
-                let outer_built_ins = st.built_ins.clone();
-                let is_outermost = st.is_outermost;
-                return self.begin_guard_check_with_built_ins(
-                    gv,
-                    arg_val,
-                    call_site,
-                    GuardAfter::ArgGuardContinue(st),
-                    outer_built_ins,
-                    is_outermost,
-                );
+                continue;
             }
+            let (guard, arg_val) = (guard.clone(), arg_val.clone());
+            let outer_built_ins = st.built_ins.clone();
+            let is_outermost = st.is_outermost;
+            return self.begin_guard_check_with_built_ins(
+                guard,
+                arg_val,
+                call_site,
+                GuardAfter::ArgGuardContinue(Box::new(st)),
+                outer_built_ins,
+                is_outermost,
+            );
         }
 
-        // All argument guards passed: allocate optional return breaker and enter body.
-        let fc = &st.code.funcs[st.func_code_id.0 as usize];
+        // The function's return breaker is needed if its body observes
+        // `#ident("break return")` as a value or captures it in a closure.
         let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
             let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
             let bh = self.heap.alloc_breaker(
@@ -6310,7 +6306,7 @@ impl<'a> Vm<'a> {
         method_name: Option<Wtf8String>,
         guards: Rc<ResolvedFnGuards>,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        mut keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
@@ -6399,101 +6395,48 @@ impl<'a> Vm<'a> {
 
         // 4. Bind parameters into flat `locals`.
         let mut locals = vec![LocalSlot::Val(None); fc.frame_size as usize];
-        let req_count = fc.required_slots.len();
-        let opt_count = fc.opt_slots.len();
-
-        for (i, slot_opt) in fc.required_slots.iter().enumerate() {
-            if let Some(slot) = *slot_opt {
-                locals[slot as usize] = LocalSlot::Val(Some(pos_args[i].clone()));
-            }
-        }
-        for (i, slot_opt) in fc.opt_slots.iter().enumerate() {
-            if let Some(slot) = *slot_opt {
-                let at = req_count + i;
-                locals[slot as usize] = LocalSlot::Val(pos_args.get(at).cloned());
+        let mut pos_args = pos_args.into_iter();
+        for slot in fc.required_slots.iter().chain(&fc.opt_slots) {
+            let arg = pos_args.next();
+            if let Some(slot) = *slot {
+                locals[slot as usize] = LocalSlot::Val(arg);
             }
         }
         if let Some(rest_slot) = fc.rest_slot {
             let mut builder = RuntimeArrayBuilder::new();
-            for v in pos_args.iter().skip(req_count + opt_count) {
-                builder
-                    .push(v.clone())
-                    .map_err(|e| self.error_at(e, call_site))?;
+            for v in pos_args {
+                builder.push(v).map_err(|e| self.error_at(e, call_site))?;
             }
             let arr = builder.finish().map_err(|e| self.error_at(e, call_site))?;
             locals[rest_slot as usize] = LocalSlot::Val(Some(arr));
         }
         for dk in &fc.keywords {
+            let arg = keywords.remove(&dk.key);
             if let Some(slot) = dk.slot {
-                locals[slot as usize] = LocalSlot::Val(keywords.get(&dk.key).cloned());
+                locals[slot as usize] = LocalSlot::Val(arg);
             }
         }
         if let Some(kw_rest_slot) = fc.keyword_rest_slot {
-            let mut rest_map = BTreeMap::new();
-            for (k, v) in keywords {
-                if !fc.keywords.iter().any(|dk| dk.key == k) {
-                    rest_map.insert(k, v);
-                }
-            }
             let rec =
-                RuntimeValue::from_record_map(rest_map).map_err(|e| self.error_at(e, call_site))?;
+                RuntimeValue::from_record_map(keywords).map_err(|e| self.error_at(e, call_site))?;
             locals[kw_rest_slot as usize] = LocalSlot::Val(Some(rec));
         }
 
-        // 5. Check argument guards iteratively before pushing callee frame
-        //    (errors locate at `call_site`).
-        if !fc.arg_guard_checks.is_empty() {
-            return self.advance_arg_guard_loop(Box::new(ArgGuardState {
-                code: callee_code,
-                func_code_id: fc_idx,
-                func_id,
-                class_env,
-                method_name,
-                call_site,
-                is_outermost: built_ins.is_outermost,
-                built_ins: built_ins.for_callee,
-                locals,
-                guards,
-                next_check: 0,
-            }));
-        }
-
-        // 5b. Allocate the function's return breaker if its body observes
-        //     `#ident("break return")` as a value or captures it in a closure.
-        let return_breaker = if let Some(rb_slot) = fc.return_breaker_slot {
-            let id = self.breaker_iota_id(fc.is_return_breaker_reachable);
-            let bh = self.heap.alloc_breaker(
-                id,
-                self.current_vat,
-                Some(Wtf8String::from("break return")),
-            );
-            let bid = bh.id;
-            locals[rb_slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(bh)));
-            Some(bid)
-        } else {
-            None
-        };
-
-        // 6. Push callee frame and `Cont::FnReturn`, then evaluate body.
-        let body = fc.body;
-        self.cont_stack.push(Cont::FnReturn {
-            func_code_id: fc_idx,
-            guards,
-            return_breaker,
-        });
-        self.call_stack.push(CallFrame {
-            vat_id: self.current_vat,
+        // 5. Check argument guards iteratively, then push the callee's frame and
+        //    `Cont::FnReturn`, and evaluate the body.
+        self.enter_function(ArgGuardState {
             code: callee_code,
+            func_code_id: fc_idx,
             func_id,
             class_env,
             method_name,
             call_site,
-            is_transparent: false,
             is_outermost: built_ins.is_outermost,
             built_ins: built_ins.for_callee,
             locals,
-        });
-        self.eval(body)
+            guards,
+            next_check: 0,
+        })
     }
 
     // -----------------------------------------------------------------------
