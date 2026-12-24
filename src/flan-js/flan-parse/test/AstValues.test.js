@@ -498,16 +498,6 @@ describe('Flan AST nodes as values', () => {
       expect(outer.args[0].span).toStrictEqual({ start: 7, length: 1 });
     });
 
-    test('come from a source given in chunks as from the whole text', () => {
-      const text   = 'it.a("😀", it[0]) ?? [1, (it.b)]';
-      const whole  = FlanParser.parseBlock(text, 'p');
-      const chunks = FlanParser.parseBlock(
-        ['it.a("', '😀', '", it[0]', ') ?? [1, (it', '.b)]'][Symbol.iterator](),
-        'p');
-
-      expect(chunks.equals(whole)).toBe(true);
-    });
-
     test('have no path in a parse with no path', () => {
       const program = FlanParser.parseBlock('it.a; it[0] ?? [1, (it)]');
 

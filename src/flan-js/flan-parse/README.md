@@ -38,11 +38,10 @@ The nodes are values of the data model, and `BaseValueParser` tells the
 literal values it reads from what a subclass hands it by whether a thing is a
 value; so the hooks hand the base each node in a `NodeBox` (private), and
 take it out of whatever the base hands back. Each node gets its span from
-`SourceText` (private), which keeps the source's text for the parse alone
-(passing a source of chunks through as the stream reads it) and turns a range
-of the stream's UTF-16 positions into a span's start and length in code
-points; the base gives the positions of a computed value's items, which this
-grammar asks for. The source's path goes in the root's span alone, and the
+`SourceText` (private), which keeps the source's text for the parse alone and
+turns a range of the stream's UTF-16 positions into a span's start and length in
+code points; the base gives the positions of a computed value's items, which
+this grammar asks for. The source's path goes in the root's span alone, and the
 other nodes inherit it.
 
 ## References

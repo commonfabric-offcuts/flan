@@ -63,7 +63,8 @@ after a number), which must then be there to look at, or the input must end; it
 is not taken. A newline after a value is left for the next read: a value read
 skips it as whitespace, and a byte read gives it.
 
-When a value read fails with a [syntax
+When a value read, other than one [of
+`flanCode`](./FlanCodeFormat.flan#reading-flan-code), fails with a [syntax
 error](../../../../../docs/flan/errors.md#syntax-errors) (an invalid UTF-8 byte
 sequence included), how much of the input it took is unspecified, so what a
 later read of the stream gives is unspecified as well until the stream is

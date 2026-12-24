@@ -65,26 +65,15 @@ replay to give the vat the logged record in place of its own.
 
 ## Reads after a failed read
 
-After a read fails with a syntax error (`NotWellFormed`, which a `catch`
-catches) or with `MarkLimitExceeded`, how much of the input it took is not
-specified, and so neither is what a later read of the stream gives (see [mixing
+After a read fails with `MarkLimitExceeded`, or one of any format but `flanCode`
+with a syntax error (`NotWellFormed`, which a `catch` catches), how much of the
+input it took is not specified, and so neither is what a later read of the
+stream gives (see [mixing
 reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
 Code observes it by catching the error and reading again. Nor is it specified
 which error a read gives where the input has a syntax error and the stream's
 source then fails. Closing it takes the manual to state what a failed read
 takes, and which error comes first.
-
-`flanCode.readToEnd()` shows this between the two implementations. The JS parses
-the program as it reads it, as the manual
-[says](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#reading-flan-code),
-and stops at a syntax error. The Rust reads the whole stream, and only then
-parses. So where the program has a syntax error, a stream which is an object of
-another vat's class can be asked for more by the Rust than by the JS. And where
-the input also has an invalid UTF-8 sequence after the syntax error, or the
-source fails there, the Rust reports that, where the JS can report the syntax
-error: of the bytes of `"`, a newline, and `0xff`, the JS says
-`Unterminated string.`, and the Rust `Invalid UTF-8 byte sequence at byte 2.`
-Closing this part takes the Rust to parse as it reads.
 
 ## When a reader releases its marks
 

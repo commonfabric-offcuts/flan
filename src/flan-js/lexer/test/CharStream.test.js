@@ -1,6 +1,5 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FlanArgError } from '@this/error';
-import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
 import { StringUtil } from '@this/util';
@@ -319,8 +318,6 @@ describe('CharStream over a chunk source', () => {
       const chunky  = compact(Fval1Parser.parseOne(chunkySource(text)));
       expect(chunky).toBe(whole);
     }
-    expect(FlanParser.parseExpression(chunkySource('value [ 1 ] . length'))
-      .equals(FlanParser.parseExpression('value [ 1 ] . length'))).toBe(true);
   });
 
   test('peeks and resets across chunk boundaries', () => {

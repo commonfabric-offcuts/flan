@@ -8,8 +8,6 @@ import {
   Message, Program, VarDef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
-import { StringUtil } from '@this/util';
-import { chunkySource } from 'flan-tester/unit/chunkySource.js';
 
 describe('a `quant` or a `#hash[...]` with expressions', () => {
   test.each`
@@ -107,59 +105,21 @@ describe('the rules of a class which its text breaks', () => {
   });
 });
 
-describe('a source which throws', () => {
-  // With something of each kind that the parser looks ahead in.
-  const TEXT = [
-    '---',
-    'Adds.',
-    '',
-    '* args:',
-    '  * x: What to add.',
-    '  * y: What else.',
-    '---',
-    'fn add(x, ?y) => x + (y ?? 1)',
-    '',
-    'const text = """',
-    '  a \\u{41}',
-    '  """',
-    'const both = `${text}: $b, ${[1], array: { sep: "" }}`',
-    'let n = { a: 1, text: (2) }',
-    'n = (if (true) { #oth@1(1) } else { [(try { => add(1) } catch { => 2 })] })',
-    '',
-    '// The result.',
-    '=> [add(3, 4), both, n]',
-    ''
-  ].join('\n');
-
-  test('gives its error, wherever in the text it comes', () => {
-    expect(FlanParser.parseProgram(TEXT)).toBeInstanceOf(Program);
-
-    for (let at = 0; at <= TEXT.length; at++) {
-      const error  = FlanSyntaxError.invalidUtf8(at,
-        { path: null, line: 1, column: 1 });
-      const source = (function* () {
-        yield* chunkySource(TEXT.slice(0, at));
-        throw error;
-      })();
-
-      let thrown = null;
-
-      try {
-        FlanParser.parseProgram(source);
-      } catch (e) {
-        thrown = e;
-      }
-
-      expect([at, thrown]).toStrictEqual([at, error]);
-    }
-  });
-});
-
 describe('FlanParser', () => {
   test('is frozen, with only static members', () => {
     expect(Object.isFrozen(FlanParser)).toBe(true);
     expect(Object.getOwnPropertyNames(FlanParser.prototype))
       .toStrictEqual(['constructor']);
+  });
+
+  test.each`
+    source
+    ${null}
+    ${5}
+    ${['1'][Symbol.iterator]()}
+  `('takes a text only as a string: $source', ({ source }) => {
+    expect(() => FlanParser.parseProgram(source))
+      .toThrow(FlanArgError.mustBe('source', 'string'));
   });
 
   describe('parseExpression()', () => {
@@ -264,15 +224,6 @@ describe('FlanParser', () => {
 
       expect(call.staticMessage).toBeNull();
       expect(FreeVariables.of(call)).toStrictEqual(['f', 'k']);
-    });
-
-    test('parses the same in small chunks as in one', () => {
-      const text   = 'x[1].foo(2, "three")';
-      const whole  = FlanParser.parseExpression(text);
-      const chunky = FlanParser.parseExpression(chunkySource(text));
-
-      expect(chunky.equals(whole)).toBe(true);
-      expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
     });
   });
 
@@ -382,15 +333,6 @@ describe('FlanParser', () => {
         expect(() => FlanParser.parseTopLevelProgram(text))
           .toThrow(new RegExp(`^1:${column}: Cannot declare \`x\` in `));
       });
-
-    test('parses the same in small chunks as in one', () => {
-      const text   = 'const a = [1, 2]\na.length; x';
-      const whole  = FlanParser.parseTopLevelProgram(text);
-      const chunky = FlanParser.parseTopLevelProgram(chunkySource(text));
-
-      expect(chunky.equals(whole)).toBe(true);
-      expect(FreeVariables.of(chunky)).toStrictEqual(FreeVariables.of(whole));
-    });
   });
 
   describe('parseModule()', () => {
@@ -622,14 +564,6 @@ describe('FlanParser', () => {
         .toBe('get length');
     });
 
-    test('parses the same in small chunks as in one', () => {
-      const text   = '```\n  a ${`b${c}`}\n  d $$\n  -```';
-      const whole  = FlanParser.parseExpression(text);
-      const chunky = FlanParser.parseExpression(chunkySource(text));
-
-      expect(chunky.equals(whole)).toBe(true);
-    });
-
     test('takes a declared hole marker\'s holes, and its other `$` as text', () => {
       const call   = callOf('````$$\n  ${a} $$${b} $$q{c} $$\n  -````');
       const pieces = /** @type {*} */ (call.args)[0].value;
@@ -771,21 +705,7 @@ describe('FlanParser', () => {
     });
   });
 
-  describe('limits of the text and its numbers', () => {
-    test('holds a program read in chunks to the bound on strings', () => {
-      // The parser keeps a program's text, as one string, for the spans of
-      // its nodes; a program given in chunks that would pass the bound is
-      // the error any text read as one string is, not the engine's.
-      const text = 'const a = 1\n=> a';
-
-      StringUtil._testing_withMaxLength(10, () => {
-        expect(() => FlanParser.parseBlock(chunkySource(text), 'f'))
-          .toThrow('Text too long: more than 10 UTF-16 code units.');
-      });
-      expect(FlanParser.parseBlock(chunkySource(text), 'f'))
-        .toBeDefined();
-    });
-
+  describe('limits of its numbers', () => {
     test('converts a long number read first in a block when it is used', () => {
       // `{` then a number is read, for record-or-block, as a record key,
       // where a long number is not converted; as a block's first statement

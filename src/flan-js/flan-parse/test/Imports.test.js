@@ -3,7 +3,6 @@ import {
   Block, Function as FunctionNode, Import, Program, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
-import { chunkySource } from 'flan-tester/unit/chunkySource.js';
 
 /**
  * Gets the imports of a parsed program, as `flan` runs one.
@@ -69,13 +68,6 @@ describe('imports in a program as `flan` runs one', () => {
 
     expect(program.imports).toStrictEqual([]);
     expect(program.body).toBeInstanceOf(Block);
-  });
-
-  test('works from a chunked source', () => {
-    const program = FlanParser.parseProgram(
-      chunkySource('import { aaa } from core:base\n=> aaa'));
-
-    expect(program.imports[0].source).toBe('core:base');
   });
 
   test.each`

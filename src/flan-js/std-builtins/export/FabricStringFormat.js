@@ -97,7 +97,7 @@ export class FabricStringFormat extends FabricDataFormat {
     const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
-      () => new FabricString(WholeStreamReader.readRestText(input)));
+      () => new FabricString(WholeStreamReader.readRestText(input).text));
   }
 
   //
