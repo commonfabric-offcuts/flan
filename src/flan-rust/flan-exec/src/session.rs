@@ -30,8 +30,8 @@ use crate::problem_err;
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, DebuggerHandle, ErrorObject, HostFnCallback, HostFnHandle,
-    OutputStreamHandle, RuntimeValue, StreamWriter, TerminalFacility, TerminalHandle,
-    project_problem_pickle, stringify_runtime_debug,
+    OutputStreamHandle, RuntimeRecordObject, RuntimeValue, StreamWriter, TerminalFacility,
+    TerminalHandle, project_problem_pickle, stringify_runtime_debug,
     write_runtime_value_with_indent_step_and_state,
 };
 use crate::source::{SourceEntry, SourceStore};
@@ -775,7 +775,7 @@ impl Session {
         for (k, v) in extra_grant {
             grant_map.insert(k, v);
         }
-        let sys_grant = RuntimeValue::RuntimeRecord(Arc::new(grant_map));
+        let sys_grant = RuntimeValue::RuntimeRecord(Arc::new(RuntimeRecordObject::new(grant_map)));
 
         // Compile and run `__sysVat.init(__sysGrant).run()` in `VatId::ROOT`.
         let mut driver_scope = ScopeBindings::new();

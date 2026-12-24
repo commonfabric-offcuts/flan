@@ -506,13 +506,13 @@ pub(crate) fn eval_op_as(
                         ));
                     }
                 };
-                let RuntimeValue::Data(Value::Symbol(ref sym)) = k_val else {
+                let RuntimeValue::Data(Value::Symbol(sym)) = k_val else {
                     return Err(array_as_err(
                         "Record",
                         format!("the `key` of element {i} is not a `symbol`"),
                     ));
                 };
-                let name = sym.as_wtf8().clone();
+                let name = sym.into_wtf8();
                 if let Some(&first) = seen.get(&name) {
                     return Err(array_as_err(
                         "Record",
@@ -1072,9 +1072,9 @@ pub(crate) fn eval_getter(
             Ok(Some(RuntimeValue::Data(p.payload().clone())))
         }
         (RuntimeValue::RuntimePickle(p), Some("tag")) => {
-            Ok(Some(RuntimeValue::Data(Value::symbol(p.0.clone())?)))
+            Ok(Some(RuntimeValue::Data(Value::symbol(p.tag.clone())?)))
         }
-        (RuntimeValue::RuntimePickle(p), Some("payload")) => Ok(Some(p.1.clone())),
+        (RuntimeValue::RuntimePickle(p), Some("payload")) => Ok(Some(p.payload.clone())),
         (RuntimeValue::Data(Value::Hash { tag, .. }), Some("tag")) => {
             Ok(Some(RuntimeValue::Data(Value::Symbol(tag.clone()))))
         }
@@ -3328,7 +3328,7 @@ pub(crate) fn record_map(val: &RuntimeValue) -> BTreeMap<Wtf8String, RuntimeValu
             .iter()
             .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
             .collect(),
-        RuntimeValue::RuntimeRecord(map) => (**map).clone(),
+        RuntimeValue::RuntimeRecord(map) => map.to_map(),
         _ => unreachable!(),
     }
 }
