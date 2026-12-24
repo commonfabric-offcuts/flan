@@ -693,6 +693,82 @@ impl GuardEvalCont {
     }
 }
 
+/// Active continuation state for a coercion, `val as target`, at `call_site`.
+enum CoercionCont {
+    /// Continuation after checking `target_fwd."op instanceof from"(val)` at
+    /// step 1 of `val as target_fwd`.
+    AfterTargetInstanceOf {
+        val: RuntimeValue,
+        target_fwd: ForwarderHandle,
+        call_site: Site,
+    },
+    /// Continuation after a user-defined or forwarded `val."op as"(target)`
+    /// coercion call.
+    AfterOpAs {
+        val: RuntimeValue,
+        target: CoercionTarget,
+        call_site: Site,
+    },
+    /// Continuation after a user-defined or forwarded `target."op as from"(val)`
+    /// coercion call.
+    AfterOpAsFrom {
+        from_class_name: Wtf8String,
+        target: CoercionTarget,
+        call_site: Site,
+    },
+    /// Continuation verifying `target_fwd."op instanceof from"(ans)` after a
+    /// coercion side returned `ans`.
+    VerifyInstanceOf {
+        ans: RuntimeValue,
+        method_name: &'static str,
+        target_name: Wtf8String,
+        call_site: Site,
+    },
+}
+
+impl CoercionCont {
+    fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
+        match self {
+            Self::AfterTargetInstanceOf {
+                val, target_fwd, ..
+            } => {
+                marker.mark_value(val);
+                marker.mark_value(&RuntimeValue::Forwarder(target_fwd.clone()));
+            }
+            Self::AfterOpAs { val, target, .. } => {
+                marker.mark_value(val);
+                target.trace_gc(marker);
+            }
+            Self::AfterOpAsFrom { target, .. } => {
+                target.trace_gc(marker);
+            }
+            Self::VerifyInstanceOf { ans, .. } => {
+                marker.mark_value(ans);
+            }
+        }
+    }
+}
+
+/// A call into another vat, as the calling vat sees it.
+struct VatCallCont {
+    caller_vat: VatId,
+    callee_vat: VatId,
+    is_init: bool,
+    callee_call_base: usize,
+    call_site: Site,
+    call_built_ins: Vec<RawStackFrame>,
+    /// Caller-side built-in frames for errors about making the call itself
+    /// (`CallBuiltIns::for_call`), used when a forwarder call fails before
+    /// any Flan code of `callee_vat` runs.
+    caller_for_call_built_ins: Vec<RawStackFrame>,
+    /// Whether the caller invoked this forwarder from a built-in callback
+    /// (such as `[1].map(f)` or `fval1.readToEnd(s)`).
+    caller_is_callback: bool,
+    /// Whether the caller invoked this forwarder as an implicit guard check
+    /// (`const`, `let`, assignment, member, function result, or argument).
+    caller_is_implicit_guard: bool,
+}
+
 struct VatMakeModuleCont {
     state: PendingVatMake,
     pending: PendingModuleEval,
@@ -776,58 +852,14 @@ enum Cont {
         guard: Option<RuntimeValue>,
     },
     /// Continuation after an iterative custom-guard `.assertAccepts(val)` call.
-    GuardCheckAfter { after: GuardAfter },
+    GuardCheckAfter(Box<GuardAfter>),
     /// Continuation driving iterative built-in `Guard` checking (`.accepts`,
     /// `.assertAccepts`, `union`, `arrayOf`, `from`, user-object members).
     GuardEval(Box<GuardEvalCont>),
-    /// Continuation after checking `target_fwd."op instanceof from"(val)` at
-    /// step 1 of `val as target_fwd`.
-    CoercionAfterTargetInstanceOf {
-        val: RuntimeValue,
-        target_fwd: ForwarderHandle,
-        call_site: Site,
-    },
-    /// Continuation after a user-defined or forwarded `val."op as"(target)`
-    /// coercion call.
-    CoercionAfterOpAs {
-        val: RuntimeValue,
-        target: CoercionTarget,
-        call_site: Site,
-    },
-    /// Continuation after a user-defined or forwarded `target."op as from"(val)`
-    /// coercion call.
-    CoercionAfterOpAsFrom {
-        from_class_name: Wtf8String,
-        target: CoercionTarget,
-        call_site: Site,
-    },
-    /// Continuation verifying `target_fwd."op instanceof from"(ans)` after a
-    /// coercion side returned `ans`.
-    CoercionVerifyInstanceOf {
-        ans: RuntimeValue,
-        method_name: &'static str,
-        target_name: Wtf8String,
-        call_site: Site,
-    },
+    /// Continuation of a coercion, `val as target`.
+    Coercion(Box<CoercionCont>),
     /// Boundary for a cross-vat call (`vat.init(...)` or `forwarder.m(...)`).
-    VatCall {
-        caller_vat: VatId,
-        callee_vat: VatId,
-        is_init: bool,
-        callee_call_base: usize,
-        call_site: Site,
-        call_built_ins: Vec<RawStackFrame>,
-        /// Caller-side built-in frames for errors about making the call itself
-        /// (`CallBuiltIns::for_call`), used when a forwarder call fails before
-        /// any Flan code of `callee_vat` runs.
-        caller_for_call_built_ins: Vec<RawStackFrame>,
-        /// Whether the caller invoked this forwarder from a built-in callback
-        /// (such as `[1].map(f)` or `fval1.readToEnd(s)`).
-        caller_is_callback: bool,
-        /// Whether the caller invoked this forwarder as an implicit guard check
-        /// (`const`, `let`, assignment, member, function result, or argument).
-        caller_is_implicit_guard: bool,
-    },
+    VatCall(Box<VatCallCont>),
     /// Continuation after evaluating an uncached system Flan module during
     /// `vats.make()` on the active VM.
     VatMakeModule(Box<VatMakeModuleCont>),
@@ -892,8 +924,7 @@ enum Cont {
     /// Keywords record of `ApplyParts` evaluated.
     ApplyPartsKeywords {
         expr_id: ExprId,
-        receiver: CallReceiver,
-        args_val: RuntimeValue,
+        receiver_and_args: Box<(CallReceiver, RuntimeValue)>,
     },
     /// Receiver of `target(*msg)` evaluated.
     ApplyMessageTarget { expr_id: ExprId },
@@ -1019,40 +1050,33 @@ struct InterpolateState {
 }
 
 impl Cont {
+    /// Returns the function whose call ends with this continuation, if one's does.
+    fn finished_function(&self) -> Option<FuncCodeId> {
+        match self {
+            Self::FnReturn { func_code_id, .. } => Some(*func_code_id),
+            Self::GuardCheckAfter(after) => match **after {
+                GuardAfter::FnReturnDone { func_code_id, .. } => Some(func_code_id),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
         match self {
             Self::Const { guard, .. } | Self::Let { guard, .. } | Self::Assign { guard, .. } => {
                 marker.mark_opt_value(guard);
             }
-            Self::GuardCheckAfter { after } => {
+            Self::GuardCheckAfter(after) => {
                 after.trace_gc(marker);
             }
             Self::GuardEval(ge) => {
                 ge.trace_gc(marker);
             }
-            Self::CoercionAfterTargetInstanceOf {
-                val, target_fwd, ..
-            } => {
-                marker.mark_value(val);
-                marker.mark_value(&RuntimeValue::Forwarder(target_fwd.clone()));
-            }
-            Self::CoercionAfterOpAs { val, target, .. } => {
-                marker.mark_value(val);
-                target.trace_gc(marker);
-            }
-            Self::CoercionAfterOpAsFrom { target, .. } => {
-                target.trace_gc(marker);
-            }
-            Self::CoercionVerifyInstanceOf { ans, .. } => {
-                marker.mark_value(ans);
-            }
-            Self::VatCall {
-                caller_vat,
-                callee_vat,
-                ..
-            } => {
-                marker.mark_vat_id(*caller_vat);
-                marker.mark_vat_id(*callee_vat);
+            Self::Coercion(state) => state.trace_gc(marker),
+            Self::VatCall(call) => {
+                marker.mark_vat_id(call.caller_vat);
+                marker.mark_vat_id(call.callee_vat);
             }
             Self::VatMakeModule(st) => {
                 st.state.trace_gc(marker);
@@ -1087,8 +1111,9 @@ impl Cont {
                 receiver.trace_gc(marker);
             }
             Self::ApplyPartsKeywords {
-                receiver, args_val, ..
+                receiver_and_args, ..
             } => {
+                let (receiver, args_val) = &**receiver_and_args;
                 receiver.trace_gc(marker);
                 marker.mark_value(args_val);
             }
@@ -1309,9 +1334,7 @@ impl<'a> Vm<'a> {
     fn active_vat_call_base(&self) -> usize {
         for cont in self.cont_stack.iter().rev() {
             match cont {
-                Cont::VatCall {
-                    callee_call_base, ..
-                } => return *callee_call_base,
+                Cont::VatCall(call) => return call.callee_call_base,
                 Cont::VatMakeModule(st) => return st.saved_call_base,
                 Cont::VatMakeInit(st) => return st.saved_call_base,
                 _ => {}
@@ -1814,7 +1837,7 @@ impl<'a> Vm<'a> {
                 is_outermost,
             };
             let item_class = value.class_name_wtf8();
-            self.cont_stack.push(Cont::GuardCheckAfter { after });
+            self.cont_stack.push(Cont::GuardCheckAfter(Box::new(after)));
             self.cont_stack
                 .push(Cont::GuardEval(Box::new(GuardEvalCont::AssertAccepts {
                     guard: gh.clone(),
@@ -1837,7 +1860,7 @@ impl<'a> Vm<'a> {
                 call_built_ins.is_checking_arg = true;
             }
         }
-        self.cont_stack.push(Cont::GuardCheckAfter { after });
+        self.cont_stack.push(Cont::GuardCheckAfter(Box::new(after)));
         self.dispatch_call_with_built_ins(
             guard,
             Some(Wtf8String::from("assertAccepts")),
@@ -2376,7 +2399,7 @@ impl<'a> Vm<'a> {
                 c,
                 Cont::TryCatch { .. }
                     | Cont::TryFinally { .. }
-                    | Cont::VatCall { .. }
+                    | Cont::VatCall(_)
                     | Cont::VatMakeModule(_)
                     | Cont::VatMakeInit(_)
                     | Cont::SubcallSentinel { .. }
@@ -2387,11 +2410,11 @@ impl<'a> Vm<'a> {
     fn end_interrupted_vats(&mut self) {
         let mut interrupted: Vec<VatId> = Vec::new();
         for cont in self.cont_stack.iter().rev() {
-            if let Cont::VatCall { callee_vat, .. } = cont
-                && *callee_vat != VatId::ROOT
-                && !interrupted.contains(callee_vat)
+            if let Cont::VatCall(call) = cont
+                && call.callee_vat != VatId::ROOT
+                && !interrupted.contains(&call.callee_vat)
             {
-                interrupted.push(*callee_vat);
+                interrupted.push(call.callee_vat);
             }
         }
         // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
@@ -2415,11 +2438,11 @@ impl<'a> Vm<'a> {
     fn end_active_child_vats_on_repl_failure(&mut self) {
         let mut active: Vec<VatId> = Vec::new();
         for cont in self.cont_stack.iter().rev() {
-            if let Cont::VatCall { callee_vat, .. } = cont
-                && *callee_vat != VatId::ROOT
-                && !active.contains(callee_vat)
+            if let Cont::VatCall(call) = cont
+                && call.callee_vat != VatId::ROOT
+                && !active.contains(&call.callee_vat)
             {
-                active.push(*callee_vat);
+                active.push(call.callee_vat);
             }
         }
         for vid in active {
@@ -2499,7 +2522,7 @@ impl<'a> Vm<'a> {
             let Some(vat_pos) = self.cont_stack.iter().rposition(|c| {
                 matches!(
                     c,
-                    Cont::VatCall { .. }
+                    Cont::VatCall(_)
                         | Cont::VatMakeModule(_)
                         | Cont::VatMakeInit(_)
                         | Cont::SubcallSentinel { .. }
@@ -2507,41 +2530,26 @@ impl<'a> Vm<'a> {
             }) else {
                 return;
             };
-            let Cont::VatCall {
-                caller_vat,
-                callee_vat,
-                is_init,
-                callee_call_base,
-                ..
-            } = self.cont_stack[vat_pos]
-            else {
+            let Cont::VatCall(ref call) = self.cont_stack[vat_pos] else {
                 return;
             };
-            if is_init || self.call_stack.len() != callee_call_base {
+            if call.is_init || self.call_stack.len() != call.callee_call_base {
                 return;
             }
-            if self.vats.is_ended(caller_vat) || self.vats.is_ended(callee_vat) {
+            if self.vats.is_ended(call.caller_vat) || self.vats.is_ended(call.callee_vat) {
                 return;
             }
             self.cont_stack.truncate(vat_pos + 1);
-            let Some(Cont::VatCall {
-                caller_vat,
-                call_site,
-                caller_for_call_built_ins,
-                caller_is_callback,
-                caller_is_implicit_guard,
-                ..
-            }) = self.cont_stack.pop()
-            else {
+            let Some(Cont::VatCall(call)) = self.cont_stack.pop() else {
                 unreachable!();
             };
-            self.current_vat = caller_vat;
-            if caller_is_callback || caller_is_implicit_guard {
-                *built_ins = caller_for_call_built_ins;
+            self.current_vat = call.caller_vat;
+            if call.caller_is_callback || call.caller_is_implicit_guard {
+                *built_ins = call.caller_for_call_built_ins;
             } else {
-                built_ins.extend(caller_for_call_built_ins);
+                built_ins.extend(call.caller_for_call_built_ins);
             }
-            let call_span = self.span_at(call_site);
+            let call_span = self.span_at(call.call_site);
             if span_non_empty(&call_span) {
                 *re = re.clone().with_span(call_span);
                 return;
@@ -3250,9 +3258,9 @@ impl<'a> Vm<'a> {
                         };
                     }
                 },
-                Cont::GuardCheckAfter {
-                    after: GuardAfter::FnReturnDone { .. },
-                } => {
+                Cont::GuardCheckAfter(after)
+                    if matches!(*after, GuardAfter::FnReturnDone { .. }) =>
+                {
                     let popped = self.call_stack.pop().expect("callee call frame present");
                     if !popped.code.is_internal
                         && let UnwindReason::Error(err_obj) = reason
@@ -3304,16 +3312,17 @@ impl<'a> Vm<'a> {
                     });
                     return Ok(VmAction::Eval(finally_block));
                 }
-                Cont::VatCall {
-                    caller_vat,
-                    callee_vat,
-                    is_init,
-                    callee_call_base,
-                    call_site,
-                    call_built_ins,
-                    caller_for_call_built_ins,
-                    ..
-                } => {
+                Cont::VatCall(call) => {
+                    let VatCallCont {
+                        caller_vat,
+                        callee_vat,
+                        is_init,
+                        callee_call_base,
+                        call_site,
+                        call_built_ins,
+                        caller_for_call_built_ins,
+                        ..
+                    } = *call;
                     self.call_stack.truncate(callee_call_base);
                     self.current_vat = caller_vat;
                     match reason {
@@ -3534,12 +3543,12 @@ impl<'a> Vm<'a> {
                     // Keep the callee frame on `call_stack` until `unwind()`
                     // pops it via `GuardCheckAfter { FnReturnDone }` so the
                     // captured error stack includes this activation.
-                    self.cont_stack.push(Cont::GuardCheckAfter {
-                        after: GuardAfter::FnReturnDone {
+                    self.cont_stack.push(Cont::GuardCheckAfter(Box::new(
+                        GuardAfter::FnReturnDone {
                             func_code_id,
                             val: None,
                         },
-                    });
+                    )));
                     return Err(self.error_at(
                         problem_err(Problem::VoidResult {}),
                         Site::Result(func_code_id),
@@ -3548,12 +3557,12 @@ impl<'a> Vm<'a> {
                 Some(v) => {
                     if let RuntimeValue::Class(ref cls) = guard_val {
                         if !cls.is_instance(&v) {
-                            self.cont_stack.push(Cont::GuardCheckAfter {
-                                after: GuardAfter::FnReturnDone {
+                            self.cont_stack.push(Cont::GuardCheckAfter(Box::new(
+                                GuardAfter::FnReturnDone {
                                     func_code_id,
                                     val: None,
                                 },
-                            });
+                            )));
                             return Err(self.error_at(
                                 problem_err(Problem::NotAccepted {
                                     guard_name: Some(cls.name_wtf8()),
@@ -3567,7 +3576,7 @@ impl<'a> Vm<'a> {
                         self.maybe_collect_gc(Some(&v));
                         return Ok(VmAction::Value(Some(v)));
                     }
-                    // `begin_guard_check` pushes `Cont::GuardCheckAfter { after: FnReturnDone }`
+                    // `begin_guard_check` pushes `GuardAfter::FnReturnDone`
                     // before invoking `.assertAccepts()`, so whether the call
                     // succeeds, fails synchronously, or throws later, `unwind()`
                     // pops the callee frame exactly once.
@@ -3583,12 +3592,11 @@ impl<'a> Vm<'a> {
                 }
             }
         } else if val.is_none() && !fc.result_opt {
-            self.cont_stack.push(Cont::GuardCheckAfter {
-                after: GuardAfter::FnReturnDone {
+            self.cont_stack
+                .push(Cont::GuardCheckAfter(Box::new(GuardAfter::FnReturnDone {
                     func_code_id,
                     val: None,
-                },
-            });
+                })));
             return Err(self.void_used("the result of this function", &fc.body_span));
         }
 
@@ -4085,77 +4093,12 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(None))
             }
             Cont::Assign { stmt_id, guard } => self.finish_assign(stmt_id, guard, val),
-            Cont::GuardCheckAfter { after } => self.finish_guard_after(after),
+            Cont::GuardCheckAfter(after) => self.finish_guard_after(*after),
             Cont::GuardEval(ge) => self.resume_guard_eval(*ge, val),
-            Cont::CoercionAfterTargetInstanceOf {
-                val: orig_val,
-                target_fwd,
-                call_site,
-            } => {
-                if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
-                    return Ok(VmAction::Value(Some(orig_val)));
-                }
-                self.start_coercion_after_instanceof(
-                    orig_val,
-                    CoercionTarget::Forwarder(target_fwd),
-                    call_site,
-                )
-            }
-            Cont::CoercionAfterOpAs {
-                val: orig_val,
-                target,
-                call_site,
-            } => match val {
-                None => self.start_coercion_from(orig_val, target, call_site),
-                Some(res) => self.verify_coercion_result(res, "op as", target, call_site),
-            },
-            Cont::CoercionAfterOpAsFrom {
-                from_class_name,
-                target,
-                call_site,
-            } => match val {
-                None => Err(self.with_builtin_frame(
-                    self.error_at(
-                        problem_err(Problem::NotConvertible {
-                            class_name: from_class_name,
-                            to_class_name: target.target_name(),
-                        }),
-                        call_site,
-                    ),
-                    "infix as",
-                    "core:base",
-                )),
-                Some(res) => self.verify_coercion_result(res, "op as from", target, call_site),
-            },
-            Cont::CoercionVerifyInstanceOf {
-                ans,
-                method_name,
-                target_name,
-                call_site,
-            } => {
-                if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
-                    return Ok(VmAction::Value(Some(ans)));
-                }
-                Err(self.with_builtin_frame(
-                    self.error_at(
-                        problem_err(Problem::AsWrongResult {
-                            method_name: Wtf8String::from(method_name),
-                            to_class_name: target_name,
-                            class_name: ans.class_name_wtf8(),
-                        }),
-                        call_site,
-                    ),
-                    "infix as",
-                    "core:base",
-                ))
-            }
-            Cont::VatCall {
-                caller_vat,
-                callee_vat,
-                callee_call_base,
-                ..
-            } => {
-                self.call_stack.truncate(callee_call_base);
+            Cont::Coercion(state) => self.resume_coercion(*state, val),
+            Cont::VatCall(call) => {
+                let (caller_vat, callee_vat) = (call.caller_vat, call.callee_vat);
+                self.call_stack.truncate(call.callee_call_base);
                 self.current_vat = caller_vat;
                 if self.vats.is_ended(caller_vat) {
                     return self.unwind_ended_vat(None);
@@ -4562,8 +4505,7 @@ impl<'a> Vm<'a> {
                 if let Some((kw_expr, _)) = *keywords {
                     self.cont_stack.push(Cont::ApplyPartsKeywords {
                         expr_id,
-                        receiver,
-                        args_val,
+                        receiver_and_args: Box::new((receiver, args_val)),
                     });
                     return Ok(VmAction::Eval(kw_expr));
                 }
@@ -4571,9 +4513,9 @@ impl<'a> Vm<'a> {
             }
             Cont::ApplyPartsKeywords {
                 expr_id,
-                receiver,
-                args_val,
+                receiver_and_args,
             } => {
+                let (receiver, args_val) = *receiver_and_args;
                 let CompiledExpr::ApplyParts {
                     name,
                     keywords: Some((_, kw_span)),
@@ -6770,7 +6712,7 @@ impl<'a> Vm<'a> {
             )
         };
 
-        self.cont_stack.push(Cont::VatCall {
+        self.cont_stack.push(Cont::VatCall(Box::new(VatCallCont {
             caller_vat,
             callee_vat,
             is_init: true,
@@ -6780,7 +6722,7 @@ impl<'a> Vm<'a> {
             caller_for_call_built_ins: Vec::new(),
             caller_is_callback: false,
             caller_is_implicit_guard: false,
-        });
+        })));
         self.current_vat = callee_vat;
 
         self.dispatch_call_with_built_ins(
@@ -6844,7 +6786,7 @@ impl<'a> Vm<'a> {
             &pos_args, &keywords, caller_vat, callee_vat, self.vats, None,
         );
 
-        self.cont_stack.push(Cont::VatCall {
+        self.cont_stack.push(Cont::VatCall(Box::new(VatCallCont {
             caller_vat,
             callee_vat,
             is_init: false,
@@ -6854,7 +6796,7 @@ impl<'a> Vm<'a> {
             caller_for_call_built_ins,
             caller_is_callback: built_ins.is_callback,
             caller_is_implicit_guard: built_ins.is_implicit_guard,
-        });
+        })));
         self.current_vat = callee_vat;
 
         let dispatch_name = if method_name.as_str() == Some("op ()") {
@@ -6891,11 +6833,13 @@ impl<'a> Vm<'a> {
             }
             CoercionTarget::Forwarder(target_fwd) => {
                 let fwd = target_fwd.clone();
-                self.cont_stack.push(Cont::CoercionAfterTargetInstanceOf {
-                    val: val.clone(),
-                    target_fwd: fwd.clone(),
-                    call_site,
-                });
+                self.cont_stack.push(Cont::Coercion(Box::new(
+                    CoercionCont::AfterTargetInstanceOf {
+                        val: val.clone(),
+                        target_fwd: fwd.clone(),
+                        call_site,
+                    },
+                )));
                 self.start_forwarder_call(
                     fwd,
                     Wtf8String::from("op instanceof from"),
@@ -6904,6 +6848,77 @@ impl<'a> Vm<'a> {
                     call_site,
                     CallBuiltIns::single("infix as", "core:base"),
                 )
+            }
+        }
+    }
+
+    fn resume_coercion(
+        &mut self,
+        cont: CoercionCont,
+        val: Option<RuntimeValue>,
+    ) -> Result<VmAction, EvalError> {
+        match cont {
+            CoercionCont::AfterTargetInstanceOf {
+                val: orig_val,
+                target_fwd,
+                call_site,
+            } => {
+                if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
+                    return Ok(VmAction::Value(Some(orig_val)));
+                }
+                self.start_coercion_after_instanceof(
+                    orig_val,
+                    CoercionTarget::Forwarder(target_fwd),
+                    call_site,
+                )
+            }
+            CoercionCont::AfterOpAs {
+                val: orig_val,
+                target,
+                call_site,
+            } => match val {
+                None => self.start_coercion_from(orig_val, target, call_site),
+                Some(res) => self.verify_coercion_result(res, "op as", target, call_site),
+            },
+            CoercionCont::AfterOpAsFrom {
+                from_class_name,
+                target,
+                call_site,
+            } => match val {
+                None => Err(self.with_builtin_frame(
+                    self.error_at(
+                        problem_err(Problem::NotConvertible {
+                            class_name: from_class_name,
+                            to_class_name: target.target_name(),
+                        }),
+                        call_site,
+                    ),
+                    "infix as",
+                    "core:base",
+                )),
+                Some(res) => self.verify_coercion_result(res, "op as from", target, call_site),
+            },
+            CoercionCont::VerifyInstanceOf {
+                ans,
+                method_name,
+                target_name,
+                call_site,
+            } => {
+                if matches!(val, Some(RuntimeValue::Data(Value::Boolean(true)))) {
+                    return Ok(VmAction::Value(Some(ans)));
+                }
+                Err(self.with_builtin_frame(
+                    self.error_at(
+                        problem_err(Problem::AsWrongResult {
+                            method_name: Wtf8String::from(method_name),
+                            to_class_name: target_name,
+                            class_name: ans.class_name_wtf8(),
+                        }),
+                        call_site,
+                    ),
+                    "infix as",
+                    "core:base",
+                ))
             }
         }
     }
@@ -6918,11 +6933,12 @@ impl<'a> Vm<'a> {
         if let RuntimeValue::Forwarder(ref fwd) = val {
             let target_arg = target.to_value();
             let fwd_cloned = fwd.clone();
-            self.cont_stack.push(Cont::CoercionAfterOpAs {
-                val,
-                target,
-                call_site,
-            });
+            self.cont_stack
+                .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAs {
+                    val,
+                    target,
+                    call_site,
+                })));
             return self.start_forwarder_call(
                 fwd_cloned,
                 op_as,
@@ -6956,11 +6972,12 @@ impl<'a> Vm<'a> {
             {
                 let target_arg = target.to_value();
                 let oh_cloned = oh.clone();
-                self.cont_stack.push(Cont::CoercionAfterOpAs {
-                    val,
-                    target,
-                    call_site,
-                });
+                self.cont_stack
+                    .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAs {
+                        val,
+                        target,
+                        call_site,
+                    })));
                 return self.dispatch_user_object_method_with_built_ins(
                     oh_cloned,
                     op_as,
@@ -6991,11 +7008,12 @@ impl<'a> Vm<'a> {
             if cls.static_method_table.contains_key(&op_as) {
                 let target_arg = target.to_value();
                 let uh_cloned = uh.clone();
-                self.cont_stack.push(Cont::CoercionAfterOpAs {
-                    val,
-                    target,
-                    call_site,
-                });
+                self.cont_stack
+                    .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAs {
+                        val,
+                        target,
+                        call_site,
+                    })));
                 return self.dispatch_user_class_method_with_built_ins(
                     uh_cloned,
                     op_as,
@@ -7030,11 +7048,12 @@ impl<'a> Vm<'a> {
         if let CoercionTarget::Forwarder(ref target_fwd) = target {
             let from_class_name = val.class_name_wtf8();
             let fwd_cloned = target_fwd.clone();
-            self.cont_stack.push(Cont::CoercionAfterOpAsFrom {
-                from_class_name,
-                target,
-                call_site,
-            });
+            self.cont_stack
+                .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAsFrom {
+                    from_class_name,
+                    target,
+                    call_site,
+                })));
             return self.start_forwarder_call(
                 fwd_cloned,
                 op_as_from,
@@ -7063,11 +7082,12 @@ impl<'a> Vm<'a> {
             if cls.static_method_table.contains_key(&op_as_from) {
                 let from_class_name = val.class_name_wtf8();
                 let target_uh_cloned = target_uh.clone();
-                self.cont_stack.push(Cont::CoercionAfterOpAsFrom {
-                    from_class_name,
-                    target,
-                    call_site,
-                });
+                self.cont_stack
+                    .push(Cont::Coercion(Box::new(CoercionCont::AfterOpAsFrom {
+                        from_class_name,
+                        target,
+                        call_site,
+                    })));
                 return self.dispatch_user_class_method_with_built_ins(
                     target_uh_cloned,
                     op_as_from,
@@ -7121,12 +7141,13 @@ impl<'a> Vm<'a> {
                     .iota_name()
                     .cloned()
                     .unwrap_or_else(|| Wtf8String::from("Forwarder"));
-                self.cont_stack.push(Cont::CoercionVerifyInstanceOf {
-                    ans: res.clone(),
-                    method_name,
-                    target_name,
-                    call_site,
-                });
+                self.cont_stack
+                    .push(Cont::Coercion(Box::new(CoercionCont::VerifyInstanceOf {
+                        ans: res.clone(),
+                        method_name,
+                        target_name,
+                        call_site,
+                    })));
                 self.start_forwarder_call(
                     target_fwd,
                     Wtf8String::from("op instanceof from"),
@@ -7838,16 +7859,13 @@ impl<'a> Vm<'a> {
                 code.span_at(Site::Class(self.heap.user_class(receiver_cls_id).class_idx))
             }
             Cont::FnReturn { .. }
-            | Cont::VatCall { .. }
+            | Cont::VatCall(_)
             | Cont::VatMakeModule(_)
             | Cont::VatMakeInit(_)
             | Cont::SubcallSentinel { .. }
-            | Cont::GuardCheckAfter { .. }
+            | Cont::GuardCheckAfter(_)
             | Cont::GuardEval(_)
-            | Cont::CoercionAfterTargetInstanceOf { .. }
-            | Cont::CoercionAfterOpAs { .. }
-            | Cont::CoercionAfterOpAsFrom { .. }
-            | Cont::CoercionVerifyInstanceOf { .. }
+            | Cont::Coercion(_)
             | Cont::FinishConstruct { .. }
             | Cont::CollectionIter { .. } => return None,
         };
@@ -7867,13 +7885,10 @@ impl<'a> Vm<'a> {
         }
         for cont in self.cont_stack.iter().rev() {
             match cont {
-                Cont::VatCall { .. } | Cont::VatMakeModule(_) | Cont::VatMakeInit(_) => {
+                Cont::VatCall(_) | Cont::VatMakeModule(_) | Cont::VatMakeInit(_) => {
                     return None;
                 }
-                Cont::FnReturn { func_code_id, .. }
-                | Cont::GuardCheckAfter {
-                    after: GuardAfter::FnReturnDone { func_code_id, .. },
-                } => {
+                _ if let Some(func_code_id) = cont.finished_function() => {
                     if frame_idx > base && self.call_stack[frame_idx].is_transparent {
                         frame_idx -= 1;
                         continue;
