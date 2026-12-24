@@ -9676,18 +9676,24 @@ fn call_args_of(code: &CodeUnit, expr_id: ExprId) -> (&[PosArg], &[KwArg]) {
 }
 
 fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
-    match method_name.and_then(|n| n.as_str()) {
-        None | Some("op ()") => "the receiver of a call",
+    let Some(name) = method_name else {
+        return "the receiver of a call";
+    };
+    match name.as_str() {
+        Some("op ()") => "the receiver of a call",
         Some("op []") => "the receiver of a bracket form",
         Some("op [..]" | "op [..!]") => "the receiver of a slice form",
-        Some(name) if name.starts_with("get ") => "the receiver of a getter call",
+        _ if name.starts_with("get ") => "the receiver of a getter call",
         _ => "the receiver of a method call",
     }
 }
 
 fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
-    match method_name.and_then(|n| n.as_str()) {
-        None | Some("op ()") => "a call argument",
+    let Some(name) = method_name else {
+        return "a call argument";
+    };
+    match name.as_str() {
+        Some("op ()") => "a call argument",
         Some("op []") => "a bracket key",
         Some("op [..]" | "op [..!]") => "a slice bound",
         _ => "a method argument",
@@ -9702,8 +9708,8 @@ fn args_use_desc(method_name: &Wtf8String, keywords: bool) -> &'static str {
         (Some("op []"), true) => "the keyword arguments of a bracket form",
         (Some("op [..]" | "op [..!]"), false) => "the arguments of a slice form",
         (Some("op [..]" | "op [..!]"), true) => "the keyword arguments of a slice form",
-        (Some(n), false) if n.starts_with("get ") => "the arguments of a getter call",
-        (Some(n), true) if n.starts_with("get ") => "the keyword arguments of a getter call",
+        (_, false) if method_name.starts_with("get ") => "the arguments of a getter call",
+        (_, true) if method_name.starts_with("get ") => "the keyword arguments of a getter call",
         (_, false) => "the arguments of a method call",
         (_, true) => "the keyword arguments of a method call",
     }

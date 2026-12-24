@@ -3433,6 +3433,11 @@ export class Box {
                 "Expected the argument `a` in `* args:`; got `b`.",
             ),
             (
+                "---\nDoc.\n\n* args:\n  * é: A.\n---\nunused fn f(\"é\": a) => a\n",
+                ParseMode::Program,
+                "Expected the argument `a` in `* args:`, by the name it binds, not its keyword; got `é`.",
+            ),
+            (
                 "---\nDoc.\n* returns: Bad.\n---\nfn f() :: void {}\n=> f",
                 ParseMode::Program,
                 "Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`",

@@ -2711,6 +2711,27 @@ fn takes_text_which_is_not_ascii_as_utf8() {
         )
     );
 
+    // Long text, which is hashed in pieces.
+    assert_eq!(
+        value(r#"=> `${"", minWidth: 9000}`.map(fn (-, -) => "漢").hash(@fid1)"#),
+        "#base64[fid1:7Javc357doO8DOU1e7dHXMBT6Sd6-OefEYADETzDdgY]"
+    );
+
+    // How an error names a use of `void`, by the method's name.
+    let void = "Cannot use an expression which produces `void` as";
+    assert_eq!(
+        error(r#"([1][5])."é"()"#),
+        format!("e:1:1-14: {void} the receiver of a method call.")
+    );
+    assert_eq!(
+        error(r#"([1][5])."é""#),
+        format!("e:1:1-12: {void} the receiver of a getter call.")
+    );
+    assert_eq!(
+        error(r#"[1]."é"([1][5])"#),
+        format!("e:1:9-14: {void} a method argument.")
+    );
+
     // An AST node's tag.
     assert!(
         error(r#"vats.make(#"core.flan.ast.é@1"(null))"#)
