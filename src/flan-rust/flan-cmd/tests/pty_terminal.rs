@@ -101,7 +101,13 @@ impl PtySession {
             cmd.pre_exec(|| {
                 let mut set: libc::sigset_t = std::mem::zeroed();
                 libc::sigemptyset(&mut set);
-                for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+                for sig in [
+                    libc::SIGINT,
+                    libc::SIGQUIT,
+                    libc::SIGTERM,
+                    libc::SIGHUP,
+                    libc::SIGTSTP,
+                ] {
                     libc::signal(sig, libc::SIG_DFL);
                     libc::sigaddset(&mut set, sig);
                 }
@@ -409,14 +415,22 @@ fn interactive_session_preserves_three_pasted_lines_during_query() {
 #[test]
 fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
     let required = libc::ECHO | libc::ICANON | libc::ISIG;
+    let raw_non_sig = libc::ECHO | libc::ICANON;
 
     // 1. Batch `--eval` killed by SIGTERM while waiting for OSC 11 / DA1 replies.
+    //    `ISIG` stays on so terminal signal keys take effect immediately.
     let mut batch_term = PtySession::spawn(&["--eval", "123"]);
     batch_term.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    let during_term = batch_term.tty_lflag();
     assert_eq!(
-        batch_term.tty_lflag() & required,
+        during_term & raw_non_sig,
         0,
-        "expected raw mode while waiting on color query"
+        "expected non-canonical no-echo mode while waiting on color query"
+    );
+    assert_eq!(
+        during_term & libc::ISIG,
+        libc::ISIG,
+        "expected ISIG preserved while waiting on batch color query"
     );
     batch_term.send_signal(libc::SIGTERM);
     let (status, _) = batch_term.wait_exit_keeping_pty(Duration::from_secs(5));
@@ -436,10 +450,16 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
     // 2. Batch `--eval` killed by SIGINT preserves interrupt exit and restores terminal.
     let mut batch_int = PtySession::spawn(&["--eval", "123"]);
     batch_int.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    let during_int = batch_int.tty_lflag();
     assert_eq!(
-        batch_int.tty_lflag() & required,
+        during_int & raw_non_sig,
         0,
-        "expected raw mode while waiting on color query"
+        "expected non-canonical no-echo mode while waiting on color query"
+    );
+    assert_eq!(
+        during_int & libc::ISIG,
+        libc::ISIG,
+        "expected ISIG preserved while waiting on batch color query"
     );
     batch_int.send_signal(libc::SIGINT);
     let (status, _) = batch_int.wait_exit_keeping_pty(Duration::from_secs(5));
@@ -978,5 +998,403 @@ dev.close()
     assert!(
         out.contains("true") && out.contains("\"#1e2f3a\"") && out.contains("#0x[68690a]"),
         "expected [true, \"#1e2f3a\", #0x[68690a]] in output, got: {out:?}"
+    );
+}
+
+#[test]
+fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty() {
+    // 1. Ctrl-C and Ctrl-\ typed during a batch color query (both with no
+    //    reply and amid a cut-off reply) end the exchange right away and
+    //    restore exact termios settings without `PENDIN`.
+    for &(key, expected_sig, cut_off) in &[
+        (&b"\x03"[..], libc::SIGINT, false),
+        (&b"\x03"[..], libc::SIGINT, true),
+        (&b"\x1c"[..], libc::SIGQUIT, false),
+        (&b"\x1c"[..], libc::SIGQUIT, true),
+    ] {
+        let mut sess = PtySession::spawn(&["--eval", "5"]);
+        sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        if cut_off {
+            sess.write_all(b"\x1b]11;rgb:");
+            std::thread::sleep(Duration::from_millis(20));
+            sess.write_all(b"ab");
+        }
+        let sent = Instant::now();
+        sess.write_all(key);
+        let (status, _) = sess.wait_exit_keeping_pty(Duration::from_secs(5));
+        assert_eq!(
+            status.signal(),
+            Some(expected_sig),
+            "key={key:?} cut_off={cut_off}: expected signal {expected_sig}, got {status:?}"
+        );
+        assert!(
+            sent.elapsed() < Duration::from_millis(700),
+            "key={key:?} cut_off={cut_off}: waited too long ({:?})",
+            sent.elapsed()
+        );
+        let after = sess.tty_lflag();
+        assert_eq!(
+            after, sess.orig_lflag,
+            "key={key:?} cut_off={cut_off}: termios changed before={:#x} after={after:#x}",
+            sess.orig_lflag
+        );
+    }
+
+    // 2. Custom `stty` `VINTR` key (`Ctrl-G` = 0x07) is honored during a query,
+    //    while `Ctrl-C` (0x03) is treated as ordinary input.
+    {
+        let mut sess = PtySession::spawn(&[
+            "--tty=none",
+            "--eval",
+            "terminal.queryBackground(); while (true) {}",
+        ]);
+        let mut t: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(sess.master, &mut t) }, 0);
+        t.c_cc[libc::VINTR] = 0x07;
+        assert_eq!(
+            unsafe { libc::tcsetattr(sess.master, libc::TCSANOW, &t) },
+            0
+        );
+        sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        let sent = Instant::now();
+        sess.write_all(b"\x07");
+        let (status, _) = sess.wait_exit_keeping_pty(Duration::from_secs(5));
+        assert_eq!(status.signal(), Some(libc::SIGINT));
+        assert!(sent.elapsed() < Duration::from_millis(700));
+        assert_eq!(sess.tty_lflag(), sess.orig_lflag);
+    }
+
+    // 3. Interactive entry: Ctrl-C during `terminal.queryBackground()`
+    //    interrupts the entry immediately and keeps text typed before and
+    //    after it (`4`, Ctrl-C, `0 + 2\r` -> `42`).
+    {
+        let mut repl = PtySession::spawn(&[]);
+        repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        repl.write_all(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c");
+        repl.read_until(PROMPT_READY, Duration::from_secs(5));
+        let mark = repl.buf.len();
+        repl.write_all(b"terminal.queryBackground(); while (true) { }\r");
+        repl.read_until_from(mark, TERMINAL_QUERY, Duration::from_secs(5));
+        repl.write_all(b"4");
+        std::thread::sleep(Duration::from_millis(30));
+        repl.write_all(b"\x030 + 2\r");
+        repl.read_until_from(mark, b"42", Duration::from_secs(5));
+        repl.read_until_from(mark, PROMPT_READY, Duration::from_secs(5));
+        repl.write_all(b"\x04");
+        let (status, out) = repl.wait_exit(Duration::from_secs(5));
+        assert!(status.success(), "entry ^C failed: {status:?}, out={out:?}");
+        assert!(out.contains("Interrupted."), "missing Interrupted: {out:?}");
+    }
+
+    // 4. Interactive entry: Ctrl-\ during `terminal.queryBackground()` ends by
+    //    SIGQUIT and restores termios.
+    {
+        let mut repl = PtySession::spawn(&[]);
+        repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        repl.write_all(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c");
+        repl.read_until(PROMPT_READY, Duration::from_secs(5));
+        let mark = repl.buf.len();
+        repl.write_all(b"terminal.queryBackground()\r");
+        repl.read_until_from(mark, TERMINAL_QUERY, Duration::from_secs(5));
+        repl.write_all(b"\x1c");
+        let (status, _) = repl.wait_exit_keeping_pty(Duration::from_secs(5));
+        assert_eq!(status.signal(), Some(libc::SIGQUIT));
+        assert_eq!(repl.tty_lflag(), repl.orig_lflag);
+    }
+
+    // 5. `TERM=dumb` with `--tty={ color: @ansi16 }`: keys typed during startup
+    //    query act as if typed at the prompt (`1 + 10`, discard `xy`, `40 + 2`).
+    {
+        let mut dumb = PtySession::spawn_with_term(&["--tty={ color: @ansi16 }"], "dumb");
+        dumb.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+        dumb.write_all(b"1 + 10\rxy\x0340 + 2\r");
+        dumb.read_until(b"42", Duration::from_secs(5));
+        dumb.write_all(b"\x04");
+        let (status, out) = dumb.wait_exit(Duration::from_secs(5));
+        assert!(
+            status.success(),
+            "dumb early ^C failed: {status:?}, out={out:?}"
+        );
+        assert!(out.contains("11"), "missing 11 in {out:?}");
+        assert!(out.contains("42"), "missing 42 in {out:?}");
+        assert!(!out.contains("Unexpected"), "xy was not discarded: {out:?}");
+    }
+}
+
+#[test]
+fn ctrl_z_during_color_query_restores_termios_stops_and_asks_anew_or_keeps_reply() {
+    use std::ffi::CString;
+
+    // Runs `flan` in a foreground process group under a session leader so
+    // `SIGTSTP` actually stops the child, verifies termios at stop, resumes it
+    // with `SIGCONT`, and returns `(exit_status, asked_count, output)`.
+    let run_with_job_control = |eval_src: &str, with_reply: bool| -> (libc::c_int, usize, String) {
+        let (master, slave) = open_pty();
+        let mut before: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut before) }, 0);
+        before.c_lflag &= !libc::PENDIN;
+        assert_eq!(
+            unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &before) },
+            0
+        );
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut before) }, 0);
+
+        let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+        assert!(flags >= 0);
+        assert_eq!(
+            unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) },
+            0
+        );
+
+        let mut pipe_fds = [-1 as libc::c_int; 2];
+        assert_eq!(unsafe { libc::pipe(pipe_fds.as_mut_ptr()) }, 0);
+
+        let bin = CString::new(env!("CARGO_BIN_EXE_flan")).unwrap();
+        let arg_tty = CString::new("--tty=none").unwrap();
+        let arg_eval = CString::new("--eval").unwrap();
+        let arg_src = CString::new(eval_src).unwrap();
+
+        let lead = unsafe { libc::fork() };
+        assert!(lead >= 0);
+        if lead == 0 {
+            unsafe {
+                libc::close(master);
+                libc::close(pipe_fds[0]);
+                if libc::setsid() < 0 {
+                    libc::_exit(90);
+                }
+                if libc::ioctl(slave, libc::TIOCSCTTY as libc::c_ulong, 0) < 0 {
+                    libc::_exit(91);
+                }
+                libc::signal(libc::SIGTTOU, libc::SIG_IGN);
+                let child = libc::fork();
+                if child < 0 {
+                    libc::_exit(92);
+                }
+                if child == 0 {
+                    libc::close(pipe_fds[1]);
+                    libc::setpgid(0, 0);
+                    libc::tcsetpgrp(slave, libc::getpid());
+                    libc::signal(libc::SIGTTOU, libc::SIG_DFL);
+                    let mut set: libc::sigset_t = std::mem::zeroed();
+                    libc::sigemptyset(&mut set);
+                    for sig in [
+                        libc::SIGINT,
+                        libc::SIGQUIT,
+                        libc::SIGTERM,
+                        libc::SIGHUP,
+                        libc::SIGTSTP,
+                    ] {
+                        libc::signal(sig, libc::SIG_DFL);
+                        libc::sigaddset(&mut set, sig);
+                    }
+                    libc::sigprocmask(libc::SIG_UNBLOCK, &set, std::ptr::null_mut());
+                    for fd in 0..3 {
+                        libc::dup2(slave, fd);
+                    }
+                    if slave > 2 {
+                        libc::close(slave);
+                    }
+                    let argv = [
+                        bin.as_ptr(),
+                        arg_tty.as_ptr(),
+                        arg_eval.as_ptr(),
+                        arg_src.as_ptr(),
+                        std::ptr::null(),
+                    ];
+                    libc::execv(bin.as_ptr(), argv.as_ptr());
+                    libc::_exit(99);
+                }
+
+                let mut stop_ok: u8 = 0;
+                let mut stops: u8 = 0;
+                let mut st: libc::c_int = 0;
+                loop {
+                    let r = libc::waitpid(child, &mut st, libc::WUNTRACED);
+                    if r < 0 {
+                        if io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                            continue;
+                        }
+                        libc::_exit(93);
+                    }
+                    if libc::WIFSTOPPED(st) {
+                        stops = stops.saturating_add(1);
+                        let mut cur: libc::termios = std::mem::zeroed();
+                        if libc::tcgetattr(slave, &mut cur) == 0
+                            && (cur.c_lflag & !libc::PENDIN) == (before.c_lflag & !libc::PENDIN)
+                        {
+                            stop_ok = 1;
+                        }
+                        libc::usleep(100_000);
+                        libc::kill(-child, libc::SIGCONT);
+                        continue;
+                    }
+                    break;
+                }
+                let mut after: libc::termios = std::mem::zeroed();
+                let after_ok: u8 = u8::from(
+                    libc::tcgetattr(slave, &mut after) == 0 && after.c_lflag == before.c_lflag,
+                );
+                let exit_code: u8 = if libc::WIFEXITED(st) {
+                    libc::WEXITSTATUS(st) as u8
+                } else {
+                    255
+                };
+                let report = [exit_code, stops, stop_ok, after_ok];
+                let _ = libc::write(pipe_fds[1], report.as_ptr().cast(), report.len());
+                libc::close(pipe_fds[1]);
+                libc::close(slave);
+                libc::_exit(0);
+            }
+        }
+
+        unsafe {
+            libc::close(slave);
+            libc::close(pipe_fds[1]);
+        }
+
+        let ans = b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c";
+        let mut buf = Vec::new();
+        let mut sent_z = false;
+        let mut sent_ans2 = false;
+        let deadline = Instant::now() + Duration::from_secs(6);
+
+        let write_m = |data: &[u8]| {
+            let mut off = 0;
+            while off < data.len() {
+                let n =
+                    unsafe { libc::write(master, data[off..].as_ptr().cast(), data.len() - off) };
+                if n > 0 {
+                    off += n as usize;
+                } else {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+        };
+
+        let mut report = [0u8; 4];
+        let mut got_report = false;
+        while Instant::now() < deadline {
+            let mut tmp = [0u8; 4096];
+            let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+            if n > 0 {
+                buf.extend_from_slice(&tmp[..n as usize]);
+            }
+            let q_count = buf
+                .windows(TERMINAL_QUERY.len())
+                .filter(|w| *w == TERMINAL_QUERY)
+                .count();
+            if q_count >= 1 && !sent_z {
+                sent_z = true;
+                if with_reply {
+                    let mut payload = vec![0x1a];
+                    payload.extend_from_slice(ans);
+                    write_m(&payload);
+                } else {
+                    write_m(b"ab\n");
+                    std::thread::sleep(Duration::from_millis(30));
+                    write_m(b"\x1a");
+                }
+            }
+            if !with_reply && q_count >= 2 && !sent_ans2 {
+                sent_ans2 = true;
+                write_m(ans);
+            }
+
+            let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+            let fds = unsafe {
+                let p = fds.as_mut_ptr();
+                libc::FD_ZERO(p);
+                libc::FD_SET(pipe_fds[0], p);
+                fds.assume_init_mut()
+            };
+            let mut tv = libc::timeval {
+                tv_sec: 0,
+                tv_usec: 10_000,
+            };
+            let rc = unsafe {
+                libc::select(
+                    pipe_fds[0] + 1,
+                    fds,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    &mut tv,
+                )
+            };
+            if rc > 0 {
+                let r =
+                    unsafe { libc::read(pipe_fds[0], report.as_mut_ptr().cast(), report.len()) };
+                if r == 4 {
+                    got_report = true;
+                    // Drain any remaining PTY master output.
+                    loop {
+                        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+                        if n > 0 {
+                            buf.extend_from_slice(&tmp[..n as usize]);
+                        } else {
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        let mut lead_st: libc::c_int = 0;
+        if !got_report {
+            unsafe {
+                libc::kill(lead, libc::SIGKILL);
+            }
+        }
+        unsafe {
+            libc::waitpid(lead, &mut lead_st, 0);
+            libc::close(master);
+            libc::close(pipe_fds[0]);
+        }
+        assert!(got_report, "timed out waiting for job-control child");
+        assert_eq!(report[1], 1, "expected exactly 1 stop, got {}", report[1]);
+        assert_eq!(report[2], 1, "termios was not restored at stop");
+        assert_eq!(report[3], 1, "termios (or PENDIN) was not restored at exit");
+        let q_count = buf
+            .windows(TERMINAL_QUERY.len())
+            .filter(|w| *w == TERMINAL_QUERY)
+            .count();
+        (
+            libc::c_int::from(report[0]),
+            q_count,
+            String::from_utf8_lossy(&buf).into_owned(),
+        )
+    };
+
+    // Case A: Ctrl-Z with no answer to the first query asks anew and keeps typed text.
+    let (code, asked, out) = run_with_job_control(
+        "const c = terminal.queryBackground() ?? \"none\"; stdout.printStr(`got ${c} ${stdin.readSome(9)}`)",
+        false,
+    );
+    assert_eq!(code, 0, "out={out:?}");
+    assert_eq!(
+        asked, 2,
+        "expected 2 queries after Ctrl-Z without reply: {out:?}"
+    );
+    assert!(
+        out.contains("got #000000 #0x[61620a]"),
+        "expected color and kept text in {out:?}"
+    );
+
+    // Case B: Ctrl-Z typed together with the reply keeps the reply without
+    // echoing it or asking a second time.
+    let (code, asked, out) = run_with_job_control(
+        "const c = terminal.queryBackground() ?? \"none\"; stdout.printStr(`got ${c}`)",
+        true,
+    );
+    assert_eq!(code, 0, "out={out:?}");
+    assert_eq!(
+        asked, 1,
+        "expected 1 query when reply came with Ctrl-Z: {out:?}"
+    );
+    assert!(out.contains("got #000000"), "expected color in {out:?}");
+    assert!(
+        !out.contains("^[]11;"),
+        "reply must not be echoed on Ctrl-Z: {out:?}"
     );
 }
