@@ -581,8 +581,8 @@ export class TemplateRenderer {
 
   /**
    * Prints a value in a format to text, compact unless the options give a
-   * layout (or the format has only one), or give an `indent`, which asks for
-   * the indented layout.
+   * layout (or the format has only one), or give an `indent` or `maxLines`,
+   * which asks for the indented layout.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format.
@@ -594,7 +594,8 @@ export class TemplateRenderer {
 
     if ((format !== PrintFormat.FVJ1)
         && !options.some(([key]) => (key === PrintFormat.KEY_LAYOUT)
-          || (key === PrintFormat.KEY_INDENT))) {
+          || (key === PrintFormat.KEY_INDENT)
+          || (key === PrintFormat.KEY_MAX_LINES))) {
       all.push([PrintFormat.KEY_LAYOUT, new FabricSymbol(PrintFormat.COMPACT)]);
     }
 

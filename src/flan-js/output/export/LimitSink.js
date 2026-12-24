@@ -5,10 +5,10 @@ import { SpanKind } from '#x/SpanKind';
 
 /**
  * An output sink that passes what it is given on to another sink, up to a limit
- * on the length of the text, and at the first piece which would go past it,
- * calls a breaker: a function which does not return, but throws what its maker
- * catches around the whole write. So the writer stops wherever it is, and does
- * not itself know that there is a limit.
+ * on the length of the text and another on its lines, and at the first piece
+ * which would go past either, calls a breaker: a function which does not
+ * return, but throws what its maker catches around the whole write. So the
+ * writer stops wherever it is, and does not itself know that there is a limit.
  *
  * What is passed on is whole pieces only, never part of one, since part of a
  * number or of a string would read as another. (A piece is what a call of
@@ -26,7 +26,12 @@ export class LimitSink {
   /** @type {number} How many more code points may be passed on. */
   #room;
 
-  /** @type {() => never} Function called at the limit, which throws. */
+  /** @type {number} How many more line ends may be passed on. */
+  #lineRoom;
+
+  /**
+   * @type {(limit: string) => never} Function called at a limit, which throws.
+   */
   #breaker;
 
   /**
@@ -38,6 +43,9 @@ export class LimitSink {
   /** @type {number} How many code points are in {@link #held}. */
   #heldLength = 0;
 
+  /** @type {number} How many line ends are in {@link #held}. */
+  #heldLines = 0;
+
   /** @type {boolean} Whether nothing has been passed on. */
   #isEmpty = true;
 
@@ -45,24 +53,32 @@ export class LimitSink {
    * Constructs an instance.
    *
    * @param {IntfOutputSink} out Where the text goes.
-   * @param {number} limit The most code points to pass on, a positive integer.
-   *   Line ends and indentation count.
-   * @param {() => never} breaker Function called in place of passing on what
-   *   would go past the limit. It must throw, and the instance is of no more
-   *   use once it has.
+   * @param {number} maxLength The most code points to pass on, a positive
+   *   integer, or `Infinity` for no limit. Line ends and indentation count.
+   * @param {number} maxLines The most lines to pass on, likewise.
+   * @param {(limit: string) => never} breaker Function called in place of
+   *   passing on what would go past a limit, with which limit it is,
+   *   {@link LimitSink.LENGTH} or {@link LimitSink.LINES} (which it is where
+   *   both are passed). It must throw, and the instance is of no more use once
+   *   it has.
    */
-  constructor(out, limit, breaker) {
+  constructor(out, maxLength, maxLines, breaker) {
     if (typeof out?.emit !== 'function') {
       throw FlanArgError.mustBe('out', 'IntfOutputSink');
-    } else if (!(Number.isSafeInteger(limit) && (limit >= 1))) {
-      throw FlanArgError.mustBe('limit', 'positive integer');
+    } else if (!LimitSink.#isLimit(maxLength)) {
+      throw FlanArgError.mustBeOneOf(
+        'maxLength', ['positive integer', 'Infinity']);
+    } else if (!LimitSink.#isLimit(maxLines)) {
+      throw FlanArgError.mustBeOneOf(
+        'maxLines', ['positive integer', 'Infinity']);
     } else if (typeof breaker !== 'function') {
       throw FlanArgError.mustBe('breaker', 'function');
     }
 
-    this.#out     = out;
-    this.#room    = limit;
-    this.#breaker = breaker;
+    this.#out      = out;
+    this.#room     = maxLength;
+    this.#lineRoom = maxLines - 1;
+    this.#breaker  = breaker;
   }
 
   //
@@ -87,7 +103,7 @@ export class LimitSink {
       this.#held.push([kind, text]);
       this.#heldLength += length;
     } else {
-      this.#take(length);
+      this.#take(length, 0);
       this.#out.emit(kind, text);
     }
   }
@@ -95,7 +111,7 @@ export class LimitSink {
   /**
    * Passes on text laid out in lines and groups, as
    * `IntfOutputSink.emitLines()` specifies: all of it at once if it is within
-   * the limit, and otherwise a group at a time, up to the limit.
+   * the limits, and otherwise a group at a time, up to the one reached.
    *
    * @param {SpanKind} kind The kind of each group.
    * @param {string} text The text, with nothing between its groups: digits, as
@@ -117,8 +133,9 @@ export class LimitSink {
     const length = text.length + (groups - lines)
       + (lines * (1 + indentation.length));
 
-    if ((this.#heldLength + length) <= this.#room) {
-      this.#take(length);
+    if (((this.#heldLength + length) <= this.#room)
+        && ((this.#heldLines + lines) <= this.#lineRoom)) {
+      this.#take(length, lines);
       this.#out.emitLines(kind, text, lineLength, groupLength, indentation);
       return;
     }
@@ -139,7 +156,7 @@ export class LimitSink {
    * which is held: passes that on, or calls the breaker if it is not.
    */
   end() {
-    this.#take(0);
+    this.#take(0, 0);
   }
 
   /**
@@ -150,23 +167,29 @@ export class LimitSink {
   newline(indentation) {
     this.#held.push([null, indentation]);
     this.#heldLength += 1 + indentation.length;
+    this.#heldLines++;
   }
 
   /**
    * Makes ready to pass on text of a given length: calls the breaker if the
-   * text would go past the limit, with what is held before it, and otherwise
+   * text would go past a limit, with what is held before it, and otherwise
    * passes on what is held.
    *
    * @param {number} length The length, in code points.
+   * @param {number} lines How many line ends are in the text.
    */
-  #take(length) {
-    const total = this.#heldLength + length;
+  #take(length, lines) {
+    const total      = this.#heldLength + length;
+    const totalLines = this.#heldLines + lines;
 
-    if (total > this.#room) {
-      this.#breaker();
+    if (totalLines > this.#lineRoom) {
+      this.#breaker(LimitSink.LINES);
+    } else if (total > this.#room) {
+      this.#breaker(LimitSink.LENGTH);
     }
 
     this.#room -= total;
+    this.#lineRoom -= totalLines;
     this.#isEmpty = false;
 
     if (this.#held.length !== 0) {
@@ -180,6 +203,7 @@ export class LimitSink {
 
       this.#held       = [];
       this.#heldLength = 0;
+      this.#heldLines  = 0;
     }
   }
 
@@ -187,8 +211,25 @@ export class LimitSink {
   // Static members
   //
 
+  /** @type {string} The limit on the length, as a breaker is given it. */
+  static LENGTH = 'length';
+
+  /** @type {string} The limit on the lines, as a breaker is given it. */
+  static LINES = 'lines';
+
   /** @type {RegExp} Matcher for a surrogate pair. */
   static #PAIR_REGEX = /[\ud800-\udbff][\udc00-\udfff]/;
+
+  /**
+   * Indicates whether an argument is a limit.
+   *
+   * @param {number} value The argument.
+   * @returns {boolean} `true` iff it is.
+   */
+  static #isLimit(value) {
+    return (value === Infinity)
+      || (Number.isSafeInteger(value) && (value >= 1));
+  }
 
   /**
    * Gets the length of a piece of text, in code points.

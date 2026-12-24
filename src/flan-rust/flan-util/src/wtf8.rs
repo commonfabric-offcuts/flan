@@ -1,15 +1,19 @@
-//! WTF-8 string representation for Flan `string` and `symbol` values.
+//! Generalized UTF-8 string representation for Flan `string` and `symbol`
+//! values.
 //!
 //! A Flan string is a sequence of Unicode code points (`0..=0x10ffff`),
-//! unpaired surrogates (`0xd800..=0xdfff`) included. A Rust [`String`] cannot
-//! hold unpaired surrogates, so we encode strings as well-formed WTF-8 (a
-//! superset of UTF-8 in which unpaired surrogates take their 3-byte UTF-8-like
-//! encoding, and adjacent lead and trail surrogates always merge into a single
-//! 4-byte supplementary scalar value).
+//! surrogates (`0xd800..=0xdfff`) included, with no code point changed by what
+//! is beside it. A Rust [`String`] cannot hold surrogates, so we encode strings
+//! as _generalized UTF-8_ (a superset of UTF-8 in which every surrogate takes
+//! its 3-byte UTF-8-like encoding, and a lead surrogate directly before a trail
+//! surrogate stays two 3-byte sequences rather than merging — unlike strict
+//! WTF-8, which forbids a split surrogate pair).
 //!
-//! Because WTF-8 preserves code point order in byte order, [`Wtf8String`]'s
-//! `Ord` implementation compares raw bytes directly and matches Flan's
-//! code-point ordering for strings, symbols, and sorted record keys.
+//! Because generalized UTF-8 preserves code point order in byte order (a
+//! supplementary scalar value is 4 bytes, `F0..F4`, while a split surrogate
+//! pair is two 3-byte sequences starting with `ED`), [`Wtf8String`]'s `Ord`
+//! implementation compares raw bytes directly and matches Flan's code-point
+//! ordering for strings, symbols, and sorted record keys.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -19,9 +23,6 @@ use std::sync::{Arc, LazyLock};
 
 /// First surrogate code point (`U+D800`).
 const SURROGATE_START: u32 = 0xd800;
-
-/// First trail (low) surrogate code point (`U+DC00`).
-const TRAIL_SURROGATE_START: u32 = 0xdc00;
 
 /// Last surrogate code point (`U+DFFF`).
 const SURROGATE_END: u32 = 0xdfff;
@@ -117,9 +118,9 @@ impl std::error::Error for InvalidCodePoint {}
 
 /// Mutable builder for a [`Wtf8String`].
 ///
-/// Maintains the WTF-8 well-formedness invariant: whenever a lead surrogate
-/// (`0xd800..=0xdbff`) is followed by a trail surrogate (`0xdc00..=0xdfff`),
-/// the pair is combined into a single supplementary scalar value.
+/// Stores generalized UTF-8: every code point (`0..=0x10ffff`), surrogates
+/// included, is encoded directly without merging adjacent lead and trail
+/// surrogates.
 #[derive(Clone, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Wtf8Buf {
     bytes: Vec<u8>,
@@ -168,48 +169,21 @@ impl Wtf8Buf {
             .extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
     }
 
-    /// Appends a single Unicode code point (`0..=0x10ffff`), unpaired
-    /// surrogates included.
-    ///
-    /// If the buffer ends with a lead surrogate and `cp` is a trail surrogate,
-    /// they are merged into the corresponding supplementary scalar value.
+    /// Appends a single Unicode code point (`0..=0x10ffff`), surrogates
+    /// included, without merging adjacent surrogates.
     pub fn push_code_point(&mut self, cp: u32) -> Result<(), InvalidCodePoint> {
         if cp > MAX_CODE_POINT {
             return Err(InvalidCodePoint(cp));
-        }
-
-        if is_trail_surrogate(cp)
-            && let Some(lead) = trailing_lead_surrogate(&self.bytes)
-        {
-            let combined = combine_surrogates(lead, cp);
-            self.bytes.truncate(self.bytes.len() - 3);
-            self.push_char(combined);
-            return Ok(());
         }
 
         encode_code_point(cp, &mut self.bytes);
         Ok(())
     }
 
-    /// Appends another [`Wtf8String`], merging a surrogate pair across the
-    /// boundary if one forms.
+    /// Appends another [`Wtf8String`] without merging surrogates across the
+    /// boundary.
     pub fn push_wtf8(&mut self, other: &Wtf8String) {
-        let other_bytes = other.as_bytes();
-        if other_bytes.is_empty() {
-            return;
-        }
-
-        if let Some(lead) = trailing_lead_surrogate(&self.bytes)
-            && let Some(trail) = leading_trail_surrogate(other_bytes)
-        {
-            let combined = combine_surrogates(lead, trail);
-            self.bytes.truncate(self.bytes.len() - 3);
-            self.push_char(combined);
-            self.bytes.extend_from_slice(&other_bytes[3..]);
-            return;
-        }
-
-        self.bytes.extend_from_slice(other_bytes);
+        self.bytes.extend_from_slice(other.as_bytes());
     }
 
     /// Finishes building and returns an immutable [`Wtf8String`].
@@ -322,13 +296,13 @@ static ASCII_WTF8: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
     })
 });
 
-/// An immutable WTF-8 string holding zero or more Unicode code points,
-/// unpaired surrogates included.
+/// An immutable generalized UTF-8 string holding zero or more Unicode code
+/// points, surrogates (including split surrogate pairs) included.
 ///
 /// Cloning is O(1) via reference-counted storage. Ordering (`Ord`) compares raw
-/// WTF-8 bytes, which equals code point lexicographical order. A long string
-/// is made with a code-point index, shared by its clones, so that `text[i]` and
-/// finding the ends of `text[a..b]` are O(1).
+/// generalized UTF-8 bytes, which equals code point lexicographical order. A
+/// long string is made with a code-point index, shared by its clones, so that
+/// `text[i]` and finding the ends of `text[a..b]` are O(1).
 #[derive(Clone)]
 pub struct Wtf8String {
     inner: Arc<Wtf8Inner>,
@@ -421,10 +395,10 @@ impl Wtf8String {
         }
     }
 
-    /// Creates a [`Wtf8String`] from a sequence of Unicode code points.
+    /// Creates a [`Wtf8String`] from a sequence of Unicode code points without
+    /// merging adjacent surrogates.
     ///
-    /// Adjacent lead and trail surrogates merge into supplementary scalar
-    /// values. Returns [`InvalidCodePoint`] if any item exceeds `0x10ffff`.
+    /// Returns [`InvalidCodePoint`] if any item exceeds `0x10ffff`.
     pub fn from_code_points(iter: impl IntoIterator<Item = u32>) -> Result<Self, InvalidCodePoint> {
         let mut buf = Wtf8Buf::new();
         for cp in iter {
@@ -451,11 +425,32 @@ impl Wtf8String {
         self.as_bytes().is_empty()
     }
 
-    /// Returns `Some(&str)` if the string contains no unpaired surrogates
-    /// (that is, it is valid UTF-8), or `None` if it contains any unpaired
-    /// surrogate.
+    /// Returns `Some(&str)` if the string contains no surrogates (that is, it
+    /// is valid UTF-8), or `None` if it contains any surrogate.
     pub fn as_str(&self) -> Option<&str> {
         std::str::from_utf8(self.as_bytes()).ok()
+    }
+
+    /// Returns `true` if the string contains a lead surrogate
+    /// (`0xd800..=0xdbff`) directly followed by a trail surrogate
+    /// (`0xdc00..=0xdfff`).
+    pub fn has_split_surrogate_pair(&self) -> bool {
+        let bytes = self.as_bytes();
+        let mut i = 0;
+        while i + 6 <= bytes.len() {
+            let Some(rel) = bytes[i..bytes.len() - 5].iter().position(|&b| b == 0xed) else {
+                return false;
+            };
+            let pos = i + rel;
+            if (0xa0..=0xaf).contains(&bytes[pos + 1])
+                && bytes[pos + 3] == 0xed
+                && (0xb0..=0xbf).contains(&bytes[pos + 4])
+            {
+                return true;
+            }
+            i = pos + 3;
+        }
+        false
     }
 
     /// Returns an iterator over the string's Unicode code points (`u32`).
@@ -631,8 +626,8 @@ impl Wtf8String {
         Self::from_valid_bytes(&bytes[start_byte..end_byte])
     }
 
-    /// Concatenates `self` and `other`, merging a surrogate pair across the
-    /// boundary if one forms.
+    /// Concatenates `self` and `other` without merging surrogates across the
+    /// boundary.
     pub fn concat(&self, other: &Self) -> Self {
         if self.is_empty() {
             return other.clone();
@@ -763,25 +758,10 @@ impl Iterator for Wtf8CodePoints<'_> {
     }
 }
 
-/// Returns `true` if `cp` is a trail (low) surrogate (`0xdc00..=0xdfff`).
-#[inline]
-const fn is_trail_surrogate(cp: u32) -> bool {
-    cp >= TRAIL_SURROGATE_START && cp <= SURROGATE_END
-}
-
 /// Returns `true` if `cp` is any UTF-16 surrogate (`0xd800..=0xdfff`).
 #[inline]
 pub const fn is_surrogate(cp: u32) -> bool {
     cp >= SURROGATE_START && cp <= SURROGATE_END
-}
-
-/// Combines a lead surrogate and a trail surrogate into a supplementary scalar
-/// value.
-#[inline]
-fn combine_surrogates(lead: u32, trail: u32) -> char {
-    let scalar = 0x1_0000 + ((lead - SURROGATE_START) << 10) + (trail - TRAIL_SURROGATE_START);
-    // The arithmetic above always yields a value in `0x10000..=0x10ffff`.
-    char::from_u32(scalar).expect("surrogate pair combines to a valid scalar value")
 }
 
 /// Encodes a single code point (`0..=0x10ffff`) into `buf`, returning the
@@ -858,44 +838,8 @@ fn decode_one(bytes: &[u8]) -> (u32, usize) {
     }
 }
 
-/// Returns the trailing lead surrogate if `bytes` ends with a 3-byte encoded
-/// lead surrogate (`ED A0..AF 80..BF`).
-#[inline]
-fn trailing_lead_surrogate(bytes: &[u8]) -> Option<u32> {
-    let len = bytes.len();
-    if len < 3 {
-        return None;
-    }
-    let b0 = bytes[len - 3];
-    let b1 = bytes[len - 2];
-    let b2 = bytes[len - 1];
-    if b0 == 0xed && (0xa0..=0xaf).contains(&b1) {
-        let cp = (u32::from(b0 & 0x0f) << 12) | (u32::from(b1 & 0x3f) << 6) | u32::from(b2 & 0x3f);
-        Some(cp)
-    } else {
-        None
-    }
-}
-
-/// Returns the leading trail surrogate if `bytes` begins with a 3-byte encoded
-/// trail surrogate (`ED B0..BF 80..BF`).
-#[inline]
-fn leading_trail_surrogate(bytes: &[u8]) -> Option<u32> {
-    if bytes.len() < 3 {
-        return None;
-    }
-    let b0 = bytes[0];
-    let b1 = bytes[1];
-    let b2 = bytes[2];
-    if b0 == 0xed && (0xb0..=0xbf).contains(&b1) {
-        let cp = (u32::from(b0 & 0x0f) << 12) | (u32::from(b1 & 0x3f) << 6) | u32::from(b2 & 0x3f);
-        Some(cp)
-    } else {
-        None
-    }
-}
-
-/// Formats WTF-8 bytes for `Debug`, escaping unpaired surrogates as `\u{xxxx}`.
+/// Formats generalized UTF-8 bytes for `Debug`, escaping surrogates as
+/// `\u{xxxx}`.
 fn fmt_wtf8_debug(bytes: &[u8], f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.write_str("\"")?;
     let mut pos = 0;
@@ -949,30 +893,92 @@ mod tests {
     }
 
     #[test]
-    fn merges_lead_and_trail_surrogates_like_flan() {
-        // Matches `conformance/fval1/types/string/string-conversions/source-11.fval`:
-        // `"\u{d83d, de00}\u{dc00}\u{d800}"` -> `"😀\u{dc00,d800}"`.
+    fn preserves_split_lead_and_trail_surrogates() {
         let s = Wtf8String::from_code_points([0xd83d, 0xde00, 0xdc00, 0xd800]).unwrap();
         assert_eq!(
             s.code_points().collect::<Vec<_>>(),
-            vec![0x1f600, 0xdc00, 0xd800]
+            vec![0xd83d, 0xde00, 0xdc00, 0xd800]
         );
-        assert_eq!(s.code_point_len(), 3);
+        assert_eq!(s.code_point_len(), 4);
+        assert_eq!(s.as_str(), None);
+        assert!(s.has_split_surrogate_pair());
+        assert_ne!(
+            s,
+            Wtf8String::from_code_points([0x1f600, 0xdc00, 0xd800]).unwrap()
+        );
     }
 
     #[test]
-    fn concat_merges_surrogate_pair_across_boundary() {
+    fn concat_keeps_surrogate_pair_split_across_boundary() {
         let lead = Wtf8String::from_code_points([0x61, 0xd83d]).unwrap();
         let trail = Wtf8String::from_code_points([0xde00, 0x62]).unwrap();
         let joined = lead.concat(&trail);
-        assert_eq!(joined.as_str(), Some("a😀b"));
-        assert_eq!(joined.code_point_len(), 3);
+        assert_eq!(joined.as_str(), None);
+        assert_eq!(
+            joined.code_points().collect::<Vec<_>>(),
+            vec![0x61, 0xd83d, 0xde00, 0x62]
+        );
+        assert_eq!(joined.code_point_len(), 4);
+        assert!(joined.has_split_surrogate_pair());
+        assert_ne!(joined, Wtf8String::from("a😀b"));
 
-        // Reversed order does not merge.
+        // Reversed order has no split pair.
         let reversed = trail.concat(&lead);
         assert_eq!(
             reversed.code_points().collect::<Vec<_>>(),
             vec![0xde00, 0x62, 0x61, 0xd83d]
+        );
+        assert!(!reversed.has_split_surrogate_pair());
+    }
+
+    #[test]
+    fn detects_split_surrogate_pairs() {
+        assert!(!Wtf8String::empty().has_split_surrogate_pair());
+        assert!(!Wtf8String::from("hello 😀").has_split_surrogate_pair());
+        assert!(
+            !Wtf8String::from_code_points([0xd83d])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            !Wtf8String::from_code_points([0xde00])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            !Wtf8String::from_code_points([0xde00, 0xd83d])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            !Wtf8String::from_code_points([0xd83d, 0xffff, 0xde00])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            !Wtf8String::from_code_points([0xd7ff, 0xdc00])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            !Wtf8String::from_code_points([0xdbff, 0xe000])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            Wtf8String::from_code_points([0xd800, 0xdc00])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            Wtf8String::from_code_points([0xdbff, 0xdfff])
+                .unwrap()
+                .has_split_surrogate_pair()
+        );
+        assert!(
+            Wtf8String::from_code_points([0xd7ff, 0xd83d, 0xd83d, 0xde00])
+                .unwrap()
+                .has_split_surrogate_pair()
         );
     }
 

@@ -99,14 +99,18 @@ export final class Debugger extends Object {
       `10000`, or `@none`, for no limit; by default, `@none`.
     * maxDepth: The most levels of nesting to write, a positive `Int`, or
       `@none`, for no limit; by default, `50`. What is past this limit or one
-      of the next three is [cut
+      of the next four is [cut
       short](../../../../../docs/formats/debug.md#cutting-large-values-short).
     * maxItems: The most elements of an array, entries of a record, or arguments
       of a message to write, a positive `Int` or `@none`; by default, `100`.
     * maxLength: The most code points of a string, or bytes of a `blob`, to
       write, a positive `Int` or `@none`; by default, `1000`.
     * maxText: The most code points of the whole text, a positive `Int` or
-      `@none`; by default, `100000`.
+      `@none`; by default, `100000` with `layout: @compact`, and otherwise
+      `@none`.
+    * maxLines: The most lines of the whole text, a positive `Int` or `@none`; by
+      default, `1000`, or `@none` where `maxText` is given. It is an error with
+      `layout: @compact`.
   * returns: The text, with no newline after it.
   ---
   public inspect(
@@ -117,7 +121,8 @@ export final class Debugger extends Object {
     unused :maxDepth  :: ?LimitOrNone,
     unused :maxItems  :: ?LimitOrNone,
     unused :maxLength :: ?LimitOrNone,
-    unused :maxText   :: ?LimitOrNone
+    unused :maxText   :: ?LimitOrNone,
+    unused :maxLines  :: ?LimitOrNone
   ) :: String {
     throw #core.DocSkeleton@1 {}
   }
@@ -162,14 +167,18 @@ export final class Debugger extends Object {
       if it has one, and otherwise `@none`.
     * maxDepth: The most levels of nesting to write, a positive `Int`, or
       `@none`, for no limit; by default, `50`. What is past this limit or one
-      of the next three is [cut
+      of the next four is [cut
       short](../../../../../docs/formats/debug.md#cutting-large-values-short).
     * maxItems: The most elements of an array, entries of a record, or arguments
       of a message to write, a positive `Int` or `@none`; by default, `100`.
     * maxLength: The most code points of a string, or bytes of a `blob`, to
       write, a positive `Int` or `@none`; by default, `1000`.
     * maxText: The most code points of the whole text, a positive `Int` or
-      `@none`; by default, `100000`.
+      `@none`; by default, `100000` with `layout: @compact`, and otherwise
+      `@none`.
+    * maxLines: The most lines of the whole text, a positive `Int` or `@none`; by
+      default, `1000`, or `@none` where `maxText` is given. It is an error with
+      `layout: @compact`.
   ---
   public inspectTo(
     unused value              :: Any,
@@ -183,7 +192,8 @@ export final class Debugger extends Object {
     unused :maxDepth          :: ?LimitOrNone,
     unused :maxItems          :: ?LimitOrNone,
     unused :maxLength         :: ?LimitOrNone,
-    unused :maxText           :: ?LimitOrNone
+    unused :maxText           :: ?LimitOrNone,
+    unused :maxLines          :: ?LimitOrNone
   ) :: void {
     throw #core.DocSkeleton@1 {}
   }

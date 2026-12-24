@@ -1433,10 +1433,14 @@ mod tests {
                 .unwrap()
         );
 
-        // Surrogate pair in `\u{...}` merges into a scalar value, while an
-        // unpaired surrogate stays unpaired and escapes cleanly.
+        // Adjacent surrogates in `\u{...}` stay separate code points rather
+        // than merging into a supplementary scalar value.
         let pair = parse_value(r#""\u{d83d, de00}""#, None).unwrap();
-        assert!(pair.data_equals(&Value::string("😀")).unwrap());
+        assert_eq!(
+            stringify_fval1(&pair, Layout::Compact, false).unwrap(),
+            r#""\u{d83d,de00}""#
+        );
+        assert!(!pair.data_equals(&Value::string("😀")).unwrap());
 
         let lone = parse_value(r#""a\u{d800}b""#, None).unwrap();
         assert_eq!(

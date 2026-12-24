@@ -21,7 +21,7 @@ use flan_util::{
 use num_bigint::BigInt;
 
 use crate::escape::{finish_escape_run, format_quoted_string, push_escaped_code_point};
-use crate::output::{OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
+use crate::output::{LimitSink, OutputSink, OutputSpan, SpanKind, SpanSink, TextSink};
 use crate::syntax_error::MAX_DEPTH;
 
 /// Bytes per line for indented `blob` values (`#0x[...]`).
@@ -39,14 +39,20 @@ const MIN_MULTILINE_QUOTES: usize = 3;
 /// Default indentation width in spaces.
 const INDENT_STEP: usize = 2;
 
-/// Default `maxDepth` limit for `debug` output (`DebugStringifier.DEFAULT_LIMITS`).
+/// Default `maxDepth` limit for `debug` output (`DebugStringifier.defaultLimitsOf`).
 pub const DEFAULT_DEBUG_MAX_DEPTH: usize = 50;
 
-/// Default `maxItems` limit for `debug` output (`DebugStringifier.DEFAULT_LIMITS`).
+/// Default `maxItems` limit for `debug` output (`DebugStringifier.defaultLimitsOf`).
 pub const DEFAULT_DEBUG_MAX_ITEMS: usize = 100;
 
-/// Default `maxLength` limit for `debug` output (`DebugStringifier.DEFAULT_LIMITS`).
+/// Default `maxLength` limit for `debug` output (`DebugStringifier.defaultLimitsOf`).
 pub const DEFAULT_DEBUG_MAX_LENGTH: usize = 1000;
+
+/// Default `maxText` limit for compact `debug` output (`DebugStringifier.defaultLimitsOf`).
+pub const DEFAULT_DEBUG_MAX_TEXT: usize = 100_000;
+
+/// Default `maxLines` limit for indented `debug` output (`DebugStringifier.defaultLimitsOf`).
+pub const DEFAULT_DEBUG_MAX_LINES: usize = 1000;
 
 /// Limits past which the `debug` output form cuts large values short
 /// (`CutLimits` in JS). Each limit is `Some(n)` for a positive integer limit
@@ -61,28 +67,67 @@ pub struct DebugLimits {
     pub max_items: Option<usize>,
     /// Maximum code points per string or bytes per `blob`.
     pub max_length: Option<usize>,
+    /// Maximum code points of the whole text.
+    pub max_text: Option<usize>,
+    /// Maximum lines of the whole text (indented layout only).
+    pub max_lines: Option<usize>,
 }
 
 impl DebugLimits {
-    /// Default `debug` limits (`maxDepth: 50`, `maxItems: 100`,
-    /// `maxLength: 1000`).
-    pub const DEFAULT: Self = Self {
-        max_depth: Some(DEFAULT_DEBUG_MAX_DEPTH),
-        max_items: Some(DEFAULT_DEBUG_MAX_ITEMS),
-        max_length: Some(DEFAULT_DEBUG_MAX_LENGTH),
-    };
+    /// Default `debug` limits for `layout` (`DebugStringifier.defaultLimitsOf`):
+    /// compact caps the whole text at `maxText: 100000` with no line limit, and
+    /// indented caps it at `maxLines: 1000` with no code-point limit.
+    pub const fn default_for(layout: Layout) -> Self {
+        match layout {
+            Layout::Compact => Self {
+                max_depth: Some(DEFAULT_DEBUG_MAX_DEPTH),
+                max_items: Some(DEFAULT_DEBUG_MAX_ITEMS),
+                max_length: Some(DEFAULT_DEBUG_MAX_LENGTH),
+                max_text: Some(DEFAULT_DEBUG_MAX_TEXT),
+                max_lines: None,
+            },
+            Layout::Indented => Self {
+                max_depth: Some(DEFAULT_DEBUG_MAX_DEPTH),
+                max_items: Some(DEFAULT_DEBUG_MAX_ITEMS),
+                max_length: Some(DEFAULT_DEBUG_MAX_LENGTH),
+                max_text: None,
+                max_lines: Some(DEFAULT_DEBUG_MAX_LINES),
+            },
+        }
+    }
 
     /// Unlimited `debug` output: cuts nothing (`CutLimits.NONE`).
     pub const NONE: Self = Self {
         max_depth: None,
         max_items: None,
         max_length: None,
+        max_text: None,
+        max_lines: None,
     };
 }
 
-impl Default for DebugLimits {
-    fn default() -> Self {
-        Self::DEFAULT
+/// Runs `write` against `sink`, wrapping `sink` in a [`LimitSink`] when `mode`
+/// is [`FormatMode::Debug`] and either `limits.max_text` or `limits.max_lines`
+/// is set. Call this once around a whole top-level `debug` write, never around
+/// nested subtrees.
+pub fn with_debug_limit_sink<E>(
+    layout: Layout,
+    mode: FormatMode,
+    limits: DebugLimits,
+    sink: &mut dyn OutputSink,
+    write: impl FnOnce(&mut dyn OutputSink) -> Result<(), E>,
+) -> Result<(), E> {
+    if matches!(mode, FormatMode::Debug)
+        && (limits.max_text.is_some() || limits.max_lines.is_some())
+    {
+        let mut limited = LimitSink::new(sink, limits.max_text, limits.max_lines);
+        let res = write(&mut limited);
+        if res.is_ok() {
+            limited.finish_with_mark(layout == Layout::Indented);
+        }
+        res
+    } else {
+        write(sink)
     }
 }
 
@@ -118,9 +163,10 @@ pub fn stringify_fval1(
     Ok(sink.into_string())
 }
 
-/// Stringifies `value` in the `debug` output form with default cut limits.
+/// Stringifies `value` in the `debug` output form with default cut limits for
+/// `layout`.
 pub fn stringify_debug(value: &Value, layout: Layout) -> Result<String, RuntimeError> {
-    stringify_debug_with_limits(value, layout, DebugLimits::DEFAULT)
+    stringify_debug_with_limits(value, layout, DebugLimits::default_for(layout))
 }
 
 /// Stringifies `value` in the `debug` output form with explicit `limits`.
@@ -130,16 +176,18 @@ pub fn stringify_debug_with_limits(
     limits: DebugLimits,
 ) -> Result<String, RuntimeError> {
     let mut sink = TextSink::new();
-    write_value_at_indent_step_and_depth_with_limits(
-        value,
-        layout,
-        FormatMode::Debug,
-        0,
-        INDENT_STEP,
-        0,
-        limits,
-        &mut sink,
-    )?;
+    with_debug_limit_sink(layout, FormatMode::Debug, limits, &mut sink, |sink| {
+        write_value_at_indent_step_and_depth_with_limits(
+            value,
+            layout,
+            FormatMode::Debug,
+            0,
+            INDENT_STEP,
+            0,
+            limits,
+            sink,
+        )
+    })?;
     Ok(sink.into_string())
 }
 
@@ -154,9 +202,10 @@ pub fn spans_fval1(
     Ok(sink.into_spans())
 }
 
-/// Emits `value` as `debug` [`OutputSpan`]s with default cut limits.
+/// Emits `value` as `debug` [`OutputSpan`]s with default cut limits for
+/// `layout`.
 pub fn spans_debug(value: &Value, layout: Layout) -> Result<Vec<OutputSpan>, RuntimeError> {
-    spans_debug_with_limits(value, layout, DebugLimits::DEFAULT)
+    spans_debug_with_limits(value, layout, DebugLimits::default_for(layout))
 }
 
 /// Emits `value` as `debug` [`OutputSpan`]s with explicit `limits`.
@@ -166,16 +215,18 @@ pub fn spans_debug_with_limits(
     limits: DebugLimits,
 ) -> Result<Vec<OutputSpan>, RuntimeError> {
     let mut sink = SpanSink::new();
-    write_value_at_indent_step_and_depth_with_limits(
-        value,
-        layout,
-        FormatMode::Debug,
-        0,
-        INDENT_STEP,
-        0,
-        limits,
-        &mut sink,
-    )?;
+    with_debug_limit_sink(layout, FormatMode::Debug, limits, &mut sink, |sink| {
+        write_value_at_indent_step_and_depth_with_limits(
+            value,
+            layout,
+            FormatMode::Debug,
+            0,
+            INDENT_STEP,
+            0,
+            limits,
+            sink,
+        )
+    })?;
     Ok(sink.into_spans())
 }
 
@@ -249,8 +300,8 @@ pub fn write_value_at_indent_step(
 /// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
 /// `indent_level`, `indent_step` spaces per level, and an existing container
 /// nesting depth `initial_depth` (so mixed runtime/data trees enforce
-/// [`MAX_DEPTH`] across the boundary), using [`DebugLimits::DEFAULT`] for
-/// `debug` mode.
+/// [`MAX_DEPTH`] across the boundary), using [`DebugLimits::default_for`] for
+/// `debug` mode (including whole-text limits).
 pub fn write_value_at_indent_step_and_depth(
     value: &Value,
     layout: Layout,
@@ -260,21 +311,30 @@ pub fn write_value_at_indent_step_and_depth(
     initial_depth: usize,
     sink: &mut dyn OutputSink,
 ) -> Result<(), RuntimeError> {
-    write_value_at_indent_step_and_depth_with_limits(
-        value,
-        layout,
-        mode,
-        indent_level,
-        indent_step,
-        initial_depth,
-        DebugLimits::DEFAULT,
-        sink,
-    )
+    let limits = DebugLimits::default_for(layout);
+    with_debug_limit_sink(layout, mode, limits, sink, |sink| {
+        write_value_at_indent_step_and_depth_with_limits(
+            value,
+            layout,
+            mode,
+            indent_level,
+            indent_step,
+            initial_depth,
+            limits,
+            sink,
+        )
+    })
 }
 
 /// Writes `value` into `sink` in the chosen `layout` and `mode`, starting at
 /// `indent_level`, `indent_step` spaces per level, and `initial_depth`, applying
-/// `limits` when `mode` is [`FormatMode::Debug`].
+/// per-part `limits` (`max_depth`, `max_items`, `max_length`) when `mode` is
+/// [`FormatMode::Debug`].
+///
+/// Does not wrap `sink` in a [`LimitSink`] so callers that write pure data
+/// subtrees inside a larger `debug` write (such as `flan-exec`) share a single
+/// outer whole-text limit. Top-level callers should wrap with
+/// [`with_debug_limit_sink`].
 #[allow(clippy::too_many_arguments)]
 pub fn write_value_at_indent_step_and_depth_with_limits(
     value: &Value,
@@ -915,6 +975,9 @@ fn write_blob(
         let hex = encode_hex(shown);
         let mut i = 0;
         while i < hex.len() {
+            if sink.should_stop() {
+                return;
+            }
             if i != 0 {
                 sink.emit(SpanKind::Whitespace, " ");
             }
@@ -932,10 +995,16 @@ fn write_blob(
 
     let inner = indent_str_step(indent_level + 1, indent_step);
     for line_bytes in shown.chunks(BLOB_BYTES_PER_LINE) {
+        if sink.should_stop() {
+            return;
+        }
         sink.newline(&inner);
         let hex = encode_hex(line_bytes);
         let mut i = 0;
         while i < hex.len() {
+            if sink.should_stop() {
+                return;
+            }
             if i != 0 {
                 sink.emit(SpanKind::Whitespace, " ");
             }
@@ -974,6 +1043,9 @@ fn write_hash(
         let inner = indent_str_step(indent_level + 1, indent_step);
         let mut i = 0;
         while i < encoded.len() {
+            if sink.should_stop() {
+                return;
+            }
             sink.newline(&inner);
             let end = (i + HASH_CHARS_PER_LINE).min(encoded.len());
             sink.emit(SpanKind::Blob, &encoded[i..end]);
@@ -1022,6 +1094,9 @@ fn write_multiline_string(
 
     for cp in s.code_points() {
         if cp == b'\n' as u32 {
+            if sink.should_stop() {
+                return;
+            }
             finish_escape_run(&mut line, &mut in_u_run);
             if line.is_empty() {
                 sink.newline("");
@@ -1477,8 +1552,7 @@ mod tests {
 
         let depth1 = DebugLimits {
             max_depth: Some(1),
-            max_items: None,
-            max_length: None,
+            ..DebugLimits::NONE
         };
         let v = parse_value(
             "[[1, 2], [hole * 5], { a: 1 }, #T@1(1), [], {}, #.m(1, k: 2), #.n()]",
@@ -1495,9 +1569,8 @@ mod tests {
         );
 
         let items2 = DebugLimits {
-            max_depth: None,
             max_items: Some(2),
-            max_length: None,
+            ..DebugLimits::NONE
         };
         let holes_arr = parse_value("[hole * 5, 1, 2]", None).unwrap();
         assert_eq!(
@@ -1511,9 +1584,8 @@ mod tests {
         );
 
         let len3 = DebugLimits {
-            max_depth: None,
-            max_items: None,
             max_length: Some(3),
+            ..DebugLimits::NONE
         };
         let emoji = parse_value("\"漢😀字x\"", None).unwrap();
         assert_eq!(
@@ -1526,9 +1598,8 @@ mod tests {
             "\"\"\"\nab\n\"\"\"(... size 5)"
         );
         let len2 = DebugLimits {
-            max_depth: None,
-            max_items: None,
             max_length: Some(2),
+            ..DebugLimits::NONE
         };
         assert_eq!(
             stringify_debug_with_limits(&ml, Layout::Indented, len2).unwrap(),
@@ -1537,18 +1608,16 @@ mod tests {
 
         let blob43 = Value::Blob((0u8..43u8).collect());
         let len32 = DebugLimits {
-            max_depth: None,
-            max_items: None,
             max_length: Some(32),
+            ..DebugLimits::NONE
         };
         assert_eq!(
             stringify_debug_with_limits(&blob43, Layout::Indented, len32).unwrap(),
             "#0x[00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f ... size 43]"
         );
         let len34 = DebugLimits {
-            max_depth: None,
-            max_items: None,
             max_length: Some(34),
+            ..DebugLimits::NONE
         };
         assert_eq!(
             stringify_debug_with_limits(&blob43, Layout::Indented, len34).unwrap(),
@@ -1560,9 +1629,9 @@ mod tests {
             &parse_value("[\"ab\", 2, 3]", None).unwrap(),
             Layout::Compact,
             DebugLimits {
-                max_depth: None,
                 max_items: Some(1),
                 max_length: Some(1),
+                ..DebugLimits::NONE
             },
         )
         .unwrap();
@@ -1572,5 +1641,33 @@ mod tests {
             .map(|s| s.text.as_str())
             .collect();
         assert_eq!(kw_spans, vec!["...size 2", "...size 3"]);
+
+        // Whole-text `max_text` and `max_lines` emit a single `Keyword` mark.
+        let text_spans = spans_debug_with_limits(
+            &parse_value("[1, 22, 333]", None).unwrap(),
+            Layout::Compact,
+            DebugLimits {
+                max_text: Some(6),
+                ..DebugLimits::NONE
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            text_spans.last().unwrap(),
+            &crate::output::OutputSpan::new(SpanKind::Keyword, "...cut at 6 characters")
+        );
+        let line_spans = spans_debug_with_limits(
+            &parse_value("[1, 2, 3]", None).unwrap(),
+            Layout::Indented,
+            DebugLimits {
+                max_lines: Some(2),
+                ..DebugLimits::NONE
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            line_spans.last().unwrap(),
+            &crate::output::OutputSpan::new(SpanKind::Keyword, "... cut at 2 lines")
+        );
     }
 }

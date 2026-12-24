@@ -210,9 +210,9 @@ $ flan
 
 The keyword arguments of `write`, each optional, are these, and the [style
 keyword arguments](#the-style-keyword-arguments). The format is not among them:
-it is the format whose `write` is called. The format [`debug`](#debug) has four
-more, `maxDepth`, `maxItems`, `maxLength`, and `maxText`, for how much of a large
-value it writes: see [cutting large values
+it is the format whose `write` is called. The format [`debug`](#debug) has five
+more, `maxDepth`, `maxItems`, `maxLength`, `maxText`, and `maxLines`, for how
+much of a large value it writes: see [cutting large values
 short](../../../../docs/formats/debug.md#cutting-large-values-short).
 
 * `layout :: ?Symbol`: `@compact` or `@indented`. Without it: `@indented`.
@@ -277,7 +277,7 @@ the option is the symbol of the same name: `compact` is `@compact`.
 | `jsonc:compact,prefixed` | `jsonc` | `layout: @compact, prefixed: true` |
 | `debug`                  | `debug` | none                               |
 | `debug:compact`          | `debug` | `layout: @compact`                 |
-| `debug:full`             | `debug` | the four limits, each `@none`      |
+| `debug:full`             | `debug` | each limit `@none`                 |
 
 ```console
 $ flan

@@ -2659,6 +2659,37 @@ define_problems! {
         },
     },
 
+    /// A string or name with a split surrogate pair cannot be hashed under
+    /// `algorithm`.
+    SplitSurrogatePairNotHashable {
+        fields: {
+            /// Hash algorithm name (e.g., `"fid1"`).
+            algorithm: Symbol = "algorithm",
+        },
+        render: |f, out| {
+            out.push_str("Cannot hash a string with a split surrogate pair with `");
+            out.push_str(&content_of_wtf8(f.algorithm));
+            out.push_str("`.");
+        },
+    },
+
+    /// A string or name with a split surrogate pair cannot be written in
+    /// `format_name`.
+    SplitSurrogatePairNotWritable {
+        fields: {
+            /// Non-empty format name (e.g., `"json"` or `"fvj1"`).
+            format_name: NonEmptySymbol = "formatName",
+        },
+        render: |f, out| {
+            if f.format_name.is_empty() {
+                return false;
+            }
+            out.push_str("Cannot write a string with a split surrogate pair as ");
+            push_format_name(out, f.format_name);
+            out.push_char('.');
+        },
+    },
+
     /// `.reader()` called on a non-rewindable stream.
     StreamNotRewindable {
         fields: {},
@@ -3749,5 +3780,45 @@ mod tests {
                 .and_then(Wtf8String::as_str),
             Some("Cannot write the quant unit `px` as ßFVAL1.")
         );
+
+        // Split surrogate pair problems render as expected and reject empty `formatName`.
+        let split_hash = RuntimeError::try_new(Problem::SplitSurrogatePairNotHashable {
+            algorithm: Wtf8String::from("fid1"),
+        })
+        .unwrap();
+        assert_eq!(
+            split_hash.message().as_ref().and_then(Wtf8String::as_str),
+            Some("Cannot hash a string with a split surrogate pair with `fid1`.")
+        );
+        let split_write_json = RuntimeError::try_new(Problem::SplitSurrogatePairNotWritable {
+            format_name: Wtf8String::from("json"),
+        })
+        .unwrap();
+        assert_eq!(
+            split_write_json
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("Cannot write a string with a split surrogate pair as JSON.")
+        );
+        let split_write_fvj1 = RuntimeError::try_new(Problem::SplitSurrogatePairNotWritable {
+            format_name: Wtf8String::from("fvj1"),
+        })
+        .unwrap();
+        assert_eq!(
+            split_write_fvj1
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_str),
+            Some("Cannot write a string with a split surrogate pair as FVJ1.")
+        );
+        let mut empty_fmt = BTreeMap::new();
+        empty_fmt.insert(Wtf8String::from("formatName"), Value::symbol("").unwrap());
+        let empty_fmt_pickle = FabricPickle::new(
+            "core.problem.SplitSurrogatePairNotWritable@1",
+            Value::Record(FabricRecord::from_map(empty_fmt).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(render_problem_message(&empty_fmt_pickle), None);
     }
 }

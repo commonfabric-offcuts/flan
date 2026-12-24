@@ -65,6 +65,17 @@ mod unix_tests {
 
     const PROMPT_READY: &str = "\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
 
+    /// An entry whose value is an array of 9 arrays, with a text which is within
+    /// the limits past which a result is cut short, but is still about 900 kB:
+    /// some 900 lines, nearly all of them a string of the most characters which
+    /// is written. So a terminal which is not read from is far from taking it
+    /// all, and a `Ctrl-C` comes while it is being printed.
+    const LONG_RESULT_ENTRY: &str = concat!(
+        "let s = \"x\"; let k = 0; while (k < 10) { s = `${s}${s}`; k += 1 }; ",
+        "let r = []; while (r.length < 100) { r = [...r, s] }; ",
+        "let rows = []; while (rows.length < 9) { rows = [...rows, r] }; rows",
+    );
+
     /// Reads from `master_fd` into `transcript` until `transcript[from..]`
     /// contains `needle` or `timeout` elapses.
     fn read_until(
@@ -1183,9 +1194,7 @@ mod unix_tests {
 
             let m1 = log.len();
             master_file
-                .write_all(
-                    b"let kept = 1; let a = 0; let k = 0; while (k < 3) { let r = []; while (r.length < 100) { r = [...r, a] }; a = r; k += 1 }; a\r",
-                )
+                .write_all(format!("let kept = 1; {LONG_RESULT_ENTRY}\r").as_bytes())
                 .unwrap();
             // Wait until the result array itself has started streaming (past the echoed entry).
             assert!(
@@ -1213,14 +1222,16 @@ mod unix_tests {
 
             // Both `kept` and `_` from the completed entry remain bound.
             let m2 = log.len();
-            master_file.write_all(b"[kept, _.length]\r").unwrap();
+            master_file
+                .write_all(b"(_.length * 1000) + kept\r")
+                .unwrap();
             assert!(
                 read_until(master, &mut log, m2, PROMPT_READY, Duration::from_secs(5)),
-                "missing prompt after `[kept, _.length]` for {extra_args:?}: {:?}",
+                "missing prompt after `(_.length * 1000) + kept` for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log[m2..])
             );
             assert!(
-                String::from_utf8_lossy(&log[m2..]).contains("100"),
+                String::from_utf8_lossy(&log[m2..]).contains("9001"),
                 "bindings or `_` lost after interrupted print for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log[m2..])
             );
@@ -1294,9 +1305,7 @@ mod unix_tests {
         // Interrupt huge result printing in TERM=dumb.
         let m4 = log.len();
         master_file
-            .write_all(
-                b"let arr = 0; let k = 0; while (k < 3) { let r = []; while (r.length < 100) { r = [...r, arr] }; arr = r; k += 1 }; arr\r",
-            )
+            .write_all(format!("{LONG_RESULT_ENTRY}\r").as_bytes())
             .unwrap();
         assert!(
             read_until(master, &mut log, m4, "[\r\n  [", Duration::from_secs(5)),
@@ -1324,13 +1333,7 @@ mod unix_tests {
         let m5 = log.len();
         master_file.write_all(b"_.length\r").unwrap();
         assert!(
-            read_until(
-                master,
-                &mut log,
-                m5,
-                "\r\n100\r\n> ",
-                Duration::from_secs(5)
-            ),
+            read_until(master, &mut log, m5, "\r\n9\r\n> ", Duration::from_secs(5)),
             "dumb `_` not kept after interrupted print: {:?}",
             String::from_utf8_lossy(&log[m5..])
         );
