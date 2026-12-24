@@ -248,7 +248,7 @@ pub(crate) struct CompiledKeywordParam {
 pub(crate) struct ArgGuardCheckSpec {
     /// Local slot holding the bound argument value (including guarded placeholders).
     pub(crate) slot: u32,
-    /// Index into `FuncCode::arg_guards` / `FuncEntry::arg_guards`.
+    /// Index into `FuncCode::arg_guards` / `ResolvedFnGuards::arg_guards`.
     pub(crate) guard_idx: u32,
 }
 
