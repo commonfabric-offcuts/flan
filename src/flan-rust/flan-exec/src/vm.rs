@@ -9424,6 +9424,9 @@ impl<'a> Vm<'a> {
                     read_to_end(df, fwd, &mut host)
                 };
                 let _ = self.active_forwarder_reads.pop();
+                debug_assert!(
+                    !self.active_forwarder_reads.is_empty() || self.subcall_roots.is_empty()
+                );
                 match res {
                     Ok(val) => Ok(VmAction::Value(val)),
                     Err(failure) => {
@@ -9456,6 +9459,9 @@ impl<'a> Vm<'a> {
                     read_format_reader(reader, &mut host)
                 };
                 let _ = self.active_forwarder_reads.pop();
+                debug_assert!(
+                    !self.active_forwarder_reads.is_empty() || self.subcall_roots.is_empty()
+                );
                 match res {
                     Ok(val) => Ok(VmAction::Value(val)),
                     Err(failure) => {
@@ -9501,7 +9507,6 @@ impl<'a> Vm<'a> {
             )),
             PendingFailure::Break { id, val } => self.unwind(UnwindReason::Breaker { id, val }),
             PendingFailure::EndedVat(host_err) => self.unwind_ended_vat(host_err),
-            PendingFailure::RootFatal(EvalError::Interrupted) => Err(EvalError::Interrupted),
             PendingFailure::RootFatal(err) => Ok(VmAction::Uncaught(err)),
         }
     }
@@ -9578,10 +9583,6 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
 
     fn is_caller_ended(&self) -> bool {
         self.vm.vats.is_ended(self.caller_vat)
-    }
-
-    fn is_interrupted(&self) -> bool {
-        self.vm.is_interrupted()
     }
 }
 
