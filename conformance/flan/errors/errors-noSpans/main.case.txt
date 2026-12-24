@@ -262,3 +262,75 @@ stderr:
 nowhere@7+20: Cannot use `D` before its definition is evaluated.
 --
 exit 1
+
+$ flan constGuardPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+#
+# An argument which produces `void`, with no span, is located at its call: in a
+# chain of `.overlay()` calls, at the one which it is an argument of. Likewise
+# with an error inside an argument there.
+#
+
+$ flan voidArg.fval1
+--
+stderr:
+nowhere@7+20: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan chainVoid.fval1
+--
+stderr:
+nowhere@7+40: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan chain.fval1
+--
+stderr:
+nowhere@7+40: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# The arguments of a call as one expression, and its keyword arguments, are
+# located at that expression, or at the call if it has no span.
+#
+
+$ flan applyVoid.fval1
+--
+stderr:
+nowhere@17+9: Cannot use an expression which produces `void` as the arguments of a method call.
+--
+exit 1
+
+$ flan applyVoidNoSpan.fval1
+--
+stderr:
+nowhere@7+30: Cannot use an expression which produces `void` as the arguments of a method call.
+--
+exit 1
+
+$ flan applyVoidKeywords.fval1
+--
+stderr:
+nowhere@17+9: Cannot use an expression which produces `void` as the keyword arguments of a method call.
+--
+exit 1
+
+#
+# A `super(...)` with no span is located at its constructor, and not at the call
+# which makes the object.
+#
+
+$ flan superConstruct.fval1
+--
+stderr:
+nowhere@7+20: Function takes 1 argument; got 0.
+--
+exit 1

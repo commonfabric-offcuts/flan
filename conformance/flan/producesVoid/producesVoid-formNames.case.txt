@@ -203,3 +203,22 @@ stderr:
 (program):1:23-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
+
+#
+# The one located is the argument which produces `void`, also in a chain of
+# `.overlay()` and `.without()` calls.
+#
+
+$ flan --eval 'fn f() {}; => {}.overlay({ b: 1 }, f())'
+--
+stderr:
+(program):1:36-38: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval 'fn f() {}; => {}.overlay({ b: 1 }).without(@a, f())'
+--
+stderr:
+(program):1:48-50: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
