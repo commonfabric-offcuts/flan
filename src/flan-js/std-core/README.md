@@ -9,7 +9,7 @@ the parsers and so are not here).
 `FabricIntrinsics` is the intrinsics object, whose methods the comparison,
 arithmetic, bitwise, and coercion (`as`) operators, messages, and the pickle,
 array, and record literals with expressions in them call (each
-<code>infix <i>operator</i></code> method, and `pickle`, `message`, `array`,
+<code>infix <i>operator</i></code> method, and `pickleFrom`, `message`, `array`,
 `emptyArray`, and `record`); it uses no state of
 a vat, so there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 `intrinsics` and a Flan AST's `Intrinsics` node evaluates to.

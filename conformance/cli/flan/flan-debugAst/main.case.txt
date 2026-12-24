@@ -347,7 +347,7 @@ $ flan --debug-ast --eval '#T@1({ a: (x) })'
           target: #core.flan.ast.Intrinsics@1(null)
         }
       ],
-      name: @pickle
+      name: @pickleFrom
     },
     span: {
       length: 16,

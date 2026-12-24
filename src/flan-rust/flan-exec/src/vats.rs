@@ -2475,7 +2475,7 @@ fn stripSpans(v) {
     v.forEach(fn (k, x) { if (k != @span) { out = { ...out, (k): stripSpans(x) } } })
     return out
   }
-  if (v instanceof Pickle) { return intrinsics.pickle(v.tag, stripSpans(v.payload)) }
+  if (v instanceof Pickle) { return intrinsics.pickleFrom(v.tag, stripSpans(v.payload)) }
   return v
 }
 const spanlessConstMain = stripSpans(dataFormats.flanCode.parse("const main = fn () { throw #a.b {} }; => main()"))

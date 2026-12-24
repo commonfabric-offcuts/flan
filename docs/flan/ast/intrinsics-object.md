@@ -32,8 +32,8 @@ program is prepared. The methods the forms call are the AST's **intrinsics**:
   method.
 * `get Array`, `get Record`: the classes `Array` and `Record`, for the
   spreads' conversions (see [Arrays](./from-text.md#arrays) and [Records](./from-text.md#records)).
-* `pickle`: the method
-  [`.pickle()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
+* `pickleFrom`: the method
+  [`.pickleFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
 * `message`: the method
   [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message).
 * `interpolate`: the method
