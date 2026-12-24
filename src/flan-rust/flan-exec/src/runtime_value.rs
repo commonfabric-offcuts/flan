@@ -27,7 +27,7 @@ use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
-    BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
+    BreakerHandle, BreakerId, FuncHandle, FuncId, GcMarker, GuardHandle, GuardId, SessionHeap,
     UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
@@ -1195,6 +1195,31 @@ impl RuntimeRecordBuilder {
                 }
             }
             _ => unreachable!("extend_from_runtime expects a Record"),
+        }
+    }
+
+    /// Returns the number of properties.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Data(map) => map.len(),
+            Self::Runtime(map) => map.len(),
+        }
+    }
+
+    /// Returns whether there is a property of the given key.
+    pub(crate) fn contains_key(&self, key: &Wtf8String) -> bool {
+        match self {
+            Self::Data(map) => map.contains_key(key),
+            Self::Runtime(map) => map.contains_key(key),
+        }
+    }
+
+    /// Marks for the garbage collector what the properties refer to.
+    pub(crate) fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
+        if let Self::Runtime(map) = self {
+            for value in map.values() {
+                marker.mark_value(value);
+            }
         }
     }
 

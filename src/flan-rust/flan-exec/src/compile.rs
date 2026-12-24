@@ -23,7 +23,7 @@ use flan_data_model::Value;
 use flan_parse::{BindingKind, VatProgram};
 use flan_util::{Span, Wtf8String};
 
-use crate::heap::CellId;
+use crate::heap::{CellId, ResolvedFnGuards};
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
 use crate::source::{NO_SPAN, SourceEntry, span_non_empty};
 use crate::system_iotas;
@@ -248,7 +248,7 @@ pub(crate) struct CompiledKeywordParam {
 pub(crate) struct ArgGuardCheckSpec {
     /// Local slot holding the bound argument value (including guarded placeholders).
     pub(crate) slot: u32,
-    /// Index into `FuncCode::arg_guards` / `FuncEntry::arg_guards`.
+    /// Index into `FuncCode::arg_guards` / `ResolvedFnGuards::arg_guards`.
     pub(crate) guard_idx: u32,
 }
 
@@ -273,6 +273,9 @@ pub(crate) struct FuncCode {
     pub(crate) arg_guards: Vec<CompiledGuardRef>,
     pub(crate) arg_guard_checks: Vec<ArgGuardCheckSpec>,
     pub(crate) result_guard: Option<CompiledResultGuard>,
+    /// The guards' values, if each is a constant (or if there are none): what's made from
+    /// this code shares them.
+    pub(crate) const_guards: Option<Rc<ResolvedFnGuards>>,
     pub(crate) result_opt: bool,
     pub(crate) body: ExprId,
     pub(crate) body_span: Span,
@@ -305,6 +308,7 @@ impl FuncCode {
             arg_guards: Vec::new(),
             arg_guard_checks: Vec::new(),
             result_guard: None,
+            const_guards: None,
             result_opt: true,
             body: ExprId(0),
             body_span: Span::default(),
@@ -651,7 +655,10 @@ pub(crate) enum CompiledExpr {
     },
     Get {
         target: ExprId,
+        /// What it gets: `x`, for the method `get x`.
         name: Wtf8String,
+        /// The method's name in full, by which a user's class has it.
+        method_name: Wtf8String,
         span: Span,
     },
     MethodCall {
@@ -706,7 +713,7 @@ pub(crate) enum CompiledExpr {
     SuperGet {
         this_loc: VarLoc,
         class_loc: VarLoc,
-        name: Wtf8String,
+        method_name: Wtf8String,
         span: Span,
     },
     SuperMethodCall {
@@ -1820,6 +1827,28 @@ impl<'a> Compiler<'a> {
         }
     }
 
+    /// Returns the values of a function's guards, if each is a constant.
+    fn const_guards(
+        &self,
+        arg_guards: &[CompiledGuardRef],
+        result_guard: Option<&CompiledResultGuard>,
+    ) -> Option<Rc<ResolvedFnGuards>> {
+        let value_of = |guard: &CompiledGuardRef| match guard.loc {
+            VarLoc::ConstVal(Some(idx)) => Some(self.const_pool[idx.0 as usize].clone()),
+            _ => None,
+        };
+        Some(Rc::new(ResolvedFnGuards {
+            arg_guards: arg_guards
+                .iter()
+                .map(|guard| value_of(guard).map(Some))
+                .collect::<Option<_>>()?,
+            result_guard: match result_guard {
+                Some(result) => Some(value_of(&result.guard)?),
+                None => None,
+            },
+        }))
+    }
+
     /// Resolves `name` from boundary `start_idx` outward, threading flat
     /// captures through intervening closure boundaries and promoting captured
     /// local `let` variables to cells.
@@ -2824,6 +2853,7 @@ impl<'a> Compiler<'a> {
                     let body_id = self.reserve_expr();
                     let body_span = self.resolve_exec_span(fn_def.expr.as_ref());
 
+                    let const_guards = self.const_guards(&arg_guards, result_guard.as_ref());
                     self.funcs[func_code_id.0 as usize] = FuncCode {
                         name: fn_def.name.clone(),
                         required_slots,
@@ -2841,6 +2871,7 @@ impl<'a> Compiler<'a> {
                         arg_guards,
                         arg_guard_checks,
                         result_guard,
+                        const_guards,
                         result_opt: fn_def.result_opt
                             || matches!(
                                 kind,
@@ -4080,12 +4111,12 @@ impl<'a> Compiler<'a> {
                 let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
                 if msg.args.is_empty()
                     && msg.keywords.is_empty()
-                    && let Some(prop) = strip_get_prefix(&msg.name)
+                    && strip_get_prefix(&msg.name).is_some()
                 {
                     self.exprs[target_id.0 as usize] = CompiledExpr::SuperGet {
                         this_loc,
                         class_loc,
-                        name: prop,
+                        method_name: msg.name.clone(),
                         span: call_span,
                     };
                     return;
@@ -4153,6 +4184,7 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Get {
                     target: tid,
                     name: prop,
+                    method_name: msg.name.clone(),
                     span: call_span,
                 };
                 stack.push(CompileWork::Expr {

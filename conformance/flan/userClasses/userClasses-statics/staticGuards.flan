@@ -1,0 +1,49 @@
+// Static methods and helper functions whose guards are static members, called on a
+// class and on a subclass, each of which has a member class of its own.
+class Base {
+  static class Part {
+  }
+
+  static fn helper(x :: Part) => x
+  static fn helped(x) :: Part => x
+
+  static public makePart() => new Part()
+  static public takes(unused x :: Part) => @taken
+  static public gives(x) :: Part => x
+
+  static public viaHelper(x) {
+    helper(x)
+    return @taken
+  }
+
+  static public viaHelped(x) {
+    helped(x)
+    return @taken
+  }
+
+  static public givesAny(x) {
+    this.gives(x)
+    return @taken
+  }
+}
+
+class Derived extends Base {
+}
+
+fn outcome(cls, message) {
+  try {
+    return cls(*message)
+  } catch (e) {
+    return e.problem.tag
+  }
+}
+
+const parts = [Base.makePart(), Derived.makePart(), 1]
+
+=> [Base, Derived].map(fn (-, cls) =>
+  parts.map(fn (-, part) => [
+    outcome(cls, #.takes(part)),
+    outcome(cls, #.givesAny(part)),
+    outcome(cls, #.viaHelper(part)),
+    outcome(cls, #.viaHelped(part))
+  ]))
