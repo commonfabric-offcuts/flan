@@ -449,17 +449,18 @@ export class TemplateTokenizer extends BaseTokenizer {
       return undefined;
     }
 
-    const mark = stream.mark();
-    const name = this._prot_scanRun(TemplateTokenizer.#IDENTIFIER_RUN_REGEX);
+    const name = stream.lookAhead(() => {
+      const run =
+        this._prot_scanRun(TemplateTokenizer.#IDENTIFIER_RUN_REGEX);
 
-    if (stream.peek() === '{') {
-      mark.release();
-      stream.advance();
-      return name;
+      return (stream.peek() === '{') ? run : undefined;
+    });
+
+    if (name !== undefined) {
+      stream.advance(name.length + 1);
     }
 
-    mark.reset();
-    return undefined;
+    return name;
   }
 
   /**

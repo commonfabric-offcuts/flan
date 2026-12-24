@@ -37,14 +37,15 @@ summary, and `--version` the version, to stdout.
 
 ## The program
 
-_program-path_ names the file holding the program, which is read as UTF-8.
-A program is a [block](../flan/blocks.md#blocks) without its braces: its
-statements, and optionally a final `=>` statement. With `--eval`, it may
-instead be one expression, after any [imports](../flan/imports.md#imports): a
-single statement which is an expression, with no `;` and no `=>` (a [function
+_program-path_ names the file holding the program, which is read as UTF-8, all
+of it before any is parsed. A program is a [block](../flan/blocks.md#blocks)
+without its braces: its statements, and optionally a final `=>` statement. With
+`--eval`, it may instead be one expression, after any
+[imports](../flan/imports.md#imports): a single statement which is an
+expression, with no `;` and no `=>` (a [function
 statement](../flan/functions.md#function-statements) is no expression). The path
-`-` means stdin. With `--eval`, _program_ is the
-program's text itself, and `-` is then just that text.
+`-` means stdin. With `--eval`, _program_ is the program's text itself, and `-`
+is then just that text.
 
 The program's name, which locations and the AST's spans give, is the path as
 given; `(stdin)` for a program read from stdin, as `fvi` names stdin; and

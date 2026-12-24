@@ -1,6 +1,4 @@
-import { FlanRuntimeError } from '@this/error';
 import { FlanText } from '@this/text-syntax';
-import { StringUtil } from '@this/util';
 
 /**
  * @typedef {{ start: number, length: number }} TextSpan The position part of
@@ -14,13 +12,12 @@ import { StringUtil } from '@this/util';
  * AST types): the node's start and length in code points. (The source's
  * path goes in the root's span alone, from which the other nodes inherit
  * it.) The stream the parser reads positions text in UTF-16 code units;
- * this turns a range of those into a span. A source given as chunks is
- * passed through {@link #chunksOf}, which keeps each chunk as the stream
- * takes it. Nothing here outlives the parse: the AST keeps only the spans.
+ * this turns a range of those into a span. Nothing here outlives the parse:
+ * the AST keeps only the spans.
  */
 export class SourceText {
-  /** @type {string} The text taken so far. */
-  #text = '';
+  /** @type {string} The text. */
+  #text;
 
   /**
    * @type {Array<number>} The index of every unit in {@link #text} up to
@@ -32,31 +29,18 @@ export class SourceText {
   /** @type {number} How much of {@link #text} has been scanned for pairs. */
   #scanned = 0;
 
-  // @defaultConstructor
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} text The text.
+   */
+  constructor(text) {
+    this.#text = text;
+  }
 
   //
   // Instance members
   //
-
-  /**
-   * Takes the source, and gives what the parser's stream is to read: the
-   * same text, which this instance keeps as the stream reads it.
-   *
-   * @param {string|Iterator<string>} source The source: the text, or its
-   *   chunks.
-   * @returns {string|Iterator<string>} What the stream is to read.
-   */
-  chunksOf(source) {
-    if (typeof source === 'string') {
-      this.#text = source;
-      return source;
-    } else if ((typeof source?.next) !== 'function') {
-      // Not a source; the stream reports it as such.
-      return source;
-    }
-
-    return this.#teeOf(source);
-  }
 
   /**
    * Gets the span of the text from one position to another, less any
@@ -169,35 +153,6 @@ export class SourceText {
     }
 
     this.#scanned = Math.max(this.#scanned, end);
-  }
-
-  /**
-   * Passes chunks through, keeping each. The text kept is one string, so it
-   * is held to the bound on strings: a source longer than that is the error
-   * any text read as one string is (see `limits.md`), raised before the chunk
-   * that would pass the bound is kept or read.
-   *
-   * @param {Iterator<string>} chunks The chunks.
-   * @yields {string} Each chunk.
-   * @throws {FlanRuntimeError} Thrown if the text would be longer than
-   *   `StringUtil.MAX_LENGTH`.
-   */
-  *#teeOf(chunks) {
-    const max = StringUtil.MAX_LENGTH;
-
-    for (;;) {
-      const { done, value } = chunks.next();
-
-      if (done) {
-        return;
-      } else if ((typeof value === 'string')
-          && ((this.#text.length + value.length) > max)) {
-        throw FlanRuntimeError.textTooLong(max);
-      }
-
-      this.#text += value;
-      yield value;
-    }
   }
 
   //

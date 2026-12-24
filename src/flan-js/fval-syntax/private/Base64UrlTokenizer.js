@@ -46,11 +46,17 @@ export class Base64UrlTokenizer extends BaseTokenizer {
    * @returns {Token} The token.
    */
   nextLead() {
-    const token  = this.next();
+    const token = this.next();
+
+    if (token.kind !== 'base64url') {
+      // What follows says nothing of it, and may not have arrived yet.
+      return token;
+    }
+
     const stream = this._prot_stream;
     const c      = stream.peek();
 
-    if ((token.kind !== 'base64url') || ((c !== '.') && (c !== '@'))) {
+    if ((c !== '.') && (c !== '@')) {
       return token;
     }
 

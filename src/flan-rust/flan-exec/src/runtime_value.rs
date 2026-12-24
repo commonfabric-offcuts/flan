@@ -27,7 +27,7 @@ use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
-    BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
+    BreakerHandle, BreakerId, FuncHandle, FuncId, GcMarker, GuardHandle, GuardId, SessionHeap,
     UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
@@ -1198,6 +1198,31 @@ impl RuntimeRecordBuilder {
         }
     }
 
+    /// Returns the number of properties.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Data(map) => map.len(),
+            Self::Runtime(map) => map.len(),
+        }
+    }
+
+    /// Returns whether there is a property of the given key.
+    pub(crate) fn contains_key(&self, key: &Wtf8String) -> bool {
+        match self {
+            Self::Data(map) => map.contains_key(key),
+            Self::Runtime(map) => map.contains_key(key),
+        }
+    }
+
+    /// Marks for the garbage collector what the properties refer to.
+    pub(crate) fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
+        if let Self::Runtime(map) = self {
+            for value in map.values() {
+                marker.mark_value(value);
+            }
+        }
+    }
+
     /// Takes out the property of the given key, if there is one.
     pub(crate) fn remove(&mut self, key: &Wtf8String) {
         match self {
@@ -1336,23 +1361,6 @@ pub struct RawStackFrame {
     /// Whether this frame is of a built-in method, built-in function, or
     /// system Flan function.
     pub built_in: bool,
-}
-
-impl RawStackFrame {
-    /// Creates a frame for a host-written built-in method or function, with
-    /// `builtIn: true`, its name, and its declaring import source as its span's
-    /// `path`.
-    pub fn built_in(name: impl Into<Wtf8String>, source: &str) -> Self {
-        Self {
-            span: Some(Span {
-                path: Some(source.to_string()),
-                start: None,
-                length: None,
-            }),
-            name: Some(name.into()),
-            built_in: true,
-        }
-    }
 }
 
 /// Representation of an [`ErrorObject`]'s stack: either raw captured frames

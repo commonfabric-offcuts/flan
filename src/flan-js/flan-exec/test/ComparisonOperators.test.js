@@ -39,8 +39,7 @@ const envOf = (vat) => {
  * it for evaluation; a runtime error from it says, in its message, what text
  * its span covers (see `withSpanText()`).
  *
- * @param {string|Iterator<string>} text The text, or an iterator of chunks
- *   delivering it.
+ * @param {string} text The text.
  * @returns {ReturnType<typeof coreVat.prepareExpression>} The prepared
  *   expression, as `withSpanText()` wraps it.
  */
@@ -253,17 +252,6 @@ describe('the comparison operators', () => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);
   });
-
-  test('read the same from text delivered a character at a time', () => {
-    const text   = 'x.class :==: [1, 2 :!=: 3]';
-    const chunks = [...text][Symbol.iterator]();
-    const parsed = FlanParser.parseExpression(chunks);
-
-    expect(FreeVariables.of(parsed)).toStrictEqual(['x']);
-    expect(coreVat.prepareExpression(parsed).evaluate(
-      envOf(newVat()).with('x', new FabricInt(7n))))
-      .toBe(FabricBoolean.from(false));
-  });
 });
 
 describe('the ordering operators', () => {
@@ -391,17 +379,6 @@ describe('the ordering operators', () => {
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);
-  });
-
-  test('read the same from text delivered a character at a time', () => {
-    const text   = '[x :<=>: 7, x:<:8, x :>=: 8, x :<=: 7, x :>: 7]';
-    const chunks = [...text][Symbol.iterator]();
-    const env    = envOf(newVat()).with('x', new FabricInt(7n));
-    const result = prepare(chunks).evaluate(env);
-
-    expect(result.equals(
-      prepare('[@"==", true, false, true, false]').evaluate(env)))
-      .toBe(true);
   });
 });
 
@@ -540,17 +517,6 @@ describe('the intra-type equality operators', () => {
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);
-  });
-
-  test('read the same from text delivered a character at a time', () => {
-    const text   = '[x == 7, x!=7, x == 8, x != 8]';
-    const chunks = [...text][Symbol.iterator]();
-    const env    = envOf(newVat()).with('x', new FabricInt(7n));
-    const result = prepare(chunks).evaluate(env);
-
-    expect(result.equals(
-      prepare('[true, false, false, true]').evaluate(env)))
-      .toBe(true);
   });
 });
 
@@ -709,17 +675,5 @@ describe('the intra-type ordering operators', () => {
   `('reports $message for $source', ({ source, message }) => {
     expect(() => run(source)).toThrow(FlanRuntimeError);
     expect(() => run(source)).toThrow(message);
-  });
-
-  test('read the same from text delivered a character at a time', () => {
-    const text   = '[x < 8, x<=7, x > 7, x>=8, x <=> 7, x<=>8]';
-    const chunks = [...text][Symbol.iterator]();
-    const env    = envOf(newVat()).with('x', new FabricInt(7n));
-    const result = prepare(chunks).evaluate(env);
-
-    expect(result.equals(
-      prepare('[true, true, false, false, @"==", @"<"]')
-        .evaluate(env)))
-      .toBe(true);
   });
 });

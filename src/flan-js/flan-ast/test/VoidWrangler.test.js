@@ -85,7 +85,7 @@ const wranglerOf = (text) =>
  * Parses a list of statements (a block without braces) which are all
  * expressions.
  *
- * @param {string|Iterator<string>} text The statements.
+ * @param {string} text The statements.
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
@@ -260,14 +260,5 @@ describe('`??` in an expression', () => {
     expect(expressionsOf('[1 ??\n2]\nx ?? [\n3\n].length'))
       .toHaveLength(2);
     expect(FlanParser.parseExpression('1 ??\n2')).toBeInstanceOf(VoidWrangler);
-  });
-
-  test('reads the same from text delivered a character at a time', () => {
-    const text   = 'x ?? y.z ?? [1, 2 ?? 3]';
-    const chunks = [...text][Symbol.iterator]();
-
-    const whole  = FlanParser.parseExpression(text, 'p');
-
-    expect(FlanParser.parseExpression(chunks, 'p').equals(whole)).toBe(true);
   });
 });

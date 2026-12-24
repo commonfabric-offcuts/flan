@@ -61,3 +61,12 @@ num-bigint = "0.4"
 ryu-js = "1"
 unicode-segmentation = "1"
 wit-bindgen = "0.63"
+
+# What `scripts/dev-build --release` builds: slower to compile than Cargo's own
+# defaults for a release build, for a faster `flan`. A panic comes only of a bug
+# in the code here, so there is nothing for unwinding from one to save. Cargo
+# ignores `panic` for tests, which need unwinding.
+[profile.release]
+codegen-units = 1
+lto = "fat"
+panic = "abort"

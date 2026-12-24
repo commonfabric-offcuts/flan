@@ -105,6 +105,138 @@ stderr:
 exit 1
 
 #
+# So is an invalid UTF-8 sequence, wherever it is: after a whole program, which
+# it does not end, or in the middle of a token, of a doc comment, or of what a
+# statement has yet to say, where it is the error, and not what is missing.
+#
+
+after-program.txt: values
+"=> 1" #0x [ff] "\n"
+--
+
+after-break.txt: values
+"fn f(x) => x\r\n=> f(1)\r" #0x [ff] "\n"
+--
+
+in-tag.txt: values
+"=> #oth" #0x [ff] "er@1(2)\n"
+--
+
+in-doc.txt: values
+"---\nadds" #0x [c3]
+--
+
+in-try.txt: values
+"[try { => 1 } catc" #0x [e282]
+--
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < after-program.txt
+--
+stderr:
+(stdin):1:5: Invalid UTF-8 byte sequence at byte 4.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < after-break.txt
+--
+stderr:
+(stdin):3:1: Invalid UTF-8 byte sequence at byte 22.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < in-tag.txt
+--
+stderr:
+(stdin):1:8: Invalid UTF-8 byte sequence at byte 7.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < in-doc.txt
+--
+stderr:
+(stdin):2:5: Invalid UTF-8 byte sequence at byte 8.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < in-try.txt
+--
+stderr:
+(stdin):1:19: Invalid UTF-8 byte sequence at byte 18.
+--
+exit 1
+
+#
+# The whole input is read before it is parsed: whatever is in it, the read takes
+# all of it, and a failure of the input's source, or else an invalid UTF-8
+# sequence anywhere, is the error rather than a syntax error before it.
+#
+
+after-error.txt: values
+"\"\n" #0x [ff]
+--
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < after-error.txt
+--
+stderr:
+(stdin):2:1: Invalid UTF-8 byte sequence at byte 2.
+--
+exit 1
+
+$ flan wholeReads.flan
+A program (2 reads):
+  @core.flan.ast.Program@1
+A syntax error, and then more (4 reads):
+  #core.problem.NotWellFormed@1{column:5,formatName:@flanCode,line:1,message:"Unmatched `]`.",path:"Pieces"}
+A syntax error, and then a bad byte (5 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:3,message:"Invalid UTF-8 byte sequence at byte 11.",path:"Pieces"}
+A bad byte, and then more (4 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:1,message:"Invalid UTF-8 byte sequence at byte 0.",path:"Pieces"}
+A sequence cut short (3 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:2,message:"Invalid UTF-8 byte sequence at byte 5.",path:"Pieces"}
+A syntax error, and then a failure (3 reads):
+  #test.SourceFailed@1("Oh no.")
+A bad byte, and then a failure (4 reads):
+  #test.SourceFailed@1("Oh no.")
+--
+
+$ printf '1 x + ]\nmore\n' | flan --eval 'import { RewindableInputStream } from core:base; import { flanCode, fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const one = fval1.reader(s).read(); const problem = try { => flanCode.readToEnd(s) } catch (e) { => e.problem }; => [one, problem, s.location, s.readByte() ?? @end]'
+[
+  1,
+  #core.problem.NotWellFormed@1 {
+    column: 7,
+    formatName: @flanCode,
+    line: 1,
+    message: "Unmatched `]`.",
+    path: "(stdin)"
+  },
+  {
+    byte: 13,
+    column: 1,
+    line: 3
+  },
+  @end
+]
+--
+
+$ flan --eval 'import { RewindableInputStream } from core:base; import { flanCode } from core:dataFormats; const s = new RewindableInputStream(stdin); const problem = try { => flanCode.readToEnd(s) } catch (e) { => e.problem }; => [problem, s.location, s.readByte() ?? @end]' < after-program.txt
+[
+  #core.problem.NotWellFormed@1 {
+    column: 5,
+    formatName: @flanCode,
+    line: 1,
+    message: "Invalid UTF-8 byte sequence at byte 4.",
+    path: "(stdin)"
+  },
+  {
+    byte: 6,
+    column: 1,
+    line: 2
+  },
+  @end
+]
+--
+
+#
 # After the read, the input is at its end; reads before it share its
 # position.
 #

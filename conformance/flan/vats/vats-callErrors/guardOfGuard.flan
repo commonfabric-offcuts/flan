@@ -1,0 +1,22 @@
+// A guard in another vat, whose own function's result is wrong, called by a guard here.
+import { flanCode } from core:dataFormats
+import { arrayOf } from core:guards
+
+const wrong = vats.make(flanCode.parse("""
+  import { from } from core:guards
+  => from(fn (-) => 5)
+""")).init()
+
+fn namesOf(f) {
+  try {
+    return f()
+  } catch (e) {
+    return [e.problem.tag, ...e.stack.map(fn (-, frame) => frame[@name] ?? @"-")]
+  }
+}
+
+=> [
+  namesOf(fn () => wrong.accepts(1)),
+  namesOf(fn () => arrayOf(wrong).accepts([1])),
+  namesOf(fn () { unused const x :: wrong = 1; return @accepted })
+]

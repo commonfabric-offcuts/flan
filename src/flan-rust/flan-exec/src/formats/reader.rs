@@ -86,6 +86,8 @@ pub(super) struct TextCollector<'a> {
     pending: [u8; 4],
     pending_len: usize,
     has_content: bool,
+    /// Whether the decoding stopped at an invalid sequence, just past `out`.
+    stopped: bool,
     out: String,
 }
 
@@ -109,6 +111,7 @@ impl<'a> TextCollector<'a> {
             pending: [0; 4],
             pending_len: 0,
             has_content: false,
+            stopped: false,
             out: String::new(),
         }
     }
@@ -155,8 +158,19 @@ impl<'a> TextCollector<'a> {
         tag_syntax_error(syn, self.format_name, self.path.as_deref())
     }
 
-    pub(super) fn append(&mut self, mut slice: &[u8]) -> Result<(), RuntimeError> {
-        if slice.is_empty() {
+    pub(super) fn append(&mut self, slice: &[u8]) -> Result<(), RuntimeError> {
+        self.append_of_whole(slice)?;
+        if self.stopped {
+            return Err(self.invalid_utf8_err());
+        }
+        Ok(())
+    }
+
+    /// Appends a slice of an input which is read to its end whatever is in it:
+    /// as [`Self::append`] does, but the error for an invalid sequence waits
+    /// for [`Self::finish`]. The bytes after one are let go.
+    pub(super) fn append_of_whole(&mut self, mut slice: &[u8]) -> Result<(), RuntimeError> {
+        if slice.is_empty() || self.stopped {
             return Ok(());
         }
         self.has_content = true;
@@ -185,8 +199,8 @@ impl<'a> TextCollector<'a> {
                         self.pending_len = total;
                         return Ok(());
                     } else {
-                        self.pending_len = 0;
-                        return Err(self.invalid_utf8_err());
+                        self.stopped = true;
+                        return Ok(());
                     }
                 }
             }
@@ -209,14 +223,15 @@ impl<'a> TextCollector<'a> {
                     self.pending_len = rem.len();
                     Ok(())
                 } else {
-                    Err(self.invalid_utf8_err())
+                    self.stopped = true;
+                    Ok(())
                 }
             }
         }
     }
 
     pub(super) fn finish(self) -> Result<String, RuntimeError> {
-        if self.pending_len > 0 {
+        if self.stopped || (self.pending_len > 0) {
             return Err(self.invalid_utf8_err());
         }
         Ok(self.out)
@@ -277,8 +292,14 @@ pub(super) fn index_of_break(bytes: &[u8], newline: bool) -> Option<usize> {
 // Whole-stream reading (`.readToEnd()`)
 // ---------------------------------------------------------------------------
 
-/// Reads the whole rest of `stream` as one UTF-8 string (`string.readToEnd`).
-pub(crate) fn read_whole_text(stream: AnyInputStream<'_>) -> Result<String, EvalError> {
+/// Reads the whole rest of `stream` as UTF-8 text, for the format of the given
+/// name, producing the text and where in the stream it starts. The input is
+/// read to its end even past an invalid byte sequence, unless its text is
+/// longer than a string can be.
+pub(crate) fn read_whole_text(
+    stream: AnyInputStream<'_>,
+    format_name: &'static str,
+) -> Result<(String, StreamOrigin), EvalError> {
     let path = stream.source_name();
     let origin = match stream {
         AnyInputStream::Plain(s) => {
@@ -287,16 +308,16 @@ pub(crate) fn read_whole_text(stream: AnyInputStream<'_>) -> Result<String, Eval
         }
         AnyInputStream::Rewindable(s) => s.checked_origin()?,
     };
-    let mut collector = TextCollector::new(origin, Some(path));
+    let mut collector = TextCollector::with_format(origin, Some(path), format_name);
     loop {
         let chunk = match stream {
             AnyInputStream::Plain(s) => s.read_some(STREAM_BLOCK_SIZE)?,
             AnyInputStream::Rewindable(s) => s.read_some(STREAM_BLOCK_SIZE)?,
         };
         let Some(bytes) = chunk else {
-            return collector.finish().map_err(EvalError::Runtime);
+            return Ok((collector.finish()?, origin));
         };
-        collector.append(&bytes)?;
+        collector.append_of_whole(&bytes)?;
     }
 }
 
@@ -349,25 +370,7 @@ pub(super) fn parse_flan_code_text(
 /// Reads the whole rest of `stream` as one Flan program (`flanCode.readToEnd`).
 pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, EvalError> {
     let path = stream.source_name();
-    let origin = match stream {
-        AnyInputStream::Plain(s) => {
-            s.check_open()?;
-            StreamOrigin::default()
-        }
-        AnyInputStream::Rewindable(s) => s.checked_origin()?,
-    };
-    let mut collector =
-        TextCollector::with_format(origin, Some(path), DataFormatKind::FlanCode.name());
-    let text = loop {
-        let chunk = match stream {
-            AnyInputStream::Plain(s) => s.read_some(STREAM_BLOCK_SIZE)?,
-            AnyInputStream::Rewindable(s) => s.read_some(STREAM_BLOCK_SIZE)?,
-        };
-        let Some(bytes) = chunk else {
-            break collector.finish().map_err(EvalError::Runtime)?;
-        };
-        collector.append(&bytes)?;
-    };
+    let (text, origin) = read_whole_text(stream, DataFormatKind::FlanCode.name())?;
     parse_flan_code_text(&text, Some(path), origin)
 }
 

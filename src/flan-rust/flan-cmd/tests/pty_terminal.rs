@@ -1,5 +1,7 @@
 #![cfg(unix)]
 
+mod common;
+
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::fd::{FromRawFd, RawFd};
@@ -7,6 +9,8 @@ use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+use common::read_rest;
 
 const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
 const PROMPT_READY: &[u8] = b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
@@ -46,6 +50,8 @@ fn open_pty() -> (RawFd, RawFd) {
 
 struct PtySession {
     master: RawFd,
+    /// The slave, which is kept open for `read_rest()`.
+    slave: RawFd,
     orig_lflag: libc::tcflag_t,
     child: Child,
     buf: Vec<u8>,
@@ -57,12 +63,19 @@ impl PtySession {
     }
 
     fn spawn_with_term(args: &[&str], term: &str) -> Self {
+        Self::spawn_with_termios(args, term, |_| {})
+    }
+
+    /// Spawns `flan` at a terminal whose settings `set` has changed first. To change them
+    /// by the master once it runs would drop what it has written, on macOS.
+    fn spawn_with_termios(args: &[&str], term: &str, set: impl FnOnce(&mut libc::termios)) -> Self {
         let (master, slave) = open_pty();
 
         // Clear any initial `PENDIN` and record the baseline `c_lflag`.
         let mut orig: libc::termios = unsafe { std::mem::zeroed() };
         assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
         orig.c_lflag &= !libc::PENDIN;
+        set(&mut orig);
         assert_eq!(unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &orig) }, 0);
         assert_eq!(unsafe { libc::tcgetattr(slave, &mut orig) }, 0);
 
@@ -81,7 +94,6 @@ impl PtySession {
         let slave_out = unsafe { libc::dup(slave) };
         let slave_err = unsafe { libc::dup(slave) };
         assert!(slave_in >= 0 && slave_out >= 0 && slave_err >= 0);
-        unsafe { libc::close(slave) };
 
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_flan"));
         cmd.args(args)
@@ -125,6 +137,7 @@ impl PtySession {
         let child = cmd.spawn().expect("spawn flan in PTY");
         Self {
             master,
+            slave,
             orig_lflag: orig.c_lflag,
             child,
             buf: Vec::new(),
@@ -252,12 +265,7 @@ impl PtySession {
         let deadline = Instant::now() + timeout;
         loop {
             if let Some(status) = self.child.try_wait().expect("try_wait") {
-                // Drain any buffered bytes remaining on the master side.
-                while let Some(n) = self.read_once(Duration::from_millis(20)) {
-                    if n == 0 {
-                        break;
-                    }
-                }
+                read_rest(self.master, self.slave, &mut self.buf);
                 let text = String::from_utf8_lossy(&self.buf).into_owned();
                 return (status, text);
             }
@@ -282,7 +290,10 @@ impl Drop for PtySession {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        unsafe { libc::close(self.master) };
+        unsafe {
+            libc::close(self.master);
+            libc::close(self.slave);
+        }
     }
 }
 
@@ -576,14 +587,11 @@ fn eval_does_not_echo_input_typed_as_reply_ends() {
             pty.write_all(chunk);
             std::thread::sleep(Duration::from_millis(2));
         }
-        if iter % 2 == 0 {
-            let mut tail = Vec::from(da1);
-            tail.extend_from_slice(b"5 + 5\r");
-            pty.write_all(&tail);
-        } else {
-            pty.write_all(da1);
-            pty.write_all(b"5 + 5\r");
-        }
+        // The text comes with the end of the reply, since once that has been read, the
+        // terminal echoes what comes after it.
+        let (before, end) = da1.split_at(if iter % 2 == 0 { 0 } else { da1.len() - 1 });
+        pty.write_all(before);
+        pty.write_all(&[end, b"5 + 5\r"].concat());
         let (status, out) = pty.wait_exit_keeping_pty(Duration::from_secs(5));
         assert!(
             status.success(),
@@ -755,7 +763,6 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
     let slave_in = unsafe { libc::dup(slave) };
     let slave_err = unsafe { libc::dup(slave) };
     assert!(slave_in >= 0 && slave_err >= 0);
-    unsafe { libc::close(slave) };
 
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_flan"));
     cmd.env("TERM", "xterm-256color")
@@ -854,14 +861,7 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
                     _ => break,
                 }
             }
-            loop {
-                let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
-                if n > 0 {
-                    pty_bytes.extend_from_slice(&tmp[..n as usize]);
-                } else {
-                    break;
-                }
-            }
+            read_rest(master, slave, &mut pty_bytes);
             break st;
         }
         if Instant::now() >= exit_deadline {
@@ -876,7 +876,10 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
         }
         std::thread::sleep(Duration::from_millis(10));
     };
-    unsafe { libc::close(master) };
+    unsafe {
+        libc::close(master);
+        libc::close(slave);
+    }
 
     let stdout_text = String::from_utf8_lossy(&stdout_bytes);
     let pty_text = String::from_utf8_lossy(&pty_bytes);
@@ -1043,17 +1046,14 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
     // 2. Custom `stty` `VINTR` key (`Ctrl-G` = 0x07) is honored during a query,
     //    while `Ctrl-C` (0x03) is treated as ordinary input.
     {
-        let mut sess = PtySession::spawn(&[
-            "--tty=none",
-            "--eval",
-            "terminal.queryBackground(); while (true) {}",
-        ]);
-        let mut t: libc::termios = unsafe { std::mem::zeroed() };
-        assert_eq!(unsafe { libc::tcgetattr(sess.master, &mut t) }, 0);
-        t.c_cc[libc::VINTR] = 0x07;
-        assert_eq!(
-            unsafe { libc::tcsetattr(sess.master, libc::TCSANOW, &t) },
-            0
+        let mut sess = PtySession::spawn_with_termios(
+            &[
+                "--tty=none",
+                "--eval",
+                "terminal.queryBackground(); while (true) {}",
+            ],
+            "xterm-256color",
+            |t| t.c_cc[libc::VINTR] = 0x07,
         );
         sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
         let sent = Instant::now();
@@ -1256,7 +1256,6 @@ fn ctrl_z_during_color_query_restores_termios_stops_and_asks_anew_or_keeps_reply
         }
 
         unsafe {
-            libc::close(slave);
             libc::close(pipe_fds[1]);
         }
 
@@ -1333,15 +1332,7 @@ fn ctrl_z_during_color_query_restores_termios_stops_and_asks_anew_or_keeps_reply
                     unsafe { libc::read(pipe_fds[0], report.as_mut_ptr().cast(), report.len()) };
                 if r == 4 {
                     got_report = true;
-                    // Drain any remaining PTY master output.
-                    loop {
-                        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
-                        if n > 0 {
-                            buf.extend_from_slice(&tmp[..n as usize]);
-                        } else {
-                            break;
-                        }
-                    }
+                    read_rest(master, slave, &mut buf);
                     break;
                 }
             }
@@ -1356,6 +1347,7 @@ fn ctrl_z_during_color_query_restores_termios_stops_and_asks_anew_or_keeps_reply
         unsafe {
             libc::waitpid(lead, &mut lead_st, 0);
             libc::close(master);
+            libc::close(slave);
             libc::close(pipe_fds[0]);
         }
         assert!(got_report, "timed out waiting for job-control child");
@@ -1736,7 +1728,6 @@ fn ctrl_z_then_sigterm_from_background_and_background_job_fg_work() {
         }
 
         unsafe {
-            libc::close(slave);
             libc::close(pipe_fds[1]);
         }
 
@@ -1781,14 +1772,7 @@ fn ctrl_z_then_sigterm_from_background_and_background_job_fg_work() {
                     unsafe { libc::read(pipe_fds[0], report.as_mut_ptr().cast(), report.len()) };
                 if r == 4 {
                     got_report = true;
-                    loop {
-                        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
-                        if n > 0 {
-                            buf.extend_from_slice(&tmp[..n as usize]);
-                        } else {
-                            break;
-                        }
-                    }
+                    read_rest(master, slave, &mut buf);
                     break;
                 }
             }
@@ -1802,6 +1786,7 @@ fn ctrl_z_then_sigterm_from_background_and_background_job_fg_work() {
         unsafe {
             libc::waitpid(lead, &mut lead_st, 0);
             libc::close(master);
+            libc::close(slave);
             libc::close(pipe_fds[0]);
         }
         let out = String::from_utf8_lossy(&buf);
@@ -1989,7 +1974,6 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
         }
 
         unsafe {
-            libc::close(slave);
             libc::close(pipe_fds[1]);
         }
 
@@ -2048,14 +2032,7 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
                     unsafe { libc::read(pipe_fds[0], report.as_mut_ptr().cast(), report.len()) };
                 if r == report.len() as isize {
                     got_report = true;
-                    loop {
-                        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
-                        if n > 0 {
-                            buf.extend_from_slice(&tmp[..n as usize]);
-                        } else {
-                            break;
-                        }
-                    }
+                    read_rest(master, slave, &mut buf);
                     break;
                 }
             }
@@ -2069,6 +2046,7 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
         unsafe {
             libc::waitpid(lead, &mut lead_st, 0);
             libc::close(master);
+            libc::close(slave);
             libc::close(pipe_fds[0]);
         }
         let out = String::from_utf8_lossy(&buf).into_owned();
@@ -2087,6 +2065,11 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
 
     let ans = b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c";
 
+    // The prompt after each result: before it, the terminal would take `Ctrl-D` for
+    // itself.
+    const AFTER_42: &[u8] = b"42\x1b[0m\r\n\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
+    const AFTER_9: &[u8] = b"9\x1b[0m\r\n\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
+
     // 1. `flan &` then `fg`: first entry is already in raw mode (no doubled echo).
     let (code, stops, after_ok, out) = run_job(
         &[],
@@ -2095,8 +2078,8 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
         &[
             (TERMINAL_QUERY, ans),
             (PROMPT_READY, b"41\x7f0 + 2\r"),
-            (b"42", b"1 + 7\x7f8\r"),
-            (b"9", b"\x04"),
+            (AFTER_42, b"1 + 7\x7f8\r"),
+            (AFTER_9, b"\x04"),
         ],
     );
     assert_eq!(code, 0, "out={out:?}");
@@ -2117,8 +2100,8 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
             (TERMINAL_QUERY, ans),
             (PROMPT_READY, b"\x1a"),
             (PROMPT_READY, b"41\x7f0 + 2\r"),
-            (b"42", b"1 + 7\x7f8\r"),
-            (b"9", b"\x04"),
+            (AFTER_42, b"1 + 7\x7f8\r"),
+            (AFTER_9, b"\x04"),
         ],
     );
     assert_eq!(code, 0, "out={out:?}");

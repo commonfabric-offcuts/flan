@@ -1,0 +1,21 @@
+// The stack of each error of an `init()`: of a vat which has ended, and of one which
+// ends while it runs.
+let ?running
+
+fn namesOf(init) {
+  try {
+    init()
+    return @none
+  } catch (e) {
+    return e.stack.map(fn (-, frame) => frame[@name] ?? @"-")
+  }
+}
+
+const ended = vats.make(dataFormats.flanCode.parse("=> 1"))
+ended.end()
+
+running = vats.make(
+  dataFormats.flanCode.parse("fn main() => stop()"),
+  grant: { stop: fn () { running.end() } })
+
+=> [namesOf(fn () => ended.init()), namesOf(fn () => running.init())]

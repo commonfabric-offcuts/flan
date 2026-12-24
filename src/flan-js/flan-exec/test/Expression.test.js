@@ -37,7 +37,7 @@ const evaluate = (expr, text) =>
  * Parses a list of statements (a block without braces) which are all
  * expressions.
  *
- * @param {string|Iterator<string>} text The statements.
+ * @param {string} text The statements.
  * @returns {Array<*>} The expressions.
  */
 const expressionsOf = (text) =>
@@ -278,11 +278,11 @@ describe('line breaks in a list of statements', () => {
     expect(() => expressionsOf(text)).toThrow(message);
   });
 
-  test('reads the same from text delivered a character at a time', () => {
+  test('takes parentheses as syntax only, in a chain', () => {
     const text = 'value["a"]\r\n( value\n.size ) /* c\r */ .class\n["b"]\n(1);2';
-    const list = expressionsOf(text[Symbol.iterator]());
+    const list = expressionsOf(text);
 
-    // The parentheses are syntax only: `( value.size ).class` is one chain.
+    // `( value.size ).class` is one chain.
     expect(list.map((e) => chainLength(e))).toStrictEqual([1, 2, 0, 0, 0]);
   });
 

@@ -54,6 +54,65 @@ own code: @core.problem.ClassLacksGetter@1
 --
 
 #
+# The same goes for making an object of a class of the vat. Where the class has
+# no constructor of its own, the arguments go on to its superclass's, and that
+# passing on has no frame.
+#
+
+$ flan newOfVat.flan
+@Base, count: @core.problem.ArgCount@1
+  - newOfVat.flan@1153+15
+@Base, keyword: @core.problem.KeywordUnknown@1
+  - newOfVat.flan@1207+18
+@Base, argument: @core.problem.NotAccepted@1
+  - newOfVat.flan@1264+12
+@Sub, count: @core.problem.ArgCount@1
+  - newOfVat.flan@1153+15
+@Sub, keyword: @core.problem.KeywordUnknown@1
+  - newOfVat.flan@1207+18
+@Sub, argument: @core.problem.NotAccepted@1
+  - newOfVat.flan@1264+12
+@SubSub, count: @core.problem.ArgCount@1
+  - newOfVat.flan@1153+15
+@SubSub, keyword: @core.problem.KeywordUnknown@1
+  - newOfVat.flan@1207+18
+@SubSub, argument: @core.problem.NotAccepted@1
+  - newOfVat.flan@1264+12
+Plain, count: @core.problem.ArgCount@1
+  - newOfVat.flan@1313+21
+Plain, keyword: @core.problem.KeywordUnknown@1
+  - newOfVat.flan@1368+24
+@Base, guard's code: @core.problem.ClassLacksMethod@1
+  *infix % core:base
+  even newChild.flan@67+5
+@Base, own code: @core.problem.DivisionByZero@1
+  *infix / core:base
+  - newChild.flan@238+6
+@Sub, guard's code: @core.problem.ClassLacksMethod@1
+  *infix % core:base
+  even newChild.flan@67+5
+@Sub, own code: @core.problem.DivisionByZero@1
+  *infix / core:base
+  - newChild.flan@238+6
+@SubSub, guard's code: @core.problem.ClassLacksMethod@1
+  *infix % core:base
+  even newChild.flan@67+5
+@SubSub, own code: @core.problem.DivisionByZero@1
+  *infix / core:base
+  - newChild.flan@238+6
+--
+
+# That is so whether or not the vat's program has spans, to tell where an error
+# is.
+
+$ flan noSpans.flan
+@core.problem.ArgCount@1: {length:16,path:"noSpans.flan",start:864}, of 3
+@core.problem.ClassLacksMethod@1: {}, of 1
+@core.problem.ArgCount@1: {length:19,path:"noSpans.flan",start:927}, of 3
+@core.problem.ClassLacksMethod@1: {}, of 1
+--
+
+#
 # So it is for what the other vat passes on, and did not make: a forwarder for a
 # function of a vat which has ended, however it ended, or a built-in object. The
 # error is of the vat which makes the call, as it would be of the one between if
@@ -155,3 +214,34 @@ stderr:
 child.flan@247+6: Cannot get `.nope` of a value of class `Int`.
 --
 exit 1
+
+#
+# An error which a guard of the other vat finds in its own function's result has the
+# frame of what called the guard, once: `.accepts()` here, whether the program calls it
+# or `arrayOf()` does, and none for the guard of a variable.
+#
+
+$ flan --eval "$(cat guardOfGuard.flan)"
+[
+  [
+    @core.problem.GivenFunctionResult@1,
+    @accepts,
+    @"-",
+    @namesOf,
+    @"-"
+  ],
+  [
+    @core.problem.GivenFunctionResult@1,
+    @accepts,
+    @"-",
+    @namesOf,
+    @"-"
+  ],
+  [
+    @core.problem.GivenFunctionResult@1,
+    @"-",
+    @namesOf,
+    @"-"
+  ]
+]
+--

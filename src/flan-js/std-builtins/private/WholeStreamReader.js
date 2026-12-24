@@ -24,10 +24,13 @@ export class WholeStreamReader {
   //
 
   /**
-   * Reads the whole rest of an input stream (or forwarder) as UTF-8 text.
+   * Reads the whole rest of an input stream (or forwarder) as UTF-8 text. The
+   * input is read to its end even past an invalid byte sequence, unless its
+   * text is longer than a string can be.
    *
    * @param {FabricInputStream|FabricForwarder} stream The stream.
-   * @returns {string} The decoded text (possibly empty).
+   * @returns {{ origin: StreamOrigin, text: string }} The decoded text
+   *   (possibly empty), and where in the stream it starts.
    */
   static readRestText(stream) {
     if (ActiveReads.active) {
@@ -58,31 +61,25 @@ export class WholeStreamReader {
 
   /**
    * @param {FabricInputStream|FabricForwarder} stream The stream.
-   * @returns {string} The decoded text.
+   * @returns {{ origin: StreamOrigin, text: string }} The decoded text, and
+   *   where in the stream it starts.
    */
   static #readRestText(stream) {
-    const origin    = WholeStreamReader.#originForWhole(stream);
-    const collector = new TextCollector(origin, stream.sourceName);
-    let   first     = true;
+    const origin = WholeStreamReader.#originForWhole(stream);
+    let   bytes  = WholeStreamReader.#nextWholeBytes(stream);
 
-    for (;;) {
-      const bytes = WholeStreamReader.#nextWholeBytes(stream);
-
-      if (bytes === null) {
-        return collector.finish();
-      }
-
-      if (first) {
-        first = false;
-
-        if ((stream instanceof FabricForwarder)
-            && StreamProtocol.detectAfterCR(stream, origin, bytes)) {
-          collector.setAfterCR();
-        }
-      }
-
-      collector.append(bytes);
+    if ((bytes !== null) && (stream instanceof FabricForwarder)) {
+      origin.afterCR = StreamProtocol.detectAfterCR(stream, origin, bytes);
     }
+
+    const collector = new TextCollector(origin, stream.sourceName);
+
+    while (bytes !== null) {
+      collector.appendOfWhole(bytes);
+      bytes = WholeStreamReader.#nextWholeBytes(stream);
+    }
+
+    return { origin, text: collector.finish() };
   }
 
   /**

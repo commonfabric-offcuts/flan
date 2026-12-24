@@ -129,8 +129,7 @@ export class StringTokenizer extends BaseTokenizer {
           stream.location);
     }
 
-    const mark        = stream.mark();
-    const indentation = this.#scanToClosingRun(count);
+    const indentation = stream.lookAhead(() => this.#scanToClosingRun(count));
     const builder     = new TextBuilder();
 
     // Whether there is a content line before the line in hand, and whether
@@ -139,8 +138,6 @@ export class StringTokenizer extends BaseTokenizer {
     // run with no `-`, and a `-` takes it off by leaving it out.
     let hasLines    = false;
     let owesNewline = false;
-
-    mark.reset();
 
     for (;;) {
       const position = stream.position;

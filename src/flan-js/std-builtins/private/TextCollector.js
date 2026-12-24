@@ -61,12 +61,22 @@ export class TextCollector {
    * @param {Uint8Array} slice The bytes to decode and append.
    */
   append(slice) {
-    if (slice.length === 0) {
-      return;
-    }
+    this.appendOfWhole(slice);
+    this.#checkValid();
+  }
 
-    this.#rawAt += slice.length;
-    this.#take(this.#decoder.decode(slice));
+  /**
+   * Appends a raw UTF-8 byte slice of an input which is read to its end
+   * whatever is in it: as {@link #append} does, but the error for an invalid
+   * sequence waits for {@link #finish}. The bytes after one are let go.
+   *
+   * @param {Uint8Array} slice The bytes to decode and append.
+   */
+  appendOfWhole(slice) {
+    if ((slice.length !== 0) && (this.#decoder.problemOffset === null)) {
+      this.#rawAt += slice.length;
+      this.#take(this.#decoder.decode(slice));
+    }
   }
 
   /**
@@ -76,7 +86,11 @@ export class TextCollector {
    * @returns {string} The decoded text.
    */
   finish() {
-    this.#take(this.#decoder.finish());
+    if (this.#decoder.problemOffset === null) {
+      this.#take(this.#decoder.finish());
+    }
+
+    this.#checkValid();
 
     return this.#pieces.join('');
   }
@@ -98,8 +112,7 @@ export class TextCollector {
   }
 
   /**
-   * Takes the text of a decode, and then, if the decoding stopped at an
-   * invalid sequence, throws the error for it, located just past the text.
+   * Takes the text of a decode.
    *
    * @param {string} text The text.
    */
@@ -114,7 +127,13 @@ export class TextCollector {
       this.#tally.add(text);
       this.#pieces.push(text);
     }
+  }
 
+  /**
+   * Throws the error for an invalid sequence, if the decoding stopped at one:
+   * it is located just past the text.
+   */
+  #checkValid() {
     const problem = this.#decoder.problemOffset;
 
     if (problem !== null) {

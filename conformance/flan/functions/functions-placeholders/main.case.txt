@@ -97,6 +97,14 @@ $ fvi --no-read --write-format=compact 'const f = fn (x, ...: -) => x; f(1); f(2
 3
 --
 
+# A keyword which a placeholder takes is not among the rest.
+
+$ flan --eval 'fn f(k: -, unused :m, ...: r) => r; => f(k: 1, j: 2, m: 3)'
+{
+  j: 2
+}
+--
+
 #
 # All the forms together, in a function statement, a method, and a
 # constructor.

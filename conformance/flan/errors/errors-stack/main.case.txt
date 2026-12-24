@@ -201,6 +201,33 @@ $ flan --eval "$(cat constructors.flan)"
 --
 
 #
+# A class's static block is called from the class, also where the class is
+# defined together with others.
+#
+
+$ flan --eval 'try { fn one() => 1; class C { static const k = one(); static { throw #a@1(k) } }; => C } catch (e) { => e.stack[1] }'
+{
+  span: {
+    length: 60,
+    path: "(program)",
+    start: 21
+  }
+}
+--
+
+#
+# A span's path is that of the source which it's in: here that of a system
+# module written in Flan, and that of the program which calls it.
+#
+
+$ flan sources.flan
+core:options: built in
+core:base: built in
+core:options: built in
+sources.flan: the program's
+--
+
+#
 # An uncaught index error inside functions is reported where it arose, as
 # before.
 #

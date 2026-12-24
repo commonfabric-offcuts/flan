@@ -137,3 +137,15 @@ $ fvi --no-read --write-format=compact \
 {a:1}
 {a:false}
 --
+
+#
+# The calls which such entries mean, written as a chain. Some change nothing.
+#
+
+$ flan --eval '{}.overlay({ a: 1 }, { b: 2, c: 3 }).overlay({}, { d: 4 }).without(@b).without(@none).overlay({ a: 5 })'
+{
+  a: 5,
+  c: 3,
+  d: 4
+}
+--

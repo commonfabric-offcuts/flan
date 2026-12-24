@@ -170,18 +170,17 @@ export class JsonStringTokenizer extends BaseTokenizer {
     const stream = this._prot_stream;
 
     if ((stream.peek() === '\\') && (stream.peek(1) === 'u')) {
-      const mark = stream.mark();
+      const hex = stream.lookAhead(() => {
+        stream.advance(2);
+        return stream.match(JsonStringTokenizer.#FOUR_HEX_DIGITS_REGEX, 4);
+      });
 
-      stream.advance(2);
-
-      const hex  = stream.match(JsonStringTokenizer.#FOUR_HEX_DIGITS_REGEX, 4);
       const unit = (hex === null) ? 0 : parseInt(hex, 16);
 
       if ((unit >= 0xdc00) && (unit <= 0xdfff)) {
+        stream.advance(6);
         return String.fromCharCode(lead, unit);
       }
-
-      mark.reset();
     }
 
     return String.fromCharCode(lead);

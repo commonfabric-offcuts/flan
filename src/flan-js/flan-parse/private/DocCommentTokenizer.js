@@ -65,11 +65,8 @@ export class DocCommentTokenizer extends BaseTokenizer {
           stream.location);
     }
 
-    const mark        = stream.mark();
-    const indentation = this.#scanToClosingRun(count);
+    const indentation = stream.lookAhead(() => this.#scanToClosingRun(count));
     const builder     = new TextBuilder();
-
-    mark.reset();
 
     for (;;) {
       const position = stream.position;
@@ -128,27 +125,27 @@ export class DocCommentTokenizer extends BaseTokenizer {
    */
   #gapAfter() {
     const stream = this._prot_stream;
-    const mark   = stream.mark();
-    let   breaks = 0;
 
-    for (;;) {
-      stream.skipRun(DocCommentTokenizer.#INDENTATION_RUN_REGEX);
+    return stream.lookAhead(() => {
+      let breaks = 0;
 
-      if (this.#scanLineBreak()) {
-        breaks++;
-      } else {
-        break;
+      for (;;) {
+        stream.skipRun(DocCommentTokenizer.#INDENTATION_RUN_REGEX);
+
+        if (this.#scanLineBreak()) {
+          breaks++;
+        } else {
+          break;
+        }
       }
-    }
 
-    const c            = stream.peek();
-    const commentAfter = (c === '/')
-      && ((stream.peek(1) === '/') || (stream.peek(1) === '*'));
-    const endAfter     = (c === '');
+      const c            = stream.peek();
+      const commentAfter = (c === '/')
+        && ((stream.peek(1) === '/') || (stream.peek(1) === '*'));
+      const endAfter     = (c === '');
 
-    mark.reset();
-
-    return { blankLineAfter: (breaks >= 2), commentAfter, endAfter };
+      return { blankLineAfter: (breaks >= 2), commentAfter, endAfter };
+    });
   }
 
   /**

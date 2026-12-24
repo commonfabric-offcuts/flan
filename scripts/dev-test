@@ -136,8 +136,11 @@ done
 if (( doRust )); then
     echo '=== Rust (cargo test)'
     cargo-in-workspace test || (( errors++ ))
+    # Link-time optimization is left out, since it would be done again for each
+    # test program, and changes nothing which the tests check.
     echo '=== Rust (cargo test --release)'
-    cargo-in-workspace test --release || (( errors++ ))
+    CARGO_PROFILE_RELEASE_LTO=false cargo-in-workspace test --release \
+    || (( errors++ ))
 fi
 
 echo ''

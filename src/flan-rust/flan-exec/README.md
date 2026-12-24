@@ -28,8 +28,10 @@ supported.
   captures, sibling-block slot reuse, in-place `let` cell promotion, 3-pass
   `FuncsRun` / `DefRun` grouping, enclosing-scope guard resolution, and
   record-chain fusion (`RecordChain`).
+* `site`: `Site`, which names a place in compiled code, so that the span of a
+  call or an error is looked up only when it's needed.
 * `vm`: unified iterative continuation-stack VM (`Vec<Cont>` + `Vec<CallFrame>`,
-  `MAX_CALL_DEPTH = 512`), safe-point GC, and lazy argument-span resolution.
+  `MAX_CALL_DEPTH = 512`), safe-point GC, and spans found through a frame's code.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
   and rollback.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with

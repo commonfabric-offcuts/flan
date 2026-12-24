@@ -1043,6 +1043,7 @@ impl<P: FnMut() -> Vec<u8> + Send> ByteSource for ProcessStdinSource<P> {
 #[cfg(unix)]
 fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> {
     loop {
+        crate::terminal::wait_to_read_unless_interrupted(fd);
         if crate::terminal::is_io_interrupted() {
             return Err(StreamReadError::Interrupted);
         }

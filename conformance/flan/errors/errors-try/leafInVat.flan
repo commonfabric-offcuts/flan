@@ -1,0 +1,12 @@
+// Runs the program of the given file in a vat of its own, and shows how that ends.
+import { fval1 } from core:dataFormats
+
+const program = fval1.readToEnd(fileSystem.openRead(args[0]))
+
+try {
+  vats.make(program).init()
+} catch (e) {
+  stdout.printStr(`caught ${e.problem.tag}\n`)
+} finally {
+  stdout.printStr("finally\n")
+}

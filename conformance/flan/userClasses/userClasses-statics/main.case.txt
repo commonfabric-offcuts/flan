@@ -875,6 +875,91 @@ noExpr.fval1: At `body.funcs[0].staticVars[0]`: Static variable `k` has no initi
 exit 1
 
 #
+# Each argument of a static method is checked by its own guard, where several
+# are static members.
+#
+
+$ flan --eval '=> (class { static const A = Int; static const B = String; static public m(x :: A, y :: B) => [x, y] }).m(1, "a")'
+[
+  1,
+  "a"
+]
+--
+
+$ flan --eval '=> (class { static const A = Int; static const B = String; static public m(x :: A, y :: B) => [x, y] }).m(1, 2)'
+--
+stderr:
+(program):1:4-111: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+#
+# A path which a static method's span gives is the path of its result guard's
+# span, also for a guard which is a static member and so is evaluated by the
+# static constructor, whose span gives another. Only an AST can say this.
+#
+
+$ flan resultGuardPath.fval1
+--
+stderr:
+(method)@30+1: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# A guard which is a static member is the one of the class called on, which for a
+# subclass has a member class of its own: by argument and by result, of a static
+# method and of a static helper function. Each row is an object of the class's
+# part, one of its subclass's, and an `Int`; first for the class, and then for the
+# subclass.
+#
+
+$ flan --eval "$(cat staticGuards.flan)"
+[
+  [
+    [
+      @taken,
+      @taken,
+      @taken,
+      @taken
+    ],
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ],
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ]
+  ],
+  [
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ],
+    [
+      @taken,
+      @taken,
+      @taken,
+      @taken
+    ],
+    [
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1,
+      @core.problem.NotAccepted@1
+    ]
+  ]
+]
+--
+
+#
 # A class-side reference may be written wherever an operand may be, or as a
 # statement. The class's name is a reference to it up to the statement after a
 # declaration of the name.

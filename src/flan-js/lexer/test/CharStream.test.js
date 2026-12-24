@@ -1,6 +1,5 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FlanArgError } from '@this/error';
-import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
 import { StringUtil } from '@this/util';
@@ -319,8 +318,6 @@ describe('CharStream over a chunk source', () => {
       const chunky  = compact(Fval1Parser.parseOne(chunkySource(text)));
       expect(chunky).toBe(whole);
     }
-    expect(FlanParser.parseExpression(chunkySource('value [ 1 ] . length'))
-      .equals(FlanParser.parseExpression('value [ 1 ] . length'))).toBe(true);
   });
 
   test('peeks and resets across chunk boundaries', () => {
@@ -333,6 +330,54 @@ describe('CharStream over a chunk source', () => {
     expect(tokenizer.next().value).toBe('a"b');
     expect(tokenizer.next().text).toBe(']');
     expect(tokenizer.next().kind).toBe('end');
+  });
+
+  test('throws what its source threw each time it is asked for more', () => {
+    const error  = new Error('No more.');
+    const stream = new CharStream((function* () {
+      yield 'ab';
+      throw error;
+    })());
+
+    expect(stream.peek(1)).toBe('b');
+    expect(stream.sourceError).toBeNull();
+    expect(() => stream.peek(2)).toThrow(error);
+    expect(stream.sourceError).toBe(error);
+    expect(() => stream.peek(2)).toThrow(error);
+    expect(stream.peek(1)).toBe('b');
+    stream.advance(2);
+    expect(() => stream.atEnd).toThrow(error);
+  });
+
+  test('`startsWith()` reads ahead only while the text may be the literal', () => {
+    const stream = new CharStream((function* () {
+      yield* 'abcd';
+      throw new Error('Read on.');
+    })());
+
+    expect(stream.startsWith('bcdefg')).toBe(false);
+    expect(stream.startsWith('abx')).toBe(false);
+    expect(stream.startsWith('abc')).toBe(true);
+    expect(stream.startsWith('abcx')).toBe(false);
+    expect(() => stream.startsWith('abcde')).toThrow('Read on.');
+  });
+
+  test('`lookAhead()` rewinds, whether what it does returns or throws', () => {
+    const stream = new CharStream(chunkySource('abcdefghij'));
+    const mark   = stream.mark();
+
+    stream.advance(2);
+    expect(stream.lookAhead(() => {
+      stream.advance(5);
+      return stream.peek();
+    })).toBe('h');
+    expect(stream.position).toBe(2);
+    expect(() => stream.lookAhead(() => {
+      stream.advance(5);
+      throw new Error('Oh no.');
+    })).toThrow('Oh no.');
+    expect(stream.position).toBe(2);
+    expect(mark.textSince()).toBe('ab');
   });
 
   test('reports the same errors and locations in small chunks', () => {

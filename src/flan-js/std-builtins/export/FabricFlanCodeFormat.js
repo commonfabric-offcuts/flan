@@ -1,14 +1,13 @@
 import {
   FabricClass, FabricString, FabricSymbol, SystemIotas
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError, SourceName } from '@this/error';
+import { FlanRuntimeError, SourceName } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
 import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 
 /**
  * Flan code, as a data format, of class `FlanCodeFormat`: read-only, since
@@ -103,7 +102,8 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
 
   /**
    * Applies the model method `readToEnd`: reads the whole rest of an input
-   * stream as a Flan program, and gives its AST. The input is then at its end.
+   * stream, and then parses its text as a Flan program, and gives the AST. The
+   * input is at its end whether or not the text parses.
    *
    * @param {BaseFabricValue} stream The stream, an `InputStream` or
    *   `Forwarder`.
@@ -112,8 +112,11 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
   _model_readToEnd(stream) {
     const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
-    return this._prot_inFormat(
-      () => WholeStreamReader.readWhole(input, FabricFlanCodeFormat.#PARSER));
+    return this._prot_inFormat(() => {
+      const { origin, text } = WholeStreamReader.readRestText(input);
+
+      return FlanParser.parseProgram(text, input.sourceName, { origin });
+    });
   }
 
   //
@@ -131,19 +134,6 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
 
   /** @type {ReadonlyArray<string>} The forms `parse` takes. */
   static #FORMS = Object.freeze(['program', 'topLevel', 'expression']);
-
-  /**
-   * @type {StreamParser} The parser a read reads the rest of a stream with:
-   * the whole text as a program, located from the stream's origin. A program
-   * is never one of a series, so it has no `parseNext()` to speak of.
-   */
-  static #PARSER = Object.freeze({
-    parseNext: () => {
-      throw FlanArgError.mustBe('format', 'a format of series');
-    },
-    parseOne:  (source, path, options) =>
-      FlanParser.parseProgram(source, path, options)
-  });
 
   /**
    * Gets the form a `parse` is of, from its keyword arguments.

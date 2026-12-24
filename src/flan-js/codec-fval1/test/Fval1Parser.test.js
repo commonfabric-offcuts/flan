@@ -6,6 +6,7 @@ import {
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import { FormatLimits } from '@this/util';
+import { chunkySource } from 'flan-tester/unit/chunkySource.js';
 
 const compact = (text) =>
   Fval1Stringifier.stringify(
@@ -32,6 +33,44 @@ function lineSource(lines) {
 
   return { chunks, pulled: () => pulled };
 }
+
+describe('a source which throws', () => {
+  // With something of each kind that the parser looks ahead in.
+  const TEXT = [
+    'fval1: { // A comment.',
+    '  a: [1.5, -2, null, @"b c"], /* Another. */',
+    '  "d": #oth@1(1),',
+    '  e: #base64[fid1: AQI], f: #0x[01 02],',
+    '  g: """',
+    '    h \\u{41}',
+    '    """',
+    '}',
+    ''
+  ].join('\n');
+
+  test('gives its error, wherever in the text it comes', () => {
+    expect(Fval1Parser.parseOne(TEXT)).toBeInstanceOf(FabricRecord);
+
+    for (let at = 0; at <= TEXT.length; at++) {
+      const error  = FlanSyntaxError.invalidUtf8(at,
+        { path: null, line: 1, column: 1 });
+      const source = (function* () {
+        yield* chunkySource(TEXT.slice(0, at));
+        throw error;
+      })();
+
+      let thrown = null;
+
+      try {
+        Fval1Parser.parseOne(source);
+      } catch (e) {
+        thrown = e;
+      }
+
+      expect([at, thrown]).toStrictEqual([at, error]);
+    }
+  });
+});
 
 describe('non-graphic unexpected characters', () => {
   test('are shown as escapes in the message', () => {
@@ -664,6 +703,31 @@ describe('parseNext()', () => {
 
     expect(Fval1Parser.parseNext(source.chunks).length).toBe(6);
     expect(source.pulled()).toBe(2);
+  });
+
+  test.each`
+    text
+    ${'[]'}
+    ${'{ }'}
+    ${'{a: 1}'}
+    ${'"a"'}
+    ${'#0x[]'}
+    ${'#0x [ ]'}
+    ${'#0x[00]'}
+    ${'#base64[]'}
+    ${'#base64[AA ]'}
+    ${'#base64[fid1: AA]'}
+    ${'#quant[m: 1]'}
+    ${'#a@1[]'}
+    ${'#a@1{}'}
+    ${'#.a()'}
+  `('reads nothing past a value which is complete: $text', ({ text }) => {
+    const chunks = (function* () {
+      yield* text;
+      throw new Error('Read on.');
+    })();
+
+    expect(Fval1Parser.parseNext(chunks).value).not.toBeNull();
   });
 
   test('locates an error from the `origin` read option', () => {

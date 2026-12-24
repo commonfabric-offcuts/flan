@@ -441,3 +441,58 @@ $ flan misbehavingForwarder.flan < empty.txt
   @core.problem.MethodResult@1
 ]
 --
+
+#
+# A reader gives a value as soon as it has all of it: it asks for no more, and so
+# waits for none, unless only what comes next can show that the value is over, as
+# for a number, or for a string whose closing quotes could be more of them. The
+# streams here give a byte at a time.
+#
+
+$ flan completeValues.flan fval1 < complete.fval
+[]: at once
+{}: at once
+[1]: at once
+{a:1}: at once
+["a",""]: at once
+a: at once
+@"a b": at once
+#0x[]: at once
+#0x[]: at once
+#0x[00]: at once
+#base64[fid1:AA]: at once
+#0x[]: at once
+#0x[00]: at once
+#base64[fid1:AA]: at once
+#quant[m:1]: at once
+#a@1(1): at once
+#a@1[]: at once
+#a@1{}: at once
+#.a(): at once
+[#0x[]]: at once
+--
+
+$ flan completeValues.flan fval1 < ongoing.fval
+12: waits
+true: waits
+@a: waits
+: waits
+@"": waits
+--
+
+$ flan completeValues.flan json < complete.json
+[]: at once
+{}: at once
+: at once
+a: at once
+a: at once
+[1.0]: at once
+--
+
+$ flan completeValues.flan fvj1 < complete.fvj1
+[]: at once
+{}: at once
+: at once
+#0x[]: at once
+[]: at once
+--

@@ -513,6 +513,8 @@ impl ByteChunkSource for WholeForwarderSource<'_> {
     }
 }
 
+/// Reads the whole rest of `fwd` as UTF-8 text, as
+/// [`super::reader::read_whole_text`] does of a stream.
 fn read_whole_text(
     fwd: &ForwarderHandle,
     format_name: &'static str,
@@ -533,7 +535,9 @@ fn read_whole_text(
                 collector.set_after_cr();
             }
         }
-        collector.append(&bytes).map_err(PendingFailure::Runtime)?;
+        collector
+            .append_of_whole(&bytes)
+            .map_err(PendingFailure::Runtime)?;
     }
 }
 

@@ -251,17 +251,26 @@ pub(crate) enum CaptureSlot {
 /// or a pending definition cell during `fn`/`class` run initialization.
 pub(crate) struct CellEntry {
     pub(crate) value: Option<RuntimeValue>,
-    pub(crate) guard: Option<(RuntimeValue, Span)>,
+    pub(crate) guard: Option<RuntimeValue>,
     pub(crate) pending_name: Option<Wtf8String>,
     pub(crate) created_epoch: u64,
 }
 
-/// Resolved dynamic argument and result guards for one class constructor,
-/// method, or helper function.
-#[derive(Clone, Default)]
+/// The guards of a function (which may be a class's constructor, method, or helper), once
+/// they're evaluated. Its calls share them.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct ResolvedFnGuards {
-    pub(crate) arg_guards: Vec<Option<(RuntimeValue, Span)>>,
-    pub(crate) result_guard: Option<(RuntimeValue, Span, bool)>,
+    /// The arguments' guards, aligned with `func_code.arg_guards`.
+    pub(crate) arg_guards: Vec<Option<RuntimeValue>>,
+    /// The guard of the result, for `func_code.result_guard`.
+    pub(crate) result_guard: Option<RuntimeValue>,
+}
+
+impl ResolvedFnGuards {
+    /// Iterates over all of the guards.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &RuntimeValue> {
+        self.arg_guards.iter().flatten().chain(&self.result_guard)
+    }
 }
 
 /// Per-class resolved guard holders for outer/run-scoped guards on the class's
@@ -270,11 +279,11 @@ pub(crate) struct ResolvedFnGuards {
 #[derive(Default)]
 pub(crate) struct ClassResolvedGuards {
     pub(crate) resolved: bool,
-    pub(crate) ctor: ResolvedFnGuards,
-    pub(crate) methods: Vec<ResolvedFnGuards>,
-    pub(crate) helpers: Vec<ResolvedFnGuards>,
-    pub(crate) static_methods: Vec<ResolvedFnGuards>,
-    pub(crate) static_helpers: Vec<ResolvedFnGuards>,
+    pub(crate) ctor: Rc<ResolvedFnGuards>,
+    pub(crate) methods: Vec<Rc<ResolvedFnGuards>>,
+    pub(crate) helpers: Vec<Rc<ResolvedFnGuards>>,
+    pub(crate) static_methods: Vec<Rc<ResolvedFnGuards>>,
+    pub(crate) static_helpers: Vec<Rc<ResolvedFnGuards>>,
 }
 
 /// One class level's static slots and per-subclass static-member guards inside
@@ -292,7 +301,7 @@ pub(crate) struct StaticLevel {
     pub(crate) named_slots: HashMap<Wtf8String, u32>,
     /// Per-subclass resolved static method guards (clones `definer.guards.static_methods`
     /// and receives `StoreStaticGuard` updates during static initialization).
-    pub(crate) static_method_guards: Vec<ResolvedFnGuards>,
+    pub(crate) static_method_guards: Vec<Rc<ResolvedFnGuards>>,
     /// Static helper `FuncId`s allocated for this level (aligned with
     /// `definer.static_helpers`, updated by `StoreStaticGuard`).
     pub(crate) static_helper_ids: Vec<FuncId>,
@@ -352,10 +361,7 @@ pub(crate) struct FuncEntry {
     pub(crate) vat_id: VatId,
     pub(crate) name: Option<Wtf8String>,
     pub(crate) captures: Vec<CaptureSlot>,
-    /// Pre-evaluated argument guards aligned with `func_code.arg_guards`.
-    pub(crate) arg_guards: Vec<Option<(RuntimeValue, Span)>>,
-    /// Pre-evaluated result guard `(guard_val, stamped_guard_span, optional)`.
-    pub(crate) result_guard: Option<(RuntimeValue, Span, bool)>,
+    pub(crate) guards: Rc<ResolvedFnGuards>,
     /// Unresolved guard sources for a function created in Pass 1 of a `DefRun`.
     pub(crate) deferred_guards: Option<DeferredFnGuards>,
 }
@@ -557,7 +563,7 @@ impl SessionHeap {
     pub(crate) fn alloc_cell(
         &mut self,
         value: Option<RuntimeValue>,
-        guard: Option<(RuntimeValue, Span)>,
+        guard: Option<RuntimeValue>,
     ) -> CellId {
         self.alloc_cell_inner(value, guard, None)
     }
@@ -571,7 +577,7 @@ impl SessionHeap {
     fn alloc_cell_inner(
         &mut self,
         value: Option<RuntimeValue>,
-        guard: Option<(RuntimeValue, Span)>,
+        guard: Option<RuntimeValue>,
         pending_name: Option<Wtf8String>,
     ) -> CellId {
         let entry = CellEntry {
@@ -603,11 +609,11 @@ impl SessionHeap {
     }
 
     /// Installs the guard on a deferred guarded `let` member cell.
-    pub(crate) fn init_cell_guard(&mut self, id: CellId, guard: RuntimeValue, span: Span) {
+    pub(crate) fn init_cell_guard(&mut self, id: CellId, guard: RuntimeValue) {
         let cell = self.cells[id.0 as usize]
             .as_mut()
             .expect("live CellId points to occupied slot");
-        cell.guard = Some((guard, span));
+        cell.guard = Some(guard);
     }
 
     /// Reads a cell's entry immutably.
@@ -1003,7 +1009,7 @@ impl SessionHeap {
                             if let Some(ref v) = cell.value {
                                 val_stack.push(v);
                             }
-                            if let Some((ref gv, _)) = cell.guard {
+                            if let Some(ref gv) = cell.guard {
                                 val_stack.push(gv);
                             }
                         }
@@ -1034,12 +1040,7 @@ impl SessionHeap {
                                     }
                                 }
                             }
-                            for (gv, _) in func.arg_guards.iter().flatten() {
-                                val_stack.push(gv);
-                            }
-                            if let Some((ref gv, _, _)) = func.result_guard {
-                                val_stack.push(gv);
-                            }
+                            val_stack.extend(func.guards.iter());
                             if let Some(ref dg) = func.deferred_guards {
                                 for slot in dg
                                     .arg_sources
@@ -1112,12 +1113,7 @@ impl SessionHeap {
                                 .chain(cls.guards.static_methods.iter())
                                 .chain(cls.guards.static_helpers.iter())
                             {
-                                for (gv, _) in rg.arg_guards.iter().flatten() {
-                                    val_stack.push(gv);
-                                }
-                                if let Some((ref gv, _, _)) = rg.result_guard {
-                                    val_stack.push(gv);
-                                }
+                                val_stack.extend(rg.iter());
                             }
                             for &(def_id, _) in cls
                                 .method_table
@@ -1161,12 +1157,7 @@ impl SessionHeap {
                                     );
                                 }
                                 for rg in &slvl.static_method_guards {
-                                    for (gv, _) in rg.arg_guards.iter().flatten() {
-                                        val_stack.push(gv);
-                                    }
-                                    if let Some((ref gv, _, _)) = rg.result_guard {
-                                        val_stack.push(gv);
-                                    }
+                                    val_stack.extend(rg.iter());
                                 }
                                 for &fid in &slvl.static_helper_ids {
                                     mark_func_id(

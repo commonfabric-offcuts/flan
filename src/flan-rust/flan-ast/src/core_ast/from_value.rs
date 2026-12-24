@@ -1244,8 +1244,10 @@ impl Reader {
         };
 
         let tag = pickle.tag();
-        let tag_text = tag.to_utf8();
-        let Some((type_name, version)) = tag_text.as_deref().and_then(parse_ast_tag) else {
+        // A tag with an unpaired surrogate is that of no type, but may still be in the
+        // AST's namespace.
+        let tag_text = tag.to_string_lossy();
+        let Some((type_name, version)) = parse_ast_tag(&tag_text) else {
             return Err(err_not_a_node(
                 self.cur_path(),
                 &format!("a pickle tagged `{}`", content_of_wtf8(tag)),

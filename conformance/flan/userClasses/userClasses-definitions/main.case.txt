@@ -152,3 +152,19 @@ $ flan --eval 'const #ident("arg x") = 10; class P { const x; const y; construct
   10
 ]
 --
+
+# A constructor which is written with no arguments takes none.
+
+$ flan --eval 'class A { constructor() { } }; new A(1)'
+--
+stderr:
+(program):1:32-39: Method `."op new"()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ flan --eval 'class A { constructor() { } }; new A(k: 1)'
+--
+stderr:
+(program):1:32-42: Method `."op new"()` takes no keyword argument `k`.
+--
+exit 1

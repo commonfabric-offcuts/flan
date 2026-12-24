@@ -1,0 +1,65 @@
+import { flanCode } from core:dataFormats
+
+let position = 0
+let isPast   = false
+
+class Mark {
+  const at
+  constructor(p) { at = p }
+  public rewind() { position = at }
+  public release() { }
+}
+
+---
+A stream of some bytes, which gives one at a time, and notes whether it is asked
+for more than it has.
+---
+class OneAtATime {
+  const bytes
+
+  constructor(b :: Blob) {
+    bytes    = b
+    position = 0
+    isPast   = false
+  }
+
+  public "get location"() => { byte: position, line: 1, column: position + 1 }
+  public mark() => new Mark(position)
+
+  public readBytes(count) {
+    position += count
+    return bytes[(position - count)..!position]
+  }
+
+  public readSome(-) {
+    let ?next
+
+    if (position < bytes.length) {
+      next = this.readBytes(1)
+    } else {
+      isPast = true
+    }
+
+    return ?next
+  }
+}
+
+const read = vats.make(flanCode.parse("""
+  import { fval1, fvj1, json } from core:dataFormats
+
+  const formats = { :fval1, :fvj1, :json }
+
+  => fn (name, stream) => formats[name].reader(stream).read()
+  """)).init()
+
+// Each line of the input is a value's text.
+const input = stdin.readSome(65_536) ?? #0x[]
+let   start = 0
+
+while (true) {
+  const end   = input.locate(10, from: start) ?? (break)
+  const value = read(args[0] as Symbol, new OneAtATime(input[start..!end]))
+
+  stdout.printStr(`${value}: ${isPast ? "waits" : "at once"}\n`)
+  start = end + 1
+}

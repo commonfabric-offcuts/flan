@@ -1,0 +1,43 @@
+let numbers = [0]
+
+fn next() :: void {
+  numbers = [...numbers, intrinsics.iota().sequence]
+}
+
+fn fails() {
+  try { [1][@x] } finally { next() }
+}
+
+class Base { constructor() { } }
+class Sub extends Base { }
+
+fn goesOn() {
+  try { [1][@x] } finally { return 1 }
+}
+
+---
+Runs a function, and prints the numbers taken as it runs, less the last one
+from before: those which it notes itself, that of the error which it throws, if
+any, and the next.
+---
+fn show(what :: String, f :: Function) :: void {
+  const start = intrinsics.iota().sequence
+
+  numbers = []
+
+  const error = try { f(); => @none } catch (e) { => e.iota.sequence - start }
+
+  next()
+
+  const noted = numbers.map(fn (-, n) => n - start)
+
+  stdout.printStr(`${what}: ${noted}, error: ${error}\n`)
+}
+
+show("in a function",  fails)
+show("and around it",  fn () { try { fails() } finally { next() } })
+show("another error",  fn () { try { [1][@x] } finally { throw #other@1(1) } })
+show("a return",       fn () => goesOn())
+show("thrown",         fn () { try { throw #own@1(1) } finally { next() } })
+show("in the call",    fn () { try { fails(1) } finally { next() } })
+show("passed on",      fn () { try { new Sub(1) } finally { next() } })

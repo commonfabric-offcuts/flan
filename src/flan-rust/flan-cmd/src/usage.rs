@@ -18,16 +18,16 @@ Usage: flan [<option> ...]
 With no program at a terminal, starts an interactive session. Otherwise reads
 the Flan program at <program-path> (`-` for stdin), or with `--eval` takes
 <program> as the program's text, and runs it. A program which begins `fval1:`
-is the program's AST, as FVAL1 (not supported yet). The arguments after the
-program are `args` (granted), as strings. Options come before the program;
-everything after it is an argument.
+is the program's AST, as FVAL1. The arguments after the program are `args`
+(granted), as strings. Options come before the program; everything after it is
+an argument.
 
 Options:
   --eval                    Take the program's text in place of its path,
                             and print its last statement's value, if any.
   --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
                             running it; with `=docs`, with the text of its
-                            doc comments. (not supported yet)
+                            doc comments.
   --tty=<record>            The tty options: a record in FVAL, `@<path>` to
                             read the record from a file, or `none` to treat
                             stdout and stderr as not terminals (no color and

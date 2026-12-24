@@ -2,7 +2,8 @@
 #
 # Builds everything into `out/`. See `docs/development/building.md`.
 #
-#     scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--sea]
+#     scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--release] \
+#         [--sea]
 #
 # JavaScript: assembles `src/flan-js`'s packages under
 # `out/flan-js/node_modules/@this/` (beside a generated top-level
@@ -25,7 +26,11 @@
 # `out/rust-target`), natively and for `wasm32-wasip2`, and collects the
 # results in `out/flan-rust`: `flan` (native CLI), `fvi` (native CLI),
 # `fvi.wasm` (CLI for `wasmtime`), and `flan.wasm` with its extracted
-# `flan.wit`. `--rust-native` builds the two native CLIs alone.
+# `flan.wit`. `--rust-native` builds the two native CLIs alone. These are debug
+# builds, which are quick to make, aren't optimized, and stop on an integer
+# overflow or a failed `debug_assert!`. `--release` makes release builds instead,
+# in the same place: they are the ones to use, and to time. It is an error where
+# the options leave the Rust out.
 #
 # Standalone binaries (`--sea`, which implies `--js`): bundles each CLI with
 # esbuild and builds a Node single-executable application from each,
@@ -57,6 +62,7 @@
 
 doClean=0
 doJs=0
+doRelease=0
 doRust=0
 doRustWasm=0
 doSea=0
@@ -65,6 +71,7 @@ for arg in "$@"; do
     case "${arg}" in
         --clean)       doClean=1 ;;
         --js)          doJs=1 ;;
+        --release)     doRelease=1 ;;
         --rust)        doRust=1; doRustWasm=1 ;;
         --rust-native) doRust=1 ;;
         --sea)         doSea=1; doJs=1 ;;
@@ -88,6 +95,11 @@ if (( !doJs && !doRust && !doSea )); then
     doJs=1
     doRust=1
     doRustWasm=1
+fi
+
+if (( doRelease && !doRust )); then
+    echo '`--release` is for a build of the Rust: use it with `--rust` or `--rust-native`.' 1>&2
+    exit 2
 fi
 
 if (( doClean )); then
@@ -192,21 +204,30 @@ if (( doSea )); then
 fi
 
 if (( doRust )); then
-    echo '=== Rust'
-    cargo-in-workspace build || exit "$?"
+    # The name is that of the directory which Cargo puts the build in.
+    rustProfile='debug'
+    rustProfileArgs=()
+    if (( doRelease )); then
+        rustProfile='release'
+        rustProfileArgs=(--release)
+    fi
+
+    echo "=== Rust (${rustProfile})"
+    cargo-in-workspace build "${rustProfileArgs[@]}" || exit "$?"
 
     rustOut="${outDir}/flan-rust"
     mkdir -p "${rustOut}" \
-    && cp "${rustTargetDir}/debug/flan" "${rustOut}/flan" \
-    && cp "${rustTargetDir}/debug/fvi" "${rustOut}/fvi" \
+    && cp "${rustTargetDir}/${rustProfile}/flan" "${rustOut}/flan" \
+    && cp "${rustTargetDir}/${rustProfile}/fvi" "${rustOut}/fvi" \
     || exit "$?"
 fi
 
 if (( doRustWasm )); then
-    cargo-in-workspace build --target wasm32-wasip2 -p fvi -p flan-wasm \
+    cargo-in-workspace build "${rustProfileArgs[@]}" \
+        --target wasm32-wasip2 -p fvi -p flan-wasm \
     || exit "$?"
 
-    wasmBuilt="${rustTargetDir}/wasm32-wasip2/debug"
+    wasmBuilt="${rustTargetDir}/wasm32-wasip2/${rustProfile}"
     cp "${wasmBuilt}/fvi.wasm" "${rustOut}/fvi.wasm" \
     && cp "${wasmBuilt}/flan_wasm.wasm" "${rustOut}/flan.wasm" \
     && wasm-tools component wit "${rustOut}/flan.wasm" \

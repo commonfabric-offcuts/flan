@@ -2,13 +2,12 @@
  * Tests that a long run of whitespace or comments between tokens is let go of
  * as it is skipped, rather than kept in the stream's buffer, along with the
  * token before it, until the next token starts: through the value tokenizer,
- * the FVAL1 reader (with either `errors` read option), and the Flan parser.
+ * and the FVAL1 reader (with either `errors` read option).
  * (With `located`, the stream's locator keeps a value's text for locating
  * errors, by design; what is checked here is the buffer.)
  */
 
 import { Fval1Parser } from '@this/codec-fval1';
-import { FlanParser } from '@this/flan-parse';
 import { ValueTokenizer } from '@this/fval-syntax';
 import { CharStream } from '@this/lexer';
 
@@ -100,21 +99,5 @@ describe('a long run skipped between tokens', () => {
 
       expect(result.max).toBeLessThanOrEqual(CHUNK + 10);
     });
-  });
-
-  test.each`
-  label                                    | prefix                  | filler                | suffix
-  ${'a block comment between statements'}  | ${'const a = 1\n/*'}    | ${'x'.repeat(CHUNK)}  | ${'*/\nunused const b = 2\n=> a'}
-  ${'whitespace in a call\'s arguments'}   | ${'f(1,'}               | ${' '.repeat(CHUNK)}  | ${' 2)'}
-  ${'line breaks between statements'}      | ${'{ const a = 1'}      | ${'\n'.repeat(CHUNK)} | ${'a }'}
-  `('through the Flan parser, whose errors are located: $label', ({ prefix, filler, suffix }) => {
-    const result = { max: 0 };
-
-    withStreamNoted((streamOf) => {
-      FlanParser.parseBlock(
-        sourceOf(prefix, filler, suffix, streamOf, result), 'f');
-    });
-
-    expect(result.max).toBeLessThanOrEqual(CHUNK + 30);
   });
 });
