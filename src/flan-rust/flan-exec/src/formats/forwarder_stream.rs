@@ -553,7 +553,17 @@ pub(crate) fn read_to_end(
 ) -> Result<Option<RuntimeValue>, PendingFailure> {
     let saved_roots = host.roots_len();
     host.push_root(RuntimeValue::Forwarder(fwd.clone()));
-    let res = match df {
+    let res = read_to_end_inner(df, fwd, host);
+    host.truncate_roots(saved_roots);
+    res
+}
+
+fn read_to_end_inner(
+    df: DataFormatKind,
+    fwd: ForwarderHandle,
+    host: &mut dyn ForwarderHost,
+) -> Result<Option<RuntimeValue>, PendingFailure> {
+    match df {
         DataFormatKind::String => read_whole_text(&fwd, DataFormatKind::String.name(), host)
             .map(|(text, _)| Some(RuntimeValue::Data(Value::String(Wtf8String::from(text))))),
         DataFormatKind::FlanCode => {
@@ -600,9 +610,7 @@ pub(crate) fn read_to_end(
             }
         }
         DataFormatKind::Debug => unreachable!("debug has no readToEnd"),
-    };
-    host.truncate_roots(saved_roots);
-    res
+    }
 }
 
 // ---------------------------------------------------------------------------
