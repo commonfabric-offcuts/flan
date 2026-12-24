@@ -77,15 +77,15 @@ const greeting = ```
   * `quote` renders a `string` as an FVAL1 string literal, quotes and
     escapes included; a value of another class is an error.
   * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`, the names of the [data
-    formats](../../src/flan-system/skeletons/core/dataFormats.flan), render the
-    value as that format's `write` writes it, compact unless the hole gives a
-    `layout`, or an `indent`, which asks for the indented layout. Such a hole
-    takes that `write`'s keyword arguments, `layout`, `indent`, `prefixed`,
-    `palette`, and `width`, and for `debug`, `maxDepth`, `maxItems`,
-    `maxLength`, and `maxText` (but `incrementalWrites`, which means nothing for text made
-    whole), with the same meanings and errors: `$fval1{x, layout: @indented}`,
-    or `$fval1{x, indent: 4}`. A value the format cannot write is
-    that format's error.
+    formats](../../src/flan-system/skeletons/core/dataFormats.flan), render
+    the value as that format's `write` writes it, compact unless the hole
+    gives a `layout`, or an `indent` or `maxLines`, which asks for the
+    indented layout. Such a hole takes that `write`'s keyword arguments,
+    `layout`, `indent`, `prefixed`, `palette`, and `width`, and for `debug`,
+    `maxDepth`, `maxItems`, `maxLength`, `maxText`, and `maxLines` (but
+    `incrementalWrites`, which means nothing for text made whole), with the
+    same meanings and errors: `$fval1{x, layout: @indented}`, or `$fval1{x,
+    indent: 4}`. A value the format cannot write is that format's error.
 
   A hole without a name renders a `string` as its content, where
   `$debug{...}` renders it quoted. Any other name is an error, and names

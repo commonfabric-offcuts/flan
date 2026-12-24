@@ -466,6 +466,7 @@ enum Fvj1WriteTask<'a> {
         levels: usize,
         literal: bool,
     },
+    EncodedString(SpanKind, &'a Wtf8String),
     Emit(SpanKind, Cow<'static, str>),
 }
 
@@ -481,7 +482,10 @@ fn push_open_tagged(stack: &mut Vec<Fvj1WriteTask<'_>>, key: &str) {
     ));
     stack.push(Fvj1WriteTask::Emit(
         SpanKind::Type,
-        Cow::Owned(json_string_text(&Wtf8String::from(full))),
+        Cow::Owned(
+            json_string_text(&Wtf8String::from(full), "fvj1")
+                .expect("writer tag has no split surrogate pair"),
+        ),
     ));
     stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("{")));
 }
@@ -493,7 +497,11 @@ fn emit_open_tagged(sink: &mut dyn OutputSink, key: &str) {
         format!("/{key}")
     };
     sink.emit(SpanKind::Delimiter, "{");
-    sink.emit(SpanKind::Type, &json_string_text(&Wtf8String::from(full)));
+    sink.emit(
+        SpanKind::Type,
+        &json_string_text(&Wtf8String::from(full), "fvj1")
+            .expect("writer tag has no split surrogate pair"),
+    );
     sink.emit(SpanKind::Punctuation, ":");
 }
 
@@ -548,6 +556,9 @@ pub(super) fn write_fvj1_value(
         }
         match task {
             Fvj1WriteTask::Emit(kind, text) => sink.emit(kind, &text),
+            Fvj1WriteTask::EncodedString(kind, text) => {
+                sink.emit(kind, &json_string_text(text, "fvj1")?);
+            }
             Fvj1WriteTask::Encode {
                 val,
                 levels,
@@ -563,7 +574,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Boolean, if *b { "true" } else { "false" });
                     }
                     ValRef::Data(Value::String(s)) => {
-                        sink.emit(SpanKind::String, &json_string_text(s));
+                        sink.emit(SpanKind::String, &json_string_text(s, "fvj1")?);
                     }
                     ValRef::Data(Value::Float(f)) => {
                         if f.is_finite() && !(*f == 0.0 && f.is_sign_negative()) {
@@ -596,7 +607,7 @@ pub(super) fn write_fvj1_value(
                     }
                     ValRef::Data(Value::Symbol(sym)) => {
                         emit_open_tagged(sink, "Symbol@1");
-                        sink.emit(SpanKind::Symbol, &json_string_text(sym.as_wtf8()));
+                        sink.emit(SpanKind::Symbol, &json_string_text(sym.as_wtf8(), "fvj1")?);
                         sink.emit(SpanKind::Delimiter, "}");
                     }
                     ValRef::Data(Value::Blob(b)) => {
@@ -623,7 +634,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Punctuation, ",");
                         sink.emit(SpanKind::Key, "\"tag\"");
                         sink.emit(SpanKind::Punctuation, ":");
-                        sink.emit(SpanKind::Type, &json_string_text(tag.as_wtf8()));
+                        sink.emit(SpanKind::Type, &json_string_text(tag.as_wtf8(), "fvj1")?);
                         sink.emit(SpanKind::Delimiter, "}");
                         sink.emit(SpanKind::Delimiter, "}");
                     }
@@ -731,10 +742,7 @@ pub(super) fn write_fvj1_value(
                                 SpanKind::Punctuation,
                                 Cow::Borrowed(":"),
                             ));
-                            stack.push(Fvj1WriteTask::Emit(
-                                SpanKind::Key,
-                                Cow::Owned(json_string_text(k)),
-                            ));
+                            stack.push(Fvj1WriteTask::EncodedString(SpanKind::Key, k));
                         }
                     }
                     // Both pure and runtime messages delegate their `args` and
@@ -866,10 +874,7 @@ pub(super) fn write_fvj1_value(
                                 SpanKind::Punctuation,
                                 Cow::Borrowed(":"),
                             ));
-                            stack.push(Fvj1WriteTask::Emit(
-                                SpanKind::Key,
-                                Cow::Owned(json_string_text(k)),
-                            ));
+                            stack.push(Fvj1WriteTask::EncodedString(SpanKind::Key, k));
                         }
                     }
                     ValRef::Runtime(RuntimeValue::RuntimePickle(p)) => {
@@ -903,7 +908,7 @@ pub(super) fn write_fvj1_value(
 fn push_message_write_tasks<'a>(
     sink: &mut dyn OutputSink,
     stack: &mut Vec<Fvj1WriteTask<'a>>,
-    name: &Wtf8String,
+    name: &'a Wtf8String,
     args: ValRef<'a>,
     keywords: ValRef<'a>,
     child_levels: usize,
@@ -914,10 +919,7 @@ fn push_message_write_tasks<'a>(
     sink.emit(SpanKind::Punctuation, ":");
     stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
     stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
-    stack.push(Fvj1WriteTask::Emit(
-        SpanKind::Symbol,
-        Cow::Owned(json_string_text(name)),
-    ));
+    stack.push(Fvj1WriteTask::EncodedString(SpanKind::Symbol, name));
     stack.push(Fvj1WriteTask::Emit(
         SpanKind::Punctuation,
         Cow::Borrowed(":"),

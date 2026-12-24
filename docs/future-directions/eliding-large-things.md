@@ -3,7 +3,7 @@ Eliding large things
 
 The [`debug` form](../formats/debug.md#cutting-large-values-short) cuts a large
 value short, by its depth, its number of items, the length of its strings and
-`blob`s, and the length of the whole text, and states what it cut. What is still
+`blob`s, and the length or lines of the whole text, and states what it cut. What is still
 to come:
 
 * **The rest of what can be long.** An `int` can have over 150,000 digits, and a

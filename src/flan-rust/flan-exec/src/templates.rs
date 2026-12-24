@@ -86,7 +86,10 @@ fn is_format_keyword(key: &str) -> bool {
 }
 
 fn is_debug_limit_keyword(key: &str) -> bool {
-    matches!(key, "maxDepth" | "maxItems" | "maxLength")
+    matches!(
+        key,
+        "maxDepth" | "maxItems" | "maxLength" | "maxText" | "maxLines"
+    )
 }
 
 /// Validates and cooks the `pieces` argument of `intrinsics.interpolate`,
