@@ -15,6 +15,15 @@ import { ColorMode } from '#x/ColorMode';
  */
 
 /**
+ * @typedef {object} SignalKeysResult What {@link TerminalReply.takeSignalKeys}
+ *   finds in the bytes read from the terminal.
+ * @property {Array<string>} signals The names of the signals whose keys were
+ *   typed, in order.
+ * @property {Uint8Array} rest The bytes other than those keys, in the order
+ *   read.
+ */
+
+/**
  * The pure part of the command-line tools' conversation with the
  * controlling terminal (the I/O is `@this/cli-node`'s `TerminalQuery`): the
  * bytes sent, and the sorting of the bytes read back into the terminal's
@@ -103,6 +112,17 @@ export class TerminalReply {
     + ')?$');
 
   /**
+   * @type {Map<number, string>} The bytes of the keys for which a terminal in
+   * line mode sends a signal rather than input, each with the signal: `Ctrl-C`,
+   * `Ctrl-Z`, and `Ctrl-\`, as terminals have them unless told otherwise.
+   */
+  static #SIGNAL_KEYS = new Map([
+    [0x03, 'SIGINT'],
+    [0x1a, 'SIGTSTP'],
+    [0x1c, 'SIGQUIT']
+  ]);
+
+  /**
    * @type {number} How many bytes at a time to turn into code units when
    * making a string of bytes, to stay well within the engine's limit on
    * spread and `apply()` arguments.
@@ -171,6 +191,46 @@ export class TerminalReply {
       color,
       input:    TerminalReply.#without(bytes, spans)
     };
+  }
+
+  /**
+   * Gets the signal which a terminal in line mode sends for a key.
+   *
+   * @param {number} byte The key's byte, as the terminal gives it in raw mode.
+   * @returns {?string} The signal's name, or `null` if the key is for none.
+   */
+  static signalOfKey(byte) {
+    return TerminalReply.#SIGNAL_KEYS.get(byte) ?? null;
+  }
+
+  /**
+   * Takes the keys which send a signal out of the bytes read from the terminal.
+   * In raw mode, as during the exchange, the terminal gives each of them as a
+   * byte, and it is for the reader to do what the terminal does in line mode.
+   * None of these bytes is ever in a reply, so one which comes after the start
+   * of a reply which was cut off is a key too.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {SignalKeysResult} What was found, `rest` being a new array.
+   */
+  static takeSignalKeys(bytes) {
+    if (!(bytes instanceof Uint8Array)) {
+      throw FlanArgError.mustBe('bytes', 'Uint8Array');
+    }
+
+    const signals = [];
+
+    const rest = bytes.filter((byte) => {
+      const signal = TerminalReply.signalOfKey(byte);
+
+      if (signal !== null) {
+        signals.push(signal);
+      }
+
+      return signal === null;
+    });
+
+    return { signals, rest };
   }
 
   /**

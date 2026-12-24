@@ -207,23 +207,20 @@ export class NodeIo {
   /**
    * Asks the controlling terminal for its background color. The user's
    * input which the exchange read is kept for whatever reads that terminal
-   * next to deliver first.
+   * next to deliver first. A key typed meanwhile which sends a signal, such as
+   * `Ctrl-C`, sends it (see `TerminalQuery`).
    *
    * @returns {?{ r: number, g: number, b: number }} The color, or `null`.
    */
   queryBackground() {
-    const { color, input } = TerminalQuery.queryBackground();
-
-    if (input.length !== 0) {
+    return TerminalQuery.queryBackground((input) => {
       const pending = this.#terminalPending;
       const joined  = new Uint8Array(pending.length + input.length);
 
       joined.set(pending, 0);
       joined.set(input, pending.length);
       this.#terminalPending = joined;
-    }
-
-    return color;
+    });
   }
 
   /**

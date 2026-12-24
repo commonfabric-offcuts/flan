@@ -151,6 +151,39 @@ describe('TerminalReply', () => {
     expect(textOf(result.input)).toBe('abc');
   });
 
+  test.each([
+    ['\x03', 'SIGINT'],
+    ['\x1a', 'SIGTSTP'],
+    ['\x1c', 'SIGQUIT'],
+    ['\x04', null],
+    ['c',    null],
+    ['\x1b', null]
+  ])('`signalOfKey()` of %j is %j', (key, expected) => {
+    expect(TerminalReply.signalOfKey(key.charCodeAt(0))).toBe(expected);
+  });
+
+  test.each([
+    ['', [], ''],
+    ['ab\n', [], 'ab\n'],
+    [`a${OSC_BEL}b${DA1}`, [], `a${OSC_BEL}b${DA1}`],
+    ['\x03', ['SIGINT'], ''],
+    ['a\x1ab\x1c\x03c', ['SIGTSTP', 'SIGQUIT', 'SIGINT'], 'abc'],
+    // After the start of a reply which was cut off.
+    ['\x1b]11;rgb:12\x03', ['SIGINT'], '\x1b]11;rgb:12']
+  ])('`takeSignalKeys()` takes the keys for signals out of %j', (text, signals, rest) => {
+    const bytes  = bytesOf(text);
+    const result = TerminalReply.takeSignalKeys(bytes);
+
+    expect(result.signals).toStrictEqual(signals);
+    expect(textOf(result.rest)).toBe(rest);
+    expect(textOf(bytes)).toBe(text);
+  });
+
+  test('`takeSignalKeys()` checks its argument', () => {
+    // @ts-expect-error: a string for a `Uint8Array`, on purpose
+    expect(() => TerminalReply.takeSignalKeys('abc')).toThrow(FlanArgError);
+  });
+
   test('checks its argument', () => {
     // @ts-expect-error: a string for a `Uint8Array`, on purpose
     expect(() => TerminalReply.scan('abc')).toThrow(FlanArgError);

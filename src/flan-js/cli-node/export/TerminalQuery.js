@@ -1,4 +1,5 @@
 import * as nodeFs from 'node:fs';
+import process from 'node:process';
 import * as nodeTty from 'node:tty';
 
 import { TerminalReply } from '@this/cli-common';
@@ -11,6 +12,17 @@ import { TerminalReply } from '@this/cli-common';
  * @property {Uint8Array} input The user's input which the exchange read
  *   besides the replies, for whatever reads the terminal next
  *   ({@link TerminalQuery.readsTerminal}) to deliver before anything else.
+ */
+
+/**
+ * @typedef {object} ExchangeResult What an exchange of
+ *   {@link TerminalQuery.queryBackground} comes to.
+ * @property {boolean} complete Whether the terminal has answered all of it.
+ * @property {?{ r: number, g: number, b: number }} color The background color,
+ *   as in {@link QueryResult}.
+ * @property {Uint8Array} input The user's input, as in {@link QueryResult}.
+ * @property {Array<string>} signals The names of the signals whose keys the
+ *   user typed, in order.
  */
 
 /**
@@ -55,6 +67,21 @@ import { TerminalReply } from '@this/cli-common';
  * only once the code which asked has returned to it; a worker thread sees no
  * signals, and Node can neither block signals nor set a terminal's flags
  * itself. Closing this would take doing the exchange in native code.
+ *
+ * ## The keys which send a signal
+ *
+ * In raw mode, `Ctrl-C`, `Ctrl-\`, and `Ctrl-Z` send no signal, but arrive as
+ * bytes, and Node has no other mode to offer in which they would. So we do for
+ * each what the terminal does in line mode. It ends the exchange; we restore
+ * the terminal, and then send the signal ourselves, to all of our process group
+ * (the terminal's foreground group, since we could not set the terminal's mode
+ * otherwise). The process ends, or an interactive session interrupts the entry
+ * which asked, or the process stops and, once it is started again, asks anew.
+ * The keys are told by their usual bytes: Node cannot say whether the terminal
+ * was set (with `stty`) to have others, or none.
+ *
+ * A session's own question is asked with its prompt to come, where these keys
+ * are the line editor's, so there they are input like any other.
  *
  * ## The terminal's input during the exchange
  *
@@ -107,6 +134,15 @@ export class TerminalQuery {
   /** @type {number} The longest pause between empty reads, in milliseconds. */
   static MAX_WAIT_MSEC = 10;
 
+  /**
+   * @type {number} How long to wait for a signal that we send ourselves to take
+   * effect, in milliseconds: it can arrive after the call which sends it has
+   * returned, and must not find us at the next thing. This passes in full only
+   * where the signal does nothing, as `SIGTSTP` does in a process group which
+   * no shell could start again.
+   */
+  static #SIGNAL_WAIT_MSEC = 100;
+
   /** @type {Uint8Array} An empty array of bytes. */
   static #EMPTY = new Uint8Array(0);
 
@@ -139,48 +175,36 @@ export class TerminalQuery {
   }
 
   /**
-   * Asks the controlling terminal for its background color, giving back with
-   * the answer any of the user's input that the exchange read.
+   * Asks the controlling terminal for its background color, handing over any of
+   * the user's input that the exchange read, and sending the signal of any key
+   * the user typed which is for one (see the class comment).
    *
-   * @returns {QueryResult} The color, and the user's input.
+   * The input is handed over before a signal is sent, since the signal may be
+   * the end of the code which asked.
+   *
+   * @param {(input: Uint8Array) => void} keepInput Takes the user's input, if
+   *   there is any.
+   * @returns {?{ r: number, g: number, b: number }} The color, or `null` if
+   *   there was no usable answer.
    */
-  static queryBackground() {
-    const fd = TerminalQuery.#openElseNull();
+  static queryBackground(keepInput) {
+    for (;;) {
+      const { complete, color, input, signals } = TerminalQuery.#exchange();
 
-    if (fd === null) {
-      return { color: null, input: TerminalQuery.#EMPTY };
-    }
-
-    let stream = null;
-    let bytes  = TerminalQuery.#EMPTY;
-
-    try {
-      stream = new nodeTty.ReadStream(fd);
-      stream.setRawMode(true);
-      nodeFs.writeSync(fd, TerminalReply.QUERY);
-      bytes = TerminalQuery.#readReplies(fd);
-    } catch {
-      // We still sort whatever was read before the failure, below.
-    } finally {
-      if (stream !== null) {
-        try {
-          stream.setRawMode(false);
-          bytes = TerminalQuery.#concat([bytes, TerminalQuery.#readNow(fd)]);
-        } catch {
-          // Nothing to be done about it.
-        }
-        stream.destroy();
+      if (input.length !== 0) {
+        keepInput(input);
       }
-      try {
-        nodeFs.closeSync(fd);
-      } catch {
-        // The stream may have owned the descriptor.
+
+      for (const signal of signals) {
+        process.kill(0, signal);
+        Atomics.wait(
+          TerminalQuery.#waitCell, 0, 0, TerminalQuery.#SIGNAL_WAIT_MSEC);
+      }
+
+      if (complete || !signals.includes('SIGTSTP')) {
+        return color;
       }
     }
-
-    const { color, input } = TerminalReply.scan(bytes);
-
-    return { color, input };
   }
 
   /**
@@ -282,6 +306,56 @@ export class TerminalQuery {
   }
 
   /**
+   * Does one exchange with the controlling terminal, up to its end, or a key
+   * which sends a signal, or the end of the time for it.
+   *
+   * @returns {ExchangeResult} What it came to.
+   */
+  static #exchange() {
+    const fd = TerminalQuery.#openElseNull();
+
+    if (fd === null) {
+      return {
+        complete: false,
+        color:    null,
+        input:    TerminalQuery.#EMPTY,
+        signals:  []
+      };
+    }
+
+    let stream = null;
+    let bytes  = TerminalQuery.#EMPTY;
+
+    try {
+      stream = new nodeTty.ReadStream(fd);
+      stream.setRawMode(true);
+      nodeFs.writeSync(fd, TerminalReply.QUERY);
+      bytes = TerminalQuery.#readReplies(fd);
+    } catch {
+      // We still sort whatever was read before the failure, below.
+    } finally {
+      if (stream !== null) {
+        try {
+          stream.setRawMode(false);
+          bytes = TerminalQuery.#concat([bytes, TerminalQuery.#readNow(fd)]);
+        } catch {
+          // Nothing to be done about it.
+        }
+        stream.destroy();
+      }
+      try {
+        nodeFs.closeSync(fd);
+      } catch {
+        // The stream may have owned the descriptor.
+      }
+    }
+
+    const { signals, rest } = TerminalReply.takeSignalKeys(bytes);
+
+    return { ...TerminalReply.scan(rest), signals };
+  }
+
+  /**
    * Opens {@link TerminalQuery.DEVICE} for the exchange: to read and write,
    * non-blocking, and without making it the controlling terminal.
    *
@@ -318,8 +392,8 @@ export class TerminalQuery {
 
   /**
    * Reads the terminal until the exchange is complete (per
-   * {@link TerminalReply.scan}) or the time is up, returning everything
-   * read.
+   * {@link TerminalReply.scan}), a key which sends a signal has been typed, or
+   * the time is up, returning everything read.
    *
    * @param {number} fd The terminal's descriptor, non-blocking.
    * @returns {Uint8Array} The bytes read, in order.
@@ -345,7 +419,10 @@ export class TerminalQuery {
         chunks.push(buffer.slice(0, count));
         // We rescan every chunk together with the earlier ones, since a
         // reply can be split across reads. The total is small.
-        if (TerminalReply.scan(TerminalQuery.#concat(chunks)).complete) {
+        const { signals, rest } =
+          TerminalReply.takeSignalKeys(TerminalQuery.#concat(chunks));
+
+        if ((signals.length !== 0) || TerminalReply.scan(rest).complete) {
           break;
         }
         continue;
