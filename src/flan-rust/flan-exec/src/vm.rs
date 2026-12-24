@@ -2366,7 +2366,7 @@ impl<'a> Vm<'a> {
         // A transparent frame is left out, matching JS `ClassExec` (which runs such a
         // constructor without pushing an activation frame onto `Frames`).
         let visible: Vec<usize> = (base..self.call_stack.len())
-            .filter(|&i| i == base || !self.call_stack[i].is_transparent)
+            .filter(|&i| !self.call_stack[i].is_transparent)
             .collect();
         let Some(&top_idx) = visible.last() else {
             let mut frames: Vec<RawStackFrame> =
@@ -2537,10 +2537,11 @@ impl<'a> Vm<'a> {
     ///
     /// Such an error belongs to the call in the calling vat: this pops the
     /// forwarder `Cont::VatCall` (and any in-flight guard continuations above
-    /// it), restores `self.current_vat` to the caller, appends the caller's
-    /// call-site built-in frames after any callee built-in frames, and attaches
-    /// the span of the caller's call. Normal error handling then captures the
-    /// caller's stack (and allocates the `Error` in the caller vat).
+    /// it, and frames which stack traces leave out), restores
+    /// `self.current_vat` to the caller, appends the caller's call-site built-in
+    /// frames after any callee built-in frames, and attaches the span of the
+    /// caller's call. Normal error handling then captures the caller's stack
+    /// (and allocates the `Error` in the caller vat).
     fn unwind_forwarder_boundary_error(
         &mut self,
         re: &mut RuntimeError,
@@ -2564,7 +2565,10 @@ impl<'a> Vm<'a> {
             let Cont::VatCall(ref call) = self.cont_stack[vat_pos] else {
                 return;
             };
-            if call.is_init || self.call_stack.len() != call.callee_call_base {
+            let is_any_code_running = self.call_stack[call.callee_call_base..]
+                .iter()
+                .any(|f| !f.is_transparent);
+            if call.is_init || is_any_code_running {
                 return;
             }
             if self.vats.is_ended(call.caller_vat) || self.vats.is_ended(call.callee_vat) {
@@ -2574,6 +2578,7 @@ impl<'a> Vm<'a> {
             let Some(Cont::VatCall(call)) = self.cont_stack.pop() else {
                 unreachable!();
             };
+            self.call_stack.truncate(call.callee_call_base);
             self.current_vat = call.caller_vat;
             if call.caller_is_callback || call.caller_is_implicit_guard {
                 *built_ins = call.caller_for_call_built_ins;
@@ -7908,7 +7913,10 @@ impl<'a> Vm<'a> {
                     return None;
                 }
                 _ if let Some(func_code_id) = cont.finished_function() => {
-                    if frame_idx > base && self.call_stack[frame_idx].is_transparent {
+                    if self.call_stack[frame_idx].is_transparent {
+                        if frame_idx == base {
+                            return None;
+                        }
                         frame_idx -= 1;
                         continue;
                     }
@@ -7917,7 +7925,7 @@ impl<'a> Vm<'a> {
                     return span_non_empty(sp).then(|| stamp_span(sp, &frame.code.source));
                 }
                 _ => {
-                    if frame_idx > base && self.call_stack[frame_idx].is_transparent {
+                    if self.call_stack[frame_idx].is_transparent {
                         continue;
                     }
                     if let Some(sp) = self.cont_enclosing_span(cont, frame_idx) {
@@ -8171,9 +8179,13 @@ impl<'a> Vm<'a> {
         let call_site = if is_default_pass {
             // A class with no written constructor has a frame for its own
             // initializers, which have now finished, and none for passing the
-            // arguments on to its superclass's constructor.
+            // arguments on to its superclass's constructor. That is called from
+            // where this one is, which may be outside the vat.
             self.frame_mut().is_transparent = true;
-            Site::OwnCall
+            match self.frame().call_site {
+                Site::Nowhere => Site::Nowhere,
+                _ => Site::OwnCall,
+            }
         } else {
             call_site
         };

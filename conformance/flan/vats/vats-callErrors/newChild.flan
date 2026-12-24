@@ -1,0 +1,34 @@
+import { from } from core:guards
+
+const Even = from(fn even(x) => (x % 2) == 0)
+
+---
+Takes one argument, whose guard fails on what is no number, and fails in its own
+code for `0`.
+---
+class Base {
+  const x
+  constructor(n :: Even) { x = 10 / n }
+  public "get x"() => x
+}
+
+---
+Has no constructor of its own, so what it is made with goes to the one of
+`Base`.
+---
+class Sub extends Base { }
+
+---
+Likewise, by way of `Sub`, but with an initializer of its own.
+---
+class SubSub extends Sub {
+  const y = 1
+  public "get y"() => y
+}
+
+---
+Takes no arguments, nor does its superclass.
+---
+class Plain { }
+
+fn main() :: Record => { :Base, :Plain, :Sub, :SubSub }
