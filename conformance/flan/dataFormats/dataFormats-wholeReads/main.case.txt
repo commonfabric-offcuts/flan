@@ -1,0 +1,52 @@
+#
+# `string.readToEnd()` and `flanCode.readToEnd()` read the whole input, whatever
+# is in it, before they do anything with its text. So the read takes all of it,
+# and a failure of the input's source, or else an invalid UTF-8 sequence, is the
+# error rather than anything else wrong with the text.
+#
+
+bad-byte.txt: values
+"one\ntw" #0x [ff] "o\nthree\n"
+--
+
+$ flan reads.flan string
+A program (2 reads):
+  "=> 1\n"
+A syntax error, and then more (4 reads):
+  "x + ]\n=> 1\n=> 1\n"
+A syntax error, and then a bad byte (5 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@string,line:3,message:"Invalid UTF-8 byte sequence at byte 11.",path:"Pieces"}
+A bad byte, and then more (4 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@string,line:1,message:"Invalid UTF-8 byte sequence at byte 0.",path:"Pieces"}
+A sequence cut short (3 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@string,line:2,message:"Invalid UTF-8 byte sequence at byte 5.",path:"Pieces"}
+A syntax error, and then a failure (3 reads):
+  #test.SourceFailed@1("Oh no.")
+A bad byte, and then a failure (4 reads):
+  #test.SourceFailed@1("Oh no.")
+--
+
+$ flan reads.flan flanCode
+A program (2 reads):
+  @core.flan.ast.Program@1
+A syntax error, and then more (4 reads):
+  #core.problem.NotWellFormed@1{column:5,formatName:@flanCode,line:1,message:"Unmatched `]`.",path:"Pieces"}
+A syntax error, and then a bad byte (5 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:3,message:"Invalid UTF-8 byte sequence at byte 11.",path:"Pieces"}
+A bad byte, and then more (4 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:1,message:"Invalid UTF-8 byte sequence at byte 0.",path:"Pieces"}
+A sequence cut short (3 reads):
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:2,message:"Invalid UTF-8 byte sequence at byte 5.",path:"Pieces"}
+A syntax error, and then a failure (3 reads):
+  #test.SourceFailed@1("Oh no.")
+A bad byte, and then a failure (4 reads):
+  #test.SourceFailed@1("Oh no.")
+--
+
+$ flan at-end.flan string < bad-byte.txt
+[#core.problem.NotWellFormed@1{column:3,formatName:@string,line:2,message:"Invalid UTF-8 byte sequence at byte 6.",path:"(stdin)"},{byte:15,column:1,line:4},@end]
+--
+
+$ flan at-end.flan flanCode < bad-byte.txt
+[#core.problem.NotWellFormed@1{column:3,formatName:@flanCode,line:2,message:"Invalid UTF-8 byte sequence at byte 6.",path:"(stdin)"},{byte:15,column:1,line:4},@end]
+--

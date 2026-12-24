@@ -65,10 +65,11 @@ replay to give the vat the logged record in place of its own.
 
 ## Reads after a failed read
 
-After a read fails with `MarkLimitExceeded`, or one of any format but `flanCode`
-with a syntax error (`NotWellFormed`, which a `catch` catches), how much of the
-input it took is not specified, and so neither is what a later read of the
-stream gives (see [mixing
+After a read fails with `MarkLimitExceeded`, or with a syntax error
+(`NotWellFormed`, which a `catch` catches) unless it reads the input
+[whole](../../src/flan-system/skeletons/core/dataFormats.flan#reading-the-input-whole),
+how much of the input it took is not specified, and so neither is what a later
+read of the stream gives (see [mixing
 reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
 Code observes it by catching the error and reading again. Nor is it specified
 which error a read gives where the input has a syntax error and the stream's
