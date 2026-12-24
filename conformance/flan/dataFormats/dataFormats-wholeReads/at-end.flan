@@ -1,0 +1,20 @@
+import { RewindableInputStream } from core:base
+import { flanCode, fval1, string } from core:dataFormats
+
+const format = { :flanCode, :string }[args[0] as Symbol]
+const stream = new RewindableInputStream(stdin)
+
+// The first line is another read's.
+stream.readBytes(4)
+
+const problem = try {
+  => format.readToEnd(stream)
+} catch (e) {
+  => e.problem
+}
+
+fval1.write(
+  stdout,
+  [problem, stream.location, stream.readByte() ?? @end],
+  layout: @compact
+)

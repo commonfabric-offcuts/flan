@@ -1,4 +1,4 @@
-import { flanCode, fval1 } from core:dataFormats
+import { flanCode, fval1, string } from core:dataFormats
 
 // The streams are of another vat, so that a read calls their own methods.
 const makeStream = vats.make(flanCode.parse("""
@@ -30,6 +30,8 @@ const makeStream = vats.make(flanCode.parse("""
   => fn (pieces) => new Pieces(pieces)
   """)).init()
 
+const format = { :flanCode, :string }[args[0] as Symbol]
+
 const good = #0x[3d3e20310a]   // "=> 1\n"
 const bad  = #0x[78202b205d0a] // "x + ]\n"
 const not  = #0x[ff]
@@ -38,7 +40,8 @@ const fail = "Oh no."
 fn show(name, pieces) {
   const stream = makeStream(pieces)
   const result = try {
-    => flanCode.readToEnd(stream).tag
+    const v = format.readToEnd(stream)
+    => (v instanceof String) ? v : v.tag
   } catch (e) {
     => e.problem
   }
