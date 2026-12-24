@@ -1184,6 +1184,93 @@ impl Drop for RuntimeRecordObject {
     }
 }
 
+/// Builder for records of [`RuntimeValue`]. It holds plain data for as long as
+/// every value put in it is data, so that making one record of data from
+/// another copies no value into a [`RuntimeValue`] and back.
+pub(crate) enum RuntimeRecordBuilder {
+    /// Properties which are all data.
+    Data(BTreeMap<Wtf8String, Value>),
+    /// Properties of any kind, once one which isn't data has been put in.
+    Runtime(BTreeMap<Wtf8String, RuntimeValue>),
+}
+
+impl RuntimeRecordBuilder {
+    /// Creates an empty builder.
+    pub(crate) fn new() -> Self {
+        Self::Data(BTreeMap::new())
+    }
+
+    /// Creates a builder which starts with the properties of `record`.
+    pub(crate) fn from_record(record: &RuntimeValue) -> Self {
+        match record {
+            RuntimeValue::Data(Value::Record(r)) => Self::Data(r.to_map()),
+            RuntimeValue::RuntimeRecord(r) => Self::Runtime(r.to_map()),
+            _ => unreachable!("from_record expects a Record"),
+        }
+    }
+
+    /// Puts in one property, in place of any which has the same key.
+    pub(crate) fn insert(&mut self, key: Wtf8String, value: RuntimeValue) {
+        match (&mut *self, value) {
+            (Self::Data(map), RuntimeValue::Data(value)) => {
+                map.insert(key, value);
+            }
+            (Self::Data(map), value) => {
+                let mut map: BTreeMap<_, _> = mem::take(map)
+                    .into_iter()
+                    .map(|(k, v)| (k, RuntimeValue::Data(v)))
+                    .collect();
+                map.insert(key, value);
+                *self = Self::Runtime(map);
+            }
+            (Self::Runtime(map), value) => {
+                map.insert(key, value);
+            }
+        }
+    }
+
+    /// Puts in each property of `record`.
+    pub(crate) fn extend_from_runtime(&mut self, record: &RuntimeValue) {
+        match record {
+            RuntimeValue::Data(Value::Record(r)) => {
+                for (key, value) in r.iter() {
+                    self.insert(key.clone(), RuntimeValue::Data(value.clone()));
+                }
+            }
+            RuntimeValue::RuntimeRecord(r) => {
+                for (key, value) in r.iter() {
+                    self.insert(key.clone(), value.clone());
+                }
+            }
+            _ => unreachable!("extend_from_runtime expects a Record"),
+        }
+    }
+
+    /// Takes out the property of the given key, if there is one.
+    pub(crate) fn remove(&mut self, key: &Wtf8String) {
+        match self {
+            Self::Data(map) => {
+                map.remove(key);
+            }
+            Self::Runtime(map) => {
+                map.remove(key);
+            }
+        }
+    }
+
+    /// Finishes building, and returns the record: of plain data if every value
+    /// left in it is data.
+    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
+        match self {
+            Self::Data(map) => {
+                let record = FabricRecord::from_map(map)?;
+                Ok(RuntimeValue::Data(Value::Record(record)))
+            }
+            Self::Runtime(map) => RuntimeValue::from_record_map(map),
+        }
+    }
+}
+
 /// Runtime `Pickle` whose payload contains at least one identity-bearing
 /// object.
 #[derive(Clone)]
@@ -5511,10 +5598,11 @@ mod tests {
     use flan_util::Wtf8String;
 
     use super::{
-        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder, RuntimeValue,
-        stringify_runtime_debug,
+        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder,
+        RuntimeRecordBuilder, RuntimeValue, stringify_runtime_debug,
     };
     use crate::heap::{BreakerHandle, BreakerId};
+    use crate::methods::record_map;
 
     fn test_intrinsics() -> RuntimeValue {
         RuntimeValue::Intrinsics {
@@ -5675,6 +5763,83 @@ mod tests {
                 drop(held);
                 assert_eq!(format!("{shared:?}"), before, "{outer:?} of {inner:?}");
             }
+        }
+    }
+
+    /// Calls `check` with every sequence of `len` of the given `ops`.
+    fn for_each_sequence<T>(ops: &[T], len: u32, check: impl Fn(&[&T])) {
+        for n in 0..ops.len().pow(len) {
+            let sequence: Vec<&T> = (0..len)
+                .map(|i| &ops[n / ops.len().pow(i) % ops.len()])
+                .collect();
+            check(&sequence);
+        }
+    }
+
+    #[test]
+    fn record_builder_makes_plain_data_just_when_all_is_data() {
+        #[derive(Debug)]
+        enum Op {
+            Insert(&'static str, RuntimeValue),
+            Extend(RuntimeValue),
+            Remove(&'static str),
+        }
+
+        let one = || RuntimeValue::Data(Value::int(1));
+        let two = || RuntimeValue::Data(Value::int(2));
+        let object = || RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int));
+        let record_of = |properties: &[(&str, RuntimeValue)]| {
+            let map = properties
+                .iter()
+                .map(|(k, v)| (Wtf8String::from(*k), v.clone()))
+                .collect();
+            RuntimeValue::from_record_map(map).unwrap()
+        };
+        let ops = [
+            Op::Insert("a", one()),
+            Op::Insert("a", object()),
+            Op::Insert("b", object()),
+            Op::Extend(record_of(&[("a", two()), ("c", one())])),
+            Op::Extend(record_of(&[("b", two()), ("c", object())])),
+            Op::Remove("a"),
+            Op::Remove("c"),
+        ];
+        let starts = [
+            record_of(&[]),
+            record_of(&[("a", two()), ("b", one())]),
+            record_of(&[("a", object()), ("b", one())]),
+        ];
+
+        for start in starts {
+            for_each_sequence(&ops, 4, |sequence| {
+                let mut builder = RuntimeRecordBuilder::from_record(&start);
+                let mut expected = record_map(&start);
+                for op in sequence {
+                    match op {
+                        Op::Insert(key, value) => {
+                            builder.insert(Wtf8String::from(*key), value.clone());
+                            expected.insert(Wtf8String::from(*key), value.clone());
+                        }
+                        Op::Extend(record) => {
+                            builder.extend_from_runtime(record);
+                            expected.extend(record_map(record));
+                        }
+                        Op::Remove(key) => {
+                            builder.remove(&Wtf8String::from(*key));
+                            expected.remove(&Wtf8String::from(*key));
+                        }
+                    }
+                }
+
+                // The debug form shows which kind of record it is.
+                let expected = RuntimeValue::from_record_map(expected).unwrap();
+                let got = builder.finish().unwrap();
+                assert_eq!(
+                    format!("{got:?}"),
+                    format!("{expected:?}"),
+                    "{start:?} then {sequence:?}"
+                );
+            });
         }
     }
 

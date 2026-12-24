@@ -19,7 +19,7 @@ use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeValue,
+    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue,
 };
 use crate::session::{EvalError, InterruptSource};
 
@@ -1332,13 +1332,13 @@ pub(crate) fn eval_method_call(
                     single: false,
                 })));
             }
-            let mut map = BTreeMap::new();
+            let mut builder = RuntimeRecordBuilder::new();
             for (idx, chunk) in args.as_chunks::<2>().0.iter().enumerate() {
                 let pos = idx * 2 + 1;
                 let key = expect_key_class(name, pos, &chunk[0])?;
-                map.insert(key, chunk[1].clone());
+                builder.insert(key, chunk[1].clone());
             }
-            Ok(Some(RuntimeValue::from_record_map(map)?))
+            Ok(Some(builder.finish()?))
         }
         (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
@@ -2360,11 +2360,11 @@ fn record_overlay(
     if count == 1 {
         return Ok(non_empty.expect("one non-empty record").clone());
     }
-    let mut map = record_map(target);
+    let mut builder = RuntimeRecordBuilder::from_record(target);
     for arg in others {
-        map.extend(record_map(arg));
+        builder.extend_from_runtime(arg);
     }
-    RuntimeValue::from_record_map(map)
+    builder.finish()
 }
 
 pub(crate) fn arg_wrong_class(
@@ -2529,11 +2529,11 @@ fn record_with_pairs(
     if !changed {
         return Ok(target.clone());
     }
-    let mut map = record_map(target);
+    let mut builder = RuntimeRecordBuilder::from_record(target);
     for (key, value) in pairs.into_entries() {
-        map.insert(key, value);
+        builder.insert(key, value);
     }
-    Ok(RuntimeValue::from_record_map(map)?)
+    Ok(builder.finish()?)
 }
 
 /// Removes `keys` from a record with `FabricRecord._model_without` semantics,
@@ -2551,11 +2551,11 @@ fn record_without_keys(
     if to_remove.is_empty() {
         return Ok(target.clone());
     }
-    let mut map = record_map(target);
+    let mut builder = RuntimeRecordBuilder::from_record(target);
     for key in to_remove {
-        map.remove(&key);
+        builder.remove(&key);
     }
-    Ok(RuntimeValue::from_record_map(map)?)
+    Ok(builder.finish()?)
 }
 
 pub(crate) fn expect_key_class(
