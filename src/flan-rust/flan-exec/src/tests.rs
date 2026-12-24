@@ -2703,6 +2703,14 @@ fn takes_text_which_is_not_ascii_as_utf8() {
         error(class).ends_with(r#": Cannot call `super."é"`: class `Object` has no such method."#)
     );
 
+    assert_eq!(
+        error(r#"block #ident("é") { break #ident("é") 1 }; => 2"#),
+        concat!(
+            r#"e:1:21: Cannot `break #ident("é")` with a value out of `block #ident("é")`, "#,
+            "whose value is not used."
+        )
+    );
+
     // An AST node's tag.
     assert!(
         error(r#"vats.make(#"core.flan.ast.é@1"(null))"#)
@@ -2726,6 +2734,12 @@ fn takes_text_which_is_not_ascii_as_utf8() {
         assert_eq!(
             error(&format!(r#"{program}("\"é{halves}\" ]", path: "ñ")"#)),
             format!("ñ:1:{at}: Unmatched `]`.")
+        );
+        assert_eq!(
+            value(&format!(
+                r#"{program}("\"é{halves}\"", form: @expression).payload[@body].payload[@value]"#
+            )),
+            format!(r#""é{halves}""#)
         );
     }
 }
