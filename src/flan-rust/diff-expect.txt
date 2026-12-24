@@ -17,3 +17,19 @@ expect not-supported-yet
 expect split-surrogate-pairs
   input: /\\u\{[^}]*\bd[c-f][0-9a-f]{2}\b/i
   status: any
+
+# The Rust has no limit on the whole text of the `debug` form yet (see "The limit
+# on the whole text" in `docs/formats/debug.md`), which it is to have. So it
+# writes in full what the JS stops, or runs out of the time which the comparison
+# gives it, and does not take the keyword argument which says where to stop.
+expect text-limit-in-output
+  status: any
+  baseline stdout: /\.\.\. ?cut at \d+/
+
+expect text-limit-option
+  status: any
+  tree stderr: /takes no keyword arguments? `maxText`/
+
+expect text-limit-where-rust-is-slow
+  source: /debug\/cutting\/cutting-text/
+  status: success to failure

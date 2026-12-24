@@ -413,13 +413,19 @@ export class PrintFormat {
   static KEY_MAX_LENGTH = 'maxLength';
 
   /**
+   * @type {string} Options key: the most code points of the whole text, as
+   * {@link PrintFormat.KEY_MAX_DEPTH} is.
+   */
+  static KEY_MAX_TEXT = 'maxText';
+
+  /**
    * @type {ReadonlyArray<string>} The options keys of the limits past which the
    * `debug` format cuts its text short, which only it takes, in the order
    * `CutLimits` takes them.
    */
   static LIMIT_KEYS = Object.freeze([
     PrintFormat.KEY_MAX_DEPTH, PrintFormat.KEY_MAX_ITEMS,
-    PrintFormat.KEY_MAX_LENGTH
+    PrintFormat.KEY_MAX_LENGTH, PrintFormat.KEY_MAX_TEXT
   ]);
 
   /** @type {string} The symbol which, as a limit, means that there is none. */
@@ -475,13 +481,12 @@ export class PrintFormat {
    * is an error, whatever its value, as `layout` is for `fvj1`); with no
    * `incrementalWrites`, the text is made whole and then written; with no
    * `width`, or with `width: @none`, the text is not laid out; with no
-   * `maxDepth`, `maxItems`, or `maxLength`, which only `debug` takes, the text
-   * is cut short past {@link DebugStringifier.DEFAULT_LIMITS}, and with one
-   * which is `@none`, it is not; and with no
-   * `palette`, the output is plain. With a `palette`, the
-   * output is styled by it. What these values name (a well-formed palette,
-   * a width in range) is checked where the value is rendered: see
-   * {@link PrintStyle}.
+   * `maxDepth`, `maxItems`, `maxLength`, or `maxText`, which only `debug`
+   * takes, the text is cut short past {@link DebugStringifier.DEFAULT_LIMITS},
+   * and with one which is `@none`, it is not; and with no `palette`, the output
+   * is plain. With a `palette`, the output is styled by it. What these values
+   * name (a well-formed palette, a width in range) is checked where the value
+   * is rendered: see {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @param {?string} format The format, one of {@link PrintFormat.FORMATS},
@@ -591,7 +596,8 @@ export class PrintFormat {
 
         case PrintFormat.KEY_MAX_DEPTH:
         case PrintFormat.KEY_MAX_ITEMS:
-        case PrintFormat.KEY_MAX_LENGTH: {
+        case PrintFormat.KEY_MAX_LENGTH:
+        case PrintFormat.KEY_MAX_TEXT: {
           limits.set(key, PrintFormat.#limitOption(key, value, subject));
           break;
         }
@@ -789,7 +795,8 @@ export class PrintFormat {
       : new CutLimits(
         given.get(PrintFormat.KEY_MAX_DEPTH) ?? defaults.maxDepth,
         given.get(PrintFormat.KEY_MAX_ITEMS) ?? defaults.maxItems,
-        given.get(PrintFormat.KEY_MAX_LENGTH) ?? defaults.maxLength);
+        given.get(PrintFormat.KEY_MAX_LENGTH) ?? defaults.maxLength,
+        given.get(PrintFormat.KEY_MAX_TEXT) ?? defaults.maxText);
   }
 
   /**
