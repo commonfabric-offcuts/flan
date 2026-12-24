@@ -1816,3 +1816,339 @@ fn ctrl_z_then_sigterm_from_background_and_background_job_fg_work() {
         assert!(out.contains("got #000000"), "expected color in {out:?}");
     }
 }
+
+#[test]
+fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_cooked() {
+    use std::ffi::CString;
+
+    let bin = CString::new(env!("CARGO_BIN_EXE_flan")).unwrap();
+
+    // Runs `flan` with `args` under a job-control session leader whose shell
+    // puts the terminal in raw mode while holding foreground. `on_stops` is
+    // the sequence of shell actions (`b'b'` for `bg`, `b'f'` for `fg`).
+    let run_job = |args: &[&str],
+                   start_bg: bool,
+                   on_stops: &[u8],
+                   script: &[(&[u8], &[u8])]|
+     -> (u8, Vec<u8>, bool, String) {
+        let (master, slave) = open_pty();
+        let mut before: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut before) }, 0);
+        before.c_lflag &= !libc::PENDIN;
+        assert_eq!(
+            unsafe { libc::tcsetattr(slave, libc::TCSAFLUSH, &before) },
+            0
+        );
+        assert_eq!(unsafe { libc::tcgetattr(slave, &mut before) }, 0);
+
+        let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+        assert!(flags >= 0);
+        assert_eq!(
+            unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) },
+            0
+        );
+
+        let mut pipe_fds = [-1 as libc::c_int; 2];
+        assert_eq!(unsafe { libc::pipe(pipe_fds.as_mut_ptr()) }, 0);
+
+        let c_args: Vec<CString> = std::iter::once(bin.clone())
+            .chain(args.iter().map(|s| CString::new(*s).unwrap()))
+            .collect();
+        let mut argv_ptrs: Vec<*const libc::c_char> = c_args.iter().map(|s| s.as_ptr()).collect();
+        argv_ptrs.push(std::ptr::null());
+
+        let env_term = CString::new("TERM=xterm-256color").unwrap();
+        let env_path = CString::new(format!(
+            "PATH={}",
+            std::env::var("PATH").unwrap_or_default()
+        ))
+        .unwrap();
+        let envp = [env_term.as_ptr(), env_path.as_ptr(), std::ptr::null()];
+
+        let lead = unsafe { libc::fork() };
+        assert!(lead >= 0);
+        if lead == 0 {
+            unsafe {
+                libc::close(master);
+                libc::close(pipe_fds[0]);
+                if libc::setsid() < 0 {
+                    libc::_exit(90);
+                }
+                if libc::ioctl(slave, libc::TIOCSCTTY as libc::c_ulong, 0) < 0 {
+                    libc::_exit(91);
+                }
+                libc::signal(libc::SIGTTOU, libc::SIG_IGN);
+                let mut shell_raw = before;
+                shell_raw.c_lflag &= !(libc::ICANON | libc::ECHO);
+
+                let take_shell = || {
+                    libc::tcsetpgrp(slave, libc::getpgrp());
+                    libc::tcsetattr(slave, libc::TCSANOW, &shell_raw);
+                };
+                if start_bg {
+                    take_shell();
+                }
+
+                let child = libc::fork();
+                if child < 0 {
+                    libc::_exit(92);
+                }
+                if child == 0 {
+                    libc::close(pipe_fds[1]);
+                    libc::setpgid(0, 0);
+                    if !start_bg {
+                        libc::tcsetpgrp(slave, libc::getpid());
+                    }
+                    libc::signal(libc::SIGTTOU, libc::SIG_DFL);
+                    let mut set: libc::sigset_t = std::mem::zeroed();
+                    libc::sigemptyset(&mut set);
+                    for sig in [
+                        libc::SIGINT,
+                        libc::SIGQUIT,
+                        libc::SIGTERM,
+                        libc::SIGHUP,
+                        libc::SIGTSTP,
+                        libc::SIGTTOU,
+                    ] {
+                        libc::signal(sig, libc::SIG_DFL);
+                        libc::sigaddset(&mut set, sig);
+                    }
+                    libc::sigprocmask(libc::SIG_UNBLOCK, &set, std::ptr::null_mut());
+                    for fd in 0..3 {
+                        libc::dup2(slave, fd);
+                    }
+                    if slave > 2 {
+                        libc::close(slave);
+                    }
+                    libc::execve(bin.as_ptr(), argv_ptrs.as_ptr(), envp.as_ptr());
+                    libc::_exit(99);
+                }
+
+                let mut act_idx = 0usize;
+                let mut stop_sigs = [0u8; 8];
+                let mut stop_len = 0usize;
+                let mut st: libc::c_int = 0;
+                loop {
+                    let r = libc::waitpid(child, &mut st, libc::WUNTRACED);
+                    if r < 0 {
+                        if io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
+                            continue;
+                        }
+                        libc::_exit(93);
+                    }
+                    if libc::WIFSTOPPED(st) {
+                        if stop_len < stop_sigs.len() {
+                            stop_sigs[stop_len] = libc::WSTOPSIG(st) as u8;
+                            stop_len += 1;
+                        }
+                        if act_idx >= on_stops.len() {
+                            libc::kill(-child, libc::SIGKILL);
+                            continue;
+                        }
+                        let act = on_stops[act_idx];
+                        act_idx += 1;
+                        libc::usleep(40_000);
+                        if act == b'b' {
+                            take_shell();
+                            libc::kill(-child, libc::SIGCONT);
+                        } else {
+                            libc::tcsetattr(slave, libc::TCSANOW, &before);
+                            libc::tcsetpgrp(slave, child);
+                            libc::kill(-child, libc::SIGCONT);
+                        }
+                        continue;
+                    }
+                    break;
+                }
+                let mut after: libc::termios = std::mem::zeroed();
+                let after_ok: u8 = u8::from(
+                    libc::tcgetattr(slave, &mut after) == 0 && after.c_lflag == before.c_lflag,
+                );
+                let exit_code: u8 = if libc::WIFEXITED(st) {
+                    libc::WEXITSTATUS(st) as u8
+                } else {
+                    255
+                };
+                let mut report = [0u8; 11];
+                report[0] = exit_code;
+                report[1] = after_ok;
+                report[2] = stop_len as u8;
+                report[3..3 + stop_len].copy_from_slice(&stop_sigs[..stop_len]);
+                let _ = libc::write(pipe_fds[1], report.as_ptr().cast(), report.len());
+                libc::close(pipe_fds[1]);
+                libc::close(slave);
+                libc::_exit(0);
+            }
+        }
+
+        unsafe {
+            libc::close(slave);
+            libc::close(pipe_fds[1]);
+        }
+
+        let mut buf = Vec::new();
+        let mut step = 0usize;
+        let mut mark = 0usize;
+        let mut report = [0u8; 11];
+        let mut got_report = false;
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < deadline {
+            let mut tmp = [0u8; 4096];
+            let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+            if n > 0 {
+                buf.extend_from_slice(&tmp[..n as usize]);
+            }
+            if step < script.len() {
+                let (expect, send) = script[step];
+                if find_subslice(&buf[mark..], expect) {
+                    mark = buf.len();
+                    step += 1;
+                    let mut off = 0;
+                    while off < send.len() {
+                        let w = unsafe {
+                            libc::write(master, send[off..].as_ptr().cast(), send.len() - off)
+                        };
+                        if w > 0 {
+                            off += w as usize;
+                        } else {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                    }
+                }
+            }
+            let mut fds = MaybeUninit::<libc::fd_set>::zeroed();
+            let fds = unsafe {
+                let p = fds.as_mut_ptr();
+                libc::FD_ZERO(p);
+                libc::FD_SET(pipe_fds[0], p);
+                fds.assume_init_mut()
+            };
+            let mut tv = libc::timeval {
+                tv_sec: 0,
+                tv_usec: 10_000,
+            };
+            if unsafe {
+                libc::select(
+                    pipe_fds[0] + 1,
+                    fds,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    &mut tv,
+                )
+            } > 0
+            {
+                let r =
+                    unsafe { libc::read(pipe_fds[0], report.as_mut_ptr().cast(), report.len()) };
+                if r == report.len() as isize {
+                    got_report = true;
+                    loop {
+                        let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
+                        if n > 0 {
+                            buf.extend_from_slice(&tmp[..n as usize]);
+                        } else {
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+        let mut lead_st: libc::c_int = 0;
+        if !got_report {
+            unsafe {
+                libc::kill(lead, libc::SIGKILL);
+            }
+        }
+        unsafe {
+            libc::waitpid(lead, &mut lead_st, 0);
+            libc::close(master);
+            libc::close(pipe_fds[0]);
+        }
+        let out = String::from_utf8_lossy(&buf).into_owned();
+        assert!(
+            got_report,
+            "timed out waiting for job: step={step} out={out:?}"
+        );
+        let stop_len = usize::from(report[2]).min(8);
+        (
+            report[0],
+            report[3..3 + stop_len].to_vec(),
+            report[1] == 1,
+            out,
+        )
+    };
+
+    let ans = b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c";
+
+    // 1. `flan &` then `fg`: first entry is already in raw mode (no doubled echo).
+    let (code, stops, after_ok, out) = run_job(
+        &[],
+        true,
+        b"f",
+        &[
+            (TERMINAL_QUERY, ans),
+            (PROMPT_READY, b"41\x7f0 + 2\r"),
+            (b"42", b"1 + 7\x7f8\r"),
+            (b"9", b"\x04"),
+        ],
+    );
+    assert_eq!(code, 0, "out={out:?}");
+    assert_eq!(stops, vec![libc::SIGTTOU as u8], "out={out:?}");
+    assert!(after_ok, "termios not restored after & fg");
+    assert!(out.contains("42") && out.contains("9"), "out={out:?}");
+    assert!(
+        !out.contains("41\x08 \x080 + 2"),
+        "terminal line discipline echoed input in cooked mode: {out:?}"
+    );
+
+    // 2. Session `Ctrl-Z` at prompt, `bg`, `bg`, `fg`: next entry is in raw mode.
+    let (code, stops, after_ok, out) = run_job(
+        &[],
+        false,
+        b"bbf",
+        &[
+            (TERMINAL_QUERY, ans),
+            (PROMPT_READY, b"\x1a"),
+            (PROMPT_READY, b"41\x7f0 + 2\r"),
+            (b"42", b"1 + 7\x7f8\r"),
+            (b"9", b"\x04"),
+        ],
+    );
+    assert_eq!(code, 0, "out={out:?}");
+    assert_eq!(
+        stops,
+        vec![
+            libc::SIGTSTP as u8,
+            libc::SIGTTOU as u8,
+            libc::SIGTTOU as u8
+        ],
+        "out={out:?}"
+    );
+    assert!(after_ok, "termios not restored after ^Z bg bg fg");
+    assert!(out.contains("42") && out.contains("9"), "out={out:?}");
+    assert!(
+        !out.contains("41\x08 \x080 + 2"),
+        "terminal line discipline echoed input in cooked mode: {out:?}"
+    );
+
+    // 3. Background `queryBackground()` across `&`, `bg`, `fg` under raw shell:
+    //    never captures shell's raw settings and restores foreground cooked mode.
+    let (code, stops, after_ok, out) = run_job(
+        &[
+            "--tty=none",
+            "--eval",
+            "const c = terminal.queryBackground() ?? \"none\"; stdout.printStr(`got ${c}`)",
+        ],
+        true,
+        b"bf",
+        &[(TERMINAL_QUERY, ans)],
+    );
+    assert_eq!(code, 0, "out={out:?}");
+    assert_eq!(
+        stops,
+        vec![libc::SIGTTOU as u8, libc::SIGTTOU as u8],
+        "out={out:?}"
+    );
+    assert!(after_ok, "termios not restored after & bg fg query");
+    assert!(out.contains("got #000000"), "out={out:?}");
+}

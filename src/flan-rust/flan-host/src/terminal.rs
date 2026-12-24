@@ -273,47 +273,129 @@ pub fn install_fatal_termios_handlers() {
     }
 }
 
+#[cfg(unix)]
+static FOREGROUND_SIGCONT: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+extern "C" fn handle_foreground_sigcont(_sig: libc::c_int) {
+    FOREGROUND_SIGCONT.store(true, Ordering::SeqCst);
+}
+
+/// Returns whether `SIGTTOU` currently has default disposition and is not
+/// blocked, meaning a background process group will stop on `SIGTTOU`.
+#[cfg(unix)]
+fn sigttou_would_stop() -> bool {
+    let mut act: libc::sigaction = unsafe { std::mem::zeroed() };
+    // SAFETY: Querying current `SIGTTOU` disposition and signal mask.
+    if unsafe { libc::sigaction(libc::SIGTTOU, std::ptr::null(), &mut act) } != 0
+        || act.sa_sigaction != libc::SIG_DFL
+    {
+        return false;
+    }
+    let mut cur_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+    if unsafe { libc::sigprocmask(libc::SIG_SETMASK, std::ptr::null(), &mut cur_mask) } != 0 {
+        return false;
+    }
+    unsafe { libc::sigismember(&cur_mask, libc::SIGTTOU) == 0 }
+}
+
+/// Waits until our process group is the foreground group of `fd` before
+/// reading or setting terminal attributes, stopping with `SIGTTOU` while in
+/// the background (even across repeated `bg`s) so `tcgetattr` never captures a
+/// shell's raw settings (and Linux's restarting `tcsetattr` cannot re-apply
+/// them after `fg`).
+///
+/// If `SIGTTOU` is ignored/blocked or does not stop us (e.g. an orphaned
+/// process group), returns so the caller's `tcsetattr` runs directly (or fails
+/// with `EIO`) rather than looping.
+#[cfg(unix)]
+fn wait_until_foreground(fd: libc::c_int) {
+    loop {
+        // SAFETY: `tcgetpgrp` and `getpgrp` take a descriptor / no pointers.
+        let fg_pgrp = unsafe { libc::tcgetpgrp(fd) };
+        let my_pgrp = unsafe { libc::getpgrp() };
+        if fg_pgrp <= 0 || fg_pgrp == my_pgrp || !sigttou_would_stop() {
+            return;
+        }
+        // Temporarily observe `SIGCONT` to tell a genuine job-control
+        // stop+continue (`bg`, `fg`) from an orphaned process group where
+        // POSIX silently drops `SIGTTOU`.
+        FOREGROUND_SIGCONT.store(false, Ordering::SeqCst);
+        let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        sa.sa_sigaction = handle_foreground_sigcont as *const () as usize;
+        sa.sa_flags = 0;
+        let mut old_sa: libc::sigaction = unsafe { std::mem::zeroed() };
+        let installed = unsafe {
+            libc::sigemptyset(&mut sa.sa_mask);
+            libc::sigaction(libc::SIGCONT, &sa, &mut old_sa) == 0
+        };
+        // SAFETY: Sending `SIGTTOU` to our background process group matches
+        // what the kernel does on `tcsetattr`, without touching termios first.
+        unsafe {
+            libc::kill(0, libc::SIGTTOU);
+        }
+        if installed {
+            // SAFETY: Restoring previous `SIGCONT` disposition saved above.
+            unsafe {
+                libc::sigaction(libc::SIGCONT, &old_sa, std::ptr::null_mut());
+            }
+        }
+        if !FOREGROUND_SIGCONT.swap(false, Ordering::SeqCst) {
+            return;
+        }
+    }
+}
+
 /// Switches `stdin` into non-canonical mode with `ECHO`, `ISIG`, `IEXTEN`,
 /// `ICRNL`, and `IXON` disabled (`VMIN = 1`, `VTIME = 0`), using `TCSANOW` so
 /// typed-ahead bytes in the kernel input queue are preserved.
 pub fn enter_raw_mode() -> RawModeGuard {
     #[cfg(unix)]
     {
-        let mut orig: libc::termios = unsafe { std::mem::zeroed() };
-        // SAFETY: `tcgetattr` writes the current terminal attributes into
-        // `orig` when `STDIN_FILENO` refers to a terminal.
-        if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut orig) } != 0 {
-            return RawModeGuard { active: false };
-        }
-        // Never save `PENDIN` as part of the restored cooked settings.
-        orig.c_lflag &= !libc::PENDIN;
-        let mut raw = orig;
-        raw.c_lflag &= !(libc::ICANON | libc::ECHO | libc::ISIG | libc::IEXTEN);
-        raw.c_iflag &= !(libc::ICRNL | libc::IXON);
-        raw.c_cc[libc::VMIN] = 1;
-        raw.c_cc[libc::VTIME] = 0;
+        loop {
+            wait_until_foreground(libc::STDIN_FILENO);
 
-        let block_set = fatal_signal_set();
-        let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
-        // SAFETY: Block terminating signals while updating `SAVED_TERMIOS`,
-        // publishing `RAW_MODE_ACTIVE`, and switching `stdin` into raw mode so
-        // the fatal handler never sees half-updated state.
-        unsafe {
-            libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
-            *std::ptr::addr_of_mut!(SAVED_TERMIOS) = orig;
-            SAVED_TERMIOS_VALID.store(true, Ordering::Release);
-            RAW_MODE_ACTIVE.store(true, Ordering::Release);
+            let mut orig: libc::termios = unsafe { std::mem::zeroed() };
+            // SAFETY: `tcgetattr` writes the current terminal attributes into
+            // `orig` when `STDIN_FILENO` refers to a terminal.
+            if unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut orig) } != 0 {
+                return RawModeGuard { active: false };
+            }
+            // Never save `PENDIN` as part of the restored cooked settings.
+            orig.c_lflag &= !libc::PENDIN;
+            let mut raw = orig;
+            raw.c_lflag &= !(libc::ICANON | libc::ECHO | libc::ISIG | libc::IEXTEN);
+            raw.c_iflag &= !(libc::ICRNL | libc::IXON);
+            raw.c_cc[libc::VMIN] = 1;
+            raw.c_cc[libc::VTIME] = 0;
+
+            let block_set = fatal_signal_set();
+            let mut old_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
+            // SAFETY: Block terminating signals while updating `SAVED_TERMIOS`,
+            // publishing `RAW_MODE_ACTIVE`, and switching `stdin` into raw mode so
+            // the fatal handler never sees half-updated state.
+            unsafe {
+                libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+                *std::ptr::addr_of_mut!(SAVED_TERMIOS) = orig;
+                SAVED_TERMIOS_VALID.store(true, Ordering::Release);
+                RAW_MODE_ACTIVE.store(true, Ordering::Release);
+            }
+            // SAFETY: `tcsetattr(TCSANOW)` applies `raw` to `STDIN_FILENO` without
+            // discarding unread typed-ahead input.
+            let rc = unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw) };
+            let again =
+                rc != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR);
+            if rc != 0 {
+                RAW_MODE_ACTIVE.store(false, Ordering::Release);
+            }
+            unsafe {
+                libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+            }
+            if again {
+                continue;
+            }
+            return RawModeGuard { active: rc == 0 };
         }
-        // SAFETY: `tcsetattr(TCSANOW)` applies `raw` to `STDIN_FILENO` without
-        // discarding unread typed-ahead input.
-        let rc = unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw) };
-        if rc != 0 {
-            RAW_MODE_ACTIVE.store(false, Ordering::Release);
-        }
-        unsafe {
-            libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
-        }
-        RawModeGuard { active: rc == 0 }
     }
     #[cfg(not(unix))]
     {
@@ -923,6 +1005,7 @@ mod unix {
         RAW_MODE_ACTIVE, SAVED_TERMIOS, SAVED_TERMIOS_VALID, SESSION_HANDLERS_INSTALLED,
         SIGCONT_PIPE_READ, SIGCONT_PIPE_WRITE, SIGINT_RECEIVED, SIGWINCH_PIPE_READ,
         WaitPromptEvent, drain_sigwinch, handle_fatal, handle_query_sigtstp, query_signal_set,
+        wait_until_foreground,
     };
 
     const SUSPEND_TIMEOUT: Duration = Duration::from_millis(100);
@@ -1250,27 +1333,9 @@ mod unix {
         }
     }
 
-    /// Returns whether `SIGTTOU` is currently neither ignored nor blocked,
-    /// meaning a background process group will stop on `SIGTTOU`.
-    fn sigttou_would_stop() -> bool {
-        let mut act: libc::sigaction = unsafe { std::mem::zeroed() };
-        // SAFETY: Querying current `SIGTTOU` disposition and signal mask.
-        if unsafe { libc::sigaction(libc::SIGTTOU, std::ptr::null(), &mut act) } != 0
-            || act.sa_sigaction == libc::SIG_IGN
-        {
-            return false;
-        }
-        let mut cur_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
-        if unsafe { libc::sigprocmask(libc::SIG_SETMASK, std::ptr::null(), &mut cur_mask) } != 0 {
-            return false;
-        }
-        unsafe { libc::sigismember(&cur_mask, libc::SIGTTOU) == 0 }
-    }
-
     pub(super) fn query_background() -> Option<Rgb> {
         let check_sigint = SESSION_HANDLERS_INSTALLED.load(Ordering::Acquire);
         let mut is_retry = false;
-        let mut tried_bg_stop = false;
 
         loop {
             if check_sigint && SIGINT_RECEIVED.load(Ordering::SeqCst) {
@@ -1288,21 +1353,9 @@ mod unix {
                 return None;
             }
 
-            // If we are in a background process group and `SIGTTOU` would stop
-            // us, stop *before* calling `tcgetattr`/`tcsetattr` so we read the
-            // terminal's foreground settings after `fg` (instead of capturing
-            // a shell's raw settings in the background and applying them on
-            // Linux where `tcsetattr` restarts after `SIGCONT`).
-            let fg_pgrp = unsafe { libc::tcgetpgrp(fd) };
-            let my_pgrp = unsafe { libc::getpgrp() };
-            if !tried_bg_stop && fg_pgrp > 0 && fg_pgrp != my_pgrp && sigttou_would_stop() {
-                tried_bg_stop = true;
-                unsafe {
-                    libc::close(fd);
-                    libc::kill(0, libc::SIGTTOU);
-                }
-                continue;
-            }
+            // Ensure we are in the foreground before reading/setting termios,
+            // even across repeated `bg`s before `fg`.
+            wait_until_foreground(fd);
 
             let mut orig = MaybeUninit::<libc::termios>::uninit();
             // SAFETY: `fd` is an open terminal descriptor.
@@ -1375,7 +1428,6 @@ mod unix {
                     libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
                 }
                 if again {
-                    tried_bg_stop = false;
                     continue;
                 }
                 return None;
@@ -1442,7 +1494,6 @@ mod unix {
                 return scan.color;
             }
             is_retry = true;
-            tried_bg_stop = false;
         }
     }
 
