@@ -237,3 +237,86 @@ stderr:
 program:1:1: Unexpected token `...`; expected an expression.
 --
 exit 2
+
+#
+# The same through `flan`.
+#
+
+$ flan --eval 'debugger.inspectTo([1, 2, 3], stdout, maxLines: 2)'
+[
+  1,
+... cut at 2 lines
+--
+
+$ flan --eval '`$debug{[1], maxLines: 9}`'
+"""
+[
+  1
+]
+-"""
+--
+
+$ flan --eval 'const v = [10, 20, 30, 40]; => [[1, 9], [2, 7], [3, 7]].map(fn (-, p) => `$debug{v, maxLines: p[0], maxText: p[1]}`)'
+[
+  """
+    [
+    ... cut at 1 line
+    -""",
+  """
+    [
+      10,
+    ... cut at 2 lines
+    -""",
+  """
+    [
+      10,
+    ... cut at 7 characters
+    -"""
+]
+--
+
+$ flan --eval '`$debug{["0123456789 0123456789 0123456789 0123456789 0123456789", 1, 2], maxLines: 3, width: 50}`'
+"""
+[
+  "0123456789 0123456789 0123456789 0123456789 01\\
+  23456789",
+  1,
+... cut at 3 lines
+-"""
+--
+
+$ flan --eval 'debugger.inspectTo([1, 2, 3], stdout, maxLines: 2, incrementalWrites: true)'
+[
+  1,
+... cut at 2 lines
+--
+
+$ flan --eval '`$debug{[1], maxLines: 9, layout: @compact}`'
+--
+stderr:
+program:1:1-44: Cannot use the keyword argument `maxLines` with `layout: @compact`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspect([1], layout: @compact, maxLines: @none)'
+--
+stderr:
+program:1:1-56: Cannot use the keyword argument `maxLines` with `layout: @compact`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspect([1], maxLines: 0)'
+--
+stderr:
+program:1:1-34: Keyword argument `maxLines` must be a positive integer or `@none`; got 0.
+--
+exit 1
+
+$ flan --eval 'let v = [stdout]; let n = 0; while (n < 60) { v = [v, v]; n += 1 }; => v' | wc -l | tr -d ' '
+1001
+--
+
+$ flan --eval 'let v = 0; let n = 0; while (n < 4) { let r = []; while (r.length < 100) { r = [...r, v] }; v = r; n += 1 }; => v' | tail -n 2
+        0,
+... cut at 1000 lines
+--

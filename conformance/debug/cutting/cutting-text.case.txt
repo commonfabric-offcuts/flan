@@ -214,3 +214,55 @@ stderr:
 program:1:1: Unexpected token `...`; expected an expression.
 --
 exit 2
+
+#
+# The same through `flan`.
+#
+
+$ flan --eval '`$debug{[1, 22, 333], maxText: 6}`'
+"[1,22,...cut at 6 characters"
+--
+
+$ flan --eval '`$debug{123, maxText: 2, layout: @indented}`'
+"... cut at 2 characters"
+--
+
+$ flan --eval '`$debug{["漢😀", 1], maxText: 5}`'
+"[\"漢😀\"...cut at 5 characters"
+--
+
+$ flan --eval '`$debug{[1, 22, 333], maxText: 6, palette: { int: { color: "blue" }, keyword: { color: "red" } }}`'
+"[\e[34m1\e[0m,\e[34m22\e[0m,\e[31m...cut at 6 characters\e[0m"
+--
+
+$ flan --eval '`$debug{["0123456789 0123456789 0123456789 0123456789", 1, 2], maxText: 50, width: 50}`'
+"""
+["0123456789 0123456789 0123456789 0123456789",1,\\
+2...cut at 50 characters
+-"""
+--
+
+$ flan --eval 'debugger.inspectTo([1, 2, 3], stdout, layout: @compact, maxText: 4, incrementalWrites: true); debugger.inspectTo([1, 2, 3], stdout, maxText: 9, incrementalWrites: true)'
+[1,2...cut at 4 characters
+[
+  1,
+... cut at 9 characters
+--
+
+$ flan --eval '`$debug{[stdout, stdout, 1], maxText: 26}`'
+"[#1=#OutputStream(stdout),...cut at 26 characters"
+--
+
+$ flan --eval 'let v = [stdout]; let n = 0; while (n < 60) { v = [v, v]; n += 1 }; => [`$debug{v}`.length < 100040, `$debug{v, maxDepth: @none}`.length < 100040]'
+[
+  true,
+  true
+]
+--
+
+$ flan --eval 'let v = 0; let n = 0; while (n < 4) { let r = []; while (r.length < 100) { r = [...r, v] }; v = r; n += 1 }; => [`$debug{v}`.length, `$debug{v, layout: @indented}`.length]'
+[
+  100027,
+  10943
+]
+--
