@@ -335,6 +335,41 @@ describe('CharStream over a chunk source', () => {
     expect(tokenizer.next().kind).toBe('end');
   });
 
+  test('throws what its source threw each time it is asked for more', () => {
+    const error  = new Error('No more.');
+    const stream = new CharStream((function* () {
+      yield 'ab';
+      throw error;
+    })());
+
+    expect(stream.peek(1)).toBe('b');
+    expect(stream.sourceError).toBeNull();
+    expect(() => stream.peek(2)).toThrow(error);
+    expect(stream.sourceError).toBe(error);
+    expect(() => stream.peek(2)).toThrow(error);
+    expect(stream.peek(1)).toBe('b');
+    stream.advance(2);
+    expect(() => stream.atEnd).toThrow(error);
+  });
+
+  test('`lookAhead()` rewinds, whether what it does returns or throws', () => {
+    const stream = new CharStream(chunkySource('abcdefghij'));
+    const mark   = stream.mark();
+
+    stream.advance(2);
+    expect(stream.lookAhead(() => {
+      stream.advance(5);
+      return stream.peek();
+    })).toBe('h');
+    expect(stream.position).toBe(2);
+    expect(() => stream.lookAhead(() => {
+      stream.advance(5);
+      throw new Error('Oh no.');
+    })).toThrow('Oh no.');
+    expect(stream.position).toBe(2);
+    expect(mark.textSince()).toBe('ab');
+  });
+
   test('reports the same errors and locations in small chunks', () => {
     for (const text of ['#Abc(1', '[1,\n  2,\n  3', '"\u{1f600}\\q"', '1 /* never']) {
       let whole = null;

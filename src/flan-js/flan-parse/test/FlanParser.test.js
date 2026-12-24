@@ -107,6 +107,54 @@ describe('the rules of a class which its text breaks', () => {
   });
 });
 
+describe('a source which throws', () => {
+  // With something of each kind that the parser looks ahead in.
+  const TEXT = [
+    '---',
+    'Adds.',
+    '',
+    '* args:',
+    '  * x: What to add.',
+    '  * y: What else.',
+    '---',
+    'fn add(x, ?y) => x + (y ?? 1)',
+    '',
+    'const text = """',
+    '  a \\u{41}',
+    '  """',
+    'const both = `${text}: $b, ${[1], array: { sep: "" }}`',
+    'let n = { a: 1, text: (2) }',
+    'n = (if (true) { #oth@1(1) } else { [(try { => add(1) } catch { => 2 })] })',
+    '',
+    '// The result.',
+    '=> [add(3, 4), both, n]',
+    ''
+  ].join('\n');
+
+  test('gives its error, wherever in the text it comes', () => {
+    expect(FlanParser.parseProgram(TEXT)).toBeInstanceOf(Program);
+
+    for (let at = 0; at <= TEXT.length; at++) {
+      const error  = FlanSyntaxError.invalidUtf8(at,
+        { path: null, line: 1, column: 1 });
+      const source = (function* () {
+        yield* chunkySource(TEXT.slice(0, at));
+        throw error;
+      })();
+
+      let thrown = null;
+
+      try {
+        FlanParser.parseProgram(source);
+      } catch (e) {
+        thrown = e;
+      }
+
+      expect([at, thrown]).toStrictEqual([at, error]);
+    }
+  });
+});
+
 describe('FlanParser', () => {
   test('is frozen, with only static members', () => {
     expect(Object.isFrozen(FlanParser)).toBe(true);

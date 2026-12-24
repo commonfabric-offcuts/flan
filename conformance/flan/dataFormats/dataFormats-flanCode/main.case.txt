@@ -105,6 +105,67 @@ stderr:
 exit 1
 
 #
+# So is an invalid UTF-8 sequence, wherever it is: after a whole program, which
+# it does not end, or in the middle of a token, of a doc comment, or of what a
+# statement has yet to say, where it is the error, and not what is missing.
+#
+
+after-program.txt: values
+"=> 1" #0x [ff] "\n"
+--
+
+after-break.txt: values
+"fn f(x) => x\r\n=> f(1)\r" #0x [ff] "\n"
+--
+
+in-tag.txt: values
+"=> #oth" #0x [ff] "er@1(2)\n"
+--
+
+in-doc.txt: values
+"---\nadds" #0x [c3]
+--
+
+in-try.txt: values
+"[try { => 1 } catc" #0x [e282]
+--
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < after-program.txt
+--
+stderr:
+(stdin):1:5: Invalid UTF-8 byte sequence at byte 4.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < after-break.txt
+--
+stderr:
+(stdin):3:1: Invalid UTF-8 byte sequence at byte 22.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < in-tag.txt
+--
+stderr:
+(stdin):1:8: Invalid UTF-8 byte sequence at byte 7.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < in-doc.txt
+--
+stderr:
+(stdin):2:5: Invalid UTF-8 byte sequence at byte 8.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)' < in-try.txt
+--
+stderr:
+(stdin):1:19: Invalid UTF-8 byte sequence at byte 18.
+--
+exit 1
+
+#
 # After the read, the input is at its end; reads before it share its
 # position.
 #
