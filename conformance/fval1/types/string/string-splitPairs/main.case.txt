@@ -247,3 +247,63 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.parse("[\"\\ud83d\\ude0
 ["😀","\u{d83d}😀","\u{d83d,de00}","\u{d83d,de00}"]
 "😀"
 --
+
+#
+# Split surrogate pairs through `flan`: joining, equality and order, width,
+# hashing (`flan` accepts them; `fid1` refuses them), and JSON/FVJ1 reading and
+# writing (including error order and malformed escapes).
+#
+
+$ flan --eval 'const s = "\u{d83d, de00}"; => [s.length, s == "😀", s == (["\u{d83d}", "\u{de00}"] as String), s == `${"\u{d83d}"}\u{de00}`, s == "ab".map(fn (i, -) => (i == 0) ? "\u{d83d}" : "\u{de00}"), s.displayWidth, s :<=>: "😀", s :<=>: "\u{e000}"]'
+[
+  2,
+  false,
+  true,
+  true,
+  true,
+  0,
+  @"<",
+  @"<"
+]
+--
+
+$ flan --eval 'const s = "\u{d83d, de00}"; => [s.hash(@flan), s.hash(@flan) == "😀".hash(@flan), s.hash(@flan) == "\u{d83d, ffff, de00}".hash(@flan)]'
+[
+  #base64[flan: Pr8pMkniewyxqcFfqGma9p0vUvTeYP8p8qzI0ysHzRU],
+  false,
+  false
+]
+--
+
+$ flan --eval 'import { messageOf } from core:errors; const why = fn (x) { try { x.hash(@fid1); return @hashed } catch (e) { return messageOf(e) } }; => [why("\u{d83d, de00}"), why(@"\u{d83d, de00}"), why({ "\u{d83d, de00}": 1 }), why(#."\u{d83d, de00}"()), why(#.m("\u{d83d, de00}": 1)), why(#quant["\u{d83d, de00}": 1]), why("\u{d83d, ffff, de00}"), why("\u{de00, d83d}")]'
+[
+  "Cannot hash a string with a split surrogate pair with `fid1`.",
+  "Cannot hash a string with a split surrogate pair with `fid1`.",
+  "Cannot hash a string with a split surrogate pair with `fid1`.",
+  "Cannot hash a string with a split surrogate pair with `fid1`.",
+  "Cannot hash a string with a split surrogate pair with `fid1`.",
+  "Cannot hash a string with a split surrogate pair with `fid1`.",
+  @hashed,
+  @hashed
+]
+--
+
+$ flan --eval 'import { json, fvj1 } from core:dataFormats; import { messageOf } from core:errors; const why = fn (f) { try { return f() } catch (e) { return messageOf(e) } }; => [json.parse("[\"\\ud83d\\ude00\", \"\\ud83d\\ud83d\\ude00\", \"\\ud83d\u{de00}\", \"\u{d83d, de00}\"]"), fvj1.parse("fvj1:\"\\ud83d\\ude00\""), why(fn () => json.parse("\"\\ud83d\\u12\"")), why(fn () => json.write(stdout, "\u{d83d, de00}")), why(fn () => json.write(stdout, { a: stdout, "\u{d83d, de00}": 1.0 })), why(fn () => fvj1.write(stdout, "\u{d83d, de00}")), why(fn () => fvj1.write(stdout, @"\u{d83d, de00}")), why(fn () => fvj1.write(stdout, { "/a": { "\u{d83d, de00}": null } })), why(fn () => fvj1.write(stdout, #."\u{d83d, de00}"(stdout))), why(fn () => fvj1.write(stdout, #."\u{d83d, de00}"()))]'
+[
+  [
+    "😀",
+    "\u{d83d}😀",
+    "\u{d83d, de00}",
+    "\u{d83d, de00}"
+  ],
+  "😀",
+  "text:1:8: Invalid `\\u` escape; four hex digits must follow.",
+  "Cannot write a string with a split surrogate pair as JSON.",
+  "Cannot write a value of class `OutputStream` as JSON.",
+  "Cannot write a string with a split surrogate pair as FVJ1.",
+  "Cannot write a string with a split surrogate pair as FVJ1.",
+  "Cannot write a string with a split surrogate pair as FVJ1.",
+  "Cannot write a value of class `OutputStream` as FVJ1.",
+  "Cannot write a string with a split surrogate pair as FVJ1."
+]
+--

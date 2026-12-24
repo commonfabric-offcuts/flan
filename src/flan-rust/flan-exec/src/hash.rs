@@ -9,7 +9,7 @@ use std::collections::btree_map;
 
 use flan_data_model::{
     ArrayItem, ArrayItems, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, FabricRecord, Fid1Writer, Problem,
-    Sha256, Value, hash_tags,
+    QuantNumber, Sha256, Value, hash_tags, standard_quant_hash_tag,
 };
 use flan_util::Wtf8String;
 
@@ -73,8 +73,16 @@ fn sha256_chunked(
 fn write_string_checked(
     writer: &mut Fid1Writer<Sha256>,
     text: &Wtf8String,
+    identity: bool,
     interrupt: Option<&InterruptSource>,
 ) -> Result<(), EvalError> {
+    if !identity && text.has_split_surrogate_pair() {
+        return Err(EvalError::Runtime(problem_err(
+            Problem::SplitSurrogatePairNotHashable {
+                algorithm: Wtf8String::from("fid1"),
+            },
+        )));
+    }
     let bytes = text.as_bytes();
     if bytes.len() <= DIRECT_STRING_MAX {
         writer.write_byte(hash_tags::STRING);
@@ -159,10 +167,10 @@ fn hash_fid1_or_flan(
                         writer.write_byte(hash_tags::FLOAT);
                         writer.write_float64(*f);
                     }
-                    Value::String(s) => write_string_checked(&mut writer, s, interrupt)?,
+                    Value::String(s) => write_string_checked(&mut writer, s, identity, interrupt)?,
                     Value::Symbol(s) => {
                         writer.write_byte(hash_tags::SYMBOL);
-                        write_string_checked(&mut writer, s.as_wtf8(), interrupt)?;
+                        write_string_checked(&mut writer, s.as_wtf8(), identity, interrupt)?;
                     }
                     Value::Blob(bytes) => {
                         writer.write_byte(hash_tags::BLOB);
@@ -171,11 +179,30 @@ fn hash_fid1_or_flan(
                     }
                     Value::Hash { tag, payload } => {
                         writer.write_byte(hash_tags::HASH);
-                        write_string_checked(&mut writer, tag.as_wtf8(), interrupt)?;
+                        write_string_checked(&mut writer, tag.as_wtf8(), identity, interrupt)?;
                         writer.write_leb128(payload.len() as u64);
                         write_bytes_checked(&mut writer, payload, interrupt)?;
                     }
-                    Value::Quant { unit, value } => writer.write_quant(unit.as_wtf8(), value),
+                    Value::Quant { unit, value } => {
+                        if let Some(unit_str) = unit.as_wtf8().as_str()
+                            && let Some(tag) = standard_quant_hash_tag(unit_str)
+                            && let QuantNumber::Int(n) = value
+                        {
+                            writer.write_tagged_bigint(tag, n.as_bigint());
+                        } else {
+                            writer.write_byte(hash_tags::QUANT);
+                            write_string_checked(&mut writer, unit.as_wtf8(), identity, interrupt)?;
+                            match value {
+                                QuantNumber::Int(n) => {
+                                    writer.write_tagged_bigint(hash_tags::INT, n.as_bigint());
+                                }
+                                QuantNumber::Float(f) => {
+                                    writer.write_byte(hash_tags::FLOAT);
+                                    writer.write_float64(*f);
+                                }
+                            }
+                        }
+                    }
                     Value::Array(arr) => {
                         writer.write_byte(hash_tags::ARRAY);
                         stack.push(Frame::DataArray(arr.items()));
@@ -186,12 +213,12 @@ fn hash_fid1_or_flan(
                     }
                     Value::Pickle(p) => {
                         writer.write_byte(hash_tags::PICKLE);
-                        write_string_checked(&mut writer, p.tag(), interrupt)?;
+                        write_string_checked(&mut writer, p.tag(), identity, interrupt)?;
                         next = Some(WalkItem::Data(p.payload()));
                     }
                     Value::Message(m) => {
                         writer.write_byte(hash_tags::MESSAGE);
-                        write_string_checked(&mut writer, m.name(), interrupt)?;
+                        write_string_checked(&mut writer, m.name(), identity, interrupt)?;
                         stack.push(Frame::DataMessageKeywords(m.keywords()));
                         writer.write_byte(hash_tags::ARRAY);
                         stack.push(Frame::DataArray(m.args().items()));
@@ -223,12 +250,12 @@ fn hash_fid1_or_flan(
                     }
                     RuntimeValue::RuntimePickle(p) => {
                         writer.write_byte(hash_tags::PICKLE);
-                        write_string_checked(&mut writer, &p.0, interrupt)?;
+                        write_string_checked(&mut writer, &p.0, identity, interrupt)?;
                         next = Some(WalkItem::Runtime(&p.1));
                     }
                     RuntimeValue::RuntimeMessage(m) => {
                         writer.write_byte(hash_tags::MESSAGE);
-                        write_string_checked(&mut writer, &m.name, interrupt)?;
+                        write_string_checked(&mut writer, &m.name, identity, interrupt)?;
                         stack.push(Frame::RuntimeMessageKeywords(&m.keywords));
                         next = Some(WalkItem::Runtime(&m.args));
                     }
@@ -307,7 +334,7 @@ fn hash_fid1_or_flan(
             }
             Frame::DataRecord(iter) => {
                 if let Some((key, value)) = iter.next() {
-                    write_string_checked(&mut writer, key, interrupt)?;
+                    write_string_checked(&mut writer, key, identity, interrupt)?;
                     next = Some(WalkItem::Data(value));
                 } else {
                     writer.write_byte(hash_tags::END);
@@ -342,7 +369,7 @@ fn hash_fid1_or_flan(
             }
             Frame::RuntimeRecord(iter) => {
                 if let Some((key, value)) = iter.next() {
-                    write_string_checked(&mut writer, key, interrupt)?;
+                    write_string_checked(&mut writer, key, identity, interrupt)?;
                     next = Some(WalkItem::Runtime(value));
                 } else {
                     writer.write_byte(hash_tags::END);
@@ -462,14 +489,14 @@ mod tests {
             let val = parse_fvj1_for_test(fvj1_text)
                 .unwrap_or_else(|e| panic!("fixture {name} FVJ1 parse failed: {e:?}"));
 
-            let got_stream = to_hex(&fid1_stream(&val));
+            let got_stream = to_hex(&fid1_stream(&val).unwrap());
             assert_eq!(
                 got_stream,
                 want_stream.as_str().unwrap(),
                 "fid1 stream mismatch for fixture `{name}`"
             );
 
-            let digest = fid1_digest(&val);
+            let digest = fid1_digest(&val).unwrap();
             assert_eq!(
                 to_hex(&digest),
                 want_digest.as_str().unwrap(),
@@ -656,5 +683,66 @@ mod tests {
             })
             .expect("spawn thread");
         handle.join().expect("deep runtime hash thread panicked");
+    }
+
+    #[test]
+    fn split_surrogate_pairs_hash_with_flan_and_are_refused_by_fid1() {
+        let mut sess = Session::with_streams(
+            Box::new(Vec::<u8>::new()),
+            false,
+            None,
+            Box::new(Vec::<u8>::new()),
+            false,
+            None,
+        );
+
+        let res = sess
+            .eval(
+                r#"
+                import { messageOf } from core:errors
+                const why = fn (x) {
+                  try {
+                    x.hash(@fid1)
+                    return @hashed
+                  } catch (e) {
+                    return [e.problem.tag, messageOf(e)]
+                  }
+                }
+                const sp = "\u{d83d, de00}"
+                => [
+                  sp.hash(@flan),
+                  sp.hash(@flan) == "😀".hash(@flan),
+                  sp.hash(@flan) == "\u{d83d, ffff, de00}".hash(@flan),
+                  why(sp),
+                  why(@"\u{d83d, de00}"),
+                  why({ "\u{d83d, de00}": 1 }),
+                  why({ "\u{d83d, de00}": stdout }),
+                  why(#."\u{d83d, de00}"()),
+                  why(#."\u{d83d, de00}"(stdout)),
+                  why(#.m("\u{d83d, de00}": 1)),
+                  why(#"\u{d83d, de00}"(1)),
+                  why(#"\u{d83d, de00}"(stdout)),
+                  why(#0x["\u{d83d, de00}": 00]),
+                  why(#quant["\u{d83d, de00}": 1]),
+                  why(#quant["\u{d83d, de00}": 1.5]),
+                  why("\u{d83d, ffff, de00}"),
+                  why("\u{de00, d83d}")
+                ]
+                "#,
+                Some("split-hash.flan"),
+                ParseMode::Program,
+            )
+            .unwrap()
+            .unwrap();
+
+        let refusal = r#"[@core.problem.SplitSurrogatePairNotHashable@1,"Cannot hash a string with a split surrogate pair with `fid1`."]"#;
+        let expected = format!(
+            "[#base64[flan:Pr8pMkniewyxqcFfqGma9p0vUvTeYP8p8qzI0ysHzRU],false,false,{r},{r},{r},{r},{r},{r},{r},{r},{r},{r},{r},{r},@hashed,@hashed]",
+            r = refusal
+        );
+        assert_eq!(
+            stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+            expected
+        );
     }
 }
