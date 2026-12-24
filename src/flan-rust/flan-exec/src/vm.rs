@@ -1287,7 +1287,7 @@ impl<'a> Vm<'a> {
             pending_built_ins: None,
         };
 
-        let run_res = vm.run_loop(VmAction::Eval(root_expr));
+        let run_res = vm.run_loop(root_expr);
 
         let value = match run_res {
             Ok(v) => v,
@@ -2299,7 +2299,7 @@ impl<'a> Vm<'a> {
             built_ins: st.built_ins,
             locals: st.locals,
         });
-        Ok(VmAction::Eval(body))
+        self.eval(body)
     }
 
     fn read_level_slot(&self, env: ClassEnv, slot: u32) -> &CaptureSlot {
@@ -2630,8 +2630,8 @@ impl<'a> Vm<'a> {
         self.current_vat = caller_vat;
     }
 
-    fn run_loop(&mut self, action: VmAction) -> Result<Option<RuntimeValue>, EvalError> {
-        match self.drive_result(Ok(action), false) {
+    fn run_loop(&mut self, root_expr: ExprId) -> Result<Option<RuntimeValue>, EvalError> {
+        match self.drive_result(self.eval(root_expr), false) {
             DriveStop::Done(val) => Ok(val),
             DriveStop::RootFatal(err) => {
                 self.finish_all_active_breakers();
@@ -2785,29 +2785,47 @@ impl<'a> Vm<'a> {
         }
     }
 
+    /// Returns the value of a leaf, which is an expression with nothing in it to evaluate (a
+    /// variable, a literal, or `void`), or returns `None` if the expression isn't one.
+    fn value_of_leaf(&self, expr_id: ExprId) -> Option<Result<Option<RuntimeValue>, EvalError>> {
+        let code = &self.frame().code;
+        match &code.exprs[expr_id.0 as usize] {
+            CompiledExpr::Literal(idx) => Some(Ok(Some(code.const_pool[idx.0 as usize].clone()))),
+            CompiledExpr::Void => Some(Ok(None)),
+            CompiledExpr::Var { loc, name, span } => Some(self.read_var_loc(*loc, name, span)),
+            _ => None,
+        }
+    }
+
+    /// Evaluates an expression: at once if it's a leaf, and otherwise from the next step on.
+    /// What's to be done with its value is on `cont_stack` already, which is also where an
+    /// error in reading a variable finds the span of what's around it.
+    fn eval(&self, expr_id: ExprId) -> Result<VmAction, EvalError> {
+        match self.value_of_leaf(expr_id) {
+            Some(val) => val.map(VmAction::Value),
+            None => Ok(VmAction::Eval(expr_id)),
+        }
+    }
+
+    /// Takes the first step of evaluating an expression which isn't a leaf.
     fn step_expr(&mut self, expr_id: ExprId) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
         match &code.exprs[expr_id.0 as usize] {
             CompiledExpr::Placeholder => unreachable!("placeholder expr never evaluated"),
-            CompiledExpr::Literal(idx) => Ok(VmAction::Value(Some(
-                code.const_pool[idx.0 as usize].clone(),
-            ))),
-            CompiledExpr::Void => Ok(VmAction::Value(None)),
-            CompiledExpr::Var { loc, name, span } => {
-                let v = self.read_var_loc(*loc, name, span)?;
-                Ok(VmAction::Value(v))
+            CompiledExpr::Literal(_) | CompiledExpr::Void | CompiledExpr::Var { .. } => {
+                unreachable!("`eval()` finds the value")
             }
             CompiledExpr::Unary { operand, .. } => {
                 self.cont_stack.push(Cont::Unary { expr_id });
-                Ok(VmAction::Eval(*operand))
+                self.eval(*operand)
             }
             CompiledExpr::Binary { left, .. } => {
                 self.cont_stack.push(Cont::BinaryLeft { expr_id });
-                Ok(VmAction::Eval(*left))
+                self.eval(*left)
             }
             CompiledExpr::Logical { left, .. } => {
                 self.cont_stack.push(Cont::LogicalLeft { expr_id });
-                Ok(VmAction::Eval(*left))
+                self.eval(*left)
             }
             CompiledExpr::VoidWrangler { operands, span } => {
                 let first = operands[0];
@@ -2817,21 +2835,21 @@ impl<'a> Vm<'a> {
                         next_idx: 1,
                     });
                 }
-                Ok(VmAction::Eval(first))
+                self.eval(first)
             }
             CompiledExpr::IsPresent { expr, .. } => {
                 self.cont_stack.push(Cont::IsPresent { expr_id });
-                Ok(VmAction::Eval(*expr))
+                self.eval(*expr)
             }
             CompiledExpr::IsVoid { expr, .. } => {
                 self.cont_stack.push(Cont::IsVoid { expr_id });
-                Ok(VmAction::Eval(*expr))
+                self.eval(*expr)
             }
             CompiledExpr::If { test, .. } => {
                 self.cont_stack.push(Cont::IfTest {
                     if_expr_id: expr_id,
                 });
-                Ok(VmAction::Eval(*test))
+                self.eval(*test)
             }
             CompiledExpr::Block {
                 breaker,
@@ -2877,7 +2895,7 @@ impl<'a> Vm<'a> {
                     expr_id,
                     body: *body,
                 });
-                Ok(VmAction::Eval(*body))
+                self.eval(*body)
             }
             CompiledExpr::Try {
                 body,
@@ -2899,19 +2917,19 @@ impl<'a> Vm<'a> {
                         handler: *h,
                     });
                 }
-                Ok(VmAction::Eval(*body))
+                self.eval(*body)
             }
             CompiledExpr::Throw { problem, .. } => {
                 self.cont_stack.push(Cont::ThrowProblem { expr_id });
-                Ok(VmAction::Eval(*problem))
+                self.eval(*problem)
             }
             CompiledExpr::Get { target, .. } => {
                 self.cont_stack.push(Cont::Get { expr_id });
-                Ok(VmAction::Eval(*target))
+                self.eval(*target)
             }
             CompiledExpr::MethodCall { target, .. } | CompiledExpr::Call { target, .. } => {
                 self.cont_stack.push(Cont::CallTarget { expr_id });
-                Ok(VmAction::Eval(*target))
+                self.eval(*target)
             }
             CompiledExpr::MessageLiteral { .. } | CompiledExpr::SuperConstruct { .. } => {
                 self.start_call_args(expr_id, CallReceiver::None)
@@ -2921,7 +2939,7 @@ impl<'a> Vm<'a> {
             } => match *target {
                 CallTargetSpec::Expr(tid) => {
                     self.cont_stack.push(Cont::ApplyPartsTarget { expr_id });
-                    Ok(VmAction::Eval(tid))
+                    self.eval(tid)
                 }
                 CallTargetSpec::Super {
                     this_loc,
@@ -2930,14 +2948,14 @@ impl<'a> Vm<'a> {
                     let receiver = self.read_super_locs(this_loc, class_loc, span)?;
                     self.cont_stack
                         .push(Cont::ApplyPartsArgs { expr_id, receiver });
-                    Ok(VmAction::Eval(*args))
+                    self.eval(*args)
                 }
                 CallTargetSpec::SuperConstruct => {
                     self.cont_stack.push(Cont::ApplyPartsArgs {
                         expr_id,
                         receiver: CallReceiver::None,
                     });
-                    Ok(VmAction::Eval(*args))
+                    self.eval(*args)
                 }
             },
             CompiledExpr::ApplyMessage {
@@ -2948,7 +2966,7 @@ impl<'a> Vm<'a> {
             } => match *target {
                 CallTargetSpec::Expr(tid) => {
                     self.cont_stack.push(Cont::ApplyMessageTarget { expr_id });
-                    Ok(VmAction::Eval(tid))
+                    self.eval(tid)
                 }
                 CallTargetSpec::Super {
                     this_loc,
@@ -2957,7 +2975,7 @@ impl<'a> Vm<'a> {
                     let receiver = self.read_super_locs(this_loc, class_loc, span)?;
                     self.cont_stack
                         .push(Cont::ApplyMessageMsg { expr_id, receiver });
-                    Ok(VmAction::Eval(*message))
+                    self.eval(*message)
                 }
                 CallTargetSpec::SuperConstruct => {
                     unreachable!("ApplyMessage never targets SuperConstruct");
@@ -2965,7 +2983,7 @@ impl<'a> Vm<'a> {
             },
             CompiledExpr::Index { target, .. } => {
                 self.cont_stack.push(Cont::IndexTarget { expr_id });
-                Ok(VmAction::Eval(*target))
+                self.eval(*target)
             }
             CompiledExpr::MakeFn(func_code_id) => self.eval_make_fn(*func_code_id),
             CompiledExpr::MakeClass(class_code_id) => {
@@ -3013,12 +3031,12 @@ impl<'a> Vm<'a> {
                 };
                 self.cont_stack
                     .push(Cont::StaticRefTarget { expr_id, this_val });
-                Ok(VmAction::Eval(*target))
+                self.eval(*target)
             }
             CompiledExpr::Return { expr, .. } => {
                 if let Some(eid) = expr {
                     self.cont_stack.push(Cont::Return { expr_id });
-                    Ok(VmAction::Eval(*eid))
+                    self.eval(*eid)
                 } else if self.is_tail_void_escape(None) {
                     Ok(VmAction::Value(None))
                 } else {
@@ -3030,7 +3048,7 @@ impl<'a> Vm<'a> {
             } => {
                 if let Some(eid) = expr {
                     self.cont_stack.push(Cont::LocalBreak { expr_id });
-                    Ok(VmAction::Eval(*eid))
+                    self.eval(*eid)
                 } else if self.is_tail_void_escape(Some(*target_block)) {
                     Ok(VmAction::Value(None))
                 } else {
@@ -3053,7 +3071,7 @@ impl<'a> Vm<'a> {
             }
             CompiledExpr::SpanWrap { expr, .. } => {
                 self.cont_stack.push(Cont::SpanWrap { expr_id });
-                Ok(VmAction::Eval(*expr))
+                self.eval(*expr)
             }
         }
     }
@@ -3325,7 +3343,7 @@ impl<'a> Vm<'a> {
                         {
                             self.cont_stack.push(Cont::TrySpan { try_expr_id });
                         }
-                        return Ok(VmAction::Eval(handler));
+                        return self.eval(handler);
                     }
                     other => reason = other,
                 },
@@ -3342,7 +3360,7 @@ impl<'a> Vm<'a> {
                         try_expr_id,
                         pending: FinallyPending::Unwind(reason),
                     });
-                    return Ok(VmAction::Eval(finally_block));
+                    return self.eval(finally_block);
                 }
                 Cont::VatCall(call) => {
                     let VatCallCont {
@@ -3796,7 +3814,7 @@ impl<'a> Vm<'a> {
                                 stmt_id: sid,
                                 guard,
                             });
-                            return Ok(VmAction::Eval(*value));
+                            return self.eval(*value);
                         }
                         CompiledStmt::Let {
                             slot,
@@ -3825,7 +3843,7 @@ impl<'a> Vm<'a> {
                                 stmt_id: sid,
                                 guard,
                             });
-                            return Ok(VmAction::Eval(*init));
+                            return self.eval(*init);
                         }
                         CompiledStmt::Assign {
                             value, guard_mode, ..
@@ -3855,20 +3873,20 @@ impl<'a> Vm<'a> {
                                 stmt_id: sid,
                                 guard,
                             });
-                            return Ok(VmAction::Eval(*value));
+                            return self.eval(*value);
                         }
                         CompiledStmt::Expr(eid) => {
                             self.cont_stack.push(Cont::Block {
                                 stmts_expr,
                                 next_stmt,
                             });
-                            return Ok(VmAction::Eval(*eid));
+                            return self.eval(*eid);
                         }
                     }
                 }
 
                 if let Some(res) = result {
-                    Ok(VmAction::Eval(res.expr))
+                    self.eval(res.expr)
                 } else {
                     Ok(VmAction::Value(None))
                 }
@@ -3882,7 +3900,7 @@ impl<'a> Vm<'a> {
             Cont::Loop { expr_id, body } => {
                 self.maybe_collect_gc(None);
                 self.cont_stack.push(Cont::Loop { expr_id, body });
-                Ok(VmAction::Eval(body))
+                self.eval(body)
             }
             Cont::TryCatch { .. } | Cont::TrySpan { .. } | Cont::SpanWrap { .. } => {
                 Ok(VmAction::Value(val))
@@ -3895,7 +3913,7 @@ impl<'a> Vm<'a> {
                     try_expr_id,
                     pending: FinallyPending::Normal(val),
                 });
-                Ok(VmAction::Eval(finally_block))
+                self.eval(finally_block)
             }
             Cont::FinallyResume { pending, .. } => match pending {
                 FinallyPending::Normal(v) => Ok(VmAction::Value(v)),
@@ -3935,7 +3953,7 @@ impl<'a> Vm<'a> {
                         expr_id,
                         problem: pv,
                     });
-                    return Ok(VmAction::Eval(kw_expr));
+                    return self.eval(kw_expr);
                 }
                 let stack = ErrorStack::Raw(self.capture_stack(Some(self.stamp(span)), Vec::new()));
                 let err_obj = self.make_error_object(pv, None, stack);
@@ -4243,7 +4261,7 @@ impl<'a> Vm<'a> {
                 let right = *right;
                 self.cont_stack
                     .push(Cont::BinaryRight { expr_id, left_val });
-                Ok(VmAction::Eval(right))
+                self.eval(right)
             }
             Cont::BinaryRight { expr_id, left_val } => {
                 let CompiledExpr::Binary {
@@ -4354,7 +4372,7 @@ impl<'a> Vm<'a> {
                     return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::Boolean(b)))));
                 }
                 self.cont_stack.push(Cont::LogicalRight { expr_id });
-                Ok(VmAction::Eval(right))
+                self.eval(right)
             }
             Cont::LogicalRight { expr_id } => {
                 let CompiledExpr::Logical {
@@ -4382,7 +4400,7 @@ impl<'a> Vm<'a> {
                         next_idx: next_idx + 1,
                     });
                 }
-                Ok(VmAction::Eval(next_expr))
+                self.eval(next_expr)
             }
             Cont::IsPresent { .. } => Ok(VmAction::Value(Some(RuntimeValue::Data(
                 Value::Boolean(val.is_some()),
@@ -4411,7 +4429,7 @@ impl<'a> Vm<'a> {
                 if span_non_empty(span) {
                     self.cont_stack.push(Cont::IfBranch { if_expr_id });
                 }
-                Ok(VmAction::Eval(branch))
+                self.eval(branch)
             }
             Cont::IfBranch { .. } => Ok(VmAction::Value(val)),
             Cont::Get { expr_id } => {
@@ -4517,7 +4535,7 @@ impl<'a> Vm<'a> {
                     expr_id,
                     receiver: CallReceiver::Value(recv),
                 });
-                Ok(VmAction::Eval(args))
+                self.eval(args)
             }
             Cont::ApplyPartsArgs { expr_id, receiver } => {
                 let CompiledExpr::ApplyParts {
@@ -4539,7 +4557,7 @@ impl<'a> Vm<'a> {
                         expr_id,
                         receiver_and_args: Box::new((receiver, args_val)),
                     });
-                    return Ok(VmAction::Eval(kw_expr));
+                    return self.eval(kw_expr);
                 }
                 self.finish_apply_parts(expr_id, receiver, args_val, BTreeMap::new())
             }
@@ -4586,7 +4604,7 @@ impl<'a> Vm<'a> {
                     expr_id,
                     receiver: CallReceiver::Value(recv),
                 });
-                Ok(VmAction::Eval(message))
+                self.eval(message)
             }
             Cont::ApplyMessageMsg { expr_id, receiver } => {
                 let CompiledExpr::ApplyMessage {
@@ -4639,7 +4657,7 @@ impl<'a> Vm<'a> {
                 let receiver = self.require_val(val, "the receiver of a bracket form", span)?;
                 let key = *key;
                 self.cont_stack.push(Cont::IndexKey { expr_id, receiver });
-                Ok(VmAction::Eval(key))
+                self.eval(key)
             }
             Cont::IndexKey { expr_id, receiver } => {
                 let CompiledExpr::Index { key_span, span, .. } = self.expr(expr_id) else {
@@ -4944,30 +4962,29 @@ impl<'a> Vm<'a> {
         }))
     }
 
+    /// Evaluates arguments from `state.next_idx` on, and makes the call once it has them
+    /// all. A leaf which has a value takes no step. One which has none, being `void` or an
+    /// error, is left for the continuation, as the error's place is found by it.
     fn advance_call_args(&mut self, mut state: Box<CallArgsState>) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
         let (pos_args, kw_args) = call_args_of(&code.exprs[state.expr_id.0 as usize]);
         while let Some(&(eid, _)) = pos_args.get(state.next_idx) {
             state.next_idx += 1;
-            if let CompiledExpr::Literal(cidx) = code.exprs[eid.0 as usize] {
-                state
-                    .pos_vals
-                    .push(code.const_pool[cidx.0 as usize].clone());
+            if let Some(Ok(Some(v))) = self.value_of_leaf(eid) {
+                state.pos_vals.push(v);
                 continue;
             }
             self.cont_stack.push(Cont::CallArgs(state));
-            return Ok(VmAction::Eval(eid));
+            return self.eval(eid);
         }
         while let Some(&(ref key, eid, _)) = kw_args.get(state.next_idx - pos_args.len()) {
             state.next_idx += 1;
-            if let CompiledExpr::Literal(cidx) = code.exprs[eid.0 as usize] {
-                state
-                    .kw_vals
-                    .insert(key.clone(), code.const_pool[cidx.0 as usize].clone());
+            if let Some(Ok(Some(v))) = self.value_of_leaf(eid) {
+                state.kw_vals.insert(key.clone(), v);
                 continue;
             }
             self.cont_stack.push(Cont::CallArgs(state));
-            return Ok(VmAction::Eval(eid));
+            return self.eval(eid);
         }
 
         let CallArgsState {
@@ -5022,12 +5039,12 @@ impl<'a> Vm<'a> {
             while st.arg_idx < args.len() {
                 let (eid, _) = args[st.arg_idx];
                 st.arg_idx += 1;
-                if let CompiledExpr::Literal(cidx) = code.exprs[eid.0 as usize] {
-                    st.cur_args.push(code.const_pool[cidx.0 as usize].clone());
+                if let Some(Ok(Some(v))) = self.value_of_leaf(eid) {
+                    st.cur_args.push(v);
                     continue;
                 }
                 self.cont_stack.push(Cont::RecordChain(st));
-                return Ok(VmAction::Eval(eid));
+                return self.eval(eid);
             }
 
             match step {
@@ -6465,7 +6482,7 @@ impl<'a> Vm<'a> {
             built_ins: built_ins.for_callee,
             locals,
         });
-        Ok(VmAction::Eval(body))
+        self.eval(body)
     }
 
     // -----------------------------------------------------------------------
@@ -6622,7 +6639,7 @@ impl<'a> Vm<'a> {
                     locals: vec![LocalSlot::Val(None); frame_size],
                 });
                 self.current_vat = child_id;
-                Ok(VmAction::Eval(root_expr))
+                self.eval(root_expr)
             }
             VatMakeStep::EvalInit { code, extra_roots } => {
                 let root_expr = code.root_expr;
@@ -6646,7 +6663,7 @@ impl<'a> Vm<'a> {
                     locals: vec![LocalSlot::Val(None); frame_size],
                 });
                 self.current_vat = child_id;
-                Ok(VmAction::Eval(root_expr))
+                self.eval(root_expr)
             }
         }
     }
@@ -7202,7 +7219,7 @@ impl<'a> Vm<'a> {
             class_code_id,
             after,
         });
-        Ok(VmAction::Eval(super_expr))
+        self.eval(super_expr)
     }
 
     fn finish_make_class(
