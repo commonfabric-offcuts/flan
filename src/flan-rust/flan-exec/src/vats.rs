@@ -3709,6 +3709,90 @@ const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
     }
 
     #[test]
+    fn a_vat_has_just_so_many_frames_however_calls_come_and_go() {
+        const SRC: &str = r##"
+import { flanCode } from core:dataFormats
+
+const kid = vats.make(flanCode.parse("""
+  import { string } from core:dataFormats
+
+  fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
+  fn bounce(n, f) => (n == 0) ? 0 : 1 + f(n - 1, bounce)
+  fn fail(n, f) { if (n == 0) { throw #my.boom@1(null) }; return [f(n - 1, fail)] }
+  fn read(stream) => string.readToEnd(stream)
+
+  => { :down, :bounce, :fail, :read }
+""")).init()
+
+class Stream {
+  const f
+  let isDone = false
+
+  constructor(f) {}
+
+  public readSome(-) {
+    if (isDone) { return }
+    isDone = true
+    f()
+    return #0x[61]
+  }
+}
+
+fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
+fn bounce(n, f) => (n == 0) ? 0 : 1 + f(n - 1, bounce)
+fn fail(n, f) { if (n == 0) { throw #my.boom@1(null) }; return [f(n - 1, fail)] }
+fn escape(n, b) { if (n == 0) { b.break() }; return [escape(n - 1, b)] }
+
+// Calls and leaves other functions, here and in the other vat, and then goes down.
+fn downAfter(n) {
+  try { fail(21, kid[@fail]) } catch { }
+  try { kid[@fail](20, fail) } catch { }
+  block b { escape(20, breaker b) }
+  return down(n)
+}
+
+const go = fn (what, n) => ({
+  down:      fn () => down(n),
+  kidDown:   fn () => kid[@down](n),
+  bounce:    fn () => bounce(n, kid[@bounce]),
+  kidBounce: fn () => kid[@bounce](n, bounce),
+  downAfter: fn () => downAfter(n),
+  read:      fn () => kid[@read](new Stream(fn () => down(n)))
+})[what]()
+"##;
+        // How deep each may go: with the vat's 512 frames, less those of what's around it
+        // (for `down`, the program, `go`, and the function in it), and one for `n` of 0.
+        for (what, most) in [
+            ("down", 508),
+            ("kidDown", 511),
+            ("bounce", 1017),
+            ("kidBounce", 1018),
+            ("downAfter", 507),
+            ("read", 506),
+        ] {
+            for (n, fits) in [(most, true), (most + 1, false)] {
+                let mut session = crate::Session::with_streams(
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                    Box::new(Vec::new()),
+                    false,
+                    None,
+                );
+                let src = format!("{SRC}\ngo(@{what}, {n})");
+                let res = session.eval(&src, None, ParseMode::Program);
+                match res {
+                    Ok(_) => assert!(fits, "{what} to {n} goes past the limit"),
+                    Err(err) => {
+                        assert!(!fits, "{what} to {n}: {err}");
+                        assert!(err.to_string().contains("the stack overflowed"), "{err}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn total_call_depth_limit_4096_enforced_across_vats() {
         // Exercises `MAX_TOTAL_CALL_DEPTH = 4096` cleanly below the per-vat
         // `MAX_CALL_DEPTH = 512` cap across:

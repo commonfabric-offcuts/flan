@@ -316,6 +316,8 @@ impl CallBuiltIns {
 /// Active activation frame on the VM call stack.
 pub(crate) struct CallFrame {
     pub(crate) vat_id: VatId,
+    /// How many frames of its vat the call stack has, up to and with this one.
+    vat_depth: usize,
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
     pub(crate) class_env: Option<ClassEnv>,
@@ -1315,6 +1317,7 @@ impl<'a> Vm<'a> {
             interrupt,
             call_stack: vec![CallFrame {
                 vat_id: current_vat,
+                vat_depth: 1,
                 code,
                 func_id: None,
                 class_env: None,
@@ -1452,6 +1455,13 @@ impl<'a> Vm<'a> {
         self.call_stack
             .last_mut()
             .expect("VM always has an active call frame")
+    }
+
+    /// Returns how many frames of the given vat the call stack has. The innermost of them
+    /// knows, and is the current frame unless the call being made is into another vat.
+    fn vat_depth(&self, vat_id: VatId) -> usize {
+        let frame = self.call_stack.iter().rev().find(|f| f.vat_id == vat_id);
+        frame.map_or(0, |f| f.vat_depth)
     }
 
     /// Returns an expression of the current frame's code.
@@ -2349,6 +2359,7 @@ impl<'a> Vm<'a> {
         });
         self.call_stack.push(CallFrame {
             vat_id: self.current_vat,
+            vat_depth: self.vat_depth(self.current_vat) + 1,
             code: st.code,
             func_id: st.func_id,
             class_env: st.class_env,
@@ -6358,12 +6369,9 @@ impl<'a> Vm<'a> {
         } else {
             guards
         };
-        let per_vat_depth = self
-            .call_stack
-            .iter()
-            .filter(|f| f.vat_id == self.current_vat)
-            .count();
-        if per_vat_depth >= MAX_CALL_DEPTH || self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
+        if self.vat_depth(self.current_vat) >= MAX_CALL_DEPTH
+            || self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH
+        {
             return Err(EvalError::Runtime(
                 problem_err(Problem::EngineFailure {
                     kind: Wtf8String::from("stackOverflow"),
@@ -6560,6 +6568,7 @@ impl<'a> Vm<'a> {
                     })));
                 self.call_stack.push(CallFrame {
                     vat_id: child_id,
+                    vat_depth: self.vat_depth(child_id) + 1,
                     code,
                     func_id: None,
                     class_env: None,
@@ -6584,6 +6593,7 @@ impl<'a> Vm<'a> {
                     })));
                 self.call_stack.push(CallFrame {
                     vat_id: child_id,
+                    vat_depth: self.vat_depth(child_id) + 1,
                     code,
                     func_id: None,
                     class_env: None,
