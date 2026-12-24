@@ -51,8 +51,8 @@ use crate::system_modules::{
     PendingModuleEval, finish_system_module_eval, format_module_eval_error,
 };
 use crate::templates::{
-    MAX_STRING_UTF16_LEN, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements,
-    parse_hole, push_checked_utf16, render_value_by_directive, sep_before, utf16_len,
+    ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
+    push_checked_utf16, render_value_by_directive, sep_before,
 };
 use crate::vat_crossing::{
     InternalCrossing, PendingVatMake, VatMakeStep, abort_vat_make, advance_vat_make,
@@ -6741,24 +6741,6 @@ impl<'a> Vm<'a> {
             &call_span,
         )
         .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
-        if arr
-            .buf_u16_len
-            .saturating_add(utf16_len(sep))
-            .saturating_add(utf16_len(&item_text))
-            > MAX_STRING_UTF16_LEN
-        {
-            return Err(self.with_builtin_frame(
-                EvalError::Runtime(
-                    problem_err(Problem::TextTooLong {
-                        max: BigInt::from(MAX_STRING_UTF16_LEN),
-                    })
-                    .ending_run()
-                    .with_span(call_span),
-                ),
-                "interpolate",
-                "core:base",
-            ));
-        }
         push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep, &call_span)
             .map_err(|e| self.with_builtin_frame(e, "interpolate", "core:base"))?;
         push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text, &call_span)
