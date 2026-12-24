@@ -902,6 +902,48 @@ impl<'a> SessionDriver<'a> {
         let keys = self.reader.read(&decoded);
         self.on_keys(keys, take_pending);
     }
+
+    /// Handles bytes typed in raw mode while asking for the background color
+    /// at startup of a line-mode (`TERM=dumb`) session: any signal key acts as
+    /// if typed at the prompt.
+    fn on_typed_early<P: FnMut() -> Vec<u8>>(&mut self, bytes: &[u8], take_pending: &mut P) {
+        let mut from = 0usize;
+        for (at, &b) in bytes.iter().enumerate() {
+            if self.exit_code.is_some() {
+                return;
+            }
+            if let Some(sig) = terminal::signal_of_key(b) {
+                if at > from {
+                    self.on_bytes(&bytes[from..at], take_pending);
+                    if self.exit_code.is_some() {
+                        return;
+                    }
+                }
+                from = at + 1;
+                match sig {
+                    terminal::SignalKey::Interrupt => {
+                        self.interrupt_entry();
+                        if self.exit_code.is_none() {
+                            self.draw_entry();
+                        }
+                    }
+                    terminal::SignalKey::Quit => {
+                        if self.mode.both_tty {
+                            terminal::quit_process_group();
+                        }
+                    }
+                    terminal::SignalKey::Suspend => {
+                        if self.mode.both_tty {
+                            terminal::suspend_process();
+                        }
+                    }
+                }
+            }
+        }
+        if self.exit_code.is_none() && from < bytes.len() {
+            self.on_bytes(&bytes[from..], take_pending);
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -983,7 +1025,14 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
 
     driver.enter_prompt_mode();
     driver.draw_entry();
-    driver.pull_pending(&mut take_pending);
+    let early = take_pending();
+    if !early.is_empty() {
+        if !mode.can_edit && mode.is_dumb {
+            driver.on_typed_early(&early, &mut take_pending);
+        } else {
+            driver.pending_bytes.extend_from_slice(&early);
+        }
+    }
 
     let mut buf = [0u8; 4096];
     while driver.exit_code.is_none() {
@@ -1473,7 +1522,9 @@ fn main() -> ExitCode {
             let can_edit = both_tty && !is_dumb;
             let styles = make_stream_styles(tty, env_map.clone(), stdout_facts, stderr_facts);
             if !can_edit {
+                let _keys_guard = terminal::QueryKeysAsInputGuard::enter(is_dumb);
                 styles.warm();
+                drop(_keys_guard);
                 terminal::install_session_signal_handlers(both_tty);
             }
             let partial = PartialLineFlag::default();

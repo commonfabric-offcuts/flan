@@ -78,6 +78,13 @@ during the exchange itself is not echoed, and gets no line editing: a backspace
 or end-of-file key arrives as an ordinary character. The exchange takes one
 round trip, so this is seldom noticeable.
 
+A key which sends a signal does so during the exchange as at any other time,
+with the terminal restored first. `Ctrl-C` ends the run by `SIGINT`, or
+interrupts the entry which asked in an interactive session; `Ctrl-\` ends it by
+`SIGQUIT`; and `Ctrl-Z` stops it, and once it's started again, it asks anew. One
+typed as a session asks for its own palette, as it starts, is as if it were
+typed at the first prompt.
+
 The input which the exchange reads is kept for whatever reads the terminal next,
 which delivers it before anything else: the standard input, when it is a
 terminal, which is taken to be the same one; or a file opened as `/dev/tty`,

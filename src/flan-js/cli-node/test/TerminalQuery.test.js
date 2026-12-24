@@ -7,7 +7,8 @@
  * whichever output the answer is for. The pseudo-terminal comes from Python's
  * `pty` module, since Node has no way to make one; where there is no
  * `python3`, the tests are skipped, and one test, named for the reason, stands
- * in for them. This package is Node-only, so these tests never run in a
+ * in for them. It also types the keys which send a signal, such as `Ctrl-C`,
+ * during the exchange. This package is Node-only, so these tests never run in a
  * browser.
  */
 
@@ -261,10 +262,11 @@ function runTerminalQuery(lines, stdin) {
  */
 function queryBackground(stdin) {
   const { queries, result } = runTerminalQuery([
-    'const { color, input } = TerminalQuery.queryBackground();',
-    'process.stdout.write(JSON.stringify({',
-    '  color, input: new TextDecoder().decode(input)',
-    '}));'
+    'let input = "";',
+    'const color = TerminalQuery.queryBackground((bytes) => {',
+    '  input += new TextDecoder().decode(bytes);',
+    '});',
+    'process.stdout.write(JSON.stringify({ color, input }));'
   ], stdin);
 
   expect(queries).toBe(1);
@@ -529,6 +531,187 @@ describe('with a terminal which answers', () => {
     expect(result.status).toBe(0);
     expect(result.queries).toBe(2);
     expect(shown).toMatch(/"asked"\r+\n\r> 40 \+ 2\r+\n42\r+\n/);
+  });
+});
+
+describe('a key which sends a signal, typed as a terminal which does not answer is asked', () => {
+  const reason = skipReason();
+
+  if (reason !== null) {
+    test(`is skipped: ${reason}`, () => {
+      expect(reason).not.toBeNull();
+    });
+    return;
+  }
+
+  /** @type {string} A shell command which reports the terminal's settings. */
+  const REPORT = 'printf "settings:%s\\n" "$(stty -g)"';
+
+  /** @type {string} A program which asks, and then never ends. */
+  const ASKS = 'terminal.queryBackground(); while (true) { }';
+
+  /**
+   * @type {string} Python program that runs a command as a shell with job
+   * control runs one, and has it go on once it has stopped. It reports the
+   * terminal's settings before the command starts and as it stops, and ends
+   * with the command's status.
+   */
+  const JOB_RUNNER = [
+    'import os, signal, subprocess, sys',
+    'def report():',
+    '  settings = subprocess.check_output(["stty", "-g"]).decode().strip()',
+    '  print("settings:" + settings, file=sys.stderr, flush=True)',
+    'report()',
+    'signal.signal(signal.SIGTTOU, signal.SIG_IGN)',
+    'pid = os.fork()',
+    'if pid == 0:',
+    '  os.setpgid(0, 0)',
+    '  os.tcsetpgrp(0, os.getpid())',
+    '  signal.signal(signal.SIGTTOU, signal.SIG_DFL)',
+    '  os.execv(sys.argv[1], sys.argv[1:])',
+    'status = os.waitpid(pid, os.WUNTRACED)[1]',
+    'if os.WIFSTOPPED(status):',
+    '  report()',
+    '  print("stopped", file=sys.stderr, flush=True)',
+    '  os.killpg(pid, signal.SIGCONT)',
+    '  status = os.waitpid(pid, 0)[1]',
+    'sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 99)'
+  ].join('\n');
+
+  /**
+   * Gets the reports of the terminal's settings which a run showed.
+   *
+   * @param {string} terminal What the terminal showed.
+   * @returns {Array<string>} The settings, in order.
+   */
+  function settingsIn(terminal) {
+    return [...terminal.matchAll(/settings:([^\r\n]*)/g)]
+      .map((match) => match[1]);
+  }
+
+  /**
+   * Runs a command from a shell, which reports the terminal's settings, with
+   * all of the standard streams the terminal.
+   *
+   * @param {string} script The shell's script, which runs the command as
+   *   `"$@"`.
+   * @param {Array<string>} cmd The command: a CLI, and its arguments.
+   * @param {Array<Step>} steps The steps.
+   * @param {Array<[number, string]>} [answerParts] How the terminal answers.
+   * @returns {{ status: number, queries: number, shown: string,
+   *   settings: Array<string> }} What happened: `shown` is what the terminal
+   *   showed, without control sequences, and `settings` is each report.
+   */
+  function runFromShell(script, cmd, steps, answerParts = []) {
+    const { status, queries, terminal } = runOnTerminal(
+      ['/bin/sh', '-c', script, 'sh', process.execPath, ...cmd], {
+        stdin: 'terminal', stdout: 'terminal', stderr: 'terminal',
+        typed: '', answerParts, steps
+      });
+
+    return {
+      status,
+      queries,
+      shown:    withoutControls(terminal),
+      settings: settingsIn(terminal)
+    };
+  }
+
+  describe.each([
+    ['Ctrl-C',  '\x03', 130],
+    ['Ctrl-\\', '\x1c', 131]
+  ])('`%s`', (name_unused, key, status) => {
+    test.each([
+      ['a program', [FLAN, '--tty=none', '--eval', ASKS]],
+      ['`flan`, for its output', [FLAN, '--eval', '5']],
+      ['`fvi`, for its output', [FVI, '--no-read', '5']]
+    ])('ends the run where what asks is %s, with the terminal as it was', (what_unused, cmd) => {
+      // The shell is sent the signal too, and goes on.
+      const script = `trap : INT QUIT; ${REPORT}; "$@"; status=$?; `
+        + `${REPORT}; exit $status`;
+
+      // With nothing else typed, and after a reply which was cut off.
+      for (const before of ['', `ab${ANSWER_COLOR.slice(0, 9)}`]) {
+        const result = runFromShell(
+          script, cmd, [{ afterQuery: true, send: `${before}${key}` }]);
+
+        expect(result.status).toBe(status);
+        expect(result.queries).toBe(1);
+        expect(result.settings).toHaveLength(2);
+        expect(result.settings[1]).toBe(result.settings[0]);
+      }
+    });
+  });
+
+  test('`Ctrl-Z` stops the run, with the terminal as it was, and it asks again when it goes on', () => {
+    const result = runOnTerminal(
+      ['python3', '-c', JOB_RUNNER, process.execPath, FLAN, '--tty=none',
+        '--eval',
+        'const c = terminal.queryBackground(); => [c, stdin.readSome(9)]'], {
+        stdin: 'terminal', stdout: 'pipe', stderr: 'terminal', typed: '',
+        answerParts: [],
+        steps:       [
+          { afterQuery: true, send: 'ab\n' },
+          { send: '\x1a' },
+          { afterQuery: true, until: 'stopped', send: ANSWER }
+        ]
+      });
+    const [before, after] = settingsIn(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(2);
+    expect(before).not.toBe('');
+    expect(after).toBe(before);
+    // The bytes of `ab\n`, typed before it stopped.
+    expect(result.stdout).toMatch(/"#123456",\s+#0x\[61620a\]/);
+  });
+
+  test('`Ctrl-C` interrupts an entry of a `flan` session, and keeps what else was typed for the prompt', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      answerParts: [],
+      steps: [
+        { until: '> ', send: 'let n = 40\r' },
+        { until: '> ', send: `n = 0; ${ASKS}\r` },
+        { afterQuery: true, send: '\x03n + 2\r' },
+        { until: '42', send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(2);
+    expect(shown).toMatch(/Interrupted\.\r+\nNote: Checkpoint restored/);
+    expect(shown).toMatch(/> n \+ 2\r+\n42\r+\n/);
+  });
+
+  test.each([
+    ['xterm-256color', '\r'],
+    ['dumb',           '\n']
+  ])('`Ctrl-C` as a `flan` session starts is one at its first prompt, where `TERM` is `%s`', (term, enter) => {
+    const hint   = '(To exit, press Ctrl+C again';
+    const script = `TERM=${term}; "$@"`;
+    const cmd    = [FLAN, '--tty={ color: @ansi16 }'];
+    const once   = runFromShell(script, cmd, [
+      { afterQuery: true, send: '\x03' },
+      { until: hint, send: `40 + 2${enter}` },
+      { until: '42', send: `/exit${enter}` }
+    ]);
+    const twice  = runFromShell(
+      script, cmd, [{ afterQuery: true, send: '\x03\x03' }]);
+    const after  = runFromShell(script, cmd, [
+      { afterQuery: true, send: '40 + 1\rabc\x0340 + 2\r' },
+      { until: '42', send: `/exit${enter}` }
+    ]);
+
+    expect(once.status).toBe(0);
+    expect(once.queries).toBe(1);
+    expect(once.shown).toContain(hint);
+    expect(twice.status).toBe(0);
+    expect(twice.shown).toContain(hint);
+    expect(after.status).toBe(0);
+    expect(after.shown).toMatch(/41\r+\n[^]*42\r+\n/);
+    expect(after.shown).not.toContain(hint);
   });
 });
 

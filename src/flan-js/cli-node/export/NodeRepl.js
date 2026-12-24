@@ -3,6 +3,7 @@ import process from 'node:process';
 import { StringDecoder } from 'node:string_decoder';
 import * as vm from 'node:vm';
 
+import { TerminalReply } from '@this/cli-common';
 import {
   EntryEditor, KeyReader, LineEntry, LineReader
 } from '@this/session-editor';
@@ -488,6 +489,36 @@ export class NodeRepl {
     };
 
     /**
+     * Handles what was typed in raw mode, as we asked for the background color,
+     * at a terminal which is in line mode by now: a key for which it sends a
+     * signal in line mode is as one typed at the prompt.
+     *
+     * @param {Uint8Array} typed What was typed.
+     */
+    const onTypedEarly = (typed) => {
+      let from = 0;
+
+      for (let at = 0; (at < typed.length) && !closed; at++) {
+        const signal = TerminalReply.signalOfKey(typed[at]);
+
+        if (signal !== null) {
+          onInputData(typed.subarray(from, at));
+          from = at + 1;
+
+          if (signal === 'SIGINT') {
+            onSigint();
+          } else if (realStdio) {
+            process.kill(0, signal);
+          }
+        }
+      }
+
+      if (!closed) {
+        onInputData(typed.subarray(from));
+      }
+    };
+
+    /**
      * Removes process-level cleanup handlers once the session exits normally.
      */
     const unregisterCrashHandlers = () => {
@@ -540,7 +571,11 @@ export class NodeRepl {
       restoreTerminalInput();
 
       if (typed.length !== 0) {
-        onInputData(typed);
+        if (canEdit) {
+          onInputData(typed);
+        } else {
+          onTypedEarly(typed);
+        }
       }
 
       if (input.readableEnded && !closed) {
