@@ -560,6 +560,16 @@ mod tests {
     }
 
     #[test]
+    fn hashes_the_whole_of_long_text_which_is_not_ascii() {
+        let text = "\u{6f22}".repeat(9000);
+        let expected = [&[tags::STRING_HASH][..], &Sha256::digest(text.as_bytes())].concat();
+        assert_eq!(
+            fid1_stream(&Value::String(text.as_str().into())).unwrap(),
+            expected
+        );
+    }
+
+    #[test]
     fn encodes_primitives_and_boundaries_matching_spec() {
         assert_eq!(to_hex(&fid1_stream(&Value::Null).unwrap()), "20");
         assert_eq!(to_hex(&fid1_stream(&Value::Boolean(true)).unwrap()), "2201");

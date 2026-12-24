@@ -395,8 +395,12 @@ impl Wtf8String {
 
     /// Returns the text as a `str` if it is all ASCII, or `None` if any of it
     /// isn't. This is for comparing with a name, or for taking apart text whose
-    /// syntax is ASCII. It takes no time to speak of. For any text which UTF-8
-    /// can encode, see [`Self::to_utf8`].
+    /// syntax is ASCII. For any text which UTF-8 can encode, see
+    /// [`Self::to_utf8`].
+    ///
+    /// `None` is of any other text, and not of no text. So where there may be no
+    /// name, say, `name.and_then(|n| n.as_str())` takes one which isn't ASCII for
+    /// none.
     #[inline]
     pub fn as_str(&self) -> Option<&str> {
         match &*self.storage {
@@ -717,6 +721,16 @@ fn has_seq_at<T: PartialEq>(items: &[T], part: &[T], at: usize) -> bool {
     items.get(at..).is_some_and(|rest| rest.starts_with(part))
 }
 
+impl DoubleEndedIterator for Wtf8CodePoints<'_> {
+    #[inline]
+    fn next_back(&mut self) -> Option<u32> {
+        match self {
+            Self::Ascii(bytes) => bytes.next_back().map(|&b| u32::from(b)),
+            Self::Wide(cps) => cps.next_back().copied(),
+        }
+    }
+}
+
 /// Finds the first place at or after index `from` of `items` where `needle` is.
 /// (An empty one is at `from`.)
 pub fn locate_seq<T: PartialEq>(items: &[T], needle: &[T], from: usize) -> Option<usize> {
@@ -954,6 +968,16 @@ mod tests {
             *text(&[0xd83d, 0xde00]).to_utf8_bytes(),
             [0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80]
         );
+    }
+
+    #[test]
+    fn measures_and_encodes_the_ends_of_each_length_as_rust_does() {
+        for c in "\0\u{7f}\u{80}\u{7ff}\u{800}\u{ffff}\u{10000}\u{10ffff}".chars() {
+            let text = text(&[u32::from(c)]);
+            assert_eq!(*text.to_utf8_bytes(), *c.to_string().as_bytes());
+            assert_eq!(text.utf8_len(), c.len_utf8());
+            assert_eq!(text.utf16_len(), c.len_utf16());
+        }
     }
 
     #[test]
