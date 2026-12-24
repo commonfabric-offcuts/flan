@@ -306,22 +306,48 @@ describe('PrintFormat limits', () => {
   const formatOf = (text, format = PrintFormat.DEBUG) =>
     PrintFormat.fromOptions(Fval1Parser.parseOne(text), format, 'keyword');
   const limitsOf = (text) => {
-    const { maxDepth, maxItems, maxLength } = formatOf(text).limits;
+    const { maxDepth, maxItems, maxLength, maxText, maxLines } =
+      formatOf(text).limits;
 
-    return [maxDepth, maxItems, maxLength];
+    return [maxDepth, maxItems, maxLength, maxText, maxLines];
   };
 
-  test('are 50, 100, and 1000 where the options do not give them', () => {
-    expect(limitsOf('{}')).toStrictEqual([50, 100, 1000]);
-    expect(limitsOf('{ maxItems: 7 }')).toStrictEqual([50, 7, 1000]);
+  test('are the default ones of the layout where the options do not give them', () => {
+    expect(limitsOf('{}')).toStrictEqual([50, 100, 1000, Infinity, 1000]);
+    expect(limitsOf('{ layout: @compact }'))
+      .toStrictEqual([50, 100, 1000, 100000, Infinity]);
+    expect(limitsOf('{ maxItems: 7 }'))
+      .toStrictEqual([50, 7, 1000, Infinity, 1000]);
     expect(PrintFormat.DEFAULT.limits).toBe(formatOf('{}').limits);
+    expect(new PrintFormat(PrintFormat.DEBUG, false, false).limits)
+      .toBe(formatOf('{ layout: @compact }').limits);
+  });
+
+  test('on the whole text are alternatives, and either given is without the default of the other', () => {
+    const wholeOf = (text) => limitsOf(text).slice(3);
+
+    expect(wholeOf('{ maxText: 5 }')).toStrictEqual([5, Infinity]);
+    expect(wholeOf('{ maxText: @none }')).toStrictEqual([Infinity, Infinity]);
+    expect(wholeOf('{ maxLines: 5 }')).toStrictEqual([Infinity, 5]);
+    expect(wholeOf('{ maxLines: @none }')).toStrictEqual([Infinity, Infinity]);
+    expect(wholeOf('{ maxText: 5, maxLines: 6 }')).toStrictEqual([5, 6]);
+    expect(wholeOf('{ layout: @compact, maxText: 5 }'))
+      .toStrictEqual([5, Infinity]);
+  });
+
+  test('take no `maxLines` in the compact layout', () => {
+    for (const lines of ['5', '@none']) {
+      expect(() => formatOf(`{ layout: @compact, maxLines: ${lines} }`)).toThrow(
+        'Cannot use the keyword argument `maxLines` with `layout: @compact`.');
+    }
   });
 
   test('are read from the options, each a positive `int` or `@none`', () => {
-    expect(limitsOf('{ maxDepth: 1, maxItems: 2, maxLength: 3 }'))
-      .toStrictEqual([1, 2, 3]);
-    expect(limitsOf('{ maxDepth: @none, maxItems: @none, maxLength: @none }'))
-      .toStrictEqual([Infinity, Infinity, Infinity]);
+    expect(limitsOf(
+      '{ maxDepth: 1, maxItems: 2, maxLength: 3, maxText: 4, maxLines: 5 }'))
+      .toStrictEqual([1, 2, 3, 4, 5]);
+    expect(limitsOf('{ maxDepth: @none, maxItems: @none, maxLength: @none }')
+      .slice(0, 3)).toStrictEqual([Infinity, Infinity, Infinity]);
     expect(limitsOf('{ maxDepth: 1267650600228229401496703205376 }')[0])
       .toBe(Infinity);
   });

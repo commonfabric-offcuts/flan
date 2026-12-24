@@ -151,13 +151,13 @@ describe('parsing', () => {
     ${'#Abc@1 { a: (1) }'}
     ${'#Abc@1 { a: delete }'}
     ${'#Abc@1({ a: delete })'}
-  `('a pickle with an expression or `delete` entry inside is a call of the intrinsic `pickle`: $text', ({ text }) => {
+  `('a pickle with an expression or `delete` entry inside is a call of the intrinsic `pickleFrom`: $text', ({ text }) => {
     const primary = /** @type {Call} */ (FlanParser.parseExpression(text));
 
     expect(primary).toBeInstanceOf(Call);
     expect(primary.target).toBeInstanceOf(Intrinsics);
     expect(primary.target).toBe(Intrinsics.of());
-    expect(primary.name).toBe('pickle');
+    expect(primary.name).toBe('pickleFrom');
     expect(/** @type {*} */ (primary.args).length).toBe(2);
   });
 
@@ -598,10 +598,10 @@ describe('spread entries', () => {
     ${'{ ...{ a: 1 } }'}          | ${'record'}
   `('a record or array literal with a spread entry inside is the calls it desugars to (a pickle\'s payload, for a pickle): $text', ({ text, type }) => {
     const primary = FlanParser.parseExpression(text);
-    // A pickle is a call of the intrinsic `pickle`, whose second
+    // A pickle is a call of the intrinsic `pickleFrom`, whose second
     // argument is the payload.
     const node = ((primary.kind === 'call')
-        && (/** @type {Call} */ (primary).name === 'pickle'))
+        && (/** @type {Call} */ (primary).name === 'pickleFrom'))
       ? /** @type {*} */ (/** @type {Call} */ (primary).args)[1]
       : primary;
 

@@ -301,6 +301,92 @@ describe('DebugStringifier limits', () => {
 
     expect(text.split('...size 2').length).toBe(1025);
   });
+
+  describe('on the whole text', () => {
+    const value = Fval1Parser.parseOne(
+      '{ a: [1, 23], b: "x\\ny", c: #0x[00] }');
+    const cutAt = (limit, format) => DebugStringifier.stringify(value, format,
+      2, false, new CutLimits(Infinity, Infinity, Infinity, limit));
+
+    test('leave a text of just that length whole', () => {
+      for (const format of DebugStringifier.FORMATS) {
+        const whole = cutAt(Infinity, format);
+
+        expect(cutAt(whole.length, format)).toBe(whole);
+        expect(cutAt(whole.length - 1, format)).not.toBe(whole);
+        expect(cutAt(whole.length - 1, format))
+          .toMatch(/cut at [0-9]+ characters$/);
+      }
+    });
+
+    test('cut a longer one after a whole span, and say so', () => {
+      expect(cutAt(5, 'compact')).toBe('{a:[1...cut at 5 characters');
+      expect(cutAt(6, 'compact')).toBe('{a:[1,...cut at 6 characters');
+      expect(cutAt(7, 'compact')).toBe('{a:[1,...cut at 7 characters');
+      expect(cutAt(8, 'compact')).toBe('{a:[1,23...cut at 8 characters');
+      expect(cutAt(20, 'indented'))
+        .toBe('{\n  a: [\n    1,\n... cut at 20 characters');
+      expect(cutAt(45, 'indented')).toBe(
+        '{\n  a: [\n    1,\n    23\n  ],\n  b: """\n    x\n... cut at 45 characters');
+    });
+
+    test('leave nothing but what says so where the first span is too long', () => {
+      const text = new FabricString('abcdef');
+
+      for (const [format, mark] of [
+        ['compact', '...cut at 3 characters'], ['indented', '... cut at 3 characters']
+      ]) {
+        expect(DebugStringifier.stringify(text, format, 2, false,
+          new CutLimits(1, 1, 1000, 3))).toBe(mark);
+      }
+    });
+
+    test('is 100000 code points in the compact form, when none is given', () => {
+      const row = new FabricArray(new Array(100).fill(new FabricInt(123456n)));
+      const all = compact(new FabricArray(new Array(100).fill(
+        new FabricArray(new Array(100).fill(row)))));
+
+      expect(all.endsWith('...cut at 100000 characters')).toBe(true);
+      expect(all.length).toBeGreaterThan(99990);
+      expect(all.length).toBeLessThan(100030);
+    });
+
+    test('is 1000 lines in the indented form, when none is given', () => {
+      const all  = DebugStringifier.stringify(
+        new FabricArray(new Array(100).fill(
+          new FabricArray(new Array(100).fill(new FabricInt(1n))))));
+      const text = all.split('\n');
+
+      expect(text.length).toBe(1001);
+      expect(text[1000]).toBe('... cut at 1000 lines');
+      expect(text[999]).toBe('    1,');
+    });
+
+    test('is on lines too, and which it was is said', () => {
+      const cut = (maxText, maxLines) => DebugStringifier.stringify(value,
+        'indented', 2, false,
+        new CutLimits(Infinity, Infinity, Infinity, maxText, maxLines));
+
+      expect(cut(Infinity, 1)).toBe('{\n... cut at 1 line');
+      expect(cut(Infinity, 3)).toBe('{\n  a: [\n    1,\n... cut at 3 lines');
+      expect(cut(1000, 3)).toBe(cut(Infinity, 3));
+      expect(cut(12, 3)).toBe('{\n  a: [\n... cut at 12 characters');
+      expect(cut(1, 5)).toBe('{\n... cut at 1 character');
+      // A multi-line string's lines count.
+      expect(cut(Infinity, 7))
+        .toBe('{\n  a: [\n    1,\n    23\n  ],\n  b: """\n    x\n... cut at 7 lines');
+      expect(cut(Infinity, 11)).toBe(cut(Infinity, Infinity));
+    });
+
+    test('pass on another\'s error, or a sink\'s', () => {
+      const sink = new TextPassSink(() => {
+        throw new FlanRuntimeError('Florp.');
+      }, { batchLength: 1 });
+
+      expect(() => DebugStringifier.write(value, 'compact', sink))
+        .toThrow('Florp.');
+    });
+  });
 });
 
 describe('DebugStringifier.write()', () => {
@@ -366,12 +452,15 @@ describe('DebugStringifier.write()', () => {
     }
 
     StringUtil._testing_withMaxLength(10000, () => {
-      for (const limits of [DebugStringifier.DEFAULT_LIMITS, CutLimits.NONE]) {
+      for (const limits of [new CutLimits(50, 100, 1000), CutLimits.NONE]) {
         expect(() =>
           DebugStringifier.stringify(value, 'compact', 2, false, limits))
           .toThrow(FlanRuntimeError);
       }
     });
+
+    // With a limit on the whole text, it is cut there instead.
+    expect(compact(value).length).toBeLessThan(100100);
   });
 
   test('checks its format', () => {

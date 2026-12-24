@@ -638,7 +638,8 @@ impl<'a> Parser<'a> {
 
     /// Checks the name of a function or a class, just read, if it is that of a
     /// statement, or of a member of a class: the list, or the class's body, must
-    /// not have declared it already.
+    /// not have declared it already, nor used it as a namespace where it is in
+    /// scope.
     pub(super) fn check_statement_name(
         &self,
         first_pos: usize,
@@ -646,15 +647,21 @@ impl<'a> Parser<'a> {
         name_pos: usize,
     ) -> Result<(), ParseError> {
         let is_member = self.member_start == Some(first_pos);
-        if (is_member || self.statement_start == Some(first_pos))
-            && self.decl_scopes.contains_in_current(name)
-        {
+        if !(is_member || self.statement_start == Some(first_pos)) {
+            return Ok(());
+        }
+        if self.decl_scopes.contains_in_current(name) {
             return Err(self.syn_msg(
                 if is_member { first_pos } else { name_pos },
                 format!("Cannot declare `{}` twice.", reference_text_of(name)),
             ));
         }
-        Ok(())
+        let start = if is_member {
+            self.class_scopes.last().map(|s| s.start)
+        } else {
+            self.run_starts.last().copied().flatten()
+        };
+        self.check_not_namespace(name, name_pos, start)
     }
 
     /// Adds the name of an argument declaration, just read, to those of the

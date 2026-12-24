@@ -1388,8 +1388,8 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * In Flan, a `#` followed by an identifier other than the words that begin
-   * forms of their own (`base64`, `quant`), an unquoted tag of one component
-   * with no version (`#widget`), which is not a pickle: such a pickle
+   * forms of their own (`base64`, `hash`, `quant`), an unquoted tag of one
+   * component with no version (`#widget`), which is not a pickle: such a pickle
    * tag is written quoted.
    *
    * @param {string} text The identifier as written.

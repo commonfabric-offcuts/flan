@@ -2,14 +2,10 @@ Eliding large things
 ====================
 
 The [`debug` form](../formats/debug.md#cutting-large-values-short) cuts a large
-value short, by its depth, its number of items, and the length of its strings
-and `blob`s, and states the size of what it cut. What is still to come:
+value short, by its depth, its number of items, the length of its strings and
+`blob`s, and the length or lines of the whole text, and states what it cut. What is still
+to come:
 
-* **A limit on the text as a whole.** A value can be within each limit and have
-  an enormous text all the same, since each of 100 items may have 100 of its
-  own, 50 levels down. One whose parts are shared many times over need not even
-  be large itself: 60 arrays, each holding the next twice, have a text too
-  long to be a `string`, which is an error.
 * **The rest of what can be long.** An `int` can have over 150,000 digits, and a
   `hash` as many bytes as a `blob`. Neither is cut, and nor is a record key, a
   tag, or a name.
@@ -27,6 +23,6 @@ The reason: a person reading output or an error wants to see the shape of
 a large thing and where it was cut, not all of it, and failing on a large
 input that is otherwise within the stated limits is a defect in itself.
 
-Open: what a limit on the whole text counts, and which parts it leaves out
-first; and what the conformance suite pins of a shortened message, given that
-the errors pages state message texts exactly.
+Open: whether a text which is too long as a whole should lose its deepest parts
+first, and not its end; and what the conformance suite pins of a shortened
+message, given that the errors pages state message texts exactly.

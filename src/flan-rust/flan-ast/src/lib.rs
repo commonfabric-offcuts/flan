@@ -139,6 +139,13 @@ pub struct Program {
     /// Names written via `#ident("...")` anywhere in the program, used to
     /// pick collision-free synthetic names during lowering.
     pub ident_names: HashSet<Wtf8String>,
+    /// First parser-detected class rule violation (`(cp_offset, message)`),
+    /// reported in `ClassChecks` order after syntax, loop, and ignored-result
+    /// checks.
+    pub deferred_class_problem: Option<(usize, String)>,
+    /// First parser-detected `unused` constructor parameter violation
+    /// (`(cp_offset, message)`), reported in `UnusedBindings` order.
+    pub deferred_unused_problem: Option<(usize, String)>,
 }
 
 /// Reference to a type/value guard name after `::`.
@@ -731,7 +738,8 @@ pub struct TemplateExpr {
     pub span: Span,
 }
 
-/// Tag of a computed pickle literal `#tag(...)`.
+/// Tag of a computed pickle, quant, or hash literal (`#tag(...)`,
+/// `#quant[unit: expr]`, `#hash[tag: expr]`).
 pub enum PickleTag {
     /// Static tag symbol, already validated at parse time.
     Static {
@@ -740,8 +748,19 @@ pub enum PickleTag {
         /// Span of the tag token.
         span: Span,
     },
-    /// Computed parenthesized tag `#(expr)(...)`.
+    /// Computed parenthesized tag `#(expr)(...)` / `#quant[(expr): ...]` /
+    /// `#hash[(expr): ...]`.
     Computed(Box<Expr>),
+}
+
+/// Which computed pair form (`#quant[...]` or `#hash[...]`) an
+/// [`Expr::PairForm`] represents.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PairFormKind {
+    /// `#quant[unit: expr]` -> `intrinsics.quantFrom(unit, expr)`.
+    Quant,
+    /// `#hash[tag: expr]` -> `intrinsics.hashFrom(tag, expr)`.
+    Hash,
 }
 
 /// Name of a message literal `#.name(...)` or `#.(expr)(...)`.
@@ -936,6 +955,17 @@ pub enum Expr {
         /// Span in source.
         span: Span,
     },
+    /// A computed `#quant[unit: expr]` or `#hash[tag: expr]` form.
+    PairForm {
+        /// Whether `#quant[...]` or `#hash[...]`.
+        kind: PairFormKind,
+        /// Unit or hash tag (static or computed).
+        tag: PickleTag,
+        /// Value expression.
+        value: Box<Expr>,
+        /// Span in source.
+        span: Span,
+    },
     /// A message literal `#.name(args...)` or `#.(expr)(args...)`.
     MessageLiteral {
         /// Message name (static or computed).
@@ -1119,6 +1149,7 @@ impl Expr {
             | Self::Array { span, .. }
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
+            | Self::PairForm { span, .. }
             | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
@@ -1152,6 +1183,7 @@ impl Expr {
             | Self::Array { span, .. }
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
+            | Self::PairForm { span, .. }
             | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
@@ -1294,7 +1326,12 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                 }
             }
         }
-        Expr::Pickle { tag, payload, .. } => {
+        Expr::Pickle { tag, payload, .. }
+        | Expr::PairForm {
+            tag,
+            value: payload,
+            ..
+        } => {
             if let PickleTag::Computed(e) = mem::replace(
                 tag,
                 PickleTag::Static {

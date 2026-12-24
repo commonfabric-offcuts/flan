@@ -33,8 +33,8 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * tokenizer notes itself, and the token after a call to {@link #expectTag},
  * which is how the parser marks the place of a record key and of a `quant`'s
  * unit. So the token after text which the parser reads past a `#` itself
- * (the base `0x` or `base64`, the word `quant`, a message's `.`) is not in
- * a tag's place, and neither is one after whitespace or a comment.
+ * (the base `0x` or `base64`, the word `quant` or `hash`, a message's `.`) is
+ * not in a tag's place, and neither is one after whitespace or a comment.
  *
  * A word begins with an ASCII letter or `_`, the characters an identifier
  * (`@this/util`'s `IdentifierUtil`) begins with. A `word` token whose text is

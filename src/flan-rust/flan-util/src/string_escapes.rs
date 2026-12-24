@@ -33,14 +33,13 @@ pub struct EscapeError {
     pub kind: EscapeErrorKind,
 }
 
-/// Cooks backslash escapes in a WTF-8 string per Flan's string syntax:
-/// `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, `\u{...}` (comma-separated hex code
-/// points up to `10ffff`, unpaired surrogates allowed, optional ASCII spaces
-/// around commas), and `\` followed by `\n` (line continuation, produces
-/// nothing).
+/// Cooks backslash escapes in a generalized UTF-8 string per Flan's string
+/// syntax: `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, `\u{...}` (comma-separated hex
+/// code points up to `10ffff`, surrogates allowed, optional ASCII spaces around
+/// commas), and `\` followed by `\n` (line continuation, produces nothing).
 ///
-/// Adjacent surrogates produced across escapes or literal text merge into
-/// supplementary scalar values in the resulting [`Wtf8String`].
+/// Adjacent surrogates produced across escapes or literal text stay separate in
+/// the resulting [`Wtf8String`].
 pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError> {
     let bytes = input.as_bytes();
     if !bytes.contains(&b'\\') {
@@ -203,9 +202,8 @@ fn cook_unicode_escape(bytes: &[u8], bs: usize, out: &mut Wtf8Buf) -> Result<usi
     Ok(cur)
 }
 
-/// Appends a well-formed WTF-8 byte slice to `out`, preserving surrogate-pair
-/// merging across boundaries (e.g. a trailing high surrogate in `out` followed
-/// by a leading low surrogate in `slice`).
+/// Appends a well-formed generalized UTF-8 byte slice to `out` without merging
+/// adjacent surrogates across boundaries.
 fn push_raw_wtf8_slice(out: &mut Wtf8Buf, slice: &[u8]) {
     let mut i = 0usize;
     while let Some((cp, next)) = crate::decode_wtf8_next(slice, i) {
@@ -223,7 +221,7 @@ mod tests {
     use super::{EscapeError, EscapeErrorKind, cook_str_escapes, cook_string_escapes};
 
     #[test]
-    fn cooks_standard_escapes_and_merges_surrogates() {
+    fn cooks_standard_escapes_and_preserves_split_surrogates() {
         assert_eq!(
             cook_str_escapes(r#"a\nb\tc\rd\e\\\""#).unwrap(),
             Wtf8String::from("a\nb\tc\rd\x1b\\\"")
@@ -240,12 +238,14 @@ mod tests {
             cook_str_escapes(r"\u{00000000000000000041}").unwrap(),
             Wtf8String::from("A")
         );
-        // Paired surrogates across escapes merge into U+1F600.
+        // Adjacent surrogates across escapes stay separate code points.
+        let split = cook_str_escapes(r"\u{d83d}\u{de00}").unwrap();
         assert_eq!(
-            cook_str_escapes(r"\u{d83d}\u{de00}").unwrap(),
-            Wtf8String::from("\u{1f600}")
+            split.code_points().collect::<Vec<_>>(),
+            vec![0xd83d, 0xde00]
         );
-        // Unpaired surrogate in input stays intact when no matching partner.
+        assert_ne!(split, Wtf8String::from("\u{1f600}"));
+        // Unpaired surrogate in input stays intact.
         let mut raw = Wtf8Buf::new();
         raw.push_str("x");
         raw.push_code_point(0xd800).unwrap();

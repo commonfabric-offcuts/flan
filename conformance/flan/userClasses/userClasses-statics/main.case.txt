@@ -544,7 +544,7 @@ program:1:62: Cannot declare `x` in a static block: it is a static variable's na
 --
 exit 1
 
-$ fvi --no-read 'class A { static { X = 1 }; static const X; static public x() => X }; A.x()'
+$ flan --eval 'class A { static { X = 1 }; static const X; static public x() => X }; => A.x()'
 1
 --
 

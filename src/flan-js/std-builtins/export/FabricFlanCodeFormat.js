@@ -80,10 +80,10 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
         }
 
         case 'expression': {
-          const program = FlanParser.parseEvalProgram(
+          const program = FlanParser.parseExpressionProgram(
             source, path, prelude);
 
-          if (program.body.kind === 'block') {
+          if (program === null) {
             throw FlanRuntimeError.optionWrongValue('form',
               'for one expression', '`@expression` for statements',
               'keyword');

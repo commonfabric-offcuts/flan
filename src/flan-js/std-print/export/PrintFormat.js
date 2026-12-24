@@ -97,13 +97,13 @@ export class PrintFormat {
    *   {@link PrintFormat.MAX_INDENT}.
    * @param {boolean} [showsState] Whether the `debug` format shows an
    *   object's state: see {@link #withState}. Default `false`.
-   * @param {CutLimits} [limits] The limits past which the `debug` format cuts
-   *   its text short. Default {@link DebugStringifier.DEFAULT_LIMITS}.
+   * @param {?CutLimits} [limits] The limits past which the `debug` format cuts
+   *   its text short, or `null`, the default, for the layout's default ones.
    */
   constructor(format, indented, prefixed, style = null,
       width = PrintFormat.UNLIMITED_WIDTH, incrementalWrites = false,
       unspecified = [], indent = PrintFormat.DEFAULT_INDENT,
-      showsState = false, limits = DebugStringifier.DEFAULT_LIMITS) {
+      showsState = false, limits = null) {
     if (!PrintFormat.FORMATS.includes(format)) {
       throw FlanArgError.mustBeOneOf('format', PrintFormat.FORMATS);
     } else if (typeof indented !== 'boolean') {
@@ -133,8 +133,8 @@ export class PrintFormat {
       throw FlanArgError.mustBe('indent', 'integer in range');
     } else if (typeof showsState !== 'boolean') {
       throw FlanArgError.mustBe('showsState', 'boolean');
-    } else if (!(limits instanceof CutLimits)) {
-      throw FlanArgError.mustBe('limits', 'CutLimits');
+    } else if ((limits !== null) && !(limits instanceof CutLimits)) {
+      throw FlanArgError.mustBeOneOf('limits', ['CutLimits', 'null']);
     }
 
     this.#format   = format;
@@ -145,7 +145,8 @@ export class PrintFormat {
     this.#indent   = indent;
 
     this.#showsState        = showsState;
-    this.#limits            = limits;
+    this.#limits            = limits
+      ?? PrintFormat.#defaultLimitsOf(indented);
 
     this.#incrementalWrites = incrementalWrites;
     this.#unspecified       = Object.freeze([...unspecified]);
@@ -413,13 +414,26 @@ export class PrintFormat {
   static KEY_MAX_LENGTH = 'maxLength';
 
   /**
+   * @type {string} Options key: the most code points of the whole text, as
+   * {@link PrintFormat.KEY_MAX_DEPTH} is.
+   */
+  static KEY_MAX_TEXT = 'maxText';
+
+  /**
+   * @type {string} Options key: the most lines of the whole text, as
+   * {@link PrintFormat.KEY_MAX_DEPTH} is. It is for the indented layout alone.
+   */
+  static KEY_MAX_LINES = 'maxLines';
+
+  /**
    * @type {ReadonlyArray<string>} The options keys of the limits past which the
    * `debug` format cuts its text short, which only it takes, in the order
    * `CutLimits` takes them.
    */
   static LIMIT_KEYS = Object.freeze([
     PrintFormat.KEY_MAX_DEPTH, PrintFormat.KEY_MAX_ITEMS,
-    PrintFormat.KEY_MAX_LENGTH
+    PrintFormat.KEY_MAX_LENGTH, PrintFormat.KEY_MAX_TEXT,
+    PrintFormat.KEY_MAX_LINES
   ]);
 
   /** @type {string} The symbol which, as a limit, means that there is none. */
@@ -475,13 +489,13 @@ export class PrintFormat {
    * is an error, whatever its value, as `layout` is for `fvj1`); with no
    * `incrementalWrites`, the text is made whole and then written; with no
    * `width`, or with `width: @none`, the text is not laid out; with no
-   * `maxDepth`, `maxItems`, or `maxLength`, which only `debug` takes, the text
-   * is cut short past {@link DebugStringifier.DEFAULT_LIMITS}, and with one
-   * which is `@none`, it is not; and with no
-   * `palette`, the output is plain. With a `palette`, the
-   * output is styled by it. What these values name (a well-formed palette,
-   * a width in range) is checked where the value is rendered: see
-   * {@link PrintStyle}.
+   * `maxDepth`, `maxItems`, `maxLength`, `maxText`, or `maxLines`, which only
+   * `debug` takes (and the last, only with the indented layout), the text is
+   * cut short past the layout's default limits, and with one which is `@none`,
+   * it is not; and with no `palette`, the output
+   * is plain. With a `palette`, the output is styled by it. What these values
+   * name (a well-formed palette, a width in range) is checked where the value
+   * is rendered: see {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @param {?string} format The format, one of {@link PrintFormat.FORMATS},
@@ -591,7 +605,9 @@ export class PrintFormat {
 
         case PrintFormat.KEY_MAX_DEPTH:
         case PrintFormat.KEY_MAX_ITEMS:
-        case PrintFormat.KEY_MAX_LENGTH: {
+        case PrintFormat.KEY_MAX_LENGTH:
+        case PrintFormat.KEY_MAX_TEXT:
+        case PrintFormat.KEY_MAX_LINES: {
           limits.set(key, PrintFormat.#limitOption(key, value, subject));
           break;
         }
@@ -619,6 +635,10 @@ export class PrintFormat {
     if ((limits.size !== 0) && (name !== PrintFormat.DEBUG)) {
       throw FlanRuntimeError.optionNotForFormat(
         [...limits.keys()][0], name, subject);
+    } else if (limits.has(PrintFormat.KEY_MAX_LINES)
+        && (layout === PrintFormat.COMPACT)) {
+      throw FlanRuntimeError.optionWithOption(PrintFormat.KEY_MAX_LINES,
+        `${PrintFormat.KEY_LAYOUT}: @${PrintFormat.COMPACT}`, subject);
     }
 
     const indented = (name !== PrintFormat.FVJ1)
@@ -634,7 +654,7 @@ export class PrintFormat {
 
     return new PrintFormat(name, indented, prefixed ?? false, style, width,
       incrementalWrites, unspecified, indent ?? PrintFormat.DEFAULT_INDENT,
-      false, PrintFormat.#limitsFrom(limits));
+      false, PrintFormat.#limitsFrom(limits, indented));
   }
 
   /**
@@ -701,6 +721,18 @@ export class PrintFormat {
           key, ['Int', 'Symbol'], value.className, subject);
       }
     }
+  }
+
+  /**
+   * Gets the limits past which the `debug` format cuts its text short, in a
+   * layout, where the options give none.
+   *
+   * @param {boolean} indented Whether the layout is the indented one.
+   * @returns {CutLimits} The limits.
+   */
+  static #defaultLimitsOf(indented) {
+    return DebugStringifier.defaultLimitsOf(
+      indented ? DebugStringifier.INDENTED : DebugStringifier.COMPACT);
   }
 
   /**
@@ -776,20 +808,32 @@ export class PrintFormat {
 
   /**
    * Makes the limits past which the text is cut short from the options which
-   * give them, with the default of each which is not given.
+   * give them, with the layout's default for each which is not given. The two
+   * on the whole text are alternatives: where either is given, the other has no
+   * limit unless it is given too.
    *
    * @param {ReadonlyMap<string, number>} given The limits given, by their keys.
+   * @param {boolean} indented Whether the layout is the indented one.
    * @returns {CutLimits} The limits.
    */
-  static #limitsFrom(given) {
-    const defaults = DebugStringifier.DEFAULT_LIMITS;
+  static #limitsFrom(given, indented) {
+    const defaults = PrintFormat.#defaultLimitsOf(indented);
 
-    return (given.size === 0)
-      ? defaults
-      : new CutLimits(
-        given.get(PrintFormat.KEY_MAX_DEPTH) ?? defaults.maxDepth,
-        given.get(PrintFormat.KEY_MAX_ITEMS) ?? defaults.maxItems,
-        given.get(PrintFormat.KEY_MAX_LENGTH) ?? defaults.maxLength);
+    if (given.size === 0) {
+      return defaults;
+    }
+
+    const whole = (given.has(PrintFormat.KEY_MAX_TEXT)
+        || given.has(PrintFormat.KEY_MAX_LINES))
+      ? CutLimits.NONE
+      : defaults;
+
+    return new CutLimits(
+      given.get(PrintFormat.KEY_MAX_DEPTH) ?? defaults.maxDepth,
+      given.get(PrintFormat.KEY_MAX_ITEMS) ?? defaults.maxItems,
+      given.get(PrintFormat.KEY_MAX_LENGTH) ?? defaults.maxLength,
+      given.get(PrintFormat.KEY_MAX_TEXT) ?? whole.maxText,
+      given.get(PrintFormat.KEY_MAX_LINES) ?? whole.maxLines);
   }
 
   /**
