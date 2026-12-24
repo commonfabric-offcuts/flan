@@ -1,4 +1,5 @@
 export { IntfOutputSink } from '#x/IntfOutputSink';
+export { LimitSink } from '#x/LimitSink';
 export { Span } from '#x/Span';
 export { SpanKind } from '#x/SpanKind';
 export { SpanSink } from '#x/SpanSink';
