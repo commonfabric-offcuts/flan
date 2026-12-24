@@ -759,9 +759,12 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn expect_adjacent(&mut self, expected_pos: usize, what: &str) -> Result<(), SyntaxError> {
         // Nothing is read of the token, which may be malformed: what is before it
         // is the earlier error.
-        let mark = self.lexer.mark();
-        let adjacent = self.lexer.skip_whitespace().is_ok() && self.lexer.pos() == expected_pos;
-        self.lexer.reset(mark);
+        let adjacent = self.lexer.with_pinned_floor(|lex| {
+            let mark = lex.mark();
+            let ok = lex.skip_whitespace().is_ok() && lex.pos() == expected_pos;
+            lex.reset(mark);
+            ok
+        });
         if !adjacent {
             return Err(SyntaxError::expected(what, self.location_at(expected_pos)));
         }

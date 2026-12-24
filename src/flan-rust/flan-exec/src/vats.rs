@@ -3437,18 +3437,14 @@ fn head(r) {
 
     #[test]
     fn forwarder_stream_nested_reads_bounded_on_1mib_stack() {
-        let handle = std::thread::Builder::new()
-            .name("fwd-stream-1mib".to_string())
-            .stack_size(1024 * 1024)
-            .spawn(|| {
-                // Case 1: immediate recursion inside `readSome` (pure
-                // continuation-stack path). `v` pushes 2 frames per cycle vs
-                // root's 1 so `v` hits `MAX_CALL_DEPTH` first.
-                // Case 2: multi-chunk recursion inside `readSome` (first chunk
-                // returns `[`, second chunk recurses), exercising both
-                // `ParseValueMultiChunk` (< 4) and continuation-stack fallback
-                // (>= 4) on a 1 MiB native stack.
-                let src = r#"
+        let run = || {
+            // Case 1: immediate recursion inside `readSome` (each level enters
+            // `fval1.reader(s).read()` and recurses before yielding bytes).
+            // Case 2: multi-chunk recursion inside `readSome` (first chunk
+            // returns `[`, second chunk recurses) — both cases must hit
+            // `MAX_FORWARDER_READ_DEPTH` cleanly before overflowing a 1 MiB
+            // native stack or WASI stack.
+            let src = r#"
 import { flanCode } from core:dataFormats
 
 class Mark {
@@ -3482,49 +3478,70 @@ class MultiChunkRecur {
 const rec1 = new Recur()
 const v1 = vats.make(flanCode.parse("""
   import { fval1 } from core:dataFormats
-  fn step() => fval1.reader(s).read()
+  fn step() {
+    try {
+      return try { => fval1.reader(s).read() } catch (e) { => [@caught, e] }
+    } finally {
+      return @swallowed
+    }
+  }
   fn main() => fn () => step()
 """), grant: { s: rec1 })
 const r1 = v1.init()
 rec1.set(r1)
-const res1 = try { r1(); => @ok } catch (e) { => [v1.ended, e.cause.problem.tag] }
+const res1 = try { r1(); => @ok } catch (e) { => [v1.ended, e.problem.tag, e.cause.problem.tag] }
 
 const rec2 = new MultiChunkRecur()
 const v2 = vats.make(flanCode.parse("""
   import { fval1 } from core:dataFormats
-  fn step() => fval1.reader(s).read()
+  fn step() {
+    try {
+      return try { => fval1.reader(s).read() } catch (e) { => [@caught, e] }
+    } finally {
+      return @swallowed
+    }
+  }
   fn main() => fn () => step()
 """), grant: { s: rec2 })
 const r2 = v2.init()
 rec2.set(r2)
-const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.cause.problem.tag] }
+const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.problem.tag, e.cause.problem.tag] }
 
 => [res1, res2]
 "#;
-                let mut session = crate::Session::with_streams(
-                    Box::new(Vec::new()),
-                    false,
-                    None,
-                    Box::new(Vec::new()),
-                    false,
-                    None,
-                );
-                let val = session
-                    .eval(src, None, ParseMode::Program)
-                    .expect("eval")
-                    .expect("non-void");
-                let rendered = session
-                    .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
-                    .expect("stringify");
-                assert_eq!(
-                    rendered,
-                    "[[true,@core.problem.EngineFailure@1],[true,@core.problem.EngineFailure@1]]"
-                );
-            })
-            .expect("spawn 1MiB thread");
-        handle
-            .join()
-            .expect("1MiB thread completed without stack overflow");
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            let val = session
+                .eval(src, None, ParseMode::Program)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                rendered,
+                "[[true,@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[true,@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+            );
+        };
+        #[cfg(target_arch = "wasm32")]
+        run();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let handle = std::thread::Builder::new()
+                .name("fwd-stream-1mib".to_string())
+                .stack_size(1024 * 1024)
+                .spawn(run)
+                .expect("spawn 1MiB thread");
+            handle
+                .join()
+                .expect("1MiB thread completed without stack overflow");
+        }
     }
 
     #[test]
@@ -3926,5 +3943,387 @@ const rThreeVat = K(arrayOf(dead), [1])
             "]"
         );
         assert_eq!(rendered, expected);
+    }
+
+    #[test]
+    fn forwarder_reader_interrupted_mid_multi_chunk_value_marked_stopped() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let flag = Arc::new(AtomicBool::new(false));
+        let flag_reader = Arc::clone(&flag);
+        let flag_trigger = Arc::clone(&flag);
+
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        session.set_interrupt_source(Some(crate::session::InterruptSource::Shared(flag_reader)));
+
+        // Create a forwarder stream in a child vat that yields chunk 1 (`[1`),
+        // then spins until the interrupt fires during chunk 2.
+        let setup = r#"
+import { flanCode, json } from core:dataFormats
+const streamVat = vats.make(flanCode.parse("""
+  class M {
+    public rewind() {}
+    public release() {}
+  }
+  class SlowStream {
+    let n = 0
+    public "get location"() => { byte: 0, line: 1, column: 1 }
+    public mark() => new M()
+    public readSome(unused max) {
+      n += 1
+      if (n == 1) { return #0x[5b31] }
+      let i = 0
+      while (true) { i += 1 }
+    }
+    public readBytes(unused k) => #0x[]
+  }
+  fn main() => new SlowStream()
+"""))
+const fwd = streamVat.init()
+const r = json.reader(fwd)
+"#;
+        session
+            .eval(setup, None, ParseMode::Repl)
+            .expect("setup succeeds");
+
+        // Trigger the interrupt from another thread shortly after `r.read()` starts
+        // spinning inside chunk 2 of the multi-chunk JSON value.
+        let trigger = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            flag_trigger.store(true, Ordering::SeqCst);
+        });
+        let res = session.eval("r.read()", None, ParseMode::Repl);
+        trigger.join().expect("trigger joined");
+        assert!(
+            matches!(res, Err(crate::session::EvalError::Interrupted)),
+            "expected Interrupted, got {res:?}"
+        );
+
+        // Clear the interrupt flag and read again: the reader must report
+        // `StreamReadStopped` ("a read of it was stopped"), NOT `VatEnded`.
+        flag.store(false, Ordering::SeqCst);
+        let after = session
+            .eval(
+                r#"
+import { messageOf } from core:errors
+=> try { r.read(); => "ok" } catch (e) { => [e.problem.tag, messageOf(e)] }
+"#,
+                None,
+                ParseMode::Repl,
+            )
+            .expect("after eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&after, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert!(
+            rendered.contains("@core.problem.StreamReadStopped@1")
+                && rendered.contains("a read of it was stopped. Make a new one."),
+            "expected StreamReadStopped after Ctrl-C, got {rendered}"
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_detects_preceding_cr_and_grows_piece_sizes() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+class M {
+  public rewind() {}
+  public release() {}
+}
+
+// Stream starting immediately after `\r` (byte 5, line 2, col 1), where the
+// first byte is `\n` followed by invalid UTF-8 `\xff` (or invalid JSON `~`).
+// Because `\n` completes the preceding `\r\n`, the line stays 2 and the error
+// is at line 2, column 1 (not line 3, column 1).
+class AfterCrStream {
+  let chunks
+  let at = 0
+  constructor(cs) { chunks = cs }
+  public "get location"() => (at == 0) ? { byte: 5, line: 2, column: 1 } : { byte: 5 + at, line: 2, column: 1 }
+  public mark() => new M()
+  public readSome(unused max) {
+    if (chunks.length == 0) { return }
+    const c = chunks[0]
+    chunks = chunks[1..]
+    at += c.length
+    return c
+  }
+  public readBytes(unused n) => #0x[]
+}
+
+// Records every `max` argument passed to `readSome(max)` across 10 chunks.
+let seenJson = []
+let seenSep = []
+let seenTerm = []
+class PieceStream {
+  let left
+  let onSize
+  constructor(cs, cb) { left = cs; onSize = cb }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new M()
+  public readSome(max) {
+    onSize(max)
+    if (left.length == 0) { return }
+    const c = left[0]
+    left = left[1..]
+    return c
+  }
+  public readBytes(unused n) => #0x[]
+}
+
+const child = vats.make(flanCode.parse("""
+  import { json, string } from core:dataFormats
+  import { messageOf } from core:errors
+  fn errMsg(f) => try { f(); => "ok" } catch (e) { => messageOf(e) }
+  fn main() => {
+    wholeJson: fn (s) => errMsg(fn () => json.readToEnd(s)),
+    wholeStr:  fn (s) => errMsg(fn () => string.readToEnd(s)),
+    seriesJson: fn (s) => errMsg(fn () => json.reader(s).read()),
+    sepStr:    fn (s) => errMsg(fn () => string.reader(s, split: @nullSeparated).read()),
+    termStr:   fn (s) => errMsg(fn () => string.reader(s, split: @nullTerminated).read()),
+    runJson:   fn (s) => json.reader(s).read(),
+    runSep:    fn (s) => string.reader(s).read(),
+    runTerm:   fn (s) => string.reader(s, split: @newlineTerminated).read()
+  }
+""")).init()
+
+const wholeJsonErr = child[@wholeJson](new AfterCrStream([#0x[0a7e]]))
+const wholeStrErr = child[@wholeStr](new AfterCrStream([#0x[0aff]]))
+const seriesJsonErr = child[@seriesJson](new AfterCrStream([#0x[0a7e]]))
+const sepStrErr = child[@sepStr](new AfterCrStream([#0x[0aff]]))
+const termStrErr = child[@termStr](new AfterCrStream([#0x[0aff]]))
+
+const jsonChunks = [#0x[5b31], #0x[2c32], #0x[2c33], #0x[2c34], #0x[2c35], #0x[2c36], #0x[2c37], #0x[2c38], #0x[2c39], #0x[5d]]
+child[@runJson](new PieceStream(jsonChunks, fn (n) { seenJson = [...seenJson, n] }))
+const strChunks = [#0x[61], #0x[62], #0x[63], #0x[64], #0x[65], #0x[66], #0x[67], #0x[68], #0x[69], #0x[0a]]
+child[@runSep](new PieceStream(strChunks, fn (n) { seenSep = [...seenSep, n] }))
+child[@runTerm](new PieceStream(strChunks, fn (n) { seenTerm = [...seenTerm, n] }))
+
+=> [
+  wholeJsonErr,
+  wholeStrErr,
+  seriesJsonErr,
+  sepStrErr,
+  termStrErr,
+  seenJson,
+  seenSep,
+  seenTerm
+]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        let expected_sizes = "[256,512,1024,2048,4096,8192,16384,32768,65536,65536]";
+        assert_eq!(
+            rendered,
+            format!(
+                "[\"AfterCrStream:2:1: Unexpected character: `~`.\",\"AfterCrStream:2:1: Invalid UTF-8 byte sequence at byte 6.\",\"AfterCrStream:2:1: Unexpected character: `~`.\",\"AfterCrStream:2:1: Invalid UTF-8 byte sequence at byte 6.\",\"AfterCrStream:2:1: Invalid UTF-8 byte sequence at byte 6.\",{expected_sizes},{expected_sizes},{expected_sizes}]"
+            )
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_releases_marks_early_and_newest_first_on_read_error() {
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let log = []
+let marks = 0
+class M {
+  const n
+  constructor(a) { n = a }
+  public rewind() { log = [...log, `rewind${n}`] }
+  public release() { log = [...log, `release${n}`] }
+}
+class S {
+  let left
+  let throwOnEmpty
+  constructor(a, t) { left = a; throwOnEmpty = t }
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() { marks += 1; log = [...log, `mark${marks}`]; return new M(marks) }
+  public readSome(unused max) {
+    if (left.length == 0) {
+      if (throwOnEmpty) { throw #boom@1 {} }
+      return
+    }
+    const next = left[0]
+    left = left[1..]
+    return next
+  }
+  public readBytes(n) => (n == 1) ? #0x[5d] : #0x[]
+}
+class NoLoc {
+  let done = false
+  public readSome(unused max) {
+    if (done) { return }
+    done = true
+    return #0x[3432]
+  }
+}
+class Other {}
+class ThrowsObjLacksLoc {
+  public "get location"() => (new Other()).location
+  public readSome(unused max) => void
+}
+
+const child = vats.make(flanCode.parse("""
+  import { json, fval1 } from core:dataFormats
+  fn main() => {
+    read: fn (s) => try { => json.reader(s).read() } catch { => @err },
+    wholeIota: fn (s) {
+      const a = intrinsics.iota().sequence
+      const v = fval1.readToEnd(s)
+      const b = intrinsics.iota().sequence
+      return [v, b - a]
+    },
+    wholeErr: fn (s) => try { => fval1.readToEnd(s) } catch (e) { => e.problem.tag }
+  }
+""")).init()
+
+// 1. Early rolling mark release (`given/marks.flan`).
+marks = 0; log = []
+const v1 = child[@read](new S([#0x[5b31], #0x[2c32], #0x[2c33], #0x[5d5d]], false))
+const log1 = log
+
+// 2. `readSome` throws on chunk 3: newest mark (`mark3`) released first.
+marks = 0; log = []
+const v2 = child[@read](new S([#0x[5b31], #0x[2c32]], true))
+const log2 = log
+
+// 3. Syntax error on chunk 3: remaining marks released in order (`release2`, `release3`).
+marks = 0; log = []
+const v3 = child[@read](new S([#0x[5b31], #0x[2c32], #0x[2c7d]], false))
+const log3 = log
+
+// 4. `get location` fallback consumes no caller iota, and does not swallow
+//    `ObjectLacksMethod` thrown inside a user `get location` getter.
+const noLocRes = child[@wholeIota](new NoLoc())
+const userThrowRes = child[@wholeErr](new ThrowsObjLacksLoc())
+
+=> [v1, log1, v2, log2, v3, log3, noLocRes, userThrowRes]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(
+            rendered,
+            "[[1.0,2.0,3.0],[\"mark1\",\"mark2\",\"release1\",\"mark3\",\"release2\",\"mark4\",\"rewind4\",\"release3\",\"release4\"],@err,[\"mark1\",\"mark2\",\"release1\",\"mark3\",\"release3\",\"release2\"],@err,[\"mark1\",\"mark2\",\"release1\",\"mark3\",\"release2\",\"release3\"],[42,1],@core.problem.ObjectLacksMethod@1]"
+        );
+    }
+
+    #[test]
+    fn forwarder_stream_roots_nested_read_objects_under_forced_gc() {
+        // Under ForceEveryAlloc, an outer `json.reader(s1).read()` invokes an
+        // inner `json.reader(s2).read()` inside `s1.readSome()`, where neither
+        // stream nor its marks are retained in any Flan variable after creation.
+        let src = r#"
+import { flanCode } from core:dataFormats
+
+let released = 0
+class EphemeralMark {
+  public rewind() {}
+  public release() { released += 1 }
+}
+
+class InnerSource {
+  let chunks = [#0x[5b3130], #0x[2c3230], #0x[5d]]
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() {
+    let i = 0
+    while (i < 10) { i = (fn (x) => x + 1)(i) }
+    return new EphemeralMark()
+  }
+  public readSome(unused max) {
+    let i = 0
+    while (i < 10) { i = (fn (x) => x + 1)(i) }
+    if (chunks.length == 0) { return }
+    const c = chunks[0]
+    chunks = chunks[1..]
+    return c
+  }
+  public readBytes(unused n) => #0x[]
+}
+
+const child = vats.make(flanCode.parse("""
+  import { json } from core:dataFormats
+  fn main() => fn (s) => json.reader(s).read()
+""")).init()
+
+class OuterSource {
+  let step = 0
+  let innerVal = 0
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new EphemeralMark()
+  public readSome(unused max) {
+    step += 1
+    if (step == 1) { return #0x[5b31] }
+    if (step == 2) {
+      // Nested read made from inside the parser's `readSome`, passing a brand-new
+      // unreferenced `InnerSource` whose marks and forwarders live only on the
+      // host's GC root stack.
+      innerVal = child(new InnerSource())
+      return #0x[2c325d]
+    }
+    return
+  }
+  public readBytes(unused n) => #0x[]
+  public getInner() => innerVal
+}
+
+const outer = new OuterSource()
+const outerVal = child(outer)
+=> [outerVal, outer.getInner(), released]
+"#;
+        let mut session = crate::Session::with_streams(
+            Box::new(Vec::new()),
+            false,
+            None,
+            Box::new(Vec::new()),
+            false,
+            None,
+        );
+        session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+        let val = session
+            .eval(src, None, ParseMode::Program)
+            .expect("eval")
+            .expect("non-void");
+        let rendered = session
+            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+            .expect("stringify");
+        assert_eq!(rendered, "[[1.0,2.0],[10.0,20.0],5]");
     }
 }

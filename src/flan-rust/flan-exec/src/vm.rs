@@ -22,7 +22,8 @@ use crate::compile::{
     StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::formats::forwarder_stream::{
-    ForwarderHost, ForwarderReadCont, ForwarderStep, PendingFailure, SubcallOutcome,
+    ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
+    is_lack_of_location_problem, read_format_reader, read_to_end,
 };
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
@@ -339,9 +340,30 @@ pub(crate) struct RootRunResult {
     pub(crate) root_locals: Vec<LocalSlot>,
 }
 
+/// Deferred `Forwarder` stream read bounced back to `Vm::drive_result` so
+/// `step_cont` and `dispatch_call_with_built_ins` pop their stack frames before
+/// entering the parser.
+enum ForwarderReadReq {
+    ReadToEnd {
+        df: DataFormatKind,
+        fwd: ForwarderHandle,
+        method_name: Wtf8String,
+        span: Span,
+        built_ins: CallBuiltIns,
+    },
+    FormatReaderRead {
+        reader: FormatReaderHandle,
+        method_name: Wtf8String,
+        span: Span,
+        built_ins: CallBuiltIns,
+    },
+}
+
 enum VmAction {
     Eval(ExprId),
     Value(Option<RuntimeValue>),
+    /// Execute a `Forwarder` stream read from `drive_result` with a shallow stack.
+    ForwarderRead(Box<ForwarderReadReq>),
     /// An already-constructed `Error` that unwound past every `try` handler
     /// with its stack and location already settled.
     Uncaught(EvalError),
@@ -355,6 +377,7 @@ enum DriveStop {
     Done(Option<RuntimeValue>),
     SubcallReturn(Option<RuntimeValue>),
     SubcallUnwind(UnwindReason),
+    SubcallBoundaryErr(RuntimeError, Vec<RawStackFrame>),
     RootFatal(EvalError),
 }
 
@@ -875,10 +898,7 @@ enum Cont {
     /// Continuation after evaluating a desugared vat program to its `init`
     /// closure during `vats.make()` on the active VM.
     VatMakeInit(Box<VatMakeInitCont>),
-    /// Continuation driving an iterative `Forwarder` stream read
-    /// (`DataFormat.readToEnd(fwd)` or `FormatReader.read()`).
-    ForwarderRead(Box<ForwarderReadCont>),
-    /// Sentinel bounding a re-entrant multi-chunk value parse subcall on the
+    /// Sentinel bounding a re-entrant `Forwarder` stream read subcall on the
     /// active VM.
     SubcallSentinel { saved_call_base: usize },
     /// Continuation after evaluating a class's superclass expression.
@@ -1257,7 +1277,6 @@ impl Cont {
                 }
             }
             Self::RecordChain(state) => state.trace_gc(marker),
-            Self::ForwarderRead(state) => state.trace_gc(marker),
             Self::Block { .. }
             | Self::Loop { .. }
             | Self::TryCatch { .. }
@@ -1302,10 +1321,9 @@ pub(crate) struct Vm<'a> {
     cont_stack: Vec<Cont>,
     /// Extra GC roots held by in-flight re-entrant `Forwarder` stream reads.
     subcall_roots: Vec<RuntimeValue>,
-    /// Current nesting depth of synchronous multi-chunk value parses over
-    /// `Forwarder` streams (capped at `MAX_SYNC_VALUE_PARSE_DEPTH` to keep
-    /// native stack usage O(1)).
-    sync_value_parse_depth: usize,
+    /// Active `Forwarder` stream reads (used to mark readers/streams stopped on
+    /// `Ctrl-C` and bound nested `Forwarder` read depth).
+    active_forwarder_reads: Vec<(Option<FormatReaderHandle>, ForwarderHandle)>,
     /// Built-in stack frames settled for an error currently returning out of
     /// `step_expr` / `step_cont` (innermost call settles first, matching JS
     /// `FlanRuntimeError.withSpan`).
@@ -1353,7 +1371,7 @@ impl<'a> Vm<'a> {
             }],
             cont_stack: Vec::new(),
             subcall_roots: Vec::new(),
-            sync_value_parse_depth: 0,
+            active_forwarder_reads: Vec::new(),
             pending_built_ins: None,
         };
 
@@ -1555,6 +1573,7 @@ impl<'a> Vm<'a> {
         let call_stack = &self.call_stack;
         let cont_stack = &self.cont_stack;
         let subcall_roots = &self.subcall_roots;
+        let active_forwarder_reads = &self.active_forwarder_reads;
         let checkpoint = self.checkpoint.as_deref();
         let current_vat = self.current_vat;
 
@@ -1572,6 +1591,12 @@ impl<'a> Vm<'a> {
             }
             for root in subcall_roots {
                 marker.mark_value(root);
+            }
+            for (reader, fwd) in active_forwarder_reads {
+                if let Some(r) = reader {
+                    marker.mark_value(&RuntimeValue::FormatReader(r.clone()));
+                }
+                marker.mark_value(&RuntimeValue::Forwarder(fwd.clone()));
             }
             for frame in call_stack {
                 marker.mark_vat_id(frame.vat_id);
@@ -2446,7 +2471,6 @@ impl<'a> Vm<'a> {
                     | Cont::VatCall { .. }
                     | Cont::VatMakeModule(_)
                     | Cont::VatMakeInit(_)
-                    | Cont::ForwarderRead(_)
                     | Cont::SubcallSentinel { .. }
             )
         })
@@ -2664,7 +2688,9 @@ impl<'a> Vm<'a> {
                 self.finish_all_active_breakers();
                 Err(err)
             }
-            DriveStop::SubcallReturn(_) | DriveStop::SubcallUnwind(_) => {
+            DriveStop::SubcallReturn(_)
+            | DriveStop::SubcallUnwind(_)
+            | DriveStop::SubcallBoundaryErr(_, _) => {
                 unreachable!("SubcallSentinel is never pushed at top level")
             }
         }
@@ -2700,6 +2726,7 @@ impl<'a> Vm<'a> {
                             };
                             self.step_cont(cont, val)
                         }
+                        VmAction::ForwarderRead(req) => self.run_forwarder_read_req(*req),
                         VmAction::Uncaught(_)
                         | VmAction::SubcallReturn(_)
                         | VmAction::SubcallUnwind(_) => unreachable!(),
@@ -2708,6 +2735,17 @@ impl<'a> Vm<'a> {
                 Err(EvalError::Runtime(mut re)) => {
                     let mut built_ins = self.pending_built_ins.take().unwrap_or_default();
                     self.unwind_forwarder_boundary_error(&mut re, &mut built_ins);
+                    if is_subcall
+                        && !re.ends_run()
+                        && matches!(self.cont_stack.last(), Some(Cont::SubcallSentinel { .. }))
+                    {
+                        let Some(Cont::SubcallSentinel { saved_call_base }) = self.cont_stack.pop()
+                        else {
+                            unreachable!();
+                        };
+                        self.call_stack.truncate(saved_call_base);
+                        return DriveStop::SubcallBoundaryErr(re, built_ins);
+                    }
                     if !re.ends_run() && self.has_try_or_vat_handler() {
                         if re.span().is_none()
                             && let Some(sp) = self.enclosing_span_in_current_frame()
@@ -3719,25 +3757,6 @@ impl<'a> Vm<'a> {
                     self.current_vat = st.state.caller_vat;
                     abort_vat_make(st.state.child_id, self.vats, self.heap);
                 }
-                Cont::ForwarderRead(st) => match reason {
-                    UnwindReason::Error(err_obj) => {
-                        let caller_ended = self.vats.is_ended(st.caller_vat);
-                        let depth = self.sync_value_parse_depth;
-                        let step = st.on_unwind_error(err_obj, caller_ended, depth);
-                        return self.drive_forwarder_step(step);
-                    }
-                    UnwindReason::Breaker { id, val } => {
-                        let caller_ended = self.vats.is_ended(st.caller_vat);
-                        let step = st.on_unwind_break(id, val, caller_ended);
-                        return self.drive_forwarder_step(step);
-                    }
-                    UnwindReason::EndedVat(host_err) => {
-                        reason = UnwindReason::EndedVat(host_err);
-                    }
-                    UnwindReason::Return(_) | UnwindReason::LocalBreak { .. } => {
-                        unreachable!("function-local unwind never crosses ForwarderRead")
-                    }
-                },
                 Cont::SubcallSentinel { saved_call_base } => {
                     self.call_stack.truncate(saved_call_base);
                     return Ok(VmAction::SubcallUnwind(reason));
@@ -4589,12 +4608,6 @@ impl<'a> Vm<'a> {
                     val.expect("desugared VatProgram body always evaluates to init Function");
                 let vat_obj = finish_vat_make_init(st.state, init_fn, self.vats);
                 Ok(VmAction::Value(Some(RuntimeValue::Vat(vat_obj))))
-            }
-            Cont::ForwarderRead(st) => {
-                let caller_ended = self.vats.is_ended(st.caller_vat);
-                let depth = self.sync_value_parse_depth;
-                let step = st.on_value(val, caller_ended, depth);
-                self.drive_forwarder_step(step)
             }
             Cont::SubcallSentinel { .. } => Ok(VmAction::SubcallReturn(val)),
             Cont::MakeClassSuper {
@@ -8401,7 +8414,6 @@ impl<'a> Vm<'a> {
             }
             Cont::Interpolate(st) => non_empty(&st.call_span),
             Cont::RecordChain(st) => non_empty(&st.call_span),
-            Cont::ForwarderRead(st) => non_empty(&st.call_span),
             Cont::RunStaticCtors(batch) => {
                 if batch.cls_idx < batch.classes.len() {
                     let rec = self.heap.user_class(batch.classes[batch.cls_idx].0);
@@ -9318,18 +9330,15 @@ impl<'a> Vm<'a> {
         span: Span,
         built_ins: &CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
-        let mut sub_for_call = vec![RawStackFrame::built_in(method_name.clone(), "core:base")];
-        sub_for_call.extend(built_ins.for_call.iter().cloned());
-        let step = ForwarderReadCont::start_read_to_end(
-            self.current_vat,
-            df,
-            fwd,
-            method_name.clone(),
-            span,
-            built_ins.for_call.clone(),
-            sub_for_call,
-        );
-        self.drive_forwarder_step(step)
+        Ok(VmAction::ForwarderRead(Box::new(
+            ForwarderReadReq::ReadToEnd {
+                df,
+                fwd,
+                method_name: method_name.clone(),
+                span,
+                built_ins: built_ins.clone(),
+            },
+        )))
     }
 
     fn eval_forwarder_format_reader_read(
@@ -9339,93 +9348,103 @@ impl<'a> Vm<'a> {
         span: Span,
         built_ins: &CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
-        let mut sub_for_call = vec![RawStackFrame::built_in(method_name.clone(), "core:base")];
-        sub_for_call.extend(built_ins.for_call.iter().cloned());
-        let step = ForwarderReadCont::start_format_reader_read(
-            self.current_vat,
-            reader,
-            method_name.clone(),
-            span,
-            built_ins.for_call.clone(),
-            sub_for_call,
-        );
-        self.drive_forwarder_step(step)
+        Ok(VmAction::ForwarderRead(Box::new(
+            ForwarderReadReq::FormatReaderRead {
+                reader,
+                method_name: method_name.clone(),
+                span,
+                built_ins: built_ins.clone(),
+            },
+        )))
     }
 
-    fn drive_forwarder_step(&mut self, mut step: ForwarderStep) -> Result<VmAction, EvalError> {
-        loop {
-            match step {
-                ForwarderStep::CallForwarder {
-                    cont,
-                    target,
-                    method,
-                    args,
-                } => {
-                    let span = cont.call_span.clone();
-                    let sub_built_ins = CallBuiltIns::same(cont.sub_for_call.clone());
-                    self.cont_stack.push(Cont::ForwarderRead(cont));
-                    return self.start_forwarder_call(
-                        target,
-                        Wtf8String::from(method),
-                        args,
-                        BTreeMap::new(),
-                        span,
-                        sub_built_ins,
-                    );
-                }
-                ForwarderStep::ParseValueMultiChunk { cont } => {
-                    let caller_vat = cont.caller_vat;
-                    let span = cont.call_span.clone();
-                    let sub_built_ins = CallBuiltIns::same(cont.sub_for_call.clone());
-                    self.sync_value_parse_depth += 1;
-                    let next = {
-                        let mut host = VmForwarderHost {
-                            vm: self,
-                            caller_vat,
-                            call_span: span,
-                            call_built_ins: sub_built_ins,
-                        };
-                        cont.run_sync_multi_chunk_parse(&mut host)
+    #[inline(never)]
+    fn run_forwarder_read_req(&mut self, req: ForwarderReadReq) -> Result<VmAction, EvalError> {
+        if self.active_forwarder_reads.len() >= MAX_FORWARDER_READ_DEPTH {
+            return Err(EvalError::Runtime(
+                problem_err(Problem::EngineFailure {
+                    kind: Wtf8String::from("stackOverflow"),
+                    message: None,
+                })
+                .ending_run(),
+            ));
+        }
+        let caller_vat = self.current_vat;
+        match req {
+            ForwarderReadReq::ReadToEnd {
+                df,
+                fwd,
+                method_name,
+                span,
+                built_ins,
+            } => {
+                let mut sub_for_call =
+                    vec![RawStackFrame::built_in(method_name.clone(), "core:base")];
+                sub_for_call.extend(built_ins.for_call.iter().cloned());
+                self.active_forwarder_reads.push((None, fwd.clone()));
+                let res = {
+                    let mut host = VmForwarderHost {
+                        vm: self,
+                        caller_vat,
+                        call_span: span.clone(),
+                        call_built_ins: CallBuiltIns::same(sub_for_call),
                     };
-                    self.sync_value_parse_depth -= 1;
-                    step = next;
+                    read_to_end(df, fwd, &mut host)
+                };
+                let _ = self.active_forwarder_reads.pop();
+                match res {
+                    Ok(val) => Ok(VmAction::Value(val)),
+                    Err(failure) => {
+                        self.finish_forwarder_failure(failure, &method_name, &span, &built_ins)
+                    }
                 }
-                ForwarderStep::Done(val) => return Ok(VmAction::Value(val)),
-                ForwarderStep::Fail {
-                    failure,
-                    method_name,
-                    call_span,
-                    outer_for_call,
-                } => {
-                    let built_ins = if outer_for_call.is_empty() {
-                        CallBuiltIns::none()
-                    } else {
-                        CallBuiltIns::same(outer_for_call)
+            }
+            ForwarderReadReq::FormatReaderRead {
+                reader,
+                method_name,
+                span,
+                built_ins,
+            } => {
+                let fwd = reader
+                    .forwarder_stream()
+                    .expect("Forwarder reader has forwarder stream")
+                    .clone();
+                let mut sub_for_call =
+                    vec![RawStackFrame::built_in(method_name.clone(), "core:base")];
+                sub_for_call.extend(built_ins.for_call.iter().cloned());
+                self.active_forwarder_reads
+                    .push((Some(reader.clone()), fwd));
+                let res = {
+                    let mut host = VmForwarderHost {
+                        vm: self,
+                        caller_vat,
+                        call_span: span.clone(),
+                        call_built_ins: CallBuiltIns::same(sub_for_call),
                     };
-                    return self.finish_forwarder_failure(
-                        failure,
-                        &method_name,
-                        &call_span,
-                        &built_ins,
-                    );
+                    read_format_reader(reader, &mut host)
+                };
+                let _ = self.active_forwarder_reads.pop();
+                match res {
+                    Ok(val) => Ok(VmAction::Value(val)),
+                    Err(failure) => {
+                        self.finish_forwarder_failure(failure, &method_name, &span, &built_ins)
+                    }
                 }
             }
         }
     }
 
     fn abort_active_forwarder_reads(&mut self) {
-        for cont in &self.cont_stack {
-            if let Cont::ForwarderRead(st) = cont {
-                if let Some(ref reader) = st.reader {
-                    reader.mark_aborted();
-                }
-                let key = IdentityKey::Forwarder(st.fwd.uid());
-                if let Some(orig) = self.vats.lookup_origin(st.fwd.origin_vat(), key) {
-                    match orig {
-                        RuntimeValue::RewindableInputStream(s) => s.abort_from_interrupt(),
-                        RuntimeValue::InputStream(s) => s.close(),
-                        _ => {}
-                    }
+        for (reader, fwd) in &self.active_forwarder_reads {
+            if let Some(r) = reader {
+                r.mark_aborted();
+            }
+            let key = IdentityKey::Forwarder(fwd.uid());
+            if let Some(orig) = self.vats.lookup_origin(fwd.origin_vat(), key) {
+                match orig {
+                    RuntimeValue::RewindableInputStream(s) => s.abort_from_interrupt(),
+                    RuntimeValue::InputStream(s) => s.close(),
+                    _ => {}
                 }
             }
         }
@@ -9468,6 +9487,7 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
         fwd: ForwarderHandle,
         method: &str,
         args: Vec<RuntimeValue>,
+        allow_missing_location: bool,
     ) -> SubcallOutcome {
         let saved_cont_len = self.vm.cont_stack.len();
         let saved_call_base = self.vm.call_stack.len();
@@ -9493,6 +9513,15 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
                     unreachable!("function-local unwind never crosses SubcallSentinel")
                 }
             },
+            DriveStop::SubcallBoundaryErr(re, built_ins) => {
+                if allow_missing_location && is_lack_of_location_problem(re.problem()) {
+                    return SubcallOutcome::LackOfLocation;
+                }
+                let stack = ErrorStack::Raw(self.vm.capture_stack(re.span().cloned(), built_ins));
+                let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
+                let err_obj = self.vm.make_error_object(problem, None, stack);
+                SubcallOutcome::Error(err_obj)
+            }
             DriveStop::RootFatal(err) => {
                 self.vm
                     .finish_subcall_frames_down_to(saved_cont_len, saved_call_base, caller_vat);
@@ -9516,6 +9545,10 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
 
     fn is_caller_ended(&self) -> bool {
         self.vm.vats.is_ended(self.caller_vat)
+    }
+
+    fn is_interrupted(&self) -> bool {
+        self.vm.is_interrupted()
     }
 }
 

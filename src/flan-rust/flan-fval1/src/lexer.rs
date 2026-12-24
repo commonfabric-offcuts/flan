@@ -149,6 +149,8 @@ pub struct Lexer<'a> {
     buf: LexerBuf<'a>,
     path: Option<&'a str>,
     pos: usize,
+    token_start: Option<usize>,
+    pinned_floor: Option<usize>,
     tag_position: Option<usize>,
     tag_expected: bool,
 }
@@ -171,6 +173,8 @@ impl<'a> Lexer<'a> {
             },
             path,
             pos: 0,
+            token_start: None,
+            pinned_floor: None,
             tag_position: None,
             tag_expected: false,
         }
@@ -195,6 +199,8 @@ impl<'a> Lexer<'a> {
             },
             path,
             pos: 0,
+            token_start: None,
+            pinned_floor: None,
             tag_position: None,
             tag_expected: false,
         }
@@ -212,6 +218,8 @@ impl<'a> Lexer<'a> {
             },
             path,
             pos: 0,
+            token_start: None,
+            pinned_floor: None,
             tag_position: None,
             tag_expected: false,
         }
@@ -224,6 +232,8 @@ impl<'a> Lexer<'a> {
             buf: LexerBuf::Streaming(Box::new(stream)),
             path,
             pos: 0,
+            token_start: None,
+            pinned_floor: None,
             tag_position: None,
             tag_expected: false,
         }
@@ -248,10 +258,27 @@ impl<'a> Lexer<'a> {
 
     #[inline]
     fn ensure_at(&mut self, idx: usize) -> bool {
+        let floor = self
+            .pos
+            .min(self.token_start.unwrap_or(self.pos))
+            .min(self.pinned_floor.unwrap_or(self.pos));
         match &mut self.buf {
             LexerBuf::Borrowed { bytes, .. } => idx < bytes.len(),
-            LexerBuf::Streaming(s) => s.ensure_at(idx),
+            LexerBuf::Streaming(s) => {
+                s.set_rewind_floor(floor);
+                s.ensure_at(idx)
+            }
         }
+    }
+
+    /// Pins the streaming rewind floor at the current position while `f` runs.
+    #[inline]
+    pub(crate) fn with_pinned_floor<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let prev = self.pinned_floor;
+        self.pinned_floor = Some(prev.map_or(self.pos, |p| p.min(self.pos)));
+        let res = f(self);
+        self.pinned_floor = prev;
+        res
     }
 
     #[inline]
@@ -571,10 +598,12 @@ impl<'a> Lexer<'a> {
     /// Peeks the next ordinary value token without advancing the cursor or
     /// consuming tag-place state.
     pub(crate) fn peek_value_token(&mut self) -> Result<Token, SyntaxError> {
-        let saved = self.mark();
-        let result = self.next_value_token();
-        self.reset(saved);
-        result
+        self.with_pinned_floor(|lex| {
+            let saved = lex.mark();
+            let result = lex.next_value_token();
+            lex.reset(saved);
+            result
+        })
     }
 
     /// Reads the next ordinary value token (`ValueTokenizer._impl_next`).
@@ -624,6 +653,14 @@ impl<'a> Lexer<'a> {
     /// checking Flan-only tokens and multi-character punctuation.
     pub fn scan_value_token(&mut self, is_tag: bool) -> Result<Token, SyntaxError> {
         let start = self.pos;
+        let prev_token_start = self.token_start;
+        self.token_start = Some(start);
+        let result = self.scan_value_token_inner(start, is_tag);
+        self.token_start = prev_token_start;
+        result
+    }
+
+    fn scan_value_token_inner(&mut self, start: usize, is_tag: bool) -> Result<Token, SyntaxError> {
         let Some(b) = self.peek_byte_mut() else {
             return Ok(Token {
                 kind: TokenKind::End,

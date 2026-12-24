@@ -113,25 +113,6 @@ impl<'a> TextCollector<'a> {
         }
     }
 
-    pub(super) fn with_format_owned(
-        origin: StreamOrigin,
-        path: Option<Wtf8String>,
-        format_name: &'static str,
-    ) -> TextCollector<'static> {
-        TextCollector {
-            path: path.map(Cow::Owned),
-            format_name,
-            origin_byte: origin.byte,
-            decoded_bytes: 0,
-            utf16_len: 0,
-            tally: LineTally::starting_at(origin.line, origin.column, origin.after_cr),
-            pending: [0; 4],
-            pending_len: 0,
-            has_content: false,
-            out: String::new(),
-        }
-    }
-
     pub(super) fn set_after_cr(&mut self) {
         self.tally = LineTally::starting_at(self.tally.line(), self.tally.column(), true);
     }
@@ -390,6 +371,41 @@ pub(crate) fn read_whole_flan_code(stream: AnyInputStream<'_>) -> Result<Value, 
     parse_flan_code_text(&text, Some(path), origin)
 }
 
+/// Parses one whole value in `df` from `src` starting at `origin`.
+pub(super) fn parse_value_one(
+    df: DataFormatKind,
+    src: &mut dyn flan_fval1::ByteChunkSource,
+    origin: StreamOrigin,
+) -> Result<Value, StreamParseError> {
+    match df {
+        DataFormatKind::Fval1 => parse_one_from_stream(src, None, origin),
+        DataFormatKind::Json => parse_json_one_from_stream(src, origin, false),
+        DataFormatKind::Jsonc => parse_json_one_from_stream(src, origin, true),
+        DataFormatKind::Fvj1 => parse_fvj1_one_from_stream(src, origin),
+        DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
+            unreachable!("parse_value_one only called for value formats")
+        }
+    }
+}
+
+/// Parses the next value in a series of `df` from `src` starting at `origin`,
+/// returning `(Option<Value>, consumed_bytes)`.
+pub(super) fn parse_value_next(
+    df: DataFormatKind,
+    src: &mut dyn flan_fval1::ByteChunkSource,
+    origin: StreamOrigin,
+) -> Result<(Option<Value>, usize), StreamParseError> {
+    match df {
+        DataFormatKind::Fval1 => parse_next_from_stream(src, None, origin),
+        DataFormatKind::Json => parse_json_next_from_stream(src, origin, false),
+        DataFormatKind::Jsonc => parse_json_next_from_stream(src, origin, true),
+        DataFormatKind::Fvj1 => parse_fvj1_next_from_stream(src, origin),
+        DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
+            unreachable!("parse_value_next only called for value formats")
+        }
+    }
+}
+
 /// Reads the whole rest of `stream` as exactly one value in `df`
 /// (`fval1`/`fvj1`/`json`/`jsonc` `.readToEnd`).
 pub(crate) fn read_whole_value(
@@ -408,15 +424,7 @@ pub(crate) fn read_whole_value(
         AnyInputStream::Plain(s) => WholeChunkSource::plain(s),
         AnyInputStream::Rewindable(s) => WholeChunkSource::rewindable(s),
     };
-    let res = match df {
-        DataFormatKind::Fval1 => parse_one_from_stream(&mut src, None, origin),
-        DataFormatKind::Json => parse_json_one_from_stream(&mut src, origin, false),
-        DataFormatKind::Jsonc => parse_json_one_from_stream(&mut src, origin, true),
-        DataFormatKind::Fvj1 => parse_fvj1_one_from_stream(&mut src, origin),
-        DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
-            unreachable!("read_whole_value only called for value formats")
-        }
-    };
+    let res = parse_value_one(df, &mut src, origin);
     if src.is_reader_gone() {
         return Err(EvalError::ReaderGone);
     }
@@ -492,15 +500,7 @@ impl FormatReaderState {
         let origin = stream.checked_origin()?;
         let path = stream.name();
         let mut src = RewindableChunkSource::new(stream);
-        let res = match df {
-            DataFormatKind::Fval1 => parse_next_from_stream(&mut src, None, origin),
-            DataFormatKind::Json => parse_json_next_from_stream(&mut src, origin, false),
-            DataFormatKind::Jsonc => parse_json_next_from_stream(&mut src, origin, true),
-            DataFormatKind::Fvj1 => parse_fvj1_next_from_stream(&mut src, origin),
-            DataFormatKind::Debug | DataFormatKind::FlanCode | DataFormatKind::String => {
-                unreachable!("ReaderKind::Value only holds value formats")
-            }
-        };
+        let res = parse_value_next(df, &mut src, origin);
         if src.is_reader_gone() {
             return Err(EvalError::ReaderGone);
         }
@@ -831,7 +831,7 @@ impl FormatReaderHandle {
     }
 
     /// Returns the forwarder stream if this reader wraps a `Forwarder`.
-    pub(super) fn forwarder_stream(&self) -> Option<&ForwarderHandle> {
+    pub(crate) fn forwarder_stream(&self) -> Option<&ForwarderHandle> {
         match &self.inner.stream_ref {
             ReaderStream::Forwarder(f) => Some(f),
             ReaderStream::Rewindable(_) => None,
