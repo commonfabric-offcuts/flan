@@ -3227,11 +3227,14 @@ impl<'a> Vm<'a> {
             self.heap.func_mut(fid).captures = caps;
         }
 
-        // Pass 3: evaluate dynamic argument and result guards in source order.
+        // Pass 3: evaluate the guards of each function which has one that isn't a constant,
+        // in source order.
         for &(fid, func_code_id) in &func_ids {
             let fc = &code.funcs[func_code_id.0 as usize];
-            let guards = self.eval_fn_guards(fc)?;
-            self.heap.func_mut(fid).guards = guards;
+            if fc.const_guards.is_none() {
+                let guards = self.eval_fn_guards(fc)?;
+                self.heap.func_mut(fid).guards = guards;
+            }
         }
 
         Ok(())
