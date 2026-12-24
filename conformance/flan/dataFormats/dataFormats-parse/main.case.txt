@@ -298,14 +298,14 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "import base from core:base; unused const x = +")'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "import base from core:base; unused const x = +")'
 --
 stderr:
 (prelude):1:29: A prelude has import statements only.
 --
 exit 1
 
-$ fvi --no-read 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "=> 1")'
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("1", prelude: "=> 1")'
 --
 stderr:
 (prelude):1:1: A prelude has import statements only.
@@ -316,6 +316,41 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, item
 --
 stderr:
 program:1:44-74: Keyword argument `form` must be `@topLevel` with `itemName`; got `@program`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact --load-from=oneExpression.flan
+["VarRef@1","Call@1","If@1","Function@1","Function@1","Class@1","Try@1","Throw@1","VoidWrangler@1","VarRef@1"]
+["Block@1","Block@1","Block@1","Block@1","Block@1","Block@1","Block@1","Block@1","Block@1"]
+["`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements","`@expression` for statements"]
+--
+
+$ flan --eval 'import { flanCode } from core:dataFormats; fn kindOf(t) => flanCode.parse(t, form: @expression).payload[@body].tag.string["core.flan.ast.".length..]; => [["while (a) { b }", "block k { break k 1 }", "void", "{ a; }", "{ => 1 }", "(fn f() => 1)"].map(fn (-, t) => kindOf(t)), ["", "a;", "void;", "{ a; };", "=> a", "unused fn f() => 1", "unused class A {}"].map(fn (-, t) => try { => kindOf(t) } catch (e) { => e.problem.payload[@actual] })]'
+[
+  [
+    "Block@1",
+    "Block@1",
+    "Block@1",
+    "Block@1",
+    "Block@1",
+    "Function@1"
+  ],
+  [
+    "`@expression` for statements",
+    "`@expression` for statements",
+    "`@expression` for statements",
+    "`@expression` for statements",
+    "`@expression` for statements",
+    "`@expression` for statements",
+    "`@expression` for statements"
+  ]
+]
+--
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("const x = 1", form: @expression)'
+--
+stderr:
+text:1:1: Unused variable `x`: use it, or mark it `unused`.
 --
 exit 1
 

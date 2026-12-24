@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use flan_ast::{
-    ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, Expr, MessageName, PickleTag, RecordEntry,
-    RecordKey, RecordPair, RecordValue,
+    ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, Expr, MessageName, PairFormKind, PickleTag,
+    RecordEntry, RecordKey, RecordPair, RecordValue,
 };
 use flan_data_model::{
     FabricArrayBuilder, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Value,
@@ -22,9 +22,9 @@ use crate::lexer::{FlanToken, FlanTokenKind, StatementLexer};
 
 use super::expr::{begins_expression_at, starts_operand};
 use super::{
-    ArrayEntry, ArrayState, GivenPrimary, MessageLitState, ParseError, ParseFrame, Parser,
-    PickleState, PrimaryResult, RecEntry, RecEntryVal, RecordState, Ret, Step, Task, ValueItem,
-    ValuePosition, is_reserved_word,
+    ArrayEntry, ArrayState, GivenPrimary, MessageLitState, PairFormState, ParseError, ParseFrame,
+    Parser, PickleState, PrimaryResult, RecEntry, RecEntryVal, RecordState, Ret, Step, Task,
+    ValueItem, ValuePosition, is_reserved_word,
 };
 
 impl<'a> Parser<'a> {
@@ -222,8 +222,14 @@ impl<'a> Parser<'a> {
                             self.lexer.inner_mut().try_advance("quant".len()),
                             "expected `quant` word"
                         );
-                        let val = self.parse_quant_form_with_line_mode()?;
-                        return Ok(Step::Done(Ret::Value(ValueItem::Lit(val))));
+                        return self.begin_pair_form(PairFormKind::Quant, token.pos, stack);
+                    }
+                    if word_form_ahead(self.lexer.inner(), "hash") {
+                        assert!(
+                            self.lexer.inner_mut().try_advance("hash".len()),
+                            "expected `hash` word"
+                        );
+                        return self.begin_pair_form(PairFormKind::Hash, token.pos, stack);
                     }
                     return self.begin_pickle(token, parent_depth, stack);
                 }
@@ -355,36 +361,145 @@ impl<'a> Parser<'a> {
         Ok(val)
     }
 
-    fn parse_quant_form_with_line_mode(&mut self) -> Result<Value, ParseError> {
-        self.expect_punct("[", None)?;
-        let unit_tok = self.lexer.next_in_tag_place()?;
-        let unit = match unit_tok.to_fval_token() {
-            Some(ft) => parse_broad_tag(self.lexer.inner_mut(), &ft, TagKind::QuantUnit)?,
-            None => return Err(self.mismatch(&unit_tok, "a unit")),
+    fn begin_pair_form(
+        &mut self,
+        kind: PairFormKind,
+        open_pos: usize,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let open_bracket = self.expect_punct("[", None)?;
+        let tag_tok = self.lexer.next_in_tag_place()?;
+        if tag_tok.is_punct("(") {
+            stack.push(ParseFrame::ValuePairForm {
+                kind,
+                open_pos,
+                open_bracket_pos: open_bracket.pos,
+                state: PairFormState::ComputedTag {
+                    open_paren_pos: tag_tok.pos,
+                },
+            });
+            return Ok(Step::Call(Task::Expr {
+                in_list: false,
+                closer: Some(")"),
+                comma_ends: false,
+                given: None,
+            }));
+        }
+        let (tag_kind, expected) = match kind {
+            PairFormKind::Quant => (TagKind::QuantUnit, "a unit"),
+            PairFormKind::Hash => (TagKind::Hash, "a tag"),
         };
-        self.expect_punct(":", None)?;
-        let num_tok = self.lexer.next_token()?;
-        let num_val = match num_tok.kind {
-            FlanTokenKind::Number(_) => {
-                let ft = num_tok.to_fval_token().expect("number converts");
-                value_from_number_token(self.lexer.inner_mut(), &ft)?
-            }
-            FlanTokenKind::Word { .. } => match num_tok.text(self.src()) {
-                "infinity" => Value::Float(f64::INFINITY),
-                "nan" => Value::Float(f64::NAN),
-                _ => return Err(self.mismatch(&num_tok, "a number")),
+        let tag = match tag_tok.to_fval_token() {
+            Some(ft) => parse_broad_tag(self.lexer.inner_mut(), &ft, tag_kind)?,
+            None => return Err(self.mismatch(&tag_tok, expected)),
+        };
+        let tag_span = self.span_of(tag_tok.pos, tag_tok.end);
+        self.pair_form_after_tag(
+            kind,
+            open_pos,
+            open_bracket.pos,
+            PickleTag::Static {
+                tag,
+                span: tag_span,
             },
-            _ => return Err(self.mismatch(&num_tok, "a number")),
-        };
-        self.expect_punct("]", None)?;
-        let qn = match num_val {
-            Value::Int(n) => flan_data_model::QuantNumber::Int(n),
-            Value::Float(x) => flan_data_model::QuantNumber::Float(x),
-            _ => unreachable!(),
-        };
-        let val = Value::quant(unit, qn)
-            .map_err(|_| SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(unit_tok.pos)))?;
-        Ok(val)
+            stack,
+        )
+    }
+
+    fn pair_form_after_tag(
+        &mut self,
+        kind: PairFormKind,
+        open_pos: usize,
+        open_bracket_pos: usize,
+        tag: PickleTag,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        self.expect_punct(":", None)?;
+        self.lexer.skip_whitespace()?;
+        stack.push(ParseFrame::ValuePairForm {
+            kind,
+            open_pos,
+            open_bracket_pos,
+            state: PairFormState::Value { tag },
+        });
+        Ok(Step::Call(Task::Expr {
+            in_list: false,
+            closer: Some("]"),
+            comma_ends: false,
+            given: None,
+        }))
+    }
+
+    pub(super) fn resume_value_pair_form(
+        &mut self,
+        kind: PairFormKind,
+        open_pos: usize,
+        open_bracket_pos: usize,
+        state: PairFormState,
+        ret: Ret,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        match state {
+            PairFormState::ComputedTag { open_paren_pos } => {
+                let Ret::Expr(tag_pe) = ret else {
+                    unreachable!();
+                };
+                self.expect_punct(")", None)?;
+                self.lexer.resume_at_line_breaks(open_paren_pos);
+                let tag = PickleTag::Computed(Box::new(tag_pe.expr));
+                self.pair_form_after_tag(kind, open_pos, open_bracket_pos, tag, stack)
+            }
+            PairFormState::Value { tag } => {
+                let Ret::Expr(val_pe) = ret else {
+                    unreachable!();
+                };
+                self.expect_punct("]", None)?;
+                self.lexer.resume_at_line_breaks(open_bracket_pos);
+                let span = self.span_from(open_pos);
+                if let PickleTag::Static { tag: ref tag_s, .. } = tag
+                    && let Expr::Literal { ref value, .. } = val_pe.expr
+                {
+                    match (kind, value) {
+                        (PairFormKind::Quant, Value::Int(n)) => {
+                            let q = Value::quant(
+                                tag_s.clone(),
+                                flan_data_model::QuantNumber::Int(n.clone()),
+                            )
+                            .map_err(|_| {
+                                SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(open_pos))
+                            })?;
+                            return Ok(Step::Done(Ret::Value(ValueItem::Lit(q))));
+                        }
+                        (PairFormKind::Quant, Value::Float(x)) => {
+                            let q = Value::quant(
+                                tag_s.clone(),
+                                flan_data_model::QuantNumber::Float(*x),
+                            )
+                            .map_err(|_| {
+                                SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(open_pos))
+                            })?;
+                            return Ok(Step::Done(Ret::Value(ValueItem::Lit(q))));
+                        }
+                        (PairFormKind::Hash, Value::Blob(bytes)) => {
+                            let h = Value::hash(tag_s.clone(), bytes.clone()).map_err(|_| {
+                                SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(open_pos))
+                            })?;
+                            return Ok(Step::Done(Ret::Value(ValueItem::Lit(h))));
+                        }
+                        _ => {}
+                    }
+                }
+                Ok(Step::Done(Ret::Value(ValueItem::Expr {
+                    expr: Expr::PairForm {
+                        kind,
+                        tag,
+                        value: Box::new(val_pe.expr),
+                        span,
+                    },
+                    parenthesized: false,
+                })))
+            }
+        }
     }
 
     fn prepare_continue_value(

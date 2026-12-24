@@ -14,7 +14,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-use flan_ast::core_ast::{CoreExpr, core_program_to_value_with_path};
+use flan_ast::core_ast::core_program_to_value_with_path;
 use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     DebugLimits, FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation,
@@ -620,7 +620,7 @@ fn eval_flan_code_parse(
         &[],
     )
     .map_err(wrap_parse_err)?;
-    if form == FlanCodeForm::Expression && matches!(*core_prog.body, CoreExpr::Block(_)) {
+    if form == FlanCodeForm::Expression && !program.is_single_expr {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
             key: Wtf8String::from("form"),
             expected: Wtf8String::from("for one expression"),

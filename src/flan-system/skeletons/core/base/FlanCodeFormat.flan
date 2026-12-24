@@ -73,8 +73,13 @@ export final class FlanCodeFormat extends DataFormat {
       * `@topLevel`: a [top-level
         program](../../../../../docs/flan/vats.md#top-level-programs), as
         `fvi` runs one, which writes its own results.
-      * `@expression`: a program whose body is one expression. Text of statements
-        is an error.
+      * `@expression`: a program whose body is one expression, after any
+        imports. It is any
+        [expression](../../../../../docs/flan/grammar.md#productions), a
+        `while` or a block in braces included. Text of statements is an error:
+        of more than one, or of none, or of one which is a declaration, an
+        assignment, a function or class statement, or a `=>` statement, or which
+        has a `;` after it.
     * itemName: The name which a top-level program has for the value it is run
       against, as `fvi` has `@it`. Without it, the program is run against no
       value. It is an error with any other form.
