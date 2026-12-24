@@ -215,15 +215,12 @@ impl BuiltInFrames {
 
     /// Returns these frames with another one inside them.
     fn with_inner(&self, name: impl Into<BuiltInName>, source: &'static str) -> Self {
-        Self::single(name, source).with_outer(self)
-    }
-
-    /// Returns these frames with `outer` around them.
-    fn with_outer(&self, outer: &Self) -> Self {
-        if outer.is_empty() {
-            return self.clone();
+        if self.is_empty() {
+            return Self::single(name, source);
         }
-        Self(Some(self.iter().chain(outer.iter()).cloned().collect()))
+        let name = name.into();
+        let inner = std::iter::once(BuiltInFrame { name, source });
+        Self(Some(inner.chain(self.iter().cloned()).collect()))
     }
 
     fn is_empty(&self) -> bool {
@@ -2595,10 +2592,10 @@ impl<'a> Vm<'a> {
     ///
     /// Such an error belongs to the call in the calling vat: this pops the
     /// forwarder `Cont::VatCall` (and any in-flight guard continuations above
-    /// it), restores `self.current_vat` to the caller, appends the caller's
-    /// call-site built-in frames after any callee built-in frames, and attaches
-    /// the span of the caller's call. Normal error handling then captures the
-    /// caller's stack (and allocates the `Error` in the caller vat).
+    /// it), restores `self.current_vat` to the caller, puts the frames of the
+    /// built-in which made the call, if one did, in place of the callee's, and
+    /// attaches the span of the caller's call. Normal error handling then
+    /// captures the caller's stack (and allocates the `Error` in the caller vat).
     fn unwind_forwarder_boundary_error(
         &mut self,
         re: &mut RuntimeError,
@@ -2636,8 +2633,6 @@ impl<'a> Vm<'a> {
             let caller = call.built_ins;
             if caller.is_callback || caller.is_implicit_guard {
                 *built_ins = caller.for_call;
-            } else {
-                *built_ins = built_ins.with_outer(&caller.for_call);
             }
             let call_span = self.span_at(call.call_site);
             if span_non_empty(&call_span) {

@@ -155,3 +155,34 @@ stderr:
 child.flan@247+6: Cannot get `.nope` of a value of class `Int`.
 --
 exit 1
+
+#
+# An error which a guard of the other vat finds in its own function's result has the
+# frame of what called the guard, once: `.accepts()` here, whether the program calls it
+# or `arrayOf()` does, and none for the guard of a variable.
+#
+
+$ flan --eval "$(cat guardOfGuard.flan)"
+[
+  [
+    @core.problem.GivenFunctionResult@1,
+    @accepts,
+    @"-",
+    @namesOf,
+    @"-"
+  ],
+  [
+    @core.problem.GivenFunctionResult@1,
+    @accepts,
+    @"-",
+    @namesOf,
+    @"-"
+  ],
+  [
+    @core.problem.GivenFunctionResult@1,
+    @"-",
+    @namesOf,
+    @"-"
+  ]
+]
+--
