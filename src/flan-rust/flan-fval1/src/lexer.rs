@@ -142,8 +142,8 @@ enum LexerBuf<'a> {
     Streaming(Box<StreamUtf8Buf<'a>>),
 }
 
-/// Streaming cursor and tokenizers over an FVAL1 source `&str`, WTF-8
-/// [`Wtf8String`], or incremental [`StreamUtf8Buf`].
+/// Streaming cursor and tokenizers over an FVAL1 source `&str`, WTF-8 bytes, or
+/// incremental [`StreamUtf8Buf`].
 pub struct Lexer<'a> {
     id: u64,
     buf: LexerBuf<'a>,
@@ -206,14 +206,14 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Creates a new lexer over a WTF-8 [`Wtf8String`] with optional `path`,
+    /// Creates a new lexer over well-formed WTF-8 `bytes` with optional `path`,
     /// reading code points in token order without prescanning ahead.
-    pub(crate) fn new_wtf8(src: &'a Wtf8String, path: Option<&'a str>) -> Self {
+    pub(crate) fn new_wtf8(bytes: &'a [u8], path: Option<&'a str>) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
             buf: LexerBuf::Borrowed {
-                src: src.as_str(),
-                bytes: src.as_bytes(),
+                src: std::str::from_utf8(bytes).ok(),
+                bytes,
                 origin: StreamOrigin::default(),
             },
             path,
@@ -1147,7 +1147,7 @@ impl<'a> Lexer<'a> {
                 ));
             }
             if self.pos > run_start {
-                push_wtf8_run(&mut buf, &self.bytes()[run_start..self.pos]);
+                buf.push_utf8_bytes(&self.bytes()[run_start..self.pos]);
             }
 
             match self.peek_byte_mut() {
@@ -1338,7 +1338,7 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
             }
             if self.pos > run_start {
-                push_wtf8_run(buf, &self.bytes()[run_start..self.pos]);
+                buf.push_utf8_bytes(&self.bytes()[run_start..self.pos]);
             }
 
             match self.peek_byte_mut() {
@@ -1671,21 +1671,6 @@ fn is_float_body(s: &str) -> bool {
         has_dot_or_exp = true;
     }
     has_dot_or_exp && i == bytes.len()
-}
-
-fn push_wtf8_run(buf: &mut Wtf8Buf, slice: &[u8]) {
-    if let Ok(s) = std::str::from_utf8(slice) {
-        buf.push_str(s);
-        return;
-    }
-    let mut pos = 0usize;
-    while pos < slice.len() {
-        let Some((cp, next)) = decode_wtf8_next(slice, pos) else {
-            break;
-        };
-        let _ = buf.push_code_point(cp);
-        pos = next;
-    }
 }
 
 #[cfg(test)]

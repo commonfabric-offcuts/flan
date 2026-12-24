@@ -198,7 +198,7 @@ fn check_guard_keywords(
 ) -> Result<(), EvalError> {
     let unknown: Vec<Wtf8String> = keywords
         .keys()
-        .filter(|k| !matches!(k.as_str(), Some("name" | "span")))
+        .filter(|k| !matches!(k.as_ascii(), Some("name" | "span")))
         .cloned()
         .collect();
     if !unknown.is_empty() {
@@ -252,7 +252,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
 
     let bad_keys: Vec<&Wtf8String> = map
         .keys()
-        .filter(|k| !matches!(k.as_str(), Some("path" | "start" | "length")))
+        .filter(|k| !matches!(k.as_ascii(), Some("path" | "start" | "length")))
         .collect();
     if !bad_keys.is_empty() {
         let list = list_of(&bad_keys, "and");
@@ -276,7 +276,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
     let mut length: Option<usize> = None;
 
     for (key, field_val) in &map {
-        match key.as_str() {
+        match key.as_ascii() {
             Some("path") => {
                 let RuntimeValue::Data(Value::String(s)) = field_val else {
                     return Err(EvalError::Runtime(problem_err(

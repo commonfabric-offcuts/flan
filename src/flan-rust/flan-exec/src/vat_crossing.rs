@@ -1234,7 +1234,7 @@ fn is_known_vat_import_source(source: &Wtf8String, is_system: bool, vats: &VatTa
         return true;
     }
     if is_system
-        && let Some(path) = source.as_str().and_then(|s| s.strip_prefix("sys:"))
+        && let Some(path) = source.as_ascii().and_then(|s| s.strip_prefix("sys:"))
         && !path.is_empty()
         && vats.module_library().has("sys", path)
     {
@@ -1250,12 +1250,12 @@ fn step_vat_import_binding(
     vats: &VatTable,
     child_vat: VatId,
 ) -> Result<VatImportStep, EvalError> {
-    let Some(s) = source.as_str() else {
+    let Some(s) = source.as_ascii() else {
         return Ok(VatImportStep::Resolved(None));
     };
     if let Some(path) = s.strip_prefix("core:") {
         if path.is_empty() {
-            let Some(k) = key.as_str() else {
+            let Some(k) = key.as_ascii() else {
                 return Ok(VatImportStep::Resolved(None));
             };
             if vats.module_library().has("core", k) {

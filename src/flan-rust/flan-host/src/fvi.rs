@@ -246,7 +246,7 @@ fn parse_stream_default(val: &Value) -> PerStreamDefault {
     let mut palettes = Vec::new();
     if let Some(Value::Record(pals)) = rec.get(&Wtf8String::from("palettes")) {
         for (k, v) in pals.iter() {
-            if let Some(mode) = k.as_str().and_then(ColorMode::from_name) {
+            if let Some(mode) = k.as_ascii().and_then(ColorMode::from_name) {
                 palettes.push((mode, v.clone()));
             }
         }
@@ -392,7 +392,7 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
                     *opened_guard = true;
                 }
 
-                let (stream_name, writer, facts) = if path.as_str() == Some("-") {
+                let (stream_name, writer, facts) = if path.as_ascii() == Some("-") {
                     let writer = streams
                         .attach_result_file("stdout".to_string(), None, not_terminal)
                         .map_err(map_flush_error)?;
@@ -1506,7 +1506,7 @@ fn main(grant) :: Object {
         );
         let file_log = Arc::clone(&log);
         io.open_result_file = Box::new(move |path, _append| {
-            if path.as_str() == Some("denied.out") {
+            if path.as_ascii() == Some("denied.out") {
                 return Err(FileOpenError::new(Some("EACCES".to_string())));
             }
             Ok((

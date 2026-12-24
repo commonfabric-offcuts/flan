@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use flan_data_model::{Problem, Value};
-use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8, decode_wtf8_next};
+use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GcMarker, SessionHeap};
@@ -57,14 +57,11 @@ enum CollectionIterKind {
     },
     StringForEach {
         source: Wtf8String,
-        byte_pos: usize,
-        cp_index: usize,
+        pos: usize,
     },
     StringMap {
         source: Wtf8String,
-        byte_pos: usize,
-        cp_index: usize,
-        cur_cp: u32,
+        pos: usize,
         out: Wtf8Buf,
         out_u16_len: usize,
         changed: bool,
@@ -118,7 +115,7 @@ impl CollectionIterState {
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
         heap: &SessionHeap,
     ) -> Result<Option<IterStep>, EvalError> {
-        let m = name.as_str();
+        let m = name.as_ascii();
         let is_hof = matches!(
             (recv, m),
             (
@@ -254,16 +251,13 @@ impl CollectionIterState {
             (RuntimeValue::Data(Value::String(s)), Some("forEach")) => {
                 CollectionIterKind::StringForEach {
                     source: s.clone(),
-                    byte_pos: 0,
-                    cp_index: 0,
+                    pos: 0,
                 }
             }
             (RuntimeValue::Data(Value::String(s)), Some("map")) => CollectionIterKind::StringMap {
                 source: s.clone(),
-                byte_pos: 0,
-                cp_index: 0,
-                cur_cp: 0,
-                out: Wtf8Buf::with_capacity(s.as_bytes().len()),
+                pos: 0,
+                out: Wtf8Buf::with_capacity(s.code_point_len()),
                 out_u16_len: 0,
                 changed: false,
             },
@@ -446,20 +440,11 @@ impl CollectionIterState {
                     return Ok(IterStep::Done(Some(res)));
                 }
             }
-            CollectionIterKind::StringForEach {
-                source,
-                byte_pos,
-                cp_index,
-            } => {
-                if let Some((cp, next)) = decode_wtf8_next(source.as_bytes(), *byte_pos) {
-                    *byte_pos = next;
-                    let idx = *cp_index;
-                    *cp_index += 1;
-                    let mut buf = Wtf8Buf::new();
-                    buf.push_code_point(cp).expect("valid wtf8 cp");
+            CollectionIterKind::StringForEach { source, pos } => {
+                if let Some(cp) = source.code_point_string_at(*pos) {
                     Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::String(buf.into_string())),
+                        RuntimeValue::Data(Value::int(*pos)),
+                        RuntimeValue::Data(Value::String(cp)),
                     ])
                 } else {
                     return Ok(IterStep::Done(None));
@@ -467,23 +452,15 @@ impl CollectionIterState {
             }
             CollectionIterKind::StringMap {
                 source,
-                byte_pos,
-                cp_index,
-                cur_cp,
+                pos,
                 out,
                 changed,
                 ..
             } => {
-                if let Some((cp, next)) = decode_wtf8_next(source.as_bytes(), *byte_pos) {
-                    *byte_pos = next;
-                    let idx = *cp_index;
-                    *cp_index += 1;
-                    *cur_cp = cp;
-                    let mut buf = Wtf8Buf::new();
-                    buf.push_code_point(cp).expect("valid wtf8 cp");
+                if let Some(cp) = source.code_point_string_at(*pos) {
                     Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::String(buf.into_string())),
+                        RuntimeValue::Data(Value::int(*pos)),
+                        RuntimeValue::Data(Value::String(cp)),
                     ])
                 } else {
                     let s = if *changed {
@@ -630,20 +607,23 @@ impl CollectionIterState {
                 }
                 *pos += 1;
             }
-            CollectionIterKind::StringForEach { .. } => {}
+            CollectionIterKind::StringForEach { pos, .. } => {
+                *pos += 1;
+            }
             CollectionIterKind::StringMap {
-                cur_cp,
+                source,
+                pos,
                 out,
                 out_u16_len,
                 changed,
-                ..
             } => {
                 let new_cp = expect_map_code_point(val)?;
                 *out_u16_len = check_string_map_utf16_bound(*out_u16_len, new_cp)?;
-                if new_cp != *cur_cp {
+                if source.code_point_at(*pos) != Some(new_cp) {
                     *changed = true;
                 }
                 out.push_code_point(new_cp).expect("valid code point");
+                *pos += 1;
             }
             CollectionIterKind::BlobForEach { pos, .. } => {
                 *pos += 1;

@@ -4,9 +4,10 @@ flan-util
 Shared foundational utilities for the Rust Flan implementation, with no OS I/O
 so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
-* `wtf8`: `Wtf8String` and `Wtf8Buf`, representing Flan strings as sequences of
-  Unicode code points (unpaired surrogates included) in WTF-8 encoding, where
-  byte order equals code point order.
+* `wtf8`: `Wtf8String` and its builder `Wtf8Buf`, which hold the text of Flan
+  strings and names as arrays of Unicode code points (surrogates included), of
+  bytes for text which is all ASCII and of `u32`s for any other; and
+  _generalized UTF-8_, which they are read from and written as.
 * `identifier`: predicates and limits for identifiers, minimal whole numbers,
   tags, type tags, unquoted tags, and unquoted record keys.
 * `location`: source spans (`Span`), 1-based line and column positions
@@ -16,8 +17,7 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   `name_text_of_wtf8`, and `is_non_graphic`) for strings, syntax tokens, and
   Flan member names.
 * `string_escapes`: backslash escape cooking (`cook_str_escapes`,
-  `cook_string_escapes`) for string literals and template pieces, preserving
-  surrogate-pair merging across boundaries.
+  `cook_string_escapes`) for string literals and template pieces.
 * `float_pow`: correctly rounded binary64 power (`float_pow(x, y)`), ported
   from CORE-MATH's `cr_pow()` in three phases (double-double fast path,
   128-bit `Dint`, and 256-bit `Qint`) using Rust's native fused multiply-add
@@ -39,9 +39,11 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   `src/flan-js/text-syntax/export/StringEscapes.js` (`StringEscapes`): the
   error-message quoting, member-name formatting, and backslash-escape cooking
   rules ported in `message_text` and `string_escapes`.
-* Simon Sapin, [The WTF-8 encoding](https://wtf-8.codeberg.page/): the
-  well-formedness and surrogate-pair concatenation rules followed by
-  `Wtf8String` and `Wtf8Buf`.
+* Simon Sapin, [The WTF-8 encoding](https://wtf-8.codeberg.page/): generalized
+  UTF-8, which `wtf8` encodes and decodes.
+* [PEP 393](https://peps.python.org/pep-0393/), "Flexible String
+  Representation": the idea, in Python's strings, of a width for each string by
+  the widest character in it, which `Wtf8String` takes up with two widths.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), section 5: the base64url
   alphabet and canonical encoding rules followed by `byte_codec`.
 * Nick Galbreath's [`stringencoders`](https://github.com/client9/stringencoders)
@@ -83,9 +85,8 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 * POSSIBLY-RECALLED: `src/wtf8.rs` closely resembles the Rust standard
   library's internal WTF-8 module (originally by Simon Sapin, MIT OR
   Apache-2.0): the type and method names (`Wtf8Buf`, `Wtf8CodePoints`,
-  `push_wtf8`, `push_code_point`, `to_string_lossy`), the boundary
-  surrogate-pair merge (`truncate(len - 3)` followed by `push_char`), and the
-  `Debug` escape formatting. No source was consulted directly while writing it.
+  `push_wtf8`, `push_code_point`, `to_string_lossy`), and the `Debug` escape
+  formatting. No source was consulted directly while writing it.
 
 ### CORE-MATH's license
 

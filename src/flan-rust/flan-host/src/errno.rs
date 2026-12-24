@@ -128,7 +128,7 @@ pub fn path_to_os(path: &Wtf8String) -> OsString {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
-        std::ffi::OsStr::from_bytes(path.as_bytes()).to_os_string()
+        std::ffi::OsStr::from_bytes(&path.to_utf8_bytes()).to_os_string()
     }
     #[cfg(not(unix))]
     {
@@ -140,7 +140,17 @@ pub fn path_to_os(path: &Wtf8String) -> OsString {
 mod tests {
     use std::io;
 
-    use super::errno_code_of;
+    use super::{errno_code_of, path_to_os};
+
+    #[cfg(unix)]
+    #[test]
+    fn paths_go_to_the_host_in_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+
+        for path in ["a/b.txt", "é/漢😀.txt"] {
+            assert_eq!(path_to_os(&path.into()).as_bytes(), path.as_bytes());
+        }
+    }
 
     #[test]
     fn errno_code_of_reports_ebadf_and_never_fabricates_eio() {

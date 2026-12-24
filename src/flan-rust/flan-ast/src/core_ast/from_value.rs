@@ -848,7 +848,7 @@ impl Reader {
         let max_safe = FabricInt::from(MAX_SAFE_SPAN_INT);
 
         for (field, v) in srec.iter() {
-            match field.as_str() {
+            match field.as_ascii() {
                 Some("path") => {
                     self.push_static("path");
                     match v {
@@ -935,7 +935,7 @@ impl Reader {
                 return Err(err);
             };
             for (field, fv) in erec.iter() {
-                if field.as_str() != Some("key") && field.as_str() != Some("name") {
+                if field.as_ascii() != Some("key") && field.as_ascii() != Some("name") {
                     self.push_field(field.clone());
                     let err = err_field_form(
                         self.cur_path(),
@@ -1289,8 +1289,8 @@ impl Reader {
 
         // Check unexpected fields in record key order.
         for key in rec.keys() {
-            if key.as_str() != Some("span")
-                && !spec.fields.iter().any(|f| key.as_str() == Some(f.name))
+            if key.as_ascii() != Some("span")
+                && !spec.fields.iter().any(|f| key.as_ascii() == Some(f.name))
             {
                 return Err(err_unexpected_field(self.cur_path(), spec.name, key));
             }
@@ -1329,7 +1329,7 @@ impl Reader {
             NodeKind::Import => {
                 let source_val = rec_get(rec, "source").expect("required");
                 let source = match source_val {
-                    Value::String(s) if s.as_str().is_some_and(is_import_source) => s.clone(),
+                    Value::String(s) if s.as_ascii().is_some_and(is_import_source) => s.clone(),
                     _ => {
                         self.push_static("source");
                         let err = err_field_form(
@@ -1362,7 +1362,7 @@ impl Reader {
             NodeKind::Arg => {
                 let kind_val = rec_get(rec, "kind").expect("required");
                 let kind = match kind_val {
-                    Value::Symbol(s) => s.as_wtf8().as_str().and_then(CoreArgKind::parse),
+                    Value::Symbol(s) => s.as_wtf8().as_ascii().and_then(CoreArgKind::parse),
                     _ => None,
                 };
                 let Some(kind) = kind else {
@@ -4277,7 +4277,7 @@ impl Reader {
             return Err(err);
         }
 
-        if free.iter().any(|n| n.as_str() == Some("class")) {
+        if free.iter().any(|n| n.as_ascii() == Some("class")) {
             self.push_static("body");
             let err = AstError::at_path(
                 self.cur_path(),
@@ -4287,7 +4287,7 @@ impl Reader {
             return Err(err);
         }
 
-        if free.iter().any(|n| n.as_str() == Some("super")) {
+        if free.iter().any(|n| n.as_ascii() == Some("super")) {
             self.push_static("body");
             let err = AstError::at_path(
                 self.cur_path(),
@@ -4299,7 +4299,7 @@ impl Reader {
 
         for top_name in top_names_of_core_expr(&body) {
             if declared_names.contains(top_name)
-                || top_name.as_str().is_some_and(is_universal_prelude_name)
+                || top_name.as_ascii().is_some_and(is_universal_prelude_name)
             {
                 self.push_static("body");
                 let err = err_declared_twice(self.cur_path(), top_name);
@@ -4340,7 +4340,7 @@ fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&Wtf8String> {
             if f.args
                 .first()
                 .and_then(|a| a.name.as_ref())
-                .and_then(Wtf8String::as_str)
+                .and_then(Wtf8String::as_ascii)
                 == Some("emit result") =>
         {
             for a in &f.args {
@@ -4788,7 +4788,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         let is_bare_return = matches!(
                             c.message.as_ref(),
                             CoreExpr::Message(m)
-                                if m.name.as_str() == Some("break")
+                                if m.name.as_ascii() == Some("break")
                                     && m.args.is_empty()
                                     && m.keywords.is_empty()
                         );

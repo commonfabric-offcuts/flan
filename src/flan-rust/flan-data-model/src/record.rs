@@ -1,9 +1,8 @@
 //! Immutable Flan `record` values backed by a [`BTreeMap`] keyed by
 //! [`Wtf8String`].
 //!
-//! Because [`Wtf8String`] orders by raw WTF-8 bytes (which equals Unicode code
-//! point order), storing entries in a [`BTreeMap`] keeps properties in
-//! canonical key order.
+//! Because [`Wtf8String`] orders by Unicode code point, storing entries in a
+//! [`BTreeMap`] keeps properties in canonical key order.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map;

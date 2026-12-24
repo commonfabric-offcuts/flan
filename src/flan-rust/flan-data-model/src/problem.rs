@@ -239,7 +239,8 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
         if i != 0 {
             out.push_str(" or ");
         }
-        let article = if matches!(c.as_bytes().first(), Some(b'A' | b'E' | b'I' | b'O' | b'U')) {
+        let first = c.code_point_at(0).and_then(char::from_u32);
+        let article = if matches!(first, Some('A' | 'E' | 'I' | 'O' | 'U')) {
             "an `"
         } else {
             "a `"
@@ -286,7 +287,7 @@ fn push_word_list(out: &mut Wtf8Buf, words: &[&Wtf8String], last: &str) {
 }
 
 fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
-    if callee.as_str() == Some("function") {
+    if callee.as_ascii() == Some("function") {
         out.push_char('`');
         out.push_str(&content_of_wtf8(name));
         out.push_str("()`");
@@ -298,7 +299,7 @@ fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
 }
 
 fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String>) -> bool {
-    if callee.as_str() == Some("function") {
+    if callee.as_ascii() == Some("function") {
         match name {
             Some(n) => {
                 out.push_str("Function `");
@@ -319,7 +320,7 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
 }
 
 fn push_opt_start(out: &mut Wtf8Buf, subject: &Wtf8String) {
-    match subject.as_str() {
+    match subject.as_ascii() {
         Some("keyword") => out.push_str("Keyword argument"),
         Some("print") => out.push_str("Print option"),
         _ => {
@@ -331,7 +332,7 @@ fn push_opt_start(out: &mut Wtf8Buf, subject: &Wtf8String) {
 }
 
 fn push_opt_noun(out: &mut Wtf8Buf, subject: &Wtf8String) {
-    if subject.as_str() == Some("keyword") {
+    if subject.as_ascii() == Some("keyword") {
         out.push_str("keyword argument");
     } else {
         out.push_str(&content_of_wtf8(subject));
@@ -340,7 +341,7 @@ fn push_opt_noun(out: &mut Wtf8Buf, subject: &Wtf8String) {
 }
 
 fn push_opt_word(out: &mut Wtf8Buf, subject: &Wtf8String) {
-    if subject.as_str() != Some("keyword") {
+    if subject.as_ascii() != Some("keyword") {
         out.push_str(&content_of_wtf8(subject));
         out.push_char(' ');
     }
@@ -356,7 +357,7 @@ fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
 }
 
 fn unbound_hint(reference: &Wtf8String) -> &'static str {
-    match reference.as_str() {
+    match reference.as_ascii() {
         Some("iota") => "; make an `iota` with `intrinsics.iota()`",
         Some("exit") => "; use the vat's own, `intrinsics.exit`",
         Some("core") => {
@@ -956,7 +957,7 @@ define_problems! {
             breaker_name: Opt(Symbol) = "breakerName",
         },
         render: |f, out| {
-            match f.breaker_name.and_then(|s| s.as_str()) {
+            match f.breaker_name.and_then(|s| s.as_ascii()) {
                 Some("break return") => {
                     out.push_str("Cannot return: its function call has finished.");
                 }
@@ -1133,7 +1134,7 @@ define_problems! {
             if f.message.is_some_and(Wtf8String::is_empty) {
                 return false;
             }
-            if f.kind.as_str() == Some("stackOverflow") {
+            if f.kind.as_ascii() == Some("stackOverflow") {
                 out.push_str("The engine failed: the stack overflowed.");
             } else if let Some(msg) = f.message {
                 out.push_str("The engine failed: ");
@@ -1535,7 +1536,7 @@ define_problems! {
             name: Opt(Symbol) = "name",
         },
         render: |f, out| {
-            if f.name.is_none() && !matches!(f.form.as_str(), Some("bracket" | "call")) {
+            if f.name.is_none() && !matches!(f.form.as_ascii(), Some("bracket" | "call")) {
                 return false;
             }
             let lacks = if f.object_name.is_some() {
@@ -1551,7 +1552,7 @@ define_problems! {
                 }
                 None => out.push_str("an object"),
             };
-            match f.form.as_str() {
+            match f.form.as_ascii() {
                 Some("getter") => {
                     out.push_str("Cannot get `.");
                     if let Some(n) = f.name {
@@ -1899,7 +1900,7 @@ define_problems! {
             kind: Symbol = "kind",
         },
         render: |f, out| {
-            let is_input = f.kind.as_str() == Some("input");
+            let is_input = f.kind.as_ascii() == Some("input");
             out.push_str(if is_input {
                 "Cannot read from "
             } else {
@@ -2733,7 +2734,7 @@ define_problems! {
             kind: Symbol = "kind",
         },
         render: |f, out| {
-            let what = if f.kind.as_str() == Some("reader") {
+            let what = if f.kind.as_ascii() == Some("reader") {
                 "this reader"
             } else {
                 "this rewindable stream"
@@ -2759,14 +2760,8 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot call `super.");
-            if let Some(rest) = f.name.as_bytes().strip_prefix(b"get ") {
-                let mut rest_buf = Wtf8Buf::with_capacity(rest.len());
-                let mut pos = 0usize;
-                while let Some((cp, next)) = flan_util::decode_wtf8_next(rest, pos) {
-                    let _ = rest_buf.push_code_point(cp);
-                    pos = next;
-                }
-                push_member_name(out, &rest_buf.into_string());
+            if let Some(getter_name) = f.name.strip_prefix("get ") {
+                push_member_name(out, &getter_name);
             } else {
                 push_member_name(out, f.name);
                 out.push_str("()");
@@ -2994,7 +2989,7 @@ define_problems! {
 }
 
 fn lookup_catalog(tag: &Wtf8String) -> Option<&'static CatalogEntry> {
-    let tag_str = tag.as_str()?;
+    let tag_str = tag.as_ascii()?;
     let name = tag_str
         .strip_prefix(PROBLEM_TAG_PREFIX)?
         .strip_suffix(PROBLEM_TAG_SUFFIX)?;
@@ -3219,13 +3214,13 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            classes.problem().tag().as_str(),
+            classes.problem().tag().as_ascii(),
             Some("core.problem.ComparedClassesDiffer@1")
         );
         assert!(!classes.ends_run());
         assert!(!classes.is_self_located());
         assert_eq!(
-            classes.message().as_ref().and_then(Wtf8String::as_str),
+            classes.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
 
@@ -3248,7 +3243,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            units.message().as_ref().and_then(Wtf8String::as_str),
+            units.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot compare quants of different units: `\\e\\u{9b,2028,d800}`, `s`.")
         );
 
@@ -3264,20 +3259,20 @@ mod tests {
         assert_eq!(
             render_problem_message(&neg_pickle)
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("`symbol` too long: more than -1 code points.")
         );
 
         let huge_err = RuntimeError::try_new(Problem::SymbolTooLong { max: huge }).unwrap();
         assert_eq!(
-            huge_err.message().as_ref().and_then(Wtf8String::as_str),
+            huge_err.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("`symbol` too long: more than 1000000000000000000000000000000 code points.")
         );
 
         let sym = RuntimeError::symbol_too_long();
         assert!(!sym.ends_run());
         assert_eq!(
-            sym.message().as_ref().and_then(Wtf8String::as_str),
+            sym.message().as_ref().and_then(Wtf8String::as_ascii),
             Some(format!("`symbol` too long: more than {MAX_SYMBOL_LENGTH} code points.").as_str())
         );
 
@@ -3287,7 +3282,7 @@ mod tests {
         .unwrap();
         assert!(deep.ends_run());
         assert_eq!(
-            deep.message().as_ref().and_then(Wtf8String::as_str),
+            deep.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot compare the values: nesting too deep: more than 512 levels.")
         );
 
@@ -3296,7 +3291,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            hole.message().as_ref().and_then(Wtf8String::as_str),
+            hole.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Arguments must not have holes; index 2 is a hole.")
         );
 
@@ -3326,7 +3321,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            arg_err.message().as_ref().and_then(Wtf8String::as_str),
+            arg_err.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Argument 1 of `.repeat()` must be an `Int`; got a value of class `String`.")
         );
 
@@ -3337,7 +3332,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            tag_err.message().as_ref().and_then(Wtf8String::as_str),
+            tag_err.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot write the pickle tag `BadTag` as FVAL1.")
         );
 
@@ -3347,7 +3342,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            unbound.message().as_ref().and_then(Wtf8String::as_str),
+            unbound.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.")
         );
 
@@ -3357,7 +3352,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            unit_err.message().as_ref().and_then(Wtf8String::as_str),
+            unit_err.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot write the quant unit `bad unit` as FVAL1.")
         );
 
@@ -3367,7 +3362,7 @@ mod tests {
         .unwrap();
         assert!(write_deep.ends_run());
         assert_eq!(
-            write_deep.message().as_ref().and_then(Wtf8String::as_str),
+            write_deep.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot write the value: nesting too deep: more than 512 levels.")
         );
 
@@ -3379,7 +3374,10 @@ mod tests {
         .unwrap();
         assert!(!write_named.ends_run());
         assert_eq!(
-            write_named.message().as_ref().and_then(Wtf8String::as_str),
+            write_named
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_ascii),
             Some("Cannot write to `stdout`: EBADF.")
         );
         let write_anon = RuntimeError::try_new(Problem::StreamWriteFailed {
@@ -3388,7 +3386,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            write_anon.message().as_ref().and_then(Wtf8String::as_str),
+            write_anon.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot write to an output stream: ENOSPC.")
         );
 
@@ -3403,7 +3401,7 @@ mod tests {
             throw_unbraced
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.")
         );
         let throw_braced = RuntimeError::try_new(Problem::ThrowWrongValue {
@@ -3413,7 +3411,10 @@ mod tests {
         .unwrap();
         assert!(throw_braced.ends_run());
         assert_eq!(
-            throw_braced.message().as_ref().and_then(Wtf8String::as_str),
+            throw_braced
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_ascii),
             Some(
                 "Cannot throw a value of class `Error`: the problem of a braced `throw` must be a pickle."
             )
@@ -3424,7 +3425,10 @@ mod tests {
         .unwrap();
         assert!(throw_cause.ends_run());
         assert_eq!(
-            throw_cause.message().as_ref().and_then(Wtf8String::as_str),
+            throw_cause
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_ascii),
             Some("The `cause` of a `throw` must be an `Error`; got a value of class `Int`.")
         );
         let throw_stack = RuntimeError::try_new(Problem::ThrowStackNotArray {
@@ -3433,7 +3437,10 @@ mod tests {
         .unwrap();
         assert!(throw_stack.ends_run());
         assert_eq!(
-            throw_stack.message().as_ref().and_then(Wtf8String::as_str),
+            throw_stack
+                .message()
+                .as_ref()
+                .and_then(Wtf8String::as_ascii),
             Some("The `stack` of a `throw` must be an `Array`; got a value of class `Int`.")
         );
         let throw_wf = RuntimeError::try_new(Problem::ThrowStackNotWellFormed {
@@ -3442,7 +3449,7 @@ mod tests {
         .unwrap();
         assert!(throw_wf.ends_run());
         assert_eq!(
-            throw_wf.message().as_ref().and_then(Wtf8String::as_str),
+            throw_wf.message().as_ref().and_then(Wtf8String::as_ascii),
             Some(
                 "The `stack` of a `throw` must be an `array` of stack frames: It has a hole at index 0."
             )
@@ -3453,7 +3460,7 @@ mod tests {
         .unwrap();
         assert!(throw_kw.ends_run());
         assert_eq!(
-            throw_kw.message().as_ref().and_then(Wtf8String::as_str),
+            throw_kw.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot use keyword `foo` in a `throw`: it takes only `cause` and `stack`.")
         );
         let throw_kws = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
@@ -3461,7 +3468,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            throw_kws.message().as_ref().and_then(Wtf8String::as_str),
+            throw_kws.message().as_ref().and_then(Wtf8String::as_ascii),
             Some(
                 "Cannot use keywords `aa` and `zz` in a `throw`: it takes only `cause` and `stack`."
             )
@@ -3626,7 +3633,7 @@ mod tests {
         assert!(!thrown.ends_run());
         assert!(!thrown.is_self_located());
         assert_eq!(
-            thrown.message().as_ref().and_then(Wtf8String::as_str),
+            thrown.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Array too long: more than 1 elements.")
         );
 
@@ -3656,7 +3663,7 @@ mod tests {
         assert_eq!(
             render_problem_message(&unbound_pickle)
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("Unbound variable: `a`.")
         );
 
@@ -3762,12 +3769,7 @@ mod tests {
                 Value::Record(FabricRecord::from_map(m).unwrap()),
             )
             .unwrap();
-            assert_eq!(
-                render_problem_message(&p)
-                    .as_ref()
-                    .and_then(Wtf8String::as_str),
-                Some(expected_prefix)
-            );
+            assert_eq!(render_problem_message(&p), Some(expected_prefix.into()));
         }
 
         // Format name uppercasing is ASCII-only (`ßfval1` -> `ßFVAL1`).
@@ -3783,10 +3785,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            render_problem_message(&fmt_pickle)
-                .as_ref()
-                .and_then(Wtf8String::as_str),
-            Some("Cannot write the quant unit `px` as ßFVAL1.")
+            render_problem_message(&fmt_pickle),
+            Some("Cannot write the quant unit `px` as ßFVAL1.".into())
         );
 
         // Split surrogate pair problems render as expected and reject empty `formatName`.
@@ -3795,7 +3795,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            split_hash.message().as_ref().and_then(Wtf8String::as_str),
+            split_hash.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("Cannot hash a string with a split surrogate pair with `fid1`.")
         );
         let split_write_json = RuntimeError::try_new(Problem::SplitSurrogatePairNotWritable {
@@ -3806,7 +3806,7 @@ mod tests {
             split_write_json
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("Cannot write a string with a split surrogate pair as JSON.")
         );
         let split_write_fvj1 = RuntimeError::try_new(Problem::SplitSurrogatePairNotWritable {
@@ -3817,7 +3817,7 @@ mod tests {
             split_write_fvj1
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_str),
+                .and_then(Wtf8String::as_ascii),
             Some("Cannot write a string with a split surrogate pair as FVJ1.")
         );
         let mut empty_fmt = BTreeMap::new();

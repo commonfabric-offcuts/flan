@@ -222,15 +222,20 @@ impl<T: ByteTarget> Fid1Writer<T> {
     /// bytes, otherwise `tags::STRING_HASH` + SHA-256 of the WTF-8 bytes).
     #[inline]
     pub fn write_string_wtf8(&mut self, text: &Wtf8String) {
-        let bytes = text.as_bytes();
-        if bytes.len() <= DIRECT_STRING_MAX {
+        let len = text.utf8_len();
+        if len <= DIRECT_STRING_MAX {
             self.write_byte(tags::STRING);
-            self.write_byte(bytes.len() as u8);
-            self.write_bytes(bytes);
+            self.write_byte(len as u8);
+            for piece in text.utf8_pieces() {
+                self.write_bytes(&piece);
+            }
         } else {
             self.write_byte(tags::STRING_HASH);
-            let digest = Sha256::digest(bytes);
-            self.write_bytes(&digest);
+            let mut hasher = Sha256::new();
+            for piece in text.utf8_pieces() {
+                hasher.update(&piece);
+            }
+            self.write_bytes(&hasher.finalize());
         }
     }
 
@@ -291,7 +296,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
     /// generic `tags::QUANT` unit-and-number form).
     #[inline]
     pub fn write_quant(&mut self, unit: &Wtf8String, value: &QuantNumber) {
-        if let Some(unit_str) = unit.as_str()
+        if let Some(unit_str) = unit.as_ascii()
             && let Some(tag) = standard_quant_hash_tag(unit_str)
             && let QuantNumber::Int(n) = value
         {
@@ -385,7 +390,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
                         self.write_bytes(payload);
                     }
                     Value::Quant { unit, value } => {
-                        if let Some(unit_str) = unit.as_wtf8().as_str()
+                        if let Some(unit_str) = unit.as_wtf8().as_ascii()
                             && let Some(tag) = standard_quant_hash_tag(unit_str)
                             && let QuantNumber::Int(n) = value
                         {
@@ -511,7 +516,7 @@ pub fn flan_stream(value: &Value) -> Vec<u8> {
 /// Hashes a pure data [`Value`] under the named algorithm (`fid1`, `flan`, or
 /// `sha256`), returning a `Value::Hash` or a catalog [`RuntimeError`].
 pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, RuntimeError> {
-    match algorithm.as_str() {
+    match algorithm.as_ascii() {
         Some("fid1") => {
             let digest = fid1_digest(value)?;
             Value::hash("fid1", digest.as_slice())
@@ -552,6 +557,16 @@ mod tests {
             out.push(HEX[(b & 0x0f) as usize] as char);
         }
         out
+    }
+
+    #[test]
+    fn hashes_the_whole_of_long_text_which_is_not_ascii() {
+        let text = "\u{6f22}".repeat(9000);
+        let expected = [&[tags::STRING_HASH][..], &Sha256::digest(text.as_bytes())].concat();
+        assert_eq!(
+            fid1_stream(&Value::String(text.as_str().into())).unwrap(),
+            expected
+        );
     }
 
     #[test]
@@ -608,7 +623,7 @@ mod tests {
         let split_val = Value::String(split);
         let err = fid1_digest(&split_val).unwrap_err();
         assert_eq!(
-            err.problem().tag().as_str(),
+            err.problem().tag().as_ascii(),
             Some("core.problem.SplitSurrogatePairNotHashable@1")
         );
         assert_eq!(

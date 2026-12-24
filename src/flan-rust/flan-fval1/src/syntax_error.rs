@@ -604,7 +604,7 @@ mod tests {
         assert!(!rt.ends_run());
         assert!(rt.is_self_located());
         assert_eq!(
-            rt.message().as_ref().and_then(Wtf8String::as_str),
+            rt.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("in.fval1:2:2: Expected a value.")
         );
 
@@ -613,7 +613,7 @@ mod tests {
         assert!(rt_limit.ends_run());
         assert!(rt_limit.is_self_located());
         assert_eq!(
-            rt_limit.message().as_ref().and_then(Wtf8String::as_str),
+            rt_limit.message().as_ref().and_then(Wtf8String::as_ascii),
             Some("in.fval1:2:2: Nesting too deep: more than 512 levels.")
         );
 

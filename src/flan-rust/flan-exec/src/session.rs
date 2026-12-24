@@ -503,11 +503,11 @@ impl Session {
         source: &Wtf8String,
         key: &Wtf8String,
     ) -> Result<Option<RuntimeValue>, EvalError> {
-        let Some(path) = source.as_str().and_then(|s| s.strip_prefix("core:")) else {
+        let Some(path) = source.as_ascii().and_then(|s| s.strip_prefix("core:")) else {
             return Ok(None);
         };
         if path.is_empty() {
-            let Some(k) = key.as_str() else {
+            let Some(k) = key.as_ascii() else {
                 return Ok(None);
             };
             if self.vats.module_library().has("core", k) {
@@ -853,14 +853,14 @@ impl Session {
 
         if let Some(ending) = sys_ending {
             let pickle = ending.end_reason();
-            if pickle.tag().as_str() == Some("core.problem.Exited@1")
+            if pickle.tag().as_ascii() == Some("core.problem.Exited@1")
                 && let Value::Record(rec) = pickle.payload()
                 && let Some(Value::Int(code)) = rec.get(&Wtf8String::from("status"))
                 && let Ok(byte) = u8::try_from(code.as_bigint())
             {
                 return Ok(SystemProgramOutcome::Exited(byte));
             }
-            let is_located = pickle.tag().as_str() == Some("core.problem.NotWellFormed@1");
+            let is_located = pickle.tag().as_ascii() == Some("core.problem.NotWellFormed@1");
             let message = RuntimeError::thrown(pickle.clone())
                 .message()
                 .map(|m| m.to_string_lossy().into_owned())
@@ -876,7 +876,7 @@ impl Session {
             Err(EvalError::Exit(code)) => Ok(SystemProgramOutcome::Exited(code)),
             Err(EvalError::Runtime(re)) => {
                 let is_located =
-                    re.problem().tag().as_str() == Some("core.problem.NotWellFormed@1");
+                    re.problem().tag().as_ascii() == Some("core.problem.NotWellFormed@1");
                 let message = re
                     .message()
                     .map(|m| m.to_string_lossy().into_owned())
@@ -1638,7 +1638,7 @@ fn first_var_ref_span(program: &CoreProgram, target: &Wtf8String) -> Option<Span
 /// stack location.
 fn format_system_program_thrown(err_obj: &ErrorObject) -> (bool, String) {
     if let Some(projected) = project_problem_pickle(&err_obj.problem) {
-        let is_located = projected.tag().as_str() == Some("core.problem.NotWellFormed@1");
+        let is_located = projected.tag().as_ascii() == Some("core.problem.NotWellFormed@1");
         let re = RuntimeError::thrown(projected);
         if let Some(msg) = re.message() {
             return (is_located, msg.to_string_lossy().into_owned());

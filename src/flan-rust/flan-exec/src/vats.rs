@@ -2014,7 +2014,7 @@ mod tests {
             panic!("expected Runtime UnboundVariable, got {ownless_err:?}");
         };
         assert_eq!(
-            re.problem().tag().as_str(),
+            re.problem().tag().as_ascii(),
             Some("core.problem.UnboundVariable@1")
         );
         // Without ownless plan: an ordinary anonymous function binds `(anonymous)` to itself.
@@ -3000,7 +3000,7 @@ const b = seqOf(v.children[0])
         assert_eq!(
             vats.get(kept_id)
                 .and_then(|v| v.ending.as_ref())
-                .map(|e| e.end_reason().tag().as_str()),
+                .map(|e| e.end_reason().tag().as_ascii()),
             Some(Some("core.problem.Exited@1"))
         );
 
