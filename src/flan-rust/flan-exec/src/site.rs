@@ -12,8 +12,8 @@ use crate::source::{NO_SPAN, span_or};
 /// call frame: the one which makes the call.
 ///
 /// It names what's there, so that it costs nothing to pass along and to keep as a call
-/// runs. The span is looked up, and gets the path of the code's source, only when an
-/// error needs it.
+/// runs. The span is looked up, and gets the path of the code's source if it has none, only
+/// when an error needs it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Site {
     /// No place: the call comes from outside the vat which the callee runs in.
@@ -34,8 +34,8 @@ pub(crate) enum Site {
 }
 
 impl CodeUnit {
-    /// Returns the span at `site`, as it was compiled: without the path of the source.
-    /// It's empty if the code has none there.
+    /// Returns the span at `site`, as it was compiled: with no path, if the program gives
+    /// none there. It's empty if the code has no span there.
     pub(crate) fn span_at(&self, site: Site) -> &Span {
         match site {
             Site::Nowhere => &NO_SPAN,

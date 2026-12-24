@@ -118,6 +118,20 @@ noPathUncaught.fval1@52+7: Index must be an `Int`; got a value of class `Symbol`
 exit 1
 
 #
+# So it does where the error is of a system module written in Flan, whose own
+# spans have a `path`: here the frame of the program's call of `parse()`.
+#
+
+$ flan --eval "$(cat noPathCaller.fval1)"
+{
+  span: {
+    length: 20,
+    start: 7
+  }
+}
+--
+
+#
 # The errors found before the program runs are located the same way: an import
 # with no span, of what is not there, at the program and not at a use of its
 # name; and an unbound variable with none, at what is around it.

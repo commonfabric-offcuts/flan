@@ -1425,7 +1425,8 @@ impl<'a> Vm<'a> {
         &self.frame().code.source
     }
 
-    /// Returns `span`, which is of the current frame's code, with the path of its source.
+    /// Returns `span`, which is of the current frame's code, with the path of its source if
+    /// it has none.
     #[inline]
     fn stamp(&self, span: &Span) -> Span {
         stamp_span(span, self.cur_source())

@@ -757,8 +757,8 @@ pub(crate) enum CompiledExpr {
 }
 
 impl CompiledExpr {
-    /// Returns the expression's own span as it was compiled, without the path of its
-    /// source. It's empty for one which can't be the place of an error.
+    /// Returns the expression's own span as it was compiled: with no path, if the program
+    /// gives none there. It's empty for an expression which can't be the place of an error.
     pub(crate) fn span(&self) -> &Span {
         match self {
             Self::Var { span, .. }
