@@ -6,13 +6,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use flan_data_model::{ArrayItem, Problem, Value};
+use flan_data_model::{Problem, Value};
 use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, decode_wtf8_next};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GcMarker, SessionHeap};
 use crate::methods::{
-    array_len, array_size, check_no_keywords, check_positional_count, record_map,
+    array_len, array_present_at, array_size, check_no_keywords, check_positional_count, record_map,
 };
 use crate::problem_err;
 use crate::runtime_value::{RuntimeArrayBuilder, RuntimeValue};
@@ -21,22 +21,17 @@ use crate::templates::MAX_STRING_UTF16_LEN;
 
 enum CollectionIterKind {
     ArrayForEach {
-        entries: Vec<(usize, RuntimeValue)>,
+        source: RuntimeValue,
         pos: usize,
     },
     ArrayMap {
         source: RuntimeValue,
-        len: usize,
-        entries: Vec<(usize, RuntimeValue)>,
         pos: usize,
         builder: RuntimeArrayBuilder,
-        next_cursor: usize,
         changed: bool,
     },
     ArrayFilter {
         source: RuntimeValue,
-        source_dense: bool,
-        entries: Vec<(usize, RuntimeValue)>,
         pos: usize,
         kept: RuntimeArrayBuilder,
         dropped_any: bool,
@@ -218,35 +213,26 @@ impl CollectionIterState {
                 RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
                 Some("forEach"),
             ) => CollectionIterKind::ArrayForEach {
-                entries: collect_array_entries(recv),
+                source: recv.clone(),
                 pos: 0,
             },
             (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("map")) => {
-                let len = array_len(recv);
                 CollectionIterKind::ArrayMap {
                     source: recv.clone(),
-                    len,
-                    entries: collect_array_entries(recv),
                     pos: 0,
-                    builder: RuntimeArrayBuilder::new(),
-                    next_cursor: 0,
+                    builder: RuntimeArrayBuilder::with_capacity(array_size(recv)),
                     changed: false,
                 }
             }
             (
                 RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
                 Some("filter"),
-            ) => {
-                let source_dense = array_len(recv) == array_size(recv);
-                CollectionIterKind::ArrayFilter {
-                    source: recv.clone(),
-                    source_dense,
-                    entries: collect_array_entries(recv),
-                    pos: 0,
-                    kept: RuntimeArrayBuilder::new(),
-                    dropped_any: false,
-                }
-            }
+            ) => CollectionIterKind::ArrayFilter {
+                source: recv.clone(),
+                pos: 0,
+                kept: RuntimeArrayBuilder::new(),
+                dropped_any: false,
+            },
             (
                 RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
                 Some("forEach"),
@@ -324,36 +310,16 @@ impl CollectionIterState {
     pub(crate) fn mark_gc(&self, marker: &mut GcMarker<'_, '_>) {
         marker.mark_value(&self.callback);
         match &self.kind {
-            CollectionIterKind::ArrayForEach { entries, .. } => {
-                for (_, v) in entries {
-                    marker.mark_value(v);
-                }
+            // What `filter` keeps is of the source, so is marked with it.
+            CollectionIterKind::ArrayForEach { source, .. }
+            | CollectionIterKind::ArrayFilter { source, .. } => {
+                marker.mark_value(source);
             }
             CollectionIterKind::ArrayMap {
-                source,
-                entries,
-                builder,
-                ..
+                source, builder, ..
             } => {
                 marker.mark_value(source);
-                for (_, v) in entries {
-                    marker.mark_value(v);
-                }
-                for v in builder.values_iter() {
-                    marker.mark_value(v);
-                }
-            }
-            CollectionIterKind::ArrayFilter {
-                source,
-                entries,
-                kept,
-                ..
-            } => {
-                marker.mark_value(source);
-                for (_, v) in entries {
-                    marker.mark_value(v);
-                }
-                for v in kept.values_iter() {
+                for (_, v) in builder.entries_to_mark() {
                     marker.mark_value(v);
                 }
             }
@@ -392,32 +358,25 @@ impl CollectionIterState {
     /// Advances to the next callback invocation or finishes the method call.
     pub(crate) fn next_step(mut self: Box<Self>) -> Result<IterStep, EvalError> {
         let next_args: Option<Vec<RuntimeValue>> = match &mut self.kind {
-            CollectionIterKind::ArrayForEach { entries, pos } => {
-                if *pos < entries.len() {
-                    let (idx, elem) = &entries[*pos];
-                    Some(vec![RuntimeValue::Data(Value::int(*idx)), elem.clone()])
+            CollectionIterKind::ArrayForEach { source, pos } => {
+                if let Some((idx, elem)) = array_present_at(source, *pos) {
+                    Some(vec![RuntimeValue::Data(Value::int(idx)), elem])
                 } else {
                     return Ok(IterStep::Done(None));
                 }
             }
             CollectionIterKind::ArrayMap {
                 source,
-                len,
-                entries,
                 pos,
                 builder,
-                next_cursor,
                 changed,
             } => {
-                if *pos < entries.len() {
-                    let (idx, elem) = &entries[*pos];
-                    Some(vec![RuntimeValue::Data(Value::int(*idx)), elem.clone()])
+                if let Some((idx, elem)) = array_present_at(source, *pos) {
+                    Some(vec![RuntimeValue::Data(Value::int(idx)), elem])
                 } else {
-                    if *len > *next_cursor {
-                        builder
-                            .push_holes(*len - *next_cursor)
-                            .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?;
-                    }
+                    builder
+                        .push_holes(array_len(source) - builder.len())
+                        .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?;
                     let res = if *changed {
                         let b = std::mem::replace(builder, RuntimeArrayBuilder::new());
                         b.finish()
@@ -430,17 +389,15 @@ impl CollectionIterState {
             }
             CollectionIterKind::ArrayFilter {
                 source,
-                source_dense,
-                entries,
                 pos,
                 kept,
                 dropped_any,
             } => {
-                if *pos < entries.len() {
-                    let (idx, elem) = &entries[*pos];
-                    Some(vec![RuntimeValue::Data(Value::int(*idx)), elem.clone()])
+                if let Some((idx, elem)) = array_present_at(source, *pos) {
+                    Some(vec![RuntimeValue::Data(Value::int(idx)), elem])
                 } else {
-                    let res = if !*dropped_any && *source_dense {
+                    let source_dense = array_len(source) == array_size(source);
+                    let res = if !*dropped_any && source_dense {
                         source.clone()
                     } else {
                         let b = std::mem::replace(kept, RuntimeArrayBuilder::new());
@@ -614,22 +571,18 @@ impl CollectionIterState {
                 *pos += 1;
             }
             CollectionIterKind::ArrayMap {
-                entries,
+                source,
                 pos,
                 builder,
-                next_cursor,
                 changed,
-                ..
             } => {
-                let (idx, orig) = &entries[*pos];
-                if *idx > *next_cursor {
-                    builder
-                        .push_holes(*idx - *next_cursor)
-                        .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
-                }
+                let (idx, orig) = array_present_at(source, *pos).expect("element just visited");
+                builder
+                    .push_holes(idx - builder.len())
+                    .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
                 match val {
                     Some(v) => {
-                        if !*changed && !v.same_identity(orig) {
+                        if !*changed && !v.same_identity(&orig) {
                             *changed = true;
                         }
                         builder
@@ -643,11 +596,10 @@ impl CollectionIterState {
                             .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
                     }
                 }
-                *next_cursor = *idx + 1;
                 *pos += 1;
             }
             CollectionIterKind::ArrayFilter {
-                entries,
+                source,
                 pos,
                 kept,
                 dropped_any,
@@ -655,7 +607,7 @@ impl CollectionIterState {
             } => {
                 let keep = expect_filter_bool(val, &call_span)?;
                 if keep {
-                    let elem = entries[*pos].1.clone();
+                    let (_, elem) = array_present_at(source, *pos).expect("element just visited");
                     kept.push(elem)
                         .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
                 } else {
@@ -755,22 +707,6 @@ pub(crate) fn check_string_map_utf16_bound(
         ));
     }
     Ok(next)
-}
-
-fn collect_array_entries(arr: &RuntimeValue) -> Vec<(usize, RuntimeValue)> {
-    match arr {
-        RuntimeValue::Data(Value::Array(a)) => {
-            let mut out = Vec::with_capacity(a.size());
-            for item in a.items() {
-                if let ArrayItem::Value { index, value } = item {
-                    out.push((index, RuntimeValue::Data(value.clone())));
-                }
-            }
-            out
-        }
-        RuntimeValue::RuntimeArray(a) => a.entries().to_vec(),
-        _ => Vec::new(),
-    }
 }
 
 fn expect_filter_bool(val: Option<RuntimeValue>, call_span: &Span) -> Result<bool, EvalError> {

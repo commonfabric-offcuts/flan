@@ -1754,7 +1754,7 @@ fn trace_runtime_value<'a, 'v>(
         }
         RuntimeValue::RuntimePickle(p) => {
             if seen_containers.insert(Arc::as_ptr(p) as usize) {
-                val_stack.push(&p.1);
+                val_stack.push(&p.payload);
             }
         }
         RuntimeValue::RuntimeMessage(m) => {

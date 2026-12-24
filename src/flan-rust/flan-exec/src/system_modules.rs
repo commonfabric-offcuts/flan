@@ -553,7 +553,7 @@ fn merge_module_with_builtin(
             .iter()
             .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
             .collect(),
-        RuntimeValue::RuntimeRecord(m) => m.as_ref().clone(),
+        RuntimeValue::RuntimeRecord(m) => m.to_map(),
         _ => unreachable!("built-in source is always a record"),
     };
 

@@ -952,189 +952,296 @@ impl SparseRuntimeArray {
     }
 }
 
-/// Builder for arrays of [`RuntimeValue`] that collapses to a pure
-/// [`FabricArray`] whenever all present elements are [`RuntimeValue::Data`].
-#[derive(Default)]
-pub(crate) struct RuntimeArrayBuilder {
-    passthrough: Option<RuntimeValue>,
-    len: usize,
-    entries: Vec<(usize, RuntimeValue)>,
-    all_data: bool,
+impl RuntimeContainer for SparseRuntimeArray {
+    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
+        for (_, value) in &mut self.entries {
+            move_container(value, stack);
+        }
+    }
+}
+
+impl Drop for SparseRuntimeArray {
+    fn drop(&mut self) {
+        drop_contents(self);
+    }
+}
+
+/// Builder for arrays of [`RuntimeValue`]. It holds plain data for as long as
+/// every element put in it is data, so that making one array of data from
+/// another copies no value into a [`RuntimeValue`] and back.
+pub(crate) enum RuntimeArrayBuilder {
+    /// Elements which are all data.
+    Data(FabricArrayBuilder),
+    /// Elements of any kind, once one which isn't data has been put in.
+    Runtime(SparseRuntimeArray),
 }
 
 impl RuntimeArrayBuilder {
+    /// Creates an empty builder.
     pub(crate) fn new() -> Self {
-        Self {
-            passthrough: None,
-            len: 0,
-            entries: Vec::new(),
-            all_data: true,
+        Self::Data(FabricArrayBuilder::new())
+    }
+
+    /// Creates an empty builder with room for `size` elements, not counting
+    /// holes, while they are all data.
+    pub(crate) fn with_capacity(size: usize) -> Self {
+        Self::Data(FabricArrayBuilder::with_capacity(size))
+    }
+
+    /// Returns the length so far, holes included.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Data(builder) => builder.len(),
+            Self::Runtime(array) => array.len(),
         }
     }
 
-    pub(crate) fn values_iter(&self) -> impl Iterator<Item = &RuntimeValue> {
-        self.passthrough
-            .iter()
-            .chain(self.entries.iter().map(|(_, v)| v))
-    }
-
-    fn materialize_passthrough(&mut self) {
-        let Some(arr) = self.passthrough.take() else {
-            return;
-        };
-        match &arr {
-            RuntimeValue::Data(Value::Array(a)) => {
-                for item in a.items() {
-                    if let ArrayItem::Value { index, value } = item {
-                        self.entries
-                            .push((index, RuntimeValue::Data(value.clone())));
-                    }
-                }
-                self.len = a.len();
-            }
-            RuntimeValue::RuntimeArray(a) => {
-                for (index, val) in a.entries() {
-                    if !matches!(val, RuntimeValue::Data(_)) {
-                        self.all_data = false;
-                    }
-                    self.entries.push((*index, val.clone()));
-                }
-                self.len = a.len();
-            }
-            _ => unreachable!("passthrough holds an Array"),
+    /// Returns the elements so far, each with its index, for the collector to
+    /// mark; or none if they are all data, which has nothing to mark.
+    pub(crate) fn entries_to_mark(&self) -> &[(usize, RuntimeValue)] {
+        match self {
+            Self::Data(_) => &[],
+            Self::Runtime(array) => array.entries(),
         }
     }
 
+    /// Appends one element.
     pub(crate) fn push(&mut self, value: RuntimeValue) -> Result<(), RuntimeError> {
-        self.materialize_passthrough();
-        if self.len >= MAX_ARRAY_LENGTH {
+        let len = self.len();
+        if len >= MAX_ARRAY_LENGTH {
             return Err(RuntimeError::array_too_long());
         }
-        if !matches!(value, RuntimeValue::Data(_)) {
-            self.all_data = false;
+        match (&mut *self, value) {
+            (Self::Data(builder), RuntimeValue::Data(value)) => builder.push_value(value)?,
+            (Self::Data(builder), value) => {
+                let mut entries: Vec<_> = mem::take(builder)
+                    .into_entries()
+                    .into_iter()
+                    .map(|(i, v)| (i, RuntimeValue::Data(v)))
+                    .collect();
+                entries.push((len, value));
+                *self = Self::Runtime(SparseRuntimeArray {
+                    len: len + 1,
+                    entries,
+                });
+            }
+            (Self::Runtime(array), value) => {
+                array.entries.push((len, value));
+                array.len += 1;
+            }
         }
-        self.entries.push((self.len, value));
-        self.len += 1;
         Ok(())
     }
 
+    /// Appends `count` holes.
     pub(crate) fn push_holes(&mut self, count: usize) -> Result<(), RuntimeError> {
-        if count == 0 {
-            return Ok(());
+        match self {
+            Self::Data(builder) => builder.push_holes(count as u64)?,
+            Self::Runtime(array) => {
+                array.len = array
+                    .len
+                    .checked_add(count)
+                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
+                    .ok_or_else(RuntimeError::array_too_long)?;
+            }
         }
-        self.materialize_passthrough();
-        let new_len = self
-            .len
-            .checked_add(count)
-            .filter(|&n| n <= MAX_ARRAY_LENGTH)
-            .ok_or_else(RuntimeError::array_too_long)?;
-        self.len = new_len;
         Ok(())
     }
 
+    /// Appends the elements and holes of `arr`.
     pub(crate) fn extend_from_runtime(&mut self, arr: &RuntimeValue) -> Result<(), RuntimeError> {
-        let add_len = match arr {
-            RuntimeValue::Data(Value::Array(a)) => a.len(),
-            RuntimeValue::RuntimeArray(a) => a.len(),
-            _ => unreachable!("extend_from_runtime expects an Array"),
-        };
-        if add_len == 0 {
-            return Ok(());
-        }
-        if self.len == 0 && self.passthrough.is_none() {
-            self.passthrough = Some(arr.clone());
-            self.len = add_len;
-            return Ok(());
-        }
-        self.materialize_passthrough();
         match arr {
             RuntimeValue::Data(Value::Array(a)) => {
-                let new_len = self
-                    .len
-                    .checked_add(a.len())
-                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
-                    .ok_or_else(RuntimeError::array_too_long)?;
-                let base = self.len;
                 for item in a.items() {
-                    if let ArrayItem::Value { index, value } = item {
-                        self.entries
-                            .push((base + index, RuntimeValue::Data(value.clone())));
+                    match item {
+                        ArrayItem::Value { value, .. } => {
+                            self.push(RuntimeValue::Data(value.clone()))?;
+                        }
+                        ArrayItem::Holes { count, .. } => self.push_holes(count)?,
                     }
                 }
-                self.len = new_len;
-                Ok(())
             }
             RuntimeValue::RuntimeArray(a) => {
-                let new_len = self
-                    .len
-                    .checked_add(a.len())
-                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
-                    .ok_or_else(RuntimeError::array_too_long)?;
-                let base = self.len;
-                for (index, val) in a.entries() {
-                    if !matches!(val, RuntimeValue::Data(_)) {
-                        self.all_data = false;
-                    }
-                    self.entries.push((base + *index, val.clone()));
+                let start = self.len();
+                for (index, value) in a.entries() {
+                    self.push_holes(start + index - self.len())?;
+                    self.push(value.clone())?;
                 }
-                self.len = new_len;
-                Ok(())
+                self.push_holes(start + a.len() - self.len())?;
             }
             _ => unreachable!("extend_from_runtime expects an Array"),
         }
+        Ok(())
     }
 
+    /// Makes an array of length `len` from its elements by index.
     pub(crate) fn from_sparse_map(
         len: usize,
         map: BTreeMap<usize, RuntimeValue>,
     ) -> Result<RuntimeValue, RuntimeError> {
-        if len > MAX_ARRAY_LENGTH {
-            return Err(RuntimeError::array_too_long());
+        let mut builder = Self::new();
+        for (index, value) in map {
+            builder.push_holes(index - builder.len())?;
+            builder.push(value)?;
         }
-        let all_data = map.values().all(|v| matches!(v, RuntimeValue::Data(_)));
-        let entries: Vec<(usize, RuntimeValue)> = map.into_iter().collect();
-        let builder = Self {
-            passthrough: None,
-            len,
-            entries,
-            all_data,
-        };
+        builder.push_holes(len - builder.len())?;
         builder.finish()
     }
 
-    pub(crate) fn finish(mut self) -> Result<RuntimeValue, RuntimeError> {
-        if let Some(arr) = self.passthrough.take() {
-            return Ok(arr);
+    /// Finishes building, and returns the array.
+    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
+        Ok(match self {
+            Self::Data(builder) => RuntimeValue::Data(Value::Array(builder.build())),
+            Self::Runtime(array) => RuntimeValue::RuntimeArray(Arc::new(array)),
+        })
+    }
+}
+
+/// Runtime `Record` holding at least one non-data [`RuntimeValue`]: a map,
+/// which it dereferences to.
+#[derive(Clone)]
+pub struct RuntimeRecordObject(BTreeMap<Wtf8String, RuntimeValue>);
+
+impl RuntimeRecordObject {
+    /// Wraps a map of a record's properties.
+    pub(crate) fn new(map: BTreeMap<Wtf8String, RuntimeValue>) -> Self {
+        Self(map)
+    }
+
+    /// Copies the map of the record's properties.
+    pub(crate) fn to_map(&self) -> BTreeMap<Wtf8String, RuntimeValue> {
+        self.0.clone()
+    }
+}
+
+impl std::ops::Deref for RuntimeRecordObject {
+    type Target = BTreeMap<Wtf8String, RuntimeValue>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl RuntimeContainer for RuntimeRecordObject {
+    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
+        for value in self.0.values_mut() {
+            move_container(value, stack);
         }
-        if !self.all_data {
-            self.all_data = self
-                .entries
-                .iter()
-                .all(|(_, v)| matches!(v, RuntimeValue::Data(_)));
+    }
+}
+
+impl Drop for RuntimeRecordObject {
+    fn drop(&mut self) {
+        drop_contents(self);
+    }
+}
+
+/// Builder for records of [`RuntimeValue`]. It holds plain data for as long as
+/// every value put in it is data, so that making one record of data from
+/// another copies no value into a [`RuntimeValue`] and back.
+pub(crate) enum RuntimeRecordBuilder {
+    /// Properties which are all data.
+    Data(BTreeMap<Wtf8String, Value>),
+    /// Properties of any kind, once one which isn't data has been put in.
+    Runtime(BTreeMap<Wtf8String, RuntimeValue>),
+}
+
+impl RuntimeRecordBuilder {
+    /// Creates an empty builder.
+    pub(crate) fn new() -> Self {
+        Self::Data(BTreeMap::new())
+    }
+
+    /// Creates a builder which starts with the properties of `record`.
+    pub(crate) fn from_record(record: &RuntimeValue) -> Self {
+        match record {
+            RuntimeValue::Data(Value::Record(r)) => Self::Data(r.to_map()),
+            RuntimeValue::RuntimeRecord(r) => Self::Runtime(r.to_map()),
+            _ => unreachable!("from_record expects a Record"),
         }
-        if self.all_data {
-            let mut builder = FabricArrayBuilder::new();
-            let mut cursor = 0usize;
-            for (index, val) in self.entries {
-                if index > cursor {
-                    builder.push_holes((index - cursor) as u64)?;
+    }
+
+    /// Puts in one property, in place of any which has the same key.
+    pub(crate) fn insert(&mut self, key: Wtf8String, value: RuntimeValue) {
+        match (&mut *self, value) {
+            (Self::Data(map), RuntimeValue::Data(value)) => {
+                map.insert(key, value);
+            }
+            (Self::Data(map), value) => {
+                let mut map: BTreeMap<_, _> = mem::take(map)
+                    .into_iter()
+                    .map(|(k, v)| (k, RuntimeValue::Data(v)))
+                    .collect();
+                map.insert(key, value);
+                *self = Self::Runtime(map);
+            }
+            (Self::Runtime(map), value) => {
+                map.insert(key, value);
+            }
+        }
+    }
+
+    /// Puts in each property of `record`.
+    pub(crate) fn extend_from_runtime(&mut self, record: &RuntimeValue) {
+        match record {
+            RuntimeValue::Data(Value::Record(r)) => {
+                for (key, value) in r.iter() {
+                    self.insert(key.clone(), RuntimeValue::Data(value.clone()));
                 }
-                let RuntimeValue::Data(ref v) = val else {
-                    unreachable!()
-                };
-                builder.push_value(v.clone())?;
-                cursor = index + 1;
             }
-            if self.len > cursor {
-                builder.push_holes((self.len - cursor) as u64)?;
+            RuntimeValue::RuntimeRecord(r) => {
+                for (key, value) in r.iter() {
+                    self.insert(key.clone(), value.clone());
+                }
             }
-            Ok(RuntimeValue::Data(Value::Array(builder.build())))
-        } else {
-            Ok(RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray {
-                len: self.len,
-                entries: self.entries,
-            })))
+            _ => unreachable!("extend_from_runtime expects a Record"),
         }
+    }
+
+    /// Takes out the property of the given key, if there is one.
+    pub(crate) fn remove(&mut self, key: &Wtf8String) {
+        match self {
+            Self::Data(map) => {
+                map.remove(key);
+            }
+            Self::Runtime(map) => {
+                map.remove(key);
+            }
+        }
+    }
+
+    /// Finishes building, and returns the record: of plain data if every value
+    /// left in it is data.
+    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
+        match self {
+            Self::Data(map) => {
+                let record = FabricRecord::from_map(map)?;
+                Ok(RuntimeValue::Data(Value::Record(record)))
+            }
+            Self::Runtime(map) => RuntimeValue::from_record_map(map),
+        }
+    }
+}
+
+/// Runtime `Pickle` whose payload contains at least one identity-bearing
+/// object.
+#[derive(Clone)]
+pub struct RuntimePickleObject {
+    /// The pickle's tag.
+    pub tag: Wtf8String,
+    /// The pickle's payload.
+    pub payload: RuntimeValue,
+}
+
+impl RuntimeContainer for RuntimePickleObject {
+    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
+        move_container(&mut self.payload, stack);
+    }
+}
+
+impl Drop for RuntimePickleObject {
+    fn drop(&mut self) {
+        drop_contents(self);
     }
 }
 
@@ -1198,9 +1305,22 @@ impl RuntimeMessageObject {
                 .iter()
                 .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
                 .collect(),
-            RuntimeValue::RuntimeRecord(r) => (**r).clone(),
+            RuntimeValue::RuntimeRecord(r) => r.to_map(),
             _ => unreachable!("RuntimeMessageObject.keywords is always a Record"),
         }
+    }
+}
+
+impl RuntimeContainer for RuntimeMessageObject {
+    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
+        move_container(&mut self.args, stack);
+        move_container(&mut self.keywords, stack);
+    }
+}
+
+impl Drop for RuntimeMessageObject {
+    fn drop(&mut self) {
+        drop_contents(self);
     }
 }
 
@@ -1297,28 +1417,16 @@ impl ErrorObject {
     }
 }
 
+impl RuntimeContainer for ErrorObject {
+    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
+        move_container(&mut self.problem, stack);
+        stack.extend(self.cause.take().map(RuntimeValue::Error));
+    }
+}
+
 impl Drop for ErrorObject {
     fn drop(&mut self) {
-        let mut stack: Vec<RuntimeValue> = Vec::new();
-        let mut cur_problem = mem::replace(&mut self.problem, RuntimeValue::Data(Value::Null));
-        drain_runtime_children(&mut cur_problem, &mut stack);
-        drop(cur_problem);
-        let mut cur = self.cause.take();
-        while let Some(arc) = cur {
-            match Arc::try_unwrap(arc) {
-                Ok(mut inner) => {
-                    let mut inner_problem =
-                        mem::replace(&mut inner.problem, RuntimeValue::Data(Value::Null));
-                    drain_runtime_children(&mut inner_problem, &mut stack);
-                    drop(inner_problem);
-                    cur = inner.cause.take();
-                }
-                Err(_) => break,
-            }
-        }
-        while let Some(mut child) = stack.pop() {
-            drain_runtime_children(&mut child, &mut stack);
-        }
+        drop_contents(self);
     }
 }
 
@@ -1334,8 +1442,7 @@ pub(crate) fn project_problem_pickle(problem: &RuntimeValue) -> Option<FabricPic
     match problem {
         RuntimeValue::Data(Value::Pickle(p)) => Some(p.clone()),
         RuntimeValue::RuntimePickle(rp) => {
-            let (tag, payload) = rp.as_ref();
-            let RuntimeValue::RuntimeRecord(map) = payload else {
+            let RuntimeValue::RuntimeRecord(map) = &rp.payload else {
                 return None;
             };
             let mut data_map = BTreeMap::new();
@@ -1345,7 +1452,7 @@ pub(crate) fn project_problem_pickle(problem: &RuntimeValue) -> Option<FabricPic
                 }
             }
             let rec = FabricRecord::from_map(data_map).ok()?;
-            FabricPickle::new(tag.clone(), Value::Record(rec)).ok()
+            FabricPickle::new(rp.tag.clone(), Value::Record(rec)).ok()
         }
         _ => None,
     }
@@ -1413,7 +1520,7 @@ impl ErrorObject {
     pub fn is_self_located(&self) -> bool {
         match &self.problem {
             RuntimeValue::Data(Value::Pickle(p)) => flan_data_model::is_self_located_tag(p.tag()),
-            RuntimeValue::RuntimePickle(p) => flan_data_model::is_self_located_tag(&p.0),
+            RuntimeValue::RuntimePickle(p) => flan_data_model::is_self_located_tag(&p.tag),
             _ => false,
         }
     }
@@ -2334,9 +2441,9 @@ pub enum RuntimeValue {
     /// An array containing at least one identity-bearing object.
     RuntimeArray(Arc<SparseRuntimeArray>),
     /// A record containing at least one identity-bearing object.
-    RuntimeRecord(Arc<BTreeMap<Wtf8String, RuntimeValue>>),
+    RuntimeRecord(Arc<RuntimeRecordObject>),
     /// A pickle whose payload contains at least one identity-bearing object.
-    RuntimePickle(Arc<(Wtf8String, RuntimeValue)>),
+    RuntimePickle(Arc<RuntimePickleObject>),
     /// A message whose arguments or keywords contain at least one
     /// identity-bearing object.
     RuntimeMessage(Arc<RuntimeMessageObject>),
@@ -2535,9 +2642,9 @@ fn drive_runtime_debug_stack(
                     });
                 }
                 RuntimeValue::RuntimePickle(inner) => {
-                    write!(f, "RuntimePickle(({:?}, ", inner.0)?;
+                    write!(f, "RuntimePickle(({:?}, ", inner.tag)?;
                     stack.push(RuntimeDebugStep::Str("))"));
-                    stack.push(RuntimeDebugStep::Val(&inner.1));
+                    stack.push(RuntimeDebugStep::Val(&inner.payload));
                 }
                 RuntimeValue::RuntimeMessage(msg) => {
                     write!(
@@ -2592,58 +2699,48 @@ fn drive_runtime_debug_stack(
     Ok(())
 }
 
-impl Drop for RuntimeValue {
-    fn drop(&mut self) {
-        let mut stack: Vec<RuntimeValue> = Vec::new();
-        drain_runtime_children(self, &mut stack);
-        while let Some(mut child) = stack.pop() {
-            drain_runtime_children(&mut child, &mut stack);
-        }
+// ---------------------------------------------------------------------------
+// Iterative drop for container types
+// ---------------------------------------------------------------------------
+
+/// What holds runtime values, and so can nest to any depth. Each is dropped by
+/// [`drop_contents`], as the data model's containers are by code of their own,
+/// so that no depth of nesting overflows the thread's stack.
+trait RuntimeContainer {
+    /// Moves each container directly inside this one onto `stack`.
+    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>);
+}
+
+/// Moves `value` onto `stack`, if it could be a [`RuntimeContainer`], leaving
+/// `null` in its place. Data holds no runtime values, so it stays.
+fn move_container(value: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
+    if !matches!(value, RuntimeValue::Data(_)) {
+        stack.push(mem::replace(value, RuntimeValue::Data(Value::Null)));
     }
 }
 
-fn drain_runtime_children(val: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
-    match val {
-        RuntimeValue::Error(arc) => {
-            if let Some(err) = Arc::get_mut(arc) {
-                stack.push(mem::replace(
-                    &mut err.problem,
-                    RuntimeValue::Data(Value::Null),
-                ));
-                if let Some(cause) = err.cause.take() {
-                    stack.push(RuntimeValue::Error(cause));
-                }
-            }
+/// Drops what is inside a container which is being dropped, with a stack of its
+/// own in place of recursion.
+fn drop_contents(container: &mut impl RuntimeContainer) {
+    /// Empties a container which nothing else shares, so that dropping it drops
+    /// nothing more.
+    fn empty_unshared<T: RuntimeContainer>(container: Arc<T>, stack: &mut Vec<RuntimeValue>) {
+        if let Some(mut container) = Arc::into_inner(container) {
+            container.move_containers(stack);
         }
-        RuntimeValue::RuntimeArray(arc) => {
-            if let Some(arr) = Arc::get_mut(arc) {
-                for (_, elem) in mem::take(&mut arr.entries) {
-                    stack.push(elem);
-                }
-            }
+    }
+
+    let mut stack = Vec::new();
+    container.move_containers(&mut stack);
+    while let Some(value) = stack.pop() {
+        match value {
+            RuntimeValue::Error(e) => empty_unshared(e, &mut stack),
+            RuntimeValue::RuntimeArray(a) => empty_unshared(a, &mut stack),
+            RuntimeValue::RuntimeRecord(r) => empty_unshared(r, &mut stack),
+            RuntimeValue::RuntimePickle(p) => empty_unshared(p, &mut stack),
+            RuntimeValue::RuntimeMessage(m) => empty_unshared(m, &mut stack),
+            _ => {}
         }
-        RuntimeValue::RuntimeRecord(arc) => {
-            if let Some(map) = Arc::get_mut(arc) {
-                for (_, v) in mem::take(map) {
-                    stack.push(v);
-                }
-            }
-        }
-        RuntimeValue::RuntimePickle(arc) => {
-            if let Some((_, payload)) = Arc::get_mut(arc) {
-                stack.push(mem::replace(payload, RuntimeValue::Data(Value::Null)));
-            }
-        }
-        RuntimeValue::RuntimeMessage(arc) => {
-            if let Some(msg) = Arc::get_mut(arc) {
-                stack.push(mem::replace(&mut msg.args, RuntimeValue::Data(Value::Null)));
-                stack.push(mem::replace(
-                    &mut msg.keywords,
-                    RuntimeValue::Data(Value::Null),
-                ));
-            }
-        }
-        _ => {}
     }
 }
 
@@ -2671,13 +2768,13 @@ impl RuntimeValue {
             let data_map: BTreeMap<Wtf8String, Value> = map
                 .into_iter()
                 .map(|(k, v)| match v {
-                    RuntimeValue::Data(ref dv) => (k, dv.clone()),
+                    RuntimeValue::Data(dv) => (k, dv),
                     _ => unreachable!(),
                 })
                 .collect();
             Ok(Self::Data(Value::Record(FabricRecord::from_map(data_map)?)))
         } else {
-            Ok(Self::RuntimeRecord(Arc::new(map)))
+            Ok(Self::RuntimeRecord(Arc::new(RuntimeRecordObject::new(map))))
         }
     }
 
@@ -2688,8 +2785,11 @@ impl RuntimeValue {
             return Err(RuntimeError::symbol_too_long());
         }
         match payload {
-            RuntimeValue::Data(ref v) => Ok(Self::Data(Value::pickle(tag, v.clone())?)),
-            other => Ok(Self::RuntimePickle(Arc::new((tag, other)))),
+            RuntimeValue::Data(v) => Ok(Self::Data(Value::pickle(tag, v)?)),
+            payload => Ok(Self::RuntimePickle(Arc::new(RuntimePickleObject {
+                tag,
+                payload,
+            }))),
         }
     }
 
@@ -2705,21 +2805,24 @@ impl RuntimeValue {
         if name.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
         }
-        match (&args, &keywords) {
+        match (args, keywords) {
             (RuntimeValue::Data(Value::Array(a)), None) => {
-                let msg = FabricMessage::new_preserving_keywords(name, a.clone(), None)?;
+                let msg = FabricMessage::new_preserving_keywords(name, a, None)?;
                 Ok(Self::Data(Value::Message(msg)))
             }
             (RuntimeValue::Data(Value::Array(a)), Some(RuntimeValue::Data(Value::Record(r)))) => {
-                let msg = FabricMessage::new_preserving_keywords(name, a.clone(), Some(r.clone()))?;
+                let msg = FabricMessage::new_preserving_keywords(name, a, Some(r))?;
                 Ok(Self::Data(Value::Message(msg)))
             }
-            (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), kw_opt) => {
-                let kw = match kw_opt {
+            (
+                args @ (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)),
+                keywords,
+            ) => {
+                let keywords = match keywords {
                     None => RuntimeValue::Data(Value::Record(FabricMessage::shared_no_keywords())),
                     Some(
                         r @ (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)),
-                    ) => r.clone(),
+                    ) => r,
                     _ => {
                         unreachable!("from_message_containers requires validated Array and Record")
                     }
@@ -2727,7 +2830,7 @@ impl RuntimeValue {
                 Ok(Self::RuntimeMessage(Arc::new(RuntimeMessageObject {
                     name,
                     args,
-                    keywords: kw,
+                    keywords,
                 })))
             }
             _ => unreachable!("from_message_containers requires validated Array and Record"),
@@ -3659,11 +3762,11 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 if !Arc::ptr_eq(x, y) {
                     let next = depth + 1;
                     check_depth(next)?;
-                    if x.0 != y.0 {
+                    if x.tag != y.tag {
                         return Ok(false);
                     }
-                    a = CmpVal::Runtime(&x.1);
-                    b = CmpVal::Runtime(&y.1);
+                    a = CmpVal::Runtime(&x.payload);
+                    b = CmpVal::Runtime(&y.payload);
                     depth = next;
                     continue;
                 }
@@ -3671,21 +3774,21 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
             (CmpVal::Data(Value::Pickle(x)), CmpVal::Runtime(RuntimeValue::RuntimePickle(y))) => {
                 let next = depth + 1;
                 check_depth(next)?;
-                if x.tag() != &y.0 {
+                if x.tag() != &y.tag {
                     return Ok(false);
                 }
                 a = CmpVal::Data(x.payload());
-                b = CmpVal::Runtime(&y.1);
+                b = CmpVal::Runtime(&y.payload);
                 depth = next;
                 continue;
             }
             (CmpVal::Runtime(RuntimeValue::RuntimePickle(x)), CmpVal::Data(Value::Pickle(y))) => {
                 let next = depth + 1;
                 check_depth(next)?;
-                if &x.0 != y.tag() {
+                if &x.tag != y.tag() {
                     return Ok(false);
                 }
-                a = CmpVal::Runtime(&x.1);
+                a = CmpVal::Runtime(&x.payload);
                 b = CmpVal::Data(y.payload());
                 depth = next;
                 continue;
@@ -3893,12 +3996,12 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     if !Arc::ptr_eq(x, y) {
                         let next = depth + 1;
                         check_depth(next)?;
-                        let tord = x.0.cmp(&y.0);
+                        let tord = x.tag.cmp(&y.tag);
                         if tord != Ordering::Equal {
                             return Ok(tord);
                         }
-                        a = CmpVal::Runtime(&x.1);
-                        b = CmpVal::Runtime(&y.1);
+                        a = CmpVal::Runtime(&x.payload);
+                        b = CmpVal::Runtime(&y.payload);
                         depth = next;
                         continue;
                     }
@@ -3909,12 +4012,12 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                 ) => {
                     let next = depth + 1;
                     check_depth(next)?;
-                    let tord = x.tag().cmp(&y.0);
+                    let tord = x.tag().cmp(&y.tag);
                     if tord != Ordering::Equal {
                         return Ok(tord);
                     }
                     a = CmpVal::Data(x.payload());
-                    b = CmpVal::Runtime(&y.1);
+                    b = CmpVal::Runtime(&y.payload);
                     depth = next;
                     continue;
                 }
@@ -3924,11 +4027,11 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                 ) => {
                     let next = depth + 1;
                     check_depth(next)?;
-                    let tord = x.0.cmp(y.tag());
+                    let tord = x.tag.cmp(y.tag());
                     if tord != Ordering::Equal {
                         return Ok(tord);
                     }
-                    a = CmpVal::Runtime(&x.1);
+                    a = CmpVal::Runtime(&x.payload);
                     b = CmpVal::Data(y.payload());
                     depth = next;
                     continue;
@@ -4440,7 +4543,7 @@ impl<'a> ObjectWalk<'a> {
                     {
                         continue;
                     }
-                    let payload = &pickle.1;
+                    let payload = &pickle.payload;
                     if !matches!(payload, RuntimeValue::Data(_)) {
                         pending.push((payload, inner));
                     }
@@ -5275,7 +5378,7 @@ fn write_runtime_value_inner(
                                 max: BigInt::from(MAX_COMPARE_DEPTH),
                             }));
                         }
-                        let (tag, payload) = inner.as_ref();
+                        let RuntimePickleObject { tag, payload } = inner.as_ref();
                         let tag_text = format_debug_tag(tag, true, indented);
                         sink.emit(SpanKind::Type, &format!("#{tag_text}"));
                         if max_depth.is_some_and(|m| next_depth > m) {
@@ -5440,17 +5543,18 @@ fn emit_identity_wtf8(
 mod tests {
     use std::cmp::Ordering;
 
-    use flan_data_model::{FabricArrayBuilder, IntraCompare, Value};
+    use flan_data_model::{FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, Value};
     use std::sync::Arc;
 
     use flan_fval1::Layout;
     use flan_util::Wtf8String;
 
     use super::{
-        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder, RuntimeValue,
-        stringify_runtime_debug,
+        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder,
+        RuntimeRecordBuilder, RuntimeValue, SparseRuntimeArray, stringify_runtime_debug,
     };
     use crate::heap::{BreakerHandle, BreakerId};
+    use crate::methods::record_map;
 
     fn test_intrinsics() -> RuntimeValue {
         RuntimeValue::Intrinsics {
@@ -5465,50 +5569,329 @@ mod tests {
         }
     }
 
-    #[test]
-    fn drops_deep_runtime_containers_iteratively_on_1mib_stack() {
-        let handle = std::thread::Builder::new()
+    /// Runs `body` on a thread with a stack of 1 MiB.
+    fn on_1mib_stack(body: impl FnOnce() + Send + 'static) {
+        std::thread::Builder::new()
             .stack_size(1024 * 1024)
-            .spawn(|| {
-                let mut val = test_intrinsics();
-                for _ in 0..200_000 {
-                    let mut b = RuntimeArrayBuilder::new();
-                    b.push(val).unwrap();
-                    val = b.finish().unwrap();
-                }
-                drop(val);
-            })
-            .expect("spawn 1 MiB thread");
-        handle
+            .spawn(body)
+            .expect("spawn 1 MiB thread")
             .join()
-            .expect("1 MiB thread dropped deep RuntimeArray cleanly");
+            .expect("1 MiB thread finished cleanly");
+    }
+
+    /// Each way in which one runtime value can be directly inside another.
+    #[derive(Clone, Copy, Debug)]
+    enum Nesting {
+        ArrayElement,
+        RecordValue,
+        PicklePayload,
+        MessageArg,
+        MessageKeyword,
+        ErrorProblem,
+        ErrorCause,
+    }
+
+    impl Nesting {
+        const ALL: [Self; 7] = [
+            Self::ArrayElement,
+            Self::RecordValue,
+            Self::PicklePayload,
+            Self::MessageArg,
+            Self::MessageKeyword,
+            Self::ErrorProblem,
+            Self::ErrorCause,
+        ];
+
+        /// Puts `val` inside a new container, in this way. For a cause, `val`
+        /// is first made the problem of an error, unless it is an error.
+        fn wrap(self, val: RuntimeValue) -> RuntimeValue {
+            let array_of = |val| {
+                let mut b = RuntimeArrayBuilder::new();
+                b.push(val).unwrap();
+                b.finish().unwrap()
+            };
+            let record_of =
+                |val| RuntimeValue::from_record_map([(Wtf8String::from("k"), val)].into()).unwrap();
+            let error_of = |problem, cause| {
+                let stack = ErrorStack::Raw(Vec::new());
+                Arc::new(ErrorObject::new(10, problem, cause, stack))
+            };
+            let message_of = |args, keywords| {
+                RuntimeValue::from_message_containers(Wtf8String::from("m"), args, keywords)
+                    .unwrap()
+            };
+            let no_args = || RuntimeValue::Data(Value::Array(FabricArray::empty()));
+
+            match self {
+                Self::ArrayElement => array_of(val),
+                Self::RecordValue => record_of(val),
+                Self::PicklePayload => {
+                    RuntimeValue::from_pickle(Wtf8String::from("P@1"), val).unwrap()
+                }
+                Self::MessageArg => message_of(array_of(val), None),
+                Self::MessageKeyword => message_of(no_args(), Some(record_of(val))),
+                Self::ErrorProblem => RuntimeValue::Error(error_of(val, None)),
+                Self::ErrorCause => {
+                    let cause = match val {
+                        RuntimeValue::Error(e) => e,
+                        other => error_of(other, None),
+                    };
+                    let problem = RuntimeValue::Data(Value::Null);
+                    RuntimeValue::Error(error_of(problem, Some(cause)))
+                }
+            }
+        }
     }
 
     #[test]
-    fn drops_deep_error_cause_chain_iteratively_on_1mib_stack() {
-        let handle = std::thread::Builder::new()
-            .stack_size(1024 * 1024)
-            .spawn(|| {
-                let mut err = Arc::new(ErrorObject::new(
-                    10,
-                    RuntimeValue::Data(Value::Null),
-                    None,
-                    ErrorStack::Raw(Vec::new()),
-                ));
-                for i in 11..110_011i64 {
-                    err = Arc::new(ErrorObject::new(
-                        i,
-                        RuntimeValue::Data(Value::Null),
-                        Some(err),
-                        ErrorStack::Raw(Vec::new()),
-                    ));
+    fn drops_each_kind_of_deep_nesting_on_1mib_stack() {
+        on_1mib_stack(|| {
+            for nesting in Nesting::ALL {
+                let mut val = test_intrinsics();
+                for _ in 0..100_000 {
+                    val = nesting.wrap(val);
                 }
-                drop(err);
-            })
-            .expect("spawn 1 MiB thread");
-        handle
-            .join()
-            .expect("1 MiB thread dropped 110,000-deep ErrorObject cause chain cleanly");
+                drop(val);
+            }
+        });
+    }
+
+    #[test]
+    fn drops_deep_mixtures_of_nesting_on_1mib_stack() {
+        on_1mib_stack(|| {
+            // Each kind of nesting comes directly inside each kind, itself
+            // included, in stretches long enough to overflow if any one pair
+            // were dropped by recursion.
+            for outer in Nesting::ALL {
+                for inner in Nesting::ALL {
+                    let mut val = test_intrinsics();
+                    for _ in 0..20_000 {
+                        val = outer.wrap(inner.wrap(val));
+                    }
+                    drop(val);
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn drops_deep_data_inside_deep_runtime_containers_on_1mib_stack() {
+        on_1mib_stack(|| {
+            let deep_data = || {
+                let mut data = Value::int(1);
+                for _ in 0..50_000 {
+                    data = Value::Array(FabricArray::from_values(vec![data]).unwrap());
+                }
+                RuntimeValue::Data(data)
+            };
+            let mut val = test_intrinsics();
+            for i in 0..100_000 {
+                // Data at the top, the middle, and the bottom, beside what nests.
+                if i % 50_000 == 0 {
+                    let mut b = RuntimeArrayBuilder::new();
+                    b.push(deep_data()).unwrap();
+                    b.push(val).unwrap();
+                    b.push(deep_data()).unwrap();
+                    val = b.finish().unwrap();
+                }
+                val = Nesting::ALL[i % Nesting::ALL.len()].wrap(val);
+            }
+            drop(val);
+            drop(Nesting::ErrorProblem.wrap(deep_data()));
+        });
+    }
+
+    #[test]
+    fn dropping_a_container_leaves_what_it_shares() {
+        for outer in Nesting::ALL {
+            for inner in Nesting::ALL {
+                let shared = inner.wrap(test_intrinsics());
+                let before = format!("{shared:?}");
+                let held = outer.wrap(shared.clone());
+                let held_before = format!("{held:?}");
+
+                drop(held.clone());
+                assert_eq!(format!("{held:?}"), held_before, "{outer:?} of {inner:?}");
+                drop(held);
+                assert_eq!(format!("{shared:?}"), before, "{outer:?} of {inner:?}");
+            }
+        }
+    }
+
+    /// Calls `check` with every sequence of `len` of the given `ops`.
+    fn for_each_sequence<T>(ops: &[T], len: u32, check: impl Fn(&[&T])) {
+        for n in 0..ops.len().pow(len) {
+            let sequence: Vec<&T> = (0..len)
+                .map(|i| &ops[n / ops.len().pow(i) % ops.len()])
+                .collect();
+            check(&sequence);
+        }
+    }
+
+    #[test]
+    fn record_builder_makes_plain_data_just_when_all_is_data() {
+        #[derive(Debug)]
+        enum Op {
+            Insert(&'static str, RuntimeValue),
+            Extend(RuntimeValue),
+            Remove(&'static str),
+        }
+
+        let one = || RuntimeValue::Data(Value::int(1));
+        let two = || RuntimeValue::Data(Value::int(2));
+        let object = || RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int));
+        let record_of = |properties: &[(&str, RuntimeValue)]| {
+            let map = properties
+                .iter()
+                .map(|(k, v)| (Wtf8String::from(*k), v.clone()))
+                .collect();
+            RuntimeValue::from_record_map(map).unwrap()
+        };
+        let ops = [
+            Op::Insert("a", one()),
+            Op::Insert("a", object()),
+            Op::Insert("b", object()),
+            Op::Extend(record_of(&[("a", two()), ("c", one())])),
+            Op::Extend(record_of(&[("b", two()), ("c", object())])),
+            Op::Remove("a"),
+            Op::Remove("c"),
+        ];
+        let starts = [
+            record_of(&[]),
+            record_of(&[("a", two()), ("b", one())]),
+            record_of(&[("a", object()), ("b", one())]),
+        ];
+
+        for start in starts {
+            for_each_sequence(&ops, 4, |sequence| {
+                let mut builder = RuntimeRecordBuilder::from_record(&start);
+                let mut expected = record_map(&start);
+                for op in sequence {
+                    match op {
+                        Op::Insert(key, value) => {
+                            builder.insert(Wtf8String::from(*key), value.clone());
+                            expected.insert(Wtf8String::from(*key), value.clone());
+                        }
+                        Op::Extend(record) => {
+                            builder.extend_from_runtime(record);
+                            expected.extend(record_map(record));
+                        }
+                        Op::Remove(key) => {
+                            builder.remove(&Wtf8String::from(*key));
+                            expected.remove(&Wtf8String::from(*key));
+                        }
+                    }
+                }
+
+                // The debug form shows which kind of record it is.
+                let expected = RuntimeValue::from_record_map(expected).unwrap();
+                let got = builder.finish().unwrap();
+                assert_eq!(
+                    format!("{got:?}"),
+                    format!("{expected:?}"),
+                    "{start:?} then {sequence:?}"
+                );
+            });
+        }
+    }
+
+    #[test]
+    fn array_builder_makes_plain_data_just_when_all_is_data() {
+        #[derive(Debug)]
+        enum Op {
+            Push(RuntimeValue),
+            PushHoles(usize),
+            Extend(Vec<Option<RuntimeValue>>),
+        }
+
+        let one = || RuntimeValue::Data(Value::int(1));
+        let two = || RuntimeValue::Data(Value::int(2));
+        let object = || RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int));
+        /// Makes an array of the given slots without the builder.
+        fn array_of(slots: &[Option<RuntimeValue>]) -> RuntimeValue {
+            let data: Option<Vec<Option<Value>>> = slots
+                .iter()
+                .map(|slot| match slot {
+                    None => Some(None),
+                    Some(RuntimeValue::Data(v)) => Some(Some(v.clone())),
+                    Some(_) => None,
+                })
+                .collect();
+            match data {
+                Some(data) => {
+                    RuntimeValue::Data(Value::Array(FabricArray::from_slots(data).unwrap()))
+                }
+                None => RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray {
+                    len: slots.len(),
+                    entries: slots
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, slot)| Some((i, slot.clone()?)))
+                        .collect(),
+                })),
+            }
+        }
+        let ops = [
+            Op::Push(one()),
+            Op::Push(object()),
+            Op::PushHoles(0),
+            Op::PushHoles(2),
+            Op::Extend(vec![]),
+            Op::Extend(vec![Some(one()), Some(two())]),
+            Op::Extend(vec![None, Some(two()), None]),
+            Op::Extend(vec![None, Some(object()), None, Some(one()), None]),
+        ];
+
+        for_each_sequence(&ops, 4, |sequence| {
+            let mut builder = RuntimeArrayBuilder::new();
+            let mut slots: Vec<Option<RuntimeValue>> = Vec::new();
+            for op in sequence {
+                match op {
+                    Op::Push(value) => {
+                        builder.push(value.clone()).unwrap();
+                        slots.push(Some(value.clone()));
+                    }
+                    Op::PushHoles(count) => {
+                        builder.push_holes(*count).unwrap();
+                        slots.extend(vec![None; *count]);
+                    }
+                    Op::Extend(more) => {
+                        builder.extend_from_runtime(&array_of(more)).unwrap();
+                        slots.extend(more.iter().cloned());
+                    }
+                }
+                assert_eq!(builder.len(), slots.len(), "{sequence:?}");
+            }
+
+            // The debug form shows which kind of array it is.
+            let expected = format!("{:?}", array_of(&slots));
+            let got = builder.finish().unwrap();
+            assert_eq!(format!("{got:?}"), expected, "{sequence:?}");
+
+            let by_index = slots
+                .iter()
+                .enumerate()
+                .filter_map(|(i, slot)| Some((i, slot.clone()?)))
+                .collect();
+            let got = RuntimeArrayBuilder::from_sparse_map(slots.len(), by_index).unwrap();
+            assert_eq!(format!("{got:?}"), expected, "{sequence:?}, by index");
+        });
+    }
+
+    #[test]
+    fn array_builder_stops_at_the_longest_length() {
+        for value in [RuntimeValue::Data(Value::int(1)), test_intrinsics()] {
+            let mut builder = RuntimeArrayBuilder::new();
+            builder.push(value.clone()).unwrap();
+            assert!(builder.push_holes(MAX_ARRAY_LENGTH).is_err());
+            assert!(builder.push_holes(usize::MAX).is_err());
+            builder.push_holes(MAX_ARRAY_LENGTH - 1).unwrap();
+            builder.push_holes(0).unwrap();
+            assert!(builder.push_holes(1).is_err());
+            assert!(builder.push(RuntimeValue::Data(Value::int(2))).is_err());
+            assert!(builder.push(test_intrinsics()).is_err());
+            assert_eq!(builder.len(), MAX_ARRAY_LENGTH);
+        }
     }
 
     #[test]
