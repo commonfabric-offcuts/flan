@@ -167,6 +167,8 @@ export class TimeCase {
       (n) => `"${'a'.repeat(n)}b".locateSeq("aaaaaaaab")`),
     new TimeCase('a string as an array', 60000,
       (n) => `("${'a\u{1f600}'.repeat(n)}" as Array).length`),
+    new TimeCase('a string grown by a template', 6000,
+      (n) => `let s = ""; let i = 0; while (i < ${n}) { s = \`${'${s}c'}\`; i += 1 }; => s.length`),
     new TimeCase('indexing a string', 15000,
       (n) => `const s = "${'a\u{1f600}'.repeat(n)}"; let i = 0; let c = 0; while (i < s.length) { if (s[i] == "a") { c += 1 }; i += 1 }; => c`),
 
