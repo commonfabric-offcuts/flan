@@ -13,3 +13,20 @@ $ session flan --tty=none -- 'class A { constructor(-) { } }' Enter \
 (entry #3):1:1-11: Function takes 1 argument; got 2.
 >
 --
+
+# An entry's program waits on a call into another vat as any program does, so a
+# function of an entry's cannot be called back. The session goes on.
+
+$ session flan --tty=none -- \
+  'const f = vats.make(dataFormats.flanCode.parse("=> fn (g) => g(1)")).init()' \
+  Enter 'fn g(x) => x' Enter 'f(g)' Enter 'g(2)' Enter 'f(Int)' Enter Ctrl-D
+> const f = vats.make(dataFormats.flanCode.parse("=> fn (g) => g(1)")).init()
+> fn g(x) => x
+> f(g)
+(text)@13+4: Cannot call into a vat which is waiting on a call of its own.
+> g(2)
+2
+> f(Int)
+(text)@13+4: Cannot call `Int`: it has no method `op ()`.
+>
+--

@@ -136,10 +136,10 @@ core:options, true, true
 $ flan vat.flan
 raised in the vat: child@118+7: *infix +, fails
 map: child@118+7: *infix +, fails
-called back: vat.flan@1070+7: *infix +, back
-ends: vat.flan@1117+12: *op (), (none)
-ended: vat.flan@1168+14: *op (), (none)
-ended, called back: vat.flan@1221+21: *map, (none)
+in a third vat: other@17+7: *infix +, back
+ends: vat.flan@1194+12: *op (), (none)
+ended: vat.flan@1245+14: *op (), (none)
+ended, by `map`: vat.flan@1298+21: *map, (none)
 --
 
 #

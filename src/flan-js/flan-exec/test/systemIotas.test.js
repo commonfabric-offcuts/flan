@@ -67,7 +67,7 @@ const exportsOf = (vat) => {
 const makeTopLevel = (text, write) => {
   const caller = new IotaFactory();
   const handle = VatMaker.STANDARD.make(
-    FlanParser.parseTopLevelProgram(text, null, 'it'), caller);
+    FlanParser.parseTopLevelProgram(text, null, 'it'), caller, true);
   const stream = new FabricOutputStream(caller.makeIota(),
     { printStr: () => null, printValue: write });
   const face   = handle.init([], new Map([

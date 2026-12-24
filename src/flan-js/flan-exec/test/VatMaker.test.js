@@ -864,11 +864,39 @@ describe('VatMaker', () => {
     });
     const handle = VatMaker.STANDARD.make(
       FlanParser.parseProgram('f()\n=> f.iota.sequence < intrinsics.iota().sequence'),
-      caller, false, new FabricRecord([['f', object], ['g', object]]));
+      caller, true, new FabricRecord([['f', object], ['g', object]]));
 
     expect(calls).toStrictEqual([]);
     expect(handle.init([], null)).toBe(FabricBoolean.TRUE);
     expect(calls).toStrictEqual(['f']);
+  });
+
+  test('lets a vat call a function of a host which waits on it, but not one of a vat which does', () => {
+    const program = FlanParser.parseProgram('=> fn () => f()');
+    const faceFor = (/** @type {boolean} */ forHost) => {
+      const caller = new IotaFactory();
+      /** @type {*} */
+      let   inner  = null;
+      const f      = new FabricFunction(caller.makeIota('f'), 0, () =>
+        ((inner === null) ? new FabricInt(1n) : inner()));
+      const faceOf = () => VatMaker.STANDARD.make(program, caller, forHost,
+        new FabricRecord([['f', f]])).init([], null);
+      const face   = /** @type {*} */ (faceOf());
+      const other  = /** @type {*} */ (faceOf());
+
+      return () => {
+        // The first call of the function calls another vat, which calls it.
+        inner = () => {
+          inner = null;
+          return other.forward('op ()', [], new Map());
+        };
+
+        return face.forward('op ()', [], new Map());
+      };
+    };
+
+    expect(faceFor(true)()).toStrictEqual(new FabricInt(1n));
+    expect(problemOf(faceFor(false))).toBe('core.problem.VatBlocked@1');
   });
 
   test('refuses an unbound variable at the making, with `main` or without', () => {

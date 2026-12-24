@@ -94,7 +94,10 @@ export final class Vats extends Object {
       it](../../../../../docs/flan/vats.md#what-crosses). Each name
       which the program uses free is bound to the entry of that name. The
       program has no use of the other entries. Left out, it is the same as an
-      empty record.
+      empty record. An object of the making vat's own, such as a function, is of
+      little use in it, since that vat takes no calls [while it
+      waits](../../../../../docs/flan/vats.md#runs-are-synchronous) on one into
+      the new vat.
   * returns: The vat.
   ---
   public make(

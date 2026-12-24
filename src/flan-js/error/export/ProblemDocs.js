@@ -1340,6 +1340,13 @@ export class ProblemDocs {
           'Printing a string which has an unpaired surrogate.'
       }],
 
+      ['VatBlocked', {
+        doc:
+          'A call of a [vat](./vats.md) which is itself waiting on a call of '
+          + 'another: none of its code can run until that returns (see [runs '
+          + 'are synchronous](./vats.md#runs-are-synchronous)).'
+      }],
+
       ['VatEnded', {
         doc:
           'A call of a [vat](./vats.md) which has ended, or the '

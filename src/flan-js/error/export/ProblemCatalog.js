@@ -1034,6 +1034,9 @@ export class ProblemCatalog {
       ['UnpairedSurrogateNotPrintable', '',
         () => 'Cannot print a string with an unpaired surrogate.'],
 
+      ['VatBlocked', '',
+        () => 'Cannot call into a vat which is waiting on a call of its own.'],
+
       ['VatEnded', 'reason:string+',
         (f) => `The vat has ended: ${shown(f.reason)}`],
 

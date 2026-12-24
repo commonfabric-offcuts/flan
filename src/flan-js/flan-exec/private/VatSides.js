@@ -51,6 +51,18 @@ export class VatSide {
   handle = null;
 
   /**
+   * @type {boolean} Whether what this is the side of is a host, rather than a
+   * vat. A host is never blocked.
+   */
+  isHost = false;
+
+  /**
+   * @type {boolean} Whether the vat is blocked: a call which it made into
+   * another has not returned.
+   */
+  #isBlocked = false;
+
+  /**
    * @type {WeakMap<BaseFabricValue, BaseFabricValue>} What stands in this
    * vat for each object or `iota` of another vat which has crossed into it:
    * a forwarder, an object made again, or a stand-in `iota`. Weak, so that
@@ -90,6 +102,14 @@ export class VatSide {
     return this.#iotaFactory;
   }
 
+  /**
+   * @returns {boolean} Whether the vat is blocked, so that a call into it is
+   * an error (see {@link #blockedError}).
+   */
+  get isBlocked() {
+    return this.#isBlocked;
+  }
+
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
     return this.handle?.ended ?? false;
@@ -101,6 +121,27 @@ export class VatSide {
    */
   get extras() {
     return this.#extras;
+  }
+
+  /**
+   * Notes that the vat is making a call into another, which blocks it until
+   * {@link #unblock}. It can make no other meanwhile, as none of its code runs.
+   */
+  block() {
+    this.#isBlocked = !this.isHost;
+  }
+
+  /**
+   * Makes the error of a call into this vat while it is blocked: `VatBlocked`,
+   * an `Error` of the calling vat, as `VatHandle.endedError()` makes one for a
+   * vat which has ended.
+   *
+   * @returns {FlanRuntimeError} The error's carrier.
+   */
+  blockedError() {
+    return new FabricError(SystemIotas.INTERNAL.makeIota(),
+      ErrorValues.problemValueOf('VatBlocked', {}), null,
+      Frames.captureInBuiltIn()).carrier;
   }
 
   /**
@@ -166,6 +207,11 @@ export class VatSide {
    */
   setOrigin(standIn, origin) {
     this.#origins.set(standIn, origin);
+  }
+
+  /** Notes that the call which the vat was making has returned. */
+  unblock() {
+    this.#isBlocked = false;
   }
 
   /**
@@ -259,9 +305,11 @@ export class VatSides {
    * another, in the object's vat. The arguments cross into the object's vat,
    * and the result back into the calling one; an error the call raises is
    * made again in the calling vat, as a call of a vat's is, and one which
-   * ends the object's vat ends it, the call then raising `VatEnded`. An error
-   * from before any of the object's vat's code runs is the calling vat's own,
-   * as one of a call within a vat is (see {@link #errorOfCall}).
+   * ends the object's vat ends it, the call then raising `VatEnded`. The
+   * calling vat is blocked until the call returns, and a call of an object of
+   * a vat which is blocked raises `VatBlocked`, running none of its code. An
+   * error from before any of the object's vat's code runs is the calling vat's
+   * own, as one of a call within a vat is (see {@link #errorOfCall}).
    *
    * @param {FabricForwarder} forwarder The forwarder for the object.
    * @param {string} name The method's name.
@@ -280,6 +328,8 @@ export class VatSides {
       throw new VatUnwind(null);
     } else if (handle?.ended) {
       throw handle.endedError();
+    } else if (originSide.isBlocked) {
+      throw originSide.blockedError();
     }
 
     // The object's vat has not ended, so it still holds the object.
@@ -303,6 +353,7 @@ export class VatSides {
     state.iotaFactory   = originSide.iotaFactory;
     state.vatCall       = { side: originSide, outer: vatCall };
     state.isCheckingArg = false;
+    callerSide.block();
 
     let result;
 
@@ -322,6 +373,7 @@ export class VatSides {
         VatSides.#errorOfCall(e, origin, name, originSide, callerSide),
         originSide, callerSide);
     } finally {
+      callerSide.unblock();
       state.top           = top;
       state.callSite      = callSite;
       state.iotaFactory   = iotaFactory;

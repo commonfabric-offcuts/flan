@@ -1,22 +1,30 @@
-import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
-const r  = new RewindableInputStream(stdin)
-const f  = fval1.reader(r)
-const v1 = f.read()
-const a1 = fileSystem.openWrite("p4")
-a1.close()
+const ownerCode = flanCode.parse("""
+  import { RewindableInputStream } from core:base
+  import { fval1 } from core:dataFormats
+
+  const r = new RewindableInputStream(stdin)
+  const f = fval1.reader(r)
+
+  => { read: fn () => f.read(), :r }
+  """)
 
 const readerCode = flanCode.parse("""
   import { fval1 } from core:dataFormats
   const f = fval1.reader(r)
   => fn () => f.read() ?? @end
-""", form: @program)
+  """)
 
-const readInChild = vats.make(readerCode, grant: { :r }).init()
-const v2          = readInChild()
+const owner = vats.make(ownerCode, grant: { :stdin }).init()
+const v1    = owner[@read]()
+const a1    = fileSystem.openWrite("p4")
+a1.close()
+
+const readThrough = vats.make(readerCode, grant: { r: owner[@r] }).init()
+const v2          = readThrough()
 const a2          = fileSystem.openWrite("p5")
 a2.close()
-const v3          = readInChild()
-const v4          = readInChild()
+const v3          = readThrough()
+const v4          = readThrough()
 fval1.write(stdout, [v1, v2, v3, v4])

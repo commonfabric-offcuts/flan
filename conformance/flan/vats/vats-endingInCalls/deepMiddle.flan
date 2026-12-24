@@ -1,6 +1,9 @@
 const made  = [1, 2, 3].map(fn (unused i, unused n) => vats.make(child))
 const faces = made.map(fn (unused i, vat) => vat.init())
 
-fn back(n) => faces[n % 3](back, n)
-fn from(depth) => depth == 0 ? back(0) : 0 + from(depth - 1)
-=> from
+fn on(n, more) {
+  try { faces[n % 3](more) } catch { }
+  return 0 + on(n + 1, more)
+}
+
+=> fn (more) => on(0, more)

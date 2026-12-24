@@ -1,0 +1,33 @@
+import { flanCode } from core:dataFormats
+
+fn tagOf(f) {
+  try { return f() } catch (e) { return e.problem.tag }
+}
+
+// A callback given to an initialization is refused. That is an error of the
+// initialization, if nothing catches it.
+const calls = vats.make(flanCode.parse("fn main(f) => f()"))
+const first = tagOf(fn () => calls.init(fn () => 1))
+
+// The outer vat makes the middle one. This one has the middle one make the
+// inner one and initialize it, which asks the outer one to initialize it.
+const outer = vats.make(flanCode.parse("""
+  let middle = @none
+
+  fn again() {
+    try { return middle.children[0].init() } catch (e) {
+      return e.problem.tag
+    }
+  }
+
+  middle = vats.make(middleText, grant: { :again, :innerText, :vats })
+  => middle.init()
+  """), grant: {
+    innerText:  flanCode.parse("=> again()"),
+    middleText: flanCode.parse(
+      "=> fn () => vats.make(innerText, grant: { :again }).init()"),
+    :vats
+  })
+const start = outer.init()
+
+=> [first, calls.endReason.tag, start()]

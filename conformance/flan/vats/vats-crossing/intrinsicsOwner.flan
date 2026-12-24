@@ -1,0 +1,17 @@
+const before = intrinsics.iota()
+
+---
+Says how two `iota`s which another vat made with the intrinsics of this one are
+numbered among its own.
+---
+fn told(first, second) {
+  const after = intrinsics.iota()
+
+  return [
+    before :<: first,
+    second.sequence - first.sequence,
+    second :<: after
+  ]
+}
+
+=> { :intrinsics, :told }

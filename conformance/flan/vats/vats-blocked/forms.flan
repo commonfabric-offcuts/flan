@@ -1,0 +1,60 @@
+import { RewindableInputStream } from core:base
+import { flanCode } from core:dataFormats
+import { arrayOf } from core:guards
+
+// Whether any of this vat's code has run while it waited.
+let isWaiting = false
+let hasRun    = false
+
+fn note() { hasRun = hasRun || isWaiting }
+
+class Thing {
+  static public "op as from"(-) { note() }
+  static public make() { note() }
+  constructor() { note() }
+  public "get size"() { note() }
+  public "op +"(-) { note() }
+  public "op -"() { note() }
+  public "op [..]"(...-, ...: -) { note() }
+  public "op []"(-) { note() }
+  public "op as"(-) { note() }
+  public move() { note() }
+}
+
+class Source {
+  public readSome(-) { note() }
+}
+
+const stream = new RewindableInputStream(stdin)
+const vat    = vats.make(flanCode.parse("=> 1"))
+const use    = vats.make(
+  flanCode.readToEnd(fileSystem.openRead("formsChild.flan")),
+  grant: { :stdout }).init()
+
+const given = {
+  call:   fn call(...-) { note() },
+  Class:  Thing,
+  guard:  arrayOf(Int),
+  source: new Source(),
+  :stream,
+  thing:  new Thing(),
+  :vat
+}
+
+fn useAll() {
+  isWaiting = true
+
+  const result = block b {
+    use({ ...given, breaker: breaker b, exit: intrinsics.exit })
+    => @returned
+  }
+
+  isWaiting = false
+  return result
+}
+
+stdout.printStr(`${useAll()}, ${hasRun}, ${vat.ended}, ${stream.location}\n`)
+
+// Each call is refused only while this vat waits.
+given[@call]()
+stdout.printStr(`${stream.readByte()}, ${vat.init()}\n`)

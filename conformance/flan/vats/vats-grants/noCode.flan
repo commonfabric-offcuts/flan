@@ -3,10 +3,14 @@ const program = dataFormats.flanCode.parse("""
   fn main() { out.printStr("main") }
   """)
 
-class Out {
-  public printStr(text) { stdout.printStr(`from the program: ${text}\n`) }
-}
+const out = vats.make(dataFormats.flanCode.parse("""
+  class Out {
+    public printStr(text) { stdout.printStr(`from the program: ${text}\\n`) }
+  }
 
-const v = vats.make(program, grant: { out: new Out() })
+  => new Out()
+  """), grant: { :stdout }).init()
+
+const v = vats.make(program, grant: { :out })
 stdout.printStr("made\n")
 v.init()

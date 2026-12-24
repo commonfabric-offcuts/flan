@@ -1,3 +1,0 @@
-fn main() => fn (f) {
-  try { return f() } finally { stdout.printStr("finally\n") }
-}

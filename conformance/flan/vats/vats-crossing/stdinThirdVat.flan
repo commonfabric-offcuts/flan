@@ -1,4 +1,3 @@
-import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
 const third = flanCode.parse("""
@@ -28,11 +27,14 @@ const second = flanCode.parse("""
   }
   """)
 
-const r = new RewindableInputStream(stdin)
-const f = fval1.reader(r)
+// The stream's own vat, whose own reads come between those through forwarders.
+const owner = vats.make(
+  flanCode.readToEnd(fileSystem.openRead("stdinOwner.flan")),
+  grant: { :stdin }).init()
+const r = owner[@r]
 const face = vats.make(second, grant: { stdin: r, :third, :vats }).init()
 
-const a = f.read()
+const a = owner[@read]()
 const b = face[@val]()
 const c = face[@kidVal]()
 const nl = face[@byte]()

@@ -1,41 +1,33 @@
 import { flanCode, fval1 } from core:dataFormats
 
----
-A stream of some pieces, each a `blob` which one read gives, or a string, for
-which a read throws an error. It notes how many reads there were.
----
-class Pieces {
-  const pieces
-  let   count = 0
+// The streams are of another vat, so that a read calls their own methods.
+const makeStream = vats.make(flanCode.parse("""
+  ---
+  A stream of some pieces, each a `blob` which one read gives, or a string, for
+  which a read throws an error. It notes how many reads there were.
+  ---
+  class Pieces {
+    const pieces
+    let   count = 0
 
-  constructor(p :: Array) { pieces = p }
+    constructor(p :: Array) { pieces = p }
 
-  public "get count"() => count
+    public "get count"() => count
 
-  public readSome(-) {
-    const ?piece = pieces[count]
+    public readSome(-) {
+      const ?piece = pieces[count]
 
-    count += 1
+      count += 1
 
-    if ((piece ?? null) instanceof String) {
-      throw #test.SourceFailed@1(piece)
-    }
+      if ((piece ?? null) instanceof String) {
+        throw #test.SourceFailed@1(piece)
+      }
 
-    return ?piece
-  }
-}
-
-// The read is another vat's, so that it calls the stream's own methods.
-const read = vats.make(flanCode.parse("""
-  import { flanCode } from core:dataFormats
-
-  => fn (stream) {
-    => try {
-      => flanCode.readToEnd(stream).tag
-    } catch (e) {
-      => e.problem
+      return ?piece
     }
   }
+
+  => fn (pieces) => new Pieces(pieces)
   """)).init()
 
 const good = #0x[3d3e20310a]   // "=> 1\n"
@@ -44,8 +36,12 @@ const not  = #0x[ff]
 const fail = "Oh no."
 
 fn show(name, pieces) {
-  const stream = new Pieces(pieces)
-  const result = read(stream)
+  const stream = makeStream(pieces)
+  const result = try {
+    => flanCode.readToEnd(stream).tag
+  } catch (e) {
+    => e.problem
+  }
 
   stdout.printStr(`${name} (${stream.count} reads):\n  `)
   fval1.write(stdout, result, layout: @compact)
