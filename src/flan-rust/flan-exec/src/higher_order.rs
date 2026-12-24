@@ -1,13 +1,14 @@
 //! Iterative state machine for higher-order collection visiting methods
 //! (`forEach`, `map`, and `filter` on `Array` and `Record`; `forEach` and
 //! `map` on `String` and `Blob`), driven by the VM continuation stack with
-//! zero native recursion.
+//! zero native recursion. An error made here has no span: the VM gives it that of
+//! the call.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use flan_data_model::{Problem, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String, content_of_wtf8, decode_wtf8_next};
+use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8, decode_wtf8_next};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GcMarker, SessionHeap};
@@ -84,7 +85,6 @@ enum CollectionIterKind {
 pub(crate) struct CollectionIterState {
     method_name: &'static str,
     callback: RuntimeValue,
-    call_span: Span,
     kind: CollectionIterKind,
 }
 
@@ -104,7 +104,6 @@ pub(crate) enum IterStep {
         method_name: &'static str,
         callback: RuntimeValue,
         args: Vec<RuntimeValue>,
-        call_span: Span,
         state: Box<CollectionIterState>,
     },
 }
@@ -117,7 +116,6 @@ impl CollectionIterState {
         name: &Wtf8String,
         pos_args: &[RuntimeValue],
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-        call_span: &Span,
         heap: &SessionHeap,
     ) -> Result<Option<IterStep>, EvalError> {
         let m = name.as_str();
@@ -138,26 +136,21 @@ impl CollectionIterState {
             return Ok(None);
         }
 
-        check_positional_count(name, 1, Some(1), pos_args.len())
-            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
-        check_no_keywords(name, keywords)
-            .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+        check_positional_count(name, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
+        check_no_keywords(name, keywords).map_err(EvalError::Runtime)?;
 
         let callback = pos_args[0].clone();
         let not_callable_err = || -> EvalError {
-            EvalError::Runtime(
-                problem_err(Problem::ArgWrongValue {
-                    callee: Wtf8String::from("method"),
-                    name: name.clone(),
-                    index: BigInt::from(1),
-                    expected: Wtf8String::from("a value which can be called"),
-                    actual: Wtf8String::from(format!(
-                        "a value of class `{}`",
-                        content_of_wtf8(&callback.class_name_wtf8())
-                    )),
-                })
-                .with_span(call_span.clone()),
-            )
+            EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+                callee: Wtf8String::from("method"),
+                name: name.clone(),
+                index: BigInt::from(1),
+                expected: Wtf8String::from("a value which can be called"),
+                actual: Wtf8String::from(format!(
+                    "a value of class `{}`",
+                    content_of_wtf8(&callback.class_name_wtf8())
+                )),
+            }))
         };
         match &callback {
             RuntimeValue::Function(_)
@@ -172,8 +165,7 @@ impl CollectionIterState {
                             class_name: oh.class.name.clone(),
                             is_static: None,
                         })
-                        .ending_run()
-                        .with_span(call_span.clone()),
+                        .ending_run(),
                     ));
                 }
                 if !heap
@@ -192,8 +184,7 @@ impl CollectionIterState {
                             class_name: uh.name.clone(),
                             is_static: Some(true),
                         })
-                        .ending_run()
-                        .with_span(call_span.clone()),
+                        .ending_run(),
                     ));
                 }
                 if !cls
@@ -300,7 +291,6 @@ impl CollectionIterState {
         let state = Box::new(Self {
             method_name,
             callback,
-            call_span: call_span.clone(),
             kind,
         });
         state.next_step().map(Some)
@@ -376,11 +366,10 @@ impl CollectionIterState {
                 } else {
                     builder
                         .push_holes(array_len(source) - builder.len())
-                        .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?;
+                        .map_err(EvalError::Runtime)?;
                     let res = if *changed {
                         let b = std::mem::replace(builder, RuntimeArrayBuilder::new());
-                        b.finish()
-                            .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?
+                        b.finish().map_err(EvalError::Runtime)?
                     } else {
                         source.clone()
                     };
@@ -401,8 +390,7 @@ impl CollectionIterState {
                         source.clone()
                     } else {
                         let b = std::mem::replace(kept, RuntimeArrayBuilder::new());
-                        b.finish()
-                            .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?
+                        b.finish().map_err(EvalError::Runtime)?
                     };
                     return Ok(IterStep::Done(Some(res)));
                 }
@@ -410,8 +398,7 @@ impl CollectionIterState {
             CollectionIterKind::RecordForEach { entries, pos } => {
                 if *pos < entries.len() {
                     let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone())
-                        .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?;
+                    let sym = Value::symbol(k.clone()).map_err(EvalError::Runtime)?;
                     Some(vec![RuntimeValue::Data(sym), v.clone()])
                 } else {
                     return Ok(IterStep::Done(None));
@@ -426,14 +413,12 @@ impl CollectionIterState {
             } => {
                 if *pos < entries.len() {
                     let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone())
-                        .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?;
+                    let sym = Value::symbol(k.clone()).map_err(EvalError::Runtime)?;
                     Some(vec![RuntimeValue::Data(sym), v.clone()])
                 } else {
                     let res = if *changed {
                         let map = std::mem::take(out);
-                        RuntimeValue::from_record_map(map)
-                            .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?
+                        RuntimeValue::from_record_map(map).map_err(EvalError::Runtime)?
                     } else {
                         source.clone()
                     };
@@ -449,14 +434,12 @@ impl CollectionIterState {
             } => {
                 if *pos < entries.len() {
                     let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone())
-                        .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?;
+                    let sym = Value::symbol(k.clone()).map_err(EvalError::Runtime)?;
                     Some(vec![RuntimeValue::Data(sym), v.clone()])
                 } else {
                     let res = if *dropped_any {
                         let map = std::mem::take(out);
-                        RuntimeValue::from_record_map(map)
-                            .map_err(|e| EvalError::Runtime(e.with_span(self.call_span.clone())))?
+                        RuntimeValue::from_record_map(map).map_err(EvalError::Runtime)?
                     } else {
                         source.clone()
                     };
@@ -550,12 +533,10 @@ impl CollectionIterState {
         let args = next_args.expect("early-returned when done");
         let method_name = self.method_name;
         let callback = self.callback.clone();
-        let call_span = self.call_span.clone();
         Ok(IterStep::Call {
             method_name,
             callback,
             args,
-            call_span,
             state: self,
         })
     }
@@ -565,7 +546,6 @@ impl CollectionIterState {
         mut self: Box<Self>,
         val: Option<RuntimeValue>,
     ) -> Result<IterStep, EvalError> {
-        let call_span = self.call_span.clone();
         match &mut self.kind {
             CollectionIterKind::ArrayForEach { pos, .. } => {
                 *pos += 1;
@@ -579,21 +559,17 @@ impl CollectionIterState {
                 let (idx, orig) = array_present_at(source, *pos).expect("element just visited");
                 builder
                     .push_holes(idx - builder.len())
-                    .map_err(|e| EvalError::Runtime(e.with_span(call_span.clone())))?;
+                    .map_err(EvalError::Runtime)?;
                 match val {
                     Some(v) => {
                         if !*changed && !v.same_identity(&orig) {
                             *changed = true;
                         }
-                        builder
-                            .push(v)
-                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
+                        builder.push(v).map_err(EvalError::Runtime)?;
                     }
                     None => {
                         *changed = true;
-                        builder
-                            .push_holes(1)
-                            .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
+                        builder.push_holes(1).map_err(EvalError::Runtime)?;
                     }
                 }
                 *pos += 1;
@@ -605,11 +581,10 @@ impl CollectionIterState {
                 dropped_any,
                 ..
             } => {
-                let keep = expect_filter_bool(val, &call_span)?;
+                let keep = expect_filter_bool(val)?;
                 if keep {
                     let (_, elem) = array_present_at(source, *pos).expect("element just visited");
-                    kept.push(elem)
-                        .map_err(|e| EvalError::Runtime(e.with_span(call_span)))?;
+                    kept.push(elem).map_err(EvalError::Runtime)?;
                 } else {
                     *dropped_any = true;
                 }
@@ -646,7 +621,7 @@ impl CollectionIterState {
                 dropped_any,
                 ..
             } => {
-                let keep = expect_filter_bool(val, &call_span)?;
+                let keep = expect_filter_bool(val)?;
                 if keep {
                     let (k, v) = &entries[*pos];
                     out.insert(k.clone(), v.clone());
@@ -663,8 +638,8 @@ impl CollectionIterState {
                 changed,
                 ..
             } => {
-                let new_cp = expect_map_code_point(val, &call_span)?;
-                *out_u16_len = check_string_map_utf16_bound(*out_u16_len, new_cp, &call_span)?;
+                let new_cp = expect_map_code_point(val)?;
+                *out_u16_len = check_string_map_utf16_bound(*out_u16_len, new_cp)?;
                 if new_cp != *cur_cp {
                     *changed = true;
                 }
@@ -679,7 +654,7 @@ impl CollectionIterState {
                 out,
                 changed,
             } => {
-                let byte = expect_map_byte(val, &call_span)?;
+                let byte = expect_map_byte(val)?;
                 if byte != source[*pos] {
                     *changed = true;
                 }
@@ -694,35 +669,30 @@ impl CollectionIterState {
 pub(crate) fn check_string_map_utf16_bound(
     cur_u16_len: usize,
     cp: u32,
-    span: &Span,
 ) -> Result<usize, EvalError> {
     let add_u16 = if cp > 0xFFFF { 2 } else { 1 };
     let next = cur_u16_len.saturating_add(add_u16);
     if next > MAX_STRING_UTF16_LEN {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::TextTooLong {
-                max: BigInt::from(MAX_STRING_UTF16_LEN),
-            })
-            .with_span(span.clone()),
-        ));
+        return Err(EvalError::Runtime(problem_err(Problem::TextTooLong {
+            max: BigInt::from(MAX_STRING_UTF16_LEN),
+        })));
     }
     Ok(next)
 }
 
-fn expect_filter_bool(val: Option<RuntimeValue>, call_span: &Span) -> Result<bool, EvalError> {
+fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
     match val {
         Some(RuntimeValue::Data(Value::Boolean(b))) => Ok(b),
-        None => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
+        None => Err(EvalError::Runtime(problem_err(
+            Problem::GivenFunctionResult {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from("filter"),
                 expected: Wtf8String::from("a `Boolean`"),
                 actual: Wtf8String::from("`void`"),
-            })
-            .with_span(call_span.clone()),
-        )),
-        Some(other) => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
+            },
+        ))),
+        Some(other) => Err(EvalError::Runtime(problem_err(
+            Problem::GivenFunctionResult {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from("filter"),
                 expected: Wtf8String::from("a `Boolean`"),
@@ -730,41 +700,38 @@ fn expect_filter_bool(val: Option<RuntimeValue>, call_span: &Span) -> Result<boo
                     "a value of class `{}`",
                     content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
                 )),
-            })
-            .with_span(call_span.clone()),
-        )),
+            },
+        ))),
     }
 }
 
-fn expect_map_code_point(val: Option<RuntimeValue>, call_span: &Span) -> Result<u32, EvalError> {
+fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
     let expected = Wtf8String::from("a one-code-point `string`");
     match val {
-        None => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
+        None => Err(EvalError::Runtime(problem_err(
+            Problem::GivenFunctionResult {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from("map"),
                 expected,
                 actual: Wtf8String::from("`void`"),
-            })
-            .with_span(call_span.clone()),
-        )),
+            },
+        ))),
         Some(RuntimeValue::Data(Value::String(ref s))) => {
             let cp_len = s.code_point_len();
             if cp_len != 1 {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::GivenFunctionResult {
+                return Err(EvalError::Runtime(problem_err(
+                    Problem::GivenFunctionResult {
                         callee: Wtf8String::from("method"),
                         name: Wtf8String::from("map"),
                         expected,
                         actual: Wtf8String::from(format!("a `string` of {cp_len} code points")),
-                    })
-                    .with_span(call_span.clone()),
-                ));
+                    },
+                )));
             }
             Ok(s.code_points().next().expect("checked 1 code point"))
         }
-        Some(other) => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
+        Some(other) => Err(EvalError::Runtime(problem_err(
+            Problem::GivenFunctionResult {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from("map"),
                 expected,
@@ -772,41 +739,38 @@ fn expect_map_code_point(val: Option<RuntimeValue>, call_span: &Span) -> Result<
                     "a value of class `{}`",
                     content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
                 )),
-            })
-            .with_span(call_span.clone()),
-        )),
+            },
+        ))),
     }
 }
 
-fn expect_map_byte(val: Option<RuntimeValue>, call_span: &Span) -> Result<u8, EvalError> {
+fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError> {
     let expected = Wtf8String::from("an `int` from 0 to 255");
     match val {
-        None => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
+        None => Err(EvalError::Runtime(problem_err(
+            Problem::GivenFunctionResult {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from("map"),
                 expected,
                 actual: Wtf8String::from("`void`"),
-            })
-            .with_span(call_span.clone()),
-        )),
+            },
+        ))),
         Some(RuntimeValue::Data(Value::Int(ref n))) => {
             let v = n.as_bigint();
             if v.sign() == Sign::Minus || v > &BigInt::from(255) {
-                return Err(EvalError::Runtime(
-                    problem_err(Problem::GivenFunctionResult {
+                return Err(EvalError::Runtime(problem_err(
+                    Problem::GivenFunctionResult {
                         callee: Wtf8String::from("method"),
                         name: Wtf8String::from("map"),
                         expected,
                         actual: Wtf8String::from(format!("`{v}`")),
-                    })
-                    .with_span(call_span.clone()),
-                ));
+                    },
+                )));
             }
             Ok(u8::try_from(v).expect("0..=255 fits in u8"))
         }
-        Some(other) => Err(EvalError::Runtime(
-            problem_err(Problem::GivenFunctionResult {
+        Some(other) => Err(EvalError::Runtime(problem_err(
+            Problem::GivenFunctionResult {
                 callee: Wtf8String::from("method"),
                 name: Wtf8String::from("map"),
                 expected,
@@ -814,8 +778,7 @@ fn expect_map_byte(val: Option<RuntimeValue>, call_span: &Span) -> Result<u8, Ev
                     "a value of class `{}`",
                     content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
                 )),
-            })
-            .with_span(call_span.clone()),
-        )),
+            },
+        ))),
     }
 }

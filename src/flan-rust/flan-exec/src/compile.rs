@@ -25,7 +25,7 @@ use flan_util::{Span, Wtf8String};
 
 use crate::heap::CellId;
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
-use crate::source::SourceEntry;
+use crate::source::{NO_SPAN, SourceEntry, span_non_empty};
 use crate::system_iotas;
 
 /// Index into [`CodeUnit::exprs`].
@@ -338,7 +338,6 @@ pub(crate) struct ClassCode {
     pub(crate) class_slot: u32,
     pub(crate) vars: Vec<CompiledClassVar>,
     pub(crate) ctor: FuncCodeId,
-    pub(crate) ctor_span: Span,
     pub(crate) ctor_is_default_pass: bool,
     pub(crate) ctor_is_simple_zero_arg: bool,
     pub(crate) methods: Vec<(Wtf8String, FuncCodeId)>,
@@ -375,7 +374,6 @@ impl ClassCode {
             class_slot: 0,
             vars: Vec::new(),
             ctor: FuncCodeId(0),
-            ctor_span: Span::default(),
             ctor_is_default_pass: false,
             ctor_is_simple_zero_arg: false,
             methods: Vec::new(),
@@ -418,6 +416,15 @@ pub(crate) enum RecordChainStep {
     Without { args: Vec<PosArg>, span: Span },
 }
 
+impl RecordChainStep {
+    /// Returns the call's arguments, and its span.
+    pub(crate) fn parts(&self) -> (&[PosArg], &Span) {
+        match self {
+            Self::Overlay { args, span } | Self::Without { args, span } => (args, span),
+        }
+    }
+}
+
 /// How a [`CompiledStmt::MemberGuard`] acts after evaluating its guard.
 #[derive(Clone, Debug)]
 pub(crate) enum MemberGuardMode {
@@ -440,7 +447,6 @@ pub(crate) enum MemberGuardMode {
         is_helper: bool,
         fn_idx: u32,
         arg_idx: Option<u32>,
-        optional: bool,
     },
 }
 
@@ -748,6 +754,47 @@ pub(crate) enum CompiledExpr {
     },
 }
 
+impl CompiledExpr {
+    /// Returns the expression's own span as it was compiled: with no path, if the program
+    /// gives none there. It's empty for an expression which can't be the place of an error.
+    pub(crate) fn span(&self) -> &Span {
+        match self {
+            Self::Var { span, .. }
+            | Self::Unary { span, .. }
+            | Self::Binary { span, .. }
+            | Self::Logical { span, .. }
+            | Self::VoidWrangler { span, .. }
+            | Self::IsPresent { span, .. }
+            | Self::IsVoid { span, .. }
+            | Self::If { span, .. }
+            | Self::Block { span, .. }
+            | Self::Loop { span, .. }
+            | Self::Try { span, .. }
+            | Self::Throw { span, .. }
+            | Self::Get { span, .. }
+            | Self::MethodCall { span, .. }
+            | Self::Call { span, .. }
+            | Self::MessageLiteral { span, .. }
+            | Self::ApplyParts { span, .. }
+            | Self::ApplyMessage { span, .. }
+            | Self::Index { span, .. }
+            | Self::SuperConstruct { span, .. }
+            | Self::SuperGet { span, .. }
+            | Self::SuperMethodCall { span, .. }
+            | Self::StaticRef { span, .. }
+            | Self::Return { span, .. }
+            | Self::LocalBreak { span, .. }
+            | Self::SpanWrap { span, .. } => span,
+            Self::Placeholder
+            | Self::Literal(_)
+            | Self::Void
+            | Self::MakeFn(_)
+            | Self::MakeClass(_)
+            | Self::RecordChain { .. } => &NO_SPAN,
+        }
+    }
+}
+
 /// Shared immutable compiled unit for one Flan program, module, or REPL entry.
 pub(crate) struct CodeUnit {
     pub(crate) source: Rc<SourceEntry>,
@@ -769,10 +816,6 @@ pub(crate) struct CodeUnit {
     /// Optional desugaring outermost call expression (`main(...)` or
     /// `vatBody(...)`) whose callee frame ends stack traces.
     pub(crate) outermost_call: Option<ExprId>,
-}
-
-fn span_non_empty(sp: &Span) -> bool {
-    sp.path.is_some() || sp.start.is_some() || sp.length.is_some()
 }
 
 fn span_or_default(sp: Option<&Span>) -> Span {
@@ -1258,7 +1301,6 @@ struct StaticMemberGuardSpec<'a> {
     is_helper: bool,
     fn_idx: u32,
     arg_idx: Option<u32>,
-    optional: bool,
 }
 
 enum CompileFnKind<'a> {
@@ -3055,7 +3097,6 @@ impl<'a> Compiler<'a> {
                         class_slot,
                         vars,
                         ctor: ctor_id,
-                        ctor_span: self.resolve_span(class_def.instance_constructor.span.as_ref()),
                         ctor_is_default_pass,
                         ctor_is_simple_zero_arg,
                         methods: methods.clone(),
@@ -3226,7 +3267,6 @@ impl<'a> Compiler<'a> {
                                         is_helper: false,
                                         fn_idx: m_idx as u32,
                                         arg_idx: Some(g_idx),
-                                        optional: false,
                                     });
                                 }
                                 g_idx += 1;
@@ -3242,7 +3282,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: false,
                                     fn_idx: m_idx as u32,
                                     arg_idx: None,
-                                    optional: false,
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
@@ -3254,7 +3293,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: false,
                                     fn_idx: m_idx as u32,
                                     arg_idx: None,
-                                    optional: true,
                                 });
                             }
                             _ => {}
@@ -3271,7 +3309,6 @@ impl<'a> Compiler<'a> {
                                         is_helper: true,
                                         fn_idx: h_idx as u32,
                                         arg_idx: Some(g_idx),
-                                        optional: false,
                                     });
                                 }
                                 g_idx += 1;
@@ -3287,7 +3324,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: true,
                                     fn_idx: h_idx as u32,
                                     arg_idx: None,
-                                    optional: false,
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
@@ -3299,7 +3335,6 @@ impl<'a> Compiler<'a> {
                                     is_helper: true,
                                     fn_idx: h_idx as u32,
                                     arg_idx: None,
-                                    optional: true,
                                 });
                             }
                             _ => {}
@@ -4535,7 +4570,6 @@ impl<'a> Compiler<'a> {
                         is_helper: smg.is_helper,
                         fn_idx: smg.fn_idx,
                         arg_idx: smg.arg_idx,
-                        optional: smg.optional,
                     },
                 };
                 preamble.push(sid);
@@ -4790,7 +4824,6 @@ impl<'a> Compiler<'a> {
                     is_helper: smg.is_helper,
                     fn_idx: smg.fn_idx,
                     arg_idx: smg.arg_idx,
-                    optional: smg.optional,
                 },
             };
             compiled_stmts.push(sid);

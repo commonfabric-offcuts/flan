@@ -1,0 +1,15 @@
+#
+# Where an error is, in an interactive session: each entry is a source.
+#
+
+# A class with no constructor written has its superclass's called from where the
+# object is made, which here is another entry than those of the two classes.
+
+$ session flan --tty=none -- 'class A { constructor(-) { } }' Enter \
+  'class B extends A { }' Enter 'new B(1, 2)' Enter Ctrl-D
+> class A { constructor(-) { } }
+> class B extends A { }
+> new B(1, 2)
+(entry #3):1:1-11: Function takes 1 argument; got 2.
+>
+--

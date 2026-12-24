@@ -118,6 +118,20 @@ noPathUncaught.fval1@52+7: Index must be an `Int`; got a value of class `Symbol`
 exit 1
 
 #
+# So it does where the error is of a system module written in Flan, whose own
+# spans have a `path`: here the frame of the program's call of `parse()`.
+#
+
+$ flan --eval "$(cat noPathCaller.fval1)"
+{
+  span: {
+    length: 20,
+    start: 7
+  }
+}
+--
+
+#
 # The errors found before the program runs are located the same way: an import
 # with no span, of what is not there, at the program and not at a use of its
 # name; and an unbound variable with none, at what is around it.
@@ -262,3 +276,116 @@ stderr:
 nowhere@7+20: Cannot use `D` before its definition is evaluated.
 --
 exit 1
+
+$ flan constGuardPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+#
+# An argument which produces `void`, with no span, is located at its call: in a
+# chain of `.overlay()` calls, at the one which it is an argument of. Likewise
+# with an error inside an argument there.
+#
+
+$ flan voidArg.fval1
+--
+stderr:
+nowhere@7+20: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan chainVoid.fval1
+--
+stderr:
+nowhere@7+40: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan chain.fval1
+--
+stderr:
+nowhere@7+40: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# The arguments of a call as one expression, and its keyword arguments, are
+# located at that expression, or at the call if it has no span.
+#
+
+$ flan applyVoid.fval1
+--
+stderr:
+nowhere@17+9: Cannot use an expression which produces `void` as the arguments of a method call.
+--
+exit 1
+
+$ flan applyVoidNoSpan.fval1
+--
+stderr:
+nowhere@7+30: Cannot use an expression which produces `void` as the arguments of a method call.
+--
+exit 1
+
+$ flan applyVoidKeywords.fval1
+--
+stderr:
+nowhere@17+9: Cannot use an expression which produces `void` as the keyword arguments of a method call.
+--
+exit 1
+
+#
+# A `super(...)` with no span is located at its constructor, and not at the call
+# which makes the object.
+#
+
+$ flan superConstruct.fval1
+--
+stderr:
+nowhere@7+20: Function takes 1 argument; got 0.
+--
+exit 1
+
+#
+# But if its span gives a `path` alone, that's its place; and if nothing of its
+# class has a span, its place is what's around the class.
+#
+
+$ flan superConstructPath.fval1
+--
+stderr:
+elsewhere: Function takes 1 argument; got 0.
+--
+exit 1
+
+$ flan superConstructNone.fval1
+--
+stderr:
+nowhere@1+80: Function takes 1 argument; got 0.
+--
+exit 1
+
+#
+# Likewise, a static block is called from its class, whose span here gives a
+# `path` alone, and not from the function which is defined beside it.
+#
+
+$ flan --eval "$(cat staticBlock.fval1)"
+[
+  {
+    span: {
+      length: 9,
+      path: "nowhere",
+      start: 17
+    }
+  },
+  {
+    span: {
+      path: "elsewhere"
+    }
+  }
+]
+--

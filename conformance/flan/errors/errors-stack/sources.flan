@@ -1,0 +1,23 @@
+import { parse } from core:options
+
+// Shows the source which each frame is of, from the innermost, once for each
+// run of them.
+fn showSources(f) {
+  try {
+    f()
+  } catch (e) {
+    let last = ""
+
+    e.stack.forEach(fn (-, frame) {
+      const kind = frame[@builtIn]? ? "built in" : "the program's"
+      const text = `${frame[@span][@path]}: ${kind}\n`
+
+      if (text != last) { stdout.printStr(text) }
+      last = text
+    })
+  }
+}
+
+const description = { options: { all: { short: 1 } } }
+
+showSources(fn () => parse(description, []))
