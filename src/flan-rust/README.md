@@ -40,9 +40,8 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   `--debug-ast=docs`, `--tty`, file/`-` execution, and interactive session with
   line editing, history, `Opt-Enter`, bracketed paste, `Ctrl-C` interruption,
   and `Ctrl-Z` suspension).
-* `fvi/`: a placeholder CLI binary, built both natively and for
-  `wasm32-wasip2`. It is intended to run the system Flan program
-  `src/flan-system/programs/fviMain.flan`.
+* `fvi/`: the `fvi` CLI binary, built both natively and for `wasm32-wasip2`. It
+  runs the system Flan program `src/flan-system/programs/fviMain.flan`.
 * `flan-wasm/`: a placeholder WASM Component Model build (`wit/flan.wit` bound
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
@@ -58,11 +57,12 @@ which are the ones to use and to time (see "Building" in
 [building](../../docs/development/building.md#building)). The one file a build
 may write here is `Cargo.lock`, which is checked in.
 
-`conformance-xfail.txt` lists the `flan` commands of the conformance suite which
-`out/flan-rust/flan` cannot run yet, each with the first thing it needs that is
-missing. `scripts/dev-conformance --rust --flan-only` checks that every other
-one passes, and that none of these does, and with `--xfail-update` too, writes
-the list again (see "The Rust `flan`" in
+Both CLIs pass the whole conformance suite. `conformance-xfail.txt` is the list
+of the `flan` commands of the suite which `out/flan-rust/flan` cannot run, each
+with the first thing it needs that is missing, and is empty while there are none.
+`scripts/dev-conformance --rust --flan-only` checks that every other one passes,
+and that none of these does, and with `--xfail-update` too, writes the list again
+(see "The Rust `flan`" in
 [building](../../docs/development/building.md#the-rust-flan)).
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See

@@ -1452,10 +1452,10 @@ for it, runs it through the library's `Fvi.run()`, and skips any other.
 
 ### The Rust `flan`
 
-The Rust `flan` does not support all of Flan yet, and
 `src/flan-rust/conformance-xfail.txt` lists each `flan` command of the suite
-which it fails on for that reason, with the first thing the command needs that
-is missing. `scripts/dev-conformance --rust --flan-only` takes that file as its
+which the Rust `flan` fails on for want of something that it does not support
+yet, with the first thing the command needs that is missing. It is empty while
+there are none. `scripts/dev-conformance --rust --flan-only` takes that file as its
 `--xfail-file` unless it is given another, and so fails on a command which
 fails and is not listed, on a listed one which fails in any other way than by
 reporting something as not supported yet, and on a listed one which passes. The
@@ -1491,8 +1491,7 @@ conflict in place, once the Rust is built from the merged source: it takes the
 entries of both sides, and keeps those which still hold.
 
 A few commands pipe what `flan` writes through the suite's `quote`, which is an
-`fvi`, and so are listed for want of the Rust `fvi`. With `--js-fvi` as well,
-the JS `fvi` stands in for it, and those commands must pass.
+`fvi`: the Rust one, or with `--js-fvi` as well, the JS one.
 
 ### Collecting garbage at every chance
 
