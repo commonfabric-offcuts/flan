@@ -57,7 +57,8 @@ supported.
   `Blob` decoding.
 * `methods`: arithmetic (including correctly rounded `flan_util::float_pow` and
   ECMA-262 `Math.round`), bitwise operators, `as` coercions, `instanceof`,
-  comparison, indexing, slices (`op [..]`, `op [..!]`), getters,
+  comparison, indexing, slices (`op [..]`, `op [..!]`), getters, joins
+  (`append`, `concat`),
   `Class.accepts`/`assertAccepts`, search and split methods (`startsWith`,
   `endsWith`, `startsWithSeq`, `endsWithSeq`, `locate`, `locateLast`,
   `locateSeq`, `locateLastSeq`, `split`), and identity-preserving changed copies
