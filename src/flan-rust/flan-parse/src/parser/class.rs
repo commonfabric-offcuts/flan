@@ -141,7 +141,7 @@ impl<'a> Parser<'a> {
                 saved_line_mode,
             });
             return Ok(Step::Call(Task::Operand {
-                in_list: false,
+                in_list: true,
                 closer: Some("{"),
                 comma_ends: false,
                 given: None,

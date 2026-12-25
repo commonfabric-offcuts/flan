@@ -806,6 +806,17 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Turns line mode back on after the closing delimiter which matches the
+   * opening one at the given position, if that is what turned it off (see
+   * `StatementTokenizer`'s `resumeAtLineBreaks()`).
+   *
+   * @param {number} openerPosition The position of the opening delimiter.
+   */
+  _prot_resumeAtLineBreaks(openerPosition) {
+    this.#statementTokenizer?.resumeAtLineBreaks(openerPosition);
+  }
+
+  /**
    * @returns {Set<number>} The positions, as the stream counts them, where
    * an operand begins with a sign or a prefix operator (a number written
    * with a sign, or a prefix operator's form), which a base of `**` must not

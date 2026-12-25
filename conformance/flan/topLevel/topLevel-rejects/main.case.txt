@@ -65,6 +65,53 @@ blobDigits.flan:1:4: Expected `[`.
 exit 2
 
 #
+# So is a form with a part of it on the next line, though what comes before the
+# line break ends with a closing delimiter.
+#
+
+$ flan extendsCall.flan
+--
+stderr:
+extendsCall.flan:1:25: Expected `{`.
+--
+exit 1
+
+$ flan extendsOperator.flan
+--
+stderr:
+extendsOperator.flan:1:25: Expected `{`.
+--
+exit 1
+
+$ flan newParen.flan
+--
+stderr:
+newParen.flan:1:1: A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`.
+--
+exit 1
+
+$ flan newIdent.flan
+--
+stderr:
+newIdent.flan:1:1: A `new` must give its class's arguments in parentheses, even none: `new <class>(<args>)`.
+--
+exit 1
+
+$ flan memberIdent.flan
+--
+stderr:
+memberIdent.flan:3:3: Unexpected token `=`; expected a class member (`const`, `let`, `constructor`, `public`, `fn`, `class`, `final`, or `static`) or `}`.
+--
+exit 1
+
+$ flan fnIdent.flan
+--
+stderr:
+fnIdent.flan:1:17: Expected `(`.
+--
+exit 1
+
+#
 # A token that cannot begin an expression, at the start of a line, is an
 # error as the start of one.
 #

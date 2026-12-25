@@ -1768,7 +1768,11 @@ impl<'a> Parser<'a> {
             let name = self.parse_ident_form_rest()?;
             self.reference_of(name, token.pos)?.expr
         } else if token.is_punct("(") {
-            stack.push(ParseFrame::NewTarget { kw_pos, kw_end });
+            stack.push(ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_pos: token.pos,
+            });
             return Ok(Step::Call(Task::Expr {
                 in_list: false,
                 closer: Some(")"),
@@ -1789,6 +1793,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_end: usize,
+        open_pos: usize,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -1796,6 +1801,7 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open_pos);
         self.start_new_args(kw_pos, kw_end, inner.expr, stack)
     }
 
@@ -2232,6 +2238,14 @@ impl<'a> Parser<'a> {
                     format!("Cannot use `{}` in an expression.", visible_of(text)),
                 )
             };
+        }
+        if closer == Some("{") {
+            // A class's superclass, which a line break ends, but no `;` does.
+            return self.syn(SyntaxError::unexpected_token(
+                text,
+                &expression_ends("{", comma_ends),
+                self.loc(token.pos),
+            ));
         }
         if token.is_punct(":") && closer == Some("]") && comma_ends {
             return self.syn_msg(

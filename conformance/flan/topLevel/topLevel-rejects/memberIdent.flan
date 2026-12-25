@@ -1,0 +1,4 @@
+class A {
+  const #ident("a b")
+  = 1
+}

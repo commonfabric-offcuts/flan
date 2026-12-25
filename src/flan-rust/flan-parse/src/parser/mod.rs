@@ -818,6 +818,7 @@ enum ParseFrame {
     NewTarget {
         kw_pos: usize,
         kw_end: usize,
+        open_pos: usize,
     },
     NewArgs {
         kw_pos: usize,
@@ -1641,12 +1642,13 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance("ident".len()),
             "expected `ident` word"
         );
-        let _open = self.expect_punct("(", None)?;
+        let open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {
             return Err(self.mismatch(&name_tok, "a string"));
         };
         self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open.pos);
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(self.syn(SyntaxError::symbol_too_long(
                 MAX_SYMBOL_LENGTH,
@@ -1938,9 +1940,11 @@ impl<'a> Parser<'a> {
 
             ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
-            ParseFrame::NewTarget { kw_pos, kw_end } => {
-                self.resume_new_target(kw_pos, kw_end, ret, stack)
-            }
+            ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_pos,
+            } => self.resume_new_target(kw_pos, kw_end, open_pos, ret, stack),
 
             ParseFrame::NewArgs {
                 kw_pos,

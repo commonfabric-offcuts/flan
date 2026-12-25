@@ -4173,7 +4173,8 @@ export class LanguageParser extends LanguageValueParser {
    * Parses a class statement's superclass, if it has one: `extends` and an
    * operand (a name, a getter or method call, a call, or an expression in
    * parentheses, as a binary operator's operand is), which the class's
-   * `{` follows. Evaluating it is part of evaluating the class statement.
+   * `{` follows, on the same line. Evaluating it is part of evaluating the
+   * class statement.
    *
    * @returns {?FlanExpression} The superclass expression, or `null` if the
    *   class has none.
@@ -4188,7 +4189,7 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_next();
     this._prot_endAtLineBreaks();
 
-    const operand = this.#parseOperand(false, '{', false);
+    const operand = this.#parseOperand(true, '{', false);
 
     if (operand.operator !== null) {
       throw this._prot_mismatch(this._prot_next(), '`{`');
@@ -5334,6 +5335,7 @@ export class LanguageParser extends LanguageValueParser {
     } else if (token.isPunctuation('(')) {
       target = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
+      this._prot_resumeAtLineBreaks(token.position);
     } else {
       throw FlanSyntaxError.newNoClass(keyword.location);
     }
@@ -5700,8 +5702,8 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseIdentFormRest() {
     this._prot_stream.advance(VarRef.FORM_WORD.length);
-    this._prot_expectPunctuation('(');
 
+    const open      = this._prot_expectPunctuation('(');
     const nameToken = this._prot_next();
 
     if (nameToken.kind !== 'string') {
@@ -5709,6 +5711,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_expectPunctuation(')');
+    this._prot_resumeAtLineBreaks(open.position);
 
     const name = LanguageParser.#nameText(nameToken);
 
@@ -7443,6 +7446,10 @@ export class LanguageParser extends LanguageValueParser {
       return statementTop
         ? FlanSyntaxError.assignmentToExpression(location)
         : FlanSyntaxError.assignmentInExpression(text, location);
+    } else if (closer === '{') {
+      // A class's superclass, which a line break ends, but no `;` does.
+      return FlanSyntaxError.unexpectedToken(
+        text, LanguageParser.#expressionEnds(closer, commaEnds), location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.

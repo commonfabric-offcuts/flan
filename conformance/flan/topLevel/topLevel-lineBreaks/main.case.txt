@@ -42,6 +42,17 @@ stderr:
 exit 1
 
 #
+# A line break after a closing delimiter ends the statement as any does, the `)`
+# of an `#ident(...)` included.
+#
+
+$ fvi --no-read --write-format=compact --load-from=afterIdent.flan
+@Intrinsics
+1
+2
+--
+
+#
 # Parentheses continue an expression across lines, with a getter call, a
 # bracket form, or a method call on each line.
 #

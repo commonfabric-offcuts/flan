@@ -3998,8 +3998,8 @@ mod tests {
 
     #[test]
     fn parser_edge_cases_from_differential_testing() {
-        // Record/array/paren superclass keeps line mode off across the newline
-        // until the operand ends.
+        // The line break after a superclass ends it, though a closing delimiter
+        // comes before the line break.
         let err = parse_and_lower(
             "class B extends {}\nclass C {}",
             ParseMode::Program,
@@ -4008,10 +4008,7 @@ mod tests {
             None,
         )
         .expect_err("missing class body brace");
-        assert_eq!(
-            err.to_string(),
-            "test.flan:2:1: Unexpected token `class`; expected `{`."
-        );
+        assert_eq!(err.to_string(), "test.flan:1:19: Expected `{`.");
 
         // `class(1)` in `extends` position is parsed as a class-side reference
         // outside a class body, while a bare `class` literal is rejected as an
