@@ -1,6 +1,7 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { MessageText } from '@this/text-syntax';
 
+import { SliceSharing } from '#p/SliceSharing';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
@@ -19,7 +20,8 @@ import { FabricObject } from '#x/FabricObject';
  */
 export class FabricBlob extends BaseFabricValue {
   /**
-   * @type {Uint8Array} The bytes. Never exposed, except as
+   * @type {Uint8Array} The bytes, which may be part of a larger `ArrayBuffer`
+   * (see {@link #sliced}). Never exposed, except as
    * {@link #_unsafe_borrowBuffer} lends it.
    */
   #bytes;
@@ -501,7 +503,8 @@ export class FabricBlob extends BaseFabricValue {
 
   /**
    * Makes a slice of this blob, for `op [..]` and `op [..!]`: its bytes from
-   * one index to another, copied.
+   * one index to another. It shares this blob's `ArrayBuffer` where {@link
+   * SliceSharing} says so, unless it is short, and is otherwise a copy.
    *
    * @param {string} name The method's name.
    * @param {BaseFabricValue} start The start.
@@ -512,9 +515,23 @@ export class FabricBlob extends BaseFabricValue {
     const bytes        = this.#bytes;
     const { from, to } = this._prot_sliceRange(name, start, end, bytes.length);
 
-    return ((from === 0) && (to === bytes.length))
-      ? this
-      : new FabricBlob(bytes.subarray(from, to));
+    if ((from === 0) && (to === bytes.length)) {
+      return this;
+    }
+
+    const part = bytes.subarray(from, to);
+
+    // The length first, since getting a small array's `buffer` costs more than
+    // copying it.
+    if ((part.length < FabricBlob.#SHARE_MIN)
+        || !SliceSharing.isShared(part.length, bytes.buffer.byteLength)) {
+      return new FabricBlob(part);
+    }
+
+    const result = new FabricBlob(FabricBlob.#NO_BYTES);
+
+    result.#bytes = part;
+    return result;
   }
 
   //
@@ -530,6 +547,9 @@ export class FabricBlob extends BaseFabricValue {
    * `ArrayBuffer` costs more than copying the bytes.
    */
   static #TRANSFER_MIN = 1024;
+
+  /** @type {number} The fewest bytes which {@link #sliced} shares. */
+  static #SHARE_MIN = 1024;
 
   /**
    * @type {boolean} Whether the host has `ArrayBuffer.prototype.transfer()`
