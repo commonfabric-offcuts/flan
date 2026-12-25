@@ -65,7 +65,7 @@ export class PickleGenerator extends BaseGenerator {
     for (const text of [
       '#Foo(1)', '#Foo@0(1)', '#Foo@1', '#Foo@1 1', '#"Foo@1"(1)',
       '#1Foo@1(1)', '#Foo@1(1, 2)', '#_x(1)', '#_x@0(1)', '#base64_x[AQ]',
-      '#quant_[x: 1]'
+      '#quant_(x: 1)'
     ]) {
       result.push(this._prot_item('error', text));
     }

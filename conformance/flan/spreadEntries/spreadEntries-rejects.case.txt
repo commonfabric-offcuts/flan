@@ -170,7 +170,7 @@ stderr:
 --
 exit 2
 
-$ fvi '#quant[...: 1]' < null.fval
+$ fvi '#quant(...: 1)' < null.fval
 --
 stderr:
 (program):1:8: Unexpected token `...`; expected a unit.

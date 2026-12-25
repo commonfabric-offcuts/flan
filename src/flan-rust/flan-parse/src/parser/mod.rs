@@ -2534,7 +2534,7 @@ mod tests {
         let cases: &[(&str, &str)] = &[
             ("#T@1 a.b", "`a`"),
             ("#\"T\"a.b(1)", "`a`"),
-            ("#quant[m a.b]", "`a`"),
+            ("#quant(m a.b)", "`a`"),
             ("{ a: 1, \"s\"a.b: 2 }", "`a`"),
             ("#0x[00] a.b", "`a`"),
             ("#base64[AA] a.b", "`a`"),

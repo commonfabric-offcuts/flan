@@ -1,1 +1,1 @@
-{a:[#quant[epochDay:7],#quant[x:1.5]],b:#T@1(#quant[u:-1])}
+{a:[#quant(epochDay:7),#quant(x:1.5)],b:#T@1(#quant(u:-1))}

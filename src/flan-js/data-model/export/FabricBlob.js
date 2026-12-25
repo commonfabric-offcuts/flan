@@ -30,6 +30,8 @@ export class FabricBlob extends BaseFabricValue {
    * Constructs an instance.
    *
    * @param {Uint8Array} bytes The bytes, which are copied.
+   * @throws {FlanRuntimeError} Thrown if there are more than
+   *   {@link FabricBlob.MAX_LENGTH}.
    */
   constructor(bytes) {
     super();
@@ -37,6 +39,8 @@ export class FabricBlob extends BaseFabricValue {
     if (!(bytes instanceof Uint8Array)) {
       throw FlanArgError.mustBe('bytes', 'Uint8Array');
     }
+
+    FabricBlob.checkLength(bytes.length);
 
     this.#bytes = (bytes.length === 0)
       ? FabricBlob.#NO_BYTES
@@ -159,7 +163,8 @@ export class FabricBlob extends BaseFabricValue {
    *
    * @param {...BaseFabricValue} items The bytes, each an `int` from 0 to 255.
    * @returns {FabricBlob} The blob.
-   * @throws {FlanRuntimeError} Thrown if an argument is not such an `int`.
+   * @throws {FlanRuntimeError} Thrown if an argument is not such an `int`, or
+   *   if the blob would be longer than one may be.
    */
   _model_append(...items) {
     const added = new Uint8Array(items.length);
@@ -179,7 +184,8 @@ export class FabricBlob extends BaseFabricValue {
    *
    * @param {...BaseFabricValue} blobs The blobs to follow this one.
    * @returns {FabricBlob} The blob.
-   * @throws {FlanRuntimeError} Thrown if an argument is not a `blob`.
+   * @throws {FlanRuntimeError} Thrown if an argument is not a `blob`, or if the
+   *   blob would be longer than one may be.
    */
   _model_concat(...blobs) {
     return this.#joined(
@@ -535,6 +541,7 @@ export class FabricBlob extends BaseFabricValue {
    *
    * @param {Array<Uint8Array>} parts The others, in order.
    * @returns {FabricBlob} The blob, which is this one if there are none.
+   * @throws {FlanRuntimeError} Thrown if it would be longer than a blob may be.
    */
   #joined(parts) {
     const bytes  = this.#bytes;
@@ -547,6 +554,8 @@ export class FabricBlob extends BaseFabricValue {
     if (length === bytes.length) {
       return this;
     }
+
+    FabricBlob.checkLength(length);
 
     const joined = new Uint8Array(length);
     let   at     = bytes.length;
@@ -595,6 +604,14 @@ export class FabricBlob extends BaseFabricValue {
   // Static members
   //
 
+  /**
+   * @type {number} The most bytes a blob can hold: 2^32 - 1, the same as the
+   * most elements an array can. It is a limit of the language, so that a
+   * program is an error past it in every implementation, and not a rule of the
+   * data model.
+   */
+  static MAX_LENGTH = 2 ** 32 - 1;
+
   /** @override */
   static TYPE_NAME = 'blob';
 
@@ -622,6 +639,20 @@ export class FabricBlob extends BaseFabricValue {
    * over.
    */
   static #NO_BYTES = Object.freeze(new Uint8Array(0));
+
+  /**
+   * Checks that a blob may have a length. What makes a long one checks before
+   * it makes anything.
+   *
+   * @param {number} length The length, in bytes.
+   * @throws {FlanRuntimeError} Thrown if it is more than
+   *   {@link FabricBlob.MAX_LENGTH}.
+   */
+  static checkLength(length) {
+    if (length > FabricBlob.MAX_LENGTH) {
+      throw FlanRuntimeError.blobTooLong(FabricBlob.MAX_LENGTH);
+    }
+  }
 
   /**
    * Makes an instance by adopting a buffer, an array whose bytes the caller
@@ -653,11 +684,15 @@ export class FabricBlob extends BaseFabricValue {
    *
    * @param {Uint8Array} buffer The buffer, handed over.
    * @returns {FabricBlob} The instance.
+   * @throws {FlanRuntimeError} Thrown if it is longer than
+   *   {@link FabricBlob.MAX_LENGTH}.
    */
   static _unsafe_adoptBuffer(buffer) {
     if (!(buffer instanceof Uint8Array)) {
       throw FlanArgError.mustBe('buffer', 'Uint8Array');
     }
+
+    FabricBlob.checkLength(buffer.length);
 
     // The length first: getting a small array's `buffer` costs more than
     // copying it.

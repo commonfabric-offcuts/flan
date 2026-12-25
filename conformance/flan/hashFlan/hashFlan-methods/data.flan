@@ -17,9 +17,9 @@ fval1.write(stdout, [
   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     .hash(@fid1),
   "\u{d800}".hash(@fid1),
-  #quant[epochNsec: 1].hash(@fid1),
-  #quant[epochNsec: 1.0].hash(@fid1),
-  #quant[m: 1].hash(@fid1),
+  #quant(epochNsec: 1).hash(@fid1),
+  #quant(epochNsec: 1.0).hash(@fid1),
+  #quant(m: 1).hash(@fid1),
   [1, hole * 3, 2].hash(@fid1),
   { b: 2, a: 1 }.hash(@fid1) == { a: 1, b: 2 }.hash(@fid1),
   #T@1({ a: 1 }).hash(@fid1),

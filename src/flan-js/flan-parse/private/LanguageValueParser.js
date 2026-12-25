@@ -602,11 +602,14 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {BaseFabricValue|NodeBox} The value, or the expression in a box.
    */
   _impl_parseSecond(type, isComputed) {
-    const expression = this._impl_parseBracketExpression();
+    const isQuant    = (type === 'quant');
+    const expression = isQuant
+      ? this._impl_parseExpression()
+      : this._impl_parseBracketExpression();
 
     if (!isComputed && (expression instanceof Literal)) {
       const value   = expression.value;
-      const isTaken = (type === 'quant')
+      const isTaken = isQuant
         ? LanguageValueParser.#NUMBER_TYPES.has(value.typeName)
         : (value.typeName === 'blob');
 

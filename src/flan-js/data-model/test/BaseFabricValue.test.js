@@ -34,7 +34,7 @@ const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3.0, true, null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant[u: 1], #.m(1, k: 2)]');
+const sample = () => parse('[1, "two", 3.0, true, null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant(u: 1), #.m(1, k: 2)]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -94,7 +94,7 @@ describe('BaseFabricValue', () => {
       [parse('[]'),             ['blob', 'displayWidth', 'payload', 'string', 'tag']],
       [parse('#T@1(1)'),   ['blob', 'displayWidth', 'length', 'size', 'string']],
       [parse('#base64 [h: AA]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
-      [parse('#quant[u: 1]'),   ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag']],
+      [parse('#quant(u: 1)'),   ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag']],
       [parse('@s'),             ['blob', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
     ];
@@ -113,7 +113,7 @@ describe('BaseFabricValue', () => {
     // reaches, and so does the method call `."get <name>"()`.
     const samples = [
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
-      parse('#base64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
+      parse('#base64 [h: AA]'), parse('#quant(u: 1)'), parse('#0x[00]'),
       parse('@s'), parse('2.5'), parse('#.m(1, k: 2)'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
       /** @type {BaseFabricValue} */ (FabricDataFormats.forNameElseNull('json'))
@@ -263,7 +263,7 @@ describe('BaseFabricValue', () => {
   });
 
   test('a `quant` is equal by `op ==` as its number is by `op ==`, given one unit', () => {
-    const quant = (text) => parse(`#quant[${text}]`);
+    const quant = (text) => parse(`#quant(${text})`);
     const rows  = [
       // [one, two, `equals()`, `op ==`]
       ['m: nan', 'm: nan', true, false],
@@ -295,7 +295,7 @@ describe('BaseFabricValue', () => {
   });
 
   test('two `quant`s of different units, or of an `int` and a `float`, cannot be compared by `op ==`', () => {
-    const quant = (text) => parse(`#quant[${text}]`);
+    const quant = (text) => parse(`#quant(${text})`);
 
     for (const [one, two] of [['m: 1.0', 's: 1.0'], ['m: nan', 's: nan'], ['m: 1', 's: 2']]) {
       expect(() => quant(one).compareIntraType(quant(two))).toThrow(
@@ -466,7 +466,7 @@ describe('BaseFabricValue', () => {
   test('every model member is a method', () => {
     const samples = [
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
-      parse('#base64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
+      parse('#base64 [h: AA]'), parse('#quant(u: 1)'), parse('#0x[00]'),
       parse('@s'), parse('#.m(1, k: 2)'),
       /** @type {BaseFabricValue} */ (FabricDataFormats.forNameElseNull('json'))
     ];

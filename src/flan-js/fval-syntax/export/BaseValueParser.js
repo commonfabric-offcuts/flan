@@ -374,8 +374,8 @@ export class BaseValueParser extends BaseParser {
   /**
    * Parses what the grammar admits, beyond FVAL1, after the `:` of a `quant`
    * or of the form `#hash[<tag>: <blob>]` (see {@link #_impl_wantsHashForm}),
-   * up to the `]` that ends it, which is left unconsumed. A grammar which
-   * admits nothing more leaves this unimplemented: this default returns
+   * up to the `)` or the `]` that ends it, which is left unconsumed. A grammar
+   * which admits nothing more leaves this unimplemented: this default returns
    * `null`, and a number is then required, as in FVAL1.
    *
    * @param {string} type_unused The type: `quant` or `hash`.
@@ -1548,28 +1548,36 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a `quant` value, `#quant[<unit>: <number>]`, or of a
+   * Parses the rest of a `quant` value, `#quant(<unit>: <number>)`, or of a
    * `hash` value in the form `#hash[<tag>: <blob>]`, after its `#` and the
-   * word: the `[` (after any whitespace and comments), the unit or the tag, the
-   * `:`, what the grammar admits after that (see {@link #_impl_parseSecond})
-   * or, for a `quant` in a grammar which admits nothing more, exactly one
-   * number; and the `]`. The unit or the tag is read as a pickle's tag is, in
-   * a tag's place: the concrete grammar checks it
-   * ({@link #_impl_checkTag}), or reads the part in its place if it admits
-   * one. The form is no level of nesting.
+   * word: the `(` or the `[` (after any whitespace and comments), the unit or
+   * the tag, the `:`, what the grammar admits after that (see
+   * {@link #_impl_parseSecond}) or, for a `quant` in a grammar which admits
+   * nothing more, exactly one number; and the `)` or the `]`. (Brackets are
+   * for what holds a sequence, as a hash holds bytes; a `quant` is just its
+   * two parts.) The unit or the tag is read as a pickle's tag is, in a tag's
+   * place: the concrete grammar checks it ({@link #_impl_checkTag}), or reads
+   * the part in its place if it admits one. The form is no level of nesting.
    *
    * @param {Token} hash The `#` token.
    * @param {string} type The type: `quant` or `hash`.
    * @returns {FabricQuant|FabricHash|object} The value, or the computed value.
    */
   #parsePairRest(hash, type) {
-    this._prot_expectPunctuation('[');
+    const isQuant = (type === 'quant');
+    const opener  = this._prot_next();
+
+    if (isQuant && opener.isPunctuation('[')) {
+      throw FlanSyntaxError.quantInBrackets(opener.location);
+    } else if (!opener.isPunctuation(isQuant ? '(' : '[')) {
+      throw this._prot_mismatch(opener, isQuant ? '`(`' : '`[`');
+    }
 
     const stream     = this._prot_stream;
     const nonValues  = this.#nonValueCount;
     const firstToken = this._prot_nextInTagPlace();
     const first      =
-      this.#tagFrom(firstToken, (type === 'quant') ? 'quantUnit' : 'hashTag');
+      this.#tagFrom(firstToken, isQuant ? 'quantUnit' : 'hashTag');
     const firstEnd   = stream.position;
     const isComputed = (this.#nonValueCount !== nonValues);
 
@@ -1581,12 +1589,12 @@ export class BaseValueParser extends BaseParser {
       this._impl_parseSecond(type, isComputed) ?? this.#quantNumber();
     const secondEnd   = stream.position;
 
-    this._prot_expectPunctuation(']');
+    this._prot_expectPunctuation(isQuant ? ')' : ']');
 
     if (!isComputed && (second instanceof BaseFabricValue)) {
       const tag = /** @type {FabricSymbol} */ (first);
 
-      return (type === 'quant')
+      return isQuant
         ? new FabricQuant(tag, /** @type {FabricInt|FabricFloat} */ (second))
         : new FabricHash(tag, /** @type {FabricBlob} */ (second));
     }

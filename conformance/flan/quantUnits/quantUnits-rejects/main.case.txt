@@ -1,12 +1,12 @@
 #
-# A program's `quant` is held to the rest of the `quant` syntax: `[` after
-# `#quant`, a unit, the `:`, exactly one expression, and `]`. As FVAL1 input, a
+# A program's `quant` is held to the rest of the `quant` syntax: `(` after
+# `#quant`, a unit, the `:`, exactly one expression, and `)`. As FVAL1 input, a
 # quoted unit is the error, found first, and a part in either place is one.
 # (What expressions a program's may have is in `computedValues-quantAndHash`.)
 #
 
 reject-1.flan:
-#quant ["x" 1]
+#quant ("x" 1)
 -- no-newline
 
 $ fvi --no-read --load-from=reject-1.flan
@@ -24,7 +24,7 @@ stderr:
 exit 1
 
 reject-2.flan:
-#quant [(@x): 1]
+#quant ((@x): 1)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-2.flan
@@ -35,7 +35,7 @@ stderr:
 exit 1
 
 reject-3.flan:
-#quant [x: (1)]
+#quant (x: (1))
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-3.flan
@@ -46,7 +46,7 @@ stderr:
 exit 1
 
 reject-4.flan:
-#quant [x: it]
+#quant (x: it)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-4.flan
@@ -57,35 +57,35 @@ stderr:
 exit 1
 
 reject-5.flan:
-#quant [x: 1 2]
+#quant (x: 1 2)
 -- no-newline
 
 $ fvi --no-read --load-from=reject-5.flan
 --
 stderr:
-reject-5.flan:1:14: Unexpected token `2`; expected `]`.
+reject-5.flan:1:14: Unexpected token `2`; expected `)`.
 --
 exit 2
 
 reject-6.flan:
-#quant [x:]
+#quant (x:)
 -- no-newline
 
 $ flan reject-6.flan
 --
 stderr:
-reject-6.flan:1:11: Unexpected token `]`; expected an expression.
+reject-6.flan:1:11: Unexpected token `)`; expected an expression.
 --
 exit 1
 
 reject-7.flan:
-#quant(1)
+#quant [x: 1]
 -- no-newline
 
 $ fvi --no-read --load-from=reject-7.flan
 --
 stderr:
-reject-7.flan:1:7: Unexpected token `(`; expected `[`.
+reject-7.flan:1:8: Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.
 --
 exit 2
 
@@ -96,20 +96,20 @@ reject-8.flan:
 $ fvi --no-read --load-from=reject-8.flan
 --
 stderr:
-reject-8.flan:1:7: Expected `[`.
+reject-8.flan:1:7: Expected `(`.
 --
 exit 2
 
 #
 # A line break outside every delimiter ends an expression, so `#quant` at the
-# end of a line is incomplete there; inside the brackets, a line break is
+# end of a line is incomplete there; inside the parentheses, a line break is
 # whitespace.
 #
 
 $ fvi --no-read --load-from=reject-9.flan
 --
 stderr:
-reject-9.flan:1:7: Expected `[`.
+reject-9.flan:1:7: Expected `(`.
 --
 exit 2
 
@@ -121,7 +121,7 @@ $ fvi --no-read --load-from=accept-1.flan
 # `#quant` is one form; any other identifier after `#` is not a form Flan has.
 #
 
-$ fvi --no-read '#Quant[x: 1]'
+$ fvi --no-read '#Quant(x: 1)'
 --
 stderr:
 (program):1:2: The pickle tag `Quant` must be quoted: write `#"Quant"`.

@@ -503,7 +503,7 @@ a: at once
 #0x[]: at once
 #0x[00]: at once
 #base64[fid1:AA]: at once
-#quant[m:1]: at once
+#quant(m:1): at once
 #a@1(1): at once
 #a@1[]: at once
 #a@1{}: at once

@@ -446,6 +446,15 @@ impl SyntaxError {
         )
     }
 
+    /// A `quant` whose unit and value are in brackets.
+    #[doc(hidden)]
+    pub fn quant_in_brackets(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.",
+            location,
+        )
+    }
+
     pub(crate) fn fval1_quant_unit_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!(

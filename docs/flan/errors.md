@@ -215,12 +215,11 @@ ordinary syntax are:
   and the tokens `a`, `.`, `b`, `.`, and `c@2` anywhere else. A tag's place is
   the token which begins right after a pickle's `#`, with nothing between them
   (its tag); the first token of each entry of a record (its key); and the first
-  token inside the brackets of a `quant` (its unit) or of a `#hash[...]` (its
-  tag). No other token is in one: not the token after a pickle's tag, where its
-  payload begins, nor the token after `#0x`, `#base64`, `#quant`, `#hash`, or a
-  message's `#.`. So `#base64 a.b` has the token `a` where the `[` is required
-  (``Unexpected token `a`; expected
-  `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
+  token inside the parentheses of a `quant` (its unit) or the brackets of a
+  `#hash[...]` (its tag). No other token is in one: not the token after a
+  pickle's tag, where its payload begins, nor the token after `#0x`, `#base64`,
+  `#quant`, `#hash`, or a message's `#.`. So `#base64 a.b` has the token `a`
+  where the `[` is required (``Unexpected token `a`; expected `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
   the name `a` and then a `.` where the `(` is required; while `{ a.b: 1 }`
   has the one key `a.b`, which is not a valid one (``Invalid record key:
   `a.b`.``).
@@ -392,9 +391,10 @@ _what_ is one of the following, each used in the situation it describes:
     that of a `#hash[...]`, or after a `quant`'s unit.
   * `` `(`, `[`, or `{` `` -- after a pickle tag, where the payload
     begins.
-  * `` `)` `` -- after the payload in parentheses of a pickle, in FVAL1.
-    (In a program, those parentheses hold an expression, which ends as a
-    parenthesized expression does, with `` `)` ``.)
+  * `` `)` `` -- after the payload in parentheses of a pickle, in FVAL1, and
+    after the value of a `quant` (`#quant(si.meter@1: 1 2)`). (In a program,
+    those parentheses hold an expression, which ends as a parenthesized
+    expression does, with `` `)` ``.)
   * `` an expression `` -- at the start of an expression, when the
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
@@ -455,20 +455,20 @@ _what_ is one of the following, each used in the situation it describes:
   * `a number` -- where a number is required: the count in <code>hole &#42;
     <i>N</i></code> (in a program, where what follows the `*` can begin no
     expression), and, in FVAL1, the value of a `quant`
-    (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`). (In a program, that
+    (`#quant(si.meter@1: "1")`, `#quant(si.meter@1: (1))`). (In a program, that
     is an expression.)
   * `a unit` -- where a `quant`'s unit is required, first inside its
-    brackets.
+    parentheses.
   * `a record key` -- where a record key is required.
   * `a tag` -- where a pickle or hash tag is required. After a
     pickle's `#`, it is `Expected a tag.` located just past the `#`
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
-  * `` `[` `` -- after the base of a `blob` or `hash` value (`#base64(1)`),
-    after the `#quant` of a `quant` (`#quant(1)`), and, in a program, after
-    `#hash` (`#hash(1)`).
-  * `` `]` `` -- after the value of a `quant` (`#quant[si.meter@1: 1 2]`) or the
-    `blob` of a `#hash[...]`.
+  * `` `[` `` -- after the base of a `blob` or `hash` value (`#base64(1)`), and,
+    in a program, after `#hash` (`#hash(1)`).
+  * `` `(` `` -- after the `#quant` of a `quant` (`#quant {}`), but for a `[`,
+    which has an error of its own, below.
+  * `` `]` `` -- after the `blob` of a `#hash[...]`.
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
   * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#base64[...]`).
@@ -645,6 +645,10 @@ Each of these is located at the start of the offending token.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
   [tag syntax](./values.md#tags), such as `"x-y"` or `a.b`.
+* ``Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.`` -- A
+  [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)
+  whose unit and value are in brackets, as a sequence's elements are. Located at
+  the `[`.
 * ``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.`` -- The
   same, for a
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)'s
@@ -1293,8 +1297,8 @@ keeps the vat in which one happens from observing that divergence (see
 [determinism](./vats.md#determinism)). The runtime errors past
 the limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
-[`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep), and
-[`WrittenTooLong`](#writtentoolong), each with the field `max`, the limit, an
+[`BlobTooLong`](#blobtoolong), [`ComparedTooDeep`](#comparedtoodeep),
+[`WrittenTooDeep`](#writtentoodeep), and [`WrittenTooLong`](#writtentoolong), each with the field `max`, the limit, an
 `int`.
 
 An object which is not ready may outlive the construction which failed to
@@ -1414,7 +1418,7 @@ for. The message has a location only when it comes from a method call:
   Its problem is `core.problem.Fvj1PayloadInvalid@1 { tag, detail }`,
   `detail` a string, the payload problem as the message reads it.
 * `` Cannot write a pickle tagged `<tag>` as FVJ1: the tag is FVJ1's form of
-  a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
+  a `quant`, written `#quant(<unit>: <int>)`. `` -- The tag is FVJ1's tag of
   one of the [standard quant
   units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
   (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`), which

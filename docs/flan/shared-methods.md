@@ -154,8 +154,8 @@ rules:
   receiver's type. Anything else is an error: nothing is converted. An array's
   holes are taken as its elements are, each staying a hole.
 * A result longer than a value of its type may be is an error (see
-  [limits](../limits.md#arrays-and-integers) for arrays, and [this
-  implementation's](../limits.md#sizes) for strings).
+  [limits](../limits.md#arrays-blobs-and-integers) for arrays and `blob`s, and
+  [this implementation's](../limits.md#sizes) for strings).
 
 So what `.append()` takes is always an element, and what `.concat()` takes is
 always made of elements, whichever the type. That is what lets one function work

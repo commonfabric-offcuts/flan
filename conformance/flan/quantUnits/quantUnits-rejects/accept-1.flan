@@ -1,4 +1,4 @@
-#quant [
+#quant (
   x:
   1
-].value
+).value

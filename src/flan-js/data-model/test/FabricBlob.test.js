@@ -385,6 +385,16 @@ describe('the model method `map`', () => {
   });
 });
 
+describe('.checkLength()', () => {
+  test('accepts up to the most bytes a blob can hold, and no more', () => {
+    expect(FabricBlob.MAX_LENGTH).toBe(4294967295);
+    FabricBlob.checkLength(0);
+    FabricBlob.checkLength(FabricBlob.MAX_LENGTH);
+    expect(() => FabricBlob.checkLength(FabricBlob.MAX_LENGTH + 1)).toThrow(
+      new FlanRuntimeError('Blob too long: more than 4294967295 bytes.'));
+  });
+});
+
 describe('FabricBlob `append` and `concat`', () => {
   const blob = (...bytes) => new FabricBlob(new Uint8Array(bytes));
   const int  = (n) => FabricInt.from(n);
@@ -422,6 +432,19 @@ describe('FabricBlob `append` and `concat`', () => {
     expect(() => blob()._model_concat(blob(), int(1))).toThrow(
       new FlanRuntimeError('Argument 2 of `.concat()` must be a `Blob`; '
         + 'got a value of class `Int`.'));
+  });
+
+  test('refuse a blob longer than one may be, before making it', () => {
+    // Zeros which nothing has looked at take no memory.
+    const zeros = (n) => FabricBlob._unsafe_adoptBuffer(new Uint8Array(n));
+    const half  = zeros(2 ** 31);
+    const error = FlanRuntimeError.blobTooLong(FabricBlob.MAX_LENGTH);
+
+    expect(() => half._model_concat(half)).toThrow(error);
+    expect(() => half._model_concat(zeros(2 ** 31 - 1), blob(1)))
+      .toThrow(error);
+    expect(() => zeros(FabricBlob.MAX_LENGTH)._model_append(int(1)))
+      .toThrow(error);
   });
 });
 

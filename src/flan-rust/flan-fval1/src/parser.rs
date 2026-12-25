@@ -172,7 +172,7 @@ pub enum TagKind {
     Pickle,
     /// Hash algorithm tag (`#0x[tag: ...]`, `#base64[tag: ...]`).
     Hash,
-    /// Quant unit (`#quant[unit: ...]`).
+    /// Quant unit (`#quant(unit: ...)`).
     QuantUnit,
 }
 
@@ -702,7 +702,7 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     // -----------------------------------------------------------------------
-    // `#` forms: `#0x[...]`, `#base64[...]`, `#quant[...]`, `#.<name>(...)`,
+    // `#` forms: `#0x[...]`, `#base64[...]`, `#quant(...)`, `#.<name>(...)`,
     // `#<tag>...`
     // -----------------------------------------------------------------------
 
@@ -971,7 +971,13 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     fn parse_quant_rest(&mut self) -> Result<Value, SyntaxError> {
-        self.expect_punctuation(b'[', None)?;
+        let opener = self.lexer.next_value_token()?;
+        if opener.is_punctuation(b'[') {
+            return Err(SyntaxError::quant_in_brackets(self.location_at(opener.pos)));
+        }
+        if !opener.is_punctuation(b'(') {
+            return Err(self.mismatch(&opener, "`(`"));
+        }
         let unit_tok = self.lexer.next_in_tag_place()?;
         let unit = self.tag_from(&unit_tok, TagKind::QuantUnit)?;
         self.expect_punctuation(b':', None)?;
@@ -991,7 +997,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             _ => return Err(self.mismatch(&num_tok, "a number")),
         };
 
-        self.expect_punctuation(b']', None)?;
+        self.expect_punctuation(b')', None)?;
         Ok(Value::quant(unit, qval).expect("quant unit already validated"))
     }
 
@@ -1387,7 +1393,7 @@ mod tests {
   g_pickle: #example.Thing@1 {
     nested: #Box@2(42)
   },
-  h_quant: #quant[ms: 250],
+  h_quant: #quant(ms: 250),
   i_str: "hello\nworld",
   j_sym: @foo.bar@1,
   k_undef: undefined
@@ -1506,7 +1512,7 @@ mod tests {
         );
         // `infinity` and `nan` are valid message names and quant units.
         assert!(parse_value("#.infinity()", None).is_ok());
-        assert!(parse_value("#quant[nan: 1]", None).is_ok());
+        assert!(parse_value("#quant(nan: 1)", None).is_ok());
     }
 
     #[test]
@@ -1695,7 +1701,7 @@ mod tests {
             ("{ a.b: 1 }", 3, "Invalid record key: `a.b`."),
             ("{ a: 1, b.c: 2 }", 9, "Invalid record key: `b.c`."),
             (
-                "#quant[a.b: 1]",
+                "#quant(a.b: 1)",
                 8,
                 "Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.",
             ),
@@ -1703,7 +1709,12 @@ mod tests {
             ("#base64 a.b@1", 9, "Unexpected token `a`; expected `[`."),
             ("#0x a.b", 5, "Unexpected token `a`; expected `[`."),
             ("#0x Aa.b: [", 5, "Unexpected token `Aa`; expected `[`."),
-            ("#quant a.b", 8, "Unexpected token `a`; expected `[`."),
+            ("#quant a.b", 8, "Unexpected token `a`; expected `(`."),
+            (
+                "#quant [x: 1]",
+                8,
+                "Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.",
+            ),
             (
                 "#T@1 a.b",
                 6,
