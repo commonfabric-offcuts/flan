@@ -3,8 +3,8 @@
 use flan_util::Span;
 
 use crate::compile::{
-    AssignGuardMode, ClassCodeId, CodeUnit, CompiledStmt, ExprId, FuncCodeId, MemberGuardMode,
-    StmtId,
+    AssignGuardMode, ClassCodeId, CodeUnit, CompiledAssign, CompiledConst, CompiledLet,
+    CompiledStmt, ExprId, FuncCodeId, MemberGuardMode, StmtId,
 };
 use crate::source::{NO_SPAN, span_or};
 
@@ -54,8 +54,9 @@ impl CompiledStmt {
     /// Returns the span of the statement itself.
     pub(crate) fn span(&self) -> &Span {
         match self {
-            Self::Const { stmt_span, .. } | Self::Let { stmt_span, .. } => stmt_span,
-            Self::Assign { span, .. } | Self::DefRun { span, .. } => span,
+            Self::Const(CompiledConst { stmt_span, .. })
+            | Self::Let(CompiledLet { stmt_span, .. }) => stmt_span,
+            Self::Assign(CompiledAssign { span, .. }) | Self::DefRun { span, .. } => span,
             Self::Placeholder
             | Self::FuncsRun { .. }
             | Self::MemberGuard { .. }
@@ -67,16 +68,15 @@ impl CompiledStmt {
     /// for that.
     fn check_span(&self) -> &Span {
         match self {
-            Self::Const { guard: Some(g), .. } | Self::Let { guard: Some(g), .. } => {
-                span_or(&g.span, self.span())
-            }
-            Self::Assign {
+            Self::Const(CompiledConst { guard: Some(g), .. })
+            | Self::Let(CompiledLet { guard: Some(g), .. }) => span_or(&g.span, self.span()),
+            Self::Assign(CompiledAssign {
                 guard_mode:
                     AssignGuardMode::CheckedConstInit { check_span, .. }
                     | AssignGuardMode::InitGuardedCell { check_span, .. }
                     | AssignGuardMode::SlotChecked { check_span, .. },
                 ..
-            } => span_or(check_span, self.span()),
+            }) => span_or(check_span, self.span()),
             Self::MemberGuard {
                 mode:
                     MemberGuardMode::CheckCell { check_span, .. }
