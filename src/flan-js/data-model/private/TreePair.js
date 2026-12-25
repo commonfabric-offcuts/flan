@@ -1,8 +1,8 @@
 /**
- * A node of a tree which `Trees` makes: a sequence which is one tree's items and
- * then another's, each of the two a `TreePair` or a piece. What it is made of
- * never changes, though it is not frozen, which would cost more than the rest of
- * making one: it has nothing to set.
+ * A node of a tree which `Trees` makes: a sequence which is one tree's items
+ * and then another's, each of the two a `TreePair` or a piece. What it is made
+ * of never changes, though it is not frozen, which would cost more than the
+ * rest of making one: it has nothing to set.
  */
 export class TreePair {
   /** @type {*} The first part. */

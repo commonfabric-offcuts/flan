@@ -15,20 +15,18 @@ it back.
 
 ## Arrays and their holes
 
-`FabricArray` stores its elements as the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) data model does: a frozen JS
-array in which a hole is an absent index. Such an array can be 2^32 - 1
-slots long and hold a handful of elements, so every operation on one costs
-in proportion to its elements and its runs of holes, never to its length.
-To keep it so, only `FabricArray` touches that storage (it is `#private`),
-and nothing there applies a JS builtin that walks every index (`forEach`,
-`slice`, spread, `for...of`, `Array.from`, and the like); the linter checks
-`FabricArray.js` for them. Everything else visits an array through
-`items()`, a cursor over its elements and maximal runs of holes in order,
-or reads one index with `getElseNull()`, and builds one with
-`FabricArray.Builder`, which takes a run of holes as a count. The
-constructor also takes a JS array with holes, which it copies by its present
-indices.
+A `FabricArray` can be 2^32 - 1 slots long and hold a handful of elements, so
+no operation on one costs in proportion to its length for its holes: a run of
+them is held as a count. The elements are held in small pieces, in a tree which
+arrays made of one another share (see "Arrays" in the [implementation
+notes](../../../docs/development/implementation-notes.md#arrays)). Only
+`FabricArray` touches that storage (it is `#private`). Everything else visits an
+array through `items()`, a cursor over its elements and maximal runs of holes in
+order, or reads one index with `getElseNull()`, and builds one with
+`FabricArray.Builder`, which takes a run of holes as a count. What goes through
+all of an array uses the cursor, since each index by itself takes a walk down
+the tree. The constructor also takes a JS array with holes (absent indices),
+which it copies by its present indices.
 
 ## Blobs and their buffers
 
@@ -64,8 +62,8 @@ immutable value. The linter allows
   order `FabricRecord` keeps them in.
 * The `labs` project's
   [`sparse-array-preservation.md`](../../../archive/labs/docs/specs/sparse-array-preservation.md):
-  arrays with holes as JS arrays with absent indices, which `FabricArray`
-  follows.
+  arrays with holes as JS arrays with absent indices, which is what
+  `FabricArray`'s constructor takes.
 * The `labs` project `base/bytes/src/buffers.ts`: `toOwnedUint8Array()`,
   whose conditions for taking over a ceded buffer
   `FabricBlob._unsafe_adoptBuffer()` follows.

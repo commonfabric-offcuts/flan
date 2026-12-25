@@ -439,10 +439,10 @@ export class FabricGuard extends FabricObject {
           return false;
         }
 
-        const len = item.length;
+        const items = item.items();
 
-        for (let i = 0; i < len; i++) {
-          const el = /** @type {BaseFabricValue} */ (item.getElseNull(i));
+        while (items.next()) {
+          const el = /** @type {BaseFabricValue} */ (items.element);
 
           if (!FabricGuard.memberAccepts(element, el)) {
             return false;

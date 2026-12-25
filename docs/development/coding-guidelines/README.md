@@ -502,12 +502,12 @@ a different matter and is fine (`Uint8Array.fromBase64()`, `TextDecoder`; see
 
 The one exception is a drastic difference, in orders of magnitude of time or
 memory rather than a modest gain, that no engine-neutral form achieves: then
-code may be shaped to one engine's observed behavior. Such code carries
-a comment naming the engine and the version it was observed on, what was
-measured, and what the plain form would be, so that the claim is not taken
-later for a current fact and can be measured again. `FabricArray`'s
-`#extend()`, which makes a long run of holes by storing at the last index
-and deleting it rather than by setting `length`, is the instance.
+code may be shaped to one engine's observed behavior. Such code carries a
+comment naming the engine and the version it was observed on, what was measured,
+and what the plain form would be, so that the claim is not taken later for a
+current fact and can be measured again. `TextSink`'s `#fold()`, which reads the
+first character of what was written, so that it is held as one string and not as
+a tree of small pieces, is the instance.
 
 ## Caching
 

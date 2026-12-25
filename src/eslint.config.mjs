@@ -309,30 +309,6 @@ const disallowedSyntaxLibrary = {
   ]
 };
 
-// `@this/data-model`'s `FabricArray` stores its elements in a JS array with
-// holes, which may be billions of slots long, and is the only code that
-// touches that storage (it is `#private`). In its file, these rules forbid
-// the constructs that walk every index (and so cost per slot) or read a hole
-// as `undefined`: array iteration and copying methods, `Array.from()`,
-// `Object.entries()` and `Object.values()`, spread, `for...of`, `for...in`,
-// and array destructuring. The class visits the storage by index or through
-// `Object.keys()`. See the class header.
-const holeyArrayMethods =
-  'at|concat|copyWithin|entries|every|fill|filter|find|findIndex|findLast'
-  + '|findLastIndex|flat|flatMap|forEach|includes|indexOf|join|keys'
-  + '|lastIndexOf|map|reduce|reduceRight|reverse|slice|some|sort|splice'
-  + '|toReversed|toSorted|toSpliced|values|with';
-const holeyArrayMessage = 'In `FabricArray`, visit storage by index or through `Object.keys()` only: this walks every index or reads holes as `undefined`.';
-const holeyArraySyntax = [
-  `CallExpression > MemberExpression.callee[object.name!=/^(Array|Object)$/][property.name=/^(${holeyArrayMethods})$/]`,
-  'CallExpression > MemberExpression.callee[object.name="Array"][property.name="from"]',
-  'CallExpression > MemberExpression.callee[object.name="Object"][property.name=/^(entries|values)$/]',
-  'SpreadElement',
-  'ForOfStatement',
-  'ForInStatement',
-  'ArrayPattern'
-].map((selector) => ({ selector, message: holeyArrayMessage }));
-
 // Handy links:
 //
 // * JSDoc plugin for ESLint: <https://github.com/gajus/eslint-plugin-jsdoc>
@@ -892,18 +868,6 @@ export default [
       'no-restricted-syntax': [
         'error',
         ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== modelAccessSelector)
-      ]
-    }
-  },
-
-  // `FabricArray`, whose storage is an array with holes: the library rules
-  // plus the holey-array ones above.
-  {
-    files: inTrees('data-model/export/FabricArray.js'),
-    rules: {
-      'no-restricted-syntax': [
-        ...disallowedSyntaxLibrary['no-restricted-syntax'],
-        ...holeyArraySyntax
       ]
     }
   },

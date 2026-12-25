@@ -202,10 +202,10 @@ export class FabricArray extends BaseFabricValue {
   /**
    * The method `concat`: makes an array of this one's elements and holes
    * followed by those of each argument, in order. It takes any number of
-   * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
-   * an `array`; it does not convert other values (a spread's conversion is
-   * the syntax's, before the call). A hole stays a hole, and adjacent runs
-   * of holes join. Where the result is equal to one of the arrays given (when every
+   * arguments, none included (see `BaseFabricValue._prot_variadic()`), each an
+   * `array`; it does not convert other values (a spread's conversion is the
+   * syntax's, before the call). A hole stays a hole, and adjacent runs of holes
+   * join. Where the result is equal to one of the arrays given (when every
    * other one is empty), it is that array, not a copy.
    *
    * @param {...BaseFabricValue} arrays The arrays to follow this one.
@@ -987,8 +987,9 @@ export class FabricArray extends BaseFabricValue {
    * the given length, with holes. Changes at indices in a row are made at once.
    * Where the result is equal to this array, it is this array, not a copy.
    *
-   * @param {{ indices: Array<number>, values: Array<?BaseFabricValue> }}
-   *   changes The changes: an element, or a hole (`null`), for each index.
+   * @param {{ indices: Array<number>, values: Array<?BaseFabricValue>,
+   *   placesInOrder: () => Array<number> }} changes The changes (see
+   *   {@link #Changes}): an element, or a hole (`null`), for each index.
    * @param {number} length The result's length, at least this array's and
    *   past every index changed.
    * @returns {FabricArray} The array.
@@ -1084,7 +1085,12 @@ export class FabricArray extends BaseFabricValue {
    * @type {number} The most elements in one piece. With longer ones, finding an
    * element by its index takes fewer steps, and so does going through all of an
    * array; with shorter ones, there is less to copy for each array made of
-   * another. MEASURED
+   * another. The Rust implementation has the same, which was chosen by
+   * measuring it there. In this one, as of V8 14.6 (Node 26, 2026), whole
+   * programs took the same time within a few percent with 16, 32, 64, and 128,
+   * but for a stack about 200 deep, which took a tenth more with 128, and
+   * indexes at random in 1,000,000 elements, which took a twentieth more with
+   * 16 and less with 128.
    */
   static #PIECE_LENGTH = 32;
 
@@ -1136,20 +1142,6 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return Number(index);
-  }
-
-  /**
-   * Checks that an element is a `FabricValue`.
-   *
-   * @param {*} element The would-be element.
-   * @returns {BaseFabricValue} The element.
-   */
-  static #checkElement(element) {
-    if (!(element instanceof BaseFabricValue)) {
-      throw FlanArgError.mustBe('element', 'FabricValue');
-    }
-
-    return element;
   }
 
   /**
@@ -1214,7 +1206,8 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Makes one piece of two, if they are of one kind and it would not be too long.
+   * Makes one piece of two, if they are of one kind and it would not be too
+   * long.
    *
    * @param {HoleRun|ReadonlyArray<BaseFabricValue>} piece The first.
    * @param {HoleRun|ReadonlyArray<BaseFabricValue>} after The one after it.
@@ -1271,8 +1264,6 @@ export class FabricArray extends BaseFabricValue {
       return new HoleRun(length);
     }
 
-    // By a loop, since V8 14.6 (Node 26, 2026) takes many times as long to do
-    // `slice()` of a frozen array.
     const result = new Array(length);
 
     for (let i = 0; i < length; i++) {
@@ -1314,8 +1305,8 @@ export class FabricArray extends BaseFabricValue {
    * element is checked.
    *
    * @param {ReadonlyArray<*>} source The array.
-   * @returns {?ReadonlyArray<BaseFabricValue>} The piece, or `null` if there is a
-   *   hole.
+   * @returns {?ReadonlyArray<BaseFabricValue>} The piece, or `null` if there is
+   *   a hole.
    */
   static #pieceOfElseNull(source) {
     const length = source.length;
@@ -1343,9 +1334,9 @@ export class FabricArray extends BaseFabricValue {
 
   /**
    * Makes a tree of the elements and holes of a JS array, checking that each
-   * present index holds a `FabricValue`. We visit the array by index while it is
-   * dense enough, and through `Object.keys()` from the first point it is not, so
-   * this takes time in proportion to the elements.
+   * present index holds a `FabricValue`. We visit the array by index while it
+   * is dense enough, and through `Object.keys()` from the first point it is
+   * not, so this takes time in proportion to the elements.
    *
    * @param {ReadonlyArray<*>} source The array.
    * @returns {*} The tree.
@@ -1403,9 +1394,9 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Makes a tree of another's elements and holes with a run of others in place of
-   * those from an index on. If the index is past the end, there are holes from
-   * the end up to it.
+   * Makes a tree of another's elements and holes with a run of others in place
+   * of those from an index on. If the index is past the end, there are holes
+   * from the end up to it.
    *
    * @param {*} tree The tree.
    * @param {number} from The index.
@@ -1518,8 +1509,8 @@ export class FabricArray extends BaseFabricValue {
    */
   static Builder = class Builder {
     /**
-     * @type {*} The tree of what came before {@link #pieces}, if an array has been
-     * added whole, or `null`.
+     * @type {*} The tree of what came before {@link #pieces}, if an array has
+     * been added whole, or `null`.
      */
     #before = null;
 
@@ -1531,8 +1522,8 @@ export class FabricArray extends BaseFabricValue {
     #pieces = null;
 
     /**
-     * @type {Array<BaseFabricValue>} The elements after those, fewer than a piece
-     * can hold.
+     * @type {Array<BaseFabricValue>} The elements after those, fewer than a
+     * piece can hold.
      */
     #last = [];
 
@@ -1638,15 +1629,15 @@ export class FabricArray extends BaseFabricValue {
     /**
      * Makes a piece of the last elements, and leaves none.
      *
-     * @returns {ReadonlyArray<BaseFabricValue>} The piece.
+     * @returns {HoleRun|ReadonlyArray<BaseFabricValue>} The piece.
      */
     #takeLast() {
       const last = this.#last;
 
       this.#last = [];
 
-      // A copy, which holds exactly its elements: on V8 14.6 (Node 26, 2026), an
-      // array of three which was grown took 184 bytes, and a copy 72.
+      // A copy, which holds exactly its elements: on V8 14.6 (Node 26, 2026),
+      // an array of three which was grown took 184 bytes, and a copy 72.
       return FabricArray.#partOf(last, 0, last.length);
     }
 
@@ -1682,20 +1673,20 @@ export class FabricArray extends BaseFabricValue {
 
   /**
    * Cursor over an array's items, made by {@link FabricArray#items}: each
-   * element, and each maximal run of holes, in index order. Each call to
-   * {@link #next} moves to the next item, after which {@link #index},
-   * {@link #element}, and {@link #holeCount} describe it. Visiting every item
-   * takes time in proportion to the elements and runs, however long the
-   * array. Starting partway does not visit the items before it. Not frozen: an instance is a
-   * stateful handle, not a piece of data.
+   * element, and each maximal run of holes, in index order. Each call to {@link
+   * #next} moves to the next item, after which {@link #index}, {@link
+   * #element}, and {@link #holeCount} describe it. Visiting every item takes
+   * time in proportion to the elements and runs, however long the array.
+   * Starting partway does not visit the items before it. Not frozen: an
+   * instance is a stateful handle, not a piece of data.
    */
   static ItemCursor = class ItemCursor {
     /** @type {*} The array's tree. */
     #source;
 
     /**
-     * @type {ReadonlyArray<BaseFabricValue>} The piece of elements we are in, or
-     * one of none if we are at the end of a piece.
+     * @type {ReadonlyArray<BaseFabricValue>} The piece of elements we are in,
+     * or one of none if we are at the end of a piece.
      */
     #piece = FabricArray.#EMPTY;
 
@@ -1788,11 +1779,11 @@ export class FabricArray extends BaseFabricValue {
     }
 
     /**
-     * Moves to the item which covers an index, if the current one does not. This
-     * is one step after another.
+     * Moves to the item which covers an index, if the current one does not.
+     * This is one step after another.
      *
-     * @param {number} index The index, which is less than the array's length and
-     *   not before the current item.
+     * @param {number} index The index, which is less than the array's length
+     *   and not before the current item.
      */
     nextTo(index) {
       while (this.#end <= index) {

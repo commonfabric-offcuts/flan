@@ -16,10 +16,6 @@ export class HoleRun {
     Object.freeze(this);
   }
 
-  //
-  // Instance members
-  //
-
   /** @returns {number} The number of holes. */
   get length() {
     return this.#length;

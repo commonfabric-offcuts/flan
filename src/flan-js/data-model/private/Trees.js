@@ -4,26 +4,26 @@ import { TreePair } from '#p/TreePair';
  * Immutable sequences as balanced trees of small pieces, which values share. An
  * instance is the operations on trees of one kind of piece.
  *
- * Everything is made of two operations: {@link #join}, of two trees, and
- * {@link #slice}. Each takes time in proportion to the _depth_ of the tree, that
- * is, to the logarithm of the length, and what it makes shares all but a few
- * pieces with what it was given. So it does not matter how a sequence is taken
- * apart or put together: from either end, in the middle, or from one base again
- * and again. A slice also keeps nothing in memory which it does not show, since
- * it has a copy of its own of any piece which it shows just a part of.
+ * Everything is made of two operations: {@link #join}, of two trees, and {@link
+ * #slice}. Each takes time in proportion to the _depth_ of the tree, that is,
+ * to the logarithm of the length, and what it makes shares all but a few pieces
+ * with what it was given. So it does not matter how a sequence is taken apart
+ * or put together: from either end, in the middle, or from one base again and
+ * again. A slice also keeps nothing in memory which it does not show, since it
+ * has a copy of its own of any piece which it shows just a part of.
  *
  * A **tree** is either one piece, just as it is, or a {@link TreePair} of two
- * trees. So a short sequence, as most are, is one piece and nothing more. What a
- * piece is, is for the user of the class to say, but that it has a `length`, the
- * number of its items.
+ * trees. So a short sequence, as most are, is one piece and nothing more. What
+ * a piece is, is for the user of the class to say, but that it has a `length`,
+ * the number of its items.
  *
- * Two pieces which are next to each other are always too large to be one, by the
- * function `joinedElseNull`. So where the largest piece has `n` items, all are more than
- * half full on average, and a sequence of up to `n` is one piece. What is above
- * the pieces is an AVL tree: the heights of the two parts of a node differ by at
- * most one. The deepest there can be, of 2^32 - 1 items, is under 50, so
- * recursion over a tree takes little stack. (That is of the tree itself. An item
- * may hold another sequence, and so on, without a limit.)
+ * Two pieces which are next to each other are always too large to be one, by
+ * the function `joinedElseNull`. So where the largest piece has `n` items, all
+ * are more than half full on average, and a sequence of up to `n` is one piece.
+ * What is above the pieces is an AVL tree: the heights of the two parts of a
+ * node differ by at most one. The deepest there can be, of 2^32 - 1 items, is
+ * under 50, so recursion over a tree takes little stack. (That is of the tree
+ * itself. An item may hold another sequence, and so on, without a limit.)
  *
  * It is up to the caller that a sequence is not made longer than it may be.
  */
@@ -51,14 +51,14 @@ export class Trees {
   /**
    * Constructs an instance.
    *
-   * @param {{ joinedElseNull: (piece: *, after: *) => *,
-   *   partOf: (piece: *, from: number, to: number) => *,
-   *   countOf: (piece: *) => number }} kind What there is to know of the kind of
-   *   piece: `joinedElseNull` makes one piece of two, or gives `null` if that would be
-   *   too large (and where it is, so is what any longer piece would make in place
-   *   of either); `partOf` makes a piece of some items of one, those from one
-   *   index up to but not including another; and `countOf` gets the number of a
-   *   piece's items which count for {@link #sizeOf}.
+   * @param {{ joinedElseNull: (piece: *, after: *) => *, partOf: (piece: *,
+   *   from: number, to: number) => *, countOf: (piece: *) => number }} kind
+   *   What there is to know of the kind of piece: `joinedElseNull` makes one
+   *   piece of two, or gives `null` if that would be too large (and where it
+   *   is, so is what any longer piece would make in place of either); `partOf`
+   *   makes a piece of some items of one, those from one index up to but not
+   *   including another; and `countOf` gets the number of a piece's items which
+   *   count for {@link #sizeOf}.
    */
   constructor(kind) {
     this.#joinedElseNull  = kind.joinedElseNull;
@@ -86,8 +86,8 @@ export class Trees {
       return tree;
     }
 
-    // The pieces which meet may make one. It takes no other piece in: each of the
-    // two was too large already to be one with the piece on its other side.
+    // The pieces which meet may make one. It takes no other piece in: each of
+    // the two was too large already to be one with the piece on its other side.
     const last  = Trees.#lastOf(tree);
     const first = Trees.#firstOf(after);
     const piece = this.#joinedElseNull(last, first);
@@ -106,8 +106,8 @@ export class Trees {
   }
 
   /**
-   * Makes a tree of pieces, no two of which in a row may be such that they could
-   * be one.
+   * Makes a tree of pieces, no two of which in a row may be such that they
+   * could be one.
    *
    * @param {Array<*>} pieces The pieces, at least one, none of them empty.
    * @returns {*} The tree.
@@ -219,10 +219,10 @@ export class Trees {
   }
 
   /**
-   * Makes a tree of two of any heights, whose pieces which meet are too large to
-   * be one. It goes down the near side of the taller one to a part which is about
-   * as low as the other, joins the two there, and balances each node on the way
-   * back up.
+   * Makes a tree of two of any heights, whose pieces which meet are too large
+   * to be one. It goes down the near side of the taller one to a part which is
+   * about as low as the other, joins the two there, and balances each node on
+   * the way back up.
    *
    * @param {*} left The first.
    * @param {*} right The one after it.

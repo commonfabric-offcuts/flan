@@ -134,15 +134,16 @@ either end or taken off, with one changed, or as two put together. So it is best
 that none of these copies the whole of an array, whichever way a program goes
 about it.
 
-In the Rust implementation, an array of data is a balanced tree of small pieces
-(`FabricArray`, whose tree is the module `tree` of `flan-util`). Each piece is a
-run of at most 32 elements, or a run of holes of any length. An array made out
-of others shares all of their pieces but those at which something changes, so it
-takes time and memory in proportion to the logarithm of the length. It doesn't
-matter at which end or in which place the change is, nor whether an array is
-used again, as when each of many is made by adding to one long array. The tree
-has two basic operations, `join()` and `slice()`, and the others are made of
-them.
+So an array is a balanced tree of small pieces. Each piece is a run of at most
+32 elements, or a run of holes of any length. An array made out of others shares
+all of their pieces but those at which something changes, so it takes time and
+memory in proportion to the logarithm of the length. It doesn't matter at which
+end or in which place the change is, nor whether an array is used again, as when
+each of many is made by adding to one long array. The tree has two basic
+operations, `join()` and `slice()`, and the others are made of them. In both
+implementations the class is `FabricArray`. Its tree is the module `tree` of
+`flan-util` in the Rust, and the class `Trees` of `@this/data-model` in the JS.
+Neither knows anything of arrays.
 
 Nothing about the pieces shows in what an array is or does:
 
@@ -151,11 +152,14 @@ Nothing about the pieces shows in what an array is or does:
 * A slice keeps nothing in memory which it does not show. It has a copy of its
   own of any piece which it shows only a part of.
 * An array is never "the same" by identity as one which it was made of, even
-  where all of it is one part of that one's tree. `Tree::apart()` sees to this.
+  where all of it is one part of that one's tree. In the Rust, whose arrays are
+  the same if their trees are, `Tree::apart()` sees to this. In the JS, each
+  array is an object of its own around its tree.
 * The tree is at most about 45 levels deep, for the longest array there can be,
   so what goes through a tree may use recursion. An element may be an array
-  itself, though, and so on without a limit, so what goes through _values_ may
-  not (see the [guidelines for Rust](coding-guidelines/rust.md#crate-design)).
+  itself, though, and so on without a limit, so in the Rust what goes through
+  _values_ may not (see the [guidelines for
+  Rust](coding-guidelines/rust.md#crate-design)).
 
 We tried other ways. Room at the end of shared storage, for an append to be
 written into, is quicker where it works, but does nothing for an array which is
@@ -164,9 +168,10 @@ pushes and pops are mixed. A _rope_, by which two arrays put together are made
 into one run only when something reads them, does nothing for a program which
 appends and reads by turns.
 
-An array with an object among its elements is held as one run of them there, and
-so is every array in the JS implementation. One which is made out of such an
-array is a copy, but for some [slices](#slices).
+In the Rust, all this is so of an array of data. One with an object among its
+elements is held as one run of them, and an array which is made out of such a
+one is a copy, but for some [slices](#slices). In the JS, there is one kind of
+array, whatever its elements are.
 
 ### Slices
 
@@ -191,7 +196,7 @@ array which has an object among its elements. An array of data needs no rule
 * A string goes by it if it is held as an array of its code points (see "[The
   text of strings](#the-text-of-strings)"). If it is held as a JS string, then
   whether a slice shares is up to the JS engine.
-* An array does not share. Each slice is a copy.
+* An array needs no rule, whatever its elements are.
 
 The bound is on the number of items, and not on their size. A slice of an array
 of 17 elements or more may hide one which is large, and keep it in memory. In
