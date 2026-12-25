@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use flan_data_model::{MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH};
 use flan_util::{
-    MAX_IDENTIFIER_LENGTH, Wtf8Buf, Wtf8String, decode_wtf8_next, exceeds_utf16_len,
+    FlanStringAtom, FlanStringAtomBuf, MAX_IDENTIFIER_LENGTH, decode_wtf8_next, exceeds_utf16_len,
     is_unquoted_tag, is_wtf8_boundary,
 };
 use num_bigint::{BigInt, Sign};
@@ -34,9 +34,9 @@ pub enum TokenKind {
         is_identifier: bool,
     },
     /// A decoded single-line or multi-line string literal.
-    String(Wtf8String),
+    String(FlanStringAtom),
     /// A decoded `@name` or `@"..."` symbol literal.
-    Symbol(Wtf8String),
+    Symbol(FlanStringAtom),
     /// A greedily scanned number token, classified as an `int`, `float`,
     /// invalid number, or deferred (in a tag's place).
     Number(NumberValue),
@@ -917,7 +917,7 @@ impl<'a> Lexer<'a> {
             std::str::from_utf8(&self.bytes()[name_pos..self.pos]).expect("symbol name is ASCII");
         if is_run && is_ident_start_byte(first) && name.len() <= MAX_IDENTIFIER_LENGTH {
             return Ok(Token {
-                kind: TokenKind::Symbol(Wtf8String::from(name)),
+                kind: TokenKind::Symbol(FlanStringAtom::from(name)),
                 pos: start,
                 end: self.pos,
             });
@@ -925,7 +925,7 @@ impl<'a> Lexer<'a> {
 
         match unquoted_flaw(name) {
             None => Ok(Token {
-                kind: TokenKind::Symbol(Wtf8String::from(name)),
+                kind: TokenKind::Symbol(FlanStringAtom::from(name)),
                 pos: start,
                 end: self.pos,
             }),
@@ -1125,7 +1125,7 @@ impl<'a> Lexer<'a> {
     // StringTokenizer (single-line and multi-line strings)
     // -----------------------------------------------------------------------
 
-    fn read_string(&mut self) -> Result<Wtf8String, SyntaxError> {
+    fn read_string(&mut self) -> Result<FlanStringAtom, SyntaxError> {
         debug_assert_eq!(self.peek_byte(), Some(b'"'));
         let token_start = self.pos;
         self.pos += 1;
@@ -1134,7 +1134,7 @@ impl<'a> Lexer<'a> {
             return self.read_multiline_string(token_start);
         }
 
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         loop {
             let run_start = self.pos;
             while self.peek_byte_mut().is_some_and(is_single_line_string_byte) {
@@ -1159,7 +1159,7 @@ impl<'a> Lexer<'a> {
                             self.location_at(token_start),
                         ));
                     }
-                    return Ok(buf.into_string());
+                    return Ok(buf.into_atom());
                 }
                 Some(b'\\') => {
                     self.scan_escape(&mut buf)?;
@@ -1183,7 +1183,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn read_multiline_string(&mut self, token_start: usize) -> Result<Wtf8String, SyntaxError> {
+    fn read_multiline_string(&mut self, token_start: usize) -> Result<FlanStringAtom, SyntaxError> {
         let mut count = 1usize;
         while self.peek_byte_mut() == Some(b'"') {
             self.pos += 1;
@@ -1211,7 +1211,7 @@ impl<'a> Lexer<'a> {
         }
         self.pos = content_start;
 
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         let mut has_lines = false;
         let mut owes_newline = false;
 
@@ -1248,7 +1248,7 @@ impl<'a> Lexer<'a> {
                             self.location_at(lead_at),
                         ));
                     }
-                    return Ok(buf.into_string());
+                    return Ok(buf.into_atom());
                 } else if q_len > count {
                     return Err(SyntaxError::multi_line_string_quotes(
                         q_len,
@@ -1331,7 +1331,10 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn scan_multiline_line_rest(&mut self, buf: &mut Wtf8Buf) -> Result<bool, SyntaxError> {
+    fn scan_multiline_line_rest(
+        &mut self,
+        buf: &mut FlanStringAtomBuf,
+    ) -> Result<bool, SyntaxError> {
         loop {
             let run_start = self.pos;
             while self.peek_byte_mut().is_some_and(is_multiline_line_byte) {
@@ -1393,7 +1396,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn scan_escape(&mut self, buf: &mut Wtf8Buf) -> Result<(), SyntaxError> {
+    fn scan_escape(&mut self, buf: &mut FlanStringAtomBuf) -> Result<(), SyntaxError> {
         let esc_pos = self.pos;
         self.pos += 1; // `\`
         match self.peek_byte_mut() {
@@ -1506,7 +1509,7 @@ impl<'a> Lexer<'a> {
         &self,
         range: std::ops::Range<usize>,
         esc_pos: usize,
-        buf: &mut Wtf8Buf,
+        buf: &mut FlanStringAtomBuf,
     ) -> Result<(), SyntaxError> {
         let hex = std::str::from_utf8(&self.bytes()[range]).expect("hex digits are ASCII");
         let trimmed = hex.trim_start_matches('0');

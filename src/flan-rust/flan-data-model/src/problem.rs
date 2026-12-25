@@ -17,8 +17,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use flan_util::{
-    Span, Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8, format_span_location, name_text_of_wtf8,
-    visible_of_wtf8,
+    FlanString, FlanStringAtom, FlanStringAtomBuf, Span, content_of_string, format_span_location,
+    name_text_of_atom, visible_of_string,
 };
 use num_bigint::BigInt;
 
@@ -82,7 +82,7 @@ struct CatalogEntry {
     name: &'static str,
     ends_run: bool,
     self_located: bool,
-    render: fn(&FabricRecord, &mut Wtf8Buf) -> bool,
+    render: fn(&FabricRecord, &mut FlanStringAtomBuf) -> bool,
 }
 
 fn value_as_int(v: &Value) -> Option<&BigInt> {
@@ -92,14 +92,14 @@ fn value_as_int(v: &Value) -> Option<&BigInt> {
     }
 }
 
-fn value_as_symbol(v: &Value) -> Option<&Wtf8String> {
+fn value_as_symbol(v: &Value) -> Option<&FlanStringAtom> {
     match v {
-        Value::Symbol(s) => Some(s.as_wtf8()),
+        Value::Symbol(s) => Some(s.as_atom()),
         _ => None,
     }
 }
 
-fn value_as_string(v: &Value) -> Option<&Wtf8Text> {
+fn value_as_string(v: &Value) -> Option<&FlanString> {
     match v {
         Value::String(s) => Some(s),
         _ => None,
@@ -113,21 +113,21 @@ fn value_as_boolean(v: &Value) -> Option<bool> {
     }
 }
 
-fn value_as_non_empty_string(v: &Value) -> Option<&Wtf8Text> {
+fn value_as_non_empty_string(v: &Value) -> Option<&FlanString> {
     match v {
         Value::String(s) if !s.is_empty() => Some(s),
         _ => None,
     }
 }
 
-fn value_as_non_empty_symbol(v: &Value) -> Option<&Wtf8String> {
+fn value_as_non_empty_symbol(v: &Value) -> Option<&FlanStringAtom> {
     match v {
-        Value::Symbol(s) if !s.as_wtf8().is_empty() => Some(s.as_wtf8()),
+        Value::Symbol(s) if !s.as_atom().is_empty() => Some(s.as_atom()),
         _ => None,
     }
 }
 
-fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
+fn value_as_symbols(v: &Value) -> Option<Vec<&FlanStringAtom>> {
     let Value::Array(arr) = v else {
         return None;
     };
@@ -137,7 +137,7 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
             ArrayItem::Value {
                 value: Value::Symbol(s),
                 ..
-            } => out.push(s.as_wtf8()),
+            } => out.push(s.as_atom()),
             _ => return None,
         }
     }
@@ -147,7 +147,7 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
     Some(out)
 }
 
-fn value_as_strings(v: &Value) -> Option<Vec<&Wtf8Text>> {
+fn value_as_strings(v: &Value) -> Option<Vec<&FlanString>> {
     let Value::Array(arr) = v else {
         return None;
     };
@@ -175,7 +175,7 @@ const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 /// unpaired surrogates in `path`.
 #[allow(dead_code)]
 struct ExtractedSpan<'a> {
-    path: Option<&'a Wtf8Text>,
+    path: Option<&'a FlanString>,
     start: Option<u64>,
     length: Option<u64>,
 }
@@ -184,17 +184,17 @@ fn value_as_span(v: &Value) -> Option<ExtractedSpan<'_>> {
     let Value::Record(rec) = v else {
         return None;
     };
-    let path = match rec.get(&Wtf8String::from("path")) {
+    let path = match rec.get(&FlanStringAtom::from("path")) {
         Some(Value::String(s)) => Some(s),
         _ => None,
     };
-    let start = match rec.get(&Wtf8String::from("start")) {
+    let start = match rec.get(&FlanStringAtom::from("start")) {
         Some(Value::Int(n)) => u64::try_from(n.as_bigint())
             .ok()
             .filter(|&x| x <= MAX_SAFE_SPAN_INT),
         _ => None,
     };
-    let length = match rec.get(&Wtf8String::from("length")) {
+    let length = match rec.get(&FlanStringAtom::from("length")) {
         Some(Value::Int(n)) => u64::try_from(n.as_bigint())
             .ok()
             .filter(|&x| x <= MAX_SAFE_SPAN_INT),
@@ -210,19 +210,19 @@ fn value_as_span(v: &Value) -> Option<ExtractedSpan<'_>> {
 fn span_to_value(span: Span) -> Value {
     let mut map = BTreeMap::new();
     if let Some(p) = span.path {
-        map.insert(Wtf8String::from("path"), Value::string(p));
+        map.insert(FlanStringAtom::from("path"), Value::string(p));
     }
     if let Some(s) = span.start {
-        map.insert(Wtf8String::from("start"), Value::int(s));
+        map.insert(FlanStringAtom::from("start"), Value::int(s));
     }
     if let Some(l) = span.length {
-        map.insert(Wtf8String::from("length"), Value::int(l));
+        map.insert(FlanStringAtom::from("length"), Value::int(l));
     }
     Value::Record(FabricRecord::from_map(map).expect("span keys are short ASCII identifiers"))
 }
 
-fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
-    let mut upper = Wtf8Buf::new();
+fn push_format_name(out: &mut FlanStringAtomBuf, s: &FlanStringAtom) {
+    let mut upper = FlanStringAtomBuf::new();
     for cp in s.code_points() {
         if let Some(ch) = char::from_u32(cp) {
             upper.push_char(ch.to_ascii_uppercase());
@@ -230,14 +230,14 @@ fn push_format_name(out: &mut Wtf8Buf, s: &Wtf8String) {
             let _ = upper.push_code_point(cp);
         }
     }
-    out.push_str(&content_of_wtf8(&upper.into_string()));
+    out.push_str(&content_of_string(&upper.into_atom()));
 }
 
-fn push_member_name(out: &mut Wtf8Buf, name: &Wtf8String) {
-    out.push_str(&name_text_of_wtf8(name));
+fn push_member_name(out: &mut FlanStringAtomBuf, name: &FlanStringAtom) {
+    out.push_str(&name_text_of_atom(name));
 }
 
-fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
+fn push_classes(out: &mut FlanStringAtomBuf, names: &[&FlanStringAtom]) {
     for (i, c) in names.iter().enumerate() {
         if i != 0 {
             out.push_str(" or ");
@@ -249,26 +249,26 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
             "a `"
         };
         out.push_str(article);
-        out.push_str(&content_of_wtf8(c));
+        out.push_str(&content_of_string(c));
         out.push_char('`');
     }
 }
 
-fn push_word_list(out: &mut Wtf8Buf, words: &[impl AsRef<Wtf8Text>], last: &str) {
+fn push_word_list(out: &mut FlanStringAtomBuf, words: &[impl AsRef<FlanString>], last: &str) {
     match words.len() {
         0 => {}
         1 => {
             out.push_char('`');
-            out.push_str(&content_of_wtf8(words[0].as_ref()));
+            out.push_str(&content_of_string(words[0].as_ref()));
             out.push_char('`');
         }
         2 => {
             out.push_char('`');
-            out.push_str(&content_of_wtf8(words[0].as_ref()));
+            out.push_str(&content_of_string(words[0].as_ref()));
             out.push_str("` ");
             out.push_str(last);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(words[1].as_ref()));
+            out.push_str(&content_of_string(words[1].as_ref()));
             out.push_char('`');
         }
         n => {
@@ -282,17 +282,17 @@ fn push_word_list(out: &mut Wtf8Buf, words: &[impl AsRef<Wtf8Text>], last: &str)
                 } else {
                     out.push_char('`');
                 }
-                out.push_str(&content_of_wtf8(w.as_ref()));
+                out.push_str(&content_of_string(w.as_ref()));
                 out.push_char('`');
             }
         }
     }
 }
 
-fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
+fn push_call(out: &mut FlanStringAtomBuf, callee: &FlanStringAtom, name: &FlanStringAtom) {
     if callee.as_ascii() == Some("function") {
         out.push_char('`');
-        out.push_str(&content_of_wtf8(name));
+        out.push_str(&content_of_string(name));
         out.push_str("()`");
     } else {
         out.push_str("`.");
@@ -301,12 +301,16 @@ fn push_call(out: &mut Wtf8Buf, callee: &Wtf8String, name: &Wtf8String) {
     }
 }
 
-fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String>) -> bool {
+fn push_subject(
+    out: &mut FlanStringAtomBuf,
+    callee: &FlanStringAtom,
+    name: Option<&FlanStringAtom>,
+) -> bool {
     if callee.as_ascii() == Some("function") {
         match name {
             Some(n) => {
                 out.push_str("Function `");
-                out.push_str(&content_of_wtf8(n));
+                out.push_str(&content_of_string(n));
                 out.push_char('`');
             }
             None => out.push_str("Function"),
@@ -322,45 +326,45 @@ fn push_subject(out: &mut Wtf8Buf, callee: &Wtf8String, name: Option<&Wtf8String
     }
 }
 
-fn push_opt_start(out: &mut Wtf8Buf, subject: &Wtf8String) {
+fn push_opt_start(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom) {
     match subject.as_ascii() {
         Some("keyword") => out.push_str("Keyword argument"),
         Some("print") => out.push_str("Print option"),
         _ => {
             out.push_str("The ");
-            out.push_str(&content_of_wtf8(subject));
+            out.push_str(&content_of_string(subject));
             out.push_str(" option");
         }
     }
 }
 
-fn push_opt_noun(out: &mut Wtf8Buf, subject: &Wtf8String) {
+fn push_opt_noun(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom) {
     if subject.as_ascii() == Some("keyword") {
         out.push_str("keyword argument");
     } else {
-        out.push_str(&content_of_wtf8(subject));
+        out.push_str(&content_of_string(subject));
         out.push_str(" option");
     }
 }
 
-fn push_opt_word(out: &mut Wtf8Buf, subject: &Wtf8String) {
+fn push_opt_word(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom) {
     if subject.as_ascii() != Some("keyword") {
-        out.push_str(&content_of_wtf8(subject));
+        out.push_str(&content_of_string(subject));
         out.push_char(' ');
     }
 }
 
 fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
     let span = Span {
-        path: s.path.map(visible_of_wtf8),
+        path: s.path.map(visible_of_string),
         start: s.start.and_then(|v| usize::try_from(v).ok()),
         length: s.length.and_then(|v| usize::try_from(v).ok()),
     };
     format_span_location(None, None, &span).filter(|loc| !loc.is_empty())
 }
 
-fn unbound_hint(reference: &Wtf8Text) -> &'static str {
-    match reference.to_one_form().as_ascii() {
+fn unbound_hint(reference: &FlanString) -> &'static str {
+    match reference.to_atom().as_ascii() {
         Some("iota") => "; make an `iota` with `intrinsics.iota()`",
         Some("exit") => "; use the vat's own, `intrinsics.exit`",
         Some("core") => {
@@ -376,28 +380,28 @@ macro_rules! field_owned_type {
         BigInt
     };
     (Symbol) => {
-        Wtf8String
+        FlanStringAtom
     };
     (String) => {
-        Wtf8String
+        FlanStringAtom
     };
     (Boolean) => {
         bool
     };
     (Symbols) => {
-        Vec<Wtf8String>
+        Vec<FlanStringAtom>
     };
     (Strings) => {
-        Vec<Wtf8String>
+        Vec<FlanStringAtom>
     };
     (Span) => {
         Span
     };
     (NonEmptyString) => {
-        Wtf8String
+        FlanStringAtom
     };
     (NonEmptySymbol) => {
-        Wtf8String
+        FlanStringAtom
     };
     (Opt($inner:ident)) => {
         Option<field_owned_type!($inner)>
@@ -409,28 +413,28 @@ macro_rules! field_borrowed_type {
         &$lt BigInt
     };
     (Symbol, $lt:lifetime) => {
-        &$lt Wtf8String
+        &$lt FlanStringAtom
     };
     (String, $lt:lifetime) => {
-        &$lt Wtf8Text
+        &$lt FlanString
     };
     (Boolean, $lt:lifetime) => {
         bool
     };
     (Symbols, $lt:lifetime) => {
-        Vec<&$lt Wtf8String>
+        Vec<&$lt FlanStringAtom>
     };
     (Strings, $lt:lifetime) => {
-        Vec<&$lt Wtf8Text>
+        Vec<&$lt FlanString>
     };
     (Span, $lt:lifetime) => {
         ExtractedSpan<$lt>
     };
     (NonEmptyString, $lt:lifetime) => {
-        &$lt Wtf8Text
+        &$lt FlanString
     };
     (NonEmptySymbol, $lt:lifetime) => {
-        &$lt Wtf8String
+        &$lt FlanStringAtom
     };
     (Opt($inner:ident), $lt:lifetime) => {
         Option<field_borrowed_type!($inner, $lt)>
@@ -496,11 +500,14 @@ macro_rules! field_to_value {
 macro_rules! field_insert {
     (Opt($inner:ident), $fields:expr, $key:expr, $val:expr) => {
         if let Some(v) = $val {
-            $fields.insert(Wtf8String::from($key), field_to_value!($inner, $key, v));
+            $fields.insert(FlanStringAtom::from($key), field_to_value!($inner, $key, v));
         }
     };
     ($kind:ident, $fields:expr, $key:expr, $val:expr) => {
-        $fields.insert(Wtf8String::from($key), field_to_value!($kind, $key, $val));
+        $fields.insert(
+            FlanStringAtom::from($key),
+            field_to_value!($kind, $key, $val),
+        );
     };
 }
 
@@ -536,13 +543,13 @@ macro_rules! value_as {
 
 macro_rules! field_extract {
     (Opt($inner:ident), $rec:expr, $key:expr) => {
-        match $rec.get(&Wtf8String::from($key)) {
+        match $rec.get(&FlanStringAtom::from($key)) {
             None => Some(None),
             Some(v) => value_as!($inner, v).map(Some),
         }
     };
     ($kind:ident, $rec:expr, $key:expr) => {
-        $rec.get(&Wtf8String::from($key))
+        $rec.get(&FlanStringAtom::from($key))
             .and_then(|v| value_as!($kind, v))
     };
 }
@@ -623,7 +630,7 @@ macro_rules! define_problems {
                     name: stringify!($name),
                     ends_run: opt_flag!($($ends_run)?),
                     self_located: opt_flag!($($self_located)?),
-                    render: |rec: &FabricRecord, $out: &mut Wtf8Buf| -> bool {
+                    render: |rec: &FabricRecord, $out: &mut FlanStringAtomBuf| -> bool {
                         struct Facts<'a> {
                             $(
                                 $field: field_borrowed_type!($kind $(($inner))?, 'a),
@@ -775,9 +782,9 @@ define_problems! {
             out.push_str(" of ");
             push_call(out, f.callee, f.name);
             out.push_str(" must be ");
-            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(&visible_of_string(f.expected));
             out.push_str(": ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
         },
     },
 
@@ -834,7 +841,7 @@ define_problems! {
             out.push_str(" must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -859,9 +866,9 @@ define_problems! {
             out.push_str(" of ");
             push_call(out, f.callee, f.name);
             out.push_str(" must be ");
-            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(&visible_of_string(f.expected));
             out.push_str("; got ");
-            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_str(&visible_of_string(f.actual));
             out.push_char('.');
         },
     },
@@ -927,7 +934,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The target of an `as` must be a class; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -946,9 +953,9 @@ define_problems! {
             out.push_str("The method `");
             push_member_name(out, f.method_name);
             out.push_str("` converting to class `");
-            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str(&content_of_string(f.to_class_name));
             out.push_str("` produced a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -992,7 +999,7 @@ define_problems! {
             out.push_str("Cannot get `.");
             push_member_name(out, f.name);
             out.push_str("` of a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1009,7 +1016,7 @@ define_problems! {
             out.push_str("Cannot call `.");
             push_member_name(out, f.name);
             out.push_str("()` on a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1027,7 +1034,7 @@ define_problems! {
                 return false;
             }
             out.push_str("Cannot write a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_char('.');
@@ -1049,7 +1056,7 @@ define_problems! {
             out.push_str("Unknown ");
             push_opt_word(out, f.subject);
             out.push_str("color: `");
-            out.push_str(&content_of_wtf8(f.name));
+            out.push_str(&content_of_string(f.name));
             out.push_str("`.");
         },
     },
@@ -1064,9 +1071,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare a value of class `");
-            out.push_str(&content_of_wtf8(f.first_class_name));
+            out.push_str(&content_of_string(f.first_class_name));
             out.push_str("` with one of class `");
-            out.push_str(&content_of_wtf8(f.second_class_name));
+            out.push_str(&content_of_string(f.second_class_name));
             out.push_str("`.");
         },
     },
@@ -1096,9 +1103,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare quants of different units: `");
-            out.push_str(&content_of_wtf8(f.first));
+            out.push_str(&content_of_string(f.first));
             out.push_str("`, `");
-            out.push_str(&content_of_wtf8(f.second));
+            out.push_str(&content_of_string(f.second));
             out.push_str("`.");
         },
     },
@@ -1111,7 +1118,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot use `");
-            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str(&visible_of_string(f.reference));
             out.push_str("` before its definition is evaluated.");
         },
     },
@@ -1141,7 +1148,7 @@ define_problems! {
                 out.push_str("The engine failed: the stack overflowed.");
             } else if let Some(msg) = f.message {
                 out.push_str("The engine failed: ");
-                out.push_str(&visible_of_wtf8(msg));
+                out.push_str(&visible_of_string(msg));
                 out.push_char('.');
             } else {
                 out.push_str("The engine failed.");
@@ -1164,7 +1171,7 @@ define_problems! {
             out.push_str("Cannot import `");
             push_member_name(out, f.name);
             out.push_str("` from `");
-            out.push_str(&content_of_wtf8(f.source));
+            out.push_str(&content_of_string(f.source));
             out.push_str("`: it has no `");
             push_member_name(out, f.name);
             out.push_str("`.");
@@ -1186,9 +1193,9 @@ define_problems! {
         render: |f, out| {
             let _ = &f.span;
             out.push_str("Cannot import `");
-            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str(&visible_of_string(f.reference));
             out.push_str("`: `");
-            out.push_str(&content_of_wtf8(f.source));
+            out.push_str(&content_of_string(f.source));
             out.push_str("` has no `");
             push_member_name(out, f.name);
             out.push_str("`.");
@@ -1206,7 +1213,7 @@ define_problems! {
         render: |f, out| {
             let _ = &f.span;
             out.push_str("Cannot import from `");
-            out.push_str(&content_of_wtf8(f.source));
+            out.push_str(&content_of_string(f.source));
             out.push_str("`: no such source.");
         },
     },
@@ -1219,7 +1226,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Index must be an `Int`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1232,7 +1239,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write the float `");
-            out.push_str(&visible_of_wtf8(f.text));
+            out.push_str(&visible_of_string(f.text));
             out.push_str("` as JSON.");
         },
     },
@@ -1274,7 +1281,7 @@ define_problems! {
                 return false;
             }
             out.push_str(" requires the keyword argument `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("`.");
         },
     },
@@ -1317,9 +1324,9 @@ define_problems! {
             out.push_str("The result of `.");
             push_member_name(out, f.method_name);
             out.push_str("()` must be ");
-            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(&visible_of_string(f.expected));
             out.push_str("; got ");
-            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_str(&visible_of_string(f.actual));
             out.push_char('.');
         },
     },
@@ -1335,7 +1342,7 @@ define_problems! {
         render: |f, out| {
             let _ = &f.span;
             out.push_str("Cannot use `");
-            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str(&visible_of_string(f.reference));
             out.push_str("` as a guard: it is a `let` variable.");
         },
     },
@@ -1361,7 +1368,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot bind `");
-            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str(&visible_of_string(f.reference));
             out.push_str("`: it is not a `let` variable.");
         },
     },
@@ -1376,9 +1383,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot use `");
-            out.push_str(&content_of_wtf8(f.operator));
+            out.push_str(&content_of_string(f.operator));
             out.push_str("` with a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`: it is not a class.");
         },
     },
@@ -1396,19 +1403,19 @@ define_problems! {
         render: |f, out| {
             if let Some(gname) = f.guard_name {
                 out.push_str("The value must be accepted by `");
-                out.push_str(&content_of_wtf8(gname));
+                out.push_str(&content_of_string(gname));
                 out.push_str("`; got a value of class `");
-                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str(&content_of_string(f.class_name));
                 out.push_str("`.");
             } else if let Some(where_loc) = f.span.as_ref().and_then(format_extracted_span) {
                 out.push_str("The value must be accepted by the guard made at `");
                 out.push_str(&where_loc);
                 out.push_str("`; got a value of class `");
-                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str(&content_of_string(f.class_name));
                 out.push_str("`.");
             } else {
                 out.push_str("The value must be accepted by the guard; got a value of class `");
-                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str(&content_of_string(f.class_name));
                 out.push_str("`.");
             }
         },
@@ -1422,7 +1429,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot call a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1437,9 +1444,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot convert a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("` to class `");
-            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str(&content_of_string(f.to_class_name));
             out.push_str("`.");
         },
     },
@@ -1456,11 +1463,11 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot convert a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("` to class `");
-            out.push_str(&content_of_wtf8(f.to_class_name));
+            out.push_str(&content_of_string(f.to_class_name));
             out.push_str("`: ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
             out.push_char('.');
         },
     },
@@ -1473,7 +1480,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot index a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1486,7 +1493,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot slice a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1516,7 +1523,7 @@ define_problems! {
                     return false;
                 };
                 if let Some(path) = f.path {
-                    out.push_str(&visible_of_wtf8(path));
+                    out.push_str(&visible_of_string(path));
                     out.push_str(":");
                 }
                 out.push_str(&line.to_string());
@@ -1524,7 +1531,7 @@ define_problems! {
                 out.push_str(&column.to_string());
                 out.push_str(": ");
             }
-            out.push_str(&visible_of_wtf8(f.message));
+            out.push_str(&visible_of_string(f.message));
         },
     },
 
@@ -1547,10 +1554,10 @@ define_problems! {
             } else {
                 " which has"
             };
-            let push_obj = |out: &mut Wtf8Buf| match f.object_name {
+            let push_obj = |out: &mut FlanStringAtomBuf| match f.object_name {
                 Some(on) => {
                     out.push_char('`');
-                    out.push_str(&content_of_wtf8(on));
+                    out.push_str(&content_of_string(on));
                     out.push_char('`');
                 }
                 None => out.push_str("an object"),
@@ -1584,7 +1591,7 @@ define_problems! {
                     out.push_str(lacks);
                     out.push_str(" no method `");
                     if let Some(n) = f.name {
-                        out.push_str(&content_of_wtf8(n));
+                        out.push_str(&content_of_string(n));
                     }
                     out.push_str("`.");
                 }
@@ -1617,11 +1624,11 @@ define_problems! {
                 return false;
             }
             out.push_str("Cannot ");
-            out.push_str(&visible_of_wtf8(f.verb));
+            out.push_str(&visible_of_string(f.verb));
             out.push_str(" a value of class `");
-            out.push_str(&content_of_wtf8(f.first_class_name));
+            out.push_str(&content_of_string(f.first_class_name));
             out.push_str("` and one of class `");
-            out.push_str(&content_of_wtf8(f.second_class_name));
+            out.push_str(&content_of_string(f.second_class_name));
             out.push_str("`.");
         },
     },
@@ -1643,9 +1650,9 @@ define_problems! {
             out.push_str("Cannot use the ");
             push_opt_noun(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("` with `");
-            out.push_str(&visible_of_wtf8(f.other));
+            out.push_str(&visible_of_string(f.other));
             out.push_str("`.");
         },
     },
@@ -1666,7 +1673,7 @@ define_problems! {
             }
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("` must not be negative; got `");
             out.push_str(&f.value.to_string());
             out.push_str("`.");
@@ -1690,9 +1697,9 @@ define_problems! {
             out.push_str("Cannot use the ");
             push_opt_noun(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("` with the format `");
-            out.push_str(&content_of_wtf8(f.format_name));
+            out.push_str(&content_of_string(f.format_name));
             out.push_str("`.");
         },
     },
@@ -1715,11 +1722,11 @@ define_problems! {
             }
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("` must be ");
-            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(&visible_of_string(f.expected));
             out.push_str(": ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
         },
     },
 
@@ -1764,11 +1771,11 @@ define_problems! {
             }
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("` must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1791,11 +1798,11 @@ define_problems! {
             }
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(f.key));
+            out.push_str(&content_of_string(f.key));
             out.push_str("` must be ");
-            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(&visible_of_string(f.expected));
             out.push_str("; got ");
-            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_str(&visible_of_string(f.actual));
             out.push_char('.');
         },
     },
@@ -1808,7 +1815,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Unknown print format: `");
-            out.push_str(&content_of_wtf8(f.name));
+            out.push_str(&content_of_string(f.name));
             out.push_str("`.");
         },
     },
@@ -1821,7 +1828,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Unknown print layout: `");
-            out.push_str(&content_of_wtf8(f.name));
+            out.push_str(&content_of_string(f.name));
             out.push_str("`.");
         },
     },
@@ -1840,7 +1847,7 @@ define_problems! {
             if f.part.is_empty() {
                 return false;
             }
-            let mut cap = Wtf8Buf::new();
+            let mut cap = FlanStringAtomBuf::new();
             let mut cps = f.part.code_points();
             if let Some(first_cp) = cps.next() {
                 if let Some(ch) = char::from_u32(first_cp) {
@@ -1852,11 +1859,11 @@ define_problems! {
                     let _ = cap.push_code_point(cp);
                 }
             }
-            out.push_str(&visible_of_wtf8(&cap.into_string()));
+            out.push_str(&visible_of_string(&cap.into_atom()));
             out.push_str(" must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1874,7 +1881,7 @@ define_problems! {
                 return false;
             }
             out.push_str("Cannot write the quant unit `");
-            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str(&content_of_string(f.unit));
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_str(".");
@@ -1889,7 +1896,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Record key must be a `Symbol` or a `String`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -1912,7 +1919,7 @@ define_problems! {
             match f.object_name {
                 Some(name) => {
                     out.push_char('`');
-                    out.push_str(&content_of_wtf8(name));
+                    out.push_str(&content_of_string(name));
                     out.push_char('`');
                 }
                 None => out.push_str(if is_input {
@@ -1938,13 +1945,13 @@ define_problems! {
             out.push_str("Cannot write to ");
             if let Some(name) = f.object_name {
                 out.push_str("`");
-                out.push_str(&content_of_wtf8(name));
+                out.push_str(&content_of_string(name));
                 out.push_str("`");
             } else {
                 out.push_str("an output stream");
             }
             out.push_str(": ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
             out.push_str(".");
         },
     },
@@ -1977,9 +1984,9 @@ define_problems! {
                 return false;
             }
             out.push_str("Cannot write the ");
-            out.push_str(&content_of_wtf8(f.kind));
+            out.push_str(&content_of_string(f.kind));
             out.push_str(" tag `");
-            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str(&content_of_string(f.tag));
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_str(".");
@@ -1995,7 +2002,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The `cause` of a `throw` must be an `Error`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2027,7 +2034,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The `stack` of a `throw` must be an `Array`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2041,7 +2048,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The `stack` of a `throw` must be an `array` of stack frames: ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
         },
     },
 
@@ -2080,7 +2087,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot throw a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`: ");
             if f.braced {
                 out.push_str("the problem of a braced `throw` must be a pickle.");
@@ -2105,7 +2112,7 @@ define_problems! {
             out.push_str("Unknown ");
             push_opt_word(out, f.subject);
             out.push_str("width: `");
-            out.push_str(&content_of_wtf8(f.name));
+            out.push_str(&content_of_string(f.name));
             out.push_str("`.");
         },
     },
@@ -2121,7 +2128,7 @@ define_problems! {
         render: |f, out| {
             let _ = &f.span;
             out.push_str("Unbound variable: `");
-            out.push_str(&visible_of_wtf8(f.reference));
+            out.push_str(&visible_of_string(f.reference));
             out.push_char('`');
             out.push_str(unbound_hint(f.reference));
             out.push_char('.');
@@ -2155,7 +2162,7 @@ define_problems! {
                 return false;
             }
             out.push_str("Cannot use an expression which produces `void` as ");
-            out.push_str(&visible_of_wtf8(f.use_desc));
+            out.push_str(&visible_of_string(f.use_desc));
             out.push_char('.');
         },
     },
@@ -2215,11 +2222,11 @@ define_problems! {
         render: |f, out| {
             if f.is_static == Some(true) {
                 out.push_str("Cannot use class `");
-                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str(&content_of_string(f.class_name));
                 out.push_str("` before its initialization is complete.");
             } else {
                 out.push_str("Cannot use an object of class `");
-                out.push_str(&content_of_wtf8(f.class_name));
+                out.push_str(&content_of_string(f.class_name));
                 out.push_str("` before its construction is complete.");
             }
         },
@@ -2235,9 +2242,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_char('`');
-            out.push_str(&content_of_wtf8(f.option));
+            out.push_str(&content_of_string(f.option));
             out.push_str("` needs ");
-            out.push_str(&visible_of_wtf8(f.needs));
+            out.push_str(&visible_of_string(f.needs));
             out.push_char('.');
         },
     },
@@ -2255,7 +2262,7 @@ define_problems! {
         render: |f, out| {
             let _ = f.value;
             out.push_char('`');
-            out.push_str(&content_of_wtf8(f.option));
+            out.push_str(&content_of_string(f.option));
             out.push_str("` takes ");
             push_word_list(out, &f.choices, "or");
             out.push_char('.');
@@ -2270,7 +2277,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot repeat `");
-            out.push_str(&content_of_wtf8(f.option));
+            out.push_str(&content_of_string(f.option));
             out.push_str("`.");
         },
     },
@@ -2285,18 +2292,18 @@ define_problems! {
         },
         render: |f, out| {
             out.push_char('`');
-            out.push_str(&content_of_wtf8(f.option));
+            out.push_str(&content_of_string(f.option));
             match f.choices {
                 None => out.push_str("` takes no value."),
                 Some(choices) => {
                     out.push_str("` takes no value,");
                     for c in &choices[..choices.len() - 1] {
                         out.push_str(" `");
-                        out.push_str(&content_of_wtf8(c));
+                        out.push_str(&content_of_string(c));
                         out.push_str("`,");
                     }
                     out.push_str(" or `");
-                    out.push_str(&content_of_wtf8(choices[choices.len() - 1]));
+                    out.push_str(&content_of_string(choices[choices.len() - 1]));
                     out.push_str("`.");
                 }
             }
@@ -2311,7 +2318,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Unknown option: ");
-            out.push_str(&content_of_wtf8(f.arg));
+            out.push_str(&content_of_string(f.arg));
         },
     },
 
@@ -2325,9 +2332,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot combine `");
-            out.push_str(&content_of_wtf8(f.option1));
+            out.push_str(&content_of_string(f.option1));
             out.push_str("` with `");
-            out.push_str(&content_of_wtf8(f.option2));
+            out.push_str(&content_of_string(f.option2));
             out.push_str("`.");
         },
     },
@@ -2372,7 +2379,7 @@ define_problems! {
                 None => out.push_str("Cannot open file."),
                 Some(w) => {
                     out.push_str("Cannot open file: ");
-                    out.push_str(&visible_of_wtf8(w));
+                    out.push_str(&visible_of_string(w));
                     out.push_char('.');
                 }
             }
@@ -2389,9 +2396,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a pickle tagged `");
-            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str(&content_of_string(f.tag));
             out.push_str("` as FVJ1: ");
-            out.push_str(&visible_of_wtf8(f.detail));
+            out.push_str(&visible_of_string(f.detail));
         },
     },
 
@@ -2405,7 +2412,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a `quant` with the unit `");
-            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str(&content_of_string(f.unit));
             out.push_str("` as FVJ1: FVJ1 has a form only for ");
             push_word_list(out, &f.units, "and");
             out.push_char('.');
@@ -2422,9 +2429,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a `quant` with the unit `");
-            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str(&content_of_string(f.unit));
             out.push_str("` as FVJ1: expected an `Int`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2439,9 +2446,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a pickle tagged `");
-            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str(&content_of_string(f.tag));
             out.push_str("` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant(");
-            out.push_str(&content_of_wtf8(f.unit));
+            out.push_str(&content_of_string(f.unit));
             out.push_str(": <int>)`.");
         },
     },
@@ -2454,7 +2461,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a pickle tagged `");
-            out.push_str(&content_of_wtf8(f.tag));
+            out.push_str(&content_of_string(f.tag));
             out.push_str("` as FVJ1: the tag conflicts with an FVJ1 standard type.");
         },
     },
@@ -2475,9 +2482,9 @@ define_problems! {
             out.push_str("The result of the function given to ");
             push_call(out, f.callee, f.name);
             out.push_str(" must be ");
-            out.push_str(&visible_of_wtf8(f.expected));
+            out.push_str(&visible_of_string(f.expected));
             out.push_str("; got ");
-            out.push_str(&visible_of_wtf8(f.actual));
+            out.push_str(&visible_of_string(f.actual));
             out.push_char('.');
         },
     },
@@ -2490,7 +2497,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Unknown hash algorithm: `");
-            out.push_str(&content_of_wtf8(f.algorithm));
+            out.push_str(&content_of_string(f.algorithm));
             out.push_str("`.");
         },
     },
@@ -2528,7 +2535,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot make an instance of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("` with `new`.");
         },
     },
@@ -2553,9 +2560,9 @@ define_problems! {
             out.push_str("method `");
             push_member_name(out, f.name);
             out.push_str("` of class `");
-            out.push_str(&content_of_wtf8(f.superclass_name));
+            out.push_str(&content_of_string(f.superclass_name));
             out.push_str("` in class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2578,7 +2585,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot extend class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             if f.sealed == Some(true) {
                 out.push_str("`: it is sealed.");
             } else {
@@ -2597,9 +2604,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot hash a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("` with `");
-            out.push_str(&content_of_wtf8(f.algorithm));
+            out.push_str(&content_of_string(f.algorithm));
             out.push_str("`.");
         },
     },
@@ -2612,7 +2619,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot read: ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
             out.push_char('.');
         },
     },
@@ -2625,7 +2632,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Unknown read split: `");
-            out.push_str(&content_of_wtf8(f.name));
+            out.push_str(&content_of_string(f.name));
             out.push_str("`.");
         },
     },
@@ -2640,9 +2647,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Slice ");
-            out.push_str(&content_of_wtf8(f.bound));
+            out.push_str(&content_of_string(f.bound));
             out.push_str(" must be an `Int`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2686,7 +2693,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot hash a string with a split surrogate pair with `");
-            out.push_str(&content_of_wtf8(f.algorithm));
+            out.push_str(&content_of_string(f.algorithm));
             out.push_str("`.");
         },
     },
@@ -2732,12 +2739,12 @@ define_problems! {
                 None => out.push_str("an input stream"),
                 Some(name) => {
                     out.push_char('`');
-                    out.push_str(&content_of_wtf8(name));
+                    out.push_str(&content_of_string(name));
                     out.push_char('`');
                 }
             }
             out.push_str(": ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
             out.push_char('.');
         },
     },
@@ -2760,7 +2767,7 @@ define_problems! {
             out.push_str(what);
             if let Some(name) = f.object_name {
                 out.push_str(" of `");
-                out.push_str(&content_of_wtf8(name));
+                out.push_str(&content_of_string(name));
                 out.push_char('`');
             }
             out.push_str(": a read of it was stopped. Make a new one.");
@@ -2784,7 +2791,7 @@ define_problems! {
                 out.push_str("()");
             }
             out.push_str("`: class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("` has no such method.");
         },
     },
@@ -2852,7 +2859,7 @@ define_problems! {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
             out.push_str(": keyword `array` needs an `Array`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2869,7 +2876,7 @@ define_problems! {
             out.push_str("Template piece ");
             out.push_str(&f.piece.to_string());
             out.push_str(" has an invalid escape: ");
-            out.push_str(&visible_of_wtf8(f.why));
+            out.push_str(&visible_of_string(f.why));
         },
     },
 
@@ -2891,7 +2898,7 @@ define_problems! {
                 None => out.push_str("a hole without a directive"),
                 Some(d) => {
                     out.push_str("directive `");
-                    out.push_str(&content_of_wtf8(d));
+                    out.push_str(&content_of_string(d));
                     out.push_char('`');
                 }
             }
@@ -2938,7 +2945,7 @@ define_problems! {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
             out.push_str(": directive `quote` needs a `String`; got a value of class `");
-            out.push_str(&content_of_wtf8(f.class_name));
+            out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },
     },
@@ -2955,7 +2962,7 @@ define_problems! {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
             out.push_str(": unknown directive `");
-            out.push_str(&content_of_wtf8(f.directive));
+            out.push_str(&content_of_string(f.directive));
             out.push_str("`.");
         },
     },
@@ -2976,7 +2983,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The vat has ended: ");
-            out.push_str(&visible_of_wtf8(f.reason));
+            out.push_str(&visible_of_string(f.reason));
         },
     },
 
@@ -3005,7 +3012,7 @@ define_problems! {
     },
 }
 
-fn lookup_catalog(tag: &Wtf8String) -> Option<&'static CatalogEntry> {
+fn lookup_catalog(tag: &FlanStringAtom) -> Option<&'static CatalogEntry> {
     let tag_str = tag.as_ascii()?;
     let name = tag_str
         .strip_prefix(PROBLEM_TAG_PREFIX)?
@@ -3016,7 +3023,7 @@ fn lookup_catalog(tag: &Wtf8String) -> Option<&'static CatalogEntry> {
 /// Returns whether `tag` names a catalog problem whose message carries its own
 /// location (for example `core.problem.NotWellFormed@1`), so an error report
 /// omits any outer span location.
-pub fn is_self_located_tag(tag: &Wtf8String) -> bool {
+pub fn is_self_located_tag(tag: &FlanStringAtom) -> bool {
     lookup_catalog(tag).is_some_and(|e| e.self_located)
 }
 
@@ -3027,14 +3034,14 @@ pub fn is_self_located_tag(tag: &Wtf8String) -> bool {
 /// its payload is not a `record`, or any required or present field is missing
 /// or of the wrong kind. Callers implementing `core:errors`'s `messageOf()`
 /// fall back to the pickle's compact `debug` form on `None`.
-pub fn render_problem_message(problem: &FabricPickle) -> Option<Wtf8String> {
+pub fn render_problem_message(problem: &FabricPickle) -> Option<FlanStringAtom> {
     let entry = lookup_catalog(problem.tag())?;
     let Value::Record(record) = problem.payload() else {
         return None;
     };
-    let mut out = Wtf8Buf::new();
+    let mut out = FlanStringAtomBuf::new();
     if (entry.render)(record, &mut out) {
-        Some(out.into_string())
+        Some(out.into_atom())
     } else {
         None
     }
@@ -3198,7 +3205,7 @@ impl RuntimeError {
     /// or `None` if the pickle is not a well-formed catalog problem (in which
     /// case hosts format it via `flan_fval1::message_of` into its compact
     /// `debug` form).
-    pub fn message(&self) -> Option<Wtf8String> {
+    pub fn message(&self) -> Option<FlanStringAtom> {
         render_problem_message(&self.inner.problem)
     }
 
@@ -3225,7 +3232,7 @@ impl RuntimeError {
 mod tests {
     use std::collections::BTreeMap;
 
-    use flan_util::{Span, Wtf8String};
+    use flan_util::{FlanStringAtom, Span};
     use num_bigint::BigInt;
 
     use super::{
@@ -3237,10 +3244,10 @@ mod tests {
     use crate::value::Value;
 
     #[test]
-    fn renders_catalog_problems_from_payload_and_preserves_wtf8() {
+    fn renders_catalog_problems_from_payload_and_preserves_surrogates() {
         let classes = RuntimeError::try_new(Problem::ComparedClassesDiffer {
-            first_class_name: Wtf8String::from("Point"),
-            second_class_name: Wtf8String::from("Int"),
+            first_class_name: FlanStringAtom::from("Point"),
+            second_class_name: FlanStringAtom::from("Int"),
         })
         .unwrap();
         assert_eq!(
@@ -3250,7 +3257,10 @@ mod tests {
         assert!(!classes.ends_run());
         assert!(!classes.is_self_located());
         assert_eq!(
-            classes.message().as_ref().and_then(Wtf8String::as_ascii),
+            classes
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot compare a value of class `Point` with one of class `Int`.")
         );
 
@@ -3266,21 +3276,21 @@ mod tests {
 
         // Non-graphic code points and unpaired surrogates in symbol facts are
         // escaped per `MessageText.contentOf()`.
-        let lone_lead = Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xd800]).unwrap();
+        let lone_lead = FlanStringAtom::from_code_points([0x1b, 0x9b, 0x2028, 0xd800]).unwrap();
         let units = RuntimeError::try_new(Problem::ComparedUnitsDiffer {
             first: lone_lead,
-            second: Wtf8String::from("s"),
+            second: FlanStringAtom::from("s"),
         })
         .unwrap();
         assert_eq!(
-            units.message().as_ref().and_then(Wtf8String::as_ascii),
+            units.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("Cannot compare quants of different units: `\\e\\u{9b,2028,d800}`, `s`.")
         );
 
         // Int facts accept negative values and arbitrary bignums from payloads.
         let huge: BigInt = "1000000000000000000000000000000".parse().unwrap();
         let mut neg_map = BTreeMap::new();
-        neg_map.insert(Wtf8String::from("max"), Value::int(-1));
+        neg_map.insert(FlanStringAtom::from("max"), Value::int(-1));
         let neg_pickle = FabricPickle::new(
             "core.problem.SymbolTooLong@1",
             Value::Record(FabricRecord::from_map(neg_map).unwrap()),
@@ -3289,20 +3299,23 @@ mod tests {
         assert_eq!(
             render_problem_message(&neg_pickle)
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("`symbol` too long: more than -1 code points.")
         );
 
         let huge_err = RuntimeError::try_new(Problem::SymbolTooLong { max: huge }).unwrap();
         assert_eq!(
-            huge_err.message().as_ref().and_then(Wtf8String::as_ascii),
+            huge_err
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("`symbol` too long: more than 1000000000000000000000000000000 code points.")
         );
 
         let sym = RuntimeError::symbol_too_long();
         assert!(!sym.ends_run());
         assert_eq!(
-            sym.message().as_ref().and_then(Wtf8String::as_ascii),
+            sym.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some(format!("`symbol` too long: more than {MAX_SYMBOL_LENGTH} code points.").as_str())
         );
 
@@ -3312,7 +3325,7 @@ mod tests {
         .unwrap();
         assert!(deep.ends_run());
         assert_eq!(
-            deep.message().as_ref().and_then(Wtf8String::as_ascii),
+            deep.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("Cannot compare the values: nesting too deep: more than 512 levels.")
         );
 
@@ -3321,14 +3334,14 @@ mod tests {
         })
         .unwrap();
         assert_eq!(
-            hole.message().as_ref().and_then(Wtf8String::as_ascii),
+            hole.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("Arguments must not have holes; index 2 is a hole.")
         );
 
         let not_wf = RuntimeError::try_new(Problem::NotWellFormed {
-            format_name: Some(Wtf8String::from("fval1")),
-            message: Wtf8String::from("Expected a value."),
-            path: Some(Wtf8String::from("input.fval1")),
+            format_name: Some(FlanStringAtom::from("fval1")),
+            message: FlanStringAtom::from("Expected a value."),
+            path: Some(FlanStringAtom::from("input.fval1")),
             line: Some(BigInt::from(2)),
             column: Some(BigInt::from(5)),
         })
@@ -3343,46 +3356,58 @@ mod tests {
         assert_eq!(not_wf.format_location(Some("x"), Some("program")), None);
 
         let arg_err = RuntimeError::try_new(Problem::ArgWrongClass {
-            callee: Wtf8String::from("method"),
-            name: Wtf8String::from("repeat"),
+            callee: FlanStringAtom::from("method"),
+            name: FlanStringAtom::from("repeat"),
             index: BigInt::from(1),
-            expected: vec![Wtf8String::from("Int")],
-            class_name: Wtf8String::from("String"),
+            expected: vec![FlanStringAtom::from("Int")],
+            class_name: FlanStringAtom::from("String"),
         })
         .unwrap();
         assert_eq!(
-            arg_err.message().as_ref().and_then(Wtf8String::as_ascii),
+            arg_err
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Argument 1 of `.repeat()` must be an `Int`; got a value of class `String`.")
         );
 
         let tag_err = RuntimeError::try_new(Problem::TagNotWritable {
-            format_name: Wtf8String::from("fval1"),
-            kind: Wtf8String::from("pickle"),
-            tag: Wtf8String::from("BadTag"),
+            format_name: FlanStringAtom::from("fval1"),
+            kind: FlanStringAtom::from("pickle"),
+            tag: FlanStringAtom::from("BadTag"),
         })
         .unwrap();
         assert_eq!(
-            tag_err.message().as_ref().and_then(Wtf8String::as_ascii),
+            tag_err
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write the pickle tag `BadTag` as FVAL1.")
         );
 
         let unbound = RuntimeError::try_new(Problem::UnboundVariable {
-            reference: Wtf8String::from("iota"),
+            reference: FlanStringAtom::from("iota"),
             span: None,
         })
         .unwrap();
         assert_eq!(
-            unbound.message().as_ref().and_then(Wtf8String::as_ascii),
+            unbound
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.")
         );
 
         let unit_err = RuntimeError::try_new(Problem::QuantUnitNotWritable {
-            format_name: Wtf8String::from("fval1"),
-            unit: Wtf8String::from("bad unit"),
+            format_name: FlanStringAtom::from("fval1"),
+            unit: FlanStringAtom::from("bad unit"),
         })
         .unwrap();
         assert_eq!(
-            unit_err.message().as_ref().and_then(Wtf8String::as_ascii),
+            unit_err
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write the quant unit `bad unit` as FVAL1.")
         );
 
@@ -3392,14 +3417,17 @@ mod tests {
         .unwrap();
         assert!(write_deep.ends_run());
         assert_eq!(
-            write_deep.message().as_ref().and_then(Wtf8String::as_ascii),
+            write_deep
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write the value: nesting too deep: more than 512 levels.")
         );
 
         // `StreamWriteFailed` renders with and without `objectName`.
         let write_named = RuntimeError::try_new(Problem::StreamWriteFailed {
-            object_name: Some(Wtf8String::from("stdout")),
-            why: Wtf8String::from("EBADF"),
+            object_name: Some(FlanStringAtom::from("stdout")),
+            why: FlanStringAtom::from("EBADF"),
         })
         .unwrap();
         assert!(!write_named.ends_run());
@@ -3407,22 +3435,25 @@ mod tests {
             write_named
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write to `stdout`: EBADF.")
         );
         let write_anon = RuntimeError::try_new(Problem::StreamWriteFailed {
             object_name: None,
-            why: Wtf8String::from("ENOSPC"),
+            why: FlanStringAtom::from("ENOSPC"),
         })
         .unwrap();
         assert_eq!(
-            write_anon.message().as_ref().and_then(Wtf8String::as_ascii),
+            write_anon
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write to an output stream: ENOSPC.")
         );
 
         // `Throw*` catalog problems all end the run and render verbatim.
         let throw_unbraced = RuntimeError::try_new(Problem::ThrowWrongValue {
-            class_name: Wtf8String::from("Int"),
+            class_name: FlanStringAtom::from("Int"),
             braced: false,
         })
         .unwrap();
@@ -3431,11 +3462,11 @@ mod tests {
             throw_unbraced
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.")
         );
         let throw_braced = RuntimeError::try_new(Problem::ThrowWrongValue {
-            class_name: Wtf8String::from("Error"),
+            class_name: FlanStringAtom::from("Error"),
             braced: true,
         })
         .unwrap();
@@ -3444,13 +3475,13 @@ mod tests {
             throw_braced
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some(
                 "Cannot throw a value of class `Error`: the problem of a braced `throw` must be a pickle."
             )
         );
         let throw_cause = RuntimeError::try_new(Problem::ThrowCauseNotError {
-            class_name: Wtf8String::from("Int"),
+            class_name: FlanStringAtom::from("Int"),
         })
         .unwrap();
         assert!(throw_cause.ends_run());
@@ -3458,11 +3489,11 @@ mod tests {
             throw_cause
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("The `cause` of a `throw` must be an `Error`; got a value of class `Int`.")
         );
         let throw_stack = RuntimeError::try_new(Problem::ThrowStackNotArray {
-            class_name: Wtf8String::from("Int"),
+            class_name: FlanStringAtom::from("Int"),
         })
         .unwrap();
         assert!(throw_stack.ends_run());
@@ -3470,35 +3501,44 @@ mod tests {
             throw_stack
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("The `stack` of a `throw` must be an `Array`; got a value of class `Int`.")
         );
         let throw_wf = RuntimeError::try_new(Problem::ThrowStackNotWellFormed {
-            why: Wtf8String::from("It has a hole at index 0."),
+            why: FlanStringAtom::from("It has a hole at index 0."),
         })
         .unwrap();
         assert!(throw_wf.ends_run());
         assert_eq!(
-            throw_wf.message().as_ref().and_then(Wtf8String::as_ascii),
+            throw_wf
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some(
                 "The `stack` of a `throw` must be an `array` of stack frames: It has a hole at index 0."
             )
         );
         let throw_kw = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
-            keys: vec![Wtf8String::from("foo")],
+            keys: vec![FlanStringAtom::from("foo")],
         })
         .unwrap();
         assert!(throw_kw.ends_run());
         assert_eq!(
-            throw_kw.message().as_ref().and_then(Wtf8String::as_ascii),
+            throw_kw
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot use keyword `foo` in a `throw`: it takes only `cause` and `stack`.")
         );
         let throw_kws = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
-            keys: vec![Wtf8String::from("aa"), Wtf8String::from("zz")],
+            keys: vec![FlanStringAtom::from("aa"), FlanStringAtom::from("zz")],
         })
         .unwrap();
         assert_eq!(
-            throw_kws.message().as_ref().and_then(Wtf8String::as_ascii),
+            throw_kws
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some(
                 "Cannot use keywords `aa` and `zz` in a `throw`: it takes only `cause` and `stack`."
             )
@@ -3506,11 +3546,11 @@ mod tests {
 
         // Fallible construction never panics on oversized symbols, oversized ints,
         // or empty required strings.
-        let over_sym = Wtf8String::from("a".repeat(MAX_SYMBOL_LENGTH + 1));
+        let over_sym = FlanStringAtom::from("a".repeat(MAX_SYMBOL_LENGTH + 1));
         assert_eq!(
             RuntimeError::try_new(Problem::ComparedClassesDiffer {
                 first_class_name: over_sym,
-                second_class_name: Wtf8String::from("Int"),
+                second_class_name: FlanStringAtom::from("Int"),
             })
             .unwrap_err(),
             ProblemError::SymbolTooLong
@@ -3523,7 +3563,7 @@ mod tests {
         assert_eq!(
             RuntimeError::try_new(Problem::StreamWriteFailed {
                 object_name: None,
-                why: Wtf8String::empty(),
+                why: FlanStringAtom::empty(),
             })
             .unwrap_err(),
             ProblemError::EmptyField("why")
@@ -3531,7 +3571,7 @@ mod tests {
         assert_eq!(
             RuntimeError::try_new(Problem::NotWellFormed {
                 format_name: None,
-                message: Wtf8String::empty(),
+                message: FlanStringAtom::empty(),
                 path: None,
                 line: None,
                 column: None,
@@ -3541,17 +3581,17 @@ mod tests {
         );
         assert_eq!(
             RuntimeError::try_new(Problem::QuantUnitNotWritable {
-                format_name: Wtf8String::empty(),
-                unit: Wtf8String::from("m"),
+                format_name: FlanStringAtom::empty(),
+                unit: FlanStringAtom::from("m"),
             })
             .unwrap_err(),
             ProblemError::EmptyField("formatName")
         );
         assert_eq!(
             RuntimeError::try_new(Problem::TagNotWritable {
-                format_name: Wtf8String::from("fval1"),
-                kind: Wtf8String::empty(),
-                tag: Wtf8String::from("BadTag"),
+                format_name: FlanStringAtom::from("fval1"),
+                kind: FlanStringAtom::empty(),
+                tag: FlanStringAtom::from("BadTag"),
             })
             .unwrap_err(),
             ProblemError::EmptyField("kind")
@@ -3568,7 +3608,7 @@ mod tests {
         assert_eq!(render_problem_message(&missing), None);
 
         let mut bad_kind = BTreeMap::new();
-        bad_kind.insert(Wtf8String::from("max"), Value::string("1024"));
+        bad_kind.insert(FlanStringAtom::from("max"), Value::string("1024"));
         let wrong_kind = FabricPickle::new(
             "core.problem.SymbolTooLong@1",
             Value::Record(FabricRecord::from_map(bad_kind).unwrap()),
@@ -3578,8 +3618,8 @@ mod tests {
 
         // Wrong optional field kind -> None.
         let mut bad_opt = BTreeMap::new();
-        bad_opt.insert(Wtf8String::from("message"), Value::string("bad"));
-        bad_opt.insert(Wtf8String::from("line"), Value::string("1"));
+        bad_opt.insert(FlanStringAtom::from("message"), Value::string("bad"));
+        bad_opt.insert(FlanStringAtom::from("line"), Value::string("1"));
         let wrong_opt = FabricPickle::new(
             "core.problem.NotWellFormed@1",
             Value::Record(FabricRecord::from_map(bad_opt).unwrap()),
@@ -3589,8 +3629,8 @@ mod tests {
 
         // `NotWellFormed` with `line` but no `column` falls back to compact debug.
         let mut line_no_col = BTreeMap::new();
-        line_no_col.insert(Wtf8String::from("message"), Value::string("Oops."));
-        line_no_col.insert(Wtf8String::from("line"), Value::int(1));
+        line_no_col.insert(FlanStringAtom::from("message"), Value::string("Oops."));
+        line_no_col.insert(FlanStringAtom::from("line"), Value::int(1));
         let no_col_pickle = FabricPickle::new(
             "core.problem.NotWellFormed@1",
             Value::Record(FabricRecord::from_map(line_no_col).unwrap()),
@@ -3600,7 +3640,7 @@ mod tests {
 
         // Empty required non-empty strings/symbols fall back to None.
         let mut empty_msg = BTreeMap::new();
-        empty_msg.insert(Wtf8String::from("message"), Value::string(""));
+        empty_msg.insert(FlanStringAtom::from("message"), Value::string(""));
         let empty_msg_pickle = FabricPickle::new(
             "core.problem.NotWellFormed@1",
             Value::Record(FabricRecord::from_map(empty_msg).unwrap()),
@@ -3609,8 +3649,11 @@ mod tests {
         assert_eq!(render_problem_message(&empty_msg_pickle), None);
 
         let mut empty_fmt = BTreeMap::new();
-        empty_fmt.insert(Wtf8String::from("formatName"), Value::symbol("").unwrap());
-        empty_fmt.insert(Wtf8String::from("unit"), Value::symbol("m").unwrap());
+        empty_fmt.insert(
+            FlanStringAtom::from("formatName"),
+            Value::symbol("").unwrap(),
+        );
+        empty_fmt.insert(FlanStringAtom::from("unit"), Value::symbol("m").unwrap());
         let empty_fmt_pickle = FabricPickle::new(
             "core.problem.QuantUnitNotWritable@1",
             Value::Record(FabricRecord::from_map(empty_fmt).unwrap()),
@@ -3620,11 +3663,11 @@ mod tests {
 
         let mut empty_kind = BTreeMap::new();
         empty_kind.insert(
-            Wtf8String::from("formatName"),
+            FlanStringAtom::from("formatName"),
             Value::symbol("fval1").unwrap(),
         );
-        empty_kind.insert(Wtf8String::from("kind"), Value::symbol("").unwrap());
-        empty_kind.insert(Wtf8String::from("tag"), Value::symbol("x").unwrap());
+        empty_kind.insert(FlanStringAtom::from("kind"), Value::symbol("").unwrap());
+        empty_kind.insert(FlanStringAtom::from("tag"), Value::symbol("x").unwrap());
         let empty_kind_pickle = FabricPickle::new(
             "core.problem.TagNotWritable@1",
             Value::Record(FabricRecord::from_map(empty_kind).unwrap()),
@@ -3638,7 +3681,7 @@ mod tests {
 
         // Arbitrary user-thrown pickle.
         let mut oops = BTreeMap::new();
-        oops.insert(Wtf8String::from("x"), Value::int(1));
+        oops.insert(FlanStringAtom::from("x"), Value::int(1));
         let user_pickle = FabricPickle::new(
             "my.Oops@1",
             Value::Record(FabricRecord::from_map(oops).unwrap()),
@@ -3651,7 +3694,7 @@ mod tests {
         // A user-thrown pickle never ends the run, even when its tag matches a
         // system problem that ends the run when raised by the runtime.
         let mut limit_map = BTreeMap::new();
-        limit_map.insert(Wtf8String::from("max"), Value::int(1));
+        limit_map.insert(FlanStringAtom::from("max"), Value::int(1));
         let limit_pickle = FabricPickle::new(
             "core.problem.ArrayTooLong@1",
             Value::Record(FabricRecord::from_map(limit_map).unwrap()),
@@ -3663,26 +3706,26 @@ mod tests {
         assert!(!thrown.ends_run());
         assert!(!thrown.is_self_located());
         assert_eq!(
-            thrown.message().as_ref().and_then(Wtf8String::as_ascii),
+            thrown.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("Array too long: more than 1 elements.")
         );
 
         // A span record with invalid fields drops those fields instead of
         // rejecting the whole problem, and preserves unpaired surrogates in path.
         let mut bad_span = BTreeMap::new();
-        bad_span.insert(Wtf8String::from("start"), Value::int(-1));
-        bad_span.insert(Wtf8String::from("length"), Value::string("bad"));
-        let mut bad_path = flan_util::Wtf8Buf::new();
+        bad_span.insert(FlanStringAtom::from("start"), Value::int(-1));
+        bad_span.insert(FlanStringAtom::from("length"), Value::string("bad"));
+        let mut bad_path = flan_util::FlanStringAtomBuf::new();
         bad_path.push_str("a");
         bad_path.push_code_point(0xd800).unwrap();
         bad_span.insert(
-            Wtf8String::from("path"),
-            Value::string(bad_path.into_string()),
+            FlanStringAtom::from("path"),
+            Value::string(bad_path.into_atom()),
         );
         let mut unbound_facts = BTreeMap::new();
-        unbound_facts.insert(Wtf8String::from("reference"), Value::string("a"));
+        unbound_facts.insert(FlanStringAtom::from("reference"), Value::string("a"));
         unbound_facts.insert(
-            Wtf8String::from("span"),
+            FlanStringAtom::from("span"),
             Value::Record(FabricRecord::from_map(bad_span).unwrap()),
         );
         let unbound_pickle = FabricPickle::new(
@@ -3693,14 +3736,14 @@ mod tests {
         assert_eq!(
             render_problem_message(&unbound_pickle)
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("Unbound variable: `a`.")
         );
 
         // Non-record `span` still falls back.
         let mut non_rec_span = BTreeMap::new();
-        non_rec_span.insert(Wtf8String::from("reference"), Value::string("a"));
-        non_rec_span.insert(Wtf8String::from("span"), Value::int(1));
+        non_rec_span.insert(FlanStringAtom::from("reference"), Value::string("a"));
+        non_rec_span.insert(FlanStringAtom::from("span"), Value::int(1));
         let non_rec_pickle = FabricPickle::new(
             "core.problem.UnboundVariable@1",
             Value::Record(FabricRecord::from_map(non_rec_span).unwrap()),
@@ -3710,9 +3753,12 @@ mod tests {
 
         // #199: missing conditional fields and empty filled strings/lists fall back.
         let mut arg_no_name = BTreeMap::new();
-        arg_no_name.insert(Wtf8String::from("callee"), Value::symbol("method").unwrap());
-        arg_no_name.insert(Wtf8String::from("min"), Value::int(1));
-        arg_no_name.insert(Wtf8String::from("actual"), Value::int(2));
+        arg_no_name.insert(
+            FlanStringAtom::from("callee"),
+            Value::symbol("method").unwrap(),
+        );
+        arg_no_name.insert(FlanStringAtom::from("min"), Value::int(1));
+        arg_no_name.insert(FlanStringAtom::from("actual"), Value::int(2));
         let arg_no_name_pickle = FabricPickle::new(
             "core.problem.ArgCount@1",
             Value::Record(FabricRecord::from_map(arg_no_name).unwrap()),
@@ -3721,8 +3767,8 @@ mod tests {
         assert_eq!(render_problem_message(&arg_no_name_pickle), None);
 
         let mut wf_no_col = BTreeMap::new();
-        wf_no_col.insert(Wtf8String::from("line"), Value::int(1));
-        wf_no_col.insert(Wtf8String::from("message"), Value::string("Oops."));
+        wf_no_col.insert(FlanStringAtom::from("line"), Value::int(1));
+        wf_no_col.insert(FlanStringAtom::from("message"), Value::string("Oops."));
         let wf_no_col_pickle = FabricPickle::new(
             "core.problem.NotWellFormed@1",
             Value::Record(FabricRecord::from_map(wf_no_col).unwrap()),
@@ -3731,8 +3777,14 @@ mod tests {
         assert_eq!(render_problem_message(&wf_no_col_pickle), None);
 
         let mut obj_no_name = BTreeMap::new();
-        obj_no_name.insert(Wtf8String::from("form"), Value::symbol("getter").unwrap());
-        obj_no_name.insert(Wtf8String::from("objectName"), Value::symbol("o").unwrap());
+        obj_no_name.insert(
+            FlanStringAtom::from("form"),
+            Value::symbol("getter").unwrap(),
+        );
+        obj_no_name.insert(
+            FlanStringAtom::from("objectName"),
+            Value::symbol("o").unwrap(),
+        );
         let obj_no_name_pickle = FabricPickle::new(
             "core.problem.ObjectLacksMethod@1",
             Value::Record(FabricRecord::from_map(obj_no_name).unwrap()),
@@ -3741,15 +3793,18 @@ mod tests {
         assert_eq!(render_problem_message(&obj_no_name_pickle), None);
 
         let mut empty_part = BTreeMap::new();
-        empty_part.insert(Wtf8String::from("part"), Value::string(""));
+        empty_part.insert(FlanStringAtom::from("part"), Value::string(""));
         empty_part.insert(
-            Wtf8String::from("expected"),
+            FlanStringAtom::from("expected"),
             Value::Array(
                 crate::array::FabricArray::from_values(vec![Value::symbol("Boolean").unwrap()])
                     .unwrap(),
             ),
         );
-        empty_part.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
+        empty_part.insert(
+            FlanStringAtom::from("className"),
+            Value::symbol("Int").unwrap(),
+        );
         let empty_part_pickle = FabricPickle::new(
             "core.problem.PartWrongClass@1",
             Value::Record(FabricRecord::from_map(empty_part).unwrap()),
@@ -3758,14 +3813,20 @@ mod tests {
         assert_eq!(render_problem_message(&empty_part_pickle), None);
 
         let mut empty_expected = BTreeMap::new();
-        empty_expected.insert(Wtf8String::from("callee"), Value::symbol("method").unwrap());
-        empty_expected.insert(Wtf8String::from("name"), Value::symbol("f").unwrap());
-        empty_expected.insert(Wtf8String::from("index"), Value::int(1));
         empty_expected.insert(
-            Wtf8String::from("expected"),
+            FlanStringAtom::from("callee"),
+            Value::symbol("method").unwrap(),
+        );
+        empty_expected.insert(FlanStringAtom::from("name"), Value::symbol("f").unwrap());
+        empty_expected.insert(FlanStringAtom::from("index"), Value::int(1));
+        empty_expected.insert(
+            FlanStringAtom::from("expected"),
             Value::Array(crate::array::FabricArray::from_values(vec![]).unwrap()),
         );
-        empty_expected.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
+        empty_expected.insert(
+            FlanStringAtom::from("className"),
+            Value::symbol("Int").unwrap(),
+        );
         let empty_expected_pickle = FabricPickle::new(
             "core.problem.ArgWrongClass@1",
             Value::Record(FabricRecord::from_map(empty_expected).unwrap()),
@@ -3785,15 +3846,18 @@ mod tests {
             ("arg", "Arg must be a `String`; got a value of class `Int`."),
         ] {
             let mut m = BTreeMap::new();
-            m.insert(Wtf8String::from("part"), Value::string(part));
+            m.insert(FlanStringAtom::from("part"), Value::string(part));
             m.insert(
-                Wtf8String::from("expected"),
+                FlanStringAtom::from("expected"),
                 Value::Array(
                     crate::array::FabricArray::from_values(vec![Value::symbol("String").unwrap()])
                         .unwrap(),
                 ),
             );
-            m.insert(Wtf8String::from("className"), Value::symbol("Int").unwrap());
+            m.insert(
+                FlanStringAtom::from("className"),
+                Value::symbol("Int").unwrap(),
+            );
             let p = FabricPickle::new(
                 "core.problem.PartWrongClass@1",
                 Value::Record(FabricRecord::from_map(m).unwrap()),
@@ -3805,10 +3869,10 @@ mod tests {
         // Format name uppercasing is ASCII-only (`ßfval1` -> `ßFVAL1`).
         let mut fmt_map = BTreeMap::new();
         fmt_map.insert(
-            Wtf8String::from("formatName"),
+            FlanStringAtom::from("formatName"),
             Value::symbol("ßfval1").unwrap(),
         );
-        fmt_map.insert(Wtf8String::from("unit"), Value::symbol("px").unwrap());
+        fmt_map.insert(FlanStringAtom::from("unit"), Value::symbol("px").unwrap());
         let fmt_pickle = FabricPickle::new(
             "core.problem.QuantUnitNotWritable@1",
             Value::Record(FabricRecord::from_map(fmt_map).unwrap()),
@@ -3821,37 +3885,43 @@ mod tests {
 
         // Split surrogate pair problems render as expected and reject empty `formatName`.
         let split_hash = RuntimeError::try_new(Problem::SplitSurrogatePairNotHashable {
-            algorithm: Wtf8String::from("fid1"),
+            algorithm: FlanStringAtom::from("fid1"),
         })
         .unwrap();
         assert_eq!(
-            split_hash.message().as_ref().and_then(Wtf8String::as_ascii),
+            split_hash
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot hash a string with a split surrogate pair with `fid1`.")
         );
         let split_write_json = RuntimeError::try_new(Problem::SplitSurrogatePairNotWritable {
-            format_name: Wtf8String::from("json"),
+            format_name: FlanStringAtom::from("json"),
         })
         .unwrap();
         assert_eq!(
             split_write_json
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write a string with a split surrogate pair as JSON.")
         );
         let split_write_fvj1 = RuntimeError::try_new(Problem::SplitSurrogatePairNotWritable {
-            format_name: Wtf8String::from("fvj1"),
+            format_name: FlanStringAtom::from("fvj1"),
         })
         .unwrap();
         assert_eq!(
             split_write_fvj1
                 .message()
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("Cannot write a string with a split surrogate pair as FVJ1.")
         );
         let mut empty_fmt = BTreeMap::new();
-        empty_fmt.insert(Wtf8String::from("formatName"), Value::symbol("").unwrap());
+        empty_fmt.insert(
+            FlanStringAtom::from("formatName"),
+            Value::symbol("").unwrap(),
+        );
         let empty_fmt_pickle = FabricPickle::new(
             "core.problem.SplitSurrogatePairNotWritable@1",
             Value::Record(FabricRecord::from_map(empty_fmt).unwrap()),

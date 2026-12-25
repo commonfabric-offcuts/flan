@@ -24,7 +24,7 @@ use flan_fval1::internal::{
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
-use flan_util::{Span, Wtf8String, content_of_wtf8, last_in, shares_storage};
+use flan_util::{FlanStringAtom, Span, content_of_string, last_in, shares_storage};
 use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
@@ -49,7 +49,7 @@ pub struct IotaObject {
     /// for vat-allocated iotas).
     pub id: i64,
     /// Optional human-readable name (e.g., `"stdout"`).
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Vat that owns this `Iota`, or [`VatId::SHARED`] for a built-in shared
     /// by every vat.
     pub vat_id: VatId,
@@ -60,7 +60,7 @@ pub struct IotaObject {
 
 impl IotaObject {
     /// Constructs a vat-owned native `Iota`.
-    pub const fn in_vat(id: i64, vat_id: VatId, name: Option<Wtf8String>) -> Self {
+    pub const fn in_vat(id: i64, vat_id: VatId, name: Option<FlanStringAtom>) -> Self {
         Self {
             id,
             name,
@@ -70,7 +70,7 @@ impl IotaObject {
     }
 
     /// Constructs a shared built-in `Iota` (crosses as itself across all vats).
-    pub const fn shared(id: i64, name: Option<Wtf8String>) -> Self {
+    pub const fn shared(id: i64, name: Option<FlanStringAtom>) -> Self {
         Self {
             id,
             name,
@@ -84,7 +84,7 @@ impl IotaObject {
     pub fn stand_in(
         id: i64,
         vat_id: VatId,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         origin_vat: VatId,
         origin_id: i64,
     ) -> Self {
@@ -430,11 +430,11 @@ impl ClassObject {
         }
     }
 
-    /// Returns this class's own name preserving exact WTF-8.
-    pub fn name_wtf8(&self) -> Wtf8String {
+    /// Returns this class's own name exactly, unpaired surrogates included.
+    pub fn name_atom(&self) -> FlanStringAtom {
         match self {
-            Self::Class(c) => Wtf8String::from(c.name()),
-            Self::Metaclass(c) => Wtf8String::from(format!("metaclass {}", c.name())),
+            Self::Class(c) => FlanStringAtom::from(c.name()),
+            Self::Metaclass(c) => FlanStringAtom::from(format!("metaclass {}", c.name())),
             Self::UserClass(h) => h.name.clone(),
             Self::UserMetaclass(h) => h.meta_name.clone(),
         }
@@ -442,10 +442,10 @@ impl ClassObject {
 
     /// Returns the name of this class's `iota`, or `None` for an anonymous
     /// user class or metaclass.
-    pub fn iota_name(&self) -> Option<Wtf8String> {
+    pub fn iota_name(&self) -> Option<FlanStringAtom> {
         match self {
-            Self::Class(c) => Some(Wtf8String::from(c.name())),
-            Self::Metaclass(c) => Some(Wtf8String::from(format!("metaclass {}", c.name()))),
+            Self::Class(c) => Some(FlanStringAtom::from(c.name())),
+            Self::Metaclass(c) => Some(FlanStringAtom::from(format!("metaclass {}", c.name()))),
             Self::UserClass(h) => h.iota_name.clone(),
             Self::UserMetaclass(h) => h.meta_iota_name.clone(),
         }
@@ -467,9 +467,9 @@ impl ClassObject {
         self.class_of().name()
     }
 
-    /// Returns the name of this class's class preserving exact WTF-8.
-    pub fn class_name_wtf8(&self) -> Wtf8String {
-        self.class_of().name_wtf8()
+    /// Returns the name of this class's class exactly, unpaired surrogates included.
+    pub fn class_name_atom(&self) -> FlanStringAtom {
+        self.class_of().name_atom()
     }
 
     /// Returns this class's superclass (`None` only for `Any`;
@@ -688,7 +688,7 @@ pub struct OutputStreamHandle {
     id: i64,
     uid: u64,
     vat_id: VatId,
-    name: Wtf8String,
+    name: FlanStringAtom,
     state: Arc<Mutex<OutputStreamState>>,
 }
 
@@ -705,7 +705,7 @@ impl OutputStreamHandle {
     /// Creates an output stream wrapping any `Write + Send` sink.
     pub fn new(
         id: i64,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         writer: Box<dyn Write + Send>,
         is_terminal: bool,
         columns: Option<usize>,
@@ -722,7 +722,7 @@ impl OutputStreamHandle {
     /// Creates an output stream backed by a custom [`StreamWriter`].
     pub fn with_stream_writer(
         id: i64,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         writer: Box<dyn StreamWriter>,
         is_terminal: bool,
         columns: Option<usize>,
@@ -735,7 +735,7 @@ impl OutputStreamHandle {
     pub(crate) fn with_stream_writer_in_vat(
         id: i64,
         vat_id: VatId,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         writer: Box<dyn StreamWriter>,
         is_terminal: bool,
         columns: Option<usize>,
@@ -782,7 +782,7 @@ impl OutputStreamHandle {
     }
 
     /// Returns this stream's name (`stdout`, `stderr`, etc.).
-    pub fn name(&self) -> &Wtf8String {
+    pub fn name(&self) -> &FlanStringAtom {
         &self.name
     }
 
@@ -829,7 +829,7 @@ impl OutputStreamHandle {
         if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
-                kind: Wtf8String::from("output"),
+                kind: FlanStringAtom::from("output"),
             })));
         }
         Ok(guard
@@ -843,7 +843,7 @@ impl OutputStreamHandle {
         if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
-                kind: Wtf8String::from("output"),
+                kind: FlanStringAtom::from("output"),
             })));
         }
         Ok(())
@@ -860,11 +860,11 @@ impl OutputStreamHandle {
                     why
                 };
                 let raw_name = stream
-                    .map(Wtf8String::from)
+                    .map(FlanStringAtom::from)
                     .unwrap_or_else(|| self.name.clone());
                 EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
                     object_name: stream_object_name(&raw_name),
-                    why: Wtf8String::from(why),
+                    why: FlanStringAtom::from(why),
                 }))
             }
         }
@@ -877,7 +877,7 @@ impl OutputStreamHandle {
         if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
-                kind: Wtf8String::from("output"),
+                kind: FlanStringAtom::from("output"),
             })));
         }
         guard
@@ -893,7 +893,7 @@ impl OutputStreamHandle {
         if guard.closed || guard.writer.is_closed() {
             return Err(EvalError::Runtime(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(&self.name),
-                kind: Wtf8String::from("output"),
+                kind: FlanStringAtom::from("output"),
             })));
         }
         guard
@@ -1195,22 +1195,22 @@ impl RuntimeArrayBuilder {
 /// Runtime `Record` holding at least one non-data [`RuntimeValue`]: a map,
 /// which it dereferences to.
 #[derive(Clone)]
-pub struct RuntimeRecordObject(BTreeMap<Wtf8String, RuntimeValue>);
+pub struct RuntimeRecordObject(BTreeMap<FlanStringAtom, RuntimeValue>);
 
 impl RuntimeRecordObject {
     /// Wraps a map of a record's properties.
-    pub(crate) fn new(map: BTreeMap<Wtf8String, RuntimeValue>) -> Self {
+    pub(crate) fn new(map: BTreeMap<FlanStringAtom, RuntimeValue>) -> Self {
         Self(map)
     }
 
     /// Copies the map of the record's properties.
-    pub(crate) fn to_map(&self) -> BTreeMap<Wtf8String, RuntimeValue> {
+    pub(crate) fn to_map(&self) -> BTreeMap<FlanStringAtom, RuntimeValue> {
         self.0.clone()
     }
 }
 
 impl std::ops::Deref for RuntimeRecordObject {
-    type Target = BTreeMap<Wtf8String, RuntimeValue>;
+    type Target = BTreeMap<FlanStringAtom, RuntimeValue>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -1236,9 +1236,9 @@ impl Drop for RuntimeRecordObject {
 /// another copies no value into a [`RuntimeValue`] and back.
 pub(crate) enum RuntimeRecordBuilder {
     /// Properties which are all data.
-    Data(BTreeMap<Wtf8String, Value>),
+    Data(BTreeMap<FlanStringAtom, Value>),
     /// Properties of any kind, once one which isn't data has been put in.
-    Runtime(BTreeMap<Wtf8String, RuntimeValue>),
+    Runtime(BTreeMap<FlanStringAtom, RuntimeValue>),
 }
 
 impl RuntimeRecordBuilder {
@@ -1257,7 +1257,7 @@ impl RuntimeRecordBuilder {
     }
 
     /// Puts in one property, in place of any which has the same key.
-    pub(crate) fn insert(&mut self, key: Wtf8String, value: RuntimeValue) {
+    pub(crate) fn insert(&mut self, key: FlanStringAtom, value: RuntimeValue) {
         match (&mut *self, value) {
             (Self::Data(map), RuntimeValue::Data(value)) => {
                 map.insert(key, value);
@@ -1302,7 +1302,7 @@ impl RuntimeRecordBuilder {
     }
 
     /// Returns whether there is a property of the given key.
-    pub(crate) fn contains_key(&self, key: &Wtf8String) -> bool {
+    pub(crate) fn contains_key(&self, key: &FlanStringAtom) -> bool {
         match self {
             Self::Data(map) => map.contains_key(key),
             Self::Runtime(map) => map.contains_key(key),
@@ -1310,7 +1310,7 @@ impl RuntimeRecordBuilder {
     }
 
     /// Takes out the property of the given key, if there is one.
-    pub(crate) fn remove(&mut self, key: &Wtf8String) {
+    pub(crate) fn remove(&mut self, key: &FlanStringAtom) {
         match self {
             Self::Data(map) => {
                 map.remove(key);
@@ -1339,7 +1339,7 @@ impl RuntimeRecordBuilder {
 #[derive(Clone)]
 pub struct RuntimePickleObject {
     /// The pickle's tag.
-    pub tag: Wtf8String,
+    pub tag: FlanStringAtom,
     /// The pickle's payload.
     pub payload: RuntimeValue,
 }
@@ -1365,7 +1365,7 @@ impl Drop for RuntimePickleObject {
 #[derive(Clone)]
 pub struct RuntimeMessageObject {
     /// Message method name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Dense positional arguments container (`Data(Value::Array)` or
     /// `RuntimeArray`).
     pub args: RuntimeValue,
@@ -1410,7 +1410,7 @@ impl RuntimeMessageObject {
 
     /// Clones keyword arguments into a `BTreeMap` (for `target(*message)`
     /// dispatch).
-    pub(crate) fn keywords_map(&self) -> BTreeMap<Wtf8String, RuntimeValue> {
+    pub(crate) fn keywords_map(&self) -> BTreeMap<FlanStringAtom, RuntimeValue> {
         match &self.keywords {
             RuntimeValue::Data(Value::Record(r)) => r
                 .iter()
@@ -1443,7 +1443,7 @@ pub struct RawStackFrame {
     pub span: Option<Span>,
     /// Function or method name, or `None` for anonymous functions, class code,
     /// and top-level frames.
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Whether this frame is of a built-in method, built-in function, or
     /// system Flan function.
     pub built_in: bool,
@@ -1556,7 +1556,7 @@ pub(crate) fn project_problem_pickle(problem: &RuntimeValue) -> Option<FabricPic
 /// the shared problem catalog, returning `None` if it is unknown or missing
 /// required pure-data fields.
 #[allow(dead_code)]
-pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<Wtf8String> {
+pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<FlanStringAtom> {
     let projected = project_problem_pickle(problem)?;
     flan_data_model::render_problem_message(&projected)
 }
@@ -1564,7 +1564,7 @@ pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<W
 /// Reportable stack frame span preserving `path` as it is (including unpaired
 /// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
 pub(crate) struct FirstFrameSpan {
-    pub(crate) path: Option<Wtf8String>,
+    pub(crate) path: Option<FlanStringAtom>,
     pub(crate) start: Option<usize>,
     pub(crate) length: Option<usize>,
 }
@@ -1588,11 +1588,11 @@ impl FirstFrameSpan {
                 .filter(|s| !s.is_empty());
         }
         // Path contains unpaired surrogates (cannot match UTF-8 source text):
-        // escape via `visible_of_wtf8` and append `@start[+length]`.
+        // escape via `visible_of_string` and append `@start[+length]`.
         let mut out = self
             .path
             .as_ref()
-            .map(|path| flan_util::visible_of_wtf8(path))
+            .map(|path| flan_util::visible_of_string(path))
             .unwrap_or_default();
         if let Some(start) = self.start {
             out.push('@');
@@ -1634,15 +1634,15 @@ impl ErrorObject {
                     None
                 } else {
                     Some(FirstFrameSpan {
-                        path: sp.path.as_deref().map(Wtf8String::from),
+                        path: sp.path.as_deref().map(FlanStringAtom::from),
                         start: sp.start,
                         length: sp.length,
                     })
                 }
             }
             ErrorStack::Value(arr) => {
-                let built_in_key = Wtf8String::from("builtIn");
-                let span_key = Wtf8String::from("span");
+                let built_in_key = FlanStringAtom::from("builtIn");
+                let span_key = FlanStringAtom::from("span");
                 for item in arr.items() {
                     let ArrayItem::Value { value, .. } = item else {
                         continue;
@@ -1656,18 +1656,18 @@ impl ErrorObject {
                     let Value::Record(span_rec) = frame_rec.get(&span_key)? else {
                         return None;
                     };
-                    let path = match span_rec.get(&Wtf8String::from("path")) {
-                        Some(Value::String(s)) => Some(s.to_one_form()),
+                    let path = match span_rec.get(&FlanStringAtom::from("path")) {
+                        Some(Value::String(s)) => Some(s.to_atom()),
                         _ => None,
                     };
-                    let start = match span_rec.get(&Wtf8String::from("start")) {
+                    let start = match span_rec.get(&FlanStringAtom::from("start")) {
                         Some(Value::Int(n)) => u64::try_from(n.as_bigint())
                             .ok()
                             .filter(|&v| v <= MAX_SAFE_SPAN_INT)
                             .and_then(|v| usize::try_from(v).ok()),
                         _ => None,
                     };
-                    let length = match span_rec.get(&Wtf8String::from("length")) {
+                    let length = match span_rec.get(&FlanStringAtom::from("length")) {
                         Some(Value::Int(n)) => u64::try_from(n.as_bigint())
                             .ok()
                             .filter(|&v| v <= MAX_SAFE_SPAN_INT)
@@ -1795,14 +1795,16 @@ impl ErrorObject {
                         let mut span_map = BTreeMap::new();
                         if let Some(ref sp) = f.span {
                             if let Some(len) = sp.length {
-                                span_map.insert(Wtf8String::from("length"), Value::int(len));
+                                span_map.insert(FlanStringAtom::from("length"), Value::int(len));
                             }
                             if let Some(ref p) = sp.path {
-                                span_map
-                                    .insert(Wtf8String::from("path"), Value::string(p.as_str()));
+                                span_map.insert(
+                                    FlanStringAtom::from("path"),
+                                    Value::string(p.as_str()),
+                                );
                             }
                             if let Some(start) = sp.start {
-                                span_map.insert(Wtf8String::from("start"), Value::int(start));
+                                span_map.insert(FlanStringAtom::from("start"), Value::int(start));
                             }
                         }
                         let span_rec = Value::Record(
@@ -1811,14 +1813,14 @@ impl ErrorObject {
                         );
                         let mut frame_map = BTreeMap::new();
                         if f.built_in {
-                            frame_map.insert(Wtf8String::from("builtIn"), Value::Boolean(true));
+                            frame_map.insert(FlanStringAtom::from("builtIn"), Value::Boolean(true));
                         }
                         if let Some(ref name) = f.name
                             && let Ok(sym) = Value::symbol(name.clone())
                         {
-                            frame_map.insert(Wtf8String::from("name"), sym);
+                            frame_map.insert(FlanStringAtom::from("name"), sym);
                         }
-                        frame_map.insert(Wtf8String::from("span"), span_rec);
+                        frame_map.insert(FlanStringAtom::from("span"), span_rec);
                         out.push(Value::Record(
                             FabricRecord::from_map(frame_map)
                                 .expect("frame keys fit MAX_SYMBOL_LENGTH"),
@@ -1837,7 +1839,7 @@ impl ErrorObject {
 /// sentence describing the first defect.
 pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
     let check_frame = |frame: &RuntimeValue, index: usize| -> Result<(), String> {
-        let entries: Vec<(&Wtf8String, Cow<'_, RuntimeValue>)> = match frame {
+        let entries: Vec<(&FlanStringAtom, Cow<'_, RuntimeValue>)> = match frame {
             RuntimeValue::Data(Value::Record(r)) => r
                 .iter()
                 .map(|(k, v)| (k, Cow::Owned(RuntimeValue::Data(v.clone()))))
@@ -1848,12 +1850,12 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
             _ => {
                 return Err(format!(
                     "Its element at index {index} must be a `Record`; got a value of class `{}`.",
-                    content_of_wtf8(&Wtf8String::from(frame.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(frame.class_name().as_ref()))
                 ));
             }
         };
 
-        let unknown: Vec<&Wtf8String> = entries
+        let unknown: Vec<&FlanStringAtom> = entries
             .iter()
             .map(|(k, _)| *k)
             .filter(|k| !matches!(k.as_ascii(), Some("builtIn" | "name" | "span")))
@@ -1876,7 +1878,9 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             RuntimeValue::Data(Value::Boolean(false)) => "`false`".to_string(),
                             other => format!(
                                 "a value of class `{}`",
-                                content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                                content_of_string(&FlanStringAtom::from(
+                                    other.class_name().as_ref()
+                                ))
                             ),
                         };
                         return Err(format!(
@@ -1888,12 +1892,12 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
                         return Err(format!(
                             "The `name` of its element at index {index} must be a `Symbol`; got a value of class `{}`.",
-                            content_of_wtf8(&Wtf8String::from(value.class_name().as_ref()))
+                            content_of_string(&FlanStringAtom::from(value.class_name().as_ref()))
                         ));
                     }
                 }
                 Some("span") => {
-                    let span_entries: Vec<(&Wtf8String, Cow<'_, RuntimeValue>)> = match value
+                    let span_entries: Vec<(&FlanStringAtom, Cow<'_, RuntimeValue>)> = match value
                         .as_ref()
                     {
                         RuntimeValue::Data(Value::Record(r)) => r
@@ -1906,11 +1910,13 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         _ => {
                             return Err(format!(
                                 "The `span` of its element at index {index} must be a `Record`; got a value of class `{}`.",
-                                content_of_wtf8(&Wtf8String::from(value.class_name().as_ref()))
+                                content_of_string(&FlanStringAtom::from(
+                                    value.class_name().as_ref()
+                                ))
                             ));
                         }
                     };
-                    let unknown_span: Vec<&Wtf8String> = span_entries
+                    let unknown_span: Vec<&FlanStringAtom> = span_entries
                         .iter()
                         .map(|(k, _)| *k)
                         .filter(|k| !matches!(k.as_ascii(), Some("length" | "path" | "start")))
@@ -1939,7 +1945,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             return Err(format!(
                                 "The `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
                                 field.as_ascii().expect("known ASCII span field"),
-                                content_of_wtf8(&Wtf8String::from(actual_cls.as_ref()))
+                                content_of_string(&FlanStringAtom::from(actual_cls.as_ref()))
                             ));
                         }
                     }
@@ -2074,7 +2080,7 @@ impl<'a> HostFnContext<'a> {
     /// fresh sequential iota.
     pub fn alloc_output_stream(
         &mut self,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         writer: Box<dyn StreamWriter>,
         is_terminal: bool,
         columns: Option<usize>,
@@ -2099,7 +2105,7 @@ pub type HostFnCallback = dyn Fn(&[RuntimeValue], &mut HostFnContext<'_>) -> Res
 struct HostFnInner {
     id: i64,
     vat_id: VatId,
-    name: Wtf8String,
+    name: FlanStringAtom,
     arity: usize,
     callback: Box<HostFnCallback>,
 }
@@ -2125,7 +2131,7 @@ impl HostFnHandle {
     pub(crate) fn new(
         id: i64,
         vat_id: VatId,
-        name: Wtf8String,
+        name: FlanStringAtom,
         arity: usize,
         callback: Box<HostFnCallback>,
     ) -> Self {
@@ -2149,7 +2155,7 @@ impl HostFnHandle {
     }
 
     /// Returns this function's name.
-    pub fn name(&self) -> &Wtf8String {
+    pub fn name(&self) -> &FlanStringAtom {
         &self.0.name
     }
 
@@ -2673,7 +2679,7 @@ enum RuntimeDebugStep<'a> {
         first: bool,
     },
     RecordEntries {
-        iter: std::collections::btree_map::Iter<'a, Wtf8String, RuntimeValue>,
+        iter: std::collections::btree_map::Iter<'a, FlanStringAtom, RuntimeValue>,
         first: bool,
     },
 }
@@ -2847,7 +2853,9 @@ impl RuntimeValue {
 
     /// Builds a record from runtime entries, collapsing to `Data(Value::Record)`
     /// whenever every entry value is pure data.
-    pub fn from_record_map(map: BTreeMap<Wtf8String, RuntimeValue>) -> Result<Self, RuntimeError> {
+    pub fn from_record_map(
+        map: BTreeMap<FlanStringAtom, RuntimeValue>,
+    ) -> Result<Self, RuntimeError> {
         for key in map.keys() {
             if key.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
                 return Err(RuntimeError::symbol_too_long());
@@ -2855,7 +2863,7 @@ impl RuntimeValue {
         }
         let all_data = map.values().all(|v| matches!(v, RuntimeValue::Data(_)));
         if all_data {
-            let data_map: BTreeMap<Wtf8String, Value> = map
+            let data_map: BTreeMap<FlanStringAtom, Value> = map
                 .into_iter()
                 .map(|(k, v)| match v {
                     RuntimeValue::Data(dv) => (k, dv),
@@ -2870,7 +2878,7 @@ impl RuntimeValue {
 
     /// Builds a pickle from a tag and runtime payload, collapsing to
     /// `Data(Value::Pickle)` when the payload is pure data.
-    pub fn from_pickle(tag: Wtf8String, payload: RuntimeValue) -> Result<Self, RuntimeError> {
+    pub fn from_pickle(tag: FlanStringAtom, payload: RuntimeValue) -> Result<Self, RuntimeError> {
         if tag.code_point_len() > flan_data_model::MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
         }
@@ -2888,7 +2896,7 @@ impl RuntimeValue {
     /// preserving the exact supplied containers (`Arc` identity) through
     /// construction and `.args`/`.keywords` reads.
     pub fn from_message_containers(
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: RuntimeValue,
         keywords: Option<RuntimeValue>,
     ) -> Result<Self, RuntimeError> {
@@ -2931,9 +2939,9 @@ impl RuntimeValue {
     /// arguments, collapsing to `Data(Value::Message)` when every argument and
     /// keyword value is pure data.
     pub fn from_message(
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
     ) -> Result<Self, RuntimeError> {
         if name.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
@@ -3008,9 +3016,9 @@ impl RuntimeValue {
         self.class_object().name()
     }
 
-    /// Returns this value's Flan class name preserving exact WTF-8.
-    pub fn class_name_wtf8(&self) -> Wtf8String {
-        self.class_object().name_wtf8()
+    /// Returns this value's Flan class name exactly, unpaired surrogates included.
+    pub fn class_name_atom(&self) -> FlanStringAtom {
+        self.class_object().name_atom()
     }
 
     /// Returns the runtime type tag used by `BaseFabricValue.typeName`
@@ -3081,21 +3089,21 @@ impl RuntimeValue {
 
     /// Returns this object's human-readable name (for `ObjectLacksMethod`), or
     /// `None` if not a named object.
-    pub fn object_name(&self) -> Option<Wtf8String> {
+    pub fn object_name(&self) -> Option<FlanStringAtom> {
         match self {
             Self::Class(cls) => cls.iota_name(),
-            Self::Intrinsics { .. } => Some(Wtf8String::from("intrinsics")),
-            Self::DataFormat(df) => Some(Wtf8String::from(df.name())),
-            Self::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
+            Self::Intrinsics { .. } => Some(FlanStringAtom::from("intrinsics")),
+            Self::DataFormat(df) => Some(FlanStringAtom::from(df.name())),
+            Self::BuiltinFn(bf) => Some(FlanStringAtom::from(bf.name())),
             Self::HostFn(hf) => Some(hf.name().clone()),
             Self::OutputStream(s) => Some(s.name().clone()),
             Self::InputStream(s) => Some(s.name().clone()),
             Self::RewindableInputStream(s) => Some(s.name().clone()),
-            Self::FileSystem(_) => Some(Wtf8String::from("fileSystem")),
-            Self::Debugger(_) => Some(Wtf8String::from("debugger")),
-            Self::DebuggerFormat(_) => Some(Wtf8String::from("debuggerFormat")),
-            Self::Terminal(_) => Some(Wtf8String::from("terminal")),
-            Self::Vats(_) => Some(Wtf8String::from("vats")),
+            Self::FileSystem(_) => Some(FlanStringAtom::from("fileSystem")),
+            Self::Debugger(_) => Some(FlanStringAtom::from("debugger")),
+            Self::DebuggerFormat(_) => Some(FlanStringAtom::from("debuggerFormat")),
+            Self::Terminal(_) => Some(FlanStringAtom::from("terminal")),
+            Self::Vats(_) => Some(FlanStringAtom::from("vats")),
             Self::Forwarder(fwd) => fwd.iota_name().cloned(),
             Self::Function(f) => f.name.clone(),
             Self::Breaker(b) => b.iota_name.clone(),
@@ -3110,7 +3118,7 @@ impl RuntimeValue {
         match self {
             Self::Class(cls) => Some(cls.iota()),
             Self::Intrinsics { id, vat_id, exit } => {
-                let name = Some(Wtf8String::from("intrinsics"));
+                let name = Some(FlanStringAtom::from("intrinsics"));
                 if exit.is_some() {
                     Some(IotaObject::in_vat(*id, *vat_id, name))
                 } else {
@@ -3119,11 +3127,11 @@ impl RuntimeValue {
             }
             Self::DataFormat(df) => Some(IotaObject::shared(
                 df.iota_id(),
-                Some(Wtf8String::from(df.name())),
+                Some(FlanStringAtom::from(df.name())),
             )),
             Self::BuiltinFn(bf) => Some(IotaObject::shared(
                 bf.iota_id(),
-                Some(Wtf8String::from(bf.name())),
+                Some(FlanStringAtom::from(bf.name())),
             )),
             Self::HostFn(hf) => Some(IotaObject::in_vat(
                 hf.id(),
@@ -3149,27 +3157,27 @@ impl RuntimeValue {
             Self::FileSystem(fs) => Some(IotaObject::in_vat(
                 fs.id(),
                 fs.vat_id(),
-                Some(Wtf8String::from("fileSystem")),
+                Some(FlanStringAtom::from("fileSystem")),
             )),
             Self::Debugger(d) => Some(IotaObject::in_vat(
                 d.id(),
                 d.vat_id(),
-                Some(Wtf8String::from("debugger")),
+                Some(FlanStringAtom::from("debugger")),
             )),
             Self::DebuggerFormat(df) => Some(IotaObject::in_vat(
                 df.id(),
                 df.vat_id(),
-                Some(Wtf8String::from("debuggerFormat")),
+                Some(FlanStringAtom::from("debuggerFormat")),
             )),
             Self::Terminal(t) => Some(IotaObject::in_vat(
                 t.id(),
                 t.vat_id(),
-                Some(Wtf8String::from("terminal")),
+                Some(FlanStringAtom::from("terminal")),
             )),
             Self::Vats(v) => Some(IotaObject::in_vat(
                 v.id(),
                 v.vat_id(),
-                Some(Wtf8String::from("vats")),
+                Some(FlanStringAtom::from("vats")),
             )),
             Self::Vat(v) => Some(IotaObject::in_vat(v.id(), v.vat_id(), None)),
             Self::Forwarder(fwd) => Some(IotaObject::in_vat(
@@ -3193,98 +3201,110 @@ impl RuntimeValue {
 
     /// Returns the object ordering key `(class_name, class_iota_id, self_iota_id)`
     /// matching `FabricObject._impl_compare`.
-    fn object_order_key(&self) -> Option<(Wtf8String, i64, i64)> {
+    fn object_order_key(&self) -> Option<(FlanStringAtom, i64, i64)> {
         match self {
             Self::Class(cls) => Some((
-                cls.class_name_wtf8(),
+                cls.class_name_atom(),
                 cls.class_of().iota_id(),
                 cls.iota_id(),
             )),
             Self::Intrinsics { id, .. } => Some((
-                Wtf8String::from("Intrinsics"),
+                FlanStringAtom::from("Intrinsics"),
                 BuiltinClass::Intrinsics.id(),
                 *id,
             )),
             Self::DataFormat(df) => Some((
-                Wtf8String::from(df.class().name()),
+                FlanStringAtom::from(df.class().name()),
                 df.class().id(),
                 df.iota_id(),
             )),
             Self::BuiltinFn(bf) => Some((
-                Wtf8String::from("Function"),
+                FlanStringAtom::from("Function"),
                 BuiltinClass::Function.id(),
                 bf.iota_id(),
             )),
             Self::HostFn(hf) => Some((
-                Wtf8String::from("Function"),
+                FlanStringAtom::from("Function"),
                 BuiltinClass::Function.id(),
                 hf.id(),
             )),
             Self::OutputStream(s) => Some((
-                Wtf8String::from("OutputStream"),
+                FlanStringAtom::from("OutputStream"),
                 BuiltinClass::OutputStream.id(),
                 s.id(),
             )),
             Self::InputStream(s) => Some((
-                Wtf8String::from("InputStream"),
+                FlanStringAtom::from("InputStream"),
                 BuiltinClass::InputStream.id(),
                 s.id(),
             )),
             Self::RewindableInputStream(s) => Some((
-                Wtf8String::from("RewindableInputStream"),
+                FlanStringAtom::from("RewindableInputStream"),
                 BuiltinClass::RewindableInputStream.id(),
                 s.id(),
             )),
             Self::StreamMark(m) => Some((
-                Wtf8String::from("StreamMark"),
+                FlanStringAtom::from("StreamMark"),
                 BuiltinClass::StreamMark.id(),
                 m.id(),
             )),
             Self::FileSystem(fs) => Some((
-                Wtf8String::from("FileSystem"),
+                FlanStringAtom::from("FileSystem"),
                 BuiltinClass::FileSystem.id(),
                 fs.id(),
             )),
             Self::Debugger(d) => Some((
-                Wtf8String::from("Debugger"),
+                FlanStringAtom::from("Debugger"),
                 BuiltinClass::Debugger.id(),
                 d.id(),
             )),
             Self::DebuggerFormat(df) => Some((
-                Wtf8String::from("DebuggerFormat"),
+                FlanStringAtom::from("DebuggerFormat"),
                 BuiltinClass::DebuggerFormat.id(),
                 df.id(),
             )),
             Self::Terminal(t) => Some((
-                Wtf8String::from("Terminal"),
+                FlanStringAtom::from("Terminal"),
                 BuiltinClass::Terminal.id(),
                 t.id(),
             )),
-            Self::Vats(v) => Some((Wtf8String::from("Vats"), BuiltinClass::Vats.id(), v.id())),
-            Self::Vat(v) => Some((Wtf8String::from("Vat"), BuiltinClass::Vat.id(), v.id())),
+            Self::Vats(v) => Some((
+                FlanStringAtom::from("Vats"),
+                BuiltinClass::Vats.id(),
+                v.id(),
+            )),
+            Self::Vat(v) => Some((FlanStringAtom::from("Vat"), BuiltinClass::Vat.id(), v.id())),
             Self::Forwarder(fwd) => Some((
-                Wtf8String::from("Forwarder"),
+                FlanStringAtom::from("Forwarder"),
                 BuiltinClass::Forwarder.id(),
                 fwd.id(),
             )),
             Self::FormatReader(r) => Some((
-                Wtf8String::from("FormatReader"),
+                FlanStringAtom::from("FormatReader"),
                 BuiltinClass::FormatReader.id(),
                 r.id(),
             )),
             Self::Function(f) => Some((
-                Wtf8String::from("Function"),
+                FlanStringAtom::from("Function"),
                 BuiltinClass::Function.id(),
                 f.iota,
             )),
             Self::Breaker(b) => Some((
-                Wtf8String::from("Breaker"),
+                FlanStringAtom::from("Breaker"),
                 BuiltinClass::Breaker.id(),
                 b.iota,
             )),
-            Self::Error(e) => Some((Wtf8String::from("Error"), BuiltinClass::Error.id(), e.iota)),
+            Self::Error(e) => Some((
+                FlanStringAtom::from("Error"),
+                BuiltinClass::Error.id(),
+                e.iota,
+            )),
             Self::UserObject(oh) => Some((oh.class.name.clone(), oh.class.iota, oh.iota)),
-            Self::Guard(gh) => Some((Wtf8String::from("Guard"), BuiltinClass::Guard.id(), gh.iota)),
+            Self::Guard(gh) => Some((
+                FlanStringAtom::from("Guard"),
+                BuiltinClass::Guard.id(),
+                gh.iota,
+            )),
             _ => None,
         }
     }
@@ -3303,8 +3323,8 @@ impl RuntimeValue {
     pub fn intra_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
         if self.type_key() != other.type_key() {
             return Err(problem_err(Problem::ComparedClassesDiffer {
-                first_class_name: Wtf8String::from(self.class_name().as_ref()),
-                second_class_name: Wtf8String::from(other.class_name().as_ref()),
+                first_class_name: FlanStringAtom::from(self.class_name().as_ref()),
+                second_class_name: FlanStringAtom::from(other.class_name().as_ref()),
             }));
         }
         match (self, other) {
@@ -3317,8 +3337,8 @@ impl RuntimeValue {
     pub fn intra_compare(&self, other: &Self) -> Result<IntraCompare, RuntimeError> {
         if self.type_key() != other.type_key() {
             return Err(problem_err(Problem::ComparedClassesDiffer {
-                first_class_name: Wtf8String::from(self.class_name().as_ref()),
-                second_class_name: Wtf8String::from(other.class_name().as_ref()),
+                first_class_name: FlanStringAtom::from(self.class_name().as_ref()),
+                second_class_name: FlanStringAtom::from(other.class_name().as_ref()),
             }));
         }
         match (self, other) {
@@ -3350,7 +3370,7 @@ impl<'a> CmpVal<'a> {
         }
     }
 
-    fn object_order_key(self) -> Option<(Wtf8String, i64, i64)> {
+    fn object_order_key(self) -> Option<(FlanStringAtom, i64, i64)> {
         match self {
             Self::Data(_) => None,
             Self::Runtime(r) => r.object_order_key(),
@@ -3388,12 +3408,12 @@ impl<'a> ArrayView<'a> {
 }
 
 enum RecordIter<'a> {
-    Data(std::collections::btree_map::Iter<'a, Wtf8String, Value>),
-    Runtime(std::collections::btree_map::Iter<'a, Wtf8String, RuntimeValue>),
+    Data(std::collections::btree_map::Iter<'a, FlanStringAtom, Value>),
+    Runtime(std::collections::btree_map::Iter<'a, FlanStringAtom, RuntimeValue>),
 }
 
 impl<'a> RecordIter<'a> {
-    fn next_entry(&mut self) -> Option<(&'a Wtf8String, CmpVal<'a>)> {
+    fn next_entry(&mut self) -> Option<(&'a FlanStringAtom, CmpVal<'a>)> {
         match self {
             Self::Data(it) => it.next().map(|(k, v)| (k, CmpVal::Data(v))),
             Self::Runtime(it) => it.next().map(|(k, v)| (k, CmpVal::Runtime(v))),
@@ -4483,7 +4503,7 @@ enum ContainerPtr {
 /// first identity-bearing value is written in `debug` form (`ObjectWalk.js`).
 struct ObjectWalk<'a> {
     repeated: HashSet<IdentityKey>,
-    states: HashMap<IdentityKey, Vec<(Wtf8String, &'a RuntimeValue)>>,
+    states: HashMap<IdentityKey, Vec<(FlanStringAtom, &'a RuntimeValue)>>,
 }
 
 impl<'a> ObjectWalk<'a> {
@@ -4495,7 +4515,8 @@ impl<'a> ObjectWalk<'a> {
     ) -> Self {
         let mut seen: HashSet<IdentityKey> = HashSet::new();
         let mut repeated: HashSet<IdentityKey> = HashSet::new();
-        let mut states: HashMap<IdentityKey, Vec<(Wtf8String, &'a RuntimeValue)>> = HashMap::new();
+        let mut states: HashMap<IdentityKey, Vec<(FlanStringAtom, &'a RuntimeValue)>> =
+            HashMap::new();
         let mut opened_depths: HashMap<ContainerPtr, (usize, Option<usize>)> = HashMap::new();
         let mut pending: Vec<(&'a RuntimeValue, usize)> = Vec::new();
 
@@ -4695,9 +4716,9 @@ impl<'a> ObjectWalk<'a> {
 fn collect_user_object_state<'a>(
     oid: UserObjectId,
     heap: &'a SessionHeap,
-) -> Vec<(Wtf8String, &'a RuntimeValue)> {
+) -> Vec<(FlanStringAtom, &'a RuntimeValue)> {
     let obj = heap.user_object(oid);
-    let mut entries: BTreeMap<Wtf8String, &'a RuntimeValue> = BTreeMap::new();
+    let mut entries: BTreeMap<FlanStringAtom, &'a RuntimeValue> = BTreeMap::new();
     for (i, lvl) in obj.levels.iter().enumerate() {
         let cls_name = &heap.user_class(lvl.class_id).handle.name;
         for (vname, cid) in &lvl.var_cells {
@@ -4706,11 +4727,11 @@ fn collect_user_object_state<'a>(
                     .iter()
                     .any(|below| below.var_cells.iter().any(|(n, _)| n == vname));
                 let key = if repeated_below {
-                    let mut kb = flan_util::Wtf8Buf::new();
-                    kb.push_wtf8(cls_name);
+                    let mut kb = flan_util::FlanStringAtomBuf::new();
+                    kb.push_string(cls_name);
                     kb.push_str(".");
-                    kb.push_wtf8(vname);
-                    kb.into_string()
+                    kb.push_string(vname);
+                    kb.into_atom()
                 } else {
                     vname.clone()
                 };
@@ -4724,7 +4745,7 @@ fn collect_user_object_state<'a>(
 fn collect_user_class_state<'a>(
     cid: UserClassId,
     heap: &'a SessionHeap,
-) -> Option<Vec<(Wtf8String, &'a RuntimeValue)>> {
+) -> Option<Vec<(FlanStringAtom, &'a RuntimeValue)>> {
     let cls_entry = heap.user_class(cid);
     let has_static_vars = cls_entry
         .static_levels
@@ -4733,7 +4754,7 @@ fn collect_user_class_state<'a>(
     if !has_static_vars {
         return None;
     }
-    let mut entries: BTreeMap<Wtf8String, &'a RuntimeValue> = BTreeMap::new();
+    let mut entries: BTreeMap<FlanStringAtom, &'a RuntimeValue> = BTreeMap::new();
     for (i, lvl) in cls_entry.static_levels.iter().enumerate() {
         let lvl_cls_name = &heap.user_class(lvl.class_id).handle.name;
         for (vname, cell_id) in &lvl.var_cells {
@@ -4742,11 +4763,11 @@ fn collect_user_class_state<'a>(
                     .iter()
                     .any(|below| below.var_cells.iter().any(|(n, _)| n == vname));
                 let key = if repeated_below {
-                    let mut kb = flan_util::Wtf8Buf::new();
-                    kb.push_wtf8(lvl_cls_name);
+                    let mut kb = flan_util::FlanStringAtomBuf::new();
+                    kb.push_string(lvl_cls_name);
                     kb.push_str(".");
-                    kb.push_wtf8(vname);
-                    kb.into_string()
+                    kb.push_string(vname);
+                    kb.into_atom()
                 } else {
                     vname.clone()
                 };
@@ -4915,8 +4936,8 @@ fn write_runtime_value_inner(
                 if let Some(key) = val.identity_key() {
                     if !is_debug {
                         return Err(problem_err(Problem::ClassNotWritable {
-                            format_name: Wtf8String::from("fval1"),
-                            class_name: val.class_name_wtf8(),
+                            format_name: FlanStringAtom::from("fval1"),
+                            class_name: val.class_name_atom(),
                         }));
                     }
                     let w = walk
@@ -5129,7 +5150,7 @@ fn write_runtime_value_inner(
                                 ));
                             }
                         };
-                        let push_kw_key = |stack: &mut Vec<WriteTask<'_>>, k: &Wtf8String| {
+                        let push_kw_key = |stack: &mut Vec<WriteTask<'_>>, k: &FlanStringAtom| {
                             if indented {
                                 stack.push(WriteTask::Emit(
                                     SpanKind::Whitespace,
@@ -5151,7 +5172,7 @@ fn write_runtime_value_inner(
                         if shown_kw > 0 {
                             match &msg.keywords {
                                 RuntimeValue::Data(Value::Record(r)) => {
-                                    let kws: Vec<(&Wtf8String, &Value)> =
+                                    let kws: Vec<(&FlanStringAtom, &Value)> =
                                         r.iter().take(shown_kw).collect();
                                     for (k, v) in kws.into_iter().rev() {
                                         push_sep(&mut stack, &mut idx);
@@ -5164,7 +5185,7 @@ fn write_runtime_value_inner(
                                     }
                                 }
                                 RuntimeValue::RuntimeRecord(r) => {
-                                    let kws: Vec<(&Wtf8String, &RuntimeValue)> =
+                                    let kws: Vec<(&FlanStringAtom, &RuntimeValue)> =
                                         r.iter().take(shown_kw).collect();
                                     for (k, v) in kws.into_iter().rev() {
                                         push_sep(&mut stack, &mut idx);
@@ -5423,7 +5444,7 @@ fn write_runtime_value_inner(
                                 ));
                             }
                         }
-                        let entries: Vec<(&Wtf8String, &RuntimeValue)> =
+                        let entries: Vec<(&FlanStringAtom, &RuntimeValue)> =
                             map.iter().take(shown).collect();
                         for (idx, (k, v)) in entries.into_iter().enumerate().rev() {
                             if indented {
@@ -5520,15 +5541,15 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
             emit_identity_str("Class", iota_name.as_ref(), cls.iota_id(), indented, sink);
         }
         RuntimeValue::Intrinsics { id, .. } => {
-            let name = Wtf8String::from("intrinsics");
+            let name = FlanStringAtom::from("intrinsics");
             emit_identity_str("Intrinsics", Some(&name), *id, indented, sink);
         }
         RuntimeValue::DataFormat(df) => {
-            let name = Wtf8String::from(df.name());
+            let name = FlanStringAtom::from(df.name());
             emit_identity_str(df.class().name(), Some(&name), df.iota_id(), indented, sink);
         }
         RuntimeValue::BuiltinFn(bf) => {
-            let name = Wtf8String::from(bf.name());
+            let name = FlanStringAtom::from(bf.name());
             emit_identity_str("Function", Some(&name), bf.iota_id(), indented, sink);
         }
         RuntimeValue::HostFn(hf) => {
@@ -5553,23 +5574,23 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
             emit_identity_str("StreamMark", None, m.id(), indented, sink);
         }
         RuntimeValue::FileSystem(fs) => {
-            let name = Wtf8String::from("fileSystem");
+            let name = FlanStringAtom::from("fileSystem");
             emit_identity_str("FileSystem", Some(&name), fs.id(), indented, sink);
         }
         RuntimeValue::Debugger(d) => {
-            let name = Wtf8String::from("debugger");
+            let name = FlanStringAtom::from("debugger");
             emit_identity_str("Debugger", Some(&name), d.id(), indented, sink);
         }
         RuntimeValue::DebuggerFormat(df) => {
-            let name = Wtf8String::from("debuggerFormat");
+            let name = FlanStringAtom::from("debuggerFormat");
             emit_identity_str("DebuggerFormat", Some(&name), df.id(), indented, sink);
         }
         RuntimeValue::Terminal(t) => {
-            let name = Wtf8String::from("terminal");
+            let name = FlanStringAtom::from("terminal");
             emit_identity_str("Terminal", Some(&name), t.id(), indented, sink);
         }
         RuntimeValue::Vats(v) => {
-            let name = Wtf8String::from("vats");
+            let name = FlanStringAtom::from("vats");
             emit_identity_str("Vats", Some(&name), v.id(), indented, sink);
         }
         RuntimeValue::Vat(v) => {
@@ -5594,7 +5615,7 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
             emit_identity_str("Guard", gh.iota_name.as_ref(), gh.iota, indented, sink);
         }
         RuntimeValue::UserObject(oh) => {
-            emit_identity_wtf8(&oh.class.name, None, oh.iota, indented, sink);
+            emit_identity_atom(&oh.class.name, None, oh.iota, indented, sink);
         }
         _ => unreachable!("non-identity variant passed to write_runtime_identity"),
     }
@@ -5602,18 +5623,18 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
 
 fn emit_identity_str(
     class_name: &'static str,
-    iota_name: Option<&Wtf8String>,
+    iota_name: Option<&FlanStringAtom>,
     id: i64,
     indented: bool,
     sink: &mut dyn OutputSink,
 ) {
-    let class_wtf8 = Wtf8String::from(class_name);
-    emit_identity_wtf8(&class_wtf8, iota_name, id, indented, sink);
+    let class_name = FlanStringAtom::from(class_name);
+    emit_identity_atom(&class_name, iota_name, id, indented, sink);
 }
 
-fn emit_identity_wtf8(
-    class_name: &Wtf8String,
-    iota_name: Option<&Wtf8String>,
+fn emit_identity_atom(
+    class_name: &FlanStringAtom,
+    iota_name: Option<&FlanStringAtom>,
     id: i64,
     indented: bool,
     sink: &mut dyn OutputSink,
@@ -5638,7 +5659,7 @@ mod tests {
     use std::sync::Arc;
 
     use flan_fval1::Layout;
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::{
         BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder,
@@ -5655,7 +5676,7 @@ mod tests {
                 id: BreakerId(0),
                 iota: 1,
                 vat_id: crate::vats::VatId::ROOT,
-                iota_name: Some(Wtf8String::from("exit")),
+                iota_name: Some(FlanStringAtom::from("exit")),
             }),
         }
     }
@@ -5706,14 +5727,15 @@ mod tests {
                 }
                 b.finish().unwrap()
             };
-            let record_of =
-                |val| RuntimeValue::from_record_map([(Wtf8String::from("k"), val)].into()).unwrap();
+            let record_of = |val| {
+                RuntimeValue::from_record_map([(FlanStringAtom::from("k"), val)].into()).unwrap()
+            };
             let error_of = |problem, cause| {
                 let stack = ErrorStack::Raw(Vec::new());
                 Arc::new(ErrorObject::new(10, problem, cause, stack))
             };
             let message_of = |args, keywords| {
-                RuntimeValue::from_message_containers(Wtf8String::from("m"), args, keywords)
+                RuntimeValue::from_message_containers(FlanStringAtom::from("m"), args, keywords)
                     .unwrap()
             };
             let no_args = || RuntimeValue::Data(Value::Array(FabricArray::empty()));
@@ -5722,7 +5744,7 @@ mod tests {
                 Self::ArrayElement => array_of(val, 0),
                 Self::RecordValue => record_of(val),
                 Self::PicklePayload => {
-                    RuntimeValue::from_pickle(Wtf8String::from("P@1"), val).unwrap()
+                    RuntimeValue::from_pickle(FlanStringAtom::from("P@1"), val).unwrap()
                 }
                 Self::MessageArg => message_of(array_of(val, 0), None),
                 Self::MessageKeyword => message_of(no_args(), Some(record_of(val))),
@@ -5849,7 +5871,7 @@ mod tests {
         let record_of = |properties: &[(&str, RuntimeValue)]| {
             let map = properties
                 .iter()
-                .map(|(k, v)| (Wtf8String::from(*k), v.clone()))
+                .map(|(k, v)| (FlanStringAtom::from(*k), v.clone()))
                 .collect();
             RuntimeValue::from_record_map(map).unwrap()
         };
@@ -5875,16 +5897,16 @@ mod tests {
                 for op in sequence {
                     match op {
                         Op::Insert(key, value) => {
-                            builder.insert(Wtf8String::from(*key), value.clone());
-                            expected.insert(Wtf8String::from(*key), value.clone());
+                            builder.insert(FlanStringAtom::from(*key), value.clone());
+                            expected.insert(FlanStringAtom::from(*key), value.clone());
                         }
                         Op::Extend(record) => {
                             builder.extend_from_runtime(record);
                             expected.extend(record_map(record));
                         }
                         Op::Remove(key) => {
-                            builder.remove(&Wtf8String::from(*key));
-                            expected.remove(&Wtf8String::from(*key));
+                            builder.remove(&FlanStringAtom::from(*key));
+                            expected.remove(&FlanStringAtom::from(*key));
                         }
                     }
                 }

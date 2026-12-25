@@ -9,7 +9,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use flan_util::tree::{Parts, Tree};
-use flan_util::{Wtf8String, Wtf8Text};
+use flan_util::{FlanString, FlanStringAtom};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayElements, ArrayPiece, FabricArray};
@@ -132,11 +132,11 @@ impl_fabric_int_from_primitive!(
 /// A validated Flan `symbol` of at most [`MAX_SYMBOL_LENGTH`] Unicode code
 /// points.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct FabricSymbol(Wtf8String);
+pub struct FabricSymbol(FlanStringAtom);
 
 impl FabricSymbol {
     /// Creates a [`FabricSymbol`], enforcing [`MAX_SYMBOL_LENGTH`].
-    pub fn new(s: impl Into<Wtf8String>) -> Result<Self, RuntimeError> {
+    pub fn new(s: impl Into<FlanStringAtom>) -> Result<Self, RuntimeError> {
         let s = s.into();
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
@@ -144,19 +144,19 @@ impl FabricSymbol {
         Ok(Self(s))
     }
 
-    /// Returns the underlying [`Wtf8String`].
-    pub fn as_wtf8(&self) -> &Wtf8String {
+    /// Returns the underlying [`FlanStringAtom`].
+    pub fn as_atom(&self) -> &FlanStringAtom {
         &self.0
     }
 
-    /// Consumes this symbol and returns the underlying [`Wtf8String`].
-    pub fn into_wtf8(self) -> Wtf8String {
+    /// Consumes this symbol and returns the underlying [`FlanStringAtom`].
+    pub fn into_atom(self) -> FlanStringAtom {
         self.0
     }
 }
 
 impl Deref for FabricSymbol {
-    type Target = Wtf8String;
+    type Target = FlanStringAtom;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -250,7 +250,7 @@ pub enum Value {
     /// IEEE 754 binary64 `float`
     Float(f64),
     /// `string` (code point sequence)
-    String(Wtf8Text),
+    String(FlanString),
     /// Validated `symbol` (at most [`MAX_SYMBOL_LENGTH`] code points)
     Symbol(FabricSymbol),
     /// `blob` (immutable byte sequence)
@@ -293,12 +293,12 @@ impl Value {
     }
 
     /// Creates a `Value::String` from text of any type.
-    pub fn string(s: impl Into<Wtf8Text>) -> Self {
+    pub fn string(s: impl Into<FlanString>) -> Self {
         Self::String(s.into())
     }
 
     /// Creates a `Value::Symbol`, enforcing [`MAX_SYMBOL_LENGTH`].
-    pub fn symbol(s: impl Into<Wtf8String>) -> Result<Self, RuntimeError> {
+    pub fn symbol(s: impl Into<FlanStringAtom>) -> Result<Self, RuntimeError> {
         Ok(Self::Symbol(FabricSymbol::new(s)?))
     }
 
@@ -309,7 +309,7 @@ impl Value {
 
     /// Creates a `Value::Hash`, enforcing [`MAX_SYMBOL_LENGTH`] on `tag`.
     pub fn hash(
-        tag: impl Into<Wtf8String>,
+        tag: impl Into<FlanStringAtom>,
         payload: impl Into<Arc<[u8]>>,
     ) -> Result<Self, RuntimeError> {
         Ok(Self::Hash {
@@ -319,7 +319,10 @@ impl Value {
     }
 
     /// Creates a `Value::Quant`, enforcing [`MAX_SYMBOL_LENGTH`] on `unit`.
-    pub fn quant(unit: impl Into<Wtf8String>, value: QuantNumber) -> Result<Self, RuntimeError> {
+    pub fn quant(
+        unit: impl Into<FlanStringAtom>,
+        value: QuantNumber,
+    ) -> Result<Self, RuntimeError> {
         Ok(Self::Quant {
             unit: FabricSymbol::new(unit)?,
             value,
@@ -327,7 +330,7 @@ impl Value {
     }
 
     /// Creates a `Value::Pickle`, enforcing [`MAX_SYMBOL_LENGTH`] on `tag`.
-    pub fn pickle(tag: impl Into<Wtf8String>, payload: Value) -> Result<Self, RuntimeError> {
+    pub fn pickle(tag: impl Into<FlanStringAtom>, payload: Value) -> Result<Self, RuntimeError> {
         Ok(Self::Pickle(FabricPickle::new(tag, payload)?))
     }
 
@@ -468,8 +471,8 @@ impl Value {
             ) => {
                 if u1 != u2 {
                     return Err(RuntimeError::try_new(Problem::ComparedUnitsDiffer {
-                        first: u1.as_wtf8().clone(),
-                        second: u2.as_wtf8().clone(),
+                        first: u1.as_atom().clone(),
+                        second: u2.as_atom().clone(),
                     })
                     .expect("validated quant units fit within MAX_SYMBOL_LENGTH"));
                 }
@@ -512,8 +515,8 @@ impl Value {
             ) => {
                 if u1 != u2 {
                     return Err(RuntimeError::try_new(Problem::ComparedUnitsDiffer {
-                        first: u1.as_wtf8().clone(),
-                        second: u2.as_wtf8().clone(),
+                        first: u1.as_atom().clone(),
+                        second: u2.as_atom().clone(),
                     })
                     .expect("validated quant units fit within MAX_SYMBOL_LENGTH"));
                 }
@@ -595,8 +598,8 @@ fn cannot_compare_classes_error(
     second_class_name: &'static str,
 ) -> RuntimeError {
     RuntimeError::try_new(Problem::ComparedClassesDiffer {
-        first_class_name: Wtf8String::from(first_class_name),
-        second_class_name: Wtf8String::from(second_class_name),
+        first_class_name: FlanStringAtom::from(first_class_name),
+        second_class_name: FlanStringAtom::from(second_class_name),
     })
     .expect("built-in class names fit within MAX_SYMBOL_LENGTH")
 }
@@ -613,7 +616,7 @@ enum DebugTask<'a> {
         first: bool,
     },
     RecordEntries {
-        iter: btree_map::Iter<'a, Wtf8String, Value>,
+        iter: btree_map::Iter<'a, FlanStringAtom, Value>,
         first: bool,
     },
     Array(&'a FabricArray),
@@ -758,7 +761,7 @@ enum DropFrame {
     /// Parts of an array which are left, the first of them last.
     ArrayParts(Vec<Tree<ArrayPiece>>),
     Record {
-        iter: btree_map::IntoIter<Wtf8String, Value>,
+        iter: btree_map::IntoIter<FlanStringAtom, Value>,
     },
     Message {
         args: Option<FabricArray>,
@@ -793,7 +796,7 @@ pub(crate) fn drop_array_parts(parts: Parts<ArrayPiece>) {
     }
 }
 
-pub(crate) fn drop_record_map(map: BTreeMap<Wtf8String, Value>) {
+pub(crate) fn drop_record_map(map: BTreeMap<FlanStringAtom, Value>) {
     drain_drop_stack(vec![DropFrame::Record {
         iter: map.into_iter(),
     }]);
@@ -925,8 +928,8 @@ enum EqFrame<'a> {
         depth: usize,
     },
     Record {
-        a: btree_map::Iter<'a, Wtf8String, Value>,
-        b: btree_map::Iter<'a, Wtf8String, Value>,
+        a: btree_map::Iter<'a, FlanStringAtom, Value>,
+        b: btree_map::Iter<'a, FlanStringAtom, Value>,
         depth: usize,
     },
     MessageKeywords {
@@ -1167,8 +1170,8 @@ enum CmpFrame<'a> {
         depth: usize,
     },
     Record {
-        a: btree_map::Iter<'a, Wtf8String, Value>,
-        b: btree_map::Iter<'a, Wtf8String, Value>,
+        a: btree_map::Iter<'a, FlanStringAtom, Value>,
+        b: btree_map::Iter<'a, FlanStringAtom, Value>,
         depth: usize,
     },
     MessageKeywords {
@@ -1418,7 +1421,7 @@ mod tests {
     use std::cmp::Ordering;
     use std::collections::BTreeMap;
 
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
     use num_bigint::BigInt;
 
     use super::{IntraCompare, QuantNumber, Value};
@@ -1499,7 +1502,7 @@ mod tests {
             Value::int(0),
             Value::message(
                 FabricMessage::new(
-                    Wtf8String::from("m"),
+                    FlanStringAtom::from("m"),
                     FabricArray::empty(),
                     FabricRecord::empty(),
                 )
@@ -1585,8 +1588,8 @@ mod tests {
         assert_eq!(hole_arr.data_compare(&undef_arr).unwrap(), Ordering::Less);
 
         let mut map = BTreeMap::new();
-        map.insert(Wtf8String::from("b"), Value::int(2));
-        map.insert(Wtf8String::from("a"), Value::int(1));
+        map.insert(FlanStringAtom::from("b"), Value::int(2));
+        map.insert(FlanStringAtom::from("a"), Value::int(1));
         let rec = FabricRecord::from_map(map).unwrap();
         let keys: Vec<&str> = rec.keys().map(|k| k.as_ascii().unwrap()).collect();
         assert_eq!(keys, vec!["a", "b"]);
@@ -1672,11 +1675,11 @@ mod tests {
         // Records are compared in canonical key order: `{a: deep, b: 1}` vs
         // `{a: deep_other, b: 2}` visits `a` before `b` and fails on depth.
         let mut r1 = BTreeMap::new();
-        r1.insert(Wtf8String::from("a"), deep.clone());
-        r1.insert(Wtf8String::from("b"), Value::int(1));
+        r1.insert(FlanStringAtom::from("a"), deep.clone());
+        r1.insert(FlanStringAtom::from("b"), Value::int(1));
         let mut r2 = BTreeMap::new();
-        r2.insert(Wtf8String::from("a"), deep_other.clone());
-        r2.insert(Wtf8String::from("b"), Value::int(2));
+        r2.insert(FlanStringAtom::from("a"), deep_other.clone());
+        r2.insert(FlanStringAtom::from("b"), Value::int(2));
         let rec1 = Value::Record(FabricRecord::from_map(r1).unwrap());
         let rec2 = Value::Record(FabricRecord::from_map(r2).unwrap());
         assert!(rec1.data_equals(&rec2).is_err());
@@ -1686,7 +1689,7 @@ mod tests {
         // 511 outer arrays + 1 message + 1 args list = 513 -> error.
         let msg_a = Value::message(
             FabricMessage::new(
-                Wtf8String::from("m"),
+                FlanStringAtom::from("m"),
                 FabricArray::empty(),
                 FabricRecord::empty(),
             )
@@ -1694,7 +1697,7 @@ mod tests {
         );
         let msg_b = Value::message(
             FabricMessage::new(
-                Wtf8String::from("m"),
+                FlanStringAtom::from("m"),
                 FabricArray::empty(),
                 FabricRecord::empty(),
             )
@@ -1710,13 +1713,17 @@ mod tests {
         // short-circuit past the nesting limit.
         let shared_args = FabricArray::from_values(vec![deep.clone()]).unwrap();
         let m1 = FabricMessage::new(
-            Wtf8String::from("m"),
+            FlanStringAtom::from("m"),
             shared_args.clone(),
             FabricRecord::empty(),
         )
         .unwrap();
-        let m2 =
-            FabricMessage::new(Wtf8String::from("m"), shared_args, FabricRecord::empty()).unwrap();
+        let m2 = FabricMessage::new(
+            FlanStringAtom::from("m"),
+            shared_args,
+            FabricRecord::empty(),
+        )
+        .unwrap();
         let args_a = Value::Array(m1.args().clone());
         let args_b = Value::Array(m1.args().clone());
         assert!(args_a.data_equals(&args_b).unwrap());
@@ -1728,7 +1735,7 @@ mod tests {
         let shared_short_args = FabricArray::from_values(vec![Value::int(1)]).unwrap();
         let shared_msg_a = Value::message(
             FabricMessage::new(
-                Wtf8String::from("m"),
+                FlanStringAtom::from("m"),
                 shared_short_args.clone(),
                 FabricRecord::empty(),
             )
@@ -1736,7 +1743,7 @@ mod tests {
         );
         let shared_msg_b = Value::message(
             FabricMessage::new(
-                Wtf8String::from("m"),
+                FlanStringAtom::from("m"),
                 shared_short_args,
                 FabricRecord::empty(),
             )
@@ -1752,8 +1759,9 @@ mod tests {
 
         // `FabricMessage::new` rejects argument arrays containing holes.
         let with_hole = FabricArray::from_slots(vec![Some(Value::int(1)), None]).unwrap();
-        let hole_err = FabricMessage::new(Wtf8String::from("m"), with_hole, FabricRecord::empty())
-            .unwrap_err();
+        let hole_err =
+            FabricMessage::new(FlanStringAtom::from("m"), with_hole, FabricRecord::empty())
+                .unwrap_err();
         assert_eq!(
             hole_err.problem().tag().as_ascii(),
             Some("core.problem.ArgsHaveHole@1")
@@ -1774,7 +1782,7 @@ mod tests {
         let mut deep_rec = Value::Null;
         for _ in 0..1_000_000 {
             let mut m = BTreeMap::new();
-            m.insert(Wtf8String::from("k"), deep_rec);
+            m.insert(FlanStringAtom::from("k"), deep_rec);
             deep_rec = Value::Record(FabricRecord::from_map(m).unwrap());
         }
         drop(deep_rec);
@@ -1783,7 +1791,7 @@ mod tests {
         for _ in 0..1_000_000 {
             deep_msg = Value::message(
                 FabricMessage::new(
-                    Wtf8String::from("m"),
+                    FlanStringAtom::from("m"),
                     FabricArray::from_values(vec![deep_msg]).unwrap(),
                     FabricRecord::empty(),
                 )
@@ -1838,7 +1846,7 @@ mod tests {
             .unwrap_err();
         assert!(err.ends_run());
         assert_eq!(
-            err.message().as_ref().and_then(Wtf8String::as_ascii),
+            err.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("Array too long: more than 4294967295 elements.")
         );
 
@@ -1876,7 +1884,7 @@ mod tests {
         let err = Value::checked_int(over_limit.clone()).unwrap_err();
         assert!(err.ends_run());
         assert_eq!(
-            err.message().as_ref().and_then(Wtf8String::as_ascii),
+            err.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("`int` too large: more than 524288 bits.")
         );
         assert!(Value::checked_int(-over_limit).is_err());

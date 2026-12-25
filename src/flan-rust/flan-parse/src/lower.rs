@@ -21,7 +21,7 @@ use flan_ast::{
     Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, UnaryOp,
 };
 use flan_data_model::{FabricArrayBuilder, FabricRecord, FabricSymbol, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String};
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
 
 use crate::check::{BindingInfo, BindingKind, ScopeBindings};
 
@@ -67,8 +67,8 @@ pub fn command_line_prelude_imports() -> Vec<ImportDecl> {
     COMMAND_LINE_PRELUDE_NAMESPACES
         .iter()
         .map(|&(name, source)| ImportDecl {
-            namespace: Some(Wtf8String::from(name)),
-            source: Wtf8String::from(source),
+            namespace: Some(FlanStringAtom::from(name)),
+            source: FlanStringAtom::from(source),
             bindings: Vec::new(),
             span: Span::default(),
         })
@@ -80,14 +80,14 @@ pub fn command_line_prelude_imports() -> Vec<ImportDecl> {
 pub fn prelude_scope_bindings(extra_prelude: &[ImportDecl]) -> ScopeBindings {
     let mut bindings = ScopeBindings::new();
     bindings.insert(
-        Wtf8String::from("intrinsics"),
+        FlanStringAtom::from("intrinsics"),
         BindingInfo {
             kind: BindingKind::Prelude,
         },
     );
     for &name in UNIVERSAL_PRELUDE_CLASS_NAMES {
         bindings.insert(
-            Wtf8String::from(name),
+            FlanStringAtom::from(name),
             BindingInfo {
                 kind: BindingKind::Prelude,
             },
@@ -145,7 +145,7 @@ pub struct LoweredRepl {
 pub fn lower_program(
     program: &Program,
     extra_prelude: &[ImportDecl],
-    top_level_item: Option<Option<&Wtf8String>>,
+    top_level_item: Option<Option<&FlanStringAtom>>,
 ) -> CoreProgram {
     lower_program_inner(program, extra_prelude, top_level_item).program
 }
@@ -159,7 +159,7 @@ pub fn lower_repl_program(program: &Program, extra_prelude: &[ImportDecl]) -> Lo
 fn lower_program_inner(
     program: &Program,
     extra_prelude: &[ImportDecl],
-    top_level_item: Option<Option<&Wtf8String>>,
+    top_level_item: Option<Option<&FlanStringAtom>>,
 ) -> LoweredRepl {
     let mut lowerer = Lowerer::new(program.ident_names.clone());
 
@@ -279,7 +279,7 @@ fn resolve_imports(
 ) -> (Vec<CoreImport>, usize) {
     let used = free_vars_of_expr(body, root_is_top_level_fn);
 
-    let mut ns_bindings: HashMap<&Wtf8String, Vec<CoreImportBinding>> = HashMap::new();
+    let mut ns_bindings: HashMap<&FlanStringAtom, Vec<CoreImportBinding>> = HashMap::new();
     for nr in &program.namespace_refs {
         ns_bindings
             .entry(&nr.namespace)
@@ -295,7 +295,7 @@ fn resolve_imports(
     // 1. Universal prelude classes (`core:base`), in canonical order.
     let mut univ_bindings: Vec<CoreImportBinding> = Vec::new();
     for &cls in UNIVERSAL_PRELUDE_CLASS_NAMES {
-        let w = Wtf8String::from(cls);
+        let w = FlanStringAtom::from(cls);
         if used.contains(&w) {
             univ_bindings.push(CoreImportBinding {
                 key: w.clone(),
@@ -305,7 +305,7 @@ fn resolve_imports(
     }
     if !univ_bindings.is_empty() {
         result.push(CoreImport {
-            source: Wtf8String::from(UNIVERSAL_PRELUDE_SOURCE),
+            source: FlanStringAtom::from(UNIVERSAL_PRELUDE_SOURCE),
             namespace: None,
             bindings: univ_bindings,
             span: None,
@@ -358,7 +358,7 @@ fn resolve_imports(
 
 /// Returns the set of variable names referenced free in `expr`
 /// (`FreeVariables.of`).
-pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet<Wtf8String> {
+pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet<FlanStringAtom> {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction, bool),
@@ -366,16 +366,16 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
         Stmt(&'a CoreBlockStmt),
         VarDef(&'a CoreVarDef),
         BlockDef(&'a CoreBlockDef),
-        RefName(&'a Wtf8String),
-        Bind(Wtf8String),
+        RefName(&'a FlanStringAtom),
+        Bind(FlanStringAtom),
         PushScope,
         PopScope,
     }
 
-    let mut bound_counts: HashMap<Wtf8String, usize> = HashMap::new();
-    let mut scope_log: Vec<Wtf8String> = Vec::new();
+    let mut bound_counts: HashMap<FlanStringAtom, usize> = HashMap::new();
+    let mut scope_log: Vec<FlanStringAtom> = Vec::new();
     let mut scope_marks: Vec<usize> = Vec::new();
-    let mut free: HashSet<Wtf8String> = HashSet::new();
+    let mut free: HashSet<FlanStringAtom> = HashSet::new();
 
     let mut stack: Vec<Work<'_>> = Vec::new();
     if root_is_top_level_fn && let CoreExpr::Function(f) = expr {
@@ -384,12 +384,13 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
         stack.push(Work::Expr(expr));
     }
 
-    let note_ref =
-        |name: &Wtf8String, bound: &HashMap<Wtf8String, usize>, free: &mut HashSet<Wtf8String>| {
-            if !bound.contains_key(name) {
-                free.insert(name.clone());
-            }
-        };
+    let note_ref = |name: &FlanStringAtom,
+                    bound: &HashMap<FlanStringAtom, usize>,
+                    free: &mut HashSet<FlanStringAtom>| {
+        if !bound.contains_key(name) {
+            free.insert(name.clone());
+        }
+    };
 
     while let Some(item) = stack.pop() {
         match item {
@@ -452,7 +453,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     let own = f
                         .name
                         .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(Work::Bind(own));
                 }
                 for a in &f.args {
@@ -507,11 +508,11 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 let own = c
                     .name
                     .clone()
-                    .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                    .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                 stack.push(Work::Bind(own));
-                stack.push(Work::Bind(Wtf8String::from("super")));
-                stack.push(Work::Bind(Wtf8String::from("class")));
-                stack.push(Work::Bind(Wtf8String::from("this")));
+                stack.push(Work::Bind(FlanStringAtom::from("super")));
+                stack.push(Work::Bind(FlanStringAtom::from("class")));
+                stack.push(Work::Bind(FlanStringAtom::from("this")));
                 stack.push(Work::PushScope);
                 stack.push(Work::Expr(&c.superclass));
             }
@@ -519,10 +520,10 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
                 CoreExpr::VarRef(v) => note_ref(&v.name, &bound_counts, &mut free),
                 CoreExpr::Super(_) => {
-                    note_ref(&Wtf8String::from("super"), &bound_counts, &mut free);
+                    note_ref(&FlanStringAtom::from("super"), &bound_counts, &mut free);
                 }
                 CoreExpr::SuperConstruct(sc) => {
-                    note_ref(&Wtf8String::from("super"), &bound_counts, &mut free);
+                    note_ref(&FlanStringAtom::from("super"), &bound_counts, &mut free);
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
                     }
@@ -650,7 +651,7 @@ enum CallArgMeta {
         span: Option<Span>,
     },
     StaticKeyword {
-        key: Wtf8String,
+        key: FlanStringAtom,
         key_span: Option<Span>,
         value_span: Option<Span>,
         optional: bool,
@@ -698,18 +699,18 @@ enum ArrayItemMeta {
 
 enum RecordEntryMeta {
     StaticExpr {
-        key: Wtf8String,
+        key: FlanStringAtom,
         key_span: Option<Span>,
         span: Option<Span>,
     },
     StaticOptional {
-        key: Wtf8String,
+        key: FlanStringAtom,
         key_span: Option<Span>,
         value_span: Option<Span>,
         span: Option<Span>,
     },
     StaticDelete {
-        key: Wtf8String,
+        key: FlanStringAtom,
         key_span: Option<Span>,
         span: Option<Span>,
     },
@@ -729,7 +730,7 @@ enum RecordEntryMeta {
 }
 
 struct HoleMeta {
-    name: Option<Wtf8String>,
+    name: Option<FlanStringAtom>,
     optional: bool,
     value_span: Option<Span>,
     keywords: Vec<CallArgMeta>,
@@ -758,7 +759,7 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishGet {
-        name: Wtf8String,
+        name: FlanStringAtom,
         span: Option<Span>,
     },
     FinishIndex {
@@ -768,13 +769,13 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishCall {
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         args_meta: Vec<CallArgMeta>,
         args_span: Option<Span>,
         span: Option<Span>,
     },
     FinishMessageLiteral {
-        static_name: Option<(Wtf8String, Option<Span>)>,
+        static_name: Option<(FlanStringAtom, Option<Span>)>,
         args_meta: Vec<CallArgMeta>,
         args_span: Option<Span>,
         span: Option<Span>,
@@ -785,12 +786,12 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishStaticRef {
-        name: Wtf8String,
+        name: FlanStringAtom,
         span: Option<Span>,
     },
     FinishPickle {
         method: &'static str,
-        static_tag: Option<(Wtf8String, Option<Span>)>,
+        static_tag: Option<(FlanStringAtom, Option<Span>)>,
         span: Option<Span>,
     },
     FinishArray {
@@ -802,7 +803,7 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishTemplate {
-        pieces: Vec<Wtf8String>,
+        pieces: Vec<FlanStringAtom>,
         holes_meta: Vec<HoleMeta>,
         span: Option<Span>,
     },
@@ -827,30 +828,30 @@ enum LowerWork<'a> {
         stmt_count: usize,
         has_result: bool,
         result_opt: bool,
-        breaker: Option<Wtf8String>,
+        breaker: Option<FlanStringAtom>,
         span: Option<Span>,
     },
     FinishFnExpr,
     FinishClassExpr,
 
     FinishConstStmt {
-        name: Wtf8String,
+        name: FlanStringAtom,
         optional: bool,
         guard: Option<CoreVarRef>,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         unused: bool,
         span: Option<Span>,
     },
     FinishLetStmt {
-        name: Wtf8String,
+        name: FlanStringAtom,
         optional: bool,
         guard: Option<CoreVarRef>,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         unused: bool,
         span: Option<Span>,
     },
     FinishAssignStmt {
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Option<Span>,
         op: Option<flan_ast::CompoundOp>,
         optional: bool,
@@ -861,34 +862,34 @@ enum LowerWork<'a> {
     FinishExprStmt,
 
     FinishFnDef {
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         args: Vec<CoreArg>,
         result_guard: Option<CoreResultGuard>,
         result_opt: bool,
-        doc: Option<Wtf8String>,
-        result_doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
+        result_doc: Option<FlanStringAtom>,
         unused: bool,
         span: Option<Span>,
     },
     FinishClassDef {
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         is_final: bool,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         unused: bool,
         instance_vars: Vec<CoreClassVar>,
         instance_methods_count: usize,
-        final_method_names: Vec<Wtf8String>,
+        final_method_names: Vec<FlanStringAtom>,
         instance_funcs_count: usize,
         static_vars: Vec<CoreClassVar>,
         static_methods_count: usize,
-        static_final_method_names: Vec<Wtf8String>,
+        static_final_method_names: Vec<FlanStringAtom>,
         static_funcs_count: usize,
         span: Option<Span>,
     },
 }
 
 struct Lowerer {
-    ident_names: HashSet<Wtf8String>,
+    ident_names: HashSet<FlanStringAtom>,
     expr_results: Vec<CoreExpr>,
     stmt_results: Vec<LoweredStmt>,
     fn_results: Vec<CoreFunction>,
@@ -896,7 +897,7 @@ struct Lowerer {
 }
 
 impl Lowerer {
-    fn new(ident_names: HashSet<Wtf8String>) -> Self {
+    fn new(ident_names: HashSet<FlanStringAtom>) -> Self {
         Self {
             ident_names,
             expr_results: Vec::new(),
@@ -906,11 +907,11 @@ impl Lowerer {
         }
     }
 
-    fn fresh_name(&self, base: &str) -> Wtf8String {
-        let mut candidate = Wtf8String::from(base);
+    fn fresh_name(&self, base: &str) -> FlanStringAtom {
+        let mut candidate = FlanStringAtom::from(base);
         let mut i = 2usize;
         while self.ident_names.contains(&candidate) {
-            candidate = Wtf8String::from(format!("{base} {i}"));
+            candidate = FlanStringAtom::from(format!("{base} {i}"));
             i += 1;
         }
         candidate
@@ -933,11 +934,11 @@ impl Lowerer {
         &mut self,
         stmts: Vec<LoweredStmt>,
         body_span: Option<Span>,
-        item_name: Option<&Wtf8String>,
+        item_name: Option<&FlanStringAtom>,
         written_imports: &[CoreImport],
         extra_prelude: &[ImportDecl],
     ) -> CoreExpr {
-        let emit_name = Wtf8String::from("emit result");
+        let emit_name = FlanStringAtom::from("emit result");
         let wrapped: Vec<LoweredStmt> = stmts
             .into_iter()
             .map(|st| match st {
@@ -946,7 +947,7 @@ impl Lowerer {
                     let opt_arr = self.opt_array_of(e, item_span.clone());
                     let call = call_apply_of(
                         CoreExpr::var_ref(emit_name.clone(), item_span.clone()),
-                        Wtf8String::from("op ()"),
+                        FlanStringAtom::from("op ()"),
                         opt_arr,
                         item_span,
                         None,
@@ -991,7 +992,7 @@ impl Lowerer {
             span: body_span,
         }));
 
-        let exit_name = Wtf8String::from("exit");
+        let exit_name = FlanStringAtom::from("exit");
         let import_binds_exit = extra_prelude.iter().any(|imp| {
             imp.namespace.as_ref() == Some(&exit_name)
                 || imp.bindings.iter().any(|b| b.name == exit_name)
@@ -1004,7 +1005,7 @@ impl Lowerer {
                 name: exit_name,
                 expr: Box::new(call_of(
                     CoreExpr::var_ref("intrinsics", None),
-                    Wtf8String::from("get exit"),
+                    FlanStringAtom::from("get exit"),
                     Vec::new(),
                     None,
                 )),
@@ -1058,7 +1059,7 @@ impl Lowerer {
                     };
                     self.expr_results.push(call_of(
                         operand,
-                        Wtf8String::from(method),
+                        FlanStringAtom::from(method),
                         Vec::new(),
                         span,
                     ));
@@ -1098,7 +1099,7 @@ impl Lowerer {
                         }
                         other => call_of(
                             CoreExpr::Intrinsics,
-                            Wtf8String::from(format!("infix {}", other.as_str())),
+                            FlanStringAtom::from(format!("infix {}", other.as_str())),
                             vec![left, right],
                             span,
                         ),
@@ -1124,7 +1125,7 @@ impl Lowerer {
                     }));
                     self.expr_results.push(call_of(
                         is_void,
-                        Wtf8String::from("op !"),
+                        FlanStringAtom::from("op !"),
                         Vec::new(),
                         span,
                     ));
@@ -1132,11 +1133,11 @@ impl Lowerer {
 
                 LowerWork::FinishGet { name, span } => {
                     let target = self.expr_results.pop().expect("get target");
-                    let mut buf = Wtf8Buf::new();
+                    let mut buf = FlanStringAtomBuf::new();
                     buf.push_str("get ");
-                    buf.push_wtf8(&name);
+                    buf.push_string(&name);
                     self.expr_results
-                        .push(call_of(target, buf.into_string(), Vec::new(), span));
+                        .push(call_of(target, buf.into_atom(), Vec::new(), span));
                 }
 
                 LowerWork::FinishIndex { span } => {
@@ -1144,7 +1145,7 @@ impl Lowerer {
                     let target = self.expr_results.pop().expect("index target");
                     self.expr_results.push(call_of(
                         target,
-                        Wtf8String::from("op []"),
+                        FlanStringAtom::from("op []"),
                         vec![key],
                         span,
                     ));
@@ -1250,7 +1251,7 @@ impl Lowerer {
                     };
                     self.expr_results.push(call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from(method),
+                        FlanStringAtom::from(method),
                         vec![tag_expr, payload],
                         span,
                     ));
@@ -1280,21 +1281,21 @@ impl Lowerer {
                         let mut parts: Vec<LoweredRecordEntry> = Vec::new();
                         if meta.optional {
                             parts.push(LoweredRecordEntry::Optional {
-                                key: sym_lit(Wtf8String::from("value"), meta.span.clone()),
+                                key: sym_lit(FlanStringAtom::from("value"), meta.span.clone()),
                                 value: val_expr,
                                 opt_span: meta.value_span,
                                 span: meta.span.clone(),
                             });
                         } else {
                             parts.push(LoweredRecordEntry::Pair {
-                                key: sym_lit(Wtf8String::from("value"), meta.span.clone()),
+                                key: sym_lit(FlanStringAtom::from("value"), meta.span.clone()),
                                 value: val_expr,
                                 span: meta.span.clone(),
                             });
                         }
                         if let Some(dir_name) = meta.name {
                             parts.push(LoweredRecordEntry::Pair {
-                                key: sym_lit(Wtf8String::from("name"), meta.span.clone()),
+                                key: sym_lit(FlanStringAtom::from("name"), meta.span.clone()),
                                 value: sym_lit(dir_name, meta.span.clone()),
                                 span: meta.span.clone(),
                             });
@@ -1309,7 +1310,7 @@ impl Lowerer {
                                 .collect();
                             let kw_node = self.keywords_node_of(kw_items, meta.span.clone());
                             parts.push(LoweredRecordEntry::Pair {
-                                key: sym_lit(Wtf8String::from("keywords"), meta.span.clone()),
+                                key: sym_lit(FlanStringAtom::from("keywords"), meta.span.clone()),
                                 value: kw_node,
                                 span: meta.span.clone(),
                             });
@@ -1330,7 +1331,7 @@ impl Lowerer {
                     call_args.extend(holes);
                     self.expr_results.push(call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from("interpolate"),
+                        FlanStringAtom::from("interpolate"),
                         call_args,
                         span,
                     ));
@@ -1489,7 +1490,10 @@ impl Lowerer {
                     let expr = match op {
                         Some(compound) => call_of(
                             CoreExpr::Intrinsics,
-                            Wtf8String::from(format!("infix {}", compound.to_binary_op().as_str())),
+                            FlanStringAtom::from(format!(
+                                "infix {}",
+                                compound.to_binary_op().as_str()
+                            )),
                             vec![CoreExpr::var_ref(name.clone(), name_span), rhs],
                             span.clone(),
                         ),
@@ -1795,7 +1799,7 @@ impl Lowerer {
             } => {
                 let (args_meta, child_exprs) = collect_call_args(args);
                 work.push(LowerWork::FinishCall {
-                    method_name: Wtf8String::from("op ()"),
+                    method_name: FlanStringAtom::from("op ()"),
                     args_meta,
                     args_span: opt_span(args_span),
                     span: opt_span(span),
@@ -2318,7 +2322,7 @@ impl Lowerer {
                     let count = self.expr_results.pop().expect("hole run count");
                     let run = call_of(
                         CoreExpr::Intrinsics,
-                        Wtf8String::from("emptyArray"),
+                        FlanStringAtom::from("emptyArray"),
                         vec![count],
                         span.clone(),
                     );
@@ -2452,7 +2456,7 @@ impl Lowerer {
     fn call_node_of(
         &self,
         target: CoreExpr,
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         args: Vec<LoweredCallArg>,
         args_span: Option<Span>,
         span: Option<Span>,
@@ -2494,7 +2498,7 @@ impl Lowerer {
         }
         call_of(
             CoreExpr::Intrinsics,
-            Wtf8String::from("message"),
+            FlanStringAtom::from("message"),
             call_args,
             span,
         )
@@ -2654,7 +2658,7 @@ impl Lowerer {
         );
         call_apply_of(
             target,
-            Wtf8String::from(method_name),
+            FlanStringAtom::from(method_name),
             args_expr,
             call_span,
             None,
@@ -2812,7 +2816,7 @@ impl Lowerer {
                     } else {
                         call_of(
                             CoreExpr::Intrinsics,
-                            Wtf8String::from("array"),
+                            FlanStringAtom::from("array"),
                             exprs,
                             piece_span,
                         )
@@ -2930,7 +2934,7 @@ impl Lowerer {
                     } else {
                         span_over_two(chain_start.clone(), last_span)
                     };
-                    chain = call_of(chain, Wtf8String::from("concat"), args, call_span);
+                    chain = call_of(chain, FlanStringAtom::from("concat"), args, call_span);
                 }
                 ChainStep::With {
                     args, last_span, ..
@@ -2940,7 +2944,7 @@ impl Lowerer {
                     } else {
                         span_over_two(chain_start.clone(), last_span)
                     };
-                    chain = call_of(chain, Wtf8String::from("with"), args, call_span);
+                    chain = call_of(chain, FlanStringAtom::from("with"), args, call_span);
                 }
                 ChainStep::Without {
                     args, last_span, ..
@@ -2950,7 +2954,7 @@ impl Lowerer {
                     } else {
                         span_over_two(chain_start.clone(), last_span)
                     };
-                    chain = call_of(chain, Wtf8String::from("without"), args, call_span);
+                    chain = call_of(chain, FlanStringAtom::from("without"), args, call_span);
                 }
                 ChainStep::Opt {
                     index,
@@ -3156,7 +3160,7 @@ impl Lowerer {
                     } else {
                         span_over_two(chain_start.clone(), last_span)
                     };
-                    chain = call_of(chain, Wtf8String::from("overlay"), args, call_span);
+                    chain = call_of(chain, FlanStringAtom::from("overlay"), args, call_span);
                 }
                 RecStep::Without {
                     args, last_span, ..
@@ -3166,7 +3170,7 @@ impl Lowerer {
                     } else {
                         span_over_two(chain_start.clone(), last_span)
                     };
-                    chain = call_of(chain, Wtf8String::from("without"), args, call_span);
+                    chain = call_of(chain, FlanStringAtom::from("without"), args, call_span);
                 }
             }
         }
@@ -3185,7 +3189,7 @@ fn block_of(
     statements: Vec<LoweredStmt>,
     result: Option<CoreExpr>,
     span: Option<Span>,
-    breaker_name: Option<Wtf8String>,
+    breaker_name: Option<FlanStringAtom>,
     result_opt: bool,
 ) -> CoreBlock {
     block_of_with_depth(statements, result, span, breaker_name, result_opt).0
@@ -3197,7 +3201,7 @@ fn block_of_with_depth(
     statements: Vec<LoweredStmt>,
     result: Option<CoreExpr>,
     span: Option<Span>,
-    breaker_name: Option<Wtf8String>,
+    breaker_name: Option<FlanStringAtom>,
     result_opt: bool,
 ) -> (CoreBlock, usize) {
     struct Chunk {
@@ -3311,7 +3315,7 @@ enum LoweredPosArg {
 
 enum LoweredKwArg {
     Static {
-        key: Wtf8String,
+        key: FlanStringAtom,
         key_span: Option<Span>,
         value: CoreExpr,
         value_span: Option<Span>,
@@ -3475,13 +3479,13 @@ fn spread_of(expr: CoreExpr, kind: SpreadKind, span: Option<Span>) -> CoreExpr {
     let call_span = expr.span().cloned().or(span);
     let target = call_of(
         CoreExpr::Intrinsics,
-        Wtf8String::from(class_getter),
+        FlanStringAtom::from(class_getter),
         Vec::new(),
         None,
     );
     call_of(
         CoreExpr::Intrinsics,
-        Wtf8String::from("infix as"),
+        FlanStringAtom::from("infix as"),
         vec![expr, target],
         call_span,
     )
@@ -3523,14 +3527,14 @@ fn pairs_record_of(pairs: Vec<CoreExpr>, span: Option<Span>) -> CoreExpr {
                 unreachable!();
             };
             let val = v.into_literal_value().expect("checked literal");
-            map.insert(sym.into_wtf8(), val);
+            map.insert(sym.into_atom(), val);
         }
         let rec = FabricRecord::from_map(map).expect("keys already validated");
         CoreExpr::literal(Value::Record(rec), span)
     } else {
         call_of(
             CoreExpr::Intrinsics,
-            Wtf8String::from("record"),
+            FlanStringAtom::from("record"),
             pairs,
             span,
         )
@@ -3616,9 +3620,11 @@ fn is_static_shape(args: &[LoweredCallArg]) -> bool {
     })
 }
 
-fn extract_static_args(args: Vec<LoweredCallArg>) -> (Vec<CoreExpr>, Vec<(Wtf8String, CoreExpr)>) {
+fn extract_static_args(
+    args: Vec<LoweredCallArg>,
+) -> (Vec<CoreExpr>, Vec<(FlanStringAtom, CoreExpr)>) {
     let mut pos = Vec::new();
-    let mut kws: Vec<(Wtf8String, CoreExpr)> = Vec::new();
+    let mut kws: Vec<(FlanStringAtom, CoreExpr)> = Vec::new();
     for arg in args {
         match arg {
             LoweredCallArg::Positional { expr, .. } => pos.push(expr),
@@ -3710,7 +3716,7 @@ fn bool_lit(b: bool) -> CoreExpr {
     CoreExpr::literal(Value::Boolean(b), None)
 }
 
-fn sym_lit(name: Wtf8String, span: Option<Span>) -> CoreExpr {
+fn sym_lit(name: FlanStringAtom, span: Option<Span>) -> CoreExpr {
     let sym = FabricSymbol::new(name).expect("parsed symbol within MAX_SYMBOL_LENGTH");
     CoreExpr::literal(Value::Symbol(sym), span)
 }
@@ -3725,7 +3731,7 @@ fn empty_record_lit(span: Option<Span>) -> CoreExpr {
 
 fn call_of(
     target: CoreExpr,
-    name: Wtf8String,
+    name: FlanStringAtom,
     args: Vec<CoreExpr>,
     span: Option<Span>,
 ) -> CoreExpr {
@@ -3734,7 +3740,7 @@ fn call_of(
 
 fn call_apply_of(
     target: CoreExpr,
-    name: Wtf8String,
+    name: FlanStringAtom,
     args_expr: CoreExpr,
     span: Option<Span>,
     keywords_expr: Option<CoreExpr>,
@@ -3747,7 +3753,7 @@ fn call_apply_of(
         target: Box::new(target),
         message: Box::new(call_of(
             CoreExpr::Intrinsics,
-            Wtf8String::from("message"),
+            FlanStringAtom::from("message"),
             parts,
             None,
         )),
@@ -3805,7 +3811,7 @@ mod tests {
 
     use flan_ast::core_ast::{CoreExpr, core_program_to_value};
     use flan_fval1::SyntaxLocation;
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::*;
     use crate::{
@@ -3818,7 +3824,7 @@ mod tests {
         mode: ParseMode,
         keep_docs: bool,
         extra_prelude: &[ImportDecl],
-        top_level: Option<Option<&Wtf8String>>,
+        top_level: Option<Option<&FlanStringAtom>>,
     ) -> Result<CoreProgram, ParseError> {
         let prelude_scope = prelude_scope_bindings(extra_prelude);
         let empty = HashMap::new();
@@ -3903,7 +3909,7 @@ mod tests {
 
     #[test]
     fn top_level_form_with_and_without_item_name() {
-        let it = Wtf8String::from("it");
+        let it = FlanStringAtom::from("it");
         let core_with = parse_and_lower(
             "const a = it + 1; a",
             ParseMode::TopLevel,

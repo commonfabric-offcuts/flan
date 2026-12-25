@@ -5,7 +5,7 @@ use flan_ast::{
     CallArg, CatchBinding, Expr, KeywordArgValue, RecordKey, Statement, ThrowExpr, ThrowKeyword,
     TryExpr,
 };
-use flan_util::{Span, Wtf8Buf, Wtf8String};
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
 
 use crate::lexer::{FlanToken, FlanTokenKind};
 
@@ -15,22 +15,22 @@ use super::{
     reference_text_of,
 };
 
-/// Prefixes a plain block/escape name with `"break "` in WTF-8.
-pub(super) fn breaker_name_of(plain: &Wtf8String) -> Wtf8String {
-    let mut buf = Wtf8Buf::new();
+/// Prefixes a plain block/escape name with `"break "`.
+pub(super) fn breaker_name_of(plain: &FlanStringAtom) -> FlanStringAtom {
+    let mut buf = FlanStringAtomBuf::new();
     buf.push_str("break ");
-    buf.push_wtf8(plain);
-    buf.into_string()
+    buf.push_string(plain);
+    buf.into_atom()
 }
 
 impl<'a> Parser<'a> {
-    pub(super) fn is_variable_in_scope(&self, name: &Wtf8String) -> bool {
+    pub(super) fn is_variable_in_scope(&self, name: &FlanStringAtom) -> bool {
         self.decl_scopes.contains_any(name) || self.bound_inside.as_ref() == Some(name)
     }
 
     pub(super) fn check_not_block_name(
         &self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         pos: usize,
     ) -> Result<(), ParseError> {
         if self.block_names.contains(name) {
@@ -84,7 +84,7 @@ impl<'a> Parser<'a> {
     pub(super) fn resume_named_block(
         &mut self,
         kw_pos: usize,
-        plain_name: Wtf8String,
+        plain_name: FlanStringAtom,
         open_brace_pos: usize,
         saved_line_mode: crate::lexer::LineModeState,
         ret: Ret,
@@ -163,10 +163,10 @@ impl<'a> Parser<'a> {
             let span = self.span_from(kw_pos);
             let call = Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: Wtf8String::from("break continue"),
+                    name: FlanStringAtom::from("break continue"),
                     span: span.clone(),
                 }),
-                name: Wtf8String::from("break"),
+                name: FlanStringAtom::from("break"),
                 name_span: Span::default(),
                 args: Vec::new(),
                 args_span: span.clone(),
@@ -183,7 +183,7 @@ impl<'a> Parser<'a> {
         self.start_escape_value(
             kw_pos,
             "break",
-            Wtf8String::from("break break"),
+            FlanStringAtom::from("break break"),
             target_span,
             "break",
             in_list,
@@ -201,7 +201,7 @@ impl<'a> Parser<'a> {
             self.lexer.end_at_line_breaks();
         }
         let mark = self.lexer.mark();
-        let found = (|| -> Result<Option<Wtf8String>, ParseError> {
+        let found = (|| -> Result<Option<FlanStringAtom>, ParseError> {
             let tok = self.lexer.next_token()?;
             if tok.is_punct("#")
                 && flan_fval1::internal::word_form_ahead(self.lexer.inner(), "ident")
@@ -209,7 +209,7 @@ impl<'a> Parser<'a> {
                 return Ok(Some(self.parse_ident_form_rest()?));
             }
             if let FlanTokenKind::Word { .. } = tok.kind {
-                return Ok(Some(Wtf8String::from(tok.text(self.src()))));
+                return Ok(Some(FlanStringAtom::from(tok.text(self.src()))));
             }
             Ok(None)
         })();
@@ -293,10 +293,10 @@ impl<'a> Parser<'a> {
                 let span = self.span_from(kw_pos);
                 let exit_esc = Expr::MethodCall {
                     target: Box::new(Expr::Var {
-                        name: Wtf8String::from("break break"),
+                        name: FlanStringAtom::from("break break"),
                         span: Span::default(),
                     }),
-                    name: Wtf8String::from("break"),
+                    name: FlanStringAtom::from("break"),
                     name_span: Span::default(),
                     args: Vec::new(),
                     args_span: Span::default(),
@@ -309,7 +309,7 @@ impl<'a> Parser<'a> {
                     span: span.clone(),
                 };
                 let cont_block = Expr::Block {
-                    breaker: Some(Wtf8String::from("break continue")),
+                    breaker: Some(FlanStringAtom::from("break continue")),
                     statements: vec![Statement::Expr(Box::new(test_if))],
                     result: None,
                     span: span.clone(),
@@ -319,7 +319,7 @@ impl<'a> Parser<'a> {
                     span: span.clone(),
                 };
                 let outer_block = Expr::Block {
-                    breaker: Some(Wtf8String::from("break break")),
+                    breaker: Some(FlanStringAtom::from("break break")),
                     statements: vec![Statement::Expr(Box::new(loop_expr))],
                     result: None,
                     span,

@@ -9,7 +9,7 @@
 
 use std::collections::btree_map;
 
-use flan_util::{Wtf8String, Wtf8Text};
+use flan_util::{FlanString, FlanStringAtom};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayItem, ArrayItems};
@@ -222,7 +222,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
     /// Appends a complete tagged `string` encoding (direct when `<= 64` WTF-8
     /// bytes, otherwise `tags::STRING_HASH` + SHA-256 of the WTF-8 bytes).
     #[inline]
-    pub fn write_string_wtf8(&mut self, text: &Wtf8Text) {
+    pub fn write_flan_string(&mut self, text: &FlanString) {
         let len = text.utf8_len();
         if len <= DIRECT_STRING_MAX {
             self.write_byte(tags::STRING);
@@ -281,24 +281,24 @@ impl<T: ByteTarget> Fid1Writer<T> {
 
     /// Appends a complete tagged `hash`.
     #[inline]
-    pub fn write_hash(&mut self, tag: &Wtf8String, payload: &[u8]) {
+    pub fn write_hash(&mut self, tag: &FlanStringAtom, payload: &[u8]) {
         self.write_byte(tags::HASH);
-        self.write_string_wtf8(tag);
+        self.write_flan_string(tag);
         self.write_leb128(payload.len() as u64);
         self.write_bytes(payload);
     }
 
     /// Appends a complete tagged `symbol`.
     #[inline]
-    pub fn write_symbol(&mut self, sym: &Wtf8String) {
+    pub fn write_symbol(&mut self, sym: &FlanStringAtom) {
         self.write_byte(tags::SYMBOL);
-        self.write_string_wtf8(sym);
+        self.write_flan_string(sym);
     }
 
     /// Appends a complete tagged `quant` (standard temporal `int` form or
     /// generic `tags::QUANT` unit-and-number form).
     #[inline]
-    pub fn write_quant(&mut self, unit: &Wtf8String, value: &QuantNumber) {
+    pub fn write_quant(&mut self, unit: &FlanStringAtom, value: &QuantNumber) {
         if let Some(unit_str) = unit.as_ascii()
             && let Some(tag) = standard_quant_hash_tag(unit_str)
             && let QuantNumber::Int(n) = value
@@ -307,7 +307,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
             return;
         }
         self.write_byte(tags::QUANT);
-        self.write_string_wtf8(unit);
+        self.write_flan_string(unit);
         match value {
             QuantNumber::Int(n) => self.write_tagged_bigint(tags::INT, n.as_bigint()),
             QuantNumber::Float(f) => {
@@ -332,18 +332,18 @@ impl<T: ByteTarget> Fid1Writer<T> {
 
     fn write_string_for(
         &mut self,
-        text: &Wtf8Text,
+        text: &FlanString,
         reject_split_pairs: bool,
     ) -> Result<(), RuntimeError> {
         if reject_split_pairs && text.has_split_surrogate_pair() {
             return Err(
                 RuntimeError::try_new(Problem::SplitSurrogatePairNotHashable {
-                    algorithm: Wtf8String::from("fid1"),
+                    algorithm: FlanStringAtom::from("fid1"),
                 })
                 .expect("valid SplitSurrogatePairNotHashable problem"),
             );
         }
-        self.write_string_wtf8(text);
+        self.write_flan_string(text);
         Ok(())
     }
 
@@ -359,7 +359,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
     ) -> Result<(), RuntimeError> {
         enum Frame<'a> {
             Array(ArrayItems<'a>),
-            Record(btree_map::Iter<'a, Wtf8String, Value>),
+            Record(btree_map::Iter<'a, FlanStringAtom, Value>),
             MessageKeywords(&'a FabricRecord),
         }
 
@@ -383,24 +383,24 @@ impl<T: ByteTarget> Fid1Writer<T> {
                     Value::String(s) => self.write_string_for(s, reject_split_pairs)?,
                     Value::Symbol(s) => {
                         self.write_byte(tags::SYMBOL);
-                        self.write_string_for(s.as_wtf8(), reject_split_pairs)?;
+                        self.write_string_for(s.as_atom(), reject_split_pairs)?;
                     }
                     Value::Blob(bytes) => self.write_blob(bytes),
                     Value::Hash { tag, payload } => {
                         self.write_byte(tags::HASH);
-                        self.write_string_for(tag.as_wtf8(), reject_split_pairs)?;
+                        self.write_string_for(tag.as_atom(), reject_split_pairs)?;
                         self.write_leb128(payload.len() as u64);
                         self.write_bytes(payload);
                     }
                     Value::Quant { unit, value } => {
-                        if let Some(unit_str) = unit.as_wtf8().as_ascii()
+                        if let Some(unit_str) = unit.as_atom().as_ascii()
                             && let Some(tag) = standard_quant_hash_tag(unit_str)
                             && let QuantNumber::Int(n) = value
                         {
                             self.write_tagged_bigint(tag, n.as_bigint());
                         } else {
                             self.write_byte(tags::QUANT);
-                            self.write_string_for(unit.as_wtf8(), reject_split_pairs)?;
+                            self.write_string_for(unit.as_atom(), reject_split_pairs)?;
                             match value {
                                 QuantNumber::Int(n) => {
                                     self.write_tagged_bigint(tags::INT, n.as_bigint());
@@ -518,7 +518,7 @@ pub fn flan_stream(value: &Value) -> Vec<u8> {
 
 /// Hashes a pure data [`Value`] under the named algorithm (`fid1`, `flan`, or
 /// `sha256`), returning a `Value::Hash` or a catalog [`RuntimeError`].
-pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, RuntimeError> {
+pub fn hash_value(value: &Value, algorithm: &FlanStringAtom) -> Result<Value, RuntimeError> {
     match algorithm.as_ascii() {
         Some("fid1") => {
             let digest = fid1_digest(value)?;
@@ -534,8 +534,8 @@ pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, Runtim
                 Value::hash("sha256", digest.as_slice())
             }
             _ => Err(RuntimeError::try_new(Problem::NotHashable {
-                class_name: Wtf8String::from(value.value_type().class_name()),
-                algorithm: Wtf8String::from("sha256"),
+                class_name: FlanStringAtom::from(value.value_type().class_name()),
+                algorithm: FlanStringAtom::from("sha256"),
             })
             .expect("valid NotHashable problem")),
         },
@@ -550,7 +550,7 @@ pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, Runtim
 mod tests {
     use super::*;
     use crate::FabricArray;
-    use flan_util::Wtf8Buf;
+    use flan_util::FlanStringAtomBuf;
 
     fn to_hex(bytes: &[u8]) -> String {
         const HEX: &[u8; 16] = b"0123456789abcdef";
@@ -614,15 +614,15 @@ mod tests {
             to_hex(&fid1_stream(&Value::string("a".repeat(65))).unwrap()),
             "f0635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0"
         );
-        let mut lone = Wtf8Buf::new();
+        let mut lone = FlanStringAtomBuf::new();
         lone.push_code_point(0xd800).unwrap();
         assert_eq!(
-            to_hex(&fid1_stream(&Value::string(lone.into_string())).unwrap()),
+            to_hex(&fid1_stream(&Value::string(lone.into_atom())).unwrap()),
             "2403eda080"
         );
 
         // Split surrogate pair is refused by `fid1`, accepted as 6 bytes by `flan`.
-        let split = Wtf8String::from_code_points([0xd83d, 0xde00]).unwrap();
+        let split = FlanStringAtom::from_code_points([0xd83d, 0xde00]).unwrap();
         let split_val = Value::string(split);
         let err = fid1_digest(&split_val).unwrap_err();
         assert_eq!(

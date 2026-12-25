@@ -28,7 +28,7 @@ use flan_ast::{
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text, is_identifier};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, Span, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
@@ -71,7 +71,7 @@ pub struct ParseOptions {
     pub origin: flan_fval1::StreamOrigin,
     /// Name bound immediately inside the program's imports (the `itemName` of
     /// a `@topLevel` program, e.g. `it`), which an `import` may not bind.
-    pub bound_inside: Option<Wtf8String>,
+    pub bound_inside: Option<FlanStringAtom>,
 }
 
 /// Error returned by parsing or static scope checking.
@@ -168,10 +168,10 @@ pub fn parse_program_with_options(
     parse_program_inner(source, lexer, path, mode, prelude, prior_bindings, options)
 }
 
-/// Parses a possibly non-UTF-8 WTF-8 [`Wtf8Text`] in `mode` with `prelude`,
+/// Parses a [`FlanString`], which may have unpaired surrogates, in `mode` with `prelude`,
 /// `prior_bindings`, and [`ParseOptions`].
-pub fn parse_program_wtf8_with_options(
-    source: &Wtf8Text,
+pub fn parse_program_string_with_options(
+    source: &FlanString,
     path: Option<&str>,
     mode: ParseMode,
     prelude: &ScopeBindings,
@@ -280,8 +280,8 @@ pub fn parse_imports(
 }
 
 /// Parses a possibly non-UTF-8 WTF-8 prelude text containing only `import` statements.
-pub fn parse_imports_wtf8(
-    source: &Wtf8Text,
+pub fn parse_imports_string(
+    source: &FlanString,
     path: Option<&str>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
@@ -441,7 +441,12 @@ impl ValuePosition {
     }
 }
 
-type KeywordParamDecl = (Wtf8String, Option<Wtf8String>, Option<FlanToken>, usize);
+type KeywordParamDecl = (
+    FlanStringAtom,
+    Option<FlanStringAtom>,
+    Option<FlanToken>,
+    usize,
+);
 
 enum ArrayEntry {
     LitValue(Value, Span),
@@ -508,7 +513,7 @@ enum Task {
     },
     Class {
         first: FlanToken,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
     },
 }
 
@@ -535,22 +540,22 @@ enum BlockPending {
         is_let: bool,
         optional: bool,
         guard: Option<GuardRef>,
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         keyword_pos: usize,
         marked_unused: Option<usize>,
         exported: Option<usize>,
     },
     ReplImplicitLet {
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         first_pos: usize,
         doc_pos: Option<usize>,
         marked_unused: Option<usize>,
     },
     Assign {
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         first_pos: usize,
         op: Option<CompoundOp>,
@@ -632,7 +637,10 @@ enum FnBodyState {
 
 enum CallKind {
     Call,
-    Method { name: Wtf8String, name_span: Span },
+    Method {
+        name: FlanStringAtom,
+        name_span: Span,
+    },
 }
 
 enum PostfixPending {
@@ -785,7 +793,7 @@ enum ParseFrame {
     },
     NamedBlock {
         kw_pos: usize,
-        plain_name: Wtf8String,
+        plain_name: FlanStringAtom,
         open_brace_pos: usize,
         saved_line_mode: LineModeState,
     },
@@ -820,7 +828,7 @@ enum ParseFrame {
     EscapeValue {
         kw_pos: usize,
         kw_word: &'static str,
-        target_name: Wtf8String,
+        target_name: FlanStringAtom,
         target_span: Span,
         is_opt: bool,
         opt_pos: usize,
@@ -828,7 +836,7 @@ enum ParseFrame {
     FnBody {
         in_list: bool,
         kw_pos: usize,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         name_span: Option<Span>,
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
@@ -842,9 +850,9 @@ enum ParseFrame {
         first_pos: usize,
         first_word: &'static str,
         is_final: bool,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         name_span: Option<Span>,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         saved_line_mode: LineModeState,
     },
     ClassBody(Box<class::ClassBodyState>),
@@ -855,7 +863,7 @@ enum ParseFrame {
     SuperMethodArgs {
         kw_pos: usize,
         kw_end: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         open_pos: usize,
     },
@@ -867,7 +875,7 @@ enum ParseFrame {
     ClassSideMethodArgs {
         kw_pos: usize,
         kw_end: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         open_pos: usize,
     },
@@ -878,7 +886,7 @@ enum ParseFrame {
     Template {
         start_pos: usize,
         state: TemplateState,
-        pieces: Vec<Wtf8String>,
+        pieces: Vec<FlanStringAtom>,
         holes: Vec<TemplateHole>,
         current_hole: TemplateHoleStart,
         saved_line_mode: LineModeState,
@@ -1007,8 +1015,8 @@ enum ParseFrame {
 /// identifier reference in deeply nested classes or blocks).
 struct DeclScopes {
     depth: usize,
-    stacks: HashMap<Wtf8String, Vec<(usize, DeclKind)>>,
-    undo: Vec<Wtf8String>,
+    stacks: HashMap<FlanStringAtom, Vec<(usize, DeclKind)>>,
+    undo: Vec<FlanStringAtom>,
     marks: Vec<usize>,
 }
 
@@ -1048,7 +1056,7 @@ impl DeclScopes {
     }
 
     #[inline]
-    fn insert(&mut self, name: Wtf8String, kind: DeclKind) {
+    fn insert(&mut self, name: FlanStringAtom, kind: DeclKind) {
         let depth = self.depth;
         if let Some(stack) = self.stacks.get_mut(&name)
             && let Some(last) = stack.last_mut()
@@ -1065,14 +1073,14 @@ impl DeclScopes {
     }
 
     #[inline]
-    fn insert_if_absent_in_current(&mut self, name: Wtf8String, kind: DeclKind) {
+    fn insert_if_absent_in_current(&mut self, name: FlanStringAtom, kind: DeclKind) {
         if !self.contains_in_current(&name) {
             self.insert(name, kind);
         }
     }
 
     #[inline]
-    fn contains_in_current(&self, name: &Wtf8String) -> bool {
+    fn contains_in_current(&self, name: &FlanStringAtom) -> bool {
         self.stacks
             .get(name)
             .and_then(|s| s.last())
@@ -1080,7 +1088,7 @@ impl DeclScopes {
     }
 
     #[inline]
-    fn get_in_current(&self, name: &Wtf8String) -> Option<DeclKind> {
+    fn get_in_current(&self, name: &FlanStringAtom) -> Option<DeclKind> {
         self.stacks
             .get(name)
             .and_then(|s| s.last())
@@ -1088,7 +1096,7 @@ impl DeclScopes {
     }
 
     #[inline]
-    fn depth_of(&self, name: &Wtf8String) -> usize {
+    fn depth_of(&self, name: &FlanStringAtom) -> usize {
         self.stacks
             .get(name)
             .and_then(|s| s.last())
@@ -1096,12 +1104,12 @@ impl DeclScopes {
     }
 
     #[inline]
-    fn contains_any(&self, name: &Wtf8String) -> bool {
+    fn contains_any(&self, name: &FlanStringAtom) -> bool {
         self.stacks.contains_key(name)
     }
 
     #[inline]
-    fn get(&self, name: &Wtf8String) -> Option<DeclKind> {
+    fn get(&self, name: &FlanStringAtom) -> Option<DeclKind> {
         self.stacks
             .get(name)
             .and_then(|s| s.last())
@@ -1110,7 +1118,7 @@ impl DeclScopes {
 }
 
 struct DeferredAssignment {
-    name: Wtf8String,
+    name: FlanStringAtom,
     text: String,
     kind: Option<DeclKind>,
     depth: usize,
@@ -1130,24 +1138,24 @@ struct Parser<'a> {
     /// texts (`None` when the entire source is ASCII, where byte == cp).
     cp_offsets: Option<Vec<usize>>,
     mode: ParseMode,
-    prelude_declared: Vec<(Wtf8String, DeclKind)>,
+    prelude_declared: Vec<(FlanStringAtom, DeclKind)>,
     decl_scopes: DeclScopes,
     /// Code-point offsets where each identifier name appeared as a `Var` or
     /// `GuardRef`, in ascending order per name, used by `check_initializer_names`
     /// to skip walking nested subtrees that cannot reference outer constructor
     /// arguments.
-    var_ref_positions: HashMap<Wtf8String, Vec<usize>>,
+    var_ref_positions: HashMap<FlanStringAtom, Vec<usize>>,
     /// Whether any parsed class had static members (gating the single post-parse
     /// `rewrite_all_state_refs` pass).
     has_class_with_statics: bool,
     imports: Vec<ImportDecl>,
-    exports: Vec<Wtf8String>,
+    exports: Vec<FlanStringAtom>,
     outer_namespace_refs: Vec<NamespaceRefUse>,
-    ns_import_index: HashMap<Wtf8String, usize>,
-    namespace_refs: HashSet<Wtf8String>,
+    ns_import_index: HashMap<FlanStringAtom, usize>,
+    namespace_refs: HashSet<FlanStringAtom>,
     /// Byte position where the last `<ns>.<name>` reference to each namespace
     /// started (`LanguageParser.#namespaceUses`).
-    namespace_uses: HashMap<Wtf8String, usize>,
+    namespace_uses: HashMap<FlanStringAtom, usize>,
     /// Whether the input is a prelude (`parse_imports`), allowing only
     /// `import` statements (`LanguageParser.#isPrelude`).
     is_prelude: bool,
@@ -1161,7 +1169,7 @@ struct Parser<'a> {
     /// First parser-detected `unused` constructor argument violation
     /// (`(cp_offset, message)`).
     deferred_unused_problem: Option<(usize, String)>,
-    block_names: Vec<Wtf8String>,
+    block_names: Vec<FlanStringAtom>,
     imports_open: bool,
     /// Whether nothing at the program's top has been read yet (for file doc
     /// comments).
@@ -1169,9 +1177,9 @@ struct Parser<'a> {
     /// Whether to retain doc comment text in AST nodes.
     keep_docs: bool,
     /// File doc comment text when `keep_docs` is enabled.
-    file_doc: Option<Wtf8String>,
+    file_doc: Option<FlanStringAtom>,
     /// Optional name bound immediately inside the program's imports (`itemName`).
-    bound_inside: Option<Wtf8String>,
+    bound_inside: Option<FlanStringAtom>,
     /// Pending doc comment for a statement-level `fn` starting at `.0`.
     pending_fn_doc: Option<(usize, Box<DocCommentData>, usize)>,
     return_uses: Vec<ReturnContext>,
@@ -1186,7 +1194,7 @@ struct Parser<'a> {
     wrong_keywords: Vec<WrongKeywords>,
     this_allowed: bool,
     in_class: bool,
-    ident_names: HashSet<Wtf8String>,
+    ident_names: HashSet<FlanStringAtom>,
 }
 
 impl<'a> Parser<'a> {
@@ -1405,12 +1413,12 @@ impl<'a> Parser<'a> {
     }
 
     #[inline]
-    fn declaration_of(&self, name: &Wtf8String) -> Option<DeclKind> {
+    fn declaration_of(&self, name: &FlanStringAtom) -> Option<DeclKind> {
         self.decl_scopes.get(name)
     }
 
     #[inline]
-    pub(super) fn record_var_ref(&mut self, name: &Wtf8String, byte_pos: usize) {
+    pub(super) fn record_var_ref(&mut self, name: &FlanStringAtom, byte_pos: usize) {
         let cp = self.byte_to_cp(byte_pos);
         self.var_ref_positions
             .entry(name.clone())
@@ -1420,7 +1428,7 @@ impl<'a> Parser<'a> {
 
     pub(super) fn any_var_ref_in_cp_range(
         &self,
-        names: &HashSet<&Wtf8String>,
+        names: &HashSet<&FlanStringAtom>,
         start_cp: usize,
         end_cp: usize,
     ) -> bool {
@@ -1449,7 +1457,7 @@ impl<'a> Parser<'a> {
 
     fn reference_of(
         &mut self,
-        name: Wtf8String,
+        name: FlanStringAtom,
         start: usize,
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
@@ -1475,15 +1483,15 @@ impl<'a> Parser<'a> {
 
     fn namespace_ref_of(
         &mut self,
-        namespace: Wtf8String,
-        key: Wtf8String,
+        namespace: FlanStringAtom,
+        key: FlanStringAtom,
         start: usize,
     ) -> PrimaryResult {
-        let mut combined_buf = Wtf8Buf::new();
-        combined_buf.push_wtf8(&namespace);
+        let mut combined_buf = FlanStringAtomBuf::new();
+        combined_buf.push_string(&namespace);
         combined_buf.push_str(".");
-        combined_buf.push_wtf8(&key);
-        let combined = combined_buf.into_string();
+        combined_buf.push_string(&key);
+        let combined = combined_buf.into_atom();
         let span = self.span_from(start);
 
         self.namespace_uses.insert(namespace.clone(), start);
@@ -1518,7 +1526,7 @@ impl<'a> Parser<'a> {
 
     fn check_not_namespace(
         &self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         name_pos: usize,
         start: Option<usize>,
     ) -> Result<(), ParseError> {
@@ -1601,7 +1609,7 @@ impl<'a> Parser<'a> {
         &mut self,
         token: &FlanToken,
         is_declaration: bool,
-    ) -> Result<Wtf8String, ParseError> {
+    ) -> Result<FlanStringAtom, ParseError> {
         if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
             return self.parse_ident_form_rest();
         }
@@ -1625,10 +1633,10 @@ impl<'a> Parser<'a> {
         if !id && !is_identifier(text) {
             return Err(self.syn(SyntaxError::not_identifier(text, self.loc(token.pos))));
         }
-        Ok(Wtf8String::from(text))
+        Ok(FlanStringAtom::from(text))
     }
 
-    fn parse_ident_form_rest(&mut self) -> Result<Wtf8String, ParseError> {
+    fn parse_ident_form_rest(&mut self) -> Result<FlanStringAtom, ParseError> {
         assert!(
             self.lexer.inner_mut().try_advance("ident".len()),
             "expected `ident` word"
@@ -1649,19 +1657,19 @@ impl<'a> Parser<'a> {
         Ok(s)
     }
 
-    fn parse_member_name(&mut self) -> Result<(Wtf8String, Span), ParseError> {
+    fn parse_member_name(&mut self) -> Result<(FlanStringAtom, Span), ParseError> {
         let tok = self.lexer.next_token()?;
         let span = self.span_of(tok.pos, tok.end);
         let name = self.member_name_from_token(&tok)?;
         Ok((name, span))
     }
 
-    fn member_name_from_token(&self, token: &FlanToken) -> Result<Wtf8String, ParseError> {
+    fn member_name_from_token(&self, token: &FlanToken) -> Result<FlanStringAtom, ParseError> {
         match &token.kind {
             FlanTokenKind::Word { is_identifier: id } => {
                 let text = token.text(self.src());
                 if *id || is_identifier(text) {
-                    Ok(Wtf8String::from(text))
+                    Ok(FlanStringAtom::from(text))
                 } else {
                     Err(self.syn(SyntaxError::not_identifier(text, self.loc(token.pos))))
                 }
@@ -2672,7 +2680,10 @@ mod tests {
         let Statement::Fn(def) = &prog.statements[0] else {
             panic!("expected Statement::Fn");
         };
-        assert_eq!(def.name.as_ref().and_then(Wtf8String::as_ascii), Some("f"));
+        assert_eq!(
+            def.name.as_ref().and_then(FlanStringAtom::as_ascii),
+            Some("f")
+        );
         assert!(matches!(
             def.result_guard,
             Some(ResultGuard::Optional { .. })
@@ -2694,32 +2705,32 @@ mod tests {
         assert_eq!(
             def.params[6].kind,
             ParamKind::Keyword {
-                key: Wtf8String::from("key1")
+                key: FlanStringAtom::from("key1")
             }
         );
         assert_eq!(
             def.params[7].kind,
             ParamKind::Keyword {
-                key: Wtf8String::from("k2")
+                key: FlanStringAtom::from("k2")
             }
         );
         assert_eq!(
             def.params[8].kind,
             ParamKind::OptionalKeyword {
-                key: Wtf8String::from("k3")
+                key: FlanStringAtom::from("k3")
             }
         );
         assert_eq!(
             def.params[9].kind,
             ParamKind::OptionalKeyword {
-                key: Wtf8String::from("a b")
+                key: FlanStringAtom::from("a b")
             }
         );
         assert_eq!(def.params[10].name, None);
         assert_eq!(
             def.params[10].kind,
             ParamKind::OptionalKeyword {
-                key: Wtf8String::from("k5")
+                key: FlanStringAtom::from("k5")
             }
         );
         assert_eq!(def.params[11].kind, ParamKind::KeywordRest);

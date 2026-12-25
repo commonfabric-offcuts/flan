@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use flan_util::{Span, Wtf8String};
+use flan_util::{FlanStringAtom, Span};
 
 use crate::compile::{ClassCodeId, CodeUnit, FuncCodeId};
 use crate::runtime_value::{ClassObject, RuntimeValue};
@@ -55,10 +55,10 @@ pub struct GuardHandleInfo {
     /// Vat that owns this guard.
     pub vat_id: VatId,
     /// Display name returned by `.name` (a `Symbol`).
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Optional `iota` name (`Some` for named, span-named, or inherited-name
     /// guards; `None` for unnamed neutral guards).
-    pub iota_name: Option<Wtf8String>,
+    pub iota_name: Option<FlanStringAtom>,
     /// Span identifying this guard when named by `span:` (no `name:`), or
     /// `None` otherwise.
     pub span: Option<Span>,
@@ -121,13 +121,13 @@ pub struct UserClassHandleInfo {
     /// Vat that owns this user-defined class.
     pub vat_id: VatId,
     /// Display name (`"Point"`, or `"(anonymous)"` for an anonymous class).
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// `iota` name (`Some("Point")` for a named class, `None` for anonymous).
-    pub iota_name: Option<Wtf8String>,
+    pub iota_name: Option<FlanStringAtom>,
     /// Metaclass display name (`"metaclass Point"` or `"metaclass (anonymous)"`).
-    pub meta_name: Wtf8String,
+    pub meta_name: FlanStringAtom,
     /// Metaclass `iota` name (`Some("metaclass Point")` or `None` for anonymous).
-    pub meta_iota_name: Option<Wtf8String>,
+    pub meta_iota_name: Option<FlanStringAtom>,
     /// Whether declared `final`.
     pub is_final: bool,
     /// Direct superclass (`Object` or another user-defined class).
@@ -221,7 +221,7 @@ pub struct FuncHandle {
     /// Vat that owns this function.
     pub vat_id: VatId,
     /// Declared function name, or `None` for an anonymous function.
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
 }
 
 /// Lightweight value-level handle to a `Breaker` stored in the session heap.
@@ -235,7 +235,7 @@ pub struct BreakerHandle {
     pub vat_id: VatId,
     /// Optional `iota` name (`Some("exit")` for `intrinsics.exit`, `None` for
     /// block/loop/function breakers).
-    pub iota_name: Option<Wtf8String>,
+    pub iota_name: Option<FlanStringAtom>,
 }
 
 /// One flat capture slot stored inside a [`FuncEntry`].
@@ -253,7 +253,7 @@ pub(crate) enum CaptureSlot {
 pub(crate) struct CellEntry {
     pub(crate) value: Option<RuntimeValue>,
     pub(crate) guard: Option<RuntimeValue>,
-    pub(crate) pending_name: Option<Wtf8String>,
+    pub(crate) pending_name: Option<FlanStringAtom>,
     pub(crate) created_epoch: u64,
 }
 
@@ -296,10 +296,10 @@ pub(crate) struct StaticLevel {
     pub(crate) slots: Vec<CaptureSlot>,
     /// Non-member-class static variable `(name, cell_id)` pairs in declaration
     /// order for host `debug` state rendering.
-    pub(crate) var_cells: Vec<(Wtf8String, CellId)>,
+    pub(crate) var_cells: Vec<(FlanStringAtom, CellId)>,
     /// Lookup from private static variable / member class / helper name to its
     /// index in `slots` (for `CompiledExpr::StaticRef`).
-    pub(crate) named_slots: HashMap<Wtf8String, u32>,
+    pub(crate) named_slots: HashMap<FlanStringAtom, u32>,
     /// Per-subclass resolved static method guards (clones `definer.guards.static_methods`
     /// and receives `StoreStaticGuard` updates during static initialization).
     pub(crate) static_method_guards: Vec<Rc<ResolvedFnGuards>>,
@@ -318,9 +318,9 @@ pub(crate) struct UserClassEntry {
     pub(crate) captures: Vec<CaptureSlot>,
     pub(crate) guards: ClassResolvedGuards,
     /// Flattened instance method table: method name -> `(defining_class_id, method_idx)`.
-    pub(crate) method_table: HashMap<Wtf8String, (UserClassId, u32)>,
+    pub(crate) method_table: HashMap<FlanStringAtom, (UserClassId, u32)>,
     /// Flattened static method table: method name -> `(defining_class_id, static_method_idx)`.
-    pub(crate) static_method_table: HashMap<Wtf8String, (UserClassId, u32)>,
+    pub(crate) static_method_table: HashMap<FlanStringAtom, (UserClassId, u32)>,
     /// Static levels from topmost user superclass down to this class.
     pub(crate) static_levels: Vec<StaticLevel>,
     pub(crate) ready: bool,
@@ -334,7 +334,7 @@ pub(crate) struct ObjectLevel {
     pub(crate) slots: Vec<CaptureSlot>,
     /// Instance variable `(name, cell_id)` pairs in declaration order for
     /// host `debug` state rendering.
-    pub(crate) var_cells: Vec<(Wtf8String, CellId)>,
+    pub(crate) var_cells: Vec<(FlanStringAtom, CellId)>,
 }
 
 /// Heap-allocated user-defined object instance.
@@ -360,7 +360,7 @@ pub(crate) struct FuncEntry {
     pub(crate) func_idx: FuncCodeId,
     pub(crate) iota_id: i64,
     pub(crate) vat_id: VatId,
-    pub(crate) name: Option<Wtf8String>,
+    pub(crate) name: Option<FlanStringAtom>,
     pub(crate) captures: Vec<CaptureSlot>,
     pub(crate) guards: Rc<ResolvedFnGuards>,
     /// Unresolved guard sources for a function created in Pass 1 of a `DefRun`.
@@ -369,7 +369,7 @@ pub(crate) struct FuncEntry {
 
 /// Heap-allocated breaker entry.
 pub(crate) struct BreakerEntry {
-    pub(crate) binding_name: Option<Wtf8String>,
+    pub(crate) binding_name: Option<FlanStringAtom>,
     pub(crate) active: bool,
     pub(crate) is_exit: bool,
     #[allow(dead_code)]
@@ -584,7 +584,7 @@ impl SessionHeap {
 
     /// Allocates a pending definition cell for a `fn`/`class` run whose reads
     /// fail with `DefinitionNotEvaluated` until settled.
-    pub(crate) fn alloc_pending_cell(&mut self, name: Wtf8String) -> CellId {
+    pub(crate) fn alloc_pending_cell(&mut self, name: FlanStringAtom) -> CellId {
         self.alloc_cell_inner(None, None, Some(name))
     }
 
@@ -592,7 +592,7 @@ impl SessionHeap {
         &mut self,
         value: Option<RuntimeValue>,
         guard: Option<RuntimeValue>,
-        pending_name: Option<Wtf8String>,
+        pending_name: Option<FlanStringAtom>,
     ) -> CellId {
         let entry = CellEntry {
             value,
@@ -714,14 +714,14 @@ impl SessionHeap {
         &mut self,
         iota_id: i64,
         vat_id: VatId,
-        binding_name: Option<Wtf8String>,
+        binding_name: Option<FlanStringAtom>,
     ) -> BreakerHandle {
         self.alloc_breaker_inner(iota_id, vat_id, binding_name, None, false)
     }
 
     /// Allocates the vat's `intrinsics.exit` breaker entry in the arena.
     pub(crate) fn alloc_exit_breaker(&mut self, iota_id: i64, vat_id: VatId) -> BreakerHandle {
-        let exit_name = Some(Wtf8String::from("exit"));
+        let exit_name = Some(FlanStringAtom::from("exit"));
         self.alloc_breaker_inner(iota_id, vat_id, exit_name.clone(), exit_name, true)
     }
 
@@ -729,8 +729,8 @@ impl SessionHeap {
         &mut self,
         iota_id: i64,
         vat_id: VatId,
-        binding_name: Option<Wtf8String>,
-        iota_name: Option<Wtf8String>,
+        binding_name: Option<FlanStringAtom>,
+        iota_name: Option<FlanStringAtom>,
         is_exit: bool,
     ) -> BreakerHandle {
         let entry = BreakerEntry {
@@ -875,8 +875,8 @@ impl SessionHeap {
         &mut self,
         iota: i64,
         vat_id: VatId,
-        name: Wtf8String,
-        iota_name: Option<Wtf8String>,
+        name: FlanStringAtom,
+        iota_name: Option<FlanStringAtom>,
         span: Option<Span>,
         kind: GuardKind,
     ) -> GuardHandle {

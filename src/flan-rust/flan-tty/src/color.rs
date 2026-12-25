@@ -5,7 +5,7 @@
 //! `ColorLuma.js`, and `src/flan-js/cli-common/export/ColorMode.js`.
 
 use flan_data_model::Value;
-use flan_util::{Wtf8String, content_of_wtf8, list_of};
+use flan_util::{FlanStringAtom, content_of_string, list_of};
 
 /// The three color depths a terminal may support.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -229,17 +229,17 @@ impl Color {
                 value.value_type().class_name()
             ));
         };
-        let text = s.to_one_form();
+        let text = s.to_atom();
         let Some(text) = text.as_ascii() else {
             return Err(format!(
                 "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
-                content_of_wtf8(s)
+                content_of_string(s)
             ));
         };
         Self::parse(text).ok_or_else(|| {
             format!(
                 "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
-                content_of_wtf8(s)
+                content_of_string(s)
             )
         })
     }
@@ -349,16 +349,16 @@ impl DepthColor {
     pub fn from_value(value: &Value) -> Result<Self, String> {
         match value {
             Value::String(s) => {
-                let color = s.to_one_form().as_ascii().and_then(Color::parse).ok_or_else(|| {
+                let color = s.to_atom().as_ascii().and_then(Color::parse).ok_or_else(|| {
                     format!(
                         "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
-                        content_of_wtf8(s)
+                        content_of_string(s)
                     )
                 })?;
                 Ok(Self::from_color(color))
             }
             Value::Record(rec) => {
-                let unknown: Vec<&Wtf8String> = rec
+                let unknown: Vec<&FlanStringAtom> = rec
                     .iter()
                     .map(|(k, _)| k)
                     .filter(|k| !matches!(k.as_ascii(), Some("ansi16" | "xterm256" | "rgb")))
@@ -381,7 +381,7 @@ impl DepthColor {
 
                 for (key, member) in rec.iter() {
                     let parsed = match member {
-                        Value::String(s) => s.to_one_form().as_ascii().and_then(Color::parse),
+                        Value::String(s) => s.to_atom().as_ascii().and_then(Color::parse),
                         _ => None,
                     };
                     match key.as_ascii() {

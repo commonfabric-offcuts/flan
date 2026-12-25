@@ -22,14 +22,14 @@ use flan_fval1::{
 };
 use flan_parse::{
     CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax, lower_program,
-    parse_imports_wtf8, parse_program_wtf8_with_options, prelude_scope_bindings,
+    parse_imports_string, parse_program_string_with_options, prelude_scope_bindings,
 };
 use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
 use flan_util::{
-    LineTally, SOURCE_PRELUDE, SOURCE_TEXT, Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8,
-    exceeds_utf16_len, list_of, wtf8_utf16_len,
+    FlanString, FlanStringAtom, FlanStringAtomBuf, LineTally, SOURCE_PRELUDE, SOURCE_TEXT,
+    content_of_string, exceeds_utf16_len, list_of, wtf8_utf16_len,
 };
 use num_bigint::BigInt;
 
@@ -46,13 +46,13 @@ use self::fvj1::{parse_fvj1_value, write_fvj1_value};
 use self::json::{parse_json_value, write_json_value};
 
 #[cfg(test)]
-pub(crate) fn parse_fvj1_for_test(text: &Wtf8Text) -> Result<Value, SyntaxError> {
+pub(crate) fn parse_fvj1_for_test(text: &FlanString) -> Result<Value, SyntaxError> {
     parse_fvj1_value(&text.to_utf8_bytes())
 }
 
 #[cfg(test)]
 pub(crate) fn parse_json_for_test(
-    text: &Wtf8String,
+    text: &FlanStringAtom,
     allow_comments: bool,
 ) -> Result<Value, SyntaxError> {
     parse_json_value(&text.to_utf8_bytes(), allow_comments)
@@ -114,9 +114,9 @@ const INSPECT_KEYWORDS: &[&str] = &[
 /// `ObjectLacksMethod`.
 pub(crate) fn eval_data_format_method(
     df: DataFormatKind,
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     current_vat: VatId,
     next_iota_id: &mut i64,
     interrupt: Option<&InterruptSource>,
@@ -179,21 +179,21 @@ pub(crate) fn eval_data_format_method(
 }
 
 fn check_allowed_keywords(
-    method_name: &Wtf8String,
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    method_name: &FlanStringAtom,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     allowed: &[&str],
 ) -> Result<(), EvalError> {
     if keywords
         .keys()
         .any(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
     {
-        let keys: Vec<Wtf8String> = keywords
+        let keys: Vec<FlanStringAtom> = keywords
             .keys()
             .filter(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
             .cloned()
             .collect();
         return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: Some(method_name.clone()),
             keys,
         })));
@@ -202,13 +202,13 @@ fn check_allowed_keywords(
 }
 
 fn check_method_arity(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     expected: usize,
     actual: usize,
 ) -> Result<(), EvalError> {
     if actual != expected {
         return Err(EvalError::Runtime(problem_err(Problem::ArgCount {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: Some(method_name.clone()),
             min: BigInt::from(expected),
             max: Some(BigInt::from(expected)),
@@ -219,25 +219,25 @@ fn check_method_arity(
 }
 
 fn method_arg_class(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     index: usize,
     expected: &[&'static str],
     actual: &RuntimeValue,
 ) -> RuntimeError {
     problem_err(Problem::ArgWrongClass {
-        callee: Wtf8String::from("method"),
+        callee: FlanStringAtom::from("method"),
         name: method_name.clone(),
         index: BigInt::from(index),
-        expected: expected.iter().map(|&s| Wtf8String::from(s)).collect(),
-        class_name: Wtf8String::from(actual.class_name().as_ref()),
+        expected: expected.iter().map(|&s| FlanStringAtom::from(s)).collect(),
+        class_name: FlanStringAtom::from(actual.class_name().as_ref()),
     })
 }
 
 fn eval_reader(
     df: DataFormatKind,
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     current_vat: VatId,
     next_iota_id: &mut i64,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -247,13 +247,13 @@ fn eval_reader(
     check_allowed_keywords(method_name, keywords, allowed)?;
 
     let split_mode = if allow_split {
-        if let Some(split_val) = keywords.get(&Wtf8String::from("split")) {
+        if let Some(split_val) = keywords.get(&FlanStringAtom::from("split")) {
             let RuntimeValue::Data(Value::Symbol(sym)) = split_val else {
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                    key: Wtf8String::from("split"),
-                    expected: vec![Wtf8String::from("Symbol")],
-                    class_name: Wtf8String::from(split_val.class_name().as_ref()),
-                    subject: Wtf8String::from("keyword"),
+                    key: FlanStringAtom::from("split"),
+                    expected: vec![FlanStringAtom::from("Symbol")],
+                    class_name: FlanStringAtom::from(split_val.class_name().as_ref()),
+                    subject: FlanStringAtom::from("keyword"),
                 })));
             };
             match sym.as_ascii() {
@@ -263,7 +263,7 @@ fn eval_reader(
                 Some("nullTerminated") => (false, true),
                 _ => {
                     return Err(EvalError::Runtime(problem_err(Problem::ReadSplitUnknown {
-                        name: sym.as_wtf8().clone(),
+                        name: sym.as_atom().clone(),
                     })));
                 }
             }
@@ -325,9 +325,9 @@ fn eval_reader(
 
 fn eval_read_to_end(
     df: DataFormatKind,
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(method_name, keywords, &[])?;
@@ -376,22 +376,22 @@ fn eval_read_to_end(
 
 fn eval_parse(
     df: DataFormatKind,
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(method_name, keywords, &["path"])?;
 
-    let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
-        None => Wtf8String::from(SOURCE_TEXT),
+    let raw_path: FlanStringAtom = match keywords.get(&FlanStringAtom::from("path")) {
+        None => FlanStringAtom::from(SOURCE_TEXT),
         Some(RuntimeValue::Data(Value::String(s))) => s.clone().into(),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("path"),
-                expected: vec![Wtf8String::from("String")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
+                key: FlanStringAtom::from("path"),
+                expected: vec![FlanStringAtom::from("String")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                subject: FlanStringAtom::from("keyword"),
             })));
         }
     };
@@ -422,7 +422,7 @@ fn eval_parse(
         )
     };
     let val = match df {
-        DataFormatKind::String => Value::string(Wtf8String::from_utf8_bytes(&text)),
+        DataFormatKind::String => Value::string(FlanStringAtom::from_utf8_bytes(&text)),
         DataFormatKind::Fval1 => parse_value_wtf8(&text, None).map_err(wrap_err)?,
         DataFormatKind::Json => parse_json_value(&text, false).map_err(wrap_err)?,
         DataFormatKind::Jsonc => parse_json_value(&text, true).map_err(wrap_err)?,
@@ -450,9 +450,9 @@ impl FlanCodeForm {
 }
 
 fn eval_flan_code_parse(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(
@@ -461,66 +461,66 @@ fn eval_flan_code_parse(
         &["form", "itemName", "path", "prelude"],
     )?;
 
-    let form = match keywords.get(&Wtf8String::from("form")) {
+    let form = match keywords.get(&FlanStringAtom::from("form")) {
         None => FlanCodeForm::Program,
         Some(RuntimeValue::Data(Value::Symbol(sym))) => match sym.as_ascii() {
             Some("program") => FlanCodeForm::Program,
             Some("topLevel") => FlanCodeForm::TopLevel,
             Some("expression") => FlanCodeForm::Expression,
             _ => {
-                let mut actual = Wtf8Buf::from("`@");
-                actual.push_wtf8(sym.as_wtf8());
+                let mut actual = FlanStringAtomBuf::from("`@");
+                actual.push_string(sym.as_atom());
                 actual.push_str("`");
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
-                    key: Wtf8String::from("form"),
-                    expected: Wtf8String::from("`@program`, `@topLevel`, or `@expression`"),
-                    actual: actual.into_string(),
-                    subject: Wtf8String::from("keyword"),
+                    key: FlanStringAtom::from("form"),
+                    expected: FlanStringAtom::from("`@program`, `@topLevel`, or `@expression`"),
+                    actual: actual.into_atom(),
+                    subject: FlanStringAtom::from("keyword"),
                 })));
             }
         },
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("form"),
-                expected: vec![Wtf8String::from("Symbol")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
+                key: FlanStringAtom::from("form"),
+                expected: vec![FlanStringAtom::from("Symbol")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                subject: FlanStringAtom::from("keyword"),
             })));
         }
     };
 
-    let item_name = match keywords.get(&Wtf8String::from("itemName")) {
+    let item_name = match keywords.get(&FlanStringAtom::from("itemName")) {
         None => None,
-        Some(RuntimeValue::Data(Value::Symbol(sym))) => Some(sym.as_wtf8().clone()),
+        Some(RuntimeValue::Data(Value::Symbol(sym))) => Some(sym.as_atom().clone()),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("itemName"),
-                expected: vec![Wtf8String::from("Symbol")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
+                key: FlanStringAtom::from("itemName"),
+                expected: vec![FlanStringAtom::from("Symbol")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                subject: FlanStringAtom::from("keyword"),
             })));
         }
     };
 
-    let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
-        None => Wtf8String::from(SOURCE_TEXT),
+    let raw_path: FlanStringAtom = match keywords.get(&FlanStringAtom::from("path")) {
+        None => FlanStringAtom::from(SOURCE_TEXT),
         Some(RuntimeValue::Data(Value::String(s))) => s.clone().into(),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("path"),
-                expected: vec![Wtf8String::from("String")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
+                key: FlanStringAtom::from("path"),
+                expected: vec![FlanStringAtom::from("String")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                subject: FlanStringAtom::from("keyword"),
             })));
         }
     };
 
-    let extra_prelude = match keywords.get(&Wtf8String::from("prelude")) {
+    let extra_prelude = match keywords.get(&FlanStringAtom::from("prelude")) {
         None => Vec::new(),
         Some(RuntimeValue::Data(Value::String(s))) => {
             let univ_scope = prelude_scope_bindings(&[]);
-            let prelude_path = Wtf8String::from(SOURCE_PRELUDE);
-            parse_imports_wtf8(s, Some(SOURCE_PRELUDE), &univ_scope).map_err(|e| match e {
+            let prelude_path = FlanStringAtom::from(SOURCE_PRELUDE);
+            parse_imports_string(s, Some(SOURCE_PRELUDE), &univ_scope).map_err(|e| match e {
                 ParseError::Syntax(syn) => EvalError::Runtime(
                     syn.into_runtime_error_with_path(
                         Some(DataFormatKind::FlanCode.name()),
@@ -534,28 +534,28 @@ fn eval_flan_code_parse(
         }
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                key: Wtf8String::from("prelude"),
-                expected: vec![Wtf8String::from("String")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
+                key: FlanStringAtom::from("prelude"),
+                expected: vec![FlanStringAtom::from("String")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                subject: FlanStringAtom::from("keyword"),
             })));
         }
     };
 
     if item_name.is_some() && form != FlanCodeForm::TopLevel {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
-            key: Wtf8String::from("form"),
-            expected: Wtf8String::from("`@topLevel` with `itemName`"),
-            actual: Wtf8String::from(format!("`@{}`", form.as_str())),
-            subject: Wtf8String::from("keyword"),
+            key: FlanStringAtom::from("form"),
+            expected: FlanStringAtom::from("`@topLevel` with `itemName`"),
+            actual: FlanStringAtom::from(format!("`@{}`", form.as_str())),
+            subject: FlanStringAtom::from("keyword"),
         })));
     }
 
-    let text: Cow<'_, Wtf8Text> = match &args[0] {
+    let text: Cow<'_, FlanString> = match &args[0] {
         RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
         RuntimeValue::Data(Value::Blob(b)) => {
             let bytes = utf8_bytes_of_blob(b, DataFormatKind::FlanCode.name(), &raw_path)?;
-            Cow::Owned(Wtf8String::from_utf8_bytes(&bytes).into())
+            Cow::Owned(FlanStringAtom::from_utf8_bytes(&bytes).into())
         }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
@@ -597,7 +597,7 @@ fn eval_flan_code_parse(
         bound_inside: item_name.clone(),
     };
 
-    let program = parse_program_wtf8_with_options(
+    let program = parse_program_string_with_options(
         &text,
         Some(&path_lossy),
         mode,
@@ -622,10 +622,10 @@ fn eval_flan_code_parse(
     .map_err(wrap_parse_err)?;
     if form == FlanCodeForm::Expression && !program.is_single_expr {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
-            key: Wtf8String::from("form"),
-            expected: Wtf8String::from("for one expression"),
-            actual: Wtf8String::from("`@expression` for statements"),
-            subject: Wtf8String::from("keyword"),
+            key: FlanStringAtom::from("form"),
+            expected: FlanStringAtom::from("for one expression"),
+            actual: FlanStringAtom::from("`@expression` for statements"),
+            subject: FlanStringAtom::from("keyword"),
         })));
     }
 
@@ -639,7 +639,7 @@ fn eval_flan_code_parse(
 fn utf8_bytes_of_blob<'a>(
     blob: &'a FabricBlob,
     format_name: &'static str,
-    raw_path: &Wtf8String,
+    raw_path: &FlanStringAtom,
 ) -> Result<Cow<'a, [u8]>, EvalError> {
     let bytes = blob.to_bytes();
     match std::str::from_utf8(&bytes) {
@@ -686,9 +686,9 @@ enum WidthSpec {
 }
 
 fn parse_limit_option(
-    key: &Wtf8String,
+    key: &FlanStringAtom,
     value: &RuntimeValue,
-    subject: &Wtf8String,
+    subject: &FlanStringAtom,
 ) -> Result<Option<usize>, EvalError> {
     match value {
         RuntimeValue::Data(Value::Int(n)) => {
@@ -698,8 +698,8 @@ fn parse_limit_option(
             }
             Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                 key: key.clone(),
-                expected: Wtf8String::from("a positive integer or `@none`"),
-                actual: Wtf8String::from(bi.to_string()),
+                expected: FlanStringAtom::from("a positive integer or `@none`"),
+                actual: FlanStringAtom::from(bi.to_string()),
                 subject: subject.clone(),
             })))
         }
@@ -709,15 +709,15 @@ fn parse_limit_option(
             }
             Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                 key: key.clone(),
-                expected: Wtf8String::from("a positive integer or `@none`"),
-                actual: Wtf8String::from(format!("`@{}`", content_of_wtf8(sym.as_wtf8()))),
+                expected: FlanStringAtom::from("a positive integer or `@none`"),
+                actual: FlanStringAtom::from(format!("`@{}`", content_of_string(sym.as_atom()))),
                 subject: subject.clone(),
             })))
         }
         _ => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
             key: key.clone(),
-            expected: vec![Wtf8String::from("Int"), Wtf8String::from("Symbol")],
-            class_name: Wtf8String::from(value.class_name().as_ref()),
+            expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("Symbol")],
+            class_name: FlanStringAtom::from(value.class_name().as_ref()),
             subject: subject.clone(),
         }))),
     }
@@ -725,11 +725,11 @@ fn parse_limit_option(
 
 fn parse_write_options<'a>(
     df: DataFormatKind,
-    keywords: &'a BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &'a BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<WriteOptions<'a>, EvalError> {
     let format_name = df.name();
-    let subject = Wtf8String::from("keyword");
-    let mut layout_sym: Option<Wtf8String> = None;
+    let subject = FlanStringAtom::from("keyword");
+    let mut layout_sym: Option<FlanStringAtom> = None;
     let mut prefixed: Option<bool> = None;
     let mut indent: Option<usize> = None;
     let mut incremental_writes = false;
@@ -747,26 +747,26 @@ fn parse_write_options<'a>(
                 let RuntimeValue::Data(Value::Symbol(sym)) = value else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
-                        expected: vec![Wtf8String::from("Symbol")],
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        expected: vec![FlanStringAtom::from("Symbol")],
+                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         subject,
                     })));
                 };
                 if !matches!(sym.as_ascii(), Some("compact" | "indented")) {
                     return Err(EvalError::Runtime(problem_err(
                         Problem::PrintLayoutUnknown {
-                            name: sym.as_wtf8().clone(),
+                            name: sym.as_atom().clone(),
                         },
                     )));
                 }
-                layout_sym = Some(sym.as_wtf8().clone());
+                layout_sym = Some(sym.as_atom().clone());
             }
             Some("prefixed") => {
                 let RuntimeValue::Data(Value::Boolean(b)) = value else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
-                        expected: vec![Wtf8String::from("Boolean")],
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        expected: vec![FlanStringAtom::from("Boolean")],
+                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         subject,
                     })));
                 };
@@ -776,8 +776,8 @@ fn parse_write_options<'a>(
                 let RuntimeValue::Data(Value::Int(n)) = value else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
-                        expected: vec![Wtf8String::from("Int")],
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        expected: vec![FlanStringAtom::from("Int")],
+                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         subject,
                     })));
                 };
@@ -785,10 +785,10 @@ fn parse_write_options<'a>(
                 if bi < &BigInt::from(MIN_INDENT) || bi > &BigInt::from(MAX_INDENT) {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                         key: key.clone(),
-                        expected: Wtf8String::from(format!(
+                        expected: FlanStringAtom::from(format!(
                             "an integer from {MIN_INDENT} through {MAX_INDENT}"
                         )),
-                        actual: Wtf8String::from(bi.to_string()),
+                        actual: FlanStringAtom::from(bi.to_string()),
                         subject,
                     })));
                 }
@@ -798,8 +798,8 @@ fn parse_write_options<'a>(
                 let RuntimeValue::Data(Value::Boolean(b)) = value else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
-                        expected: vec![Wtf8String::from("Boolean")],
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        expected: vec![FlanStringAtom::from("Boolean")],
+                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         subject,
                     })));
                 };
@@ -812,8 +812,8 @@ fn parse_write_options<'a>(
                 ) {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
-                        expected: vec![Wtf8String::from("Record")],
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        expected: vec![FlanStringAtom::from("Record")],
+                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         subject,
                     })));
                 }
@@ -827,7 +827,7 @@ fn parse_write_options<'a>(
                     if sym.as_ascii() != Some("none") {
                         return Err(EvalError::Runtime(problem_err(Problem::WidthUnknown {
                             subject,
-                            name: sym.as_wtf8().clone(),
+                            name: sym.as_atom().clone(),
                         })));
                     }
                     width = Some(WidthSpec::Unlimited);
@@ -835,8 +835,8 @@ fn parse_write_options<'a>(
                 _ => {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: key.clone(),
-                        expected: vec![Wtf8String::from("Int"), Wtf8String::from("Symbol")],
-                        class_name: Wtf8String::from(value.class_name().as_ref()),
+                        expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("Symbol")],
+                        class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         subject,
                     })));
                 }
@@ -857,7 +857,7 @@ fn parse_write_options<'a>(
                 max_lines = Some(parse_limit_option(key, value, &subject)?);
             }
             _ => {
-                let keys: Vec<Wtf8String> = keywords
+                let keys: Vec<FlanStringAtom> = keywords
                     .keys()
                     .filter(|k| {
                         !matches!(
@@ -891,8 +891,8 @@ fn parse_write_options<'a>(
     if df == DataFormatKind::Fvj1 && layout_sym.is_some() {
         return Err(EvalError::Runtime(problem_err(
             Problem::OptionNotForFormat {
-                key: Wtf8String::from("layout"),
-                format_name: Wtf8String::from(format_name),
+                key: FlanStringAtom::from("layout"),
+                format_name: FlanStringAtom::from(format_name),
                 subject,
             },
         )));
@@ -900,8 +900,8 @@ fn parse_write_options<'a>(
     if prefixed.is_some() && !takes_prefix {
         return Err(EvalError::Runtime(problem_err(
             Problem::OptionNotForFormat {
-                key: Wtf8String::from("prefixed"),
-                format_name: Wtf8String::from(format_name),
+                key: FlanStringAtom::from("prefixed"),
+                format_name: FlanStringAtom::from(format_name),
                 subject,
             },
         )));
@@ -909,16 +909,17 @@ fn parse_write_options<'a>(
     if indent.is_some() && df == DataFormatKind::Fvj1 {
         return Err(EvalError::Runtime(problem_err(
             Problem::OptionNotForFormat {
-                key: Wtf8String::from("indent"),
-                format_name: Wtf8String::from(format_name),
+                key: FlanStringAtom::from("indent"),
+                format_name: FlanStringAtom::from(format_name),
                 subject,
             },
         )));
     }
-    if indent.is_some() && layout_sym.as_ref().and_then(Wtf8String::as_ascii) == Some("compact") {
+    if indent.is_some() && layout_sym.as_ref().and_then(FlanStringAtom::as_ascii) == Some("compact")
+    {
         return Err(EvalError::Runtime(problem_err(Problem::OptionExcluded {
-            key: Wtf8String::from("indent"),
-            other: Wtf8String::from("layout: @compact"),
+            key: FlanStringAtom::from("indent"),
+            other: FlanStringAtom::from("layout: @compact"),
             subject,
         })));
     }
@@ -935,24 +936,24 @@ fn parse_write_options<'a>(
         if let Some(limit_key) = first_limit {
             return Err(EvalError::Runtime(problem_err(
                 Problem::OptionNotForFormat {
-                    key: Wtf8String::from(limit_key),
-                    format_name: Wtf8String::from(format_name),
+                    key: FlanStringAtom::from(limit_key),
+                    format_name: FlanStringAtom::from(format_name),
                     subject,
                 },
             )));
         }
     } else if max_lines.is_some()
-        && layout_sym.as_ref().and_then(Wtf8String::as_ascii) == Some("compact")
+        && layout_sym.as_ref().and_then(FlanStringAtom::as_ascii) == Some("compact")
     {
         return Err(EvalError::Runtime(problem_err(Problem::OptionExcluded {
-            key: Wtf8String::from("maxLines"),
-            other: Wtf8String::from("layout: @compact"),
+            key: FlanStringAtom::from("maxLines"),
+            other: FlanStringAtom::from("layout: @compact"),
             subject,
         })));
     }
 
     let layout = if df == DataFormatKind::Fvj1
-        || layout_sym.as_ref().and_then(Wtf8String::as_ascii) == Some("compact")
+        || layout_sym.as_ref().and_then(FlanStringAtom::as_ascii) == Some("compact")
     {
         Layout::Compact
     } else {
@@ -993,10 +994,10 @@ fn parse_explicit_style(
         None => None,
         Some(val) => Some(parse_palette_runtime_value(val).map_err(|why| {
             EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-                key: Wtf8String::from("palette"),
-                expected: Wtf8String::from("a palette record"),
-                why: Wtf8String::from(why),
-                subject: Wtf8String::from(subject),
+                key: FlanStringAtom::from("palette"),
+                expected: FlanStringAtom::from("a palette record"),
+                why: FlanStringAtom::from(why),
+                subject: FlanStringAtom::from(subject),
             }))
         })?),
     };
@@ -1007,12 +1008,12 @@ fn parse_explicit_style(
         Some(WidthSpec::Int(bi)) => {
             if bi < &BigInt::from(MIN_WIDTH) || bi > &BigInt::from(MAX_WIDTH) {
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
-                    key: Wtf8String::from("width"),
-                    expected: Wtf8String::from(format!(
+                    key: FlanStringAtom::from("width"),
+                    expected: FlanStringAtom::from(format!(
                         "an integer from {MIN_WIDTH} through {MAX_WIDTH}, or `@none`"
                     )),
-                    actual: Wtf8String::from(bi.to_string()),
-                    subject: Wtf8String::from(subject),
+                    actual: FlanStringAtom::from(bi.to_string()),
+                    subject: FlanStringAtom::from(subject),
                 })));
             }
             let cols = usize::try_from(bi).expect("MIN_WIDTH..=MAX_WIDTH fits usize");
@@ -1037,7 +1038,7 @@ fn parse_palette_runtime_value(val: &RuntimeValue) -> Result<Palette, String> {
     match val {
         RuntimeValue::Data(v) => Palette::from_value(v),
         RuntimeValue::RuntimeRecord(map) => {
-            let unknown: Vec<&Wtf8String> = map
+            let unknown: Vec<&FlanStringAtom> = map
                 .keys()
                 .filter(|k| k.as_ascii().and_then(PaletteKey::from_name).is_none())
                 .collect();
@@ -1080,10 +1081,10 @@ fn build_standalone_renderer(
     let renderer =
         AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(|why| {
             EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-                key: Wtf8String::from("palette"),
-                expected: Wtf8String::from("a palette record"),
-                why: Wtf8String::from(why),
-                subject: Wtf8String::from(subject),
+                key: FlanStringAtom::from("palette"),
+                expected: FlanStringAtom::from("a palette record"),
+                why: FlanStringAtom::from(why),
+                subject: FlanStringAtom::from(subject),
             }))
         })?;
     Ok(Some(renderer))
@@ -1115,10 +1116,10 @@ fn build_stream_renderer(
 
     let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width).map_err(|why| {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-            key: Wtf8String::from("palette"),
-            expected: Wtf8String::from("a palette record"),
-            why: Wtf8String::from(why),
-            subject: Wtf8String::from(subject),
+            key: FlanStringAtom::from("palette"),
+            expected: FlanStringAtom::from("a palette record"),
+            why: FlanStringAtom::from(why),
+            subject: FlanStringAtom::from(subject),
         }))
     })?;
     Ok(Some(renderer))
@@ -1126,9 +1127,9 @@ fn build_stream_renderer(
 
 fn eval_write(
     df: DataFormatKind,
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     check_method_arity(method_name, 2, args.len())?;
@@ -1160,9 +1161,9 @@ fn eval_write(
 /// the plain `debug` rendering of `value` with user-object state and no
 /// trailing newline.
 pub(crate) fn eval_debugger_inspect(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     heap: &SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -1186,9 +1187,9 @@ pub(crate) fn eval_debugger_inspect(
 /// Evaluates `debugger.inspectTo(value, stream, ...)` (value first, stream
 /// second), writing `value` in `debug` form with user-object state to `stream`.
 pub(crate) fn eval_debugger_inspect_to(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     heap: &SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -1198,9 +1199,9 @@ pub(crate) fn eval_debugger_inspect_to(
 /// Evaluates `debugger.format.write(stream, value, ...)` (stream first, value
 /// second), writing `value` in `debug` form with user-object state to `stream`.
 pub(crate) fn eval_debugger_format_write(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     heap: &SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -1208,10 +1209,10 @@ pub(crate) fn eval_debugger_format_write(
 }
 
 fn write_with_state_to(
-    method_name: &Wtf8String,
+    method_name: &FlanStringAtom,
     stream_arg_index: usize,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     heap: &SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -1260,19 +1261,19 @@ pub(crate) fn render_styled_print_str(
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
     ) {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-            key: Wtf8String::from("style"),
-            expected: vec![Wtf8String::from("Record")],
-            class_name: Wtf8String::from(style_val.class_name().as_ref()),
-            subject: Wtf8String::from("keyword"),
+            key: FlanStringAtom::from("style"),
+            expected: vec![FlanStringAtom::from("Record")],
+            class_name: FlanStringAtom::from(style_val.class_name().as_ref()),
+            subject: FlanStringAtom::from("keyword"),
         })));
     }
 
     let span_style = parse_style_runtime_value(style_val).map_err(|why| {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
-            key: Wtf8String::from("style"),
-            expected: Wtf8String::from("a style record"),
-            why: Wtf8String::from(why),
-            subject: Wtf8String::from("print"),
+            key: FlanStringAtom::from("style"),
+            expected: FlanStringAtom::from("a style record"),
+            why: FlanStringAtom::from(why),
+            subject: FlanStringAtom::from("print"),
         }))
     })?;
 
@@ -1299,7 +1300,7 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
     match val {
         RuntimeValue::Data(v) => Style::from_value(v),
         RuntimeValue::RuntimeRecord(map) => {
-            let unknown: Vec<&Wtf8String> = map
+            let unknown: Vec<&FlanStringAtom> = map
                 .keys()
                 .filter(|k| !matches!(k.as_ascii(), Some("background" | "bold" | "color" | "dim")))
                 .collect();
@@ -1362,23 +1363,23 @@ fn parse_style_runtime_value(val: &RuntimeValue) -> Result<Style, String> {
 pub(crate) fn render_value_in_format(
     df: DataFormatKind,
     value: &RuntimeValue,
-    options: &BTreeMap<Wtf8String, RuntimeValue>,
-) -> Result<Wtf8String, EvalError> {
+    options: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<FlanStringAtom, EvalError> {
     let mut all = options.clone();
-    let has_layout = all.contains_key(&Wtf8String::from("layout"));
-    let has_indent = all.contains_key(&Wtf8String::from("indent"));
-    let has_max_lines = all.contains_key(&Wtf8String::from("maxLines"));
+    let has_layout = all.contains_key(&FlanStringAtom::from("layout"));
+    let has_indent = all.contains_key(&FlanStringAtom::from("indent"));
+    let has_max_lines = all.contains_key(&FlanStringAtom::from("maxLines"));
     if df != DataFormatKind::Fvj1 && !has_layout && !has_indent && !has_max_lines {
         all.insert(
-            Wtf8String::from("layout"),
-            RuntimeValue::Data(Value::symbol(Wtf8String::from("compact"))?),
+            FlanStringAtom::from("layout"),
+            RuntimeValue::Data(Value::symbol(FlanStringAtom::from("compact"))?),
         );
     }
     let opts = parse_write_options(df, &all)?;
     let (explicit_palette, explicit_width) = parse_explicit_style(&opts, "print")?;
     let renderer = build_standalone_renderer(explicit_palette, explicit_width, "print")?;
     let text = render_formatted_string(df, value, &opts, renderer.as_ref(), None)?;
-    Ok(Wtf8String::from(text))
+    Ok(FlanStringAtom::from(text))
 }
 
 fn render_formatted_string(

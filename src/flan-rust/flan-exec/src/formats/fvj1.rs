@@ -15,8 +15,8 @@ use flan_fval1::{
     StreamOrigin, StreamParseError, StreamUtf8Buf, SyntaxError, SyntaxLocation,
 };
 use flan_util::{
-    Wtf8String, Wtf8Text, content_of, content_of_wtf8, decode_base64url, encode_base64url, is_tag,
-    is_type_tag,
+    FlanString, FlanStringAtom, content_of, content_of_string, decode_base64url, encode_base64url,
+    is_tag, is_type_tag,
 };
 use num_bigint::BigInt;
 
@@ -196,7 +196,7 @@ impl StandardPickleKind {
 }
 
 struct StandardPayloadProblem {
-    key: Option<Wtf8String>,
+    key: Option<FlanStringAtom>,
     detail: String,
     wrong_field_type: Option<FieldType>,
     not_record: bool,
@@ -223,7 +223,7 @@ fn val_class_name(val: ValRef<'_>) -> String {
     }
 }
 
-fn val_as_str(val: ValRef<'_>) -> Option<&Wtf8Text> {
+fn val_as_str(val: ValRef<'_>) -> Option<&FlanString> {
     match val {
         ValRef::Data(Value::String(s)) | ValRef::Runtime(RuntimeValue::Data(Value::String(s))) => {
             Some(s)
@@ -242,7 +242,7 @@ fn check_standard_pickle_payload(
         other => other,
     };
 
-    let entries: Vec<(&Wtf8String, ValRef<'_>)> = match norm {
+    let entries: Vec<(&FlanStringAtom, ValRef<'_>)> = match norm {
         ValRef::Data(Value::Record(rec)) | ValRef::DataRecord(rec) => {
             rec.iter().map(|(k, v)| (k, ValRef::Data(v))).collect()
         }
@@ -266,14 +266,14 @@ fn check_standard_pickle_payload(
 
     let required_keys = kind.required_keys();
     let mut required_seen = 0usize;
-    let mut empty_key: Option<&Wtf8String> = None;
+    let mut empty_key: Option<&FlanStringAtom> = None;
 
     for (key, val) in &entries {
         let field = key.as_ascii().and_then(|s| kind.field_for(s));
         let Some(field) = field else {
             return Some(StandardPayloadProblem {
                 key: Some((*key).clone()),
-                detail: format!("unexpected property `{}`.", content_of_wtf8(key)),
+                detail: format!("unexpected property `{}`.", content_of_string(key)),
                 wrong_field_type: None,
                 not_record: false,
             });
@@ -284,7 +284,7 @@ fn check_standard_pickle_payload(
                 key: Some((*key).clone()),
                 detail: format!(
                     "`{}` must be {}; got a value of class `{}`.",
-                    content_of_wtf8(key),
+                    content_of_string(key),
                     a_class(field.ty.class_name()),
                     content_of(&actual)
                 ),
@@ -317,7 +317,7 @@ fn check_standard_pickle_payload(
     if let Some(ek) = empty_key {
         return Some(StandardPayloadProblem {
             key: Some(ek.clone()),
-            detail: format!("`{}` must be non-empty.", content_of_wtf8(ek)),
+            detail: format!("`{}` must be non-empty.", content_of_string(ek)),
             wrong_field_type: None,
             not_record: false,
         });
@@ -329,7 +329,7 @@ fn check_standard_pickle_payload(
                 .iter()
                 .find(|(k, _)| k.as_ascii() == Some(name))
                 .and_then(|(_, v)| val_as_str(*v))
-                .map(|text| text.to_one_form())
+                .map(|text| text.to_atom())
         };
         let reason = get("reason").expect("required string checked");
         let error_kind = get("errorKind");
@@ -343,7 +343,7 @@ fn check_standard_pickle_payload(
                 key: None,
                 detail: format!(
                     "Unknown unavailable reason: `{}`.",
-                    content_of_wtf8(&reason)
+                    content_of_string(&reason)
                 ),
                 wrong_field_type: None,
                 not_record: false,
@@ -364,7 +364,10 @@ fn check_standard_pickle_payload(
             {
                 return Some(StandardPayloadProblem {
                     key: None,
-                    detail: format!("Unknown unavailable error kind: `{}`.", content_of_wtf8(ek)),
+                    detail: format!(
+                        "Unknown unavailable error kind: `{}`.",
+                        content_of_string(ek)
+                    ),
                     wrong_field_type: None,
                     not_record: false,
                 });
@@ -374,7 +377,7 @@ fn check_standard_pickle_payload(
                 key: None,
                 detail: format!(
                     "Unavailable reason `{}` does not take an error kind.",
-                    content_of_wtf8(&reason)
+                    content_of_string(&reason)
                 ),
                 wrong_field_type: None,
                 not_record: false,
@@ -384,7 +387,7 @@ fn check_standard_pickle_payload(
                 key: None,
                 detail: format!(
                     "Unavailable reason `{}` does not take a message.",
-                    content_of_wtf8(&reason)
+                    content_of_string(&reason)
                 ),
                 wrong_field_type: None,
                 not_record: false,
@@ -468,7 +471,7 @@ enum Fvj1WriteTask<'a> {
         levels: usize,
         literal: bool,
     },
-    EncodedString(SpanKind, &'a Wtf8String),
+    EncodedString(SpanKind, &'a FlanStringAtom),
     Emit(SpanKind, Cow<'static, str>),
 }
 
@@ -485,7 +488,7 @@ fn push_open_tagged(stack: &mut Vec<Fvj1WriteTask<'_>>, key: &str) {
     stack.push(Fvj1WriteTask::Emit(
         SpanKind::Type,
         Cow::Owned(
-            json_string_text(&Wtf8String::from(full), "fvj1")
+            json_string_text(&FlanStringAtom::from(full), "fvj1")
                 .expect("writer tag has no split surrogate pair"),
         ),
     ));
@@ -501,21 +504,21 @@ fn emit_open_tagged(sink: &mut dyn OutputSink, key: &str) {
     sink.emit(SpanKind::Delimiter, "{");
     sink.emit(
         SpanKind::Type,
-        &json_string_text(&Wtf8String::from(full), "fvj1")
+        &json_string_text(&FlanStringAtom::from(full), "fvj1")
             .expect("writer tag has no split surrogate pair"),
     );
     sink.emit(SpanKind::Punctuation, ":");
 }
 
 fn check_fvj1_pickle_writable<'a>(
-    tag: &'a Wtf8String,
+    tag: &'a FlanStringAtom,
     payload: ValRef<'_>,
 ) -> Result<&'a str, RuntimeError> {
     let tag_s = tag.as_ascii().unwrap_or("");
     if !is_type_tag(tag_s) {
         return Err(problem_err(Problem::TagNotWritable {
-            format_name: Wtf8String::from("fvj1"),
-            kind: Wtf8String::from("pickle"),
+            format_name: FlanStringAtom::from("fvj1"),
+            kind: FlanStringAtom::from("pickle"),
             tag: tag.clone(),
         }));
     }
@@ -527,7 +530,7 @@ fn check_fvj1_pickle_writable<'a>(
     if let Some(&(unit, _)) = STANDARD_QUANT_UNITS.iter().find(|&&(_, ft)| ft == tag_s) {
         return Err(problem_err(Problem::Fvj1TagIsQuantForm {
             tag: tag.clone(),
-            unit: Wtf8String::from(unit),
+            unit: FlanStringAtom::from(unit),
         }));
     }
     if let Some(std_kind) = StandardPickleKind::from_tag(tag_s)
@@ -535,7 +538,7 @@ fn check_fvj1_pickle_writable<'a>(
     {
         return Err(problem_err(Problem::Fvj1PayloadInvalid {
             tag: tag.clone(),
-            detail: Wtf8String::from(problem.detail),
+            detail: FlanStringAtom::from(problem.detail),
         }));
     }
     Ok(tag_s)
@@ -609,7 +612,7 @@ pub(super) fn write_fvj1_value(
                     }
                     ValRef::Data(Value::Symbol(sym)) => {
                         emit_open_tagged(sink, "Symbol@1");
-                        sink.emit(SpanKind::Symbol, &json_string_text(sym.as_wtf8(), "fvj1")?);
+                        sink.emit(SpanKind::Symbol, &json_string_text(sym.as_atom(), "fvj1")?);
                         sink.emit(SpanKind::Delimiter, "}");
                     }
                     ValRef::Data(Value::Blob(b)) => {
@@ -622,9 +625,9 @@ pub(super) fn write_fvj1_value(
                         let tag_s = tag.as_ascii().unwrap_or("");
                         if !is_tag(tag_s) {
                             return Err(problem_err(Problem::TagNotWritable {
-                                format_name: Wtf8String::from("fvj1"),
-                                kind: Wtf8String::from("hash"),
-                                tag: tag.as_wtf8().clone(),
+                                format_name: FlanStringAtom::from("fvj1"),
+                                kind: FlanStringAtom::from("hash"),
+                                tag: tag.as_atom().clone(),
                             }));
                         }
                         let encoded = encode_base64url(payload.as_ref());
@@ -636,7 +639,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Punctuation, ",");
                         sink.emit(SpanKind::Key, "\"tag\"");
                         sink.emit(SpanKind::Punctuation, ":");
-                        sink.emit(SpanKind::Type, &json_string_text(tag.as_wtf8(), "fvj1")?);
+                        sink.emit(SpanKind::Type, &json_string_text(tag.as_atom(), "fvj1")?);
                         sink.emit(SpanKind::Delimiter, "}");
                         sink.emit(SpanKind::Delimiter, "}");
                     }
@@ -646,17 +649,17 @@ pub(super) fn write_fvj1_value(
                             STANDARD_QUANT_UNITS.iter().find(|&&(u, _)| u == unit_s)
                         else {
                             return Err(problem_err(Problem::Fvj1QuantUnitUnsupported {
-                                unit: unit.as_wtf8().clone(),
+                                unit: unit.as_atom().clone(),
                                 units: STANDARD_QUANT_UNITS
                                     .iter()
-                                    .map(|&(u, _)| Wtf8String::from(u))
+                                    .map(|&(u, _)| FlanStringAtom::from(u))
                                     .collect(),
                             }));
                         };
                         let QuantNumber::Int(n) = qval else {
                             return Err(problem_err(Problem::Fvj1QuantValueNotInt {
-                                unit: unit.as_wtf8().clone(),
-                                class_name: Wtf8String::from("Float"),
+                                unit: unit.as_atom().clone(),
+                                class_name: FlanStringAtom::from("Float"),
                             }));
                         };
                         let encoded = encode_base64url(&encode_twos_complement(n.as_bigint()));
@@ -896,8 +899,8 @@ pub(super) fn write_fvj1_value(
                     }
                     ValRef::Runtime(other) => {
                         return Err(problem_err(Problem::ClassNotWritable {
-                            format_name: Wtf8String::from("fvj1"),
-                            class_name: Wtf8String::from(other.class_name().as_ref()),
+                            format_name: FlanStringAtom::from("fvj1"),
+                            class_name: FlanStringAtom::from(other.class_name().as_ref()),
                         }));
                     }
                 }
@@ -910,7 +913,7 @@ pub(super) fn write_fvj1_value(
 fn push_message_write_tasks<'a>(
     sink: &mut dyn OutputSink,
     stack: &mut Vec<Fvj1WriteTask<'a>>,
-    name: &'a Wtf8String,
+    name: &'a FlanStringAtom,
     args: ValRef<'a>,
     keywords: ValRef<'a>,
     child_levels: usize,
@@ -1054,24 +1057,24 @@ enum Fvj1DecodeFrame {
         literal: bool,
     },
     Record {
-        entries: std::vec::IntoIter<(Wtf8String, SyntaxLocation, LocatedNode)>,
-        map: BTreeMap<Wtf8String, Value>,
-        pending_key: Option<Wtf8String>,
+        entries: std::vec::IntoIter<(FlanStringAtom, SyntaxLocation, LocatedNode)>,
+        map: BTreeMap<FlanStringAtom, Value>,
+        pending_key: Option<FlanStringAtom>,
         literal: bool,
     },
     Pickle {
-        tag: Wtf8String,
+        tag: FlanStringAtom,
         standard: Option<StandardPickleKind>,
         state_loc: SyntaxLocation,
-        entry_locs: Option<Vec<(Wtf8String, SyntaxLocation, SyntaxLocation)>>,
+        entry_locs: Option<Vec<(FlanStringAtom, SyntaxLocation, SyntaxLocation)>>,
     },
     MessageArgs {
-        name: Wtf8String,
+        name: FlanStringAtom,
         args_loc: SyntaxLocation,
         keywords_node: Option<LocatedNode>,
     },
     MessageKeywords {
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: FabricArray,
         kw_loc: SyntaxLocation,
     },
@@ -1089,7 +1092,7 @@ fn bad_state(tag: &str, reason: impl std::fmt::Display, loc: SyntaxLocation) -> 
 /// 4. Canonical leftover bits (zero)
 fn decode_fvj1_base64url(
     tag: &str,
-    s: &Wtf8String,
+    s: &FlanStringAtom,
     loc: SyntaxLocation,
 ) -> Result<Vec<u8>, SyntaxError> {
     let cps: Vec<u32> = s.code_points().collect();
@@ -1158,7 +1161,7 @@ fn decode_fvj1_int(tag: &str, state: &JsonNode, loc: SyntaxLocation) -> Result<V
 fn check_standard_pickle_state(
     kind: StandardPickleKind,
     state_loc: SyntaxLocation,
-    entry_locs: Option<&[(Wtf8String, SyntaxLocation, SyntaxLocation)]>,
+    entry_locs: Option<&[(FlanStringAtom, SyntaxLocation, SyntaxLocation)]>,
     payload: &Value,
 ) -> Result<(), SyntaxError> {
     let Some(problem) = check_standard_pickle_payload(kind, ValRef::Data(payload)) else {
@@ -1183,7 +1186,7 @@ fn check_standard_pickle_state(
             tag,
             format!(
                 "`{}` must be {}.",
-                content_of_wtf8(key),
+                content_of_string(key),
                 expected_ty.fvj1_expected()
             ),
             val_loc.clone(),
@@ -1248,7 +1251,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                         return Err(SyntaxError::new(
                             format!(
                                 "Reserved key `{}` must be the only key of its object.",
-                                content_of_wtf8(k)
+                                content_of_string(k)
                             ),
                             kl.clone(),
                         ));
@@ -1360,7 +1363,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                             "Hash@1",
                                             format!(
                                                 "unexpected property `{}`.",
-                                                content_of_wtf8(&k)
+                                                content_of_string(&k)
                                             ),
                                             prop_kloc,
                                         ));
@@ -1422,7 +1425,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                             "Message@1",
                                             format!(
                                                 "unexpected property `{}`.",
-                                                content_of_wtf8(&k)
+                                                content_of_string(&k)
                                             ),
                                             prop_kloc,
                                         ));
@@ -1502,7 +1505,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                     unreachable!("decode_fvj1_int always returns Value::Int")
                                 };
                                 Some(
-                                    Value::quant(Wtf8String::from(unit), QuantNumber::Int(n))
+                                    Value::quant(FlanStringAtom::from(unit), QuantNumber::Int(n))
                                         .expect("standard quant unit fits symbol"),
                                 )
                             } else {
@@ -1535,7 +1538,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                                     None
                                 };
                                 stack.push(Fvj1DecodeFrame::Pickle {
-                                    tag: Wtf8String::from(tag),
+                                    tag: FlanStringAtom::from(tag),
                                     standard,
                                     state_loc: val_loc.clone(),
                                     entry_locs,
@@ -1549,7 +1552,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                             return Err(SyntaxError::new(
                                 format!(
                                     "Reserved key `{}` must be a type tag.",
-                                    content_of_wtf8(&key)
+                                    content_of_string(&key)
                                 ),
                                 kloc,
                             ));

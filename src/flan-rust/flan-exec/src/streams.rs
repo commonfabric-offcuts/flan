@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use flan_data_model::{MAX_BLOB_LENGTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use flan_fval1::{ByteChunkSource, StreamOrigin};
-use flan_util::{Wtf8String, Wtf8Text};
+use flan_util::{FlanString, FlanStringAtom};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -23,7 +23,7 @@ const REWIND_BLOCK_SIZE: usize = 65_536;
 
 /// Converts a stream name to an optional `Symbol`-sized `objectName` field for
 /// stream problems (`StreamClosed`, `StreamReadFailed`, `StreamReadStopped`).
-pub(crate) fn stream_object_name(name: &Wtf8String) -> Option<Wtf8String> {
+pub(crate) fn stream_object_name(name: &FlanStringAtom) -> Option<FlanStringAtom> {
     if name.code_point_len() <= MAX_SYMBOL_LENGTH {
         Some(name.clone())
     } else {
@@ -195,13 +195,13 @@ impl<R: Read + Send> ByteSource for IoByteSource<R> {
 /// Host file-opening capability backing the `fileSystem` grant.
 pub trait FileOpener: Send + Sync {
     /// Opens the file at `path` for reading.
-    fn open_read(&self, path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError>;
+    fn open_read(&self, path: &FlanString) -> Result<Box<dyn ByteSource>, FileOpenError>;
 
     /// Opens the file at `path` for writing (truncating unless `append` is
     /// `true`, creating the file if it does not exist).
     fn open_write(
         &self,
-        path: &Wtf8Text,
+        path: &FlanString,
         append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError>;
 }
@@ -211,13 +211,13 @@ pub trait FileOpener: Send + Sync {
 pub struct NoFileOpener;
 
 impl FileOpener for NoFileOpener {
-    fn open_read(&self, _path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError> {
+    fn open_read(&self, _path: &FlanString) -> Result<Box<dyn ByteSource>, FileOpenError> {
         Err(FileOpenError::new(Some("EACCES".to_string())))
     }
 
     fn open_write(
         &self,
-        _path: &Wtf8Text,
+        _path: &FlanString,
         _append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
         Err(FileOpenError::new(Some("EACCES".to_string())))
@@ -230,7 +230,7 @@ impl FileOpener for NoFileOpener {
 
 pub(crate) struct InputStreamState {
     source: Box<dyn ByteSource>,
-    source_name: Option<Wtf8String>,
+    source_name: Option<FlanStringAtom>,
     is_terminal: bool,
     closed: bool,
     eof: bool,
@@ -239,7 +239,7 @@ pub(crate) struct InputStreamState {
 impl InputStreamState {
     pub(crate) fn new(
         source: Box<dyn ByteSource>,
-        source_name: Option<Wtf8String>,
+        source_name: Option<FlanStringAtom>,
         is_terminal: bool,
         closed: bool,
     ) -> Self {
@@ -252,7 +252,7 @@ impl InputStreamState {
         }
     }
 
-    pub(crate) fn source_name(&self) -> Option<&Wtf8String> {
+    pub(crate) fn source_name(&self) -> Option<&FlanStringAtom> {
         self.source_name.as_ref()
     }
 
@@ -271,23 +271,23 @@ impl InputStreamState {
         }
     }
 
-    pub(crate) fn check_open(&self, path: &Wtf8String) -> Result<(), RuntimeError> {
+    pub(crate) fn check_open(&self, path: &FlanStringAtom) -> Result<(), RuntimeError> {
         if self.closed {
             return Err(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(path),
-                kind: Wtf8String::from("input"),
+                kind: FlanStringAtom::from("input"),
             }));
         }
         Ok(())
     }
 
-    fn map_read_error(path: &Wtf8String, err: StreamReadError) -> EvalError {
+    fn map_read_error(path: &FlanStringAtom, err: StreamReadError) -> EvalError {
         match err {
             StreamReadError::Interrupted => EvalError::Interrupted,
             StreamReadError::Failed { why } => {
                 EvalError::Runtime(problem_err(Problem::StreamReadFailed {
                     object_name: stream_object_name(path),
-                    why: Wtf8String::from(why),
+                    why: FlanStringAtom::from(why),
                 }))
             }
             StreamReadError::FlushWrite(StreamWriteError::ReaderGone) => EvalError::ReaderGone,
@@ -300,14 +300,14 @@ impl InputStreamState {
                     why
                 };
                 EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
-                    object_name: stream_object_name(&Wtf8String::from(raw_name)),
-                    why: Wtf8String::from(why),
+                    object_name: stream_object_name(&FlanStringAtom::from(raw_name)),
+                    why: FlanStringAtom::from(why),
                 }))
             }
         }
     }
 
-    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, EvalError> {
+    pub(crate) fn read_byte(&mut self, path: &FlanStringAtom) -> Result<Option<u8>, EvalError> {
         self.check_open(path)?;
         if self.eof {
             return Ok(None);
@@ -329,7 +329,7 @@ impl InputStreamState {
     pub(crate) fn read_bytes(
         &mut self,
         count: usize,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.eof {
@@ -362,7 +362,7 @@ impl InputStreamState {
     pub(crate) fn read_some(
         &mut self,
         max_bytes: usize,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.eof {
@@ -384,7 +384,7 @@ impl InputStreamState {
     }
 
     /// Reads all remaining bytes until EOF, returning an empty `Vec` at EOF.
-    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, EvalError> {
+    pub(crate) fn read_all(&mut self, path: &FlanStringAtom) -> Result<Vec<u8>, EvalError> {
         Ok(self.read_bytes(usize::MAX, path)?.unwrap_or_default())
     }
 }
@@ -404,8 +404,8 @@ pub struct InputStreamHandle {
     id: i64,
     uid: u64,
     vat_id: VatId,
-    name: Wtf8String,
-    source_name: Wtf8String,
+    name: FlanStringAtom,
+    source_name: FlanStringAtom,
     state: Arc<Mutex<InputStreamState>>,
 }
 
@@ -422,7 +422,7 @@ impl InputStreamHandle {
     /// Creates an open input stream backed by `source`.
     pub fn new(
         id: i64,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         source: Box<dyn ByteSource>,
         is_terminal: bool,
     ) -> Self {
@@ -433,8 +433,8 @@ impl InputStreamHandle {
     /// distinct text source name (e.g., `"(stdin)"` for `stdin`).
     pub fn new_with_source_name(
         id: i64,
-        name: impl Into<Wtf8String>,
-        source_name: Option<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
+        source_name: Option<FlanStringAtom>,
         source: Box<dyn ByteSource>,
         is_terminal: bool,
     ) -> Self {
@@ -459,7 +459,7 @@ impl InputStreamHandle {
     pub(crate) fn new_in_vat(
         id: i64,
         vat_id: VatId,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         source: Box<dyn ByteSource>,
         is_terminal: bool,
     ) -> Self {
@@ -481,7 +481,7 @@ impl InputStreamHandle {
 
     /// Creates an initially-closed input stream (used for `stdin` when `flan -`
     /// has already read the program from standard input).
-    pub fn new_closed(id: i64, name: impl Into<Wtf8String>, is_terminal: bool) -> Self {
+    pub fn new_closed(id: i64, name: impl Into<FlanStringAtom>, is_terminal: bool) -> Self {
         Self::new_closed_with_source_name(id, name, None, is_terminal)
     }
 
@@ -489,8 +489,8 @@ impl InputStreamHandle {
     /// source name (e.g., `"(stdin)"` for `stdin`).
     pub fn new_closed_with_source_name(
         id: i64,
-        name: impl Into<Wtf8String>,
-        source_name: Option<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
+        source_name: Option<FlanStringAtom>,
         is_terminal: bool,
     ) -> Self {
         let name = name.into();
@@ -546,13 +546,13 @@ impl InputStreamHandle {
     }
 
     /// Returns this stream's own object name (`stdin`, a file path, etc.).
-    pub fn name(&self) -> &Wtf8String {
+    pub fn name(&self) -> &FlanStringAtom {
         &self.name
     }
 
     /// Returns the name by which text read from this stream is located
     /// (`(stdin)` for standard input, otherwise the stream's own name).
-    pub fn source_name(&self) -> &Wtf8String {
+    pub fn source_name(&self) -> &FlanStringAtom {
         &self.source_name
     }
 
@@ -756,7 +756,7 @@ impl RewindableState {
             .is_terminal()
     }
 
-    pub(crate) fn check_open(&mut self, path: &Wtf8String) -> Result<(), RuntimeError> {
+    pub(crate) fn check_open(&mut self, path: &FlanStringAtom) -> Result<(), RuntimeError> {
         if self.is_closed() {
             if !self.closed {
                 self.clear_on_close(false);
@@ -764,12 +764,12 @@ impl RewindableState {
             if self.aborted && !self.wrapped_is_closed() {
                 return Err(problem_err(Problem::StreamReadStopped {
                     object_name: stream_object_name(path),
-                    kind: Wtf8String::from("rewindable"),
+                    kind: FlanStringAtom::from("rewindable"),
                 }));
             }
             return Err(problem_err(Problem::StreamClosed {
                 object_name: stream_object_name(path),
-                kind: Wtf8String::from("input"),
+                kind: FlanStringAtom::from("input"),
             }));
         }
         Ok(())
@@ -915,7 +915,7 @@ impl RewindableState {
         best
     }
 
-    fn ensure_one_byte_at(&mut self, abs: usize, path: &Wtf8String) -> Result<bool, EvalError> {
+    fn ensure_one_byte_at(&mut self, abs: usize, path: &FlanStringAtom) -> Result<bool, EvalError> {
         if abs < self.history_end {
             return Ok(true);
         }
@@ -954,7 +954,7 @@ impl RewindableState {
         &mut self,
         abs: usize,
         max_bytes: usize,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         let effective_max = if let Some((ceil, limit_max)) = self.effective_limit() {
             if abs >= ceil {
@@ -1008,7 +1008,7 @@ impl RewindableState {
         &mut self,
         offset: usize,
         max_bytes: usize,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         let abs = self.cursor.saturating_add(offset);
@@ -1034,7 +1034,7 @@ impl RewindableState {
         self.history_end = self.cursor;
     }
 
-    pub(crate) fn read_byte(&mut self, path: &Wtf8String) -> Result<Option<u8>, EvalError> {
+    pub(crate) fn read_byte(&mut self, path: &FlanStringAtom) -> Result<Option<u8>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
             let res = self
@@ -1072,7 +1072,7 @@ impl RewindableState {
     pub(crate) fn read_bytes(
         &mut self,
         limit: usize,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
@@ -1123,7 +1123,7 @@ impl RewindableState {
     pub(crate) fn read_some(
         &mut self,
         limit: usize,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<Option<Vec<u8>>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
@@ -1158,7 +1158,7 @@ impl RewindableState {
         Ok(Some(chunk))
     }
 
-    pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, EvalError> {
+    pub(crate) fn read_all(&mut self, path: &FlanStringAtom) -> Result<Vec<u8>, EvalError> {
         self.check_open(path)?;
         if self.marks.is_empty() && self.cursor == self.history_end {
             let res = self
@@ -1194,7 +1194,7 @@ impl RewindableState {
     pub(crate) fn mark(
         &mut self,
         max_bytes: Option<usize>,
-        path: &Wtf8String,
+        path: &FlanStringAtom,
     ) -> Result<u64, RuntimeError> {
         self.check_open(path)?;
         self.settle_tally();
@@ -1219,7 +1219,11 @@ impl RewindableState {
         self.marks.iter().any(|m| m.id == mark_id)
     }
 
-    pub(crate) fn rewind(&mut self, mark_id: u64, path: &Wtf8String) -> Result<(), RuntimeError> {
+    pub(crate) fn rewind(
+        &mut self,
+        mark_id: u64,
+        path: &FlanStringAtom,
+    ) -> Result<(), RuntimeError> {
         self.check_open(path)?;
         let Some(&mark) = self.marks.iter().find(|m| m.id == mark_id) else {
             return Err(problem_err(Problem::MarkReleased {}));
@@ -1252,8 +1256,8 @@ impl RewindableState {
 pub struct RewindableInputStreamHandle {
     id: i64,
     vat_id: VatId,
-    name: Wtf8String,
-    source_name: Wtf8String,
+    name: FlanStringAtom,
+    source_name: FlanStringAtom,
     state: Arc<Mutex<RewindableState>>,
 }
 
@@ -1302,13 +1306,13 @@ impl RewindableInputStreamHandle {
     }
 
     /// Returns this stream's own object name (inherited from the wrapped stream).
-    pub fn name(&self) -> &Wtf8String {
+    pub fn name(&self) -> &FlanStringAtom {
         &self.name
     }
 
     /// Returns the name by which text read from this stream is located
     /// (inherited from the wrapped stream).
-    pub fn source_name(&self) -> &Wtf8String {
+    pub fn source_name(&self) -> &FlanStringAtom {
         &self.source_name
     }
 
@@ -1470,15 +1474,15 @@ impl ByteChunkSource for RewindableChunkSource<'_> {
             Err(EvalError::ReaderGone) => {
                 self.reader_gone = true;
                 Err(problem_err(Problem::StreamWriteFailed {
-                    object_name: Some(Wtf8String::from("stdout")),
-                    why: Wtf8String::from("EPIPE"),
+                    object_name: Some(FlanStringAtom::from("stdout")),
+                    why: FlanStringAtom::from("EPIPE"),
                 }))
             }
             Err(EvalError::Interrupted) => {
                 self.interrupted = true;
                 Err(problem_err(Problem::StreamReadFailed {
                     object_name: stream_object_name(self.stream.name()),
-                    why: Wtf8String::from("EINTR"),
+                    why: FlanStringAtom::from("EINTR"),
                 }))
             }
             Err(EvalError::Runtime(r)) => Err(r),
@@ -1541,15 +1545,15 @@ impl ByteChunkSource for WholeChunkSource<'_> {
             Err(EvalError::ReaderGone) => {
                 self.reader_gone = true;
                 Err(problem_err(Problem::StreamWriteFailed {
-                    object_name: Some(Wtf8String::from("stdout")),
-                    why: Wtf8String::from("EPIPE"),
+                    object_name: Some(FlanStringAtom::from("stdout")),
+                    why: FlanStringAtom::from("EPIPE"),
                 }))
             }
             Err(EvalError::Interrupted) => {
                 self.interrupted = true;
                 Err(problem_err(Problem::StreamReadFailed {
                     object_name: stream_object_name(name),
-                    why: Wtf8String::from("EINTR"),
+                    why: FlanStringAtom::from("EINTR"),
                 }))
             }
             Err(EvalError::Runtime(r)) => Err(r),
@@ -1564,7 +1568,7 @@ pub struct StreamMarkHandle {
     id: i64,
     vat_id: VatId,
     mark_id: u64,
-    stream_name: Wtf8String,
+    stream_name: FlanStringAtom,
     state: Arc<Mutex<RewindableState>>,
 }
 
@@ -1705,10 +1709,10 @@ impl FileSystemHandle {
     /// Checks that `path` contains no unpaired surrogates (valid UTF-8),
     /// returning `FileOpenFailed { why: Some("EILSEQ") }` otherwise before any
     /// host call.
-    pub fn check_path(path: &Wtf8Text) -> Result<(), RuntimeError> {
+    pub fn check_path(path: &FlanString) -> Result<(), RuntimeError> {
         if path.to_utf8().is_none() {
             return Err(problem_err(Problem::FileOpenFailed {
-                why: Some(Wtf8String::from("EILSEQ")),
+                why: Some(FlanStringAtom::from("EILSEQ")),
             }));
         }
         Ok(())
@@ -1718,13 +1722,13 @@ impl FileSystemHandle {
     /// iota `stream_id` named `path`.
     pub fn open_read(
         &self,
-        path: &Wtf8Text,
+        path: &FlanString,
         stream_id: i64,
     ) -> Result<InputStreamHandle, RuntimeError> {
         Self::check_path(path)?;
         let source = self.opener.open_read(path).map_err(|e| {
             problem_err(Problem::FileOpenFailed {
-                why: e.code.map(Wtf8String::from),
+                why: e.code.map(FlanStringAtom::from),
             })
         })?;
         let handle =
@@ -1740,14 +1744,14 @@ impl FileSystemHandle {
     /// [`OutputStreamHandle`] with iota `stream_id` named `path`.
     pub fn open_write(
         &self,
-        path: &Wtf8Text,
+        path: &FlanString,
         append: bool,
         stream_id: i64,
     ) -> Result<OutputStreamHandle, RuntimeError> {
         Self::check_path(path)?;
         let writer = self.opener.open_write(path, append).map_err(|e| {
             problem_err(Problem::FileOpenFailed {
-                why: e.code.map(Wtf8String::from),
+                why: e.code.map(FlanStringAtom::from),
             })
         })?;
         let handle = OutputStreamHandle::with_stream_writer_in_vat(

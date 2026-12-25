@@ -11,8 +11,8 @@ use std::fmt::Write as _;
 use icu_properties::CodePointMapData;
 use icu_properties::props::GeneralCategory;
 
+use crate::flan_string::{FlanString, FlanStringAtom, decode_wtf8_next};
 use crate::identifier::is_identifier;
-use crate::wtf8::{Wtf8String, Wtf8Text, decode_wtf8_next};
 
 /// Returns `true` if `cp` is not a graphic character for message quoting:
 /// Unicode general category `C` (`Cc`, `Cf`, `Cs`, `Co`, `Cn`), `Zl`, `Zp`,
@@ -46,8 +46,8 @@ pub fn content_of(text: &str) -> String {
     format_code_points(text.chars().map(|ch| ch as u32), true)
 }
 
-/// Like [`content_of`], for a [`Wtf8Text`] (including unpaired surrogates).
-pub fn content_of_wtf8(text: &Wtf8Text) -> String {
+/// Like [`content_of`], for a [`FlanString`] (including unpaired surrogates).
+pub fn content_of_string(text: &FlanString) -> String {
     format_code_points(text.code_points(), true)
 }
 
@@ -55,22 +55,22 @@ pub fn content_of_wtf8(text: &Wtf8Text) -> String {
 /// sentence with `last` before the final item (`MessageText.listOf`):
 /// `` `a` `` for one, `` `a` and `b` `` for two, and `` `a`, `b`, and `c` ``
 /// for three or more.
-pub fn list_of<S: Borrow<Wtf8String>>(strings: &[S], last: &str) -> String {
+pub fn list_of<S: Borrow<FlanStringAtom>>(strings: &[S], last: &str) -> String {
     let mut out = String::new();
     match strings.len() {
         0 => {}
         1 => {
             out.push('`');
-            out.push_str(&content_of_wtf8(strings[0].borrow()));
+            out.push_str(&content_of_string(strings[0].borrow()));
             out.push('`');
         }
         2 => {
             out.push('`');
-            out.push_str(&content_of_wtf8(strings[0].borrow()));
+            out.push_str(&content_of_string(strings[0].borrow()));
             out.push_str("` ");
             out.push_str(last);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(strings[1].borrow()));
+            out.push_str(&content_of_string(strings[1].borrow()));
             out.push('`');
         }
         len => {
@@ -83,7 +83,7 @@ pub fn list_of<S: Borrow<Wtf8String>>(strings: &[S], last: &str) -> String {
                     out.push(' ');
                 }
                 out.push('`');
-                out.push_str(&content_of_wtf8(s.borrow()));
+                out.push_str(&content_of_string(s.borrow()));
                 out.push('`');
             }
         }
@@ -98,8 +98,8 @@ pub fn visible_of(text: &str) -> String {
     format_code_points(text.chars().map(|ch| ch as u32), false)
 }
 
-/// Like [`visible_of`], for a [`Wtf8Text`] (including unpaired surrogates).
-pub fn visible_of_wtf8(text: &Wtf8Text) -> String {
+/// Like [`visible_of`], for a [`FlanString`] (including unpaired surrogates).
+pub fn visible_of_string(text: &FlanString) -> String {
     format_code_points(text.code_points(), false)
 }
 
@@ -127,14 +127,14 @@ pub(crate) fn name_text_of(name: &str) -> String {
 }
 
 /// Formats a member name as Flan writes it after `.` in an error message: bare
-/// if it is an identifier, otherwise `"<content_of_wtf8>"`.
-pub fn name_text_of_wtf8(name: &Wtf8String) -> String {
+/// if it is an identifier, otherwise `"<content_of_string>"`.
+pub fn name_text_of_atom(name: &FlanStringAtom) -> String {
     if let Some(s) = name.as_ascii()
         && is_identifier(s)
     {
         return s.to_owned();
     }
-    format!("\"{}\"", content_of_wtf8(name))
+    format!("\"{}\"", content_of_string(name))
 }
 
 fn named_escape(cp: u32) -> Option<&'static str> {
@@ -190,16 +190,17 @@ fn format_code_points(cps: impl Iterator<Item = u32>, content_mode: bool) -> Str
 #[cfg(test)]
 mod tests {
     use super::{
-        content_of, content_of_wtf8, name_text_of, name_text_of_wtf8, visible_of, visible_of_wtf8,
+        content_of, content_of_string, name_text_of, name_text_of_atom, visible_of,
+        visible_of_string,
     };
-    use crate::wtf8::Wtf8Buf;
+    use crate::flan_string::FlanStringAtomBuf;
 
-    fn wtf8_from_cps(cps: &[u32]) -> crate::wtf8::Wtf8String {
-        let mut buf = Wtf8Buf::new();
+    fn atom_from_cps(cps: &[u32]) -> crate::flan_string::FlanStringAtom {
+        let mut buf = FlanStringAtomBuf::new();
         for &cp in cps {
             buf.push_code_point(cp).unwrap();
         }
-        buf.into_string()
+        buf.into_atom()
     }
 
     #[test]
@@ -226,14 +227,14 @@ mod tests {
         }
 
         // Unpaired surrogates via WTF-8.
-        let s1 = wtf8_from_cps(&[0xd800, b'x' as u32]);
-        assert_eq!(content_of_wtf8(&s1), "\\u{d800}x");
-        let s2 = wtf8_from_cps(&[b'x' as u32, 0xdc00]);
-        assert_eq!(content_of_wtf8(&s2), "x\\u{dc00}");
-        let s3 = wtf8_from_cps(&[b'a' as u32, 0xd800, 0x09, 0x2028, b'"' as u32]);
-        assert_eq!(content_of_wtf8(&s3), "a\\u{d800}\\t\\u{2028}\\\"");
-        let s4 = wtf8_from_cps(&[0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]);
-        assert_eq!(content_of_wtf8(&s4), "\\e\\u{9b,2028,feff}\\t\\u{d800}");
+        let s1 = atom_from_cps(&[0xd800, b'x' as u32]);
+        assert_eq!(content_of_string(&s1), "\\u{d800}x");
+        let s2 = atom_from_cps(&[b'x' as u32, 0xdc00]);
+        assert_eq!(content_of_string(&s2), "x\\u{dc00}");
+        let s3 = atom_from_cps(&[b'a' as u32, 0xd800, 0x09, 0x2028, b'"' as u32]);
+        assert_eq!(content_of_string(&s3), "a\\u{d800}\\t\\u{2028}\\\"");
+        let s4 = atom_from_cps(&[0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]);
+        assert_eq!(content_of_string(&s4), "\\e\\u{9b,2028,feff}\\t\\u{d800}");
     }
 
     #[test]
@@ -253,17 +254,17 @@ mod tests {
             assert_eq!(visible_of(input), expected, "input={input:?}");
         }
 
-        let s = wtf8_from_cps(&[0xd800]);
-        assert_eq!(visible_of_wtf8(&s), "\\u{d800}");
+        let s = atom_from_cps(&[0xd800]);
+        assert_eq!(visible_of_string(&s), "\\u{d800}");
     }
 
     #[test]
     fn name_text_of_formats_identifiers_bare_and_others_quoted() {
         assert_eq!(name_text_of("map"), "map");
         assert_eq!(name_text_of("op +"), "\"op +\"");
-        let weird = wtf8_from_cps(&[0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]);
+        let weird = atom_from_cps(&[0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]);
         assert_eq!(
-            name_text_of_wtf8(&weird),
+            name_text_of_atom(&weird),
             "\"\\e\\u{9b,2028,feff}\\t\\u{d800}\""
         );
     }

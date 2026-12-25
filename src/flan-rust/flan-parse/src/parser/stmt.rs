@@ -5,7 +5,7 @@ use flan_ast::{
     AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, ImportBinding,
     ImportDecl, LetDecl, Statement,
 };
-use flan_util::{Span, Wtf8String, is_identifier};
+use flan_util::{FlanStringAtom, Span, is_identifier};
 
 use crate::lexer::{FlanToken, FlanTokenKind};
 
@@ -468,7 +468,7 @@ impl<'a> Parser<'a> {
                 if at_top && self.at_program_start && doc.blank_line_after && !doc.end_after {
                     self.at_program_start = false;
                     if self.keep_docs {
-                        self.file_doc = Some(Wtf8String::from(doc.text));
+                        self.file_doc = Some(FlanStringAtom::from(doc.text));
                     }
                     continue;
                 }
@@ -634,7 +634,7 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let decl_doc = if self.keep_docs {
-                        doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                        doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                     } else {
                         None
                     };
@@ -659,7 +659,7 @@ impl<'a> Parser<'a> {
                 }
 
                 let decl_doc = if self.keep_docs {
-                    doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                    doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                 } else {
                     None
                 };
@@ -703,7 +703,7 @@ impl<'a> Parser<'a> {
             let is_class_start = first.is_word(self.src(), "final")
                 || (first.is_word(self.src(), "class") && !self.class_side_ahead());
             let class_doc = if is_class_start && self.keep_docs {
-                doc_tok.take().map(|(d, _)| Wtf8String::from(d.text))
+                doc_tok.take().map(|(d, _)| FlanStringAtom::from(d.text))
             } else {
                 None
             };
@@ -792,7 +792,7 @@ impl<'a> Parser<'a> {
     #[allow(clippy::too_many_arguments)]
     fn start_assignment(
         &mut self,
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         first_pos: usize,
         first_is_reserved: bool,
@@ -1071,12 +1071,12 @@ impl<'a> Parser<'a> {
         let open = self.expect_punct("{", None)?;
         let saved_line_mode = self.lexer.save_line_mode();
         let mut bindings: Vec<ImportBinding> = Vec::new();
-        let mut declared: Vec<Wtf8String> = Vec::new();
+        let mut declared: Vec<FlanStringAtom> = Vec::new();
 
         loop {
             let key_tok = self.lexer.next_token()?;
             let mut name_tok = key_tok.clone();
-            let mut key: Option<Wtf8String> = None;
+            let mut key: Option<FlanStringAtom> = None;
 
             if matches!(
                 key_tok.kind,
@@ -1184,7 +1184,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn parse_import_source(&mut self) -> Result<Wtf8String, ParseError> {
+    fn parse_import_source(&mut self) -> Result<FlanStringAtom, ParseError> {
         let what = "an import source, `<scheme>:<path>`";
         let scheme = self.lexer.next_token()?;
         let scheme_ok = match scheme.kind {
@@ -1205,7 +1205,10 @@ impl<'a> Parser<'a> {
 
         let path = self.lexer.peek_token();
         if !matches!(path.kind, FlanTokenKind::Word { .. }) || path.pos != colon.end {
-            return Ok(Wtf8String::from(format!("{}:", scheme.text(self.src()))));
+            return Ok(FlanStringAtom::from(format!(
+                "{}:",
+                scheme.text(self.src())
+            )));
         }
         let path_ok = match path.kind {
             FlanTokenKind::Word { is_identifier: id } => id || is_identifier(path.text(self.src())),
@@ -1215,7 +1218,7 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&path, what));
         }
         self.lexer.next_token()?;
-        Ok(Wtf8String::from(format!(
+        Ok(FlanStringAtom::from(format!(
             "{}:{}",
             scheme.text(self.src()),
             path.text(self.src())
@@ -1267,7 +1270,7 @@ impl<'a> Parser<'a> {
         self.start_escape_value(
             kw_pos,
             "return",
-            Wtf8String::from("break return"),
+            FlanStringAtom::from("break return"),
             target_span,
             "return",
             in_list,
@@ -1308,7 +1311,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_word: &'static str,
-        target_name: Wtf8String,
+        target_name: FlanStringAtom,
         target_span: Span,
         form_text: &str,
         in_list: bool,
@@ -1334,7 +1337,7 @@ impl<'a> Parser<'a> {
                     name: target_name,
                     span: target_span,
                 }),
-                name: Wtf8String::from("break"),
+                name: FlanStringAtom::from("break"),
                 name_span: Span::default(),
                 args: Vec::new(),
                 args_span: span.clone(),
@@ -1389,7 +1392,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_word: &'static str,
-        target_name: Wtf8String,
+        target_name: FlanStringAtom,
         target_span: Span,
         is_opt: bool,
         opt_pos: usize,
@@ -1424,7 +1427,7 @@ impl<'a> Parser<'a> {
                 name: target_name,
                 span: target_span,
             }),
-            name: Wtf8String::from("break"),
+            name: FlanStringAtom::from("break"),
             name_span: Span::default(),
             args: vec![arg],
             args_span: span.clone(),

@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{Problem, Value};
-use flan_util::{Span, Wtf8String, content_of_wtf8, format_span_location, list_of};
+use flan_util::{FlanStringAtom, Span, content_of_string, format_span_location, list_of};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GuardHandle, GuardKind, SessionHeap};
@@ -29,7 +29,7 @@ const PREDICATE_NAME: &str = "(predicate guard)";
 pub(crate) fn call_guard_constructor(
     func: BuiltinFn,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     heap: &mut SessionHeap,
     vat_id: VatId,
     alloc_iota: &mut impl FnMut() -> i64,
@@ -53,13 +53,13 @@ pub(crate) fn call_guard_constructor(
             for (i, member) in args.iter().enumerate() {
                 if !is_guard(member, heap) {
                     return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                        callee: Wtf8String::from("function"),
-                        name: Wtf8String::from("union"),
+                        callee: FlanStringAtom::from("function"),
+                        name: FlanStringAtom::from("union"),
                         index: BigInt::from(i + 1),
-                        expected: Wtf8String::from("a guard"),
-                        actual: Wtf8String::from(format!(
+                        expected: FlanStringAtom::from("a guard"),
+                        actual: FlanStringAtom::from(format!(
                             "a value of class `{}`",
-                            content_of_wtf8(&member.class_name_wtf8())
+                            content_of_string(&member.class_name_atom())
                         )),
                     })));
                 }
@@ -75,13 +75,13 @@ pub(crate) fn call_guard_constructor(
         BuiltinFn::GuardsArrayOf => {
             if !is_guard(&args[0], heap) {
                 return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                    callee: Wtf8String::from("function"),
-                    name: Wtf8String::from("arrayOf"),
+                    callee: FlanStringAtom::from("function"),
+                    name: FlanStringAtom::from("arrayOf"),
                     index: BigInt::from(1),
-                    expected: Wtf8String::from("a guard"),
-                    actual: Wtf8String::from(format!(
+                    expected: FlanStringAtom::from("a guard"),
+                    actual: FlanStringAtom::from(format!(
                         "a value of class `{}`",
-                        content_of_wtf8(&args[0].class_name_wtf8())
+                        content_of_string(&args[0].class_name_atom())
                     )),
                 })));
             }
@@ -106,24 +106,24 @@ pub(crate) fn is_guard(value: &RuntimeValue, heap: &SessionHeap) -> bool {
         RuntimeValue::Class(_) | RuntimeValue::Guard(_) | RuntimeValue::Forwarder(_) => true,
         RuntimeValue::UserObject(oh) => {
             let mt = &heap.user_class(oh.class.id).method_table;
-            mt.contains_key(&Wtf8String::from("accepts"))
-                && mt.contains_key(&Wtf8String::from("assertAccepts"))
+            mt.contains_key(&FlanStringAtom::from("accepts"))
+                && mt.contains_key(&FlanStringAtom::from("assertAccepts"))
         }
         _ => false,
     }
 }
 
 fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalError> {
-    let op_call = Wtf8String::from("op ()");
+    let op_call = FlanStringAtom::from("op ()");
     let not_callable_err = || -> EvalError {
         EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-            callee: Wtf8String::from("function"),
-            name: Wtf8String::from("from"),
+            callee: FlanStringAtom::from("function"),
+            name: FlanStringAtom::from("from"),
             index: BigInt::from(1),
-            expected: Wtf8String::from("a value which can be called"),
-            actual: Wtf8String::from(format!(
+            expected: FlanStringAtom::from("a value which can be called"),
+            actual: FlanStringAtom::from(format!(
                 "a value of class `{}`",
-                content_of_wtf8(&value.class_name_wtf8())
+                content_of_string(&value.class_name_atom())
             )),
         }))
     };
@@ -182,8 +182,8 @@ fn check_guard_arity(
 ) -> Result<(), EvalError> {
     if actual < min || max.is_some_and(|m| actual > m) {
         return Err(EvalError::Runtime(problem_err(Problem::ArgCount {
-            callee: Wtf8String::from("function"),
-            name: Some(Wtf8String::from(name)),
+            callee: FlanStringAtom::from("function"),
+            name: Some(FlanStringAtom::from(name)),
             min: BigInt::from(min),
             max: max.map(BigInt::from),
             actual: BigInt::from(actual),
@@ -194,17 +194,17 @@ fn check_guard_arity(
 
 fn check_guard_keywords(
     name: &'static str,
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<(), EvalError> {
-    let unknown: Vec<Wtf8String> = keywords
+    let unknown: Vec<FlanStringAtom> = keywords
         .keys()
         .filter(|k| !matches!(k.as_ascii(), Some("name" | "span")))
         .cloned()
         .collect();
     if !unknown.is_empty() {
         return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
-            callee: Wtf8String::from("function"),
-            name: Some(Wtf8String::from(name)),
+            callee: FlanStringAtom::from("function"),
+            name: Some(FlanStringAtom::from(name)),
             keys: unknown,
         })));
     }
@@ -212,23 +212,26 @@ fn check_guard_keywords(
 }
 
 fn parse_keywords(
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
-) -> Result<(Option<Wtf8String>, Option<Span>), EvalError> {
-    let name = match keywords.get(&Wtf8String::from("name")) {
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<(Option<FlanStringAtom>, Option<Span>), EvalError> {
+    let name = match keywords.get(&FlanStringAtom::from("name")) {
         None => None,
-        Some(RuntimeValue::Data(Value::Symbol(s))) => Some(s.as_wtf8().clone()),
-        Some(RuntimeValue::Data(Value::String(s))) => Some(s.to_one_form()),
+        Some(RuntimeValue::Data(Value::Symbol(s))) => Some(s.as_atom().clone()),
+        Some(RuntimeValue::Data(Value::String(s))) => Some(s.to_atom()),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                subject: Wtf8String::from("keyword"),
-                key: Wtf8String::from("name"),
-                expected: vec![Wtf8String::from("Symbol"), Wtf8String::from("String")],
-                class_name: other.class_name_wtf8(),
+                subject: FlanStringAtom::from("keyword"),
+                key: FlanStringAtom::from("name"),
+                expected: vec![
+                    FlanStringAtom::from("Symbol"),
+                    FlanStringAtom::from("String"),
+                ],
+                class_name: other.class_name_atom(),
             })));
         }
     };
 
-    let span = match keywords.get(&Wtf8String::from("span")) {
+    let span = match keywords.get(&FlanStringAtom::from("span")) {
         None => None,
         Some(v) => Some(parse_span(v)?),
     };
@@ -242,15 +245,15 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
     ) {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-            subject: Wtf8String::from("keyword"),
-            key: Wtf8String::from("span"),
-            expected: vec![Wtf8String::from("Record")],
-            class_name: value.class_name_wtf8(),
+            subject: FlanStringAtom::from("keyword"),
+            key: FlanStringAtom::from("span"),
+            expected: vec![FlanStringAtom::from("Record")],
+            class_name: value.class_name_atom(),
         })));
     }
     let map = record_map(value);
 
-    let bad_keys: Vec<&Wtf8String> = map
+    let bad_keys: Vec<&FlanStringAtom> = map
         .keys()
         .filter(|k| !matches!(k.as_ascii(), Some("path" | "start" | "length")))
         .collect();
@@ -263,10 +266,10 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
         };
         return Err(EvalError::Runtime(problem_err(
             Problem::OptionNotWellFormed {
-                subject: Wtf8String::from("keyword"),
-                key: Wtf8String::from("span"),
-                expected: Wtf8String::from("a span record"),
-                why: Wtf8String::from(why),
+                subject: FlanStringAtom::from("keyword"),
+                key: FlanStringAtom::from("span"),
+                expected: FlanStringAtom::from("a span record"),
+                why: FlanStringAtom::from(why),
             },
         )));
     }
@@ -281,10 +284,10 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                 let RuntimeValue::Data(Value::String(s)) = field_val else {
                     return Err(EvalError::Runtime(problem_err(
                         Problem::OptionNotWellFormed {
-                            subject: Wtf8String::from("keyword"),
-                            key: Wtf8String::from("span"),
-                            expected: Wtf8String::from("a span record"),
-                            why: Wtf8String::from("`path` must be a `string`."),
+                            subject: FlanStringAtom::from("keyword"),
+                            key: FlanStringAtom::from("span"),
+                            expected: FlanStringAtom::from("a span record"),
+                            why: FlanStringAtom::from("`path` must be a `string`."),
                         },
                     )));
                 };
@@ -294,10 +297,12 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                 let RuntimeValue::Data(Value::Int(n)) = field_val else {
                     return Err(EvalError::Runtime(problem_err(
                         Problem::OptionNotWellFormed {
-                            subject: Wtf8String::from("keyword"),
-                            key: Wtf8String::from("span"),
-                            expected: Wtf8String::from("a span record"),
-                            why: Wtf8String::from(format!("`{k}` must be an `int`, not negative.")),
+                            subject: FlanStringAtom::from("keyword"),
+                            key: FlanStringAtom::from("span"),
+                            expected: FlanStringAtom::from("a span record"),
+                            why: FlanStringAtom::from(format!(
+                                "`{k}` must be an `int`, not negative."
+                            )),
                         },
                     )));
                 };
@@ -305,10 +310,12 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                 if v.sign() == Sign::Minus {
                     return Err(EvalError::Runtime(problem_err(
                         Problem::OptionNotWellFormed {
-                            subject: Wtf8String::from("keyword"),
-                            key: Wtf8String::from("span"),
-                            expected: Wtf8String::from("a span record"),
-                            why: Wtf8String::from(format!("`{k}` must be an `int`, not negative.")),
+                            subject: FlanStringAtom::from("keyword"),
+                            key: FlanStringAtom::from("span"),
+                            expected: FlanStringAtom::from("a span record"),
+                            why: FlanStringAtom::from(format!(
+                                "`{k}` must be an `int`, not negative."
+                            )),
                         },
                     )));
                 }
@@ -316,10 +323,10 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                 if v > &max_big {
                     return Err(EvalError::Runtime(problem_err(
                         Problem::OptionNotWellFormed {
-                            subject: Wtf8String::from("keyword"),
-                            key: Wtf8String::from("span"),
-                            expected: Wtf8String::from("a span record"),
-                            why: Wtf8String::from(format!(
+                            subject: FlanStringAtom::from("keyword"),
+                            key: FlanStringAtom::from("span"),
+                            expected: FlanStringAtom::from("a span record"),
+                            why: FlanStringAtom::from(format!(
                                 "`{k}` too large: more than {MAX_SAFE_SPAN_INT}."
                             )),
                         },
@@ -343,22 +350,22 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
     })
 }
 
-fn span_location(span: Option<&Span>) -> Option<Wtf8String> {
+fn span_location(span: Option<&Span>) -> Option<FlanStringAtom> {
     let sp = span?;
     let loc = format_span_location(None, None, sp)?;
     if loc.is_empty() {
         None
     } else {
-        Some(Wtf8String::from(loc))
+        Some(FlanStringAtom::from(loc))
     }
 }
 
 fn resolve_naming(
-    explicit_name: Option<Wtf8String>,
+    explicit_name: Option<FlanStringAtom>,
     span: Option<Span>,
-    inherited_name: Option<Wtf8String>,
+    inherited_name: Option<FlanStringAtom>,
     kind_name: &'static str,
-) -> Result<(Wtf8String, Option<Wtf8String>, Option<Span>), EvalError> {
+) -> Result<(FlanStringAtom, Option<FlanStringAtom>, Option<Span>), EvalError> {
     let (guard_name, iota_name, guard_span) = if let Some(name) = explicit_name {
         (name.clone(), Some(name), None)
     } else if let Some(loc) = span_location(span.as_ref()) {
@@ -366,7 +373,7 @@ fn resolve_naming(
     } else if let Some(inh) = inherited_name {
         (inh.clone(), Some(inh), None)
     } else {
-        (Wtf8String::from(kind_name), None, None)
+        (FlanStringAtom::from(kind_name), None, None)
     };
     // Validate symbol length (mirrors `new FabricSymbol(guardName)`).
     Value::symbol(guard_name.clone()).map_err(EvalError::Runtime)?;
@@ -375,7 +382,7 @@ fn resolve_naming(
 
 fn make_exact(
     value: &RuntimeValue,
-    explicit_name: Option<Wtf8String>,
+    explicit_name: Option<FlanStringAtom>,
     span: Option<Span>,
     heap: &mut SessionHeap,
     vat_id: VatId,
@@ -396,7 +403,7 @@ fn make_exact(
 
 fn make_union(
     members: &[RuntimeValue],
-    explicit_name: Option<Wtf8String>,
+    explicit_name: Option<FlanStringAtom>,
     span: Option<Span>,
     heap: &mut SessionHeap,
     vat_id: VatId,
@@ -469,7 +476,7 @@ fn make_union(
 
 fn make_one_of(
     values: &[RuntimeValue],
-    explicit_name: Option<Wtf8String>,
+    explicit_name: Option<FlanStringAtom>,
     span: Option<Span>,
     heap: &mut SessionHeap,
     vat_id: VatId,
@@ -500,7 +507,7 @@ fn make_one_of(
         let gh = heap.alloc_guard(
             system_iotas::INTERNAL_ID,
             vat_id,
-            Wtf8String::from(EXACT_NAME),
+            FlanStringAtom::from(EXACT_NAME),
             None,
             None,
             GuardKind::Exact(val),
@@ -517,7 +524,7 @@ fn make_one_of(
 
 fn make_array_of(
     element: &RuntimeValue,
-    explicit_name: Option<Wtf8String>,
+    explicit_name: Option<FlanStringAtom>,
     span: Option<Span>,
     heap: &mut SessionHeap,
     vat_id: VatId,
@@ -538,7 +545,7 @@ fn make_array_of(
 
 fn make_from(
     predicate: &RuntimeValue,
-    explicit_name: Option<Wtf8String>,
+    explicit_name: Option<FlanStringAtom>,
     span: Option<Span>,
     heap: &mut SessionHeap,
     vat_id: VatId,
@@ -548,7 +555,7 @@ fn make_from(
     // name is its class's name, which would read like that class guard.
     let inherited = match predicate {
         RuntimeValue::Function(fh) => fh.name.clone(),
-        RuntimeValue::BuiltinFn(bf) => Some(Wtf8String::from(bf.name())),
+        RuntimeValue::BuiltinFn(bf) => Some(FlanStringAtom::from(bf.name())),
         RuntimeValue::HostFn(hf) => Some(hf.name().clone()),
         _ => None,
     };

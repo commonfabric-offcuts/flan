@@ -8,7 +8,7 @@ pub mod to_value;
 use std::mem;
 
 use flan_data_model::Value;
-use flan_util::{Span, Wtf8String};
+use flan_util::{FlanStringAtom, Span};
 
 pub use from_value::{
     AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, format_ast_path,
@@ -79,18 +79,18 @@ impl CoreArgKind {
 #[derive(Clone, Debug)]
 pub struct CoreImportBinding {
     /// Source key symbol.
-    pub key: Wtf8String,
+    pub key: FlanStringAtom,
     /// Bound local name symbol.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
 }
 
 /// `core.flan.ast.Import@1`.
 #[derive(Clone, Debug)]
 pub struct CoreImport {
     /// Source string (`"<scheme>:<path>"`).
-    pub source: Wtf8String,
+    pub source: FlanStringAtom,
     /// Namespace symbol for namespace imports, or `None`.
-    pub namespace: Option<Wtf8String>,
+    pub namespace: Option<FlanStringAtom>,
     /// Bindings imported from `source`.
     pub bindings: Vec<CoreImportBinding>,
     /// Optional span.
@@ -101,7 +101,7 @@ pub struct CoreImport {
 #[derive(Clone, Debug)]
 pub struct CoreVarRef {
     /// Variable name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -110,15 +110,15 @@ pub struct CoreVarRef {
 #[derive(Clone, Debug)]
 pub struct CoreArg {
     /// Bound name, or `None` for a placeholder (`-`).
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Argument kind.
     pub kind: CoreArgKind,
     /// External keyword for `Keyword` / `OptKeyword`, or `None`.
-    pub key: Option<Wtf8String>,
+    pub key: Option<FlanStringAtom>,
     /// Optional guard reference.
     pub guard: Option<CoreVarRef>,
     /// Optional doc text (entry from `* args:`).
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Optional span.
@@ -129,7 +129,7 @@ pub struct CoreArg {
 #[derive(Clone, Debug)]
 pub struct CoreClassVar {
     /// Variable or member-class slot name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Optional guard reference.
     pub guard: Option<CoreVarRef>,
     /// Whether `?` allows `void`.
@@ -141,7 +141,7 @@ pub struct CoreClassVar {
     /// Whether marked `unused`.
     pub unused: bool,
     /// Optional doc comment text.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -177,7 +177,7 @@ pub enum CoreResultGuard {
 #[derive(Clone, Debug)]
 pub struct CoreVarDef {
     /// Bound name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Optional guard reference.
     pub guard: Option<CoreVarRef>,
     /// Initializer expression.
@@ -189,7 +189,7 @@ pub struct CoreVarDef {
     /// Whether marked `unused`.
     pub unused: bool,
     /// Optional doc comment text.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -198,7 +198,7 @@ pub struct CoreVarDef {
 #[derive(Clone, Debug)]
 pub struct CoreVarSet {
     /// Target variable name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Value expression.
     pub expr: Box<CoreExpr>,
     /// Whether `= ?expr` allows `void`.
@@ -229,7 +229,7 @@ pub enum CoreBlockStmt {
 #[derive(Clone, Debug)]
 pub struct CoreBlock {
     /// Optional breaker binding name (`"break ..."`).
-    pub breaker_name: Option<Wtf8String>,
+    pub breaker_name: Option<FlanStringAtom>,
     /// Leading variable definitions (`const` / `let`).
     pub vars: Vec<CoreVarDef>,
     /// Mutually-recursive function/class statements.
@@ -259,11 +259,11 @@ pub struct CoreCall {
 #[derive(Clone, Debug)]
 pub struct CoreMessage {
     /// Method name symbol.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Positional argument expressions.
     pub args: Vec<CoreExpr>,
     /// Plain keyword argument `(key, expr)` pairs in written order.
-    pub keywords: Vec<(Wtf8String, CoreExpr)>,
+    pub keywords: Vec<(FlanStringAtom, CoreExpr)>,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -272,7 +272,7 @@ pub struct CoreMessage {
 #[derive(Clone, Debug)]
 pub struct CoreFunction {
     /// Optional function name.
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Declared parameters.
     pub args: Vec<CoreArg>,
     /// Optional result guard.
@@ -280,9 +280,9 @@ pub struct CoreFunction {
     /// Body expression.
     pub expr: Box<CoreExpr>,
     /// Optional doc comment text (without `* args:` / `* returns:` section).
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Optional `* returns:` doc text.
-    pub result_doc: Option<Wtf8String>,
+    pub result_doc: Option<FlanStringAtom>,
     /// Whether the function may produce `void`.
     pub result_opt: bool,
     /// Whether marked `unused`.
@@ -295,9 +295,9 @@ pub struct CoreFunction {
 #[derive(Clone, Debug)]
 pub struct CoreClass {
     /// Class name (`None` for anonymous class expressions).
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Optional doc comment text.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether declared `final`.
     pub is_final: bool,
     /// Superclass expression.
@@ -309,7 +309,7 @@ pub struct CoreClass {
     /// Named public instance methods.
     pub instance_methods: Vec<CoreFunction>,
     /// Names of `final` instance methods.
-    pub final_method_names: Vec<Wtf8String>,
+    pub final_method_names: Vec<FlanStringAtom>,
     /// Named private instance helper functions.
     pub instance_funcs: Vec<CoreFunction>,
     /// Static variables (and static member-class slots).
@@ -319,7 +319,7 @@ pub struct CoreClass {
     /// Named public static methods.
     pub static_methods: Vec<CoreFunction>,
     /// Names of `final` static methods.
-    pub static_final_method_names: Vec<Wtf8String>,
+    pub static_final_method_names: Vec<FlanStringAtom>,
     /// Named private static helper functions.
     pub static_funcs: Vec<CoreFunction>,
     /// Whether marked `unused`.
@@ -374,7 +374,7 @@ pub struct CoreStaticRef {
     /// Target class expression.
     pub target: Box<CoreExpr>,
     /// Static variable or helper function name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -440,9 +440,9 @@ pub struct CoreProgram {
     /// Root body expression (`Block`, `Function` for top-level programs, or lone expression).
     pub body: Box<CoreExpr>,
     /// Exported names (module programs only).
-    pub exports: Vec<Wtf8String>,
+    pub exports: Vec<FlanStringAtom>,
     /// Optional file doc comment text.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Optional span (root carries `path` when present).
     pub span: Option<Span>,
     /// First parser-detected class rule violation (`(cp_offset, message)`),
@@ -578,9 +578,9 @@ impl CoreExpr {
     /// Creates a `Call` whose `message` is an unspanned `Message` node.
     pub fn call_of(
         target: CoreExpr,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         args: Vec<CoreExpr>,
-        keywords: Vec<(Wtf8String, CoreExpr)>,
+        keywords: Vec<(FlanStringAtom, CoreExpr)>,
         span: Option<Span>,
     ) -> Self {
         Self::Call(Box::new(CoreCall {
@@ -642,7 +642,7 @@ impl CoreExpr {
             Self::VarRef(v) => Some(mem::replace(
                 v.as_mut(),
                 CoreVarRef {
-                    name: Wtf8String::empty(),
+                    name: FlanStringAtom::empty(),
                     span: None,
                 },
             )),
@@ -729,7 +729,7 @@ impl CoreExpr {
     }
 
     /// Creates a `VarRef` node.
-    pub fn var_ref(name: impl Into<Wtf8String>, span: Option<Span>) -> Self {
+    pub fn var_ref(name: impl Into<FlanStringAtom>, span: Option<Span>) -> Self {
         Self::VarRef(Box::new(CoreVarRef {
             name: name.into(),
             span: normalize_span(span),
@@ -776,10 +776,10 @@ impl CoreFunction {
 
 impl CoreClass {
     /// Returns the class's own name, or `"(anonymous)"` for anonymous classes.
-    pub fn own_name(&self) -> Wtf8String {
+    pub fn own_name(&self) -> FlanStringAtom {
         self.name
             .clone()
-            .unwrap_or_else(|| Wtf8String::from("(anonymous)"))
+            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
     }
 
     /// Returns `true` if this class has any static variables, static methods,
@@ -794,7 +794,7 @@ impl CoreClass {
 
 impl CoreBlockDef {
     /// Returns the definition's name (if named).
-    pub fn name(&self) -> Option<&Wtf8String> {
+    pub fn name(&self) -> Option<&FlanStringAtom> {
         match self {
             Self::Function(f) => f.name.as_ref(),
             Self::Class(c) => c.name.as_ref(),

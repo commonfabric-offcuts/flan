@@ -15,7 +15,7 @@ use flan_data_model::{
     Problem, QuantNumber, RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
-    Wtf8String, Wtf8Text, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag,
+    FlanString, FlanStringAtom, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag,
     is_unquoted_key, is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
 };
 use num_bigint::BigInt;
@@ -239,14 +239,14 @@ pub fn spans_debug_with_limits(
 /// Uses [`render_problem_message`] when `problem` is a well-formed catalog
 /// problem, and otherwise falls back to its compact `debug` representation
 /// with non-graphic characters escaped via [`flan_util::visible_of`].
-pub fn message_of(problem: &FabricPickle) -> Wtf8String {
+pub fn message_of(problem: &FabricPickle) -> FlanStringAtom {
     if let Some(msg) = render_problem_message(problem) {
         return msg;
     }
     let value = Value::Pickle(problem.clone());
     let text =
         stringify_debug(&value, Layout::Compact).expect("debug writer is infallible for any Value");
-    Wtf8String::from(visible_of(&text))
+    FlanStringAtom::from(visible_of(&text))
 }
 
 /// Formats a [`RuntimeError`] with its span resolved against `text` (or
@@ -638,7 +638,7 @@ enum WriteStep<'a> {
         total_size: usize,
     },
     RecordIter {
-        iter: btree_map::Iter<'a, Wtf8String, Value>,
+        iter: btree_map::Iter<'a, FlanStringAtom, Value>,
         indent_level: usize,
         next_depth: usize,
         first: bool,
@@ -647,7 +647,7 @@ enum WriteStep<'a> {
     },
     MessageIter {
         args: ArrayItems<'a>,
-        keywords: btree_map::Iter<'a, Wtf8String, Value>,
+        keywords: btree_map::Iter<'a, FlanStringAtom, Value>,
         indent_level: usize,
         args_depth: usize,
         first: bool,
@@ -688,7 +688,7 @@ fn write_one<'a>(
                 let total = s.code_point_len();
                 (total > m).then_some((m, total))
             });
-            let shown: std::borrow::Cow<'_, Wtf8Text> = match cut_len {
+            let shown: std::borrow::Cow<'_, FlanString> = match cut_len {
                 Some((m, _)) => std::borrow::Cow::Owned(s.slice_code_points(0, m)),
                 None => std::borrow::Cow::Borrowed(s),
             };
@@ -831,7 +831,7 @@ fn indent_str_step(level: usize, step: usize) -> String {
     " ".repeat(level * step)
 }
 
-fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
+fn format_symbol(s: &FlanStringAtom, spaced: bool) -> String {
     if let Some(utf8) = s.as_ascii()
         && is_unquoted_tag(utf8)
     {
@@ -841,7 +841,7 @@ fn format_symbol(s: &Wtf8String, spaced: bool) -> String {
 }
 
 /// Formats a record key or object name (`Fval1Writer.#keyText`).
-pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
+pub fn format_key(k: &FlanStringAtom, spaced: bool) -> String {
     if let Some(utf8) = k.as_ascii()
         && is_unquoted_key(utf8)
     {
@@ -851,7 +851,7 @@ pub fn format_key(k: &Wtf8String, spaced: bool) -> String {
 }
 
 /// Formats an identifier or quoted name (`Fval1Writer.#nameText`).
-pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
+pub fn format_name(name: &FlanStringAtom, spaced: bool) -> String {
     if let Some(utf8) = name.as_ascii()
         && is_identifier(utf8)
     {
@@ -861,7 +861,7 @@ pub fn format_name(name: &Wtf8String, spaced: bool) -> String {
 }
 
 /// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
-pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> String {
+pub fn format_debug_tag(tag: &FlanStringAtom, is_pickle: bool, spaced: bool) -> String {
     if let Some(utf8) = tag.as_ascii() {
         let unquoted = if is_pickle {
             is_unquoted_pickle_tag(utf8)
@@ -876,7 +876,7 @@ pub fn format_debug_tag(tag: &Wtf8String, is_pickle: bool, spaced: bool) -> Stri
 }
 
 fn format_tag(
-    tag: &Wtf8String,
+    tag: &FlanStringAtom,
     kind: TagKind,
     spaced: bool,
     mode: FormatMode,
@@ -894,19 +894,19 @@ fn format_tag(
             }
             match kind {
                 TagKind::Pickle => Err(RuntimeError::try_new(Problem::TagNotWritable {
-                    format_name: Wtf8String::from("fval1"),
-                    kind: Wtf8String::from("pickle"),
+                    format_name: FlanStringAtom::from("fval1"),
+                    kind: FlanStringAtom::from("pickle"),
                     tag: tag.clone(),
                 })
                 .expect("validated pickle tag fits within MAX_SYMBOL_LENGTH")),
                 TagKind::Hash => Err(RuntimeError::try_new(Problem::TagNotWritable {
-                    format_name: Wtf8String::from("fval1"),
-                    kind: Wtf8String::from("hash"),
+                    format_name: FlanStringAtom::from("fval1"),
+                    kind: FlanStringAtom::from("hash"),
                     tag: tag.clone(),
                 })
                 .expect("validated hash tag fits within MAX_SYMBOL_LENGTH")),
                 TagKind::QuantUnit => Err(RuntimeError::try_new(Problem::QuantUnitNotWritable {
-                    format_name: Wtf8String::from("fval1"),
+                    format_name: FlanStringAtom::from("fval1"),
                     unit: tag.clone(),
                 })
                 .expect("validated quant unit fits within MAX_SYMBOL_LENGTH")),
@@ -1081,7 +1081,7 @@ fn write_quant(unit_text: &str, qval: &QuantNumber, indented: bool, sink: &mut d
 }
 
 fn write_multiline_string(
-    s: &Wtf8Text,
+    s: &FlanString,
     content_indent_level: usize,
     indent_step: usize,
     sink: &mut dyn OutputSink,
@@ -1133,7 +1133,7 @@ fn write_multiline_string(
 /// Computes the opening/closing quote count for a multi-line string: at least
 /// 3, and strictly greater than any run of quotes starting a content line
 /// (after optional spaces and an optional `-`).
-fn multiline_quote_count(s: &Wtf8Text) -> usize {
+fn multiline_quote_count(s: &FlanString) -> usize {
     let mut count = MIN_MULTILINE_QUOTES;
     let mut cps = s.code_points().peekable();
 
@@ -1235,7 +1235,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use flan_data_model::{FabricPickle, FabricRecord, Problem, RuntimeError, Value};
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::message_of;
 
@@ -1249,10 +1249,10 @@ mod tests {
         );
 
         // Catalog problem preserves lone surrogates in WTF-8.
-        let lone_lead = Wtf8String::from_code_points([0xd800]).unwrap();
+        let lone_lead = FlanStringAtom::from_code_points([0xd800]).unwrap();
         let unit_err = RuntimeError::try_new(Problem::ComparedUnitsDiffer {
             first: lone_lead.clone(),
-            second: Wtf8String::from("s"),
+            second: FlanStringAtom::from("s"),
         })
         .unwrap();
         assert_eq!(
@@ -1264,8 +1264,8 @@ mod tests {
         // characters escaped via `visible_of`.
         let mut oops = BTreeMap::new();
         let weird =
-            Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]).unwrap();
-        oops.insert(Wtf8String::from("why"), Value::string(weird));
+            FlanStringAtom::from_code_points([0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]).unwrap();
+        oops.insert(FlanStringAtom::from("why"), Value::string(weird));
         let user_pickle = FabricPickle::new(
             "my.Oops@1",
             Value::Record(FabricRecord::from_map(oops).unwrap()),
@@ -1278,7 +1278,7 @@ mod tests {
 
         // Unknown pickle with a lone surrogate escapes it without U+FFFD.
         let mut surr = BTreeMap::new();
-        surr.insert(Wtf8String::from("s"), Value::string(lone_lead));
+        surr.insert(FlanStringAtom::from("s"), Value::string(lone_lead));
         let surr_pickle = FabricPickle::new(
             "my.Oops@1",
             Value::Record(FabricRecord::from_map(surr).unwrap()),
@@ -1320,7 +1320,7 @@ mod tests {
 
         let mut map = BTreeMap::new();
         for i in 0..50_000usize {
-            map.insert(Wtf8String::from(format!("k{i:05}")), Value::int(i));
+            map.insert(FlanStringAtom::from(format!("k{i:05}")), Value::int(i));
         }
         let rec = Value::Record(FabricRecord::from_map(map).unwrap());
         let mut sink = CountingDiscardSink { bytes: 0, spans: 0 };
@@ -1459,8 +1459,8 @@ mod tests {
     #[test]
     fn message_of_falls_back_when_not_well_formed_lacks_column() {
         let mut fields = BTreeMap::new();
-        fields.insert(Wtf8String::from("message"), Value::string("Oops."));
-        fields.insert(Wtf8String::from("line"), Value::int(1));
+        fields.insert(FlanStringAtom::from("message"), Value::string("Oops."));
+        fields.insert(FlanStringAtom::from("line"), Value::int(1));
         let pickle = FabricPickle::new(
             "core.problem.NotWellFormed@1",
             Value::Record(FabricRecord::from_map(fields).unwrap()),
@@ -1478,7 +1478,7 @@ mod tests {
 
         // Lone surrogates and control runs on either side of `\n` stay
         // separated per line and round-trip cleanly.
-        let boundary = Wtf8String::from_code_points([
+        let boundary = FlanStringAtom::from_code_points([
             0xd800,
             b'\n' as u32,
             0xdc00,
@@ -1516,7 +1516,7 @@ mod tests {
             }
             cps.push(b'\n' as u32);
         }
-        let long_trailing = Value::string(Wtf8String::from_code_points(cps.clone()).unwrap());
+        let long_trailing = Value::string(FlanStringAtom::from_code_points(cps.clone()).unwrap());
         let rendered_trailing = stringify_fval1(&long_trailing, Layout::Indented, false).unwrap();
         assert!(
             parse_value(&rendered_trailing, None)
@@ -1526,7 +1526,7 @@ mod tests {
         );
 
         cps.pop(); // drop final '\n' to test `-"""` terminator as well
-        let long_no_trailing = Value::string(Wtf8String::from_code_points(cps).unwrap());
+        let long_no_trailing = Value::string(FlanStringAtom::from_code_points(cps).unwrap());
         let rendered_no_trailing =
             stringify_fval1(&long_no_trailing, Layout::Indented, false).unwrap();
         assert!(rendered_no_trailing.ends_with("-\"\"\""));

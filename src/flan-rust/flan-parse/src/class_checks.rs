@@ -13,7 +13,7 @@ use flan_ast::core_ast::{
     CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
 };
 use flan_data_model::Value;
-use flan_util::{Span, Wtf8String, content_of_wtf8, name_text_of_wtf8};
+use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
 use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
 use crate::parser::reference_text_of;
@@ -98,7 +98,7 @@ fn opt_span_or<'a>(primary: Option<&'a Span>, fallback: Option<&'a Span>) -> Opt
         .or(fallback)
 }
 
-fn cross_use_msg(is_static: bool, word: &str, name: &Wtf8String) -> String {
+fn cross_use_msg(is_static: bool, word: &str, name: &FlanStringAtom) -> String {
     let side = if is_static {
         "in the class's static code."
     } else {
@@ -107,15 +107,15 @@ fn cross_use_msg(is_static: bool, word: &str, name: &Wtf8String) -> String {
     format!("Cannot use {word} `{}` {side}", reference_text_of(name))
 }
 
-fn static_ref_text(target: &CoreExpr, name: &Wtf8String) -> String {
+fn static_ref_text(target: &CoreExpr, name: &FlanStringAtom) -> String {
     let shown = match target {
         CoreExpr::VarRef(v) => reference_text_of(&v.name),
         _ => "...".to_string(),
     };
-    format!("{shown}.{}", name_text_of_wtf8(name))
+    format!("{shown}.{}", name_text_of_atom(name))
 }
 
-fn call_method_name_of(message: &CoreExpr) -> Option<&Wtf8String> {
+fn call_method_name_of(message: &CoreExpr) -> Option<&FlanStringAtom> {
     match message {
         CoreExpr::Message(m) => Some(&m.name),
         CoreExpr::Literal(lit) => match &lit.value {
@@ -136,7 +136,7 @@ fn call_method_name_of(message: &CoreExpr) -> Option<&Wtf8String> {
                 && let CoreExpr::Literal(lit) = &m.args[0]
                 && let Value::Symbol(sym) = &lit.value
             {
-                Some(sym.as_wtf8())
+                Some(sym.as_atom())
             } else {
                 None
             }
@@ -328,8 +328,8 @@ enum ScopeBinding {
 /// Undo-log lexical scope table mapping each name to its stack of enclosing
 /// bindings in O(1) push, lookup, and pop.
 struct ScopeMap {
-    stacks: HashMap<Wtf8String, Vec<ScopeBinding>>,
-    undo: Vec<(Wtf8String, u8)>,
+    stacks: HashMap<FlanStringAtom, Vec<ScopeBinding>>,
+    undo: Vec<(FlanStringAtom, u8)>,
     this_shadows: usize,
     class_shadows: usize,
 }
@@ -353,7 +353,7 @@ impl ScopeMap {
     }
 
     #[inline]
-    fn push(&mut self, name: Wtf8String, binding: ScopeBinding) {
+    fn push(&mut self, name: FlanStringAtom, binding: ScopeBinding) {
         let mut flags = 0u8;
         if matches!(binding, ScopeBinding::Local) {
             if name.as_ascii() == Some("this") {
@@ -387,12 +387,12 @@ impl ScopeMap {
     }
 
     #[inline]
-    fn top(&self, name: &Wtf8String) -> Option<ScopeBinding> {
+    fn top(&self, name: &FlanStringAtom) -> Option<ScopeBinding> {
         self.stacks.get(name).and_then(|s| s.last().copied())
     }
 
     #[inline]
-    fn stack_of(&self, name: &Wtf8String) -> Option<&[ScopeBinding]> {
+    fn stack_of(&self, name: &FlanStringAtom) -> Option<&[ScopeBinding]> {
         self.stacks.get(name).map(Vec::as_slice)
     }
 }
@@ -400,10 +400,10 @@ impl ScopeMap {
 struct ActiveClass<'a> {
     class_id: usize,
     node: &'a CoreClass,
-    ivar_indices: HashMap<&'a Wtf8String, usize>,
-    svar_indices: HashMap<&'a Wtf8String, usize>,
-    static_func_names: HashSet<&'a Wtf8String>,
-    static_getter_names: HashSet<Wtf8String>,
+    ivar_indices: HashMap<&'a FlanStringAtom, usize>,
+    svar_indices: HashMap<&'a FlanStringAtom, usize>,
+    static_func_names: HashSet<&'a FlanStringAtom>,
+    static_getter_names: HashSet<FlanStringAtom>,
     part: ClassPart,
     entry_this_shadows: usize,
     entry_class_shadows: usize,
@@ -464,7 +464,7 @@ impl<'a> ActiveClass<'a> {
 
 struct Checker<'a> {
     built_in_classes: &'a [&'a str],
-    class_kw: Wtf8String,
+    class_kw: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
     ctor_active_from: usize,
@@ -476,7 +476,7 @@ impl<'a> Checker<'a> {
     fn new(built_in_classes: &'a [&'a str]) -> Self {
         Self {
             built_in_classes,
-            class_kw: Wtf8String::from("class"),
+            class_kw: FlanStringAtom::from("class"),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
             ctor_active_from: 0,
@@ -532,18 +532,18 @@ impl<'a> Checker<'a> {
         &mut self,
         class_id: usize,
         node: &'a CoreClass,
-        ivar_indices: &HashMap<&'a Wtf8String, usize>,
-        svar_indices: &HashMap<&'a Wtf8String, usize>,
+        ivar_indices: &HashMap<&'a FlanStringAtom, usize>,
+        svar_indices: &HashMap<&'a FlanStringAtom, usize>,
     ) {
         let span = node.span.as_ref();
         let is_built_in = node
             .name
             .as_ref()
-            .and_then(Wtf8String::as_ascii)
+            .and_then(FlanStringAtom::as_ascii)
             .is_some_and(|n| self.built_in_classes.contains(&n));
 
         // Phase 0.1: Instance method names & getter/operator signatures.
-        let mut method_names: HashSet<&Wtf8String> =
+        let mut method_names: HashSet<&FlanStringAtom> =
             HashSet::with_capacity(node.instance_methods.len());
         for m in &node.instance_methods {
             let name = m.name.as_ref().expect("method has name");
@@ -555,7 +555,7 @@ impl<'a> Checker<'a> {
                     PHASE_DECLS,
                     mspan,
                     mptr,
-                    format!("Cannot define method `{}` twice.", name_text_of_wtf8(name)),
+                    format!("Cannot define method `{}` twice.", name_text_of_atom(name)),
                 );
                 break;
             }
@@ -568,7 +568,7 @@ impl<'a> Checker<'a> {
                     mptr,
                     format!(
                         "Cannot name method `{}` like {}.",
-                        name_text_of_wtf8(name),
+                        name_text_of_atom(name),
                         var_word_of(v, true)
                     ),
                 );
@@ -585,7 +585,7 @@ impl<'a> Checker<'a> {
                     mptr,
                     format!(
                         "Cannot define method `{}`: every object has a method of that name.",
-                        name_text_of_wtf8(name)
+                        name_text_of_atom(name)
                     ),
                 );
                 break;
@@ -621,12 +621,12 @@ impl<'a> Checker<'a> {
 
         // Phase 0.3: Static method names & getter/operator signatures.
         if !self.has_err_at_or_before(class_id, PHASE_DECLS) && node.has_statics() {
-            let static_funcs: HashSet<&Wtf8String> = node
+            let static_funcs: HashSet<&FlanStringAtom> = node
                 .static_funcs
                 .iter()
                 .filter_map(|f| f.name.as_ref())
                 .collect();
-            let mut smethod_names: HashSet<&Wtf8String> =
+            let mut smethod_names: HashSet<&FlanStringAtom> =
                 HashSet::with_capacity(node.static_methods.len());
             for m in &node.static_methods {
                 let name = m.name.as_ref().expect("static method has name");
@@ -640,7 +640,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot define static method `{}` twice.",
-                            name_text_of_wtf8(name)
+                            name_text_of_atom(name)
                         ),
                     );
                     break;
@@ -659,7 +659,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot name static method `{}` like {what}.",
-                            name_text_of_wtf8(name)
+                            name_text_of_atom(name)
                         ),
                     );
                     break;
@@ -672,7 +672,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot name static method `{}` like a static helper function.",
-                            name_text_of_wtf8(name)
+                            name_text_of_atom(name)
                         ),
                     );
                     break;
@@ -687,7 +687,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot define static method `{}`: every class has a method of that name.",
-                            name_text_of_wtf8(name)
+                            name_text_of_atom(name)
                         ),
                     );
                     break;
@@ -702,7 +702,7 @@ impl<'a> Checker<'a> {
 
         // Phase 3: Reject instance members in instance method/helper guards, and
         // static helpers in static method/helper guards.
-        let ihelpers: HashSet<&Wtf8String> = node
+        let ihelpers: HashSet<&FlanStringAtom> = node
             .instance_funcs
             .iter()
             .filter_map(|f| f.name.as_ref())
@@ -753,7 +753,7 @@ impl<'a> Checker<'a> {
         if !self.has_err_at_or_before(class_id, PHASE_MEMBER_GUARDS)
             && !node.static_funcs.is_empty()
         {
-            let sfuncs: HashSet<&Wtf8String> = node
+            let sfuncs: HashSet<&FlanStringAtom> = node
                 .static_funcs
                 .iter()
                 .filter_map(|f| f.name.as_ref())
@@ -896,7 +896,7 @@ impl<'a> Checker<'a> {
         self.on_var(&g.name, gspan, target);
     }
 
-    fn on_var(&mut self, name: &Wtf8String, span: Option<&Span>, target: NodePtr) {
+    fn on_var(&mut self, name: &FlanStringAtom, span: Option<&Span>, target: NodePtr) {
         if self.active_classes.is_empty() {
             return;
         }
@@ -1016,7 +1016,7 @@ impl<'a> Checker<'a> {
 
     fn check_outer_ctor_below(
         &mut self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         span: Option<&Span>,
         target: NodePtr,
         skip_class_idx: usize,
@@ -1055,7 +1055,7 @@ impl<'a> Checker<'a> {
 
     fn check_var_ctor_use(
         &mut self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         span: Option<&Span>,
         target: NodePtr,
         class_idx: usize,
@@ -1103,7 +1103,7 @@ impl<'a> Checker<'a> {
         &mut self,
         class_idx: usize,
         kind: MemberKind,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         span: Option<&Span>,
         target: NodePtr,
     ) {
@@ -1370,7 +1370,7 @@ impl<'a> Checker<'a> {
     fn on_static_ref(
         &mut self,
         target: &CoreExpr,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         span: Option<&Span>,
         node_ptr: NodePtr,
     ) {
@@ -1415,10 +1415,10 @@ impl<'a> Checker<'a> {
         let has_svar = owner.svar_indices.contains_key(name);
         let has_sfunc = owner.static_func_names.contains(name);
         let getter_name = {
-            let mut buf = flan_util::Wtf8Buf::new();
+            let mut buf = flan_util::FlanStringAtomBuf::new();
             buf.push_str("get ");
-            buf.push_wtf8(name);
-            buf.into_string()
+            buf.push_string(name);
+            buf.into_atom()
         };
         let has_getter = owner.static_getter_names.contains(&getter_name);
         let own_name = owner.node.own_name();
@@ -1450,7 +1450,7 @@ impl<'a> Checker<'a> {
                 format!(
                     "Cannot use `{}`: class `{}` has no static variable, static member class, or static helper function `{}`.",
                     static_ref_text(target, name),
-                    content_of_wtf8(&own_name),
+                    content_of_string(&own_name),
                     reference_text_of(name)
                 ),
             );
@@ -1484,7 +1484,7 @@ impl<'a> Checker<'a> {
     fn on_class_side_call(
         &mut self,
         target: &CoreExpr,
-        shown_member: Option<&Wtf8String>,
+        shown_member: Option<&FlanStringAtom>,
         span: Option<&Span>,
         node_ptr: NodePtr,
     ) {
@@ -1505,7 +1505,7 @@ impl<'a> Checker<'a> {
             let shown = match shown_member {
                 Some(m) => {
                     let stripped = m.strip_prefix("get ").unwrap_or_else(|| m.clone());
-                    format!("class.{}", name_text_of_wtf8(&stripped))
+                    format!("class.{}", name_text_of_atom(&stripped))
                 }
                 None => "class(*...)".to_string(),
             };
@@ -1595,7 +1595,7 @@ impl<'a> Checker<'a> {
         for v in &mcls.static_vars {
             self.scope.push(v.name.clone(), ScopeBinding::Local);
         }
-        let own_sfuncs: HashSet<&Wtf8String> = mcls
+        let own_sfuncs: HashSet<&FlanStringAtom> = mcls
             .static_funcs
             .iter()
             .filter_map(|f| f.name.as_ref())
@@ -1797,8 +1797,8 @@ impl<'a> Checker<'a> {
 fn instance_member_in_guard_msg(
     g: &CoreVarRef,
     node: &CoreClass,
-    ivar_indices: &HashMap<&Wtf8String, usize>,
-    ihelpers: &HashSet<&Wtf8String>,
+    ivar_indices: &HashMap<&FlanStringAtom, usize>,
+    ihelpers: &HashSet<&FlanStringAtom>,
     owner: &str,
 ) -> Option<String> {
     if let Some(&idx) = ivar_indices.get(&g.name) {
@@ -1823,7 +1823,7 @@ fn instance_member_in_guard_msg(
 
 fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String> {
     let name = method.name.as_ref()?;
-    let shown = name_text_of_wtf8(name);
+    let shown = name_text_of_atom(name);
     let what = if is_static { "static method" } else { "method" };
     if name.starts_with("get ") {
         if !method.args.is_empty() {
@@ -1898,7 +1898,7 @@ fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String>
 
 fn has_static_member_fn_guards(
     node: &CoreClass,
-    svar_indices: &HashMap<&Wtf8String, usize>,
+    svar_indices: &HashMap<&FlanStringAtom, usize>,
 ) -> bool {
     for list in [&node.static_methods, &node.static_funcs] {
         for f in list {
@@ -1922,7 +1922,7 @@ fn has_static_member_fn_guards(
 /// Mirrors JS `ClassRefs.hasInitPhase`.
 pub(crate) fn has_init_phase(
     expr: &CoreExpr,
-    var_indices: &HashMap<&Wtf8String, usize>,
+    var_indices: &HashMap<&FlanStringAtom, usize>,
     is_static: bool,
 ) -> bool {
     let CoreExpr::Block(b) = expr else {
@@ -1997,7 +1997,7 @@ pub(crate) fn check_core_classes_in_expr(
 ) -> Result<(), CoreCheckProblem> {
     enum Frame<'a> {
         RestoreScope(usize),
-        ShadowLocal(Wtf8String),
+        ShadowLocal(FlanStringAtom),
         SetCtorActiveFrom(usize),
         SetClassPart {
             class_idx: usize,
@@ -2067,7 +2067,7 @@ pub(crate) fn check_core_classes_in_expr(
             stmt_idx: usize,
             var_idx: usize,
             leading_done: bool,
-            ctor_arg_names: HashSet<&'a Wtf8String>,
+            ctor_arg_names: HashSet<&'a FlanStringAtom>,
             has_static_fn_guards: bool,
             result: Option<&'a CoreExpr>,
             here: Option<&'a Span>,
@@ -2313,24 +2313,24 @@ pub(crate) fn check_core_classes_in_expr(
                 let class_id = checker.errors.len();
                 checker.errors.push(None);
 
-                let ivar_indices: HashMap<&Wtf8String, usize> = cls
+                let ivar_indices: HashMap<&FlanStringAtom, usize> = cls
                     .instance_vars
                     .iter()
                     .enumerate()
                     .map(|(i, v)| (&v.name, i))
                     .collect();
-                let svar_indices: HashMap<&Wtf8String, usize> = cls
+                let svar_indices: HashMap<&FlanStringAtom, usize> = cls
                     .static_vars
                     .iter()
                     .enumerate()
                     .map(|(i, v)| (&v.name, i))
                     .collect();
-                let static_func_names: HashSet<&Wtf8String> = cls
+                let static_func_names: HashSet<&FlanStringAtom> = cls
                     .static_funcs
                     .iter()
                     .filter_map(|f| f.name.as_ref())
                     .collect();
-                let mut static_getter_names: HashSet<Wtf8String> = HashSet::new();
+                let mut static_getter_names: HashSet<FlanStringAtom> = HashSet::new();
                 for m in &cls.static_methods {
                     if let Some(ref mn) = m.name
                         && mn.starts_with("get ")
@@ -2340,7 +2340,7 @@ pub(crate) fn check_core_classes_in_expr(
                 }
                 for &cm in CLASS_METHOD_NAMES {
                     if cm.starts_with("get ") {
-                        static_getter_names.insert(Wtf8String::from(cm));
+                        static_getter_names.insert(FlanStringAtom::from(cm));
                     }
                 }
 
@@ -2656,7 +2656,7 @@ pub(crate) fn check_core_classes_in_expr(
                             let CoreExpr::Block(b) = fn_def.expr.as_ref() else {
                                 unreachable!("checked by has_init_phase");
                             };
-                            let ctor_arg_names: HashSet<&Wtf8String> =
+                            let ctor_arg_names: HashSet<&FlanStringAtom> =
                                 fn_def.args.iter().filter_map(|p| p.name.as_ref()).collect();
                             stack.push(Frame::CtorInitPhaseStep {
                                 class_idx,

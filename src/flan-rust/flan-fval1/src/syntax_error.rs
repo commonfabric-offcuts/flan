@@ -4,7 +4,7 @@ use std::fmt;
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::{
-    LineTally, Wtf8String, content_of_wtf8, decode_wtf8_next, is_wtf8_boundary, visible_of,
+    FlanStringAtom, LineTally, content_of_string, decode_wtf8_next, is_wtf8_boundary, visible_of,
     visible_of_wtf8_bytes,
 };
 use num_bigint::BigInt;
@@ -152,7 +152,7 @@ impl SyntaxError {
 
     /// Converts this syntax error into a [`RuntimeError`] carrying
     /// `core.problem.NotWellFormed@1`, overriding `path` with a raw
-    /// [`Wtf8String`] when supplied so unpaired surrogates in the path are
+    /// [`FlanStringAtom`] when supplied so unpaired surrogates in the path are
     /// preserved in the problem's payload and only escaped for display.
     ///
     /// Returns [`ProblemError::SymbolTooLong`] if `format_name` exceeds
@@ -160,14 +160,14 @@ impl SyntaxError {
     pub fn into_runtime_error_with_path(
         &self,
         format_name: Option<&str>,
-        raw_path: Option<&Wtf8String>,
+        raw_path: Option<&FlanStringAtom>,
     ) -> Result<RuntimeError, ProblemError> {
         let path = raw_path
             .cloned()
-            .or_else(|| self.location.path.as_deref().map(Wtf8String::from));
+            .or_else(|| self.location.path.as_deref().map(FlanStringAtom::from));
         let err = RuntimeError::try_new(Problem::NotWellFormed {
-            format_name: format_name.map(Wtf8String::from),
-            message: Wtf8String::from(self.message.as_str()),
+            format_name: format_name.map(FlanStringAtom::from),
+            message: FlanStringAtom::from(self.message.as_str()),
             path,
             line: self.location.line.map(BigInt::from),
             column: self.location.column.map(BigInt::from),
@@ -401,9 +401,9 @@ impl SyntaxError {
 
     /// Duplicate record key.
     #[doc(hidden)]
-    pub fn duplicate_key(key: &Wtf8String, location: SyntaxLocation) -> Self {
+    pub fn duplicate_key(key: &FlanStringAtom, location: SyntaxLocation) -> Self {
         Self::new(
-            format!("Duplicate key: `{}`.", content_of_wtf8(key)),
+            format!("Duplicate key: `{}`.", content_of_string(key)),
             location,
         )
     }
@@ -481,11 +481,11 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn keyword_arg_twice(key: &Wtf8String, location: SyntaxLocation) -> Self {
+    pub(crate) fn keyword_arg_twice(key: &FlanStringAtom, location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Cannot give the keyword argument `{}` twice.",
-                content_of_wtf8(key)
+                content_of_string(key)
             ),
             location,
         )
@@ -601,7 +601,7 @@ impl std::error::Error for SyntaxError {}
 
 #[cfg(test)]
 mod tests {
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 
@@ -613,7 +613,7 @@ mod tests {
         assert!(!rt.ends_run());
         assert!(rt.is_self_located());
         assert_eq!(
-            rt.message().as_ref().and_then(Wtf8String::as_ascii),
+            rt.message().as_ref().and_then(FlanStringAtom::as_ascii),
             Some("in.fval1:2:2: Expected a value.")
         );
 
@@ -622,7 +622,10 @@ mod tests {
         assert!(rt_limit.ends_run());
         assert!(rt_limit.is_self_located());
         assert_eq!(
-            rt_limit.message().as_ref().and_then(Wtf8String::as_ascii),
+            rt_limit
+                .message()
+                .as_ref()
+                .and_then(FlanStringAtom::as_ascii),
             Some("in.fval1:2:2: Nesting too deep: more than 512 levels.")
         );
 

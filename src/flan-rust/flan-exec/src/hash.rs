@@ -11,7 +11,7 @@ use flan_data_model::{
     ArrayItem, ArrayItems, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, FabricRecord, Fid1Writer, Problem,
     QuantNumber, Sha256, Value, hash_tags, standard_quant_hash_tag,
 };
-use flan_util::{Wtf8String, Wtf8Text};
+use flan_util::{FlanString, FlanStringAtom};
 
 use crate::problem_err;
 use crate::runtime_value::{RuntimeValue, SparseRuntimeArray};
@@ -24,7 +24,7 @@ const INTERRUPT_CHUNK_BYTES: usize = 64 * 1024;
 /// Evaluates `target.hash(algorithm)` for a validated symbol `algorithm`.
 pub(crate) fn hash_runtime_value(
     target: &RuntimeValue,
-    algorithm: &Wtf8String,
+    algorithm: &FlanStringAtom,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Value, EvalError> {
     match algorithm.as_ascii() {
@@ -45,8 +45,8 @@ fn hash_sha256(
 ) -> Result<Value, EvalError> {
     let RuntimeValue::Data(Value::Blob(bytes)) = target else {
         return Err(EvalError::Runtime(problem_err(Problem::NotHashable {
-            class_name: target.class_name_wtf8(),
-            algorithm: Wtf8String::from("sha256"),
+            class_name: target.class_name_atom(),
+            algorithm: FlanStringAtom::from("sha256"),
         })));
     };
     let mut hasher = Sha256::new();
@@ -73,19 +73,19 @@ fn update_checked(
 
 fn write_string_checked(
     writer: &mut Fid1Writer<Sha256>,
-    text: &Wtf8Text,
+    text: &FlanString,
     identity: bool,
     interrupt: Option<&InterruptSource>,
 ) -> Result<(), EvalError> {
     if !identity && text.has_split_surrogate_pair() {
         return Err(EvalError::Runtime(problem_err(
             Problem::SplitSurrogatePairNotHashable {
-                algorithm: Wtf8String::from("fid1"),
+                algorithm: FlanStringAtom::from("fid1"),
             },
         )));
     }
     if text.utf8_len() <= DIRECT_STRING_MAX {
-        writer.write_string_wtf8(text);
+        writer.write_flan_string(text);
     } else {
         writer.write_byte(hash_tags::STRING_HASH);
         let mut hasher = Sha256::new();
@@ -127,14 +127,14 @@ fn hash_fid1_or_flan(
 
     enum Frame<'a> {
         DataArray(ArrayItems<'a>),
-        DataRecord(btree_map::Iter<'a, Wtf8String, Value>),
+        DataRecord(btree_map::Iter<'a, FlanStringAtom, Value>),
         DataMessageKeywords(&'a FabricRecord),
         RuntimeArray {
             array: &'a SparseRuntimeArray,
             pos: usize,
             cursor: usize,
         },
-        RuntimeRecord(btree_map::Iter<'a, Wtf8String, RuntimeValue>),
+        RuntimeRecord(btree_map::Iter<'a, FlanStringAtom, RuntimeValue>),
         RuntimeMessageKeywords(&'a RuntimeValue),
     }
 
@@ -170,7 +170,7 @@ fn hash_fid1_or_flan(
                     Value::String(s) => write_string_checked(&mut writer, s, identity, interrupt)?,
                     Value::Symbol(s) => {
                         writer.write_byte(hash_tags::SYMBOL);
-                        write_string_checked(&mut writer, s.as_wtf8(), identity, interrupt)?;
+                        write_string_checked(&mut writer, s.as_atom(), identity, interrupt)?;
                     }
                     Value::Blob(bytes) => {
                         writer.write_byte(hash_tags::BLOB);
@@ -181,19 +181,19 @@ fn hash_fid1_or_flan(
                     }
                     Value::Hash { tag, payload } => {
                         writer.write_byte(hash_tags::HASH);
-                        write_string_checked(&mut writer, tag.as_wtf8(), identity, interrupt)?;
+                        write_string_checked(&mut writer, tag.as_atom(), identity, interrupt)?;
                         writer.write_leb128(payload.len() as u64);
                         write_bytes_checked(&mut writer, payload, interrupt)?;
                     }
                     Value::Quant { unit, value } => {
-                        if let Some(unit_str) = unit.as_wtf8().as_ascii()
+                        if let Some(unit_str) = unit.as_atom().as_ascii()
                             && let Some(tag) = standard_quant_hash_tag(unit_str)
                             && let QuantNumber::Int(n) = value
                         {
                             writer.write_tagged_bigint(tag, n.as_bigint());
                         } else {
                             writer.write_byte(hash_tags::QUANT);
-                            write_string_checked(&mut writer, unit.as_wtf8(), identity, interrupt)?;
+                            write_string_checked(&mut writer, unit.as_atom(), identity, interrupt)?;
                             match value {
                                 QuantNumber::Int(n) => {
                                     writer.write_tagged_bigint(hash_tags::INT, n.as_bigint());
@@ -231,8 +231,8 @@ fn hash_fid1_or_flan(
                     RuntimeValue::Iota(iota) => {
                         if !identity {
                             return Err(EvalError::Runtime(problem_err(Problem::NotHashable {
-                                class_name: Wtf8String::from("Iota"),
-                                algorithm: Wtf8String::from("fid1"),
+                                class_name: FlanStringAtom::from("Iota"),
+                                algorithm: FlanStringAtom::from("fid1"),
                             })));
                         }
                         writer.write_iota(iota.id);
@@ -284,8 +284,8 @@ fn hash_fid1_or_flan(
                     | RuntimeValue::Forwarder(_) => {
                         if !identity {
                             return Err(EvalError::Runtime(problem_err(Problem::NotHashable {
-                                class_name: rv.class_name_wtf8(),
-                                algorithm: Wtf8String::from("fid1"),
+                                class_name: rv.class_name_atom(),
+                                algorithm: FlanStringAtom::from("fid1"),
                             })));
                         }
                         let iota = rv
@@ -389,7 +389,7 @@ mod tests {
     use flan_data_model::{FabricArray, Value, fid1_digest, fid1_stream};
     use flan_fval1::Layout;
     use flan_parse::ParseMode;
-    use flan_util::{Wtf8String, encode_base64url};
+    use flan_util::{FlanStringAtom, encode_base64url};
 
     use super::*;
     use crate::formats::{parse_fvj1_for_test, parse_json_for_test};
@@ -414,25 +414,25 @@ mod tests {
             .join("../../../conformance/labs/hash-fixture.json");
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("failed to read {}: {e}", path.display()));
-        let root = parse_json_for_test(&Wtf8String::from(text), false)
+        let root = parse_json_for_test(&FlanStringAtom::from(text), false)
             .expect("hash-fixture.json must parse");
         let Value::Record(root_rec) = root else {
             panic!("hash-fixture.json root must be a record");
         };
-        let Some(Value::Array(cases)) = root_rec.get(&Wtf8String::from("cases")) else {
+        let Some(Value::Array(cases)) = root_rec.get(&FlanStringAtom::from("cases")) else {
             panic!("hash-fixture.json must contain a cases array");
         };
 
-        let key_name = Wtf8String::from("name");
-        let key_text = Wtf8String::from("text");
-        let key_hash = Wtf8String::from("hash");
-        let key_patches = Wtf8String::from("patches");
-        let key_unclaimed = Wtf8String::from("unclaimed");
-        let key_refused = Wtf8String::from("refused");
-        let key_stream = Wtf8String::from("stream");
-        let key_digest = Wtf8String::from("digest");
-        let key_string = Wtf8String::from("string");
-        let alg_fid1 = Wtf8String::from("fid1");
+        let key_name = FlanStringAtom::from("name");
+        let key_text = FlanStringAtom::from("text");
+        let key_hash = FlanStringAtom::from("hash");
+        let key_patches = FlanStringAtom::from("patches");
+        let key_unclaimed = FlanStringAtom::from("unclaimed");
+        let key_refused = FlanStringAtom::from("refused");
+        let key_stream = FlanStringAtom::from("stream");
+        let key_digest = FlanStringAtom::from("digest");
+        let key_string = FlanStringAtom::from("string");
+        let alg_fid1 = FlanStringAtom::from("fid1");
         let labs_pickle_tags = ["Link@1", "Map@1", "Set@1", "Error@1", "Problematic@1"];
 
         let mut verified = 0usize;
@@ -451,7 +451,7 @@ mod tests {
                     matches!(
                         u,
                         ArrayItem::Value { value: Value::String(s), .. }
-                            if !s.to_one_form().as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
+                            if !s.to_atom().as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
                     )
                 });
                 if skips {
@@ -488,21 +488,21 @@ mod tests {
             let got_stream = to_hex(&fid1_stream(&val).unwrap());
             assert_eq!(
                 got_stream,
-                want_stream.to_one_form().as_ascii().unwrap(),
+                want_stream.to_atom().as_ascii().unwrap(),
                 "fid1 stream mismatch for fixture `{name}`"
             );
 
             let digest = fid1_digest(&val).unwrap();
             assert_eq!(
                 to_hex(&digest),
-                want_digest.to_one_form().as_ascii().unwrap(),
+                want_digest.to_atom().as_ascii().unwrap(),
                 "fid1 digest mismatch for fixture `{name}`"
             );
 
             let got_string = format!("fid1:{}", encode_base64url(&digest));
             assert_eq!(
                 got_string,
-                want_string.to_one_form().as_ascii().unwrap(),
+                want_string.to_atom().as_ascii().unwrap(),
                 "fid1 base64url mismatch for fixture `{name}`"
             );
 
@@ -646,16 +646,16 @@ mod tests {
                         }
                         1 => {
                             let mut map = BTreeMap::new();
-                            map.insert(Wtf8String::from("k"), v);
+                            map.insert(FlanStringAtom::from("k"), v);
                             RuntimeValue::from_record_map(map).unwrap()
                         }
-                        2 => RuntimeValue::from_pickle(Wtf8String::from("P@1"), v).unwrap(),
+                        2 => RuntimeValue::from_pickle(FlanStringAtom::from("P@1"), v).unwrap(),
                         _ => RuntimeValue::RuntimeMessage(Arc::new(RuntimeMessageObject {
-                            name: Wtf8String::from("m"),
+                            name: FlanStringAtom::from("m"),
                             args: RuntimeValue::Data(Value::Array(FabricArray::empty())),
                             keywords: {
                                 let mut map = BTreeMap::new();
-                                map.insert(Wtf8String::from("a"), v);
+                                map.insert(FlanStringAtom::from("a"), v);
                                 RuntimeValue::from_record_map(map).unwrap()
                             },
                         })),
@@ -663,12 +663,12 @@ mod tests {
                 }
 
                 // `@flan` hashes the entire 40k-deep runtime container stack cleanly.
-                let hashed = hash_runtime_value(&v, &Wtf8String::from("flan"), None)
+                let hashed = hash_runtime_value(&v, &FlanStringAtom::from("flan"), None)
                     .expect("flan hash succeeds on 40k-deep runtime containers");
                 assert!(matches!(hashed, Value::Hash { .. }));
 
                 // `@fid1` walks all 40k levels iteratively and reports `NotHashable` for `Iota`.
-                let err = hash_runtime_value(&v, &Wtf8String::from("fid1"), None).unwrap_err();
+                let err = hash_runtime_value(&v, &FlanStringAtom::from("fid1"), None).unwrap_err();
                 let EvalError::Runtime(re) = err else {
                     panic!("expected Runtime error, got {err:?}");
                 };

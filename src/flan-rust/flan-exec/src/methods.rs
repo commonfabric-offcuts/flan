@@ -13,7 +13,7 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH,
     MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -26,7 +26,7 @@ use crate::session::{EvalError, InterruptSource};
 /// `MethodCaller.#missingMethod` (producing `ObjectLacksMethod` for `Object`s
 /// and `ClassLacksMethod`/`ClassLacksGetter`/`NotIndexable`/`NotCallable`/
 /// `NotSliceable` for data types and `Iota`).
-pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> RuntimeError {
+pub(crate) fn missing_method_error(target: &RuntimeValue, name: &FlanStringAtom) -> RuntimeError {
     if matches!(name.as_ascii(), Some("op new" | "op instanceof from")) {
         let operator = if name.as_ascii() == Some("op new") {
             "new"
@@ -34,8 +34,8 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
             "instanceof"
         };
         return problem_err(Problem::NotAClass {
-            class_name: Wtf8String::from(target.class_name().as_ref()),
-            operator: Wtf8String::from(operator),
+            class_name: FlanStringAtom::from(target.class_name().as_ref()),
+            operator: FlanStringAtom::from(operator),
         });
     }
 
@@ -52,13 +52,13 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
 
     if target.is_object() {
         return problem_err(Problem::ObjectLacksMethod {
-            form: Wtf8String::from(form),
+            form: FlanStringAtom::from(form),
             object_name: target.object_name(),
             name: bare,
         });
     }
 
-    let class_name = Wtf8String::from(target.class_name().as_ref());
+    let class_name = FlanStringAtom::from(target.class_name().as_ref());
     match form {
         "getter" => problem_err(Problem::ClassLacksGetter {
             name: bare.expect("getter bare name"),
@@ -80,26 +80,26 @@ pub(crate) fn builtin_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeVa
     match op {
         UnaryOp::Not => match val {
             RuntimeValue::Data(Value::Boolean(b)) => Ok(RuntimeValue::Data(Value::Boolean(!b))),
-            _ => Err(missing_method_error(val, &Wtf8String::from("op !"))),
+            _ => Err(missing_method_error(val, &FlanStringAtom::from("op !"))),
         },
         UnaryOp::BitNot => match val {
             RuntimeValue::Data(Value::Int(n)) => {
                 let res = -n.as_bigint() - BigInt::from(1);
                 Ok(RuntimeValue::Data(Value::checked_int(res)?))
             }
-            _ => Err(missing_method_error(val, &Wtf8String::from("op ~"))),
+            _ => Err(missing_method_error(val, &FlanStringAtom::from("op ~"))),
         },
         UnaryOp::Neg => match val {
             RuntimeValue::Data(Value::Int(n)) => {
                 Ok(RuntimeValue::Data(Value::checked_int(-n.as_bigint())?))
             }
             RuntimeValue::Data(Value::Float(x)) => Ok(RuntimeValue::Data(Value::Float(-x))),
-            _ => Err(missing_method_error(val, &Wtf8String::from("op -"))),
+            _ => Err(missing_method_error(val, &FlanStringAtom::from("op -"))),
         },
         UnaryOp::Pos => match val {
             RuntimeValue::Data(Value::Int(n)) => Ok(RuntimeValue::Data(Value::Int(n.clone()))),
             RuntimeValue::Data(Value::Float(x)) => Ok(RuntimeValue::Data(Value::Float(*x))),
-            _ => Err(missing_method_error(val, &Wtf8String::from("op +"))),
+            _ => Err(missing_method_error(val, &FlanStringAtom::from("op +"))),
         },
     }
 }
@@ -206,14 +206,14 @@ fn eval_int_binary(
                 Ok(RuntimeValue::Data(Value::checked_int(int_fn(a, b)?)?))
             }
             _ => Err(problem_err(Problem::OperandClassesDiffer {
-                verb: Wtf8String::from(verb),
-                first_class_name: Wtf8String::from("Int"),
-                second_class_name: Wtf8String::from(right.class_name().as_ref()),
+                verb: FlanStringAtom::from(verb),
+                first_class_name: FlanStringAtom::from("Int"),
+                second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
             })),
         },
         _ => Err(problem_err(Problem::ClassLacksMethod {
-            name: Wtf8String::from(method),
-            class_name: Wtf8String::from(left.class_name().as_ref()),
+            name: FlanStringAtom::from(method),
+            class_name: FlanStringAtom::from(left.class_name().as_ref()),
         })),
     }
 }
@@ -279,8 +279,8 @@ pub(crate) fn builtin_instanceof(
     match cls {
         RuntimeValue::Class(c) => Ok(c.is_instance(val)),
         other => Err(problem_err(Problem::NotAClass {
-            class_name: Wtf8String::from(other.class_name().as_ref()),
-            operator: Wtf8String::from("instanceof"),
+            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+            operator: FlanStringAtom::from("instanceof"),
         })),
     }
 }
@@ -292,7 +292,7 @@ pub(crate) fn builtin_as(
 ) -> Result<RuntimeValue, RuntimeError> {
     let RuntimeValue::Class(target) = cls else {
         return Err(problem_err(Problem::AsTargetNotClass {
-            class_name: cls.class_name_wtf8(),
+            class_name: cls.class_name_atom(),
         }));
     };
     if target.is_instance(val) {
@@ -301,16 +301,16 @@ pub(crate) fn builtin_as(
     if let Some(converted) = builtin_op_as(val, target)? {
         if !target.is_instance(&converted) {
             return Err(problem_err(Problem::AsWrongResult {
-                method_name: Wtf8String::from("op as"),
-                to_class_name: target.name_wtf8(),
-                class_name: converted.class_name_wtf8(),
+                method_name: FlanStringAtom::from("op as"),
+                to_class_name: target.name_atom(),
+                class_name: converted.class_name_atom(),
             }));
         }
         return Ok(converted);
     }
     Err(problem_err(Problem::NotConvertible {
-        class_name: val.class_name_wtf8(),
-        to_class_name: target.name_wtf8(),
+        class_name: val.class_name_atom(),
+        to_class_name: target.name_atom(),
     }))
 }
 
@@ -331,16 +331,16 @@ pub(crate) fn builtin_op_as(
         (RuntimeValue::Data(Value::Float(x)), BuiltinClass::Int) => {
             if !x.is_finite() {
                 return Err(problem_err(Problem::NotConvertibleExactly {
-                    class_name: Wtf8String::from("Float"),
-                    to_class_name: Wtf8String::from("Int"),
-                    why: Wtf8String::from("it is not finite"),
+                    class_name: FlanStringAtom::from("Float"),
+                    to_class_name: FlanStringAtom::from("Int"),
+                    why: FlanStringAtom::from("it is not finite"),
                 }));
             }
             if x.fract() != 0.0 {
                 return Err(problem_err(Problem::NotConvertibleExactly {
-                    class_name: Wtf8String::from("Float"),
-                    to_class_name: Wtf8String::from("Int"),
-                    why: Wtf8String::from("it is not integral"),
+                    class_name: FlanStringAtom::from("Float"),
+                    to_class_name: FlanStringAtom::from("Int"),
+                    why: FlanStringAtom::from("it is not integral"),
                 }));
             }
             let n = f64_integral_to_bigint(*x);
@@ -348,7 +348,9 @@ pub(crate) fn builtin_op_as(
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Array) => {
             let elems = s.code_points().map(|cp| {
-                Value::string(Wtf8String::from_code_point(cp).expect("decoded code point is valid"))
+                Value::string(
+                    FlanStringAtom::from_code_point(cp).expect("decoded code point is valid"),
+                )
             });
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(elems)?,
@@ -362,7 +364,7 @@ pub(crate) fn builtin_op_as(
             Ok(Some(RuntimeValue::Data(Value::symbol(s.clone())?)))
         }
         (RuntimeValue::Data(Value::Symbol(sym)), BuiltinClass::String) => Ok(Some(
-            RuntimeValue::Data(Value::string(sym.as_wtf8().clone())),
+            RuntimeValue::Data(Value::string(sym.as_atom().clone())),
         )),
         (RuntimeValue::Data(Value::Blob(bytes)), BuiltinClass::Array) => {
             Ok(Some(RuntimeValue::Data(Value::Array(
@@ -373,8 +375,8 @@ pub(crate) fn builtin_op_as(
             let mut elems = Vec::with_capacity(rec.len());
             for (k, v) in rec.iter() {
                 let mut entry = BTreeMap::new();
-                entry.insert(Wtf8String::from("key"), Value::symbol(k.clone())?);
-                entry.insert(Wtf8String::from("value"), v.clone());
+                entry.insert(FlanStringAtom::from("key"), Value::symbol(k.clone())?);
+                entry.insert(FlanStringAtom::from("value"), v.clone());
                 elems.push(Value::Record(flan_data_model::FabricRecord::from_map(
                     entry,
                 )?));
@@ -388,10 +390,10 @@ pub(crate) fn builtin_op_as(
             for (k, v) in map.iter() {
                 let mut entry = BTreeMap::new();
                 entry.insert(
-                    Wtf8String::from("key"),
+                    FlanStringAtom::from("key"),
                     RuntimeValue::Data(Value::symbol(k.clone())?),
                 );
-                entry.insert(Wtf8String::from("value"), v.clone());
+                entry.insert(FlanStringAtom::from("value"), v.clone());
                 builder.push(RuntimeValue::from_record_map(entry)?)?;
             }
             Ok(Some(builder.finish()?))
@@ -427,7 +429,7 @@ pub(crate) fn builtin_op_as(
             BuiltinClass::String,
         ) => {
             let (len, map) = array_sparse_map(val);
-            let mut buf = Wtf8TextBuf::default();
+            let mut buf = FlanStringBuf::default();
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("String", format!("element {i} is a hole")));
@@ -450,17 +452,17 @@ pub(crate) fn builtin_op_as(
                     }));
                 }
             }
-            Ok(Some(RuntimeValue::Data(Value::string(buf.into_text()))))
+            Ok(Some(RuntimeValue::Data(Value::string(buf.into_string()))))
         }
         (
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
             BuiltinClass::Record,
         ) => {
             let (len, map) = array_sparse_map(val);
-            let mut seen: HashMap<Wtf8String, usize> = HashMap::new();
+            let mut seen: HashMap<FlanStringAtom, usize> = HashMap::new();
             let mut out = BTreeMap::new();
-            let key_sym = Wtf8String::from("key");
-            let val_sym = Wtf8String::from("value");
+            let key_sym = FlanStringAtom::from("key");
+            let val_sym = FlanStringAtom::from("value");
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("Record", format!("element {i} is a hole")));
@@ -503,7 +505,7 @@ pub(crate) fn builtin_op_as(
                         format!("the `key` of element {i} is not a `symbol`"),
                     ));
                 };
-                let name = sym.into_wtf8();
+                let name = sym.into_atom();
                 if let Some(&first) = seen.get(&name) {
                     return Err(array_as_err(
                         "Record",
@@ -521,9 +523,9 @@ pub(crate) fn builtin_op_as(
 
 fn array_as_err(to_class: &str, why: String) -> RuntimeError {
     problem_err(Problem::NotConvertibleExactly {
-        class_name: Wtf8String::from("Array"),
-        to_class_name: Wtf8String::from(to_class),
-        why: Wtf8String::from(why),
+        class_name: FlanStringAtom::from("Array"),
+        to_class_name: FlanStringAtom::from(to_class),
+        why: FlanStringAtom::from(why),
     })
 }
 
@@ -539,18 +541,18 @@ fn bigint_to_f64_exact(n: &BigInt) -> Result<f64, RuntimeError> {
     let bits = abs.bits();
     if bits > 1024 {
         return Err(problem_err(Problem::NotConvertibleExactly {
-            class_name: Wtf8String::from("Int"),
-            to_class_name: Wtf8String::from("Float"),
-            why: Wtf8String::from("it is too large to be exact"),
+            class_name: FlanStringAtom::from("Int"),
+            to_class_name: FlanStringAtom::from("Float"),
+            why: FlanStringAtom::from("it is too large to be exact"),
         }));
     }
     if bits > 53 {
         let trailing = abs.trailing_zeros().unwrap_or(0);
         if bits - trailing > 53 {
             return Err(problem_err(Problem::NotConvertibleExactly {
-                class_name: Wtf8String::from("Int"),
-                to_class_name: Wtf8String::from("Float"),
-                why: Wtf8String::from("it is too large to be exact"),
+                class_name: FlanStringAtom::from("Int"),
+                to_class_name: FlanStringAtom::from("Float"),
+                why: FlanStringAtom::from("it is too large to be exact"),
             }));
         }
     }
@@ -564,9 +566,9 @@ fn bigint_to_f64_exact(n: &BigInt) -> Result<f64, RuntimeError> {
     }
     if !val.is_finite() {
         return Err(problem_err(Problem::NotConvertibleExactly {
-            class_name: Wtf8String::from("Int"),
-            to_class_name: Wtf8String::from("Float"),
-            why: Wtf8String::from("it is too large to be exact"),
+            class_name: FlanStringAtom::from("Int"),
+            to_class_name: FlanStringAtom::from("Float"),
+            why: FlanStringAtom::from("it is too large to be exact"),
         }));
     }
     Ok(val)
@@ -673,9 +675,9 @@ pub(crate) fn extract_dense_array_args(
             Ok(out)
         }
         other => Err(problem_err(Problem::PartWrongClass {
-            part: Wtf8String::from("arguments"),
-            expected: vec![Wtf8String::from("Array")],
-            class_name: Wtf8String::from(other.class_name().as_ref()),
+            part: FlanStringAtom::from("arguments"),
+            expected: vec![FlanStringAtom::from("Array")],
+            class_name: FlanStringAtom::from(other.class_name().as_ref()),
         })),
     }
 }
@@ -694,9 +696,9 @@ fn eval_arith(
                 Ok(RuntimeValue::Data(Value::checked_int(int_fn(a, b)?)?))
             }
             _ => Err(problem_err(Problem::OperandClassesDiffer {
-                verb: Wtf8String::from(verb),
-                first_class_name: Wtf8String::from("Int"),
-                second_class_name: Wtf8String::from(right.class_name().as_ref()),
+                verb: FlanStringAtom::from(verb),
+                first_class_name: FlanStringAtom::from("Int"),
+                second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
             })),
         },
         RuntimeValue::Data(Value::Float(a)) => match right {
@@ -704,16 +706,16 @@ fn eval_arith(
                 Ok(RuntimeValue::Data(Value::Float(float_fn(*a, *b))))
             }
             _ => Err(problem_err(Problem::OperandClassesDiffer {
-                verb: Wtf8String::from(verb),
-                first_class_name: Wtf8String::from("Float"),
-                second_class_name: Wtf8String::from(right.class_name().as_ref()),
+                verb: FlanStringAtom::from(verb),
+                first_class_name: FlanStringAtom::from("Float"),
+                second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
             })),
         },
         // `FabricIntrinsics.#callBinary` always reports `ClassLacksMethod`
         // (even for `Object` receivers such as `stdout` or `Int`).
         _ => Err(problem_err(Problem::ClassLacksMethod {
-            name: Wtf8String::from(method),
-            class_name: Wtf8String::from(left.class_name().as_ref()),
+            name: FlanStringAtom::from(method),
+            class_name: FlanStringAtom::from(left.class_name().as_ref()),
         })),
     }
 }
@@ -868,7 +870,7 @@ pub(crate) fn builtin_index(
             let k = expect_record_key(key)?;
             Ok(map.get(k).cloned())
         }
-        _ => Err(missing_method_error(target, &Wtf8String::from("op []"))),
+        _ => Err(missing_method_error(target, &FlanStringAtom::from("op []"))),
     }
 }
 
@@ -881,17 +883,17 @@ fn expect_index_int(key: &RuntimeValue) -> Result<Option<usize>, RuntimeError> {
             Ok(usize::try_from(n.as_bigint()).ok())
         }
         _ => Err(problem_err(Problem::IndexNotInt {
-            class_name: Wtf8String::from(key.class_name().as_ref()),
+            class_name: FlanStringAtom::from(key.class_name().as_ref()),
         })),
     }
 }
 
-fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8Text, RuntimeError> {
+fn expect_record_key(key: &RuntimeValue) -> Result<&FlanString, RuntimeError> {
     match key {
-        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8()),
+        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_atom()),
         RuntimeValue::Data(Value::String(s)) => Ok(s),
         _ => Err(problem_err(Problem::RecordKeyWrongClass {
-            class_name: Wtf8String::from(key.class_name().as_ref()),
+            class_name: FlanStringAtom::from(key.class_name().as_ref()),
         })),
     }
 }
@@ -899,7 +901,7 @@ fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8Text, RuntimeError> {
 /// Evaluates a getter access `target.name`.
 pub(crate) fn builtin_getter(
     target: &RuntimeValue,
-    name: &Wtf8String,
+    name: &FlanStringAtom,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     if name.as_ascii() == Some("class") {
         return Ok(Some(RuntimeValue::Class(target.class_object())));
@@ -919,7 +921,7 @@ pub(crate) fn builtin_getter(
             Ok(Some(RuntimeValue::Data(Value::int(iota.id))))
         }
         (RuntimeValue::Class(cls), Some("name")) => {
-            Ok(Some(RuntimeValue::Data(Value::symbol(cls.name_wtf8())?)))
+            Ok(Some(RuntimeValue::Data(Value::symbol(cls.name_atom())?)))
         }
         (RuntimeValue::Class(cls), Some("superclass")) => {
             Ok(cls.superclass().map(RuntimeValue::Class))
@@ -997,7 +999,7 @@ pub(crate) fn builtin_getter(
             let fname = f
                 .name
                 .clone()
-                .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
             Ok(Some(RuntimeValue::Data(Value::symbol(fname)?)))
         }
         (RuntimeValue::OutputStream(s), Some("isTerminal")) => {
@@ -1015,9 +1017,9 @@ pub(crate) fn builtin_getter(
         (RuntimeValue::RewindableInputStream(s), Some("location")) => {
             let loc = s.location();
             let mut map = BTreeMap::new();
-            map.insert(Wtf8String::from("byte"), Value::int(loc.byte));
-            map.insert(Wtf8String::from("column"), Value::int(loc.column));
-            map.insert(Wtf8String::from("line"), Value::int(loc.line));
+            map.insert(FlanStringAtom::from("byte"), Value::int(loc.byte));
+            map.insert(FlanStringAtom::from("column"), Value::int(loc.column));
+            map.insert(FlanStringAtom::from("line"), Value::int(loc.line));
             Ok(Some(RuntimeValue::Data(Value::Record(
                 flan_data_model::FabricRecord::from_map(map)
                     .expect("location keys are short ASCII identifiers"),
@@ -1048,13 +1050,13 @@ pub(crate) fn builtin_getter(
             Ok(Some(RuntimeValue::Data(Value::int(s.code_point_len()))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("displayWidth")) => Ok(Some(
-            RuntimeValue::Data(Value::int(flan_text_width::display_width_wtf8(s))),
+            RuntimeValue::Data(Value::int(flan_text_width::display_width_of_string(s))),
         )),
         (RuntimeValue::Data(Value::Blob(b)), Some("length" | "size")) => {
             Ok(Some(RuntimeValue::Data(Value::int(b.len()))))
         }
         (RuntimeValue::Data(Value::Symbol(s)), Some("string")) => {
-            Ok(Some(RuntimeValue::Data(Value::string(s.as_wtf8().clone()))))
+            Ok(Some(RuntimeValue::Data(Value::string(s.as_atom().clone()))))
         }
         (RuntimeValue::Data(Value::Pickle(p)), Some("tag")) => {
             Ok(Some(RuntimeValue::Data(Value::symbol(p.tag().clone())?)))
@@ -1096,9 +1098,9 @@ pub(crate) fn builtin_getter(
         (RuntimeValue::RuntimeMessage(m), Some("args")) => Ok(Some(m.args.clone())),
         (RuntimeValue::RuntimeMessage(m), Some("keywords")) => Ok(Some(m.keywords.clone())),
         _ => {
-            let mut full = Wtf8Buf::from("get ");
-            full.push_wtf8(name);
-            let full_name = full.into_string();
+            let mut full = FlanStringAtomBuf::from("get ");
+            full.push_string(name);
+            let full_name = full.into_atom();
             Err(EvalError::Runtime(missing_method_error(target, &full_name)))
         }
     }
@@ -1108,15 +1110,15 @@ pub(crate) fn builtin_getter(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn builtin_method(
     target: &RuntimeValue,
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     current_vat: crate::vats::VatId,
     next_iota_id: &mut i64,
     heap: &crate::heap::SessionHeap,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
-    let check_arg_count = |mname: &Wtf8String,
+    let check_arg_count = |mname: &FlanStringAtom,
                            min: usize,
                            max: Option<usize>,
                            actual: usize|
@@ -1145,8 +1147,8 @@ pub(crate) fn builtin_method(
             if target.type_key() != args[0].type_key() {
                 return Err(EvalError::Runtime(problem_err(
                     Problem::ComparedClassesDiffer {
-                        first_class_name: Wtf8String::from(target.class_name().as_ref()),
-                        second_class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                        first_class_name: FlanStringAtom::from(target.class_name().as_ref()),
+                        second_class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
                     },
                 )));
             }
@@ -1195,7 +1197,7 @@ pub(crate) fn builtin_method(
                     args[0].class_name().as_ref(),
                 )));
             };
-            let hashed = crate::hash::hash_runtime_value(target, alg.as_wtf8(), interrupt)?;
+            let hashed = crate::hash::hash_runtime_value(target, alg.as_atom(), interrupt)?;
             return Ok(Some(RuntimeValue::Data(hashed)));
         }
         _ => {}
@@ -1213,8 +1215,8 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 1, Some(1), args.len())?;
             if !cls.is_instance(&args[0]) {
                 return Err(EvalError::Runtime(problem_err(Problem::NotAccepted {
-                    guard_name: Some(cls.name_wtf8()),
-                    class_name: args[0].class_name_wtf8(),
+                    guard_name: Some(cls.name_atom()),
+                    class_name: args[0].class_name_atom(),
                     span: None,
                 })));
             }
@@ -1256,7 +1258,7 @@ pub(crate) fn builtin_method(
                 return Ok(Some(RuntimeValue::RewindableInputStream(wrapped)));
             }
             Err(EvalError::Runtime(problem_err(Problem::NotConstructable {
-                class_name: cls.name_wtf8(),
+                class_name: cls.name_atom(),
             })))
         }
 
@@ -1314,7 +1316,7 @@ pub(crate) fn builtin_method(
             check_no_keywords(name, keywords)?;
             if !args.len().is_multiple_of(2) {
                 return Err(EvalError::Runtime(problem_err(Problem::ArgsUnpaired {
-                    callee: Wtf8String::from("method"),
+                    callee: FlanStringAtom::from("method"),
                     name: name.clone(),
                     actual: BigInt::from(args.len()),
                     single: false,
@@ -1332,13 +1334,13 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("pickle tag"),
-                    expected: vec![Wtf8String::from("Symbol")],
-                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                    part: FlanStringAtom::from("pickle tag"),
+                    expected: vec![FlanStringAtom::from("Symbol")],
+                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
                 })));
             };
             Ok(Some(RuntimeValue::from_pickle(
-                tag.as_wtf8().clone(),
+                tag.as_atom().clone(),
                 args[1].clone(),
             )?))
         }
@@ -1346,9 +1348,9 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref unit)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("quant unit"),
-                    expected: vec![Wtf8String::from("Symbol")],
-                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                    part: FlanStringAtom::from("quant unit"),
+                    expected: vec![FlanStringAtom::from("Symbol")],
+                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
                 })));
             };
             let qval = match &args[1] {
@@ -1356,14 +1358,14 @@ pub(crate) fn builtin_method(
                 RuntimeValue::Data(Value::Float(f)) => QuantNumber::Float(*f),
                 other => {
                     return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                        part: Wtf8String::from("quant value"),
-                        expected: vec![Wtf8String::from("Int"), Wtf8String::from("Float")],
-                        class_name: Wtf8String::from(other.class_name().as_ref()),
+                        part: FlanStringAtom::from("quant value"),
+                        expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("Float")],
+                        class_name: FlanStringAtom::from(other.class_name().as_ref()),
                     })));
                 }
             };
             Ok(Some(RuntimeValue::Data(Value::quant(
-                unit.as_wtf8().clone(),
+                unit.as_atom().clone(),
                 qval,
             )?)))
         }
@@ -1371,20 +1373,20 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("hash tag"),
-                    expected: vec![Wtf8String::from("Symbol")],
-                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                    part: FlanStringAtom::from("hash tag"),
+                    expected: vec![FlanStringAtom::from("Symbol")],
+                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
                 })));
             };
             let RuntimeValue::Data(Value::Blob(ref payload)) = args[1] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("hash payload"),
-                    expected: vec![Wtf8String::from("Blob")],
-                    class_name: Wtf8String::from(args[1].class_name().as_ref()),
+                    part: FlanStringAtom::from("hash payload"),
+                    expected: vec![FlanStringAtom::from("Blob")],
+                    class_name: FlanStringAtom::from(args[1].class_name().as_ref()),
                 })));
             };
             Ok(Some(RuntimeValue::Data(Value::hash(
-                tag.as_wtf8().clone(),
+                tag.as_atom().clone(),
                 payload.to_bytes(),
             )?)))
         }
@@ -1392,9 +1394,9 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(3), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref msg_name)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("message name"),
-                    expected: vec![Wtf8String::from("Symbol")],
-                    class_name: Wtf8String::from(args[0].class_name().as_ref()),
+                    part: FlanStringAtom::from("message name"),
+                    expected: vec![FlanStringAtom::from("Symbol")],
+                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
                 })));
             };
             if !matches!(
@@ -1402,9 +1404,9 @@ pub(crate) fn builtin_method(
                 RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
             ) {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("arguments"),
-                    expected: vec![Wtf8String::from("Array")],
-                    class_name: Wtf8String::from(args[1].class_name().as_ref()),
+                    part: FlanStringAtom::from("arguments"),
+                    expected: vec![FlanStringAtom::from("Array")],
+                    class_name: FlanStringAtom::from(args[1].class_name().as_ref()),
                 })));
             }
             // Validate keywords' class BEFORE scanning `args` for holes,
@@ -1413,14 +1415,14 @@ pub(crate) fn builtin_method(
                 && !is_record(kw)
             {
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("keyword arguments"),
-                    expected: vec![Wtf8String::from("Record")],
-                    class_name: Wtf8String::from(kw.class_name().as_ref()),
+                    part: FlanStringAtom::from("keyword arguments"),
+                    expected: vec![FlanStringAtom::from("Record")],
+                    class_name: FlanStringAtom::from(kw.class_name().as_ref()),
                 })));
             }
             check_dense_array_no_holes(&args[1])?;
             Ok(Some(RuntimeValue::from_message_containers(
-                msg_name.as_wtf8().clone(),
+                msg_name.as_atom().clone(),
                 args[1].clone(),
                 args.get(2).cloned(),
             )?))
@@ -1476,7 +1478,7 @@ pub(crate) fn builtin_method(
                             Problem::UnpairedSurrogateNotPrintable {},
                         )));
                     };
-                    if let Some(style_val) = keywords.get(&Wtf8String::from("style")) {
+                    if let Some(style_val) = keywords.get(&FlanStringAtom::from("style")) {
                         let rendered = crate::formats::render_styled_print_str(&utf8, style_val)?;
                         stream.print_str(rendered.as_bytes())?;
                     } else {
@@ -1586,19 +1588,19 @@ pub(crate) fn builtin_method(
         (RuntimeValue::RewindableInputStream(stream), Some("mark")) => {
             check_positional_count(name, 0, Some(0), args.len())?;
             check_allowed_keywords(name, keywords, &["maxBytes"])?;
-            let max_bytes = if let Some(val) = keywords.get(&Wtf8String::from("maxBytes")) {
+            let max_bytes = if let Some(val) = keywords.get(&FlanStringAtom::from("maxBytes")) {
                 let RuntimeValue::Data(Value::Int(n)) = val else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                        key: Wtf8String::from("maxBytes"),
-                        expected: vec![Wtf8String::from("Int")],
-                        class_name: Wtf8String::from(val.class_name().as_ref()),
-                        subject: Wtf8String::from("keyword"),
+                        key: FlanStringAtom::from("maxBytes"),
+                        expected: vec![FlanStringAtom::from("Int")],
+                        class_name: FlanStringAtom::from(val.class_name().as_ref()),
+                        subject: FlanStringAtom::from("keyword"),
                     })));
                 };
                 if n.sign() == Sign::Minus {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionNegative {
-                        subject: Wtf8String::from("keyword"),
-                        key: Wtf8String::from("maxBytes"),
+                        subject: FlanStringAtom::from("keyword"),
+                        key: FlanStringAtom::from("maxBytes"),
                         value: n.as_bigint().clone(),
                     })));
                 }
@@ -1657,13 +1659,13 @@ pub(crate) fn builtin_method(
                 )));
             };
             crate::FileSystemHandle::check_path(path)?;
-            let append = if let Some(val) = keywords.get(&Wtf8String::from("append")) {
+            let append = if let Some(val) = keywords.get(&FlanStringAtom::from("append")) {
                 let RuntimeValue::Data(Value::Boolean(b)) = val else {
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                        key: Wtf8String::from("append"),
-                        expected: vec![Wtf8String::from("Boolean")],
-                        class_name: Wtf8String::from(val.class_name().as_ref()),
-                        subject: Wtf8String::from("keyword"),
+                        key: FlanStringAtom::from("append"),
+                        expected: vec![FlanStringAtom::from("Boolean")],
+                        class_name: FlanStringAtom::from(val.class_name().as_ref()),
+                        subject: FlanStringAtom::from("keyword"),
                     })));
                 };
                 *b
@@ -2220,7 +2222,7 @@ pub(crate) fn builtin_method(
             }
             if !args.len().is_multiple_of(2) {
                 return Err(EvalError::Runtime(problem_err(Problem::ArgsUnpaired {
-                    callee: Wtf8String::from("method"),
+                    callee: FlanStringAtom::from("method"),
                     name: name.clone(),
                     actual: BigInt::from(args.len()),
                     single: true,
@@ -2323,7 +2325,7 @@ pub(crate) fn builtin_method(
             }
             if !args.len().is_multiple_of(2) {
                 return Err(EvalError::Runtime(problem_err(Problem::ArgsUnpaired {
-                    callee: Wtf8String::from("method"),
+                    callee: FlanStringAtom::from("method"),
                     name: name.clone(),
                     actual: BigInt::from(args.len()),
                     single: true,
@@ -2400,29 +2402,29 @@ fn record_overlay(
 }
 
 pub(crate) fn arg_wrong_class(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     expected: &[&str],
     class_name: &str,
 ) -> RuntimeError {
     problem_err(Problem::ArgWrongClass {
-        callee: Wtf8String::from("method"),
+        callee: FlanStringAtom::from("method"),
         name: name.clone(),
         index: BigInt::from(index),
-        expected: expected.iter().map(|s| Wtf8String::from(*s)).collect(),
-        class_name: Wtf8String::from(class_name),
+        expected: expected.iter().map(|s| FlanStringAtom::from(*s)).collect(),
+        class_name: FlanStringAtom::from(class_name),
     })
 }
 
 pub(crate) fn check_positional_count(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     min: usize,
     max: Option<usize>,
     actual: usize,
 ) -> Result<(), RuntimeError> {
     if actual < min || max.is_some_and(|mx| actual > mx) {
         return Err(problem_err(Problem::ArgCount {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: Some(name.clone()),
             min: BigInt::from(min),
             max: max.map(BigInt::from),
@@ -2433,12 +2435,12 @@ pub(crate) fn check_positional_count(
 }
 
 pub(crate) fn check_no_keywords(
-    name: &Wtf8String,
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    name: &FlanStringAtom,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<(), RuntimeError> {
     if !keywords.is_empty() {
         return Err(problem_err(Problem::KeywordUnknown {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: Some(name.clone()),
             keys: keywords.keys().cloned().collect(),
         }));
@@ -2447,7 +2449,7 @@ pub(crate) fn check_no_keywords(
 }
 
 fn expect_stream_count_with_open(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &RuntimeValue,
     check_open: impl FnOnce() -> Result<(), RuntimeError>,
@@ -2463,7 +2465,7 @@ fn expect_stream_count_with_open(
     check_open().map_err(EvalError::Runtime)?;
     if n.sign() == Sign::Minus {
         return Err(EvalError::Runtime(problem_err(Problem::ArgNegative {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: name.clone(),
             index: BigInt::from(index),
             value: n.as_bigint().clone(),
@@ -2475,21 +2477,21 @@ fn expect_stream_count_with_open(
 /// Checks that a method takes each keyword given. The error names every one
 /// which it does not, in key order.
 pub(crate) fn check_allowed_keywords(
-    name: &Wtf8String,
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    name: &FlanStringAtom,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     allowed: &[&str],
 ) -> Result<(), RuntimeError> {
     if keywords
         .keys()
         .any(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
     {
-        let keys: Vec<Wtf8String> = keywords
+        let keys: Vec<FlanStringAtom> = keywords
             .keys()
             .filter(|k| !k.as_ascii().is_some_and(|s| allowed.contains(&s)))
             .cloned()
             .collect();
         return Err(problem_err(Problem::KeywordUnknown {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: Some(name.clone()),
             keys,
         }));
@@ -2498,7 +2500,7 @@ pub(crate) fn check_allowed_keywords(
 }
 
 fn expect_nonneg_int_arg(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &RuntimeValue,
 ) -> Result<usize, RuntimeError> {
@@ -2506,7 +2508,7 @@ fn expect_nonneg_int_arg(
         RuntimeValue::Data(Value::Int(n)) => {
             if n.sign() == Sign::Minus {
                 return Err(problem_err(Problem::ArgNegative {
-                    callee: Wtf8String::from("method"),
+                    callee: FlanStringAtom::from("method"),
                     name: name.clone(),
                     index: BigInt::from(index),
                     value: n.as_bigint().clone(),
@@ -2524,7 +2526,7 @@ fn expect_nonneg_int_arg(
 }
 
 fn expect_array_index_arg(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &RuntimeValue,
 ) -> Result<usize, RuntimeError> {
@@ -2541,7 +2543,7 @@ fn expect_array_index_arg(
 /// lengths only when constructing a new record.
 fn record_with_pairs(
     target: &RuntimeValue,
-    pairs: OrderedChanges<Wtf8String, RuntimeValue>,
+    pairs: OrderedChanges<FlanStringAtom, RuntimeValue>,
 ) -> Result<RuntimeValue, EvalError> {
     let mut changed = false;
     for (key, value) in pairs.entries() {
@@ -2572,7 +2574,7 @@ fn record_with_pairs(
 /// reusing `target` when no given key is present.
 fn record_without_keys(
     target: &RuntimeValue,
-    keys: impl IntoIterator<Item = Wtf8String>,
+    keys: impl IntoIterator<Item = FlanStringAtom>,
 ) -> Result<RuntimeValue, EvalError> {
     let mut to_remove = HashSet::new();
     for key in keys {
@@ -2591,12 +2593,12 @@ fn record_without_keys(
 }
 
 pub(crate) fn expect_key_class(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &RuntimeValue,
-) -> Result<Wtf8String, RuntimeError> {
+) -> Result<FlanStringAtom, RuntimeError> {
     match arg {
-        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
+        RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_atom().clone()),
         RuntimeValue::Data(Value::String(s)) => Ok(s.clone().into()),
         other => Err(arg_wrong_class(
             name,
@@ -2608,7 +2610,7 @@ pub(crate) fn expect_key_class(
 }
 
 fn compute_slice_range(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     start: &RuntimeValue,
     end: Option<&RuntimeValue>,
     length: usize,
@@ -2617,8 +2619,8 @@ fn compute_slice_range(
         RuntimeValue::Data(Value::Int(n)) => n.as_bigint(),
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::SliceBoundNotInt {
-                bound: Wtf8String::from("start"),
-                class_name: Wtf8String::from(other.class_name().as_ref()),
+                bound: FlanStringAtom::from("start"),
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
             })));
         }
     };
@@ -2642,8 +2644,8 @@ fn compute_slice_range(
         RuntimeValue::Data(Value::Int(n)) => n.as_bigint(),
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::SliceBoundNotInt {
-                bound: Wtf8String::from("end"),
-                class_name: Wtf8String::from(other.class_name().as_ref()),
+                bound: FlanStringAtom::from("end"),
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
             })));
         }
     };
@@ -2669,17 +2671,17 @@ fn compute_slice_range(
 }
 
 fn check_search_keywords(
-    method_name: &Wtf8String,
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    method_name: &FlanStringAtom,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<(), RuntimeError> {
     if keywords.keys().any(|k| k.as_ascii() != Some("from")) {
-        let keys: Vec<Wtf8String> = keywords
+        let keys: Vec<FlanStringAtom> = keywords
             .keys()
             .filter(|key| key.as_ascii() != Some("from"))
             .cloned()
             .collect();
         return Err(problem_err(Problem::KeywordUnknown {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: Some(method_name.clone()),
             keys,
         }));
@@ -2688,26 +2690,26 @@ fn check_search_keywords(
 }
 
 fn parse_search_from(
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     length: usize,
     absent: usize,
 ) -> Result<usize, RuntimeError> {
-    let Some(fv) = keywords.get(&Wtf8String::from("from")) else {
+    let Some(fv) = keywords.get(&FlanStringAtom::from("from")) else {
         return Ok(absent);
     };
     let RuntimeValue::Data(Value::Int(n)) = fv else {
         return Err(problem_err(Problem::OptionWrongClass {
-            key: Wtf8String::from("from"),
-            expected: vec![Wtf8String::from("Int")],
-            class_name: Wtf8String::from(fv.class_name().as_ref()),
-            subject: Wtf8String::from("keyword"),
+            key: FlanStringAtom::from("from"),
+            expected: vec![FlanStringAtom::from("Int")],
+            class_name: FlanStringAtom::from(fv.class_name().as_ref()),
+            subject: FlanStringAtom::from("keyword"),
         }));
     };
     if n.sign() == Sign::Minus {
         return Err(problem_err(Problem::OptionNegative {
-            key: Wtf8String::from("from"),
+            key: FlanStringAtom::from("from"),
             value: n.as_bigint().clone(),
-            subject: Wtf8String::from("keyword"),
+            subject: FlanStringAtom::from("keyword"),
         }));
     }
     let big_len = BigInt::from(length);
@@ -2719,10 +2721,10 @@ fn parse_search_from(
 }
 
 fn expect_string_item_arg<'a>(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &'a RuntimeValue,
-) -> Result<&'a Wtf8Text, RuntimeError> {
+) -> Result<&'a FlanString, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
         return Err(arg_wrong_class(
             name,
@@ -2734,21 +2736,21 @@ fn expect_string_item_arg<'a>(
     let cp_len = s.code_point_len();
     if cp_len != 1 {
         return Err(problem_err(Problem::ArgWrongValue {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: name.clone(),
             index: BigInt::from(index),
-            expected: Wtf8String::from("a one-code-point `string`"),
-            actual: Wtf8String::from(format!("a `string` of {cp_len} code points")),
+            expected: FlanStringAtom::from("a one-code-point `string`"),
+            actual: FlanStringAtom::from(format!("a `string` of {cp_len} code points")),
         }));
     }
     Ok(s)
 }
 
 fn expect_string_search_arg<'a>(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &'a RuntimeValue,
-) -> Result<&'a Wtf8Text, RuntimeError> {
+) -> Result<&'a FlanString, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
         return Err(arg_wrong_class(
             name,
@@ -2761,7 +2763,7 @@ fn expect_string_search_arg<'a>(
 }
 
 fn expect_byte_arg(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &RuntimeValue,
 ) -> Result<u8, RuntimeError> {
@@ -2776,7 +2778,7 @@ fn expect_byte_arg(
     let v = n.as_bigint();
     if v.sign() == Sign::Minus || v > &BigInt::from(255) {
         return Err(problem_err(Problem::ArgOutOfRange {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: name.clone(),
             index: BigInt::from(index),
             min: BigInt::from(0),
@@ -2788,7 +2790,7 @@ fn expect_byte_arg(
 }
 
 fn expect_blob_search_arg<'a>(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     index: usize,
     arg: &'a RuntimeValue,
 ) -> Result<&'a FabricBlob, RuntimeError> {
@@ -2804,7 +2806,7 @@ fn expect_blob_search_arg<'a>(
 }
 
 fn expect_dense_array_seq_arg(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     arg: &RuntimeValue,
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {
     match arg {
@@ -2813,7 +2815,7 @@ fn expect_dense_array_seq_arg(
                 for item in arr.items() {
                     if let ArrayItem::Holes { index, .. } = item {
                         return Err(problem_err(Problem::ArgHasHole {
-                            callee: Wtf8String::from("method"),
+                            callee: FlanStringAtom::from("method"),
                             name: name.clone(),
                             index: BigInt::from(1),
                             hole: BigInt::from(index),
@@ -2835,7 +2837,7 @@ fn expect_dense_array_seq_arg(
                 for (index, _) in arr.entries() {
                     if index != expected_idx {
                         return Err(problem_err(Problem::ArgHasHole {
-                            callee: Wtf8String::from("method"),
+                            callee: FlanStringAtom::from("method"),
                             name: name.clone(),
                             index: BigInt::from(1),
                             hole: BigInt::from(expected_idx),
@@ -2844,7 +2846,7 @@ fn expect_dense_array_seq_arg(
                     expected_idx += 1;
                 }
                 return Err(problem_err(Problem::ArgHasHole {
-                    callee: Wtf8String::from("method"),
+                    callee: FlanStringAtom::from("method"),
                     name: name.clone(),
                     index: BigInt::from(1),
                     hole: BigInt::from(expected_idx),
@@ -2863,8 +2865,8 @@ fn expect_dense_array_seq_arg(
 
 /// Returns the string of `first`'s code points followed by those of `rest`, or an error if
 /// it would be longer than a string may be.
-fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, RuntimeError> {
-    let mut buf = Wtf8TextBuf::default();
+fn string_joined(first: &FlanString, rest: &[&FlanString]) -> Result<RuntimeValue, RuntimeError> {
+    let mut buf = FlanStringBuf::default();
     for part in std::iter::once(first).chain(rest.iter().copied()) {
         if !buf.push_within(part, MAX_STRING_LENGTH) {
             return Err(problem_err(Problem::TextTooLong {
@@ -2872,7 +2874,7 @@ fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, R
             }));
         }
     }
-    Ok(RuntimeValue::Data(Value::string(buf.into_text())))
+    Ok(RuntimeValue::Data(Value::string(buf.into_string())))
 }
 
 /// Returns the `blob` of `first` followed by `rest`, or an error if it would be longer
@@ -2890,13 +2892,13 @@ fn blob_ends_with(blob: &FabricBlob, end: &FabricBlob) -> bool {
         .is_some_and(|at| blob.has_at(end, at))
 }
 
-fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {
+fn string_ends_with(s: &FlanString, end: &FlanString) -> bool {
     s.code_point_len()
         .checked_sub(end.code_point_len())
         .is_some_and(|at| s.has_at(end, at))
 }
 
-fn string_split(s: &Wtf8Text, sep: &Wtf8Text) -> Result<FabricArray, RuntimeError> {
+fn string_split(s: &FlanString, sep: &FlanString) -> Result<FabricArray, RuntimeError> {
     if sep.is_empty() {
         return FabricArray::from_values(
             (0..s.code_point_len())
@@ -3283,7 +3285,7 @@ pub(crate) fn record_len(val: &RuntimeValue) -> usize {
     }
 }
 
-pub(crate) fn record_contains_key(val: &RuntimeValue, key: &Wtf8String) -> bool {
+pub(crate) fn record_contains_key(val: &RuntimeValue, key: &FlanStringAtom) -> bool {
     match val {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).is_some(),
         RuntimeValue::RuntimeRecord(r) => r.contains_key(key),
@@ -3291,7 +3293,7 @@ pub(crate) fn record_contains_key(val: &RuntimeValue, key: &Wtf8String) -> bool 
     }
 }
 
-fn record_get(val: &RuntimeValue, key: &Wtf8String) -> Option<RuntimeValue> {
+fn record_get(val: &RuntimeValue, key: &FlanStringAtom) -> Option<RuntimeValue> {
     match val {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).cloned().map(RuntimeValue::Data),
         RuntimeValue::RuntimeRecord(r) => r.get(key).cloned(),
@@ -3318,7 +3320,7 @@ fn array_sparse_map(val: &RuntimeValue) -> (usize, BTreeMap<usize, RuntimeValue>
     }
 }
 
-pub(crate) fn record_map(val: &RuntimeValue) -> BTreeMap<Wtf8String, RuntimeValue> {
+pub(crate) fn record_map(val: &RuntimeValue) -> BTreeMap<FlanStringAtom, RuntimeValue> {
     match val {
         RuntimeValue::Data(Value::Record(rec)) => rec
             .iter()

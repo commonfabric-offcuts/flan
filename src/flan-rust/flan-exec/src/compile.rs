@@ -21,7 +21,7 @@ use flan_ast::core_ast::{
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::Value;
 use flan_parse::{BindingKind, VatProgram};
-use flan_util::{Span, Wtf8String};
+use flan_util::{FlanStringAtom, Span};
 
 use crate::heap::{CellId, ResolvedFnGuards};
 use crate::runtime_value::{BuiltinClass, ClassObject, RuntimeValue};
@@ -112,10 +112,10 @@ impl IotaPlan {
 /// External environment snapshot supplied by [`Session`](crate::Session) when
 /// compiling a program, module, or REPL entry.
 pub(crate) struct CompileEnv<'a> {
-    pub(crate) imports: &'a HashMap<Wtf8String, RuntimeValue>,
-    pub(crate) prelude: &'a HashMap<Wtf8String, RuntimeValue>,
-    pub(crate) grants: &'a HashMap<Wtf8String, RuntimeValue>,
-    pub(crate) top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
+    pub(crate) imports: &'a HashMap<FlanStringAtom, RuntimeValue>,
+    pub(crate) prelude: &'a HashMap<FlanStringAtom, RuntimeValue>,
+    pub(crate) grants: &'a HashMap<FlanStringAtom, RuntimeValue>,
+    pub(crate) top_level: &'a HashMap<FlanStringAtom, TopLevelEntry>,
     pub(crate) auto_last_value: bool,
     pub(crate) last_value: Option<&'a RuntimeValue>,
     pub(crate) is_repl: bool,
@@ -128,7 +128,7 @@ pub(crate) struct CompileEnv<'a> {
     /// source name used to look up exported function/class `IotaPlan` IDs.
     pub(crate) module_iota_source: Option<&'a str>,
     /// Exported top-level definition names of a system Flan module.
-    pub(crate) module_exports: Option<&'a HashSet<Wtf8String>>,
+    pub(crate) module_exports: Option<&'a HashSet<FlanStringAtom>>,
     /// Optional per-node `IotaPlan` (for vat desugarings).
     pub(crate) iota_plan: Option<&'a IotaPlan>,
 }
@@ -153,7 +153,7 @@ pub(crate) struct TopLevelEntry {
 /// the root frame's `locals` when the entry succeeds.
 #[derive(Clone, Debug)]
 pub(crate) struct TopLevelBindingSpec {
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) kind: BindingKind,
     pub(crate) slot: u32,
     pub(crate) is_cell: bool,
@@ -221,7 +221,7 @@ pub(crate) enum CaptureSpec {
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledGuardRef {
     pub(crate) loc: VarLoc,
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) span: Span,
     /// True when this guard on a static method or static helper refers to a
     /// `static const` / `static class` of the same class (resolved per-subclass
@@ -239,7 +239,7 @@ pub(crate) struct CompiledResultGuard {
 /// Declared keyword parameter in a [`FuncCode`].
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledKeywordParam {
-    pub(crate) key: Wtf8String,
+    pub(crate) key: FlanStringAtom,
     pub(crate) slot: Option<u32>,
     pub(crate) optional: bool,
 }
@@ -256,7 +256,7 @@ pub(crate) struct ArgGuardCheckSpec {
 /// Immutable compiled function prototype stored inside [`CodeUnit::funcs`].
 #[derive(Clone, Debug)]
 pub(crate) struct FuncCode {
-    pub(crate) name: Option<Wtf8String>,
+    pub(crate) name: Option<FlanStringAtom>,
     pub(crate) required_slots: Vec<Option<u32>>,
     pub(crate) opt_slots: Vec<Option<u32>>,
     pub(crate) has_rest: bool,
@@ -323,7 +323,7 @@ impl FuncCode {
 /// Compiled instance or static variable metadata inside a [`ClassCode`].
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledClassVar {
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) level_slot: u32,
     pub(crate) member_class: bool,
 }
@@ -331,7 +331,7 @@ pub(crate) struct CompiledClassVar {
 /// Immutable compiled class prototype stored inside [`CodeUnit::classes`].
 #[derive(Clone, Debug)]
 pub(crate) struct ClassCode {
-    pub(crate) name: Option<Wtf8String>,
+    pub(crate) name: Option<FlanStringAtom>,
     pub(crate) is_final: bool,
     pub(crate) superclass: ExprId,
     pub(crate) superclass_span: Span,
@@ -345,18 +345,18 @@ pub(crate) struct ClassCode {
     pub(crate) ctor: FuncCodeId,
     pub(crate) ctor_is_default_pass: bool,
     pub(crate) ctor_is_simple_zero_arg: bool,
-    pub(crate) methods: Vec<(Wtf8String, FuncCodeId)>,
-    pub(crate) final_method_names: HashSet<Wtf8String>,
-    pub(crate) helpers: Vec<(Wtf8String, FuncCodeId, u32)>,
+    pub(crate) methods: Vec<(FlanStringAtom, FuncCodeId)>,
+    pub(crate) final_method_names: HashSet<FlanStringAtom>,
+    pub(crate) helpers: Vec<(FlanStringAtom, FuncCodeId, u32)>,
     pub(crate) has_statics: bool,
     pub(crate) static_level_slot_count: u32,
     pub(crate) static_this_slot: u32,
     pub(crate) static_class_slot: u32,
     pub(crate) static_vars: Vec<CompiledClassVar>,
     pub(crate) static_ctor: Option<FuncCodeId>,
-    pub(crate) static_methods: Vec<(Wtf8String, FuncCodeId)>,
-    pub(crate) static_final_method_names: HashSet<Wtf8String>,
-    pub(crate) static_helpers: Vec<(Wtf8String, FuncCodeId, u32)>,
+    pub(crate) static_methods: Vec<(FlanStringAtom, FuncCodeId)>,
+    pub(crate) static_final_method_names: HashSet<FlanStringAtom>,
+    pub(crate) static_helpers: Vec<(FlanStringAtom, FuncCodeId, u32)>,
     /// Optional fixed `(class_iota, metaclass_iota)` from a system module's or
     /// vat desugaring's `IotaPlan`.
     pub(crate) iota_override: Option<(i64, i64)>,
@@ -410,7 +410,7 @@ pub(crate) enum CompiledDef {
 pub(crate) type PosArg = (ExprId, Span);
 
 /// One compiled static keyword argument `(name, value_expr, span)`.
-pub(crate) type KwArg = (Wtf8String, ExprId, Span);
+pub(crate) type KwArg = (FlanStringAtom, ExprId, Span);
 
 /// One step in a [`CompiledExpr::RecordChain`].
 #[derive(Clone, Debug)]
@@ -532,7 +532,7 @@ pub(crate) enum CompiledStmt {
     /// Mutually-recursive group containing at least one `class` statement
     /// (3-pass `FuncsExec` with `PendingCells`).
     DefRun {
-        entries: Vec<(u32, Wtf8String, CompiledDef)>,
+        entries: Vec<(u32, FlanStringAtom, CompiledDef)>,
         span: Span,
     },
     /// Text-order member guard evaluation in a class constructor.
@@ -569,7 +569,7 @@ pub(crate) struct CompiledLet {
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledAssign {
     pub(crate) target: AssignTarget,
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) optional: bool,
     /// Whether the target variable was declared with `?` (`true` for
     /// non-variable targets so `NotAVariable` / `Unbound` reports cleanly).
@@ -591,7 +591,7 @@ pub(crate) enum CompiledExpr {
     Void,
     Var {
         loc: VarLoc,
-        name: Wtf8String,
+        name: FlanStringAtom,
         span: Span,
     },
     Unary(CompiledUnary),
@@ -695,7 +695,7 @@ pub(crate) struct CompiledBlock {
     /// Optional heap breaker binding `(local_slot, binding_name)`, set
     /// only when the block's breaker is observed as a value or captured
     /// across a closure boundary.
-    pub(crate) breaker: Option<(u32, Wtf8String)>,
+    pub(crate) breaker: Option<(u32, FlanStringAtom)>,
     /// Whether the program refers to the breaker other than to call its
     /// `break`, and so can reach it. If not, it takes no number.
     pub(crate) is_breaker_reachable: bool,
@@ -730,9 +730,9 @@ pub(crate) struct CompiledThrow {
 pub(crate) struct CompiledGet {
     pub(crate) target: ExprId,
     /// What it gets: `x`, for the method `get x`.
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     /// The method's name in full, by which a user's class has it.
-    pub(crate) method_name: Wtf8String,
+    pub(crate) method_name: FlanStringAtom,
     pub(crate) span: Span,
 }
 
@@ -741,9 +741,9 @@ pub(crate) struct CompiledGet {
 pub(crate) struct CompiledCall {
     pub(crate) target: ExprId,
     /// The method's name, or `None` for a call of the value itself.
-    pub(crate) name: Option<Wtf8String>,
+    pub(crate) name: Option<FlanStringAtom>,
     pub(crate) pos_args: Vec<(ExprId, Span)>,
-    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) kw_args: Vec<(FlanStringAtom, ExprId, Span)>,
     /// True when calling `.break(...)` on a `Var("break ...")` breaker
     /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
     pub(crate) is_escape_call: bool,
@@ -753,9 +753,9 @@ pub(crate) struct CompiledCall {
 /// A message, with its arguments.
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledMessageLiteral {
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) pos_args: Vec<(ExprId, Span)>,
-    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) kw_args: Vec<(FlanStringAtom, ExprId, Span)>,
     pub(crate) span: Span,
 }
 
@@ -763,7 +763,7 @@ pub(crate) struct CompiledMessageLiteral {
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledApplyParts {
     pub(crate) target: CallTargetSpec,
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) args: ExprId,
     pub(crate) args_span: Span,
     pub(crate) keywords: Option<(ExprId, Span)>,
@@ -792,7 +792,7 @@ pub(crate) struct CompiledIndex {
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledSuperConstruct {
     pub(crate) pos_args: Vec<(ExprId, Span)>,
-    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) kw_args: Vec<(FlanStringAtom, ExprId, Span)>,
     pub(crate) span: Span,
 }
 
@@ -801,7 +801,7 @@ pub(crate) struct CompiledSuperConstruct {
 pub(crate) struct CompiledSuperGet {
     pub(crate) this_loc: VarLoc,
     pub(crate) class_loc: VarLoc,
-    pub(crate) method_name: Wtf8String,
+    pub(crate) method_name: FlanStringAtom,
     pub(crate) span: Span,
 }
 
@@ -810,9 +810,9 @@ pub(crate) struct CompiledSuperGet {
 pub(crate) struct CompiledSuperMethodCall {
     pub(crate) this_loc: VarLoc,
     pub(crate) class_loc: VarLoc,
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) pos_args: Vec<(ExprId, Span)>,
-    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) kw_args: Vec<(FlanStringAtom, ExprId, Span)>,
     pub(crate) span: Span,
 }
 
@@ -820,7 +820,7 @@ pub(crate) struct CompiledSuperMethodCall {
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledStaticRef {
     pub(crate) target: ExprId,
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) stands_in: StaticRefContext,
     pub(crate) this_loc: Option<VarLoc>,
     pub(crate) span: Span,
@@ -990,7 +990,7 @@ pub(crate) fn compile_core_program(
 // Pattern recognizers over canonical CoreExpr
 // ---------------------------------------------------------------------------
 
-fn infix_op_from_name(name: &Wtf8String) -> Option<BinaryOp> {
+fn infix_op_from_name(name: &FlanStringAtom) -> Option<BinaryOp> {
     match name.as_ascii()? {
         "infix +" => Some(BinaryOp::Add),
         "infix -" => Some(BinaryOp::Sub),
@@ -1023,7 +1023,7 @@ fn infix_op_from_name(name: &Wtf8String) -> Option<BinaryOp> {
     }
 }
 
-fn unary_op_from_name(name: &Wtf8String) -> Option<UnaryOp> {
+fn unary_op_from_name(name: &FlanStringAtom) -> Option<UnaryOp> {
     match name.as_ascii()? {
         "op !" => Some(UnaryOp::Not),
         "op ~" => Some(UnaryOp::BitNot),
@@ -1033,7 +1033,7 @@ fn unary_op_from_name(name: &Wtf8String) -> Option<UnaryOp> {
     }
 }
 
-fn strip_get_prefix(name: &Wtf8String) -> Option<Wtf8String> {
+fn strip_get_prefix(name: &FlanStringAtom) -> Option<FlanStringAtom> {
     name.strip_prefix("get ").filter(|rest| !rest.is_empty())
 }
 
@@ -1074,7 +1074,7 @@ fn match_logical_if(if_node: &CoreIf) -> Option<(bool, &CoreExpr, &CoreExpr)> {
 /// Matches `intrinsics.message(#<name>, <args>[, <keywords>])`, mirroring JS
 /// `Translator.#messagePartsOf`.
 type MatchedMessageParts<'a> = (
-    &'a Wtf8String,
+    &'a FlanStringAtom,
     &'a CoreExpr,
     Option<&'a CoreExpr>,
     Option<&'a Span>,
@@ -1104,7 +1104,7 @@ fn match_message_parts(expr: &CoreExpr) -> Option<MatchedMessageParts<'_>> {
         return None;
     };
     Some((
-        sym.as_wtf8(),
+        sym.as_atom(),
         &msg.args[1],
         msg.args.get(2),
         call.span.as_ref(),
@@ -1220,14 +1220,14 @@ struct LocalBinding {
 
 struct BlockBreakerInfo {
     expr_id: ExprId,
-    name: Wtf8String,
+    name: FlanStringAtom,
     slot: u32,
     materialized: bool,
 }
 
 struct BlockScope {
     saved_next_slot: u32,
-    bindings: HashMap<Wtf8String, LocalBinding>,
+    bindings: HashMap<FlanStringAtom, LocalBinding>,
     breaker: Option<BlockBreakerInfo>,
 }
 
@@ -1254,31 +1254,31 @@ struct Boundary {
     max_slot: u32,
     block_stack: Vec<BlockScope>,
     captures: Vec<CaptureSpec>,
-    capture_map: HashMap<Wtf8String, (u32, bool)>, // name -> (cap_idx, is_cell)
-    self_name: Option<Wtf8String>,
+    capture_map: HashMap<FlanStringAtom, (u32, bool)>, // name -> (cap_idx, is_cell)
+    self_name: Option<FlanStringAtom>,
     self_capture_slot: Option<u32>,
     has_return_breaker: bool,
     return_breaker_pre_slot: Option<u32>,
     return_breaker_used: bool,
     /// When compiling a constructor's body, instance or static variable names
     /// that report `"the value of an instance/static variable"` on `void`.
-    ctor_ivar_names: Option<HashSet<Wtf8String>>,
+    ctor_ivar_names: Option<HashSet<FlanStringAtom>>,
     ctor_member_kind: MemberVarKind,
     /// When compiling a constructor's body with guarded `const` members, maps
     /// each such member name to `(hidden_local_guard_slot, guard_span)`.
-    ctor_body_guard_slots: HashMap<Wtf8String, (u32, Span)>,
+    ctor_body_guard_slots: HashMap<FlanStringAtom, (u32, Span)>,
     /// On `BoundaryKind::ClassOuter`, `(own_name, name_hidden)` for resolving
     /// `CoreExpr::StaticRef` context (`Static` / `Instance` / `Nested`).
-    class_own_name: Option<(Wtf8String, bool)>,
+    class_own_name: Option<(FlanStringAtom, bool)>,
     is_return_breaker_reachable: bool,
 }
 
 impl Boundary {
-    fn new(self_name: Option<Wtf8String>) -> Self {
+    fn new(self_name: Option<FlanStringAtom>) -> Self {
         Self::with_kind(BoundaryKind::Normal, self_name)
     }
 
-    fn with_kind(kind: BoundaryKind, self_name: Option<Wtf8String>) -> Self {
+    fn with_kind(kind: BoundaryKind, self_name: Option<FlanStringAtom>) -> Self {
         Self {
             kind,
             next_slot: 0,
@@ -1312,7 +1312,7 @@ impl Boundary {
         slot
     }
 
-    fn push_block(&mut self, breaker_spec: Option<(ExprId, Wtf8String)>) {
+    fn push_block(&mut self, breaker_spec: Option<(ExprId, FlanStringAtom)>) {
         let saved_next_slot = self.next_slot;
         let breaker = breaker_spec.map(|(expr_id, name)| {
             let slot = self.alloc_slot();
@@ -1336,7 +1336,7 @@ impl Boundary {
         Some(scope)
     }
 
-    fn insert_binding(&mut self, name: Wtf8String, binding: LocalBinding) -> bool {
+    fn insert_binding(&mut self, name: FlanStringAtom, binding: LocalBinding) -> bool {
         self.block_stack
             .last_mut()
             .expect("boundary has at least one block scope")
@@ -1345,7 +1345,7 @@ impl Boundary {
             .is_none()
     }
 
-    fn lookup_local_mut(&mut self, name: &Wtf8String) -> Option<&mut LocalBinding> {
+    fn lookup_local_mut(&mut self, name: &FlanStringAtom) -> Option<&mut LocalBinding> {
         for scope in self.block_stack.iter_mut().rev() {
             if let Some(binding) = scope.bindings.get_mut(name) {
                 return Some(binding);
@@ -1363,7 +1363,7 @@ impl Boundary {
     /// local binding or a block breaker matching `name`.
     fn lookup_local_or_breaker(
         &mut self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
     ) -> Option<Result<&mut LocalBinding, &mut BlockBreakerInfo>> {
         for scope in self.block_stack.iter_mut().rev() {
             if let Some(binding) = scope.bindings.get_mut(name) {
@@ -1407,10 +1407,10 @@ enum CompileFnKind<'a> {
         static_member_guards: Vec<StaticMemberGuardSpec<'a>>,
     },
     StaticMethod {
-        static_member_names: Rc<HashSet<Wtf8String>>,
+        static_member_names: Rc<HashSet<FlanStringAtom>>,
     },
     StaticHelper {
-        static_member_names: Rc<HashSet<Wtf8String>>,
+        static_member_names: Rc<HashSet<FlanStringAtom>>,
     },
 }
 
@@ -1466,21 +1466,21 @@ enum CompileWork<'a> {
         class_code_id: ClassCodeId,
         has_statics: bool,
     },
-    PushBlockScope(Option<(ExprId, Wtf8String)>),
+    PushBlockScope(Option<(ExprId, FlanStringAtom)>),
     PopBlockScope,
     PushSpan(Span),
     PopSpan,
     BindCatch {
-        name: Wtf8String,
+        name: FlanStringAtom,
         slot: u32,
     },
     BindConst {
-        name: Wtf8String,
+        name: FlanStringAtom,
         slot: u32,
         is_top_level_repl: bool,
     },
     BindLet {
-        name: Wtf8String,
+        name: FlanStringAtom,
         slot: u32,
         optional: bool,
         is_cell: bool,
@@ -1502,7 +1502,7 @@ struct Compiler<'a> {
     /// Reference count of active local/breaker/`self_name` bindings across all
     /// open boundaries, letting `resolve_in_boundary` skip boundary scans in
     /// O(1) for prelude and external names.
-    bound_names: HashMap<Wtf8String, usize>,
+    bound_names: HashMap<FlanStringAtom, usize>,
     /// The references, not compiled yet, which are targets of calls of `break`.
     break_targets: HashSet<ExprId>,
     /// Cached `const_pool` index for the vat/module intrinsics value.
@@ -1678,7 +1678,7 @@ impl<'a> Compiler<'a> {
         let val = self
             .env
             .prelude
-            .get(&Wtf8String::from("intrinsics"))
+            .get(&FlanStringAtom::from("intrinsics"))
             .cloned()
             .unwrap_or_else(RuntimeValue::standard_intrinsics);
         let idx = self.intern_const(val);
@@ -1711,12 +1711,12 @@ impl<'a> Compiler<'a> {
     }
 
     #[inline]
-    fn note_bound(&mut self, name: &Wtf8String) {
+    fn note_bound(&mut self, name: &FlanStringAtom) {
         *self.bound_names.entry(name.clone()).or_insert(0) += 1;
     }
 
     #[inline]
-    fn unnote_bound(&mut self, name: &Wtf8String) {
+    fn unnote_bound(&mut self, name: &FlanStringAtom) {
         if let Some(c) = self.bound_names.get_mut(name) {
             if *c <= 1 {
                 self.bound_names.remove(name);
@@ -1749,7 +1749,7 @@ impl<'a> Compiler<'a> {
         b
     }
 
-    fn push_block(&mut self, breaker_spec: Option<(ExprId, Wtf8String)>) {
+    fn push_block(&mut self, breaker_spec: Option<(ExprId, FlanStringAtom)>) {
         if let Some((_, ref bname)) = breaker_spec {
             self.note_bound(bname);
         }
@@ -1775,7 +1775,7 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    fn insert_binding(&mut self, name: Wtf8String, binding: LocalBinding) {
+    fn insert_binding(&mut self, name: FlanStringAtom, binding: LocalBinding) {
         let is_new = self
             .boundaries
             .last_mut()
@@ -1786,7 +1786,12 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    fn note_module_func_iota(&mut self, name: &Wtf8String, fid: FuncCodeId, is_top_level: bool) {
+    fn note_module_func_iota(
+        &mut self,
+        name: &FlanStringAtom,
+        fid: FuncCodeId,
+        is_top_level: bool,
+    ) {
         if is_top_level
             && let (Some(src), Some(exports)) =
                 (self.env.module_iota_source, self.env.module_exports)
@@ -1799,7 +1804,12 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    fn note_module_class_iota(&mut self, name: &Wtf8String, cid: ClassCodeId, is_top_level: bool) {
+    fn note_module_class_iota(
+        &mut self,
+        name: &FlanStringAtom,
+        cid: ClassCodeId,
+        is_top_level: bool,
+    ) {
         if is_top_level
             && let (Some(src), Some(exports)) =
                 (self.env.module_iota_source, self.env.module_exports)
@@ -1814,7 +1824,7 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    fn promote_binding_at(&mut self, boundary_idx: usize, name: &Wtf8String) {
+    fn promote_binding_at(&mut self, boundary_idx: usize, name: &FlanStringAtom) {
         let binding = self.boundaries[boundary_idx]
             .lookup_local_mut(name)
             .expect("promoted binding exists");
@@ -1851,7 +1861,7 @@ impl<'a> Compiler<'a> {
 
     /// Resolves `name` in the external environment (imports, prior REPL
     /// top-level, prelude, grants, automatic `_`).
-    fn resolve_external(&mut self, name: &Wtf8String) -> ResolvedOuter {
+    fn resolve_external(&mut self, name: &FlanStringAtom) -> ResolvedOuter {
         if let Some(v) = self.env.imports.get(name) {
             return ResolvedOuter::Const(Some(self.intern_const(v.clone())));
         }
@@ -1879,7 +1889,7 @@ impl<'a> Compiler<'a> {
         ResolvedOuter::Unbound
     }
 
-    fn materialize_block_breaker(&mut self, expr_id: ExprId, slot: u32, name: Wtf8String) {
+    fn materialize_block_breaker(&mut self, expr_id: ExprId, slot: u32, name: FlanStringAtom) {
         if let CompiledExpr::Block(CompiledBlock { breaker, .. }) =
             &mut self.exprs[expr_id.0 as usize]
         {
@@ -1890,7 +1900,7 @@ impl<'a> Compiler<'a> {
     /// Notes that the program refers to `name` other than to call its `break`,
     /// if `name` is that of a breaker in scope: of a block, or of a function's
     /// `return`.
-    fn note_reachable_breaker(&mut self, name: &Wtf8String) {
+    fn note_reachable_breaker(&mut self, name: &FlanStringAtom) {
         for b in (0..self.boundaries.len()).rev() {
             let boundary = &mut self.boundaries[b];
             match boundary.lookup_local_or_breaker(name) {
@@ -1946,7 +1956,7 @@ impl<'a> Compiler<'a> {
     fn resolve_in_boundary(
         &mut self,
         start_idx: usize,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         site_for_current: Option<PromotableSite>,
     ) -> VarLoc {
         if name.as_ascii() != Some("break return") && !self.bound_names.contains_key(name) {
@@ -2165,7 +2175,7 @@ impl<'a> Compiler<'a> {
             .expect("function boundary pre-allocated return breaker slot")
     }
 
-    fn resolve_var(&mut self, name: &Wtf8String, expr_id: ExprId) -> VarLoc {
+    fn resolve_var(&mut self, name: &FlanStringAtom, expr_id: ExprId) -> VarLoc {
         let top = self.boundaries.len() - 1;
         self.resolve_in_boundary(top, name, Some(PromotableSite::VarExpr(expr_id)))
     }
@@ -2215,7 +2225,7 @@ impl<'a> Compiler<'a> {
     fn resolve_guard_in_with_static(
         &mut self,
         boundary_idx: usize,
-        static_member_names: Option<&HashSet<Wtf8String>>,
+        static_member_names: Option<&HashSet<FlanStringAtom>>,
         g: &CoreVarRef,
         wrapper_span: Option<&Span>,
     ) -> CompiledGuardRef {
@@ -2285,7 +2295,7 @@ impl<'a> Compiler<'a> {
         StaticRefContext::Nested
     }
 
-    fn resolve_assign(&mut self, name: &Wtf8String, stmt_id: StmtId) -> (AssignTarget, bool) {
+    fn resolve_assign(&mut self, name: &FlanStringAtom, stmt_id: StmtId) -> (AssignTarget, bool) {
         enum AssignMeta {
             Mutable { is_opt: bool },
             NotAVariable,
@@ -2636,7 +2646,7 @@ impl<'a> Compiler<'a> {
                                     let name = fn_def
                                         .name
                                         .clone()
-                                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                                     if let Some(ref fn_name) = fn_def.name {
                                         self.note_module_func_iota(
                                             fn_name,
@@ -2818,7 +2828,7 @@ impl<'a> Compiler<'a> {
                                     fn_def
                                         .name
                                         .clone()
-                                        .unwrap_or_else(|| Wtf8String::from("(anonymous)")),
+                                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)")),
                                 )
                             } else {
                                 None
@@ -2915,7 +2925,7 @@ impl<'a> Compiler<'a> {
                         Span,
                     ) = match fn_def.expr.as_ref() {
                         CoreExpr::Block(b)
-                            if b.breaker_name.as_ref().and_then(Wtf8String::as_ascii)
+                            if b.breaker_name.as_ref().and_then(FlanStringAtom::as_ascii)
                                 == Some("break return")
                                 && b.vars.is_empty()
                                 && b.funcs.is_empty()
@@ -2989,7 +2999,7 @@ impl<'a> Compiler<'a> {
                     });
                     match kind {
                         CompileFnKind::ClassCtor { class_def } => {
-                            let ivar_names: HashSet<Wtf8String> = class_def
+                            let ivar_names: HashSet<FlanStringAtom> = class_def
                                 .instance_vars
                                 .iter()
                                 .map(|v| v.name.clone())
@@ -3010,7 +3020,7 @@ impl<'a> Compiler<'a> {
                             class_def,
                             static_member_guards,
                         } => {
-                            let svar_names: HashSet<Wtf8String> = class_def
+                            let svar_names: HashSet<FlanStringAtom> = class_def
                                 .static_vars
                                 .iter()
                                 .map(|v| v.name.clone())
@@ -3118,7 +3128,7 @@ impl<'a> Compiler<'a> {
                         .expect("instance level boundary")
                         .alloc_slot();
                     self.insert_binding(
-                        Wtf8String::from("this"),
+                        FlanStringAtom::from("this"),
                         LocalBinding {
                             slot: this_slot,
                             is_mutable: false,
@@ -3133,7 +3143,7 @@ impl<'a> Compiler<'a> {
                         .expect("instance level boundary")
                         .alloc_slot();
                     self.insert_binding(
-                        Wtf8String::from("class"),
+                        FlanStringAtom::from("class"),
                         LocalBinding {
                             slot: class_slot,
                             is_mutable: false,
@@ -3177,7 +3187,7 @@ impl<'a> Compiler<'a> {
                         let fname = f
                             .name
                             .clone()
-                            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                         self.insert_binding(
                             fname.clone(),
                             LocalBinding {
@@ -3198,7 +3208,7 @@ impl<'a> Compiler<'a> {
                         let mname = m
                             .name
                             .clone()
-                            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                         let mid = self.reserve_func();
                         methods.push((mname, mid));
                     }
@@ -3291,7 +3301,7 @@ impl<'a> Compiler<'a> {
                         .expect("static level boundary")
                         .alloc_slot();
                     self.insert_binding(
-                        Wtf8String::from("this"),
+                        FlanStringAtom::from("this"),
                         LocalBinding {
                             slot: static_this_slot,
                             is_mutable: false,
@@ -3306,7 +3316,7 @@ impl<'a> Compiler<'a> {
                         .expect("static level boundary")
                         .alloc_slot();
                     self.insert_binding(
-                        Wtf8String::from("class"),
+                        FlanStringAtom::from("class"),
                         LocalBinding {
                             slot: static_class_slot,
                             is_mutable: false,
@@ -3353,7 +3363,7 @@ impl<'a> Compiler<'a> {
                         let fname = f
                             .name
                             .clone()
-                            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                         self.insert_binding(
                             fname.clone(),
                             LocalBinding {
@@ -3373,7 +3383,7 @@ impl<'a> Compiler<'a> {
                         let mname = m
                             .name
                             .clone()
-                            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                         let mid = self.reserve_func();
                         static_methods.push((mname, mid));
                     }
@@ -4013,7 +4023,7 @@ impl<'a> Compiler<'a> {
                 });
                 self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts(CompiledApplyParts {
                     target: CallTargetSpec::SuperConstruct,
-                    name: Wtf8String::from("op new"),
+                    name: FlanStringAtom::from("op new"),
                     args: args_id,
                     args_span: self.resolve_exec_span(&sc.args),
                     keywords: kw_spec,
@@ -4035,7 +4045,7 @@ impl<'a> Compiler<'a> {
                     None
                 } else {
                     let top = self.boundaries.len() - 1;
-                    Some(self.resolve_in_boundary(top, &Wtf8String::from("this"), None))
+                    Some(self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None))
                 };
                 let tid = self.reserve_expr();
                 self.exprs[target_id.0 as usize] = CompiledExpr::StaticRef(CompiledStaticRef {
@@ -4057,7 +4067,7 @@ impl<'a> Compiler<'a> {
     fn try_local_escape(
         &mut self,
         target: &CoreExpr,
-        method_name: &Wtf8String,
+        method_name: &FlanStringAtom,
     ) -> Option<LocalEscapeKind> {
         if method_name.as_ascii() != Some("break") {
             return None;
@@ -4209,8 +4219,8 @@ impl<'a> Compiler<'a> {
             // A3: `super` getter / method call.
             if matches!(&*call.target, CoreExpr::Super(_)) {
                 let top = self.boundaries.len() - 1;
-                let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
-                let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
+                let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
+                let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
                 if msg.args.is_empty()
                     && msg.keywords.is_empty()
                     && strip_get_prefix(&msg.name).is_some()
@@ -4477,8 +4487,8 @@ impl<'a> Compiler<'a> {
 
             let target_spec = if matches!(&*call.target, CoreExpr::Super(_)) {
                 let top = self.boundaries.len() - 1;
-                let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
-                let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
+                let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
+                let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
                 CallTargetSpec::Super {
                     this_loc,
                     class_loc,
@@ -4550,8 +4560,8 @@ impl<'a> Compiler<'a> {
             }
             if matches!(&*call.target, CoreExpr::Super(_)) {
                 let top = self.boundaries.len() - 1;
-                let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
-                let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
+                let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
+                let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
                 self.exprs[target_id.0 as usize] =
                     CompiledExpr::SuperMethodCall(CompiledSuperMethodCall {
                         this_loc,
@@ -4586,8 +4596,8 @@ impl<'a> Compiler<'a> {
         // Case D: general dynamic message application (`target(*msg)`).
         let target_spec = if matches!(&*call.target, CoreExpr::Super(_)) {
             let top = self.boundaries.len() - 1;
-            let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
-            let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
+            let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
+            let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
             CallTargetSpec::Super {
                 this_loc,
                 class_loc,
@@ -4641,10 +4651,10 @@ impl<'a> Compiler<'a> {
             return;
         }
 
-        let var_names: HashSet<&Wtf8String> = vars.iter().map(|v| &v.name).collect();
+        let var_names: HashSet<&FlanStringAtom> = vars.iter().map(|v| &v.name).collect();
         let level_b_idx = self.boundaries.len() - 2;
 
-        let level_slot_of = |boundaries: &mut [Boundary], name: &Wtf8String| -> u32 {
+        let level_slot_of = |boundaries: &mut [Boundary], name: &FlanStringAtom| -> u32 {
             boundaries[level_b_idx]
                 .lookup_local_mut(name)
                 .expect("member variable bound in level boundary")
@@ -4743,7 +4753,7 @@ impl<'a> Compiler<'a> {
         self.push_resolved_span(block_span.clone(), stack);
         let statements = &block.statements;
 
-        let ctor_arg_spans: HashMap<&Wtf8String, Span> = instance_ctor
+        let ctor_arg_spans: HashMap<&FlanStringAtom, Span> = instance_ctor
             .map(|ctor| {
                 ctor.args
                     .iter()
@@ -4758,7 +4768,7 @@ impl<'a> Compiler<'a> {
 
         let mut compiled_stmts: Vec<StmtId> = Vec::new();
         let mut expr_work: Vec<(&'a CoreExpr, ExprId)> = Vec::new();
-        let mut ctor_arg_bound: HashMap<&Wtf8String, Span> = HashMap::new();
+        let mut ctor_arg_bound: HashMap<&FlanStringAtom, Span> = HashMap::new();
         let mut idx = 0usize;
 
         // 1. Leading constructor-arg -> instance-var assignments (pending guard check).
@@ -5014,7 +5024,7 @@ enum LocalEscapeKind {
 /// `FunctionArgCount`).
 fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
     let ctor = &class_def.instance_constructor;
-    let ivar_names: HashSet<&Wtf8String> =
+    let ivar_names: HashSet<&FlanStringAtom> =
         class_def.instance_vars.iter().map(|v| &v.name).collect();
     let two_rests = ctor.args.len() == 2
         && ctor.args[0].kind == CoreArgKind::Rest
@@ -5091,7 +5101,7 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         return (false, false);
     }
 
-    let guarded_consts: HashSet<&Wtf8String> = class_def
+    let guarded_consts: HashSet<&FlanStringAtom> = class_def
         .instance_vars
         .iter()
         .filter(|v| !v.mutable && v.guard.is_some())

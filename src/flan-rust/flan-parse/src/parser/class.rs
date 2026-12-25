@@ -11,7 +11,7 @@ use flan_ast::{
     RecordKey, RecordValue, ResultGuard, Statement,
 };
 use flan_fval1::internal::word_form_ahead;
-use flan_util::{Span, Wtf8Buf, Wtf8String};
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
 
 use crate::class_checks::CLASS_METHOD_NAMES;
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
@@ -61,9 +61,9 @@ pub(super) struct ClassBodyState {
     pub(super) first_pos: usize,
     pub(super) first_word: &'static str,
     pub(super) is_final: bool,
-    pub(super) name: Option<Wtf8String>,
+    pub(super) name: Option<FlanStringAtom>,
     pub(super) name_span: Option<Span>,
-    pub(super) doc: Option<Wtf8String>,
+    pub(super) doc: Option<FlanStringAtom>,
     pub(super) superclass: Box<Expr>,
     pub(super) open_brace_pos: usize,
     pub(super) saved_line_mode: LineModeState,
@@ -72,17 +72,17 @@ pub(super) struct ClassBodyState {
     pub(super) vars: Vec<ClassVarDecl>,
     pub(super) var_inits: Vec<AssignStmt>,
     pub(super) var_init_from: Option<usize>,
-    pub(super) implicit_inits: HashSet<Wtf8String>,
+    pub(super) implicit_inits: HashSet<FlanStringAtom>,
     pub(super) constructor: Option<FnDef>,
     pub(super) methods: Vec<FnDef>,
-    pub(super) final_method_names: Vec<Wtf8String>,
+    pub(super) final_method_names: Vec<FlanStringAtom>,
     pub(super) funcs: Vec<FnDef>,
     pub(super) static_vars: Vec<ClassVarDecl>,
     pub(super) static_inits: Vec<AssignStmt>,
     pub(super) static_init_from: Option<usize>,
     pub(super) static_block: Option<(Expr, Span)>,
     pub(super) static_methods: Vec<FnDef>,
-    pub(super) static_final_method_names: Vec<Wtf8String>,
+    pub(super) static_final_method_names: Vec<FlanStringAtom>,
     pub(super) static_funcs: Vec<FnDef>,
     pub(super) pending: ClassMemberPending,
 }
@@ -91,7 +91,7 @@ impl<'a> Parser<'a> {
     pub(super) fn start_class(
         &mut self,
         first: &FlanToken,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         // The class's own parts are read in line mode, whatever is around it.
@@ -149,7 +149,7 @@ impl<'a> Parser<'a> {
         }
 
         // With no `extends`, the superclass is an unspanned reference to `Object`.
-        let obj_name = Wtf8String::from("Object");
+        let obj_name = FlanStringAtom::from("Object");
         self.record_var_ref(&obj_name, first_pos);
         let superclass = Box::new(Expr::Var {
             name: obj_name,
@@ -175,9 +175,9 @@ impl<'a> Parser<'a> {
         first_pos: usize,
         first_word: &'static str,
         is_final: bool,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         name_span: Option<Span>,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         saved_line_mode: LineModeState,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
@@ -210,9 +210,9 @@ impl<'a> Parser<'a> {
         first_pos: usize,
         first_word: &'static str,
         is_final: bool,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         name_span: Option<Span>,
-        doc: Option<Wtf8String>,
+        doc: Option<FlanStringAtom>,
         saved_line_mode: LineModeState,
         superclass: Box<Expr>,
         stack: &mut Vec<ParseFrame>,
@@ -223,7 +223,7 @@ impl<'a> Parser<'a> {
         // `LanguageParser.#parseClassRest`.
         let own_name = name
             .clone()
-            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
         self.decl_scopes.push_scope();
         self.decl_scopes.insert(own_name, DeclKind::Class);
         self.decl_scopes.push_scope();
@@ -567,7 +567,7 @@ impl<'a> Parser<'a> {
                         self.parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
 
                     let member_doc = if self.keep_docs {
-                        doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                        doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                     } else {
                         None
                     };
@@ -672,7 +672,7 @@ impl<'a> Parser<'a> {
                             let (guard, opt) = self
                                 .parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
                             let member_doc = if self.keep_docs {
-                                doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                                doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                             } else {
                                 None
                             };
@@ -819,7 +819,7 @@ impl<'a> Parser<'a> {
                             let after_cls = self.lexer.peek_token();
                             self.check_static_not_after("class", &after_cls)?;
                             let member_doc = if self.keep_docs {
-                                doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                                doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                             } else {
                                 None
                             };
@@ -846,7 +846,7 @@ impl<'a> Parser<'a> {
                             self.check_static_not_after("final", &after_fin)?;
                             if after_fin.is_word(self.src(), "class") {
                                 let member_doc = if self.keep_docs {
-                                    doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                                    doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                                 } else {
                                     None
                                 };
@@ -976,7 +976,7 @@ impl<'a> Parser<'a> {
                     self.check_static_not_after("final", &next)?;
                     if next.is_word(self.src(), "class") {
                         let member_doc = if self.keep_docs {
-                            doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                            doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                         } else {
                             None
                         };
@@ -1025,7 +1025,7 @@ impl<'a> Parser<'a> {
                     let next = self.lexer.peek_token();
                     self.check_static_not_after("class", &next)?;
                     let member_doc = if self.keep_docs {
-                        doc_tok.map(|(d, _)| Wtf8String::from(d.text))
+                        doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
                     } else {
                         None
                     };
@@ -1092,7 +1092,7 @@ impl<'a> Parser<'a> {
         if !state.implicit_inits.is_empty()
             && let Some(ref ctor) = state.constructor
         {
-            let arg_names: HashSet<&Wtf8String> =
+            let arg_names: HashSet<&FlanStringAtom> =
                 ctor.params.iter().filter_map(|p| p.name.as_ref()).collect();
             state.var_inits.retain(|st| {
                 !(state.implicit_inits.contains(&st.name) && arg_names.contains(&st.name))
@@ -1176,11 +1176,11 @@ impl<'a> Parser<'a> {
         })))
     }
 
-    fn fresh_name(&self, base: &str) -> Wtf8String {
-        let mut candidate = Wtf8String::from(base);
+    fn fresh_name(&self, base: &str) -> FlanStringAtom {
+        let mut candidate = FlanStringAtom::from(base);
         let mut i = 2usize;
         while self.ident_names.contains(&candidate) {
-            candidate = Wtf8String::from(format!("{base} {i}"));
+            candidate = FlanStringAtom::from(format!("{base} {i}"));
             i += 1;
         }
         candidate
@@ -1192,13 +1192,13 @@ impl<'a> Parser<'a> {
         ctor: &FnDef,
         vars: &[ClassVarDecl],
     ) {
-        let init_names: HashSet<&Wtf8String> = inits.iter().map(|s| &s.name).collect();
-        let ivar_names: HashSet<&Wtf8String> = vars
+        let init_names: HashSet<&FlanStringAtom> = inits.iter().map(|s| &s.name).collect();
+        let ivar_names: HashSet<&FlanStringAtom> = vars
             .iter()
             .filter(|v| !v.member_class)
             .map(|v| &v.name)
             .collect();
-        let arg_decls: HashSet<&Wtf8String> = ctor
+        let arg_decls: HashSet<&FlanStringAtom> = ctor
             .params
             .iter()
             .filter_map(|p| p.name.as_ref())
@@ -1228,7 +1228,7 @@ impl<'a> Parser<'a> {
             }
         }
 
-        let ivar_arg_decls: HashSet<&Wtf8String> = arg_decls
+        let ivar_arg_decls: HashSet<&FlanStringAtom> = arg_decls
             .iter()
             .copied()
             .filter(|n| ivar_names.contains(*n))
@@ -1275,7 +1275,7 @@ impl<'a> Parser<'a> {
                 && let Expr::Class(ref mcls) = init.value
             {
                 let own_name = mcls.own_name();
-                let own_static: HashSet<&Wtf8String> = mcls
+                let own_static: HashSet<&FlanStringAtom> = mcls
                     .static_vars
                     .iter()
                     .map(|v| &v.name)
@@ -1339,7 +1339,7 @@ impl<'a> Parser<'a> {
                 }
 
                 // Superclass and static constructor run as the member class is made.
-                let mut make_targets: HashSet<&Wtf8String> = HashSet::new();
+                let mut make_targets: HashSet<&FlanStringAtom> = HashSet::new();
                 for &n in &ivar_arg_decls {
                     if n != &own_name && !own_static.contains(n) {
                         make_targets.insert(n);
@@ -1513,12 +1513,12 @@ impl<'a> Parser<'a> {
             };
         };
 
-        let ivars: HashMap<&Wtf8String, &ClassVarDecl> = vars
+        let ivars: HashMap<&FlanStringAtom, &ClassVarDecl> = vars
             .iter()
             .filter(|v| !v.member_class)
             .map(|v| (&v.name, v))
             .collect();
-        let init_spans: HashMap<&Wtf8String, &Span> =
+        let init_spans: HashMap<&FlanStringAtom, &Span> =
             var_inits.iter().map(|s| (&s.name, &s.span)).collect();
 
         let mut ctor = ctor;
@@ -1585,17 +1585,17 @@ impl<'a> Parser<'a> {
                 );
             }
 
-            let mut base_buf = Wtf8Buf::new();
+            let mut base_buf = FlanStringAtomBuf::new();
             base_buf.push_str("arg ");
-            base_buf.push_wtf8(pname);
-            let base_str = base_buf.into_string();
+            base_buf.push_string(pname);
+            let base_str = base_buf.into_atom();
             let mut renamed = base_str.clone();
             let mut suffix = 2usize;
             while self.ident_names.contains(&renamed) {
-                let mut cand = Wtf8Buf::new();
-                cand.push_wtf8(&base_str);
+                let mut cand = FlanStringAtomBuf::new();
+                cand.push_string(&base_str);
                 cand.push_str(&format!(" {suffix}"));
-                renamed = cand.into_string();
+                renamed = cand.into_atom();
                 suffix += 1;
             }
 
@@ -1676,23 +1676,24 @@ impl<'a> Parser<'a> {
 /// name is in `targets` (mirroring `FreeVariables.occurrencesOf`).
 fn first_free_occurrence_in(
     root: &Expr,
-    targets: &HashSet<&Wtf8String>,
-) -> Option<(Wtf8String, Span)> {
+    targets: &HashSet<&FlanStringAtom>,
+) -> Option<(FlanStringAtom, Span)> {
     enum Work<'a> {
         Expr(&'a Expr),
         Stmt(&'a Statement),
         FnDef(&'a FnDef),
         Guard(&'a GuardRef),
-        Shadow(Wtf8String),
+        Shadow(FlanStringAtom),
         PushScope,
         PopScope,
     }
 
-    let mut scopes: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
+    let mut scopes: Vec<HashSet<FlanStringAtom>> = vec![HashSet::new()];
     let mut stack: Vec<Work<'_>> = vec![Work::Expr(root)];
 
-    let is_shadowed =
-        |name: &Wtf8String, scopes: &[HashSet<Wtf8String>]| scopes.iter().any(|s| s.contains(name));
+    let is_shadowed = |name: &FlanStringAtom, scopes: &[HashSet<FlanStringAtom>]| {
+        scopes.iter().any(|s| s.contains(name))
+    };
 
     while let Some(item) = stack.pop() {
         match item {
@@ -1722,7 +1723,7 @@ fn first_free_occurrence_in(
                     let own = f
                         .name
                         .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(Work::Shadow(own));
                 }
                 stack.push(Work::PushScope);
@@ -1891,9 +1892,9 @@ fn first_free_occurrence_in(
             stack.push(Work::Shadow(v.name.clone()));
         }
         stack.push(Work::Shadow(c.own_name()));
-        stack.push(Work::Shadow(Wtf8String::from("this")));
-        stack.push(Work::Shadow(Wtf8String::from("super")));
-        stack.push(Work::Shadow(Wtf8String::from("class")));
+        stack.push(Work::Shadow(FlanStringAtom::from("this")));
+        stack.push(Work::Shadow(FlanStringAtom::from("super")));
+        stack.push(Work::Shadow(FlanStringAtom::from("class")));
         stack.push(Work::PushScope);
         stack.push(Work::Expr(&c.superclass));
     }
@@ -1976,14 +1977,14 @@ pub(super) fn rewrite_all_state_refs(
     result: &mut Option<BlockResult>,
 ) {
     struct ClassStaticInfo {
-        cvars: HashSet<Wtf8String>,
-        static_funcs: HashSet<Wtf8String>,
-        static_methods: HashSet<Wtf8String>,
+        cvars: HashSet<FlanStringAtom>,
+        static_funcs: HashSet<FlanStringAtom>,
+        static_methods: HashSet<FlanStringAtom>,
     }
 
     struct TargetBindings {
-        stacks: HashMap<Wtf8String, Vec<Option<usize>>>,
-        undo: Vec<Wtf8String>,
+        stacks: HashMap<FlanStringAtom, Vec<Option<usize>>>,
+        undo: Vec<FlanStringAtom>,
     }
 
     impl TargetBindings {
@@ -2000,7 +2001,7 @@ pub(super) fn rewrite_all_state_refs(
         }
 
         #[inline]
-        fn push(&mut self, name: Wtf8String, val: Option<usize>) {
+        fn push(&mut self, name: FlanStringAtom, val: Option<usize>) {
             self.stacks.entry(name.clone()).or_default().push(val);
             self.undo.push(name);
         }
@@ -2018,16 +2019,16 @@ pub(super) fn rewrite_all_state_refs(
         }
 
         #[inline]
-        fn get(&self, name: &Wtf8String) -> Option<usize> {
+        fn get(&self, name: &FlanStringAtom) -> Option<usize> {
             self.stacks
                 .get(name)
                 .and_then(|s| s.last().copied().flatten())
         }
     }
 
-    let this_name = Wtf8String::from("this");
-    let class_kw = Wtf8String::from("class");
-    let super_kw = Wtf8String::from("super");
+    let this_name = FlanStringAtom::from("this");
+    let class_kw = FlanStringAtom::from("class");
+    let super_kw = FlanStringAtom::from("super");
 
     let mut infos: Vec<ClassStaticInfo> = Vec::new();
     let mut bindings = TargetBindings::new();
@@ -2039,8 +2040,8 @@ pub(super) fn rewrite_all_state_refs(
         ClassDef(&'a mut ClassDef),
         CallArg(&'a mut CallArg),
         Restore(usize),
-        Shadow(Wtf8String),
-        Bind(Wtf8String, Option<usize>),
+        Shadow(FlanStringAtom),
+        Bind(FlanStringAtom, Option<usize>),
     }
 
     fn push_block_stmts<'a>(stmts: &'a mut [Statement], stack: &mut Vec<MutWork<'a>>) {
@@ -2063,7 +2064,7 @@ pub(super) fn rewrite_all_state_refs(
             let (head, tail) = rest.split_at_mut(start);
             rest = head;
             let is_run = matches!(tail.first(), Some(Statement::Fn(_) | Statement::Class(_)));
-            let run_names: Vec<Wtf8String> = if is_run {
+            let run_names: Vec<FlanStringAtom> = if is_run {
                 tail.iter()
                     .filter_map(|s| match s {
                         Statement::Fn(f) => f.name.clone(),
@@ -2114,7 +2115,7 @@ pub(super) fn rewrite_all_state_refs(
                     let own = f
                         .name
                         .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     if own == this_name || own == class_kw {
                         bindings.push(class_kw.clone(), None);
                     }
@@ -2145,7 +2146,7 @@ pub(super) fn rewrite_all_state_refs(
                     None
                 };
 
-                let mut member_shadows: Vec<Wtf8String> = Vec::new();
+                let mut member_shadows: Vec<FlanStringAtom> = Vec::new();
                 for f in &c.static_funcs {
                     if let Some(ref n) = f.name {
                         member_shadows.push(n.clone());
@@ -2235,10 +2236,10 @@ pub(super) fn rewrite_all_state_refs(
                             && let Some(cid) = bindings.get(tname)
                         {
                             let info = &infos[cid];
-                            let mut getter_buf = Wtf8Buf::new();
+                            let mut getter_buf = FlanStringAtomBuf::new();
                             getter_buf.push_str("get ");
-                            getter_buf.push_wtf8(name);
-                            let getter_name = getter_buf.into_string();
+                            getter_buf.push_string(name);
+                            let getter_name = getter_buf.into_atom();
                             let is_class_meth = info.static_methods.contains(&getter_name)
                                 || getter_name
                                     .as_ascii()
@@ -2269,9 +2270,8 @@ pub(super) fn rewrite_all_state_refs(
                             if is_class_meth {
                                 None
                             } else if name.starts_with("get ") && args.is_empty() {
-                                let member = name
-                                    .slice_code_points(4, name.code_point_len())
-                                    .to_one_form();
+                                let member =
+                                    name.slice_code_points(4, name.code_point_len()).to_atom();
                                 if info.cvars.contains(&member)
                                     || info.static_funcs.contains(&member)
                                 {
@@ -2308,9 +2308,8 @@ pub(super) fn rewrite_all_state_refs(
                             if is_class_meth {
                                 None
                             } else if name.starts_with("get ") && args.is_empty() {
-                                let member = name
-                                    .slice_code_points(4, name.code_point_len())
-                                    .to_one_form();
+                                let member =
+                                    name.slice_code_points(4, name.code_point_len()).to_atom();
                                 if info.cvars.contains(&member)
                                     || info.static_funcs.contains(&member)
                                 {
@@ -2362,9 +2361,7 @@ pub(super) fn rewrite_all_state_refs(
                                 target, name, span, ..
                             },
                         ) => {
-                            let member = name
-                                .slice_code_points(4, name.code_point_len())
-                                .to_one_form();
+                            let member = name.slice_code_points(4, name.code_point_len()).to_atom();
                             Expr::StaticRef {
                                 target: take_box(target),
                                 name: member,
@@ -2409,9 +2406,7 @@ pub(super) fn rewrite_all_state_refs(
                             else {
                                 unreachable!();
                             };
-                            let member = name
-                                .slice_code_points(4, name.code_point_len())
-                                .to_one_form();
+                            let member = name.slice_code_points(4, name.code_point_len()).to_atom();
                             Expr::StaticRef {
                                 target: take_box(target),
                                 name: member,
@@ -2639,7 +2634,7 @@ fn calls_super(body: &Expr) -> bool {
         UnshadowThis(usize),
     }
 
-    let this_name = Wtf8String::from("this");
+    let this_name = FlanStringAtom::from("this");
     let mut this_shadows: usize = 0;
     let mut stack: Vec<Work<'_>> = vec![Work::Expr(body)];
 

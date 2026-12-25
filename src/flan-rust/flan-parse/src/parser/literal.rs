@@ -15,7 +15,7 @@ use flan_fval1::internal::{
     parse_hex_form_broad_with, value_from_number_token, word_form_ahead,
 };
 use flan_fval1::{MAX_DEPTH, SyntaxError};
-use flan_util::{Span, Wtf8String, is_identifier, is_unquoted_key, visible_of};
+use flan_util::{FlanStringAtom, Span, is_identifier, is_unquoted_key, visible_of};
 use num_bigint::{BigInt, Sign};
 
 use crate::lexer::{FlanToken, FlanTokenKind, StatementLexer};
@@ -1510,7 +1510,7 @@ impl<'a> Parser<'a> {
             FlanTokenKind::Word { is_identifier: id } => {
                 let text = token.text(self.src());
                 if *id || is_unquoted_key(text) {
-                    let s = Wtf8String::from(text);
+                    let s = FlanStringAtom::from(text);
                     if s.code_point_len() > MAX_SYMBOL_LENGTH {
                         return Err(self.syn(SyntaxError::symbol_too_long(
                             MAX_SYMBOL_LENGTH,
@@ -1525,7 +1525,7 @@ impl<'a> Parser<'a> {
             FlanTokenKind::Number(_) => {
                 let text = token.text(self.src());
                 if is_unquoted_key(text) {
-                    let s = Wtf8String::from(text);
+                    let s = FlanStringAtom::from(text);
                     if s.code_point_len() > MAX_SYMBOL_LENGTH {
                         return Err(self.syn(SyntaxError::symbol_too_long(
                             MAX_SYMBOL_LENGTH,

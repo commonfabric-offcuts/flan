@@ -10,22 +10,22 @@
 
 use std::fmt::Write;
 
-use flan_util::Wtf8Text;
-use flan_util::wtf8::is_surrogate;
+use flan_util::FlanString;
+use flan_util::flan_string::is_surrogate;
 
 /// Escapes `s` for a single-line FVAL1 string (without surrounding quotes).
-pub fn escape_string_content(s: &Wtf8Text, spaced: bool) -> String {
+pub fn escape_string_content(s: &FlanString, spaced: bool) -> String {
     escape_impl(s, spaced, true)
 }
 
 /// Escapes one line of a multi-line FVAL1 string (`"` stays literal).
 #[cfg(test)]
-pub(crate) fn escape_multiline_line(s: &Wtf8Text, spaced: bool) -> String {
+pub(crate) fn escape_multiline_line(s: &FlanString, spaced: bool) -> String {
     escape_impl(s, spaced, false)
 }
 
 /// Formats `s` as a quoted single-line FVAL1 string literal.
-pub fn format_quoted_string(s: &Wtf8Text, spaced: bool) -> String {
+pub fn format_quoted_string(s: &FlanString, spaced: bool) -> String {
     let inner = escape_string_content(s, spaced);
     let mut out = String::with_capacity(inner.len() + 2);
     out.push('"');
@@ -82,7 +82,7 @@ pub(crate) fn finish_escape_run(out: &mut String, in_u_run: &mut bool) {
     }
 }
 
-fn escape_impl(s: &Wtf8Text, spaced: bool, escape_quotes: bool) -> String {
+fn escape_impl(s: &FlanString, spaced: bool, escape_quotes: bool) -> String {
     let mut out = String::with_capacity(s.code_point_len());
     let mut in_u_run = false;
 
@@ -108,7 +108,7 @@ const fn needs_unicode_escape(cp: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::{escape_multiline_line, escape_string_content, format_quoted_string};
 
@@ -116,7 +116,7 @@ mod tests {
     fn groups_control_and_surrogate_runs() {
         // Matches `conformance/fval1/types/string/string-round-trips/compact-29.fval`
         // and `indented-29.fval`.
-        let s = Wtf8String::from_code_points([
+        let s = FlanStringAtom::from_code_points([
             b'a' as u32,
             0x01,
             0x02,
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn escapes_standard_and_multiline_quotes() {
-        let s = Wtf8String::from("a\"b\\c\x1b\n\r\t");
+        let s = FlanStringAtom::from("a\"b\\c\x1b\n\r\t");
         assert_eq!(escape_string_content(&s, false), "a\\\"b\\\\c\\e\\n\\r\\t");
         assert_eq!(escape_multiline_line(&s, false), "a\"b\\\\c\\e\\n\\r\\t");
     }

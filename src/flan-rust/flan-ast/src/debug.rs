@@ -3,7 +3,7 @@
 use std::fmt;
 
 use flan_data_model::Value;
-use flan_util::{Span, Wtf8String};
+use flan_util::{FlanStringAtom, Span};
 
 use crate::{
     ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg,
@@ -39,7 +39,7 @@ enum AstDebugTask<'a> {
     TemplateHole(&'a TemplateHole),
     TemplateHoleSlice(std::slice::Iter<'a, TemplateHole>, bool),
     TemplateExpr(&'a TemplateExpr),
-    Wtf8Slice(&'a [Wtf8String]),
+    Atoms(&'a [FlanStringAtom]),
     PickleTag(&'a PickleTag),
     MessageName(&'a MessageName),
     KeywordArg(&'a KeywordArg),
@@ -56,7 +56,7 @@ enum AstDebugTask<'a> {
     OptBlockResult(Option<&'a BlockResult>),
     OptExpr(Option<&'a Expr>),
     OptString(Option<&'a String>),
-    OptWtf8(Option<&'a Wtf8String>),
+    OptAtom(Option<&'a FlanStringAtom>),
     OptSpan(Option<&'a Span>),
     OptGuardRef(Option<&'a GuardRef>),
     OptResultGuard(Option<&'a ResultGuard>),
@@ -64,7 +64,7 @@ enum AstDebugTask<'a> {
     Params(&'a [ParamDecl]),
     Imports(&'a [ImportDecl]),
     NamespaceRefs(&'a [NamespaceRefUse]),
-    Wtf8(&'a Wtf8String),
+    Atom(&'a FlanStringAtom),
     Span(&'a Span),
     Value(&'a Value),
     Bool(bool),
@@ -79,7 +79,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
         match task {
             AstDebugTask::Str(s) => f.write_str(s)?,
             AstDebugTask::OptString(s) => fmt::Debug::fmt(&s, f)?,
-            AstDebugTask::OptWtf8(s) => fmt::Debug::fmt(&s, f)?,
+            AstDebugTask::OptAtom(s) => fmt::Debug::fmt(&s, f)?,
             AstDebugTask::OptSpan(s) => fmt::Debug::fmt(&s, f)?,
             AstDebugTask::OptGuardRef(g) => fmt::Debug::fmt(&g, f)?,
             AstDebugTask::OptResultGuard(g) => fmt::Debug::fmt(&g, f)?,
@@ -88,8 +88,8 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::Params(p) => fmt::Debug::fmt(&p, f)?,
             AstDebugTask::Imports(i) => fmt::Debug::fmt(&i, f)?,
             AstDebugTask::NamespaceRefs(n) => fmt::Debug::fmt(&n, f)?,
-            AstDebugTask::Wtf8(s) => fmt::Debug::fmt(s, f)?,
-            AstDebugTask::Wtf8Slice(s) => fmt::Debug::fmt(s, f)?,
+            AstDebugTask::Atom(s) => fmt::Debug::fmt(s, f)?,
+            AstDebugTask::Atoms(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::ClassVarSlice(v) => fmt::Debug::fmt(v, f)?,
             AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Value(v) => fmt::Debug::fmt(v, f)?,
@@ -125,7 +125,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", optional: "));
                 stack.push(AstDebugTask::Expr(&kw.value));
                 stack.push(AstDebugTask::Str(", value: "));
-                stack.push(AstDebugTask::Wtf8(&kw.key));
+                stack.push(AstDebugTask::Atom(&kw.key));
             }
             AstDebugTask::TryExpr(t) => {
                 f.write_str("TryExpr { body: ")?;
@@ -240,7 +240,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", optional: "));
                 stack.push(AstDebugTask::Span(&c.name_span));
                 stack.push(AstDebugTask::Str(", name_span: "));
-                stack.push(AstDebugTask::Wtf8(&c.name));
+                stack.push(AstDebugTask::Atom(&c.name));
             }
             AstDebugTask::LetDecl(l) => {
                 f.write_str("LetDecl { name: ")?;
@@ -257,7 +257,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", optional: "));
                 stack.push(AstDebugTask::Span(&l.name_span));
                 stack.push(AstDebugTask::Str(", name_span: "));
-                stack.push(AstDebugTask::Wtf8(&l.name));
+                stack.push(AstDebugTask::Atom(&l.name));
             }
             AstDebugTask::AssignStmt(a) => {
                 f.write_str("AssignStmt { name: ")?;
@@ -272,7 +272,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", optional_span: "));
                 stack.push(AstDebugTask::Span(&a.name_span));
                 stack.push(AstDebugTask::Str(", name_span: "));
-                stack.push(AstDebugTask::Wtf8(&a.name));
+                stack.push(AstDebugTask::Atom(&a.name));
             }
             AstDebugTask::FnDef(def) => {
                 f.write_str("FnDef { name: ")?;
@@ -293,7 +293,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", params: "));
                 stack.push(AstDebugTask::OptSpan(def.name_span.as_ref()));
                 stack.push(AstDebugTask::Str(", name_span: "));
-                stack.push(AstDebugTask::OptWtf8(def.name.as_ref()));
+                stack.push(AstDebugTask::OptAtom(def.name.as_ref()));
             }
             AstDebugTask::FnDefSlice(mut it, first) => {
                 if let Some(def) = it.next() {
@@ -311,7 +311,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str("], span: "));
                 stack.push(AstDebugTask::FnDefSlice(def.static_funcs.iter(), true));
                 stack.push(AstDebugTask::Str(", static_funcs: ["));
-                stack.push(AstDebugTask::Wtf8Slice(&def.static_final_method_names));
+                stack.push(AstDebugTask::Atoms(&def.static_final_method_names));
                 stack.push(AstDebugTask::Str("], static_final_method_names: "));
                 stack.push(AstDebugTask::FnDefSlice(def.static_methods.iter(), true));
                 stack.push(AstDebugTask::Str(", static_methods: ["));
@@ -321,7 +321,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str("], static_vars: "));
                 stack.push(AstDebugTask::FnDefSlice(def.instance_funcs.iter(), true));
                 stack.push(AstDebugTask::Str(", instance_funcs: ["));
-                stack.push(AstDebugTask::Wtf8Slice(&def.final_method_names));
+                stack.push(AstDebugTask::Atoms(&def.final_method_names));
                 stack.push(AstDebugTask::Str("], final_method_names: "));
                 stack.push(AstDebugTask::FnDefSlice(def.instance_methods.iter(), true));
                 stack.push(AstDebugTask::Str(", instance_methods: ["));
@@ -337,7 +337,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", is_final: "));
                 stack.push(AstDebugTask::OptSpan(def.name_span.as_ref()));
                 stack.push(AstDebugTask::Str(", name_span: "));
-                stack.push(AstDebugTask::OptWtf8(def.name.as_ref()));
+                stack.push(AstDebugTask::OptAtom(def.name.as_ref()));
             }
             AstDebugTask::ArrayItemSlice(mut it, first) => {
                 if let Some(item) = it.next() {
@@ -422,7 +422,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 RecordKey::Static(s) => {
                     f.write_str("Static(")?;
                     stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Wtf8(s));
+                    stack.push(AstDebugTask::Atom(s));
                 }
                 RecordKey::Computed(e) => {
                     f.write_str("Computed(")?;
@@ -501,7 +501,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", optional: "));
                 stack.push(AstDebugTask::Expr(&hole.value));
                 stack.push(AstDebugTask::Str(", value: "));
-                stack.push(AstDebugTask::OptWtf8(hole.name.as_ref()));
+                stack.push(AstDebugTask::OptAtom(hole.name.as_ref()));
             }
             AstDebugTask::TemplateExpr(tmpl) => {
                 f.write_str("TemplateExpr { pieces: ")?;
@@ -510,13 +510,13 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str("], span: "));
                 stack.push(AstDebugTask::TemplateHoleSlice(tmpl.holes.iter(), true));
                 stack.push(AstDebugTask::Str(", holes: ["));
-                stack.push(AstDebugTask::Wtf8Slice(&tmpl.pieces));
+                stack.push(AstDebugTask::Atoms(&tmpl.pieces));
             }
             AstDebugTask::PickleTag(tag) => match tag {
                 PickleTag::Static { tag: s, .. } => {
                     f.write_str("Static(")?;
                     stack.push(AstDebugTask::Str(")"));
-                    stack.push(AstDebugTask::Wtf8(s));
+                    stack.push(AstDebugTask::Atom(s));
                 }
                 PickleTag::Computed(e) => {
                     f.write_str("Computed(")?;
@@ -530,7 +530,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                     stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Atom(name));
                 }
                 MessageName::Computed(e) => {
                     f.write_str("Computed(")?;
@@ -632,7 +632,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                     stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Atom(name));
                 }
                 Expr::Array { items, span } => {
                     f.write_str("Array { items: [")?;
@@ -737,7 +737,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", span: "));
                     stack.push(AstDebugTask::Span(name_span));
                     stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Atom(name));
                     stack.push(AstDebugTask::Str(", name: "));
                     stack.push(AstDebugTask::Expr(target));
                 }
@@ -757,7 +757,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", args: ["));
                     stack.push(AstDebugTask::Span(name_span));
                     stack.push(AstDebugTask::Str(", name_span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Atom(name));
                     stack.push(AstDebugTask::Str(", name: "));
                     stack.push(AstDebugTask::Expr(target));
                 }
@@ -808,7 +808,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str("], result: "));
                     stack.push(AstDebugTask::StmtSlice(statements.iter(), true));
                     stack.push(AstDebugTask::Str(", statements: ["));
-                    stack.push(AstDebugTask::OptWtf8(breaker.as_ref()));
+                    stack.push(AstDebugTask::OptAtom(breaker.as_ref()));
                 }
                 Expr::If {
                     test,
@@ -870,7 +870,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                     stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Wtf8(name));
+                    stack.push(AstDebugTask::Atom(name));
                     stack.push(AstDebugTask::Str(", name: "));
                     stack.push(AstDebugTask::Expr(target));
                 }

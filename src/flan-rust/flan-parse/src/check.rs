@@ -11,7 +11,7 @@ use flan_ast::core_ast::{
 };
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8Buf, Wtf8String, is_identifier, position_of};
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span, is_identifier, position_of};
 
 use crate::class_checks::check_core_classes;
 use crate::lexer::{FlanTokenKind, StatementLexer};
@@ -56,7 +56,7 @@ pub struct BindingInfo {
 
 /// Snapshot of known outer bindings (prelude, grants, or persistent REPL
 /// session bindings).
-pub type ScopeBindings = HashMap<Wtf8String, BindingInfo>;
+pub type ScopeBindings = HashMap<FlanStringAtom, BindingInfo>;
 
 /// Grants that `flan` provides in JS but are not implemented yet.
 const UNSUPPORTED_GRANTS: &[&str] = &[];
@@ -299,8 +299,8 @@ fn make_problem(
 /// Undo-log lexical scope stack with O(1) push, O(1) lookup, and O(decls) pop.
 struct UndoScopeMap<V> {
     depth: usize,
-    stacks: HashMap<Wtf8String, Vec<(usize, V)>>,
-    undo: Vec<Wtf8String>,
+    stacks: HashMap<FlanStringAtom, Vec<(usize, V)>>,
+    undo: Vec<FlanStringAtom>,
     marks: Vec<usize>,
 }
 
@@ -335,7 +335,7 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 
     #[inline]
-    fn insert(&mut self, name: Wtf8String, val: V) {
+    fn insert(&mut self, name: FlanStringAtom, val: V) {
         let depth = self.depth;
         if let Some(stack) = self.stacks.get_mut(&name)
             && let Some(last) = stack.last_mut()
@@ -352,7 +352,7 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 
     #[inline]
-    fn get(&self, name: &Wtf8String) -> Option<V> {
+    fn get(&self, name: &FlanStringAtom) -> Option<V> {
         self.stacks
             .get(name)
             .and_then(|s| s.last())
@@ -360,14 +360,14 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 
     #[inline]
-    fn get_with_depth(&self, name: &Wtf8String) -> Option<(usize, V)> {
+    fn get_with_depth(&self, name: &FlanStringAtom) -> Option<(usize, V)> {
         self.stacks.get(name).and_then(|s| s.last().copied())
     }
 
     /// Looks up `name`, optionally skipping any entry declared in the innermost
     /// scope (used for class member guards resolving in the enclosing class scope).
     #[inline]
-    fn get_skip_innermost(&self, name: &Wtf8String, skip_innermost: bool) -> Option<V> {
+    fn get_skip_innermost(&self, name: &FlanStringAtom, skip_innermost: bool) -> Option<V> {
         let stack = self.stacks.get(name)?;
         if skip_innermost && self.depth > 1 {
             for &(d, v) in stack.iter().rev() {
@@ -450,15 +450,15 @@ pub(crate) fn push_core_expr_children<'a, T>(
 // 1. LoopBreaks (iterative, over CoreProgram)
 // ---------------------------------------------------------------------------
 
-fn is_loop_breaker_name(name: &Wtf8String) -> bool {
+fn is_loop_breaker_name(name: &FlanStringAtom) -> bool {
     matches!(name.as_ascii(), Some("break break" | "break continue"))
 }
 
-fn breaker_name_wtf8(plain: &Wtf8String) -> Wtf8String {
-    let mut buf = Wtf8Buf::new();
+fn breaker_name_atom(plain: &FlanStringAtom) -> FlanStringAtom {
+    let mut buf = FlanStringAtomBuf::new();
     buf.push_str("break ");
-    buf.push_wtf8(plain);
-    buf.into_string()
+    buf.push_string(plain);
+    buf.into_atom()
 }
 
 enum LoopBreakWork<'a> {
@@ -469,7 +469,7 @@ enum LoopBreakWork<'a> {
     BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
     FnDef(&'a CoreFunction, bool, Option<&'a Span>),
     ClassDef(&'a CoreClass, Option<&'a Span>),
-    Declare(Wtf8String),
+    Declare(FlanStringAtom),
     PushScope,
     PopScope,
     EnterFn,
@@ -532,9 +532,9 @@ fn check_core_loop_breaks_impl(
     let mut fn_boundary: usize = 1;
     let mut loop_outside = false;
 
-    let bb = Wtf8String::from("break break");
-    let bc = Wtf8String::from("break continue");
-    let loop_in_current_fn = |name: &Wtf8String, scopes: &UndoScopeMap<()>, boundary: usize| {
+    let bb = FlanStringAtom::from("break break");
+    let bc = FlanStringAtom::from("break continue");
+    let loop_in_current_fn = |name: &FlanStringAtom, scopes: &UndoScopeMap<()>, boundary: usize| {
         scopes
             .get_with_depth(name)
             .is_some_and(|(d, _)| d >= boundary)
@@ -542,14 +542,15 @@ fn check_core_loop_breaks_impl(
     let any_loop_in_current_fn = |scopes: &UndoScopeMap<()>, boundary: usize| {
         loop_in_current_fn(&bb, scopes, boundary) || loop_in_current_fn(&bc, scopes, boundary)
     };
-    let in_any_scope = |name: &Wtf8String, scopes: &UndoScopeMap<()>| scopes.get(name).is_some();
+    let in_any_scope =
+        |name: &FlanStringAtom, scopes: &UndoScopeMap<()>| scopes.get(name).is_some();
 
-    let make_err = |ref_name: &Wtf8String,
+    let make_err = |ref_name: &FlanStringAtom,
                     span: Option<&Span>,
                     target: NodePtr,
                     loop_outside: bool,
                     scopes: &UndoScopeMap<()>,
-                    single_var_arg: Option<&Wtf8String>|
+                    single_var_arg: Option<&FlanStringAtom>|
      -> CoreCheckProblem {
         let word = if ref_name.as_ascii() == Some("break break") {
             "break"
@@ -567,7 +568,7 @@ fn check_core_loop_breaks_impl(
             && let Some(vn) = single_var_arg
             && let Some(vs) = vn.as_ascii()
             && is_identifier(vs)
-            && in_any_scope(&breaker_name_wtf8(vn), scopes)
+            && in_any_scope(&breaker_name_atom(vn), scopes)
         {
             format!("; to break the block `{vs}`, write `break {vs} <value>` or `break {vs}`")
         } else {
@@ -667,9 +668,9 @@ fn check_core_loop_breaks_impl(
                     stack.push(LoopBreakWork::Declare(v.name.clone()));
                 }
                 stack.push(LoopBreakWork::Declare(cls.own_name()));
-                stack.push(LoopBreakWork::Declare(Wtf8String::from("this")));
-                stack.push(LoopBreakWork::Declare(Wtf8String::from("class")));
-                stack.push(LoopBreakWork::Declare(Wtf8String::from("super")));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("this")));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("class")));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("super")));
                 stack.push(LoopBreakWork::PushScope);
                 stack.push(LoopBreakWork::Expr(&cls.superclass, here));
             }
@@ -825,7 +826,7 @@ enum IgnoredConstruct {
     Finally,
     While,
     Block,
-    NamedBlock(Wtf8String),
+    NamedBlock(FlanStringAtom),
 }
 
 #[derive(Clone, Debug)]
@@ -834,7 +835,7 @@ struct Discard {
     last_in_function: bool,
 }
 
-fn naming_of_breaker(breaker: Option<&Wtf8String>) -> IgnoredConstruct {
+fn naming_of_breaker(breaker: Option<&FlanStringAtom>) -> IgnoredConstruct {
     let Some(target) = breaker.and_then(|b| b.strip_prefix("break ")) else {
         return IgnoredConstruct::Block;
     };
@@ -876,7 +877,7 @@ fn format_ignored_result(construct: &IgnoredConstruct, last_in_function: bool) -
     }
 }
 
-fn format_ignored_break(breaker_name: &Wtf8String) -> String {
+fn format_ignored_break(breaker_name: &FlanStringAtom) -> String {
     match naming_of_breaker(Some(breaker_name)) {
         IgnoredConstruct::While => {
             "Cannot `break` with a value out of a `while` whose value is not used.".to_string()
@@ -930,7 +931,7 @@ enum IgnoredWork<'a> {
     BlockDef(&'a CoreBlockDef, Option<&'a Span>),
     FnDef(&'a CoreFunction, Option<&'a Span>),
     ClassDef(&'a CoreClass, Option<&'a Span>),
-    BindBreaker(Wtf8String, Option<bool>),
+    BindBreaker(FlanStringAtom, Option<bool>),
     PushScope,
     PopScope,
 }
@@ -1029,9 +1030,15 @@ fn check_core_ignored_results_impl(
                 for v in &cls.instance_vars {
                     stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
                 }
-                stack.push(IgnoredWork::BindBreaker(Wtf8String::from("this"), None));
-                stack.push(IgnoredWork::BindBreaker(Wtf8String::from("class"), None));
-                stack.push(IgnoredWork::BindBreaker(Wtf8String::from("super"), None));
+                stack.push(IgnoredWork::BindBreaker(FlanStringAtom::from("this"), None));
+                stack.push(IgnoredWork::BindBreaker(
+                    FlanStringAtom::from("class"),
+                    None,
+                ));
+                stack.push(IgnoredWork::BindBreaker(
+                    FlanStringAtom::from("super"),
+                    None,
+                ));
                 stack.push(IgnoredWork::BindBreaker(cls.own_name(), None));
                 stack.push(IgnoredWork::PushScope);
                 stack.push(IgnoredWork::Expr(&cls.superclass, None, false, here));
@@ -1076,8 +1083,9 @@ fn check_core_ignored_results_impl(
                         if let Some(ref res) = b.result {
                             stack.push(IgnoredWork::Expr(res, None, false, here));
                         }
-                        let is_continue = b.breaker_name.as_ref().and_then(Wtf8String::as_ascii)
-                            == Some("break continue");
+                        let is_continue =
+                            b.breaker_name.as_ref().and_then(FlanStringAtom::as_ascii)
+                                == Some("break continue");
                         let last_idx = b.statements.len().saturating_sub(1);
                         for (i, st) in b.statements.iter().enumerate().rev() {
                             match st {
@@ -1227,8 +1235,8 @@ enum OwnUseWork<'a> {
     FnDef(&'a CoreFunction, bool, Option<&'a Span>),
     ClassDef(&'a CoreClass, Option<&'a Span>),
     GuardRef(&'a CoreVarRef, Option<&'a Span>),
-    PopPending(Wtf8String, Option<usize>),
-    AddShadow(Wtf8String),
+    PopPending(FlanStringAtom, Option<usize>),
+    AddShadow(FlanStringAtom),
     PushScope,
     PopScope,
 }
@@ -1250,8 +1258,8 @@ fn check_core_own_declaration_uses_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
 ) -> Result<(), CoreCheckProblem> {
-    let mut pending: HashMap<Wtf8String, usize> = HashMap::new();
-    let mut block_shadows: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
+    let mut pending: HashMap<FlanStringAtom, usize> = HashMap::new();
+    let mut block_shadows: Vec<HashSet<FlanStringAtom>> = vec![HashSet::new()];
     let mut stack: Vec<OwnUseWork<'_>> = Vec::new();
     if let Some(program) = program {
         stack.push(OwnUseWork::Expr(&program.body, program.span.as_ref()));
@@ -1277,9 +1285,9 @@ fn check_core_own_declaration_uses_impl(
         }
     }
 
-    let is_own_use = |name: &Wtf8String,
-                      pending: &HashMap<Wtf8String, usize>,
-                      shadows: &[HashSet<Wtf8String>]|
+    let is_own_use = |name: &FlanStringAtom,
+                      pending: &HashMap<FlanStringAtom, usize>,
+                      shadows: &[HashSet<FlanStringAtom>]|
      -> bool {
         let Some(&since_depth) = pending.get(name) else {
             return false;
@@ -1365,7 +1373,7 @@ fn check_core_own_declaration_uses_impl(
                     stack.push(OwnUseWork::AddShadow(v.name.clone()));
                 }
                 stack.push(OwnUseWork::AddShadow(cls.own_name()));
-                stack.push(OwnUseWork::AddShadow(Wtf8String::from("this")));
+                stack.push(OwnUseWork::AddShadow(FlanStringAtom::from("this")));
                 stack.push(OwnUseWork::PushScope);
                 stack.push(OwnUseWork::Expr(&cls.superclass, here));
             }
@@ -1491,7 +1499,7 @@ fn check_core_own_declaration_uses_impl(
 // ---------------------------------------------------------------------------
 
 struct TrackedBinding {
-    name: Wtf8String,
+    name: FlanStringAtom,
     what: &'static str,
     span: Option<Span>,
     target: NodePtr,
@@ -1508,7 +1516,7 @@ enum UnusedWork<'a> {
     ClassDef(&'a CoreClass, Option<&'a Span>),
     GuardRef(&'a CoreVarRef),
     Declare {
-        name: Wtf8String,
+        name: FlanStringAtom,
         what: Option<&'static str>,
         span: Option<Span>,
         target: Option<NodePtr>,
@@ -1516,13 +1524,13 @@ enum UnusedWork<'a> {
         pre_used: bool,
     },
     DeclareStatic {
-        name: Wtf8String,
+        name: FlanStringAtom,
         what: &'static str,
         span: Option<Span>,
         target: NodePtr,
         unused: bool,
     },
-    PushClass(Wtf8String),
+    PushClass(FlanStringAtom),
     PopClass,
     PushScope,
     PopScope,
@@ -1558,7 +1566,7 @@ fn check_core_unused_bindings_impl(
     if let Some(program) = program
         && let CoreExpr::Block(root_block) = program.body.as_ref()
     {
-        let exported_names: HashSet<&Wtf8String> = program.exports.iter().collect();
+        let exported_names: HashSet<&FlanStringAtom> = program.exports.iter().collect();
         let mut cur: Option<&CoreBlock> = Some(root_block);
         let mut depth = 0usize;
         while let Some(b) = cur {
@@ -1572,7 +1580,7 @@ fn check_core_unused_bindings_impl(
                 let is_main = matches!(
                     f,
                     CoreBlockDef::Function(fn_def)
-                        if fn_def.name.as_ref().and_then(Wtf8String::as_ascii) == Some("main")
+                        if fn_def.name.as_ref().and_then(FlanStringAtom::as_ascii) == Some("main")
                 );
                 let is_exported = f.name().is_some_and(|n| exported_names.contains(n));
                 if is_main || is_exported || (allow_repl_unused && !f.unused()) {
@@ -1587,11 +1595,11 @@ fn check_core_unused_bindings_impl(
     let mut tracked: Vec<TrackedBinding> = Vec::new();
     let mut scopes: UndoScopeMap<Option<usize>> = UndoScopeMap::new();
     scopes.push_scope();
-    let mut class_stack: Vec<(Wtf8String, HashMap<Wtf8String, usize>)> = Vec::new();
+    let mut class_stack: Vec<(FlanStringAtom, HashMap<FlanStringAtom, usize>)> = Vec::new();
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
     if let Some(program) = program {
-        scopes.insert(Wtf8String::from("intrinsics"), None);
+        scopes.insert(FlanStringAtom::from("intrinsics"), None);
         for imp in &program.imports {
             let imp_span = opt_span_or(imp.span.as_ref(), program.span.as_ref()).cloned();
             let imp_ptr = NodePtr::Import(imp);
@@ -1631,7 +1639,7 @@ fn check_core_unused_bindings_impl(
             && f.args
                 .first()
                 .and_then(|a| a.name.as_ref())
-                .and_then(Wtf8String::as_ascii)
+                .and_then(FlanStringAtom::as_ascii)
                 == Some("emit result")
         {
             stack.push(UnusedWork::FnDef(f, false, false, program.span.as_ref()));
@@ -1662,7 +1670,7 @@ fn check_core_unused_bindings_impl(
         }
     }
 
-    let mark_used = |name: &Wtf8String,
+    let mark_used = |name: &FlanStringAtom,
                      scopes: &UndoScopeMap<Option<usize>>,
                      tracked: &mut [TrackedBinding]| {
         if let Some(Some(idx)) = scopes.get(name) {
@@ -1822,9 +1830,9 @@ fn check_core_unused_bindings_impl(
                 }
                 for name in [
                     cls.own_name(),
-                    Wtf8String::from("super"),
-                    Wtf8String::from("class"),
-                    Wtf8String::from("this"),
+                    FlanStringAtom::from("super"),
+                    FlanStringAtom::from("class"),
+                    FlanStringAtom::from("this"),
                 ] {
                     stack.push(UnusedWork::Declare {
                         name,
@@ -1859,7 +1867,7 @@ fn check_core_unused_bindings_impl(
                     let own_name = fn_def
                         .name
                         .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(UnusedWork::Declare {
                         name: own_name,
                         what: None,
@@ -2038,7 +2046,10 @@ enum UnboundWork<'a> {
     FnDef(&'a CoreFunction, bool, bool), // (fn_def, guards_in_parent, binds_own_name)
     ClassDef(&'a CoreClass),
     GuardRef(&'a CoreVarRef, bool, Option<&'a Span>),
-    Declare { name: Wtf8String, is_mutable: bool },
+    Declare {
+        name: FlanStringAtom,
+        is_mutable: bool,
+    },
     PushScope,
     PopScope,
     PopSpan,
@@ -2071,14 +2082,14 @@ pub enum BindingError {
     /// Reference or assignment to a variable not in scope.
     UnboundVariable {
         /// Referenced variable name.
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Inherited span of the reference, if any.
         span: Option<Span>,
     },
     /// A mutable (`let`) binding used as a guard.
     MutableGuard {
         /// Guard variable name.
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Inherited span of the guard reference, if any.
         span: Option<Span>,
     },
@@ -2095,7 +2106,7 @@ pub fn check_core_bindings(
 ) -> Result<(), BindingError> {
     let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
     scopes.push_scope();
-    scopes.insert(Wtf8String::from("intrinsics"), false);
+    scopes.insert(FlanStringAtom::from("intrinsics"), false);
     for k in grants.keys() {
         scopes.insert(k.clone(), false);
     }
@@ -2226,11 +2237,11 @@ pub fn check_core_bindings(
                     });
                 }
                 stack.push(UnboundWork::Declare {
-                    name: Wtf8String::from("class"),
+                    name: FlanStringAtom::from("class"),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::Declare {
-                    name: Wtf8String::from("this"),
+                    name: FlanStringAtom::from("this"),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);
@@ -2257,7 +2268,7 @@ pub fn check_core_bindings(
                     let own_name = fn_def
                         .name
                         .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(UnboundWork::Declare {
                         name: own_name,
                         is_mutable: false,
@@ -2406,7 +2417,7 @@ pub fn check_core_unbound(
                 )));
             }
             let mut err = RuntimeError::try_new(Problem::UnboundVariable {
-                reference: Wtf8String::from(reference_text_of(&name)),
+                reference: FlanStringAtom::from(reference_text_of(&name)),
                 span: span.clone(),
             })
             .expect("unbound variable fields fit within data-model bounds");
@@ -2417,7 +2428,7 @@ pub fn check_core_unbound(
         }
         Err(BindingError::MutableGuard { name, span }) => {
             let mut err = RuntimeError::try_new(Problem::MutableGuard {
-                reference: Wtf8String::from(reference_text_of(&name)),
+                reference: FlanStringAtom::from(reference_text_of(&name)),
                 span: span.clone(),
             })
             .expect("mutable guard fields fit within data-model bounds");
@@ -2434,7 +2445,7 @@ mod tests {
     use std::collections::HashMap;
 
     use flan_ast::Program;
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::{BindingInfo, BindingKind, CoreCheckOptions, ScopeBindings, check_core_program};
     use crate::lower::{lower_program, lower_repl_program};
@@ -2477,13 +2488,13 @@ mod tests {
         }
     }
 
-    fn std_prelude() -> HashMap<Wtf8String, BindingInfo> {
+    fn std_prelude() -> HashMap<FlanStringAtom, BindingInfo> {
         let mut prelude = HashMap::new();
         for name in [
             "Object", "Int", "String", "Boolean", "Array", "Record", "Function",
         ] {
             prelude.insert(
-                Wtf8String::from(name),
+                FlanStringAtom::from(name),
                 BindingInfo {
                     kind: BindingKind::Prelude,
                 },
@@ -2492,10 +2503,10 @@ mod tests {
         prelude
     }
 
-    fn std_grants() -> HashMap<Wtf8String, BindingInfo> {
+    fn std_grants() -> HashMap<FlanStringAtom, BindingInfo> {
         let mut grants = HashMap::new();
         grants.insert(
-            Wtf8String::from("stdout"),
+            FlanStringAtom::from("stdout"),
             BindingInfo {
                 kind: BindingKind::Grant,
             },
@@ -2805,7 +2816,7 @@ mod tests {
         let grants = std_grants();
         let mut prior = HashMap::new();
         prior.insert(
-            Wtf8String::from("G"),
+            FlanStringAtom::from("G"),
             BindingInfo {
                 kind: BindingKind::Let { optional: false },
             },
@@ -3318,7 +3329,7 @@ mod tests {
             let mut prelude = HashMap::new();
             for name in ["Object", "Int"] {
                 prelude.insert(
-                    Wtf8String::from(name),
+                    FlanStringAtom::from(name),
                     BindingInfo {
                         kind: BindingKind::Prelude,
                     },

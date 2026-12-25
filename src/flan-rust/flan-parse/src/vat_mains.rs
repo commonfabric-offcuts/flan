@@ -16,7 +16,7 @@ use flan_ast::core_ast::{
     CoreVarDef, CoreVarRef, CoreVarSet,
 };
 use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8String};
+use flan_util::{FlanStringAtom, Span};
 use num_bigint::BigInt;
 
 use crate::lower::{UNIVERSAL_PRELUDE_SOURCE, lower_program, prelude_scope_bindings};
@@ -43,29 +43,29 @@ const REQUIRED_WRITING_KEYS: [&str; 2] = ["resultFile", "format"];
 /// Base names bound by a top-level program's face block (`VatMains.#FACE_NAMES`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct FaceNames {
-    body: Wtf8String,
-    emit: Wtf8String,
-    face: Wtf8String,
-    format: Wtf8String,
-    item: Wtf8String,
-    mark: Wtf8String,
-    print: Wtf8String,
-    result_file: Wtf8String,
-    value: Wtf8String,
+    body: FlanStringAtom,
+    emit: FlanStringAtom,
+    face: FlanStringAtom,
+    format: FlanStringAtom,
+    item: FlanStringAtom,
+    mark: FlanStringAtom,
+    print: FlanStringAtom,
+    result_file: FlanStringAtom,
+    value: FlanStringAtom,
 }
 
 impl FaceNames {
     fn defaults() -> Self {
         Self {
-            body: Wtf8String::from("vatBody"),
-            emit: Wtf8String::from("vatEmit"),
-            face: Wtf8String::from("VatFace"),
-            format: Wtf8String::from("vatFormat"),
-            item: Wtf8String::from("vatItem"),
-            mark: Wtf8String::from("vatBodyMark"),
-            print: Wtf8String::from("vatPrint"),
-            result_file: Wtf8String::from("vatResultFile"),
-            value: Wtf8String::from("vatValue"),
+            body: FlanStringAtom::from("vatBody"),
+            emit: FlanStringAtom::from("vatEmit"),
+            face: FlanStringAtom::from("VatFace"),
+            format: FlanStringAtom::from("vatFormat"),
+            item: FlanStringAtom::from("vatItem"),
+            mark: FlanStringAtom::from("vatBodyMark"),
+            print: FlanStringAtom::from("vatPrint"),
+            result_file: FlanStringAtom::from("vatResultFile"),
+            value: FlanStringAtom::from("vatValue"),
         }
     }
 
@@ -73,7 +73,7 @@ impl FaceNames {
         *self == Self::defaults()
     }
 
-    fn freshened(used: &mut HashSet<Wtf8String>) -> Self {
+    fn freshened(used: &mut HashSet<FlanStringAtom>) -> Self {
         Self {
             body: fresh_name("vatBody", used),
             emit: fresh_name("vatEmit", used),
@@ -196,7 +196,7 @@ pub fn declares_main(program: &CoreProgram) -> bool {
     top_level_block_chain(body).into_iter().any(|block| {
         block.funcs.iter().any(|def| match def {
             CoreBlockDef::Function(f) => {
-                f.name.as_ref().and_then(Wtf8String::as_ascii) == Some(MAIN_NAME)
+                f.name.as_ref().and_then(FlanStringAtom::as_ascii) == Some(MAIN_NAME)
             }
             CoreBlockDef::Class(_) => false,
         })
@@ -211,7 +211,7 @@ fn is_top_level_expr(body: &CoreExpr) -> bool {
     };
     let args = &f.args;
     (1..=2).contains(&args.len())
-        && args[0].name.as_ref().and_then(Wtf8String::as_ascii) == Some(EMIT_NAME)
+        && args[0].name.as_ref().and_then(FlanStringAtom::as_ascii) == Some(EMIT_NAME)
         && f.result_guard.is_none()
         && args
             .iter()
@@ -233,7 +233,7 @@ pub fn is_top_level(program: &CoreProgram) -> bool {
 pub fn init_error(
     program: &CoreProgram,
     pos_count: usize,
-    keyword_names: &[Wtf8String],
+    keyword_names: &[FlanStringAtom],
 ) -> Option<RuntimeError> {
     init_error_for_flags(
         declares_main(program),
@@ -249,21 +249,21 @@ pub fn init_error_for_flags(
     has_main: bool,
     top_level: bool,
     pos_count: usize,
-    keyword_names: &[Wtf8String],
+    keyword_names: &[FlanStringAtom],
 ) -> Option<RuntimeError> {
     if has_main {
         return None;
     }
 
-    let is_taken = |key: &Wtf8String| -> bool {
+    let is_taken = |key: &FlanStringAtom| -> bool {
         top_level && key.as_ascii().is_some_and(|s| WRITING_KEYS.contains(&s))
     };
 
     if pos_count != 0 {
         return Some(
             RuntimeError::try_new(Problem::ArgCount {
-                callee: Wtf8String::from("method"),
-                name: Some(Wtf8String::from(INIT_NAME)),
+                callee: FlanStringAtom::from("method"),
+                name: Some(FlanStringAtom::from(INIT_NAME)),
                 min: BigInt::from(0),
                 max: Some(BigInt::from(0)),
                 actual: BigInt::from(pos_count),
@@ -272,7 +272,7 @@ pub fn init_error_for_flags(
         );
     }
 
-    let mut unknown: Vec<Wtf8String> = keyword_names
+    let mut unknown: Vec<FlanStringAtom> = keyword_names
         .iter()
         .filter(|k| !is_taken(k))
         .cloned()
@@ -282,8 +282,8 @@ pub fn init_error_for_flags(
         unknown.dedup();
         return Some(
             RuntimeError::try_new(Problem::KeywordUnknown {
-                callee: Wtf8String::from("method"),
-                name: Some(Wtf8String::from(INIT_NAME)),
+                callee: FlanStringAtom::from("method"),
+                name: Some(FlanStringAtom::from(INIT_NAME)),
                 keys: unknown,
             })
             .expect("KeywordUnknown fits problem catalog"),
@@ -295,9 +295,9 @@ pub fn init_error_for_flags(
             if !keyword_names.iter().any(|k| k.as_ascii() == Some(req)) {
                 return Some(
                     RuntimeError::try_new(Problem::KeywordMissing {
-                        callee: Wtf8String::from("method"),
-                        name: Some(Wtf8String::from(INIT_NAME)),
-                        key: Wtf8String::from(req),
+                        callee: FlanStringAtom::from("method"),
+                        name: Some(FlanStringAtom::from(INIT_NAME)),
+                        key: FlanStringAtom::from(req),
                     })
                     .expect("KeywordMissing fits problem catalog"),
                 );
@@ -347,11 +347,11 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
             imports.insert(
                 0,
                 CoreImport {
-                    source: Wtf8String::from(UNIVERSAL_PRELUDE_SOURCE),
+                    source: FlanStringAtom::from(UNIVERSAL_PRELUDE_SOURCE),
                     namespace: None,
                     bindings: vec![CoreImportBinding {
-                        key: Wtf8String::from(OBJECT_NAME),
-                        name: Wtf8String::from(OBJECT_NAME),
+                        key: FlanStringAtom::from(OBJECT_NAME),
+                        name: FlanStringAtom::from(OBJECT_NAME),
                     }],
                     span: None,
                 },
@@ -427,11 +427,11 @@ fn anon_fn_with_span(args: Vec<CoreArg>, expr: CoreExpr, span: Option<Span>) -> 
     }
 }
 
-fn simple_arg(name: Wtf8String, kind: CoreArgKind, key: Option<&str>) -> CoreArg {
+fn simple_arg(name: FlanStringAtom, kind: CoreArgKind, key: Option<&str>) -> CoreArg {
     CoreArg {
         name: Some(name),
         kind,
-        key: key.map(Wtf8String::from),
+        key: key.map(FlanStringAtom::from),
         guard: None,
         doc: None,
         unused: false,
@@ -442,7 +442,7 @@ fn simple_arg(name: Wtf8String, kind: CoreArgKind, key: Option<&str>) -> CoreArg
 fn main_init_of(
     body: CoreBlock,
     span: Option<Span>,
-    used: &mut HashSet<Wtf8String>,
+    used: &mut HashSet<FlanStringAtom>,
 ) -> Result<CoreFunction, AstError> {
     let chain = top_level_block_chain(&body);
     let innermost = *chain.last().expect("chain is non-empty");
@@ -456,7 +456,7 @@ fn main_init_of(
     let keywords_name = fresh_name("vat keywords", used);
 
     // `main(...`vat args`, ...: `vat keywords`)` via `intrinsics.message`.
-    let op_call_sym = Value::symbol(Wtf8String::from("op ()")).expect("op () fits symbol");
+    let op_call_sym = Value::symbol(FlanStringAtom::from("op ()")).expect("op () fits symbol");
     let msg_expr = CoreExpr::call_of(
         CoreExpr::Intrinsics,
         "message",
@@ -469,7 +469,7 @@ fn main_init_of(
         None,
     );
     let ending = CoreExpr::Call(Box::new(CoreCall {
-        target: Box::new(CoreExpr::var_ref(Wtf8String::from(MAIN_NAME), None)),
+        target: Box::new(CoreExpr::var_ref(FlanStringAtom::from(MAIN_NAME), None)),
         message: Box::new(msg_expr),
         span: None,
     }));
@@ -486,7 +486,7 @@ fn main_init_of(
     ))
 }
 
-fn top_level_init_of(top_level: CoreFunction, used: &mut HashSet<Wtf8String>) -> CoreFunction {
+fn top_level_init_of(top_level: CoreFunction, used: &mut HashSet<FlanStringAtom>) -> CoreFunction {
     let has_item = top_level.args.len() == 2;
     let names = FaceNames::freshened(used);
     let face_block = face_block_of(top_level, &names, has_item);
@@ -734,16 +734,16 @@ fn strip_block_spans(root: &mut CoreBlock) {
 
 /// Generates a fresh name not in `used` and inserts it into `used`
 /// (`VatMains.#freshName`).
-fn fresh_name(base: &str, used: &mut HashSet<Wtf8String>) -> Wtf8String {
+fn fresh_name(base: &str, used: &mut HashSet<FlanStringAtom>) -> FlanStringAtom {
     let sep = if base.chars().any(char::is_whitespace) {
         " "
     } else {
         ""
     };
-    let mut name = Wtf8String::from(base);
+    let mut name = FlanStringAtom::from(base);
     let mut n = 2u64;
     while used.contains(&name) {
-        name = Wtf8String::from(format!("{base}{sep}{n}"));
+        name = FlanStringAtom::from(format!("{base}{sep}{n}"));
         n += 1;
     }
     used.insert(name.clone());
@@ -752,7 +752,7 @@ fn fresh_name(base: &str, used: &mut HashSet<Wtf8String>) -> Wtf8String {
 
 /// Iteratively collects every symbol / identifier name appearing anywhere in
 /// `program` (`VatMains.#namesOf`).
-fn collect_used_names(program: &CoreProgram) -> HashSet<Wtf8String> {
+fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
     enum NameWork<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction),
@@ -779,7 +779,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<Wtf8String> {
         match item {
             NameWork::Val(v) => match v {
                 Value::Symbol(s) => {
-                    names.insert(s.as_wtf8().clone());
+                    names.insert(s.as_atom().clone());
                 }
                 Value::Pickle(p) => {
                     names.insert(p.tag().clone());
@@ -970,7 +970,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<Wtf8String> {
 ///
 /// The span of each occurrence inherits `program.span.path` when the node's own
 /// span has a position (`start`/`length`) without a `path`.
-pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Option<Span>)> {
+pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, Option<Span>)> {
     enum FreeWork<'a> {
         Expr(&'a CoreExpr),
         VarDef(&'a CoreVarDef),
@@ -980,23 +980,23 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Opti
         Func(&'a CoreFunction, bool), // (fn_def, binds_own_name)
         Class(&'a CoreClass),
         VarRef(&'a CoreVarRef),
-        CheckFree(&'a Wtf8String, Option<&'a Span>),
-        Declare(Wtf8String),
+        CheckFree(&'a FlanStringAtom, Option<&'a Span>),
+        Declare(FlanStringAtom),
         PushScope,
         PopScope,
     }
 
-    let mut scopes: Vec<HashSet<Wtf8String>> = vec![HashSet::new()];
+    let mut scopes: Vec<HashSet<FlanStringAtom>> = vec![HashSet::new()];
     let root = &mut scopes[0];
-    root.insert(Wtf8String::from("intrinsics"));
+    root.insert(FlanStringAtom::from("intrinsics"));
     for imp in &program.imports {
         for b in &imp.bindings {
             root.insert(b.name.clone());
         }
     }
 
-    let mut seen: HashSet<Wtf8String> = HashSet::new();
-    let mut out: Vec<(Wtf8String, Option<Span>)> = Vec::new();
+    let mut seen: HashSet<FlanStringAtom> = HashSet::new();
+    let mut out: Vec<(FlanStringAtom, Option<Span>)> = Vec::new();
     let prog_path = program.span.as_ref().and_then(|s| s.path.as_deref());
 
     let stamp = |sp: Option<&Span>| -> Option<Span> {
@@ -1014,7 +1014,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Opti
         }
     };
 
-    let is_bound = |scopes: &[HashSet<Wtf8String>], name: &Wtf8String| -> bool {
+    let is_bound = |scopes: &[HashSet<FlanStringAtom>], name: &FlanStringAtom| -> bool {
         scopes.iter().rev().any(|s| s.contains(name))
     };
 
@@ -1076,7 +1076,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Opti
                     let own = f
                         .name
                         .clone()
-                        .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(FreeWork::Declare(own));
                 }
                 stack.push(FreeWork::PushScope);
@@ -1132,9 +1132,9 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Opti
                     stack.push(FreeWork::Declare(v.name.clone()));
                 }
                 stack.push(FreeWork::Declare(c.own_name()));
-                stack.push(FreeWork::Declare(Wtf8String::from("super")));
-                stack.push(FreeWork::Declare(Wtf8String::from("class")));
-                stack.push(FreeWork::Declare(Wtf8String::from("this")));
+                stack.push(FreeWork::Declare(FlanStringAtom::from("super")));
+                stack.push(FreeWork::Declare(FlanStringAtom::from("class")));
+                stack.push(FreeWork::Declare(FlanStringAtom::from("this")));
                 stack.push(FreeWork::PushScope);
                 stack.push(FreeWork::Expr(&c.superclass));
             }
@@ -1227,7 +1227,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Opti
                     stack.push(FreeWork::Expr(&t.problem));
                 }
                 CoreExpr::Super(s) => {
-                    let sup = Wtf8String::from("super");
+                    let sup = FlanStringAtom::from("super");
                     if !is_bound(&scopes, &sup) && seen.insert(sup.clone()) {
                         out.push((sup, stamp(s.span.as_ref())));
                     }
@@ -1237,7 +1237,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(Wtf8String, Opti
                         stack.push(FreeWork::Expr(k));
                     }
                     stack.push(FreeWork::Expr(&sc.args));
-                    let sup = Wtf8String::from("super");
+                    let sup = FlanStringAtom::from("super");
                     if !is_bound(&scopes, &sup) && seen.insert(sup.clone()) {
                         out.push((sup, stamp(sc.span.as_ref())));
                     }
@@ -1255,7 +1255,7 @@ mod tests {
     use std::collections::HashMap;
 
     use flan_ast::core_ast::{CoreArgKind, CoreExpr};
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use crate::lower::{lower_program, prelude_scope_bindings};
     use crate::parser::{ParseMode, ParseOptions, parse_program_with_options};
@@ -1280,7 +1280,7 @@ mod tests {
             ParseOptions::default(),
         )
         .expect("test program parses");
-        let item = item_name.map(Wtf8String::from);
+        let item = item_name.map(FlanStringAtom::from);
         let top_level_item = if mode == ParseMode::TopLevel {
             Some(item.as_ref())
         } else {
@@ -1349,14 +1349,14 @@ mod tests {
             vp.init_fn().args[0]
                 .name
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("vat args 2")
         );
         assert_eq!(
             vp.init_fn().args[1]
                 .name
                 .as_ref()
-                .and_then(Wtf8String::as_ascii),
+                .and_then(FlanStringAtom::as_ascii),
             Some("vat keywords")
         );
 
@@ -1364,7 +1364,7 @@ mod tests {
         let top_vp = vat_program_of(colliding_top).expect("colliding top-level desugars");
         let (_, _, face_cls) = top_vp.top_level_parts().expect("parts");
         assert_eq!(
-            face_cls.name.as_ref().and_then(Wtf8String::as_ascii),
+            face_cls.name.as_ref().and_then(FlanStringAtom::as_ascii),
             Some("VatFace2")
         );
         let CoreExpr::Block(face_block) = top_vp.init_fn().expr.as_ref() else {
@@ -1387,11 +1387,15 @@ mod tests {
             Some("Method `.init()` takes 0 arguments; got 1.")
         );
         assert_eq!(
-            init_error(&plain, 0, &[Wtf8String::from("b"), Wtf8String::from("a")])
-                .unwrap()
-                .message()
-                .unwrap()
-                .as_ascii(),
+            init_error(
+                &plain,
+                0,
+                &[FlanStringAtom::from("b"), FlanStringAtom::from("a")]
+            )
+            .unwrap()
+            .message()
+            .unwrap()
+            .as_ascii(),
             Some("Method `.init()` takes no keyword arguments `a` and `b`.")
         );
 
@@ -1405,7 +1409,7 @@ mod tests {
             Some("Method `.init()` requires the keyword argument `resultFile`.")
         );
         assert_eq!(
-            init_error(&top, 0, &[Wtf8String::from("resultFile")])
+            init_error(&top, 0, &[FlanStringAtom::from("resultFile")])
                 .unwrap()
                 .message()
                 .unwrap()
@@ -1416,7 +1420,10 @@ mod tests {
             init_error(
                 &top,
                 0,
-                &[Wtf8String::from("resultFile"), Wtf8String::from("format")]
+                &[
+                    FlanStringAtom::from("resultFile"),
+                    FlanStringAtom::from("format")
+                ]
             )
             .is_none()
         );
@@ -1425,16 +1432,16 @@ mod tests {
                 &top,
                 0,
                 &[
-                    Wtf8String::from("resultFile"),
-                    Wtf8String::from("format"),
-                    Wtf8String::from("print"),
+                    FlanStringAtom::from("resultFile"),
+                    FlanStringAtom::from("format"),
+                    FlanStringAtom::from("print"),
                 ]
             )
             .is_none()
         );
 
         let with_main = parse_core("fn main(x) => x", ParseMode::Program, None);
-        assert!(init_error(&with_main, 3, &[Wtf8String::from("anything")]).is_none());
+        assert!(init_error(&with_main, 3, &[FlanStringAtom::from("anything")]).is_none());
     }
 
     #[test]

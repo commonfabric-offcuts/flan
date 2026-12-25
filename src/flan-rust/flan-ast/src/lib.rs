@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::mem;
 
 use flan_data_model::Value;
-use flan_util::{Span, Wtf8String, content_of_wtf8, is_identifier};
+use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier};
 
 /// Reserved words (`ReservedWords.WORDS`).
 pub const RESERVED_WORDS: &[&str] = &[
@@ -56,7 +56,7 @@ pub fn is_reserved_word(word: &str) -> bool {
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
-pub fn reference_text_of(name: &Wtf8String) -> String {
+pub fn reference_text_of(name: &FlanStringAtom) -> String {
     if let Some(s) = name.as_ascii() {
         if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
             return s.to_string();
@@ -68,17 +68,17 @@ pub fn reference_text_of(name: &Wtf8String) -> String {
             return format!("breaker {rest}");
         }
     }
-    format!("#ident(\"{}\")", content_of_wtf8(name))
+    format!("#ident(\"{}\")", content_of_string(name))
 }
 
 /// One binding in a top-of-program `import` declaration.
 #[derive(Clone, Debug)]
 pub struct ImportBinding {
     /// Exported key in the source record.
-    pub key: Wtf8String,
+    pub key: FlanStringAtom,
     /// Local binding name in this program (for namespace imports,
     /// `"<namespace>.<key>"`).
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the binding (for named imports, the binding name; for
     /// namespace imports, the first `<namespace>.<key>` reference).
     pub span: Span,
@@ -90,9 +90,9 @@ pub struct ImportBinding {
 pub struct ImportDecl {
     /// Namespace name for `import <ns> from <source>`, or `None` for
     /// named imports (`import { ... } from <source>`).
-    pub namespace: Option<Wtf8String>,
+    pub namespace: Option<FlanStringAtom>,
     /// Import source string (`"<scheme>:<path>"`).
-    pub source: Wtf8String,
+    pub source: FlanStringAtom,
     /// Bindings imported from `source`. For namespace imports, this holds
     /// one entry per distinct `<ns>.<key>` referenced in the program.
     pub bindings: Vec<ImportBinding>,
@@ -105,11 +105,11 @@ pub struct ImportDecl {
 #[derive(Clone, Debug)]
 pub struct NamespaceRefUse {
     /// Namespace binding name.
-    pub namespace: Wtf8String,
+    pub namespace: FlanStringAtom,
     /// Key accessed on the namespace.
-    pub key: Wtf8String,
+    pub key: FlanStringAtom,
     /// Combined internal variable name `"<namespace>.<key>"`.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the first `<namespace>.<key>` reference in the program.
     pub span: Span,
 }
@@ -130,15 +130,15 @@ pub struct Program {
     /// Statements in evaluation order.
     pub statements: Vec<Statement>,
     /// Exported top-level binding names in module mode (empty otherwise).
-    pub exports: Vec<Wtf8String>,
+    pub exports: Vec<FlanStringAtom>,
     /// Optional top-level `=>` result (or synthesized last-expression result
     /// in REPL mode).
     pub result: Option<BlockResult>,
     /// File doc comment text when doc comments are kept, or `None`.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Names written via `#ident("...")` anywhere in the program, used to
     /// pick collision-free synthetic names during lowering.
-    pub ident_names: HashSet<Wtf8String>,
+    pub ident_names: HashSet<FlanStringAtom>,
     /// First parser-detected class rule violation (`(cp_offset, message)`),
     /// reported in `ClassChecks` order after syntax, loop, and ignored-result
     /// checks.
@@ -152,7 +152,7 @@ pub struct Program {
 #[derive(Clone, Debug)]
 pub struct GuardRef {
     /// Guard binding name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the guard name.
     pub span: Span,
 }
@@ -185,12 +185,12 @@ pub enum ParamKind {
     /// Required keyword parameter (`k: x` or `:x`).
     Keyword {
         /// External keyword name.
-        key: Wtf8String,
+        key: FlanStringAtom,
     },
     /// Optional keyword parameter (`k: ?x`, `:?x`, or `k: x :: ?Guard`).
     OptionalKeyword {
         /// External keyword name.
-        key: Wtf8String,
+        key: FlanStringAtom,
     },
     /// Keyword rest parameter (`...: kw`).
     KeywordRest,
@@ -200,7 +200,7 @@ pub enum ParamKind {
 #[derive(Clone, Debug)]
 pub struct ParamDecl {
     /// Local binding name, or `None` for the `-` placeholder.
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Span of the local binding name token, if any.
     pub name_span: Option<Span>,
     /// Parameter kind.
@@ -208,7 +208,7 @@ pub struct ParamDecl {
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
     /// Argument entry doc text from `* args:` when doc comments are kept.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Parameter declaration span.
@@ -218,7 +218,7 @@ pub struct ParamDecl {
 /// A function definition (`fn [name](params...) [:: guard] { ... } | => expr`).
 pub struct FnDef {
     /// Optional function name.
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Span of the function name, if present.
     pub name_span: Option<Span>,
     /// Declared parameters in source order.
@@ -229,9 +229,9 @@ pub struct FnDef {
     /// `=> ?expr`, `false` for `=> expr`).
     pub result_opt: bool,
     /// Doc comment prose when doc comments are kept.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// `* returns:` doc text when doc comments are kept.
-    pub result_doc: Option<Wtf8String>,
+    pub result_doc: Option<FlanStringAtom>,
     /// Whether marked `unused` (valid only on function statements).
     pub unused: bool,
     /// Whether this function binds its own name (`name` or `(anonymous)`) in
@@ -248,7 +248,7 @@ pub struct FnDef {
 #[derive(Clone, Debug)]
 pub struct ClassVarDecl {
     /// Variable name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the variable's name token.
     pub name_span: Span,
     /// Whether `?` allows `void`.
@@ -258,7 +258,7 @@ pub struct ClassVarDecl {
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
     /// Doc comment text when doc comments are kept.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Whether this slot holds a member class.
@@ -270,13 +270,13 @@ pub struct ClassVarDecl {
 /// A class statement or expression (`[unused] [final] class [Name] { ... }`).
 pub struct ClassDef {
     /// Class name (`None` for an anonymous class expression).
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Span of the class name, if present.
     pub name_span: Option<Span>,
     /// Whether declared `final`.
     pub is_final: bool,
     /// Doc comment text when doc comments are kept.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether marked `unused` (valid only on class statements).
     pub unused: bool,
     /// Superclass expression (`Object` when no `extends` is written).
@@ -289,7 +289,7 @@ pub struct ClassDef {
     /// Public instance methods (`public name(...) ...`).
     pub instance_methods: Vec<FnDef>,
     /// Names of instance methods declared `final`.
-    pub final_method_names: Vec<Wtf8String>,
+    pub final_method_names: Vec<FlanStringAtom>,
     /// Private instance helper functions (`fn name(...) ...`).
     pub instance_funcs: Vec<FnDef>,
     /// Static variable declarations in source order (including static member
@@ -301,7 +301,7 @@ pub struct ClassDef {
     /// Public static methods (`static [final] public name(...) ...`).
     pub static_methods: Vec<FnDef>,
     /// Names of static methods declared `final`.
-    pub static_final_method_names: Vec<Wtf8String>,
+    pub static_final_method_names: Vec<FlanStringAtom>,
     /// Private static helper functions (`static fn name(...) ...`).
     pub static_funcs: Vec<FnDef>,
     /// Whole class span.
@@ -311,10 +311,10 @@ pub struct ClassDef {
 impl ClassDef {
     /// Returns the class's own name (`name`, or `"(anonymous)"` for an
     /// anonymous class expression).
-    pub fn own_name(&self) -> Wtf8String {
+    pub fn own_name(&self) -> FlanStringAtom {
         self.name
             .clone()
-            .unwrap_or_else(|| Wtf8String::from("(anonymous)"))
+            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
     }
 
     /// Returns `true` if `func`'s body is an empty unnamed block with no
@@ -345,7 +345,7 @@ impl ClassDef {
 /// Payload of a `const` declaration statement.
 pub struct ConstDecl {
     /// Bound name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the bound name.
     pub name_span: Span,
     /// Whether `?` allows `void`.
@@ -353,7 +353,7 @@ pub struct ConstDecl {
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
     /// Doc comment text when doc comments are kept.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Initializer expression.
@@ -365,7 +365,7 @@ pub struct ConstDecl {
 /// Payload of a `let` declaration statement.
 pub struct LetDecl {
     /// Bound name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the bound name.
     pub name_span: Span,
     /// Whether `?` allows `void`.
@@ -373,7 +373,7 @@ pub struct LetDecl {
     /// Optional type guard (`:: Guard`).
     pub guard: Option<GuardRef>,
     /// Doc comment text when doc comments are kept.
-    pub doc: Option<Wtf8String>,
+    pub doc: Option<FlanStringAtom>,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Initializer expression (`None` for `let ?name` or `let name :: ?G`).
@@ -385,7 +385,7 @@ pub struct LetDecl {
 /// Payload of an assignment statement (`name = expr`, `name = ?expr`, or `name op= expr`).
 pub struct AssignStmt {
     /// Variable name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Span of the variable name.
     pub name_span: Span,
     /// Span of `?` if `= ?operand` allows `void`.
@@ -658,7 +658,7 @@ impl ArrayItem {
 /// Key of an entry in a computed record literal `{ ... }` or keyword argument.
 pub enum RecordKey {
     /// Static symbol key (`a:` or `"a":`), already validated at parse time.
-    Static(Wtf8String),
+    Static(FlanStringAtom),
     /// Computed parenthesized key `(expr):`.
     Computed(Box<Expr>),
 }
@@ -713,7 +713,7 @@ impl RecordEntry {
 /// One interpolation hole `${expr, ...}` or `$dir{expr, ...}` in a template.
 pub struct TemplateHole {
     /// Optional directive name (`None` for `${...}`, `Some("quote")` for `$quote{...}`).
-    pub name: Option<Wtf8String>,
+    pub name: Option<FlanStringAtom>,
     /// Value expression.
     pub value: Box<Expr>,
     /// Whether the value is optional (`${?operand, ...}`).
@@ -731,7 +731,7 @@ pub struct TemplateExpr {
     /// Raw literal pieces (`pieces.len() == holes.len() + 1`), with `$`-escapes
     /// resolved and multi-line indentation / `-` applied, ready for backslash
     /// escape cooking by `intrinsics.interpolate`.
-    pub pieces: Vec<Wtf8String>,
+    pub pieces: Vec<FlanStringAtom>,
     /// Parsed holes in source order.
     pub holes: Vec<TemplateHole>,
     /// Whole template span.
@@ -744,7 +744,7 @@ pub enum PickleTag {
     /// Static tag symbol, already validated at parse time.
     Static {
         /// Tag symbol name.
-        tag: Wtf8String,
+        tag: FlanStringAtom,
         /// Span of the tag token.
         span: Span,
     },
@@ -768,7 +768,7 @@ pub enum MessageName {
     /// Static member name (`#.foo(...)` or `#."foo"(...)`).
     Static {
         /// Message name.
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Span of the name token.
         span: Span,
     },
@@ -862,7 +862,7 @@ pub struct BlockResult {
 #[derive(Clone, Debug)]
 pub struct CatchBinding {
     /// Bound variable name.
-    pub name: Wtf8String,
+    pub name: FlanStringAtom,
     /// Whether marked `unused`.
     pub unused: bool,
     /// Span of the bound name.
@@ -886,7 +886,7 @@ pub struct TryExpr {
 /// One keyword argument (`cause:` or `stack:`) in a braced `throw { ... }`.
 pub struct ThrowKeyword {
     /// Keyword name (`"cause"` or `"stack"`).
-    pub key: Wtf8String,
+    pub key: FlanStringAtom,
     /// Span of the keyword key.
     pub key_span: Span,
     /// Value expression.
@@ -928,7 +928,7 @@ pub enum Expr {
     /// A variable reference (`x`, `#ident("x")`, or internal breaker name).
     Var {
         /// Variable name.
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Span in source.
         span: Span,
     },
@@ -1017,7 +1017,7 @@ pub enum Expr {
         /// Receiver expression.
         target: Box<Expr>,
         /// Getter name (without `"get "`).
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Span of the member name.
         name_span: Span,
         /// Whole expression span.
@@ -1028,7 +1028,7 @@ pub enum Expr {
         /// Receiver expression.
         target: Box<Expr>,
         /// Method name.
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Span of the member name.
         name_span: Span,
         /// Call arguments.
@@ -1071,7 +1071,7 @@ pub enum Expr {
     /// `"break return"`).
     Block {
         /// Optional breaker binding name (e.g. `"break return"`).
-        breaker: Option<Wtf8String>,
+        breaker: Option<FlanStringAtom>,
         /// Statements before the optional `=>` result.
         statements: Vec<Statement>,
         /// Optional `=>` result statement.
@@ -1131,7 +1131,7 @@ pub enum Expr {
         target: Box<Expr>,
         /// Static variable, static member class, or static helper function
         /// name.
-        name: Wtf8String,
+        name: FlanStringAtom,
         /// Span of the reference.
         span: Span,
     },
@@ -1312,9 +1312,10 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             for entry in mem::take(entries) {
                 match entry {
                     RecordEntry::Pair(mut pair) => {
-                        if let RecordKey::Computed(e) =
-                            mem::replace(&mut pair.key, RecordKey::Static(Wtf8String::default()))
-                        {
+                        if let RecordKey::Computed(e) = mem::replace(
+                            &mut pair.key,
+                            RecordKey::Static(FlanStringAtom::default()),
+                        ) {
                             stack.push(*e);
                         }
                         match mem::replace(&mut pair.value, RecordValue::Delete(Span::default())) {
@@ -1335,7 +1336,7 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             if let PickleTag::Computed(e) = mem::replace(
                 tag,
                 PickleTag::Static {
-                    tag: Wtf8String::default(),
+                    tag: FlanStringAtom::default(),
                     span: Span::default(),
                 },
             ) {
@@ -1347,7 +1348,7 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
             if let MessageName::Computed(e) = mem::replace(
                 name,
                 MessageName::Static {
-                    name: Wtf8String::default(),
+                    name: FlanStringAtom::default(),
                     span: Span::default(),
                 },
             ) {
@@ -1474,7 +1475,7 @@ impl Drop for RecordPair {
     fn drop(&mut self) {
         let mut stack = Vec::new();
         if let RecordKey::Computed(e) =
-            mem::replace(&mut self.key, RecordKey::Static(Wtf8String::default()))
+            mem::replace(&mut self.key, RecordKey::Static(FlanStringAtom::default()))
         {
             stack.push(*e);
         }

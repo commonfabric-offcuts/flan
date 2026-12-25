@@ -6,7 +6,8 @@ use flan_fval1::SyntaxError;
 use flan_fval1::SyntaxLocation;
 use flan_fval1::internal::{Lexer, LexerMark, NumberValue, Token, TokenKind, is_word_byte};
 use flan_util::{
-    EscapeError, Wtf8Buf, Wtf8String, cook_string_escapes, visible_of, visible_of_wtf8,
+    EscapeError, FlanStringAtom, FlanStringAtomBuf, cook_string_escapes, visible_of,
+    visible_of_string,
 };
 
 /// Metadata produced by scanning a template literal's opening delimiter
@@ -70,7 +71,7 @@ pub struct TemplateClose {
 #[derive(Clone, Debug)]
 pub struct TemplatePiece {
     /// Raw text before the hole or close (`$`-escapes resolved, `\`-escapes raw).
-    pub text: Wtf8String,
+    pub text: FlanStringAtom,
     /// If ended by a hole, its directive name and marker start offset.
     pub hole: Option<TemplateHoleStart>,
     /// If ended by the template close, its closing metadata.
@@ -108,9 +109,9 @@ pub enum FlanTokenKind {
         is_identifier: bool,
     },
     /// A decoded single-line or multi-line string literal.
-    String(Wtf8String),
+    String(FlanStringAtom),
     /// A decoded `@name` or `@"..."` symbol literal.
-    Symbol(Wtf8String),
+    Symbol(FlanStringAtom),
     /// A greedily scanned number token.
     Number(NumberValue),
     /// Opening backtick(s) of a template literal (`TemplateOpener`).
@@ -770,7 +771,7 @@ impl<'a> StatementLexer<'a> {
     /// a multi-line template's pieces (`TemplateTokenizer.finishMultiLine`).
     pub fn finish_multi_line_template(
         &self,
-        pieces: &mut [Wtf8String],
+        pieces: &mut [FlanStringAtom],
         state: &TemplateState,
         close: &TemplateClose,
     ) -> Result<(), SyntaxError> {
@@ -807,14 +808,14 @@ impl<'a> StatementLexer<'a> {
             }
 
             if changed {
-                let mut buf = Wtf8Buf::with_capacity(bytes.len());
+                let mut buf = FlanStringAtomBuf::with_capacity(bytes.len());
                 for (idx, seg) in segments.iter().enumerate() {
                     if idx > 0 {
                         buf.push_char('\n');
                     }
                     buf.push_utf8_bytes(seg);
                 }
-                *piece = buf.into_string();
+                *piece = buf.into_atom();
             }
         }
 
@@ -837,7 +838,7 @@ impl<'a> StatementLexer<'a> {
                         self.location_at(close.at),
                     ));
                 }
-                *last = Wtf8String::from_utf8_bytes(before_nl);
+                *last = FlanStringAtom::from_utf8_bytes(before_nl);
             }
         }
 
@@ -848,7 +849,7 @@ impl<'a> StatementLexer<'a> {
         &mut self,
         state: &TemplateState,
     ) -> Result<TemplatePiece, SyntaxError> {
-        let mut text = Wtf8Buf::new();
+        let mut text = FlanStringAtomBuf::new();
         loop {
             let run_start = self.inner.pos();
             while let Some(b) = self.inner.peek_byte() {
@@ -875,7 +876,7 @@ impl<'a> StatementLexer<'a> {
                 Some(b'`') => {
                     assert!(self.inner.try_advance(1), "expected closing backtick");
                     return Ok(TemplatePiece {
-                        text: text.into_string(),
+                        text: text.into_atom(),
                         hole: None,
                         close: Some(TemplateClose {
                             dash: false,
@@ -889,7 +890,7 @@ impl<'a> StatementLexer<'a> {
                     text.push_str(&literal);
                     if let Some(h) = hole {
                         return Ok(TemplatePiece {
-                            text: text.into_string(),
+                            text: text.into_atom(),
                             hole: Some(h),
                             close: None,
                         });
@@ -897,7 +898,7 @@ impl<'a> StatementLexer<'a> {
                 }
                 Some(b'\\') => {
                     let esc = self.scan_template_escape(false)?;
-                    text.push_wtf8(&esc);
+                    text.push_string(&esc);
                 }
                 None | Some(b'\n' | b'\r') => {
                     return Err(SyntaxError::new(
@@ -920,7 +921,7 @@ impl<'a> StatementLexer<'a> {
         state: &mut TemplateState,
     ) -> Result<TemplatePiece, SyntaxError> {
         let count = state.opener.count;
-        let mut text = Wtf8Buf::new();
+        let mut text = FlanStringAtomBuf::new();
         loop {
             if state.at_line_start {
                 let line_start = self.inner.pos();
@@ -943,7 +944,7 @@ impl<'a> StatementLexer<'a> {
                     let ticks_len = self.inner.pos() - ticks_start;
                     if ticks_len == count {
                         return Ok(TemplatePiece {
-                            text: text.into_string(),
+                            text: text.into_atom(),
                             hole: None,
                             close: Some(TemplateClose {
                                 dash: has_dash,
@@ -1004,7 +1005,7 @@ impl<'a> StatementLexer<'a> {
                     text.push_str(&literal);
                     if let Some(h) = hole {
                         return Ok(TemplatePiece {
-                            text: text.into_string(),
+                            text: text.into_atom(),
                             hole: Some(h),
                             close: None,
                         });
@@ -1012,7 +1013,7 @@ impl<'a> StatementLexer<'a> {
                 }
                 Some(b'\\') => {
                     let esc = self.scan_template_escape(true)?;
-                    text.push_wtf8(&esc);
+                    text.push_string(&esc);
                 }
                 Some(b'\n' | b'\r') => {
                     assert!(self.consume_line_break(), "expected line break");
@@ -1108,7 +1109,7 @@ impl<'a> StatementLexer<'a> {
         None
     }
 
-    fn scan_template_escape(&mut self, multi_line: bool) -> Result<Wtf8String, SyntaxError> {
+    fn scan_template_escape(&mut self, multi_line: bool) -> Result<FlanStringAtom, SyntaxError> {
         let pos = self.inner.pos();
         let next = self.inner.peek_byte_at(1);
         if matches!(next, None | Some(b'\n' | b'\r')) {
@@ -1119,7 +1120,7 @@ impl<'a> StatementLexer<'a> {
                     self.location_at(self.inner.pos()),
                 ));
             }
-            return Ok(Wtf8String::from("\\"));
+            return Ok(FlanStringAtom::from("\\"));
         }
 
         // Consume `\` and the full Unicode code point (possibly lone surrogate) following it.
@@ -1134,7 +1135,7 @@ impl<'a> StatementLexer<'a> {
             "expected char after backslash"
         );
 
-        let mut text = Wtf8Buf::with_capacity(1 + next_ch.len_utf8());
+        let mut text = FlanStringAtomBuf::with_capacity(1 + next_ch.len_utf8());
         text.push_char('\\');
         text.push_utf8_bytes(self.inner.slice_raw_bytes(after_bs, self.inner.pos()));
 
@@ -1156,7 +1157,7 @@ impl<'a> StatementLexer<'a> {
             }
         }
 
-        let text = text.into_string();
+        let text = text.into_atom();
         if let Err(err) = cook_string_escapes(&text) {
             let loc = self.location_at(pos);
             let syn = match err {
@@ -1167,7 +1168,7 @@ impl<'a> StatementLexer<'a> {
                     loc,
                 ),
                 EscapeError::Escape { ch } => SyntaxError::new(
-                    format!("Invalid escape: `\\{}`.", visible_of_wtf8(&ch)),
+                    format!("Invalid escape: `\\{}`.", visible_of_string(&ch)),
                     loc,
                 ),
                 EscapeError::End => SyntaxError::new("Unterminated template.", loc),

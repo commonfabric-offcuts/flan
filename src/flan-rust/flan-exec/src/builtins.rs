@@ -13,7 +13,7 @@ use flan_data_model::{
 };
 use flan_fval1::{Layout, MAX_DEPTH};
 use flan_tty::{ColorMode, DepthColor, default_palette_record};
-use flan_util::{Wtf8String, Wtf8Text, list_of, visible_of, visible_of_wtf8};
+use flan_util::{FlanString, FlanStringAtom, list_of, visible_of, visible_of_string};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -43,7 +43,7 @@ const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 /// Returns `true` if `source` is a supported `core:` import source (including
 /// `core:` sources provided by embedded system Flan modules such as
 /// `core:options` and `core:tty`).
-pub(crate) fn is_known_core_source(source: &Wtf8String) -> bool {
+pub(crate) fn is_known_core_source(source: &FlanStringAtom) -> bool {
     let Some(s) = source.as_ascii() else {
         return false;
     };
@@ -77,7 +77,7 @@ pub(crate) fn builtin_core_record(path: &str) -> Option<RuntimeValue> {
 /// `RuntimeRecord`).
 pub(crate) fn lookup_source_binding(
     record: &RuntimeValue,
-    key: &Wtf8String,
+    key: &FlanStringAtom,
 ) -> Option<RuntimeValue> {
     match record {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).cloned().map(RuntimeValue::Data),
@@ -90,7 +90,7 @@ fn core_base_record() -> RuntimeValue {
     let mut map = BTreeMap::new();
     for &cls in BuiltinClass::ALL {
         map.insert(
-            Wtf8String::from(cls.name()),
+            FlanStringAtom::from(cls.name()),
             RuntimeValue::Class(ClassObject::Class(cls)),
         );
     }
@@ -100,7 +100,10 @@ fn core_base_record() -> RuntimeValue {
 fn core_data_formats_record() -> RuntimeValue {
     let mut map = BTreeMap::new();
     for &df in DataFormatKind::ALL {
-        map.insert(Wtf8String::from(df.name()), RuntimeValue::DataFormat(df));
+        map.insert(
+            FlanStringAtom::from(df.name()),
+            RuntimeValue::DataFormat(df),
+        );
     }
     RuntimeValue::from_record_map(map).expect("core:dataFormats keys fit MAX_SYMBOL_LENGTH")
 }
@@ -108,11 +111,11 @@ fn core_data_formats_record() -> RuntimeValue {
 fn core_errors_record() -> RuntimeValue {
     let mut map = BTreeMap::new();
     map.insert(
-        Wtf8String::from("locationOf"),
+        FlanStringAtom::from("locationOf"),
         RuntimeValue::BuiltinFn(BuiltinFn::ErrorsLocationOf),
     );
     map.insert(
-        Wtf8String::from("messageOf"),
+        FlanStringAtom::from("messageOf"),
         RuntimeValue::BuiltinFn(BuiltinFn::ErrorsMessageOf),
     );
     RuntimeValue::from_record_map(map).expect("core:errors keys fit MAX_SYMBOL_LENGTH")
@@ -121,23 +124,23 @@ fn core_errors_record() -> RuntimeValue {
 fn core_guards_record() -> RuntimeValue {
     let mut map = BTreeMap::new();
     map.insert(
-        Wtf8String::from("arrayOf"),
+        FlanStringAtom::from("arrayOf"),
         RuntimeValue::BuiltinFn(BuiltinFn::GuardsArrayOf),
     );
     map.insert(
-        Wtf8String::from("exact"),
+        FlanStringAtom::from("exact"),
         RuntimeValue::BuiltinFn(BuiltinFn::GuardsExact),
     );
     map.insert(
-        Wtf8String::from("from"),
+        FlanStringAtom::from("from"),
         RuntimeValue::BuiltinFn(BuiltinFn::GuardsFrom),
     );
     map.insert(
-        Wtf8String::from("oneOf"),
+        FlanStringAtom::from("oneOf"),
         RuntimeValue::BuiltinFn(BuiltinFn::GuardsOneOf),
     );
     map.insert(
-        Wtf8String::from("union"),
+        FlanStringAtom::from("union"),
         RuntimeValue::BuiltinFn(BuiltinFn::GuardsUnion),
     );
     RuntimeValue::from_record_map(map).expect("core:guards keys fit MAX_SYMBOL_LENGTH")
@@ -145,73 +148,79 @@ fn core_guards_record() -> RuntimeValue {
 
 fn core_implementation_record() -> RuntimeValue {
     let mut build = BTreeMap::new();
-    build.insert(Wtf8String::from("name"), Value::string("flan-rust"));
+    build.insert(FlanStringAtom::from("name"), Value::string("flan-rust"));
     build.insert(
-        Wtf8String::from("version"),
+        FlanStringAtom::from("version"),
         Value::string(env!("FLAN_VERSION")),
     );
 
     let mut fvj1 = BTreeMap::new();
     fvj1.insert(
-        Wtf8String::from("arrayLength"),
+        FlanStringAtom::from("arrayLength"),
         Value::int(FVJ1_ARRAY_LENGTH),
     );
-    fvj1.insert(Wtf8String::from("blobLength"), Value::int(FVJ1_BLOB_LENGTH));
-    fvj1.insert(Wtf8String::from("intBits"), Value::int(FVJ1_INT_BITS));
-    fvj1.insert(Wtf8String::from("nestingDepth"), Value::int(MAX_DEPTH));
     fvj1.insert(
-        Wtf8String::from("recordProperties"),
+        FlanStringAtom::from("blobLength"),
+        Value::int(FVJ1_BLOB_LENGTH),
+    );
+    fvj1.insert(FlanStringAtom::from("intBits"), Value::int(FVJ1_INT_BITS));
+    fvj1.insert(FlanStringAtom::from("nestingDepth"), Value::int(MAX_DEPTH));
+    fvj1.insert(
+        FlanStringAtom::from("recordProperties"),
         Value::int(FVJ1_RECORD_PROPERTIES),
     );
     fvj1.insert(
-        Wtf8String::from("stringLength"),
+        FlanStringAtom::from("stringLength"),
         Value::int(FVJ1_STRING_LENGTH),
     );
     fvj1.insert(
-        Wtf8String::from("symbolLength"),
+        FlanStringAtom::from("symbolLength"),
         Value::int(MAX_SYMBOL_LENGTH),
     );
 
     let mut limits = BTreeMap::new();
     limits.insert(
-        Wtf8String::from("arrayLength"),
+        FlanStringAtom::from("arrayLength"),
         Value::int(MAX_ARRAY_LENGTH),
     );
-    limits.insert(Wtf8String::from("blobLength"), Value::int(MAX_BLOB_LENGTH));
     limits.insert(
-        Wtf8String::from("comparisonDepth"),
+        FlanStringAtom::from("blobLength"),
+        Value::int(MAX_BLOB_LENGTH),
+    );
+    limits.insert(
+        FlanStringAtom::from("comparisonDepth"),
         Value::int(MAX_COMPARE_DEPTH),
     );
     limits.insert(
-        Wtf8String::from("fvj1"),
+        FlanStringAtom::from("fvj1"),
         Value::Record(FabricRecord::from_map(fvj1).expect("fvj1 keys fit MAX_SYMBOL_LENGTH")),
     );
-    limits.insert(Wtf8String::from("intBits"), Value::int(MAX_INT_BITS));
-    limits.insert(Wtf8String::from("nestingDepth"), Value::int(MAX_DEPTH));
+    limits.insert(FlanStringAtom::from("intBits"), Value::int(MAX_INT_BITS));
+    limits.insert(FlanStringAtom::from("nestingDepth"), Value::int(MAX_DEPTH));
     limits.insert(
-        Wtf8String::from("recursionDepth"),
+        FlanStringAtom::from("recursionDepth"),
         Value::int(RECURSION_DEPTH),
     );
     limits.insert(
-        Wtf8String::from("sourceNestingDepth"),
+        FlanStringAtom::from("sourceNestingDepth"),
         Value::int(SOURCE_NESTING_DEPTH),
     );
     limits.insert(
-        Wtf8String::from("stringLength"),
+        FlanStringAtom::from("stringLength"),
         Value::int(MAX_STRING_LENGTH),
     );
     limits.insert(
-        Wtf8String::from("symbolLength"),
+        FlanStringAtom::from("symbolLength"),
         Value::int(MAX_SYMBOL_LENGTH),
     );
 
     let mut root = BTreeMap::new();
     root.insert(
-        Wtf8String::from("build"),
+        FlanStringAtom::from("build"),
         Value::Record(FabricRecord::from_map(build).expect("build keys fit MAX_SYMBOL_LENGTH")),
     );
     root.insert(
-        Wtf8String::from("limits"),
+        FlanStringAtom::from("limits"),
         Value::Record(FabricRecord::from_map(limits).expect("limits keys fit MAX_SYMBOL_LENGTH")),
     );
     RuntimeValue::Data(Value::Record(
@@ -222,7 +231,7 @@ fn core_implementation_record() -> RuntimeValue {
 fn core_intrinsics_record() -> RuntimeValue {
     let mut map = BTreeMap::new();
     map.insert(
-        Wtf8String::from("intrinsics"),
+        FlanStringAtom::from("intrinsics"),
         RuntimeValue::standard_intrinsics(),
     );
     RuntimeValue::from_record_map(map).expect("core:intrinsics keys fit MAX_SYMBOL_LENGTH")
@@ -234,11 +243,11 @@ fn core_intrinsics_record() -> RuntimeValue {
 pub(crate) fn core_tty_builtin_record() -> RuntimeValue {
     let mut palettes = BTreeMap::new();
     palettes.insert(
-        Wtf8String::from("dark"),
+        FlanStringAtom::from("dark"),
         default_palette_record(ColorMode::Dark),
     );
     palettes.insert(
-        Wtf8String::from("light"),
+        FlanStringAtom::from("light"),
         default_palette_record(ColorMode::Light),
     );
     let default_palettes = RuntimeValue::Data(Value::Record(
@@ -246,9 +255,9 @@ pub(crate) fn core_tty_builtin_record() -> RuntimeValue {
     ));
 
     let mut map = BTreeMap::new();
-    map.insert(Wtf8String::from("defaultPalettes"), default_palettes);
+    map.insert(FlanStringAtom::from("defaultPalettes"), default_palettes);
     map.insert(
-        Wtf8String::from("modeOf"),
+        FlanStringAtom::from("modeOf"),
         RuntimeValue::BuiltinFn(BuiltinFn::TtyModeOf),
     );
     RuntimeValue::from_record_map(map).expect("core:tty keys fit MAX_SYMBOL_LENGTH")
@@ -260,12 +269,12 @@ pub(crate) fn core_tty_builtin_record() -> RuntimeValue {
 
 fn fn_check_no_keywords(
     name: &'static str,
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<(), EvalError> {
     if !keywords.is_empty() {
         return Err(EvalError::Runtime(problem_err(Problem::KeywordUnknown {
-            callee: Wtf8String::from("function"),
-            name: Some(Wtf8String::from(name)),
+            callee: FlanStringAtom::from("function"),
+            name: Some(FlanStringAtom::from(name)),
             keys: keywords.keys().cloned().collect(),
         })));
     }
@@ -280,8 +289,8 @@ fn fn_check_arity(
 ) -> Result<(), EvalError> {
     if actual < min || actual > max {
         return Err(EvalError::Runtime(problem_err(Problem::ArgCount {
-            callee: Wtf8String::from("function"),
-            name: Some(Wtf8String::from(name)),
+            callee: FlanStringAtom::from("function"),
+            name: Some(FlanStringAtom::from(name)),
             min: BigInt::from(min),
             max: Some(BigInt::from(max)),
             actual: BigInt::from(actual),
@@ -297,11 +306,11 @@ fn fn_arg_class(
     actual: &RuntimeValue,
 ) -> EvalError {
     EvalError::Runtime(problem_err(Problem::ArgWrongClass {
-        callee: Wtf8String::from("function"),
-        name: Wtf8String::from(name),
+        callee: FlanStringAtom::from("function"),
+        name: FlanStringAtom::from(name),
         index: BigInt::from(index),
-        expected: expected.iter().map(|&s| Wtf8String::from(s)).collect(),
-        class_name: Wtf8String::from(actual.class_name().as_ref()),
+        expected: expected.iter().map(|&s| FlanStringAtom::from(s)).collect(),
+        class_name: FlanStringAtom::from(actual.class_name().as_ref()),
     }))
 }
 
@@ -312,11 +321,11 @@ fn fn_arg_not_well_formed(
     why: impl Into<String>,
 ) -> EvalError {
     EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-        callee: Wtf8String::from("function"),
-        name: Wtf8String::from(name),
+        callee: FlanStringAtom::from("function"),
+        name: FlanStringAtom::from(name),
         index: BigInt::from(index),
-        expected: Wtf8String::from(expected),
-        why: Wtf8String::from(why.into()),
+        expected: FlanStringAtom::from(expected),
+        why: FlanStringAtom::from(why.into()),
     }))
 }
 
@@ -324,7 +333,7 @@ fn fn_arg_not_well_formed(
 pub(crate) fn call_builtin_fn(
     func: BuiltinFn,
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     let name = func.name();
     let (min, max) = match func {
@@ -351,14 +360,14 @@ pub(crate) fn call_builtin_fn(
 }
 
 /// Renders a problem pickle's message (`FabricError.messageOf`).
-pub(crate) fn problem_message_of(problem: &RuntimeValue) -> Result<Wtf8String, EvalError> {
+pub(crate) fn problem_message_of(problem: &RuntimeValue) -> Result<FlanStringAtom, EvalError> {
     match problem {
         RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_) => {
             if let Some(msg) = render_runtime_problem_message(problem) {
                 return Ok(msg);
             }
             let compact = stringify_runtime_debug(problem, Layout::Compact)?;
-            Ok(Wtf8String::from(visible_of(&compact)))
+            Ok(FlanStringAtom::from(visible_of(&compact)))
         }
         _ => Err(fn_arg_class("messageOf", 1, &["Pickle"], problem)),
     }
@@ -373,7 +382,7 @@ fn call_errors_message_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, Ev
     Ok(Some(RuntimeValue::Data(Value::string(msg))))
 }
 
-fn position_of_wtf8(text: &Wtf8Text, index: usize) -> (usize, usize) {
+fn position_in_string(text: &FlanString, index: usize) -> (usize, usize) {
     let mut line = 1usize;
     let mut column = 1usize;
     let mut prev = 0u32;
@@ -421,7 +430,7 @@ fn call_errors_location_of(
         }
     } else {
         let lookup_field = |key: &str| -> Option<RuntimeValue> {
-            let k = Wtf8String::from(key);
+            let k = FlanStringAtom::from(key);
             match span_arg {
                 RuntimeValue::Data(Value::Record(r)) => r.get(&k).cloned().map(RuntimeValue::Data),
                 RuntimeValue::RuntimeRecord(m) => m.get(&k).cloned(),
@@ -482,7 +491,7 @@ fn call_errors_location_of(
         (path, start, length)
     };
 
-    let where_str = path.as_ref().map(|path| visible_of_wtf8(path));
+    let where_str = path.as_ref().map(|path| visible_of_string(path));
     let prefix = where_str.as_deref().unwrap_or("");
     let len = length.unwrap_or(0);
 
@@ -497,7 +506,7 @@ fn call_errors_location_of(
         }
         (Some(_), None) => where_str,
         (Some(text), Some(s)) => {
-            let (sl, sc) = position_of_wtf8(text, s);
+            let (sl, sc) = position_in_string(text, s);
             let at = format!("{sl}:{sc}");
             let head = match &where_str {
                 None => at,
@@ -506,7 +515,7 @@ fn call_errors_location_of(
             if len <= 1 {
                 Some(head)
             } else {
-                let (el, ec) = position_of_wtf8(text, s.saturating_add(len - 1));
+                let (el, ec) = position_in_string(text, s.saturating_add(len - 1));
                 if el == sl {
                     Some(format!("{head}-{ec}"))
                 } else {
@@ -542,8 +551,8 @@ fn call_tty_mode_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, EvalErro
     )))
 }
 
-fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> String {
-    let unknown: Vec<&Wtf8String> = m
+fn check_runtime_depth_color_error(m: &BTreeMap<FlanStringAtom, RuntimeValue>) -> String {
+    let unknown: Vec<&FlanStringAtom> = m
         .keys()
         .filter(|k| !matches!(k.as_ascii(), Some("ansi16" | "xterm256" | "rgb")))
         .collect();
@@ -568,7 +577,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.to_one_form().as_ascii().and_then(flan_tty::Color::parse)
+                        if s.to_atom().as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Ansi16(_)))
                 ) {
                     return "Invalid color: `ansi16` must be a standard color name.".to_string();
@@ -578,7 +587,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.to_one_form().as_ascii().and_then(flan_tty::Color::parse)
+                        if s.to_atom().as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Xterm256(_)))
                 ) {
                     return "Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.".to_string();
@@ -588,7 +597,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.to_one_form().as_ascii().and_then(flan_tty::Color::parse)
+                        if s.to_atom().as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Rgb(_)))
                 ) {
                     return "Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).".to_string();

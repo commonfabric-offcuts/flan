@@ -14,7 +14,9 @@ use flan_fval1::{
     ByteChunkSource, FIRST_PIECE_SIZE, Layout, MAX_DEPTH, OutputSink, STREAM_BLOCK_SIZE, SpanKind,
     StreamOrigin, StreamParseError, StreamUtf8Buf, SyntaxError, SyntaxLocation,
 };
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, decode_wtf8_next, visible_of_wtf8_bytes};
+use flan_util::{
+    FlanString, FlanStringAtom, FlanStringAtomBuf, decode_wtf8_next, visible_of_wtf8_bytes,
+};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -46,12 +48,12 @@ pub(super) fn json_float_text(x: f64) -> String {
 /// surrogate pair, because JSON would read the adjacent `\u` escapes back as
 /// a single supplementary code point.
 pub(super) fn json_string_text(
-    s: &Wtf8Text,
+    s: &FlanString,
     format_name: &'static str,
 ) -> Result<String, RuntimeError> {
     if s.has_split_surrogate_pair() {
         return Err(problem_err(Problem::SplitSurrogatePairNotWritable {
-            format_name: Wtf8String::from(format_name),
+            format_name: FlanStringAtom::from(format_name),
         }));
     }
     let mut out = String::with_capacity(s.code_point_len() + 2);
@@ -89,7 +91,7 @@ enum JsonWriteTask<'a> {
         indent_level: usize,
         depth: usize,
     },
-    Key(&'a Wtf8String),
+    Key(&'a FlanStringAtom),
     Emit(SpanKind, Cow<'static, str>),
     Hole,
 }
@@ -143,7 +145,7 @@ pub(super) fn write_json_value(
                                 "-infinity"
                             };
                             return Err(problem_err(Problem::JsonFloatNotWritable {
-                                text: Wtf8String::from(which),
+                                text: FlanStringAtom::from(which),
                             }));
                         }
                         sink.emit(SpanKind::Float, &json_float_text(*f));
@@ -434,14 +436,14 @@ pub(super) fn write_json_value(
                     }
                     ValRef::Data(other) => {
                         return Err(problem_err(Problem::ClassNotWritable {
-                            format_name: Wtf8String::from("json"),
-                            class_name: Wtf8String::from(other.class_name()),
+                            format_name: FlanStringAtom::from("json"),
+                            class_name: FlanStringAtom::from(other.class_name()),
                         }));
                     }
                     ValRef::Runtime(other) => {
                         return Err(problem_err(Problem::ClassNotWritable {
-                            format_name: Wtf8String::from("json"),
-                            class_name: Wtf8String::from(other.class_name().as_ref()),
+                            format_name: FlanStringAtom::from("json"),
+                            class_name: FlanStringAtom::from(other.class_name().as_ref()),
                         }));
                     }
                 }
@@ -458,7 +460,7 @@ pub(super) fn write_json_value(
 #[derive(Clone, Debug)]
 pub(super) enum JsonTokKind {
     Punct(char),
-    String(Wtf8String),
+    String(FlanStringAtom),
     Number { value: f64, raw: String },
     Bool(bool),
     Null,
@@ -711,7 +713,7 @@ impl<'a> JsonScanner<'a> {
         start_loc: SyntaxLocation,
     ) -> Result<JsonTok, SyntaxError> {
         self.bump(); // opening `"`
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         let mut raw_units = 1usize; // opening `"`
         loop {
             let Some(b) = self.peek_byte() else {
@@ -726,7 +728,7 @@ impl<'a> JsonScanner<'a> {
                     return Err(SyntaxError::token_too_long(MAX_STRING_LENGTH, start_loc));
                 }
                 return Ok(JsonTok {
-                    kind: JsonTokKind::String(buf.into_string()),
+                    kind: JsonTokKind::String(buf.into_atom()),
                     start: start_byte,
                     end: self.pos,
                     loc: start_loc,
@@ -965,9 +967,9 @@ fn is_valid_json_number(s: &str) -> bool {
 }
 
 pub(super) fn format_visible_cp(cp: u32) -> String {
-    let mut buf = flan_util::Wtf8Buf::new();
+    let mut buf = flan_util::FlanStringAtomBuf::new();
     let _ = buf.push_code_point(cp);
-    flan_util::visible_of_wtf8(&buf.into_string())
+    flan_util::visible_of_string(&buf.into_atom())
 }
 
 pub(super) struct LocatedNode {
@@ -979,9 +981,9 @@ pub(super) enum JsonNode {
     Null,
     Bool(bool),
     Number { value: f64, raw: String },
-    String(Wtf8String),
+    String(FlanStringAtom),
     Array(Vec<LocatedNode>),
-    Object(Vec<(Wtf8String, SyntaxLocation, LocatedNode)>),
+    Object(Vec<(FlanStringAtom, SyntaxLocation, LocatedNode)>),
 }
 
 impl Drop for JsonNode {
@@ -1017,9 +1019,9 @@ enum ReadFrame {
     },
     Object {
         loc: SyntaxLocation,
-        entries: Vec<(Wtf8String, SyntaxLocation, LocatedNode)>,
-        seen_keys: HashSet<Wtf8String>,
-        pending_key: Option<(Wtf8String, SyntaxLocation)>,
+        entries: Vec<(FlanStringAtom, SyntaxLocation, LocatedNode)>,
+        seen_keys: HashSet<FlanStringAtom>,
+        pending_key: Option<(FlanStringAtom, SyntaxLocation)>,
     },
 }
 
@@ -1263,9 +1265,9 @@ enum PlainDecodeFrame {
         builder: FabricArrayBuilder,
     },
     Object {
-        entries: std::vec::IntoIter<(Wtf8String, SyntaxLocation, LocatedNode)>,
-        map: BTreeMap<Wtf8String, Value>,
-        pending_key: Option<Wtf8String>,
+        entries: std::vec::IntoIter<(FlanStringAtom, SyntaxLocation, LocatedNode)>,
+        map: BTreeMap<FlanStringAtom, Value>,
+        pending_key: Option<FlanStringAtom>,
     },
 }
 

@@ -26,8 +26,8 @@ pub use lower::{
     lower_repl_program, prelude_scope_bindings,
 };
 pub use parser::{
-    ParseError, ParseMode, ParseOptions, parse_imports, parse_imports_wtf8, parse_program,
-    parse_program_with_options, parse_program_wtf8_with_options, reference_text_of,
+    ParseError, ParseMode, ParseOptions, parse_imports, parse_imports_string, parse_program,
+    parse_program_string_with_options, parse_program_with_options, reference_text_of,
 };
 pub use vat_mains::{
     EMIT_NAME, MAIN_NAME, VatProgram, declares_main, free_variable_occurrences, init_error,

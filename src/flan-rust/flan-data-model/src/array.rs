@@ -470,7 +470,7 @@ impl FabricArrayBuilder {
 mod tests {
     use std::collections::BTreeMap;
 
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::*;
     use crate::message::FabricMessage;
@@ -746,12 +746,12 @@ mod tests {
                         1 => Value::pickle("a", value).unwrap(),
                         2 => {
                             let args = FabricArray::from_values([value]).unwrap();
-                            let name = Wtf8String::from("a");
+                            let name = FlanStringAtom::from("a");
                             let message = FabricMessage::new(name, args, FabricRecord::empty());
                             Value::Message(message.unwrap())
                         }
                         _ => {
-                            let map = BTreeMap::from([(Wtf8String::from("a"), value)]);
+                            let map = BTreeMap::from([(FlanStringAtom::from("a"), value)]);
                             Value::Record(FabricRecord::from_map(map).unwrap())
                         }
                     });

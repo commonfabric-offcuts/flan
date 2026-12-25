@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value};
-use flan_util::{Span, Wtf8String, content_of, content_of_wtf8};
+use flan_util::{FlanStringAtom, Span, content_of, content_of_string};
 
 use crate::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
@@ -62,13 +62,13 @@ pub fn is_universal_prelude_name(name: &str) -> bool {
 /// universal prelude classes and not already declared in `declared`, in
 /// canonical [`UNIVERSAL_PRELUDE_CLASS_NAMES`] order.
 pub fn universal_prelude_imports_of_used(
-    used: &[Wtf8String],
-    declared: &HashSet<Wtf8String>,
+    used: &[FlanStringAtom],
+    declared: &HashSet<FlanStringAtom>,
 ) -> Vec<CoreImport> {
-    let used_set: HashSet<&Wtf8String> = used.iter().collect();
+    let used_set: HashSet<&FlanStringAtom> = used.iter().collect();
     let mut bindings = Vec::new();
     for &cls in UNIVERSAL_PRELUDE_CLASS_NAMES {
-        let key = Wtf8String::from(cls);
+        let key = FlanStringAtom::from(cls);
         if used_set.contains(&key) && !declared.contains(&key) {
             bindings.push(CoreImportBinding {
                 key: key.clone(),
@@ -80,7 +80,7 @@ pub fn universal_prelude_imports_of_used(
         Vec::new()
     } else {
         vec![CoreImport {
-            source: Wtf8String::from(UNIVERSAL_PRELUDE_SOURCE),
+            source: FlanStringAtom::from(UNIVERSAL_PRELUDE_SOURCE),
             namespace: None,
             bindings,
             span: None,
@@ -114,7 +114,7 @@ pub enum PathStep {
     /// A static AST field name (e.g., `"body"`, `"statements"`).
     Static(&'static str),
     /// A dynamic field key (e.g., an unexpected record key).
-    Field(Wtf8String),
+    Field(FlanStringAtom),
     /// A 0-based array element index.
     Index(usize),
 }
@@ -226,7 +226,7 @@ fn err_missing_field(path: Option<&[PathStep]>, type_name: &str, field: &str) ->
 fn err_unexpected_field(
     path: Option<&[PathStep]>,
     type_name: &str,
-    field: &Wtf8String,
+    field: &FlanStringAtom,
 ) -> AstError {
     let where_str = if type_name == "span" {
         "a span".to_string()
@@ -237,7 +237,7 @@ fn err_unexpected_field(
         path,
         format!(
             "Unexpected field `{}` in {where_str}.",
-            content_of_wtf8(field)
+            content_of_string(field)
         ),
     )
 }
@@ -246,10 +246,10 @@ fn err_not_a_node(path: Option<&[PathStep]>, got: &str) -> AstError {
     AstError::at_path(path, format!("Expected a Flan AST node; got {got}."))
 }
 
-fn err_unknown_type(path: Option<&[PathStep]>, tag: &Wtf8String) -> AstError {
+fn err_unknown_type(path: Option<&[PathStep]>, tag: &FlanStringAtom) -> AstError {
     AstError::at_path(
         path,
-        format!("Unknown Flan AST type `{}`.", content_of_wtf8(tag)),
+        format!("Unknown Flan AST type `{}`.", content_of_string(tag)),
     )
 }
 
@@ -275,7 +275,7 @@ fn err_payload_form(
     )
 }
 
-fn err_declared_twice(path: Option<&[PathStep]>, name: &Wtf8String) -> AstError {
+fn err_declared_twice(path: Option<&[PathStep]>, name: &FlanStringAtom) -> AstError {
     AstError::at_path(
         path,
         format!("Cannot declare `{}` twice.", reference_text_of(name)),
@@ -336,7 +336,7 @@ fn read_with_want(value: &Value, want: Want) -> Result<CoreNode, AstError> {
 // ---------------------------------------------------------------------------
 
 fn rec_get<'a>(rec: &'a FabricRecord, key: &str) -> Option<&'a Value> {
-    rec.get(&Wtf8String::from(key))
+    rec.get(&FlanStringAtom::from(key))
 }
 
 fn parse_ast_tag(tag: &str) -> Option<(&str, &str)> {
@@ -393,12 +393,12 @@ enum NodeState<'a> {
         rec: &'a FabricRecord,
         span: Option<Span>,
         kind: CoreArgKind,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
     },
     Block {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<Wtf8String>,
+        breaker_name: Option<FlanStringAtom>,
         phase: BlockPhase<'a>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
@@ -413,12 +413,12 @@ enum NodeState<'a> {
     ClassVar {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
     },
     Class {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         phase: ClassPhase<'a>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
@@ -428,16 +428,16 @@ enum NodeState<'a> {
         static_constructor: Option<Box<CoreFunction>>,
         static_methods: Vec<CoreFunction>,
         static_funcs: Vec<CoreFunction>,
-        final_method_names: Vec<Wtf8String>,
-        static_final_method_names: Vec<Wtf8String>,
+        final_method_names: Vec<FlanStringAtom>,
+        static_final_method_names: Vec<FlanStringAtom>,
         is_final: bool,
-        doc: Option<Wtf8String>,
-        names: HashSet<Wtf8String>,
+        doc: Option<FlanStringAtom>,
+        names: HashSet<FlanStringAtom>,
     },
     Function {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         phase: FunctionPhase<'a>,
         args: Vec<CoreArg>,
         result_guard: Option<CoreResultGuard>,
@@ -457,11 +457,11 @@ enum NodeState<'a> {
     Message {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
         phase: MessagePhase<'a>,
         args: Vec<CoreExpr>,
-        keywords: Vec<(Wtf8String, CoreExpr)>,
-        seen_keys: HashSet<Wtf8String>,
+        keywords: Vec<(FlanStringAtom, CoreExpr)>,
+        seen_keys: HashSet<FlanStringAtom>,
     },
     OptionalGuard {
         span: Option<Span>,
@@ -471,7 +471,7 @@ enum NodeState<'a> {
         span: Option<Span>,
         phase: ProgramPhase<'a>,
         imports: Vec<CoreImport>,
-        declared_names: HashSet<Wtf8String>,
+        declared_names: HashSet<FlanStringAtom>,
     },
     StaticRef {
         rec: &'a FabricRecord,
@@ -499,14 +499,14 @@ enum NodeState<'a> {
     VarDef {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
         phase: VarDefPhase,
         guard: Option<CoreVarRef>,
     },
     VarSet {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
     },
     VoidWrangler {
         span: Option<Span>,
@@ -579,7 +579,7 @@ enum MessagePhase<'a> {
     Keywords {
         arr: &'a FabricArray,
         next_pair_idx: usize,
-        pending_key: Wtf8String,
+        pending_key: FlanStringAtom,
     },
 }
 
@@ -625,7 +625,7 @@ impl Reader {
         }
     }
 
-    fn push_field(&mut self, field: Wtf8String) {
+    fn push_field(&mut self, field: FlanStringAtom) {
         if self.track_paths {
             self.path.push(PathStep::Field(field));
         }
@@ -697,9 +697,9 @@ impl Reader {
     // Scalar / array field readers
     // -----------------------------------------------------------------------
 
-    fn read_symbol_at_cur(&self, value: &Value) -> Result<Wtf8String, AstError> {
+    fn read_symbol_at_cur(&self, value: &Value) -> Result<FlanStringAtom, AstError> {
         match value {
-            Value::Symbol(s) => Ok(s.as_wtf8().clone()),
+            Value::Symbol(s) => Ok(s.as_atom().clone()),
             _ => Err(err_field_form(
                 self.cur_path(),
                 "a `symbol`",
@@ -712,7 +712,7 @@ impl Reader {
         &mut self,
         rec: &FabricRecord,
         field: &'static str,
-    ) -> Result<Wtf8String, AstError> {
+    ) -> Result<FlanStringAtom, AstError> {
         let v = rec_get(rec, field).expect("checked field present");
         self.push_static(field);
         let res = self.read_symbol_at_cur(v);
@@ -724,7 +724,7 @@ impl Reader {
         &mut self,
         rec: &FabricRecord,
         field: &'static str,
-    ) -> Result<Option<Wtf8String>, AstError> {
+    ) -> Result<Option<FlanStringAtom>, AstError> {
         match rec_get(rec, field) {
             None => Ok(None),
             Some(v) => {
@@ -740,11 +740,11 @@ impl Reader {
         &mut self,
         rec: &FabricRecord,
         field: &'static str,
-    ) -> Result<Wtf8String, AstError> {
+    ) -> Result<FlanStringAtom, AstError> {
         let v = rec_get(rec, field).expect("checked field present");
         self.push_static(field);
         let res = match v {
-            Value::String(s) => Ok(s.to_one_form()),
+            Value::String(s) => Ok(s.to_atom()),
             _ => Err(err_field_form(self.cur_path(), "a `string`", &got_value(v))),
         };
         self.pop_steps(1);
@@ -755,7 +755,7 @@ impl Reader {
         &mut self,
         rec: &FabricRecord,
         field: &'static str,
-    ) -> Result<Option<Wtf8String>, AstError> {
+    ) -> Result<Option<FlanStringAtom>, AstError> {
         match rec_get(rec, field) {
             None => Ok(None),
             Some(_) => self.read_string_field(rec, field).map(Some),
@@ -994,11 +994,11 @@ impl Reader {
         rec: &FabricRecord,
         field: &'static str,
         methods: &[CoreFunction],
-    ) -> Result<Vec<Wtf8String>, AstError> {
+    ) -> Result<Vec<FlanStringAtom>, AstError> {
         let Some(value) = rec_get(rec, field) else {
             return Ok(Vec::new());
         };
-        let method_names: HashSet<&Wtf8String> =
+        let method_names: HashSet<&FlanStringAtom> =
             methods.iter().filter_map(|m| m.name.as_ref()).collect();
         let what = "a non-empty `array` of `symbol`s, each the name of one of the class's methods of that side, no name twice (or no such field)";
 
@@ -1017,7 +1017,7 @@ impl Reader {
             let item = arr.get(i).expect("no holes");
             let ok = match item {
                 Value::Symbol(s) => {
-                    let sw = s.as_wtf8();
+                    let sw = s.as_atom();
                     method_names.contains(sw) && seen.insert(sw.clone())
                 }
                 _ => false,
@@ -1029,7 +1029,7 @@ impl Reader {
                 return Err(err);
             }
             if let Value::Symbol(s) = item {
-                names.push(s.as_wtf8().clone());
+                names.push(s.as_atom().clone());
             }
         }
 
@@ -1041,7 +1041,7 @@ impl Reader {
         &mut self,
         rec: &FabricRecord,
         body: &CoreExpr,
-    ) -> Result<Vec<Wtf8String>, AstError> {
+    ) -> Result<Vec<FlanStringAtom>, AstError> {
         let Some(value) = rec_get(rec, "exports") else {
             return Ok(Vec::new());
         };
@@ -1250,7 +1250,7 @@ impl Reader {
         let Some((type_name, version)) = parse_ast_tag(&tag_text) else {
             return Err(err_not_a_node(
                 self.cur_path(),
-                &format!("a pickle tagged `{}`", content_of_wtf8(tag)),
+                &format!("a pickle tagged `{}`", content_of_string(tag)),
             ));
         };
 
@@ -1329,7 +1329,7 @@ impl Reader {
             NodeKind::Import => {
                 let source_val = rec_get(rec, "source").expect("required");
                 let source = match source_val {
-                    Value::String(s) => Some(s.to_one_form()),
+                    Value::String(s) => Some(s.to_atom()),
                     _ => None,
                 };
                 let source = match source {
@@ -1366,7 +1366,7 @@ impl Reader {
             NodeKind::Arg => {
                 let kind_val = rec_get(rec, "kind").expect("required");
                 let kind = match kind_val {
-                    Value::Symbol(s) => s.as_wtf8().as_ascii().and_then(CoreArgKind::parse),
+                    Value::Symbol(s) => s.as_atom().as_ascii().and_then(CoreArgKind::parse),
                     _ => None,
                 };
                 let Some(kind) = kind else {
@@ -3129,7 +3129,7 @@ impl Reader {
         rec: &'a FabricRecord,
         span: Option<Span>,
         kind: CoreArgKind,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         guard: Option<CoreVarRef>,
     ) -> Result<NextAction<'a>, AstError> {
         if name.is_none()
@@ -3167,7 +3167,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
         guard: Option<CoreVarRef>,
     ) -> Result<NextAction<'a>, AstError> {
         let opt = self.read_flag_field(rec, "opt")?;
@@ -3276,7 +3276,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: Vec<CoreExpr>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -3328,10 +3328,10 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: Vec<CoreExpr>,
-        keywords: Vec<(Wtf8String, CoreExpr)>,
-        mut seen_keys: HashSet<Wtf8String>,
+        keywords: Vec<(FlanStringAtom, CoreExpr)>,
+        mut seen_keys: HashSet<FlanStringAtom>,
         arr: &'a FabricArray,
         pair_idx: usize,
         stack: &mut Vec<Frame<'a>>,
@@ -3361,7 +3361,7 @@ impl Reader {
                 self.cur_path(),
                 format!(
                     "Cannot give the keyword argument `{}` twice.",
-                    content_of_wtf8(&key)
+                    content_of_string(&key)
                 ),
             );
             self.pop_steps(2);
@@ -3447,7 +3447,7 @@ impl Reader {
                     self.cur_path(),
                     format!(
                         "Cannot declare the keyword argument `{}` twice.",
-                        content_of_wtf8(k)
+                        content_of_string(k)
                     ),
                 );
                 self.pop_steps(2);
@@ -3462,7 +3462,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         args: Vec<CoreArg>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -3509,7 +3509,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<Wtf8String>,
+        breaker_name: Option<FlanStringAtom>,
         vars: Vec<CoreVarDef>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -3554,7 +3554,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<Wtf8String>,
+        breaker_name: Option<FlanStringAtom>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
         stack: &mut Vec<Frame<'a>>,
@@ -3624,7 +3624,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<Wtf8String>,
+        breaker_name: Option<FlanStringAtom>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
         statements: Vec<CoreBlockStmt>,
@@ -3659,7 +3659,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<Wtf8String>,
+        breaker_name: Option<FlanStringAtom>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
         statements: Vec<CoreBlockStmt>,
@@ -3697,7 +3697,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -3736,7 +3736,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         stack: &mut Vec<Frame<'a>>,
@@ -3800,7 +3800,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -3866,7 +3866,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -3956,13 +3956,13 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
         instance_funcs: Vec<CoreFunction>,
         static_vars: Vec<CoreClassVar>,
-        names: HashSet<Wtf8String>,
+        names: HashSet<FlanStringAtom>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
         let sctor_val = rec_get(rec, "staticConstructor").expect("required");
@@ -4001,14 +4001,14 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
         instance_funcs: Vec<CoreFunction>,
         static_vars: Vec<CoreClassVar>,
         static_constructor: Option<Box<CoreFunction>>,
-        names: HashSet<Wtf8String>,
+        names: HashSet<FlanStringAtom>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
         if let Some(sm_val) = rec_get(rec, "staticMethods") {
@@ -4075,7 +4075,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4083,7 +4083,7 @@ impl Reader {
         static_vars: Vec<CoreClassVar>,
         static_constructor: Option<Box<CoreFunction>>,
         static_methods: Vec<CoreFunction>,
-        mut names: HashSet<Wtf8String>,
+        mut names: HashSet<FlanStringAtom>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
         if let Some(sf_val) = rec_get(rec, "staticFuncs") {
@@ -4151,7 +4151,7 @@ impl Reader {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4160,7 +4160,7 @@ impl Reader {
         static_constructor: Option<Box<CoreFunction>>,
         static_methods: Vec<CoreFunction>,
         static_funcs: Vec<CoreFunction>,
-        names: &mut HashSet<Wtf8String>,
+        names: &mut HashSet<FlanStringAtom>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
         let final_method_names =
@@ -4230,7 +4230,7 @@ impl Reader {
         rec: &'a FabricRecord,
         span: Option<Span>,
         imports: Vec<CoreImport>,
-        declared_names: HashSet<Wtf8String>,
+        declared_names: HashSet<FlanStringAtom>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
         let body_val = rec_get(rec, "body").expect("required");
@@ -4257,11 +4257,11 @@ impl Reader {
         rec: &'a FabricRecord,
         span: Option<Span>,
         imports: Vec<CoreImport>,
-        declared_names: HashSet<Wtf8String>,
+        declared_names: HashSet<FlanStringAtom>,
         body: CoreExpr,
     ) -> Result<NextAction<'a>, AstError> {
         let free = free_vars_of_core_expr(&body);
-        let namespaces: HashSet<&Wtf8String> = imports
+        let namespaces: HashSet<&FlanStringAtom> = imports
             .iter()
             .filter_map(|imp| imp.namespace.as_ref())
             .collect();
@@ -4337,14 +4337,14 @@ impl Reader {
 // `has_top_result_core`, `check_void_function`, `free_vars_of_core_expr`
 // ---------------------------------------------------------------------------
 
-fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&Wtf8String> {
+fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&FlanStringAtom> {
     let mut result = Vec::new();
     let block_expr = match body {
         CoreExpr::Function(f)
             if f.args
                 .first()
                 .and_then(|a| a.name.as_ref())
-                .and_then(Wtf8String::as_ascii)
+                .and_then(FlanStringAtom::as_ascii)
                 == Some("emit result") =>
         {
             for a in &f.args {
@@ -4375,7 +4375,7 @@ enum TopDef<'a> {
 }
 
 impl<'a> TopDef<'a> {
-    fn name(&self) -> &'a Wtf8String {
+    fn name(&self) -> &'a FlanStringAtom {
         match self {
             Self::Var(v) => &v.name,
             Self::Func(f) => f.name().expect("block def is named"),
@@ -4403,8 +4403,8 @@ fn top_level_definitions(block: &CoreBlock) -> Vec<TopDef<'_>> {
 
 fn export_problem_of_core(
     body: &CoreExpr,
-    exports: &[Wtf8String],
-) -> Option<(usize, Wtf8String, &'static str)> {
+    exports: &[FlanStringAtom],
+) -> Option<(usize, FlanStringAtom, &'static str)> {
     if exports.is_empty() {
         return None;
     }
@@ -4456,7 +4456,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
         ));
     };
 
-    let return_breaker = Wtf8String::from("break return");
+    let return_breaker = FlanStringAtom::from("break return");
 
     match b.breaker_name.as_ref() {
         None => {
@@ -5038,23 +5038,23 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
 
 /// Iteratively computes the free variables of `root` in order of first
 /// appearance, matching JS `FreeVariables.of(node)`.
-pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<Wtf8String> {
+pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction, bool), // (fn, binds_own_name)
         Class(&'a CoreClass),
         Stmt(&'a CoreBlockStmt),
-        VarName(Wtf8String),
-        Bind(Wtf8String),
-        Unbind(Wtf8String),
+        VarName(FlanStringAtom),
+        Bind(FlanStringAtom),
+        Unbind(FlanStringAtom),
     }
 
-    let mut bound: HashMap<Wtf8String, usize> = HashMap::new();
-    let mut seen: HashSet<Wtf8String> = HashSet::new();
-    let mut out: Vec<Wtf8String> = Vec::new();
+    let mut bound: HashMap<FlanStringAtom, usize> = HashMap::new();
+    let mut seen: HashSet<FlanStringAtom> = HashSet::new();
+    let mut out: Vec<FlanStringAtom> = Vec::new();
     let mut stack: Vec<Work<'_>> = vec![Work::Expr(root)];
 
-    let mut record = |name: Wtf8String, bound: &HashMap<Wtf8String, usize>| {
+    let mut record = |name: FlanStringAtom, bound: &HashMap<FlanStringAtom, usize>| {
         if bound.get(&name).copied().unwrap_or(0) == 0 && seen.insert(name.clone()) {
             out.push(name);
         }
@@ -5083,13 +5083,13 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<Wtf8String> {
                 }
             },
             Work::Func(f, binds_own) => {
-                let mut f_bound: Vec<Wtf8String> =
+                let mut f_bound: Vec<FlanStringAtom> =
                     f.args.iter().filter_map(|a| a.name.clone()).collect();
                 if binds_own {
                     f_bound.push(
                         f.name
                             .clone()
-                            .unwrap_or_else(|| Wtf8String::from("(anonymous)")),
+                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)")),
                     );
                 }
                 for n in &f_bound {
@@ -5110,10 +5110,10 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<Wtf8String> {
                 }
             }
             Work::Class(c) => {
-                let mut c_bound: Vec<Wtf8String> = vec![
-                    Wtf8String::from("this"),
-                    Wtf8String::from("class"),
-                    Wtf8String::from("super"),
+                let mut c_bound: Vec<FlanStringAtom> = vec![
+                    FlanStringAtom::from("this"),
+                    FlanStringAtom::from("class"),
+                    FlanStringAtom::from("super"),
                     c.own_name(),
                 ];
                 for v in &c.instance_vars {
@@ -5242,13 +5242,13 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<Wtf8String> {
                 CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
                 CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
-                CoreExpr::Super(_) => record(Wtf8String::from("super"), &bound),
+                CoreExpr::Super(_) => record(FlanStringAtom::from("super"), &bound),
                 CoreExpr::SuperConstruct(sc) => {
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
                     }
                     stack.push(Work::Expr(&sc.args));
-                    record(Wtf8String::from("super"), &bound);
+                    record(FlanStringAtom::from("super"), &bound);
                 }
                 CoreExpr::Throw(t) => {
                     if let Some(ref kw) = t.keywords {
