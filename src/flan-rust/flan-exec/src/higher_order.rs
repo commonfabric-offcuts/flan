@@ -1,25 +1,112 @@
-//! Iterative state machine for higher-order collection visiting methods
-//! (`forEach`, `map`, and `filter` on `Array` and `Record`; `forEach` and
-//! `map` on `String` and `Blob`), driven by the VM continuation stack with
-//! zero native recursion. An error made here has no span: the VM gives it that of
-//! the call.
+//! What the evaluator's visiting methods check (`forEach`, `map`, and `filter` on `Array` and
+//! `Record`; `forEach` and `map` on `String` and `Blob`): their arguments, and what the
+//! functions given them return. An error made here has no span: that's the call's.
 
 use std::collections::BTreeMap;
 
-use flan_data_model::{FabricBlob, Problem, Value};
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8};
+use flan_data_model::{Problem, Value};
+use flan_util::{Wtf8String, content_of_wtf8};
 use num_bigint::{BigInt, Sign};
 
-use crate::heap::{GcMarker, SessionHeap};
-use crate::methods::{
-    array_len, array_present_at, array_size, check_no_keywords, check_positional_count, record_map,
-};
+use crate::heap::SessionHeap;
+use crate::methods::{check_no_keywords, check_positional_count};
 use crate::problem_err;
-use crate::runtime_value::{RuntimeArrayBuilder, RuntimeValue};
+use crate::runtime_value::RuntimeValue;
 use crate::session::EvalError;
 use crate::templates::MAX_STRING_UTF16_LEN;
 
+/// Returns the name of the visiting method which a call is of, once its arguments are
+/// checked, or `None` if it's of another.
+pub(crate) fn visiting_method(
+    recv: &RuntimeValue,
+    name: &Wtf8String,
+    pos_args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    heap: &SessionHeap,
+) -> Result<Option<&'static str>, EvalError> {
+    let m = name.as_ascii();
+    let is_hof = matches!(
+        (recv, m),
+        (
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
+            Some("forEach" | "map" | "filter"),
+        ) | (
+            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
+            Some("forEach" | "map" | "filter"),
+        ) | (
+            RuntimeValue::Data(Value::String(_)),
+            Some("forEach" | "map")
+        ) | (RuntimeValue::Data(Value::Blob(_)), Some("forEach" | "map"))
+    );
+    if !is_hof {
+        return Ok(None);
+    }
 
+    check_positional_count(name, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
+    check_no_keywords(name, keywords).map_err(EvalError::Runtime)?;
+
+    let callback = pos_args[0].clone();
+    let not_callable_err = || -> EvalError {
+        EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+            callee: Wtf8String::from("method"),
+            name: name.clone(),
+            index: BigInt::from(1),
+            expected: Wtf8String::from("a value which can be called"),
+            actual: Wtf8String::from(format!(
+                "a value of class `{}`",
+                content_of_wtf8(&callback.class_name_wtf8())
+            )),
+        }))
+    };
+    match &callback {
+        RuntimeValue::Function(_)
+        | RuntimeValue::BuiltinFn(_)
+        | RuntimeValue::HostFn(_)
+        | RuntimeValue::Forwarder(_) => {}
+        RuntimeValue::UserObject(oh) => {
+            let obj = heap.user_object(oh.id);
+            if !obj.ready {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: oh.class.name.clone(),
+                        is_static: None,
+                    })
+                    .ending_run(),
+                ));
+            }
+            if !heap
+                .user_class(oh.class.id)
+                .method_table
+                .contains_key(&Wtf8String::from("op ()"))
+            {
+                return Err(not_callable_err());
+            }
+        }
+        RuntimeValue::Class(crate::runtime_value::ClassObject::UserClass(uh)) => {
+            let cls = heap.user_class(uh.id);
+            if !cls.ready {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: uh.name.clone(),
+                        is_static: Some(true),
+                    })
+                    .ending_run(),
+                ));
+            }
+            if !cls
+                .static_method_table
+                .contains_key(&Wtf8String::from("op ()"))
+            {
+                return Err(not_callable_err());
+            }
+        }
+        _ => {
+            return Err(not_callable_err());
+        }
+    }
+
+    Ok(m.and_then(|m| ["forEach", "map", "filter"].into_iter().find(|n| *n == m)))
+}
 
 pub(crate) fn check_string_map_utf16_bound(
     cur_u16_len: usize,
@@ -35,7 +122,7 @@ pub(crate) fn check_string_map_utf16_bound(
     Ok(next)
 }
 
-fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
+pub(crate) fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
     match val {
         Some(RuntimeValue::Data(Value::Boolean(b))) => Ok(b),
         None => Err(EvalError::Runtime(problem_err(
@@ -60,7 +147,7 @@ fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
     }
 }
 
-fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
+pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
     let expected = Wtf8String::from("a one-code-point `string`");
     match val {
         None => Err(EvalError::Runtime(problem_err(
@@ -99,7 +186,7 @@ fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
     }
 }
 
-fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError> {
+pub(crate) fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError> {
     let expected = Wtf8String::from("an `int` from 0 to 255");
     match val {
         None => Err(EvalError::Runtime(problem_err(

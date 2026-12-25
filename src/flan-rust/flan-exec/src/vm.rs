@@ -1,29 +1,30 @@
-//! Unified iterative continuation-stack virtual machine for executing compiled
-//! [`CodeUnit`]s.
+//! The evaluator: runs compiled [`CodeUnit`]s by recursion, on the machine's own stack.
 //!
-//! Runs a single heap-allocated continuation stack (`Vec<Cont>`) and call
-//! frame stack (`Vec<CallFrame>`) inside one `loop`, using O(1) Rust stack
-//! space for function calls, nested calls, guard checks, and arbitrarily long
-//! flat blocks or expression chains.
+//! [`Vm::eval`] evaluates an expression by calling itself for its parts. What ends that without
+//! a value (a `return`, a `break`, an error) is a [`Stop`], which is passed on by `?`. The
+//! frames of Flan's functions are in a vector, for their variables and for stack traces. "The
+//! Rust evaluator" in `docs/development/implementation-notes.md` has the whole of it, with the
+//! rule for what has to be held where the garbage collector could run.
 
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
-use flan_data_model::{Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String};
+use flan_data_model::{FabricBlob, Problem, RuntimeError, Value};
+use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text};
 use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
     AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
     CompiledApplyMessage, CompiledApplyParts, CompiledAssign, CompiledBinary, CompiledBlock,
     CompiledBlockResult, CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet,
-    CompiledGuardRef, CompiledIf, CompiledIndex, CompiledLet, CompiledLocalBreak, CompiledLogical,
-    CompiledMessageLiteral, CompiledMethodCall, CompiledReturn, CompiledStaticRef, CompiledStmt,
-    CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow, CompiledTry,
-    CompiledUnary, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode, MemberVarKind, PosArg,
-    RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    CompiledGuardRef, CompiledIf, CompiledIndex, CompiledKeywordParam, CompiledLet,
+    CompiledLocalBreak, CompiledLogical, CompiledMessageLiteral, CompiledReturn, CompiledStaticRef,
+    CompiledStmt, CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow,
+    CompiledTry, CompiledUnary, ConstIdx, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode,
+    MemberVarKind, PosArg, RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot,
+    VarLoc,
 };
 use crate::formats::forwarder_stream::{
     ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
@@ -32,16 +33,19 @@ use crate::formats::forwarder_stream::{
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
     BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
-    FuncEntry, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel, ResolvedFnGuards,
+    FuncEntry, FuncHandle, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel, ResolvedFnGuards,
     SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassHandleInfo, UserClassId,
     UserObjectHandle, UserObjectId,
 };
-use crate::higher_order::{CollectionIterState, IterStep};
+use crate::higher_order::{
+    check_string_map_utf16_bound, expect_filter_bool, expect_map_byte, expect_map_code_point,
+    visiting_method,
+};
 use crate::methods::{
-    arg_wrong_class, array_get, array_len, array_size, check_allowed_keywords, check_no_keywords,
-    check_positional_count, eval_as, eval_binary, eval_getter, eval_index, eval_method_call,
-    eval_unary, expect_key_class, extract_dense_array_args, is_record, missing_method_error,
-    record_contains_key, record_len, record_map,
+    arg_wrong_class, array_get, array_len, array_present_at, array_size, check_allowed_keywords,
+    check_no_keywords, check_positional_count, eval_as, eval_binary, eval_getter, eval_index,
+    eval_method_call, eval_unary, expect_key_class, extract_dense_array_args, is_record,
+    missing_method_error, record_contains_key, record_len, record_map,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -51,18 +55,17 @@ use crate::runtime_value::{
 use crate::session::{EvalError, InterruptSource};
 use crate::site::Site;
 use crate::source::{SourceEntry, span_non_empty, span_or, stamp_span};
+use crate::stack::StackLimit;
 use crate::system_iotas;
-use crate::system_modules::{
-    PendingModuleEval, finish_system_module_eval, format_module_eval_error,
-};
+use crate::system_modules::{finish_system_module_eval, format_module_eval_error};
 use crate::templates::{
-    ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
+    ArraySpec, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
     push_checked_utf16, render_value_by_directive, sep_before,
 };
 use crate::vat_crossing::{
-    InternalCrossing, PendingVatMake, VatMakeStep, abort_vat_make, advance_vat_make,
-    begin_vat_make, cross_args, cross_value, end_all_children_of, end_vat_tree,
-    finish_vat_make_init, make_vat_blocked_error, make_vat_ended_error,
+    InternalCrossing, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make, cross_args,
+    cross_value, end_all_children_of, end_vat_tree, finish_vat_make_init, make_vat_blocked_error,
+    make_vat_ended_error,
 };
 use crate::vats::{
     ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
@@ -132,6 +135,9 @@ impl ClassEnv {
         }
     }
 }
+
+/// One class and its queued static constructors `(receiver_cls_id, ctors)`.
+type PendingStaticClass = (UserClassId, Vec<StaticCtor>);
 
 /// The name of a built-in, which is made into a string only for a stack trace.
 #[derive(Clone)]
@@ -291,8 +297,6 @@ impl CallBuiltIns {
 /// Active activation frame on the VM call stack.
 pub(crate) struct CallFrame {
     pub(crate) vat_id: VatId,
-    /// How many frames of its vat the call stack has, up to and with this one.
-    vat_depth: usize,
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
     pub(crate) class_env: Option<ClassEnv>,
@@ -447,24 +451,432 @@ impl RecordChainAcc {
         }
     }
 
+    /// Does one step, with its arguments. An error is of the method it gives the name of.
+    fn apply(
+        &mut self,
+        step: &RecordChainStep,
+        args: &[RuntimeValue],
+    ) -> Result<(), (RuntimeError, &'static str)> {
+        match step {
+            RecordChainStep::Overlay { .. } => {
+                let acc_non_empty = self.len() != 0;
+                let mut count = usize::from(acc_non_empty);
+                let mut last_non_empty_idx = None;
+                for (idx, arg) in args.iter().enumerate() {
+                    if !is_record(arg) {
+                        let name = Wtf8String::from("overlay");
+                        let err =
+                            arg_wrong_class(&name, idx + 1, &["Record"], arg.class_name().as_ref());
+                        return Err((err, "overlay"));
+                    }
+                    if record_len(arg) != 0 {
+                        last_non_empty_idx = Some(idx);
+                        count += 1;
+                    }
+                }
+                if count == 0 || (count == 1 && acc_non_empty) {
+                    // Nothing to change; preserve identity.
+                } else if count == 1 {
+                    let idx = last_non_empty_idx.expect("one non-empty arg");
+                    *self = Self::Record(args[idx].clone());
+                } else {
+                    let builder = self.builder();
+                    for arg in args {
+                        builder.extend_from_runtime(arg);
+                    }
+                }
+            }
+            RecordChainStep::Without { .. } => {
+                let name = Wtf8String::from("without");
+                let mut keys = Vec::new();
+                for (idx, arg) in args.iter().enumerate() {
+                    let key = expect_key_class(&name, idx + 1, arg).map_err(|e| (e, "without"))?;
+                    if self.contains_key(&key) {
+                        keys.push(key);
+                    }
+                }
+                if !keys.is_empty() {
+                    let builder = self.builder();
+                    for key in keys {
+                        builder.remove(&key);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What evaluating something gives: its value (`None` is `void`), or why it stopped.
+type Evaluated = Result<Option<RuntimeValue>, Stop>;
+
+/// Why evaluation of something ends without a value of its own. Each function here passes
+/// one on with `?`, but for those which are what it's for: a block, a function, a `try`,
+/// or a call into another vat.
+enum Stop {
+    /// A `return` of the function being run.
+    Return(Option<RuntimeValue>),
+    /// A `break` or `continue` of a block of the function being run.
+    Break {
+        target_block: ExprId,
+        val: Option<RuntimeValue>,
+    },
+    /// A call of a breaker's `break`, whose block or function may be any one around.
+    Breaker {
+        id: BreakerId,
+        val: Option<RuntimeValue>,
+    },
+    /// An error where it arose, in the current frame still: see [`Vm::settle`].
+    Raised(Box<Raised>),
+    /// An `Error`, thrown or made of what was raised.
+    Error(Arc<ErrorObject>),
+    /// The end of the vat whose code is running, of which nothing more runs. It holds what
+    /// the host is told if there's no live vat to tell.
+    EndedVat(Box<Option<EvalError>>),
+    /// The end of the run.
+    Host(Box<EvalError>),
+}
+
+/// An error which has no stack yet, nor, maybe, a place.
+struct Raised {
+    err: EvalError,
+    /// The frames of the built-ins which it arose in.
+    built_ins: BuiltInFrames,
 }
 
 impl Stop {
+    fn raised(err: EvalError, built_ins: BuiltInFrames) -> Self {
+        Self::Raised(Box::new(Raised { err, built_ins }))
+    }
 
+    /// Returns the value which it carries, for the collector.
+    fn held_value(&self) -> Option<RuntimeValue> {
+        match self {
+            Self::Return(val) | Self::Break { val, .. } | Self::Breaker { val, .. } => val.clone(),
+            Self::Error(err) => Some(RuntimeValue::Error(Arc::clone(err))),
+            Self::Raised(_) | Self::EndedVat(_) | Self::Host(_) => None,
+        }
+    }
 }
 
 impl From<EvalError> for Stop {
+    fn from(err: EvalError) -> Self {
+        Self::raised(err, BuiltInFrames::default())
+    }
+}
+
+/// A call into another vat which is running.
+struct VatCall {
+    callee_vat: VatId,
+    /// How many frames were on the call stack when it was made.
+    call_base: usize,
+}
+
+/// Evaluates compiled code by recursion: each kind of expression by a call of
+/// [`Vm::eval`] for each of its parts.
+///
+/// **What the collector sees.** Whatever evaluates Flan code may collect, and the
+/// collector doesn't see what's in a Rust variable. So a value which is needed after
+/// something else is evaluated is on [`Self::held`] meanwhile: by [`Self::hold`], as for a
+/// call's arguments, or by [`Self::keeping`]. The variables of functions are seen, as
+/// they're in the call frames.
+pub(crate) struct Vm<'a> {
+    heap: &'a mut SessionHeap,
+    vats: &'a mut VatTable,
+    current_vat: VatId,
+    is_repl: bool,
+    top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
+    last_value: &'a Option<RuntimeValue>,
+    extra_gc_roots: &'a [RuntimeValue],
+    checkpoint: Option<&'a mut CheckpointLog>,
+    interrupt: Option<&'a InterruptSource>,
+    call_stack: Vec<CallFrame>,
+    /// Values which evaluation in progress needs, and which are nowhere else that the
+    /// collector looks. What catches a [`Stop`] cuts it back to what it was.
+    held: Vec<RuntimeValue>,
+    /// The frames of the functions whose arguments are being checked. The collector sees what
+    /// they have, as it does what those of `call_stack` have.
+    entering: Vec<CallFrame>,
+    /// The calls into other vats which are running, the innermost last.
+    vat_calls: Vec<VatCall>,
+    /// How many `try`s and calls into vats are around, any of which would see an error.
+    handlers: usize,
+    /// How far down the machine's stack evaluation may go.
+    stack_limit: StackLimit,
+    /// Active `Forwarder` stream reads (used to mark readers/streams stopped on
+    /// `Ctrl-C` and bound nested `Forwarder` read depth).
+    active_forwarder_reads: Vec<(Option<FormatReaderHandle>, ForwarderHandle)>,
 }
 
 impl<'a> Vm<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_root(
+        code: Rc<CodeUnit>,
+        heap: &'a mut SessionHeap,
+        vats: &'a mut VatTable,
+        current_vat: VatId,
+        is_repl: bool,
+        top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
+        last_value: &'a Option<RuntimeValue>,
+        extra_gc_roots: &'a [RuntimeValue],
+        checkpoint: Option<&'a mut CheckpointLog>,
+        interrupt: Option<&'a InterruptSource>,
+    ) -> Result<RootRunResult, EvalError> {
+        let mut vm = Self {
+            heap,
+            vats,
+            current_vat,
+            is_repl,
+            top_level,
+            last_value,
+            extra_gc_roots,
+            checkpoint,
+            interrupt,
+            call_stack: Vec::new(),
+            held: Vec::new(),
+            entering: Vec::new(),
+            vat_calls: Vec::new(),
+            handlers: 0,
+            stack_limit: StackLimit::here(),
+            active_forwarder_reads: Vec::new(),
+        };
+        vm.push_root_frame(&code, current_vat);
+        let value = match vm.eval_root(&code) {
+            Ok(val) => val,
+            Err(stop) => vm.value_for_host(stop)?,
+        };
+        let root_frame = vm.call_stack.pop().expect("root call frame present");
+        Ok(RootRunResult {
+            value,
+            root_locals: root_frame.locals,
+        })
+    }
+
+    /// Pushes the frame which a whole program's code runs in.
+    fn push_root_frame(&mut self, code: &Rc<CodeUnit>, vat_id: VatId) {
+        self.call_stack.push(CallFrame {
+            vat_id,
+            code: Rc::clone(code),
+            func_id: None,
+            class_env: None,
+            method_name: None,
+            call_site: Site::Nowhere,
+            is_transparent: false,
+            is_outermost: false,
+            built_ins: BuiltInFrames::default(),
+            locals: vec![LocalSlot::Val(None); code.root_frame_size as usize],
+        });
+    }
+
+    /// Evaluates a whole program's code in the frame just pushed for it.
+    fn eval_root(&mut self, code: &CodeUnit) -> Evaluated {
+        self.check_interrupt()
+            .and_then(|()| self.eval(code, code.root_expr))
+            .map_err(|mut stop| {
+                self.locate(&mut stop, &code.program_span);
+                self.settle(stop)
+            })
+    }
+
+    /// Returns what the host gets where a run stops, with nothing around to catch that.
+    fn value_for_host(&self, stop: Stop) -> Result<Option<RuntimeValue>, EvalError> {
+        match stop {
+            Stop::Return(val) | Stop::Break { val, .. } | Stop::Breaker { val, .. } => Ok(val),
+            Stop::Error(err) => Err(match err.to_runtime_error() {
+                Some(re) => EvalError::Runtime(re),
+                None => EvalError::Thrown(err),
+            }),
+            Stop::EndedVat(err) => Err(err.unwrap_or(EvalError::Interrupted)),
+            Stop::Host(err) => Err(*err),
+            Stop::Raised(_) => unreachable!("settled where it left the program"),
+        }
+    }
 
     // -----------------------------------------------------------------------
     // What evaluation holds, and how much of the machine's stack it takes
     // -----------------------------------------------------------------------
 
+    /// Holds a value which is needed after something else is evaluated.
+    fn hold(&mut self, val: RuntimeValue) {
+        self.held.push(val);
+    }
+
+    /// Takes back the value held last.
+    fn unhold(&mut self) -> RuntimeValue {
+        self.held.pop().expect("a value is held")
+    }
+
+    /// Does `work`, which may collect, with `vals` held meanwhile.
+    fn keeping<T>(
+        &mut self,
+        vals: impl IntoIterator<Item = RuntimeValue>,
+        work: impl FnOnce(&mut Self) -> Result<T, Stop>,
+    ) -> Result<T, Stop> {
+        let base = self.held.len();
+        self.held.extend(vals);
+        let result = work(self);
+        self.held.truncate(base);
+        result
+    }
+
+    /// Fails if evaluation has used all of the machine's stack which it may.
+    #[inline]
+    fn check_stack(&self) -> Result<(), Stop> {
+        if self.stack_limit.is_passed() {
+            return Err(stack_overflow());
+        }
+        Ok(())
+    }
+
+    /// Stops the run if the host has asked for that.
+    #[inline]
+    fn check_interrupt(&self) -> Result<(), Stop> {
+        if self.interrupt.is_some_and(InterruptSource::is_set) {
+            return Err(EvalError::Interrupted.into());
+        }
+        Ok(())
+    }
+
     // -----------------------------------------------------------------------
     // Errors: where they are, and their stacks
     // -----------------------------------------------------------------------
+
+    /// Gives an error which has no place yet the one at `span`, in the current frame's code,
+    /// if that says one. Each expression does so as an error leaves it, so the innermost
+    /// with a span is the one which counts.
+    #[inline]
+    fn locating(&self, mut result: Evaluated, span: &Span) -> Evaluated {
+        if let Err(stop) = &mut result {
+            self.locate(stop, span);
+        }
+        result
+    }
+
+    /// Does what [`Self::locating`] does, to what stopped the evaluation.
+    #[cold]
+    #[inline(never)]
+    fn locate(&self, stop: &mut Stop, span: &Span) {
+        if let Stop::Raised(raised) = stop
+            && span_non_empty(span)
+            && !self.frame().is_transparent
+        {
+            let err = std::mem::replace(&mut raised.err, EvalError::Interrupted);
+            raised.err = attach_span(err, || self.stamp(span));
+        }
+    }
+
+    /// Makes what was raised in the current frame into an `Error`, with the stack as it is
+    /// now, or ends the vat or the run by it. That's done as it leaves the function, or gets
+    /// to a `try` or a call into a vat, and not where it arises, so that what's in between
+    /// need just pass it on.
+    fn settle(&mut self, stop: Stop) -> Stop {
+        let Stop::Raised(raised) = stop else {
+            return stop;
+        };
+        let Raised { err, built_ins } = *raised;
+        match err {
+            EvalError::Runtime(re) if !re.ends_run() && self.handlers > 0 => {
+                let stack = ErrorStack::Raw(self.capture_stack(re.span().cloned(), built_ins));
+                let problem = RuntimeValue::Data(Value::Pickle(re.problem().clone()));
+                Stop::Error(self.make_raised_error(problem, stack))
+            }
+            EvalError::Runtime(re) => self.settle_last_error(re, built_ins),
+            EvalError::Exit(status) => {
+                if self.current_vat != VatId::ROOT {
+                    let problem = Problem::Exited {
+                        status: BigInt::from(status),
+                    };
+                    self.end_vat(self.current_vat, VatEnding::new(problem, Vec::new()));
+                    return Stop::EndedVat(Box::new(Some(err)));
+                }
+                end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                Stop::Host(Box::new(err))
+            }
+            EvalError::Interrupted => {
+                self.abort_active_forwarder_reads();
+                if self.is_repl {
+                    self.end_interrupted_vats();
+                } else {
+                    end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                }
+                Stop::Host(Box::new(err))
+            }
+            other => Stop::Host(Box::new(other)),
+        }
+    }
+
+    /// Settles an error which nothing catches, or which nothing may.
+    fn settle_last_error(&mut self, re: RuntimeError, built_ins: BuiltInFrames) -> Stop {
+        if re.ends_run() && self.current_vat != VatId::ROOT {
+            let stack = if is_engine_failure(&re) {
+                Vec::new()
+            } else {
+                self.capture_stack(re.span().cloned(), built_ins)
+            };
+            self.end_vat(self.current_vat, VatEnding::from_runtime_error(&re, stack));
+            return Stop::EndedVat(Box::new(Some(EvalError::Runtime(re))));
+        }
+        if re.ends_run() {
+            if !self.is_repl {
+                end_all_children_of(self.vats, self.heap, VatId::ROOT);
+            }
+        } else if self.call_stack[1..]
+            .iter()
+            .any(|f| !f.code.is_internal && !f.is_transparent)
+        {
+            // Nothing sees the error itself, but as it leaves a function of the program's,
+            // it takes a number, which a session goes on from.
+            let vat = self.vats.get_mut(self.current_vat);
+            vat.expect("active vat present").alloc_iota_id();
+        }
+        let re = self.relocate_if_system_error(re, built_ins);
+        Stop::Host(Box::new(EvalError::Runtime(re)))
+    }
+
+    fn end_vat(&mut self, vat_id: VatId, ending: VatEnding) {
+        end_vat_tree(self.vats, self.heap, vat_id, ending);
+    }
+
+    /// Makes `err` the error of a call at `call_site`, which the callee's own code had no
+    /// part in: its arguments, say.
+    fn error_of_call(&self, err: RuntimeError, call_site: Site, built_ins: &CallBuiltIns) -> Stop {
+        Stop::raised(self.error_at(err, call_site), built_ins.for_call.clone())
+    }
+
+    /// Makes `err` an error in a built-in, which has a frame of its own.
+    fn error_in(&self, err: EvalError, name: impl Into<BuiltInName>, source: &'static str) -> Stop {
+        Stop::raised(err, BuiltInFrames::single(name, source))
+    }
+
+    /// Places at `call_site`, with the built-in frames it should have, an error returned
+    /// by a built-in method or function (applying Rules 1, 2, and 4).
+    fn error_of_builtin_call(
+        &self,
+        err: EvalError,
+        call_site: Site,
+        name: &Wtf8String,
+        source: &'static str,
+        is_intrinsics: bool,
+        built_ins: &CallBuiltIns,
+    ) -> Stop {
+        let err = attach_span(err, || self.span_at(call_site));
+        match err {
+            EvalError::Runtime(ref re)
+                if !re.is_of_call()
+                    && !is_missing_method_problem(re, is_intrinsics, name.as_ascii())
+                    && !built_ins.is_callback =>
+            {
+                self.error_in(err, name.clone(), source)
+            }
+            _ => Stop::raised(err, built_ins.for_call.clone()),
+        }
+    }
+
+    /// Returns the `call_stack` base index of the currently active vat call
+    /// (`0` when running at the root).
+    fn active_vat_call_base(&self) -> usize {
+        self.vat_calls.last().map_or(0, |call| call.call_base)
+    }
 
     /// Relocates an uncaught runtime error arising inside system Flan (called
     /// from user code) to the first non-built-in frame's span, matching JS
@@ -502,6 +914,12 @@ impl<'a> Vm<'a> {
         self.call_stack
             .last_mut()
             .expect("VM always has an active call frame")
+    }
+
+    /// Returns how many of the current vat's calls are in progress. They're all of those since
+    /// the call into it, as a vat which waits takes no call, and so is there only once.
+    fn vat_depth(&self) -> usize {
+        self.call_stack.len() - self.active_vat_call_base()
     }
 
     #[inline]
@@ -662,15 +1080,8 @@ impl<'a> Vm<'a> {
     }
 
     fn end_interrupted_vats(&mut self) {
-        let mut interrupted: Vec<VatId> = Vec::new();
-        for cont in self.cont_stack.iter().rev() {
-            if let Cont::VatCall(call) = cont
-                && call.callee_vat != VatId::ROOT
-                && !interrupted.contains(&call.callee_vat)
-            {
-                interrupted.push(call.callee_vat);
-            }
-        }
+        let calls = self.vat_calls.iter().rev();
+        let interrupted: Vec<VatId> = calls.map(|call| call.callee_vat).collect();
         // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
         // before releasing any children so nested call-chain vats do not get
         // overwritten with `EndedByController`.
@@ -689,6 +1100,77 @@ impl<'a> Vm<'a> {
         }
     }
 
+    /// Collects garbage, if enough has been made since the last time: what nothing holds, of
+    /// the frames, [`Self::held`], and the rest. `current_val` is held too, being the value
+    /// which a function that's just ended returns.
+    #[inline]
+    fn collect_if_due(&mut self, current_val: Option<&RuntimeValue>) {
+        if self.heap.should_gc_with_vats(self.vats) {
+            self.collect(current_val);
+        }
+    }
+
+    /// Collects garbage. (This is apart from [`Self::collect_if_due`] so that what it has isn't
+    /// on the stack in each block.)
+    #[cold]
+    #[inline(never)]
+    fn collect(&mut self, current_val: Option<&RuntimeValue>) {
+        let top_level = self.top_level;
+        let last_value = self.last_value;
+        let extra_gc_roots = self.extra_gc_roots;
+        let call_stack = &self.call_stack;
+        let entering = &self.entering;
+        let held = &self.held;
+        let active_forwarder_reads = &self.active_forwarder_reads;
+        let checkpoint = self.checkpoint.as_deref();
+        let current_vat = self.current_vat;
+
+        self.heap.collect_garbage_with_vats(self.vats, |marker| {
+            marker.mark_vat_id(current_vat);
+            for entry in top_level.values() {
+                match &entry.slot {
+                    TopLevelSlot::Val(v) => marker.mark_opt_value(v),
+                    TopLevelSlot::Cell(cid) => marker.mark_cell(*cid),
+                }
+            }
+            marker.mark_opt_value(last_value);
+            for root in extra_gc_roots {
+                marker.mark_value(root);
+            }
+            for (reader, fwd) in active_forwarder_reads {
+                if let Some(r) = reader {
+                    marker.mark_value(&RuntimeValue::FormatReader(r.clone()));
+                }
+                marker.mark_value(&RuntimeValue::Forwarder(fwd.clone()));
+            }
+            for frame in call_stack.iter().chain(entering) {
+                marker.mark_vat_id(frame.vat_id);
+                marker.mark_code_unit(&frame.code);
+                if let Some(fid) = frame.func_id {
+                    marker.mark_func(fid);
+                }
+                if let Some(env) = frame.class_env {
+                    env.trace_gc(marker);
+                }
+                for slot in &frame.locals {
+                    match slot {
+                        LocalSlot::Val(v) => marker.mark_opt_value(v),
+                        LocalSlot::Cell(cid) => marker.mark_cell(*cid),
+                    }
+                }
+            }
+            for val in held {
+                marker.mark_value(val);
+            }
+            if let Some(v) = current_val {
+                marker.mark_value(v);
+            }
+            if let Some(cp) = checkpoint {
+                marker.mark_checkpoint(cp);
+            }
+        });
+    }
+
     // -----------------------------------------------------------------------
     // Expressions
     //
@@ -697,13 +1179,841 @@ impl<'a> Vm<'a> {
     // them at each level.
     // -----------------------------------------------------------------------
 
+    /// Evaluates an expression of the current frame's code, which `code` is.
+    fn eval(&mut self, code: &CodeUnit, expr_id: ExprId) -> Evaluated {
+        let expr = &code.exprs[expr_id.0 as usize];
+        let site = Site::Expr(expr_id);
+        self.check_stack()?;
+        let result = match expr {
+            CompiledExpr::Placeholder => unreachable!("placeholder expr never evaluated"),
+            CompiledExpr::Literal(idx) => return Ok(Some(code.const_pool[idx.0 as usize].clone())),
+            CompiledExpr::Void => return Ok(None),
+            CompiledExpr::Var { loc, name, span } => return self.eval_var(*loc, name, span),
+            CompiledExpr::Unary(e) => self.eval_unary(code, e, site),
+            CompiledExpr::Binary(e) => self.eval_binary(code, e, site),
+            CompiledExpr::Logical(e) => self.eval_logical(code, e),
+            CompiledExpr::VoidWrangler { operands, .. } => self.eval_void_wrangler(code, operands),
+            CompiledExpr::IsPresent { expr, .. } => self.eval_is_present(code, *expr, true),
+            CompiledExpr::IsVoid { expr, .. } => self.eval_is_present(code, *expr, false),
+            CompiledExpr::If(e) => self.eval_if(code, e),
+            CompiledExpr::Block(e) => self.eval_block(code, expr_id, e),
+            CompiledExpr::Loop { body, .. } => self.eval_loop(code, *body),
+            CompiledExpr::Try(e) => self.eval_try(code, e),
+            CompiledExpr::Throw(e) => self.eval_throw(code, e),
+            CompiledExpr::Get(e) => self.eval_get(code, e, site),
+            CompiledExpr::Call(e) => self.eval_call(code, expr_id, e),
+            CompiledExpr::Index(e) => self.eval_index(code, e, site),
+            CompiledExpr::MessageLiteral(e) => self.eval_message(code, expr_id, e),
+            CompiledExpr::ApplyParts(e) => self.eval_apply_parts(code, expr_id, e),
+            CompiledExpr::ApplyMessage(e) => self.eval_apply_message(code, expr_id, e),
+            CompiledExpr::SuperConstruct(e) => self.eval_super_call(code, e, site),
+            CompiledExpr::SuperGet(e) => self.eval_super_get(e, site),
+            CompiledExpr::SuperMethodCall(e) => self.eval_super_method_call(code, e, site),
+            CompiledExpr::MakeFn(id) => Ok(self.eval_make_fn(*id)?),
+            CompiledExpr::MakeClass(id) => self.eval_class(code, *id),
+            CompiledExpr::StaticRef(e) => self.eval_static_ref(code, e),
+            CompiledExpr::Return(e) => self.eval_return(code, e),
+            CompiledExpr::LocalBreak(e) => self.eval_break(code, e),
+            CompiledExpr::RecordChain { base, steps } => self.eval_record_chain(code, *base, steps),
+            CompiledExpr::SpanWrap { expr, .. } => self.eval(code, *expr),
+        };
+        self.locating(result, expr.span())
+    }
+
+    #[inline(never)]
+    fn eval_var(&self, loc: VarLoc, name: &Wtf8String, span: &Span) -> Evaluated {
+        Ok(self.read_var_loc(loc, name, span)?)
+    }
+
+    /// Evaluates an expression which must have a value: `use_desc` and `span` say what it's
+    /// for and where, and `outer_span` where that's part of, if it has no span itself.
+    #[inline]
+    fn eval_value(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: ExprId,
+        use_desc: &str,
+        span: &Span,
+        outer_span: &Span,
+    ) -> Result<RuntimeValue, Stop> {
+        match self.eval(code, expr_id)? {
+            Some(val) => Ok(val),
+            None => Err(self.void_stop(use_desc, span_or(span, outer_span))),
+        }
+    }
+
+    /// Evaluates an expression which must have a `boolean`, as a test.
+    #[inline]
+    fn eval_test(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: ExprId,
+        span: &Span,
+        outer_span: &Span,
+    ) -> Result<bool, Stop> {
+        match self.eval(code, expr_id)? {
+            Some(RuntimeValue::Data(Value::Boolean(val))) => Ok(val),
+            other => Err(self.not_a_test(other, span_or(span, outer_span))),
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn void_stop(&self, use_desc: &str, span: &Span) -> Stop {
+        self.void_used(use_desc, span).into()
+    }
+
+    /// Makes the error of a test which isn't a `boolean`.
+    #[cold]
+    #[inline(never)]
+    fn not_a_test(&self, val: Option<RuntimeValue>, span: &Span) -> Stop {
+        let err = self.require_test(val, span);
+        err.expect_err("it's not a `boolean`").into()
+    }
+
+    #[inline(never)]
+    fn eval_unary(&mut self, code: &CodeUnit, e: &CompiledUnary, site: Site) -> Evaluated {
+        let use_desc = "the receiver of a method call";
+        let val = self.eval_value(code, e.operand, use_desc, &e.span, &e.span)?;
+        self.unary_op(e.op, val, site)
+    }
+
+    #[inline(never)]
+    fn eval_binary(&mut self, code: &CodeUnit, e: &CompiledBinary, site: Site) -> Evaluated {
+        let use_desc = "a method argument";
+        let left = self.eval_value(code, e.left, use_desc, &e.left_span, &e.span)?;
+        self.hold(left);
+        let right = self.eval_value(code, e.right, use_desc, &e.right_span, &e.span)?;
+        let left = self.unhold();
+        self.binary_op(e.op, left, right, site)
+    }
+
+    #[inline(never)]
+    fn eval_logical(&mut self, code: &CodeUnit, e: &CompiledLogical) -> Evaluated {
+        let mut val = self.eval_test(code, e.left, &e.left_span, &e.span)?;
+        if val == e.is_and {
+            val = self.eval_test(code, e.right, &e.right_span, &e.span)?;
+        }
+        Ok(Some(boolean(val)))
+    }
+
+    #[inline(never)]
+    fn eval_void_wrangler(&mut self, code: &CodeUnit, operands: &[ExprId]) -> Evaluated {
+        for operand in operands {
+            if let Some(val) = self.eval(code, *operand)? {
+                return Ok(Some(val));
+            }
+        }
+        Ok(None)
+    }
+
+    #[inline(never)]
+    fn eval_is_present(&mut self, code: &CodeUnit, expr_id: ExprId, wanted: bool) -> Evaluated {
+        let is_present = self.eval(code, expr_id)?.is_some();
+        Ok(Some(boolean(is_present == wanted)))
+    }
+
+    #[inline(never)]
+    fn eval_if(&mut self, code: &CodeUnit, e: &CompiledIf) -> Evaluated {
+        if self.eval_test(code, e.test, &e.test_span, &e.span)? {
+            return self.eval(code, e.then_branch);
+        }
+        match e.else_branch {
+            Some(branch) => self.eval(code, branch),
+            None => Ok(None),
+        }
+    }
+
+    /// Evaluates the body of a loop, until a `break` or something else leaves it.
+    #[inline(never)]
+    fn eval_loop(&mut self, code: &CodeUnit, body: ExprId) -> Evaluated {
+        loop {
+            self.eval(code, body)?;
+            self.collect_if_due(None);
+            self.check_interrupt()?;
+        }
+    }
+
+    #[inline(never)]
+    fn eval_get(&mut self, code: &CodeUnit, e: &CompiledGet, site: Site) -> Evaluated {
+        let use_desc = "the receiver of a getter call";
+        let recv = self.eval_value(code, e.target, use_desc, &e.span, &e.span)?;
+        self.get(recv, &e.name, &e.method_name, site)
+    }
+
+    #[inline(never)]
+    fn eval_index(&mut self, code: &CodeUnit, e: &CompiledIndex, site: Site) -> Evaluated {
+        let use_desc = "the receiver of a bracket form";
+        let recv = self.eval_value(code, e.target, use_desc, &e.span, &e.span)?;
+        self.hold(recv);
+        let key = self.eval_value(code, e.key, "a bracket key", &e.key_span, &e.span)?;
+        let recv = self.unhold();
+        self.index(recv, key, site)
+    }
+
+    #[inline(never)]
+    fn eval_call(&mut self, code: &CodeUnit, expr_id: ExprId, e: &CompiledCall) -> Evaluated {
+        let Some(recv) = self.eval(code, e.target)? else {
+            return Err(self.void_stop(receiver_use_desc(e.name.as_ref()), &e.span));
+        };
+        self.hold(recv);
+        let use_desc = || match e.is_escape_call {
+            true => "the value of a `break` or `return`",
+            false => arg_use_desc(e.name.as_ref()),
+        };
+        let (pos_args, keywords) =
+            self.eval_args(code, &e.pos_args, &e.kw_args, &e.span, use_desc)?;
+        let recv = self.unhold();
+        let built_ins = self.built_ins_of_call(expr_id);
+        let site = Site::Expr(expr_id);
+        self.call(recv, e.name.clone(), pos_args, keywords, site, built_ins)
+    }
+
+    /// Evaluates the arguments of a call at `span`, each held as the next are evaluated.
+    /// `use_desc` says what one's for.
+    #[inline(never)]
+    fn eval_args(
+        &mut self,
+        code: &CodeUnit,
+        pos_args: &[PosArg],
+        kw_args: &[KwArg],
+        span: &Span,
+        use_desc: impl Fn() -> &'static str,
+    ) -> Result<(Vec<RuntimeValue>, BTreeMap<Wtf8String, RuntimeValue>), Stop> {
+        let base = self.held.len();
+        for (expr_id, arg_span) in pos_args {
+            let Some(val) = self.eval(code, *expr_id)? else {
+                return Err(self.void_stop(use_desc(), span_or(arg_span, span)));
+            };
+            self.hold(val);
+        }
+        for (_, expr_id, arg_span) in kw_args {
+            let val = self.eval_value(code, *expr_id, "a keyword argument", arg_span, span)?;
+            self.hold(val);
+        }
+        let mut pos_vals = self.held.split_off(base);
+        let mut keywords = BTreeMap::new();
+        if !kw_args.is_empty() {
+            let kw_vals = pos_vals.drain(pos_args.len()..);
+            keywords.extend(kw_args.iter().map(|(key, ..)| key.clone()).zip(kw_vals));
+        }
+        Ok((pos_vals, keywords))
+    }
+
+    #[inline(never)]
+    fn eval_message(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: ExprId,
+        e: &CompiledMessageLiteral,
+    ) -> Evaluated {
+        let use_desc = || "a message argument";
+        let (pos_args, keywords) =
+            self.eval_args(code, &e.pos_args, &e.kw_args, &e.span, use_desc)?;
+        self.make_message(expr_id, e.name.clone(), pos_args, keywords)
+    }
+
+    #[inline(never)]
+    fn eval_super_call(
+        &mut self,
+        code: &CodeUnit,
+        e: &CompiledSuperConstruct,
+        site: Site,
+    ) -> Evaluated {
+        let use_desc = || "a method argument";
+        let (pos_args, keywords) =
+            self.eval_args(code, &e.pos_args, &e.kw_args, &e.span, use_desc)?;
+        self.eval_super_construct(pos_args, keywords, site)
+    }
+
+    /// The frame's own class environment holds `this`.
+    #[inline(never)]
+    fn eval_super_method_call(
+        &mut self,
+        code: &CodeUnit,
+        e: &CompiledSuperMethodCall,
+        site: Site,
+    ) -> Evaluated {
+        let (this, class) = self.read_super_locs(e.this_loc, e.class_loc, &e.span)?;
+        let use_desc = || arg_use_desc(Some(&e.name));
+        let (pos_args, keywords) =
+            self.eval_args(code, &e.pos_args, &e.kw_args, &e.span, use_desc)?;
+        self.dispatch_super_method(this, class, e.name.clone(), pos_args, keywords, site)
+    }
+
+    #[inline(never)]
+    fn eval_super_get(&mut self, e: &CompiledSuperGet, site: Site) -> Evaluated {
+        let (this, class) = self.read_super_locs(e.this_loc, e.class_loc, &e.span)?;
+        let name = e.method_name.clone();
+        self.dispatch_super_method(this, class, name, Vec::new(), BTreeMap::new(), site)
+    }
+
+    #[inline(never)]
+    fn eval_static_ref(&mut self, code: &CodeUnit, e: &CompiledStaticRef) -> Evaluated {
+        let this = match e.this_loc {
+            Some(loc) => self.read_implied_var(loc, "this", &e.span)?,
+            None => None,
+        };
+        let target = self.eval(code, e.target)?;
+        Ok(self.eval_static_ref_target(e, target, this)?)
+    }
+
+    #[inline(never)]
+    fn eval_return(&mut self, code: &CodeUnit, e: &CompiledReturn) -> Evaluated {
+        if e.is_tail {
+            return Ok(None);
+        }
+        let val = self.eval_escape(code, e.expr, e.optional, &e.expr_span, &e.span)?;
+        Err(Stop::Return(val))
+    }
+
+    #[inline(never)]
+    fn eval_break(&mut self, code: &CodeUnit, e: &CompiledLocalBreak) -> Evaluated {
+        if e.is_tail {
+            return Ok(None);
+        }
+        let val = self.eval_escape(code, e.expr, e.optional, &e.expr_span, &e.span)?;
+        let target_block = e.target_block;
+        Err(Stop::Break { target_block, val })
+    }
+
+    /// Evaluates the value, if there is one, which a `return` or `break` gives.
+    fn eval_escape(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: Option<ExprId>,
+        is_optional: bool,
+        expr_span: &Option<Span>,
+        span: &Span,
+    ) -> Evaluated {
+        let Some(expr_id) = expr_id else {
+            return Ok(None);
+        };
+        let val = self.eval(code, expr_id)?;
+        if val.is_none() && !is_optional {
+            return Err(self.void_escape_error(expr_span.as_ref(), span).into());
+        }
+        Ok(val)
+    }
+
     // -----------------------------------------------------------------------
     // Blocks and statements
     // -----------------------------------------------------------------------
 
+    #[inline(never)]
+    fn eval_block(&mut self, code: &CodeUnit, expr_id: ExprId, e: &CompiledBlock) -> Evaluated {
+        let val = if e.breaker.is_none() && !e.is_break_target {
+            self.run_block(code, &e.stmts, e.result.as_ref())?
+        } else {
+            self.run_block_to_break(code, expr_id, e)?
+        };
+        match &e.result {
+            Some(result) if val.is_none() && !result.optional => {
+                let span = span_or(&result.expr_span, &e.span);
+                Err(self.void_stop("the result of this block", span))
+            }
+            _ => Ok(val),
+        }
+    }
+
+    /// Runs a block which a `break` may leave.
+    #[inline(never)]
+    fn run_block_to_break(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: ExprId,
+        e: &CompiledBlock,
+    ) -> Evaluated {
+        let base = self.held.len();
+        let breaker_id = e.breaker.as_ref().map(|(slot, name)| {
+            let iota_id = self.breaker_iota_id(e.is_breaker_reachable);
+            self.bind_breaker(*slot, iota_id, name.clone())
+        });
+        let outcome = self.run_block(code, &e.stmts, e.result.as_ref());
+        if let Some(breaker_id) = breaker_id {
+            self.heap.finish_breaker(breaker_id);
+        }
+        let val = match outcome {
+            Err(Stop::Break { target_block, val }) if target_block == expr_id => val,
+            Err(Stop::Breaker { id, val }) if breaker_id == Some(id) => val,
+            other => return other,
+        };
+        self.held.truncate(base);
+        Ok(val)
+    }
+
+    #[inline(never)]
+    fn run_block(
+        &mut self,
+        code: &CodeUnit,
+        stmts: &[StmtId],
+        result: Option<&CompiledBlockResult>,
+    ) -> Evaluated {
+        for stmt_id in stmts {
+            self.collect_if_due(None);
+            self.run_stmt(code, *stmt_id)?;
+        }
+        self.collect_if_due(None);
+        match result {
+            Some(result) => self.eval(code, result.expr),
+            None => Ok(None),
+        }
+    }
+
+    #[inline(never)]
+    fn run_stmt(&mut self, code: &CodeUnit, stmt_id: StmtId) -> Result<(), Stop> {
+        let site = Site::Stmt(stmt_id);
+        match &code.stmts[stmt_id.0 as usize] {
+            CompiledStmt::Placeholder => unreachable!("placeholder stmt"),
+            CompiledStmt::Expr(expr_id) => self.eval(code, *expr_id).map(|_| ()),
+            CompiledStmt::Const(s) => self.run_const(code, s, site),
+            CompiledStmt::Let(s) => self.run_let(code, s, site),
+            CompiledStmt::Assign(s) => self.run_assign(code, s, site),
+            CompiledStmt::FuncsRun { entries } => Ok(self.eval_funcs_run(entries)?),
+            CompiledStmt::DefRun { entries, span } => self.run_definitions(code, entries, span),
+            CompiledStmt::MemberGuard { guard, mode } => self.run_member_guard(guard, mode, site),
+        }
+    }
+
+    #[inline(never)]
+    fn run_const(&mut self, code: &CodeUnit, s: &CompiledConst, site: Site) -> Result<(), Stop> {
+        let guard = self.eval_stmt_guard(s.guard.as_ref(), &s.stmt_span)?;
+        let val = self.eval_for_stmt(code, s.value, &s.stmt_span)?;
+        if val.is_none() && !s.optional {
+            let span = span_or(&s.value_span, &s.stmt_span);
+            return Err(self.void_stop("the value of a `const`", span));
+        }
+        self.check_stmt_guard(&guard, &val, site)?;
+        self.frame_mut().locals[s.slot as usize] = LocalSlot::Val(val);
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn run_let(&mut self, code: &CodeUnit, s: &CompiledLet, site: Site) -> Result<(), Stop> {
+        let guard = self.eval_stmt_guard(s.guard.as_ref(), &s.stmt_span)?;
+        let mut val = None;
+        if let (Some(value), Some(value_span)) = (s.value, &s.value_span) {
+            val = self.eval_for_stmt(code, value, &s.stmt_span)?;
+            if val.is_none() && !s.optional {
+                let span = span_or(value_span, &s.stmt_span);
+                return Err(self.void_stop("the value of a `let`", span));
+            }
+            self.check_stmt_guard(&guard, &val, site)?;
+        }
+        self.bind_let(s.slot, s.boxed, guard, val);
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn run_assign(&mut self, code: &CodeUnit, s: &CompiledAssign, site: Site) -> Result<(), Stop> {
+        let guard = match &s.guard_mode {
+            AssignGuardMode::Normal | AssignGuardMode::PendingGuardedArg => None,
+            AssignGuardMode::CheckedConstInit { guard, .. }
+            | AssignGuardMode::InitGuardedCell { guard, .. } => Some(self.eval_guard_ref(guard)?),
+            AssignGuardMode::SlotChecked { guard_slot, .. } => {
+                let LocalSlot::Val(Some(guard)) = &self.frame().locals[*guard_slot as usize] else {
+                    unreachable!("pre-evaluated const member guard present");
+                };
+                Some(guard.clone())
+            }
+        };
+        let val = self.eval_for_stmt(code, s.value, &s.span)?;
+        self.assign(s, guard, val, site)
+    }
+
+    /// Evaluates the value of the statement at `span`. (Its guard needn't be held meanwhile: a
+    /// guard's name is that of a variable which can't change, and that holds it.)
+    #[inline]
+    fn eval_for_stmt(&mut self, code: &CodeUnit, expr_id: ExprId, span: &Span) -> Evaluated {
+        let val = self.eval(code, expr_id);
+        self.locating(val, span)
+    }
+
+    /// Checks the value of a declaration or an assignment, if it has both a guard and a
+    /// value.
+    fn check_stmt_guard(
+        &mut self,
+        guard: &Option<RuntimeValue>,
+        val: &Option<RuntimeValue>,
+        site: Site,
+    ) -> Result<(), Stop> {
+        match (guard, val) {
+            (Some(guard), Some(val)) => self.check_guard(guard, val, site, &GuardedCall::NONE),
+            _ => Ok(()),
+        }
+    }
+
     // -----------------------------------------------------------------------
     // `try` and `throw`
     // -----------------------------------------------------------------------
+
+    #[inline(never)]
+    fn eval_try(&mut self, code: &CodeUnit, e: &CompiledTry) -> Evaluated {
+        let base = self.held.len();
+        let mut result = self.eval_handled(code, e.body, &e.enclosing_span);
+        self.held.truncate(base);
+        if let Some(handler) = e.handler
+            && let Err(Stop::Error(err)) = result
+        {
+            let err = self.renumber_internal_error(err);
+            if let Some(slot) = e.catch_slot {
+                let val = Some(RuntimeValue::Error(err));
+                self.frame_mut().locals[slot as usize] = LocalSlot::Val(val);
+            }
+            result = match e.finally_block {
+                Some(_) => self.eval_handled(code, handler, &e.enclosing_span),
+                None => self.eval(code, handler),
+            };
+            self.held.truncate(base);
+        }
+        match e.finally_block {
+            Some(finally_block) => self.finish_with(code, result, finally_block),
+            None => result,
+        }
+    }
+
+    /// Evaluates an expression with something around it which sees an error, so that one
+    /// raised in it is an `Error` as this returns.
+    #[inline(never)]
+    fn eval_handled(&mut self, code: &CodeUnit, expr_id: ExprId, span: &Span) -> Evaluated {
+        self.handlers += 1;
+        let mut result = self.eval(code, expr_id);
+        if let Err(mut stop) = result {
+            self.locate(&mut stop, span);
+            result = Err(self.settle(stop));
+        }
+        self.handlers -= 1;
+        result
+    }
+
+    /// Evaluates a `finally`, and then goes on with what the `try` came to: `result`.
+    /// Nothing more runs of a vat which has ended.
+    #[inline(never)]
+    fn finish_with(
+        &mut self,
+        code: &CodeUnit,
+        result: Evaluated,
+        finally_block: ExprId,
+    ) -> Evaluated {
+        let kept = match &result {
+            Ok(val) => val.clone(),
+            Err(Stop::EndedVat(_) | Stop::Host(_)) => return result,
+            Err(_) if self.vats.is_ended(self.current_vat) => return result,
+            Err(stop) => stop.held_value(),
+        };
+        self.keeping(kept, |vm| vm.eval(code, finally_block))?;
+        result
+    }
+
+    #[inline(never)]
+    fn eval_throw(&mut self, code: &CodeUnit, e: &CompiledThrow) -> Evaluated {
+        let use_desc = "the problem of a `throw`";
+        let problem = self.eval_value(code, e.problem, use_desc, &e.problem_span, &e.span)?;
+        let error_span = span_or(&e.problem_span, &e.span);
+        let Some((keywords, kw_span)) = &e.keywords else {
+            return Err(self.throw(problem, error_span, &e.span));
+        };
+        self.check_problem(&problem, true, error_span)?;
+        self.hold(problem);
+        let use_desc = "the keyword arguments of a `throw`";
+        let keywords = self.eval_value(code, *keywords, use_desc, kw_span, &e.span)?;
+        let problem = self.unhold();
+        Err(self.throw_with(problem, keywords, span_or(kw_span, &e.span), &e.span)?)
+    }
+
+    /// Checks that a value is one which can be the problem of a `throw`.
+    fn check_problem(&self, problem: &RuntimeValue, braced: bool, span: &Span) -> Result<(), Stop> {
+        if matches!(
+            problem,
+            RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_)
+        ) {
+            return Ok(());
+        }
+        let err = problem_err(Problem::ThrowWrongValue {
+            class_name: Wtf8String::from(problem.class_name().as_ref()),
+            braced,
+        });
+        Err(EvalError::Runtime(err.with_span(self.stamp(span))).into())
+    }
+
+    /// Throws a problem, or an `Error` which there is already.
+    #[inline(never)]
+    fn throw(&mut self, problem: RuntimeValue, error_span: &Span, span: &Span) -> Stop {
+        if let RuntimeValue::Error(err) = problem {
+            return Stop::Error(err);
+        }
+        if let Err(stop) = self.check_problem(&problem, false, error_span) {
+            return stop;
+        }
+        let stack = self.capture_stack(Some(self.stamp(span)), BuiltInFrames::default());
+        Stop::Error(self.make_error_object(problem, None, ErrorStack::Raw(stack)))
+    }
+
+    /// Throws a problem with the `cause` and `stack` which its keywords give.
+    #[inline(never)]
+    fn throw_with(
+        &mut self,
+        problem: RuntimeValue,
+        kw_val: RuntimeValue,
+        kw_span: &Span,
+        span: &Span,
+    ) -> Result<Stop, Stop> {
+        self.check_part(
+            is_record(&kw_val),
+            "keyword arguments",
+            "Record",
+            &kw_val,
+            kw_span,
+        )?;
+        let collected = record_map(&kw_val);
+        let unknown: Vec<Wtf8String> = collected
+            .keys()
+            .filter(|k| !matches!(k.as_ascii(), Some("cause" | "stack")))
+            .cloned()
+            .collect();
+        if !unknown.is_empty() {
+            return Err(Stop::from(EvalError::Runtime(
+                problem_err(Problem::ThrowKeywordUnknown { keys: unknown })
+                    .with_span(self.stamp(span)),
+            )));
+        }
+        let mut cause: Option<Arc<ErrorObject>> = None;
+        let mut stack: Option<ErrorStack> = None;
+        for (key, kw_val) in &collected {
+            match key.as_ascii() {
+                Some("cause") => {
+                    let RuntimeValue::Error(e) = kw_val else {
+                        return Err(Stop::from(EvalError::Runtime(
+                            problem_err(Problem::ThrowCauseNotError {
+                                class_name: Wtf8String::from(kw_val.class_name().as_ref()),
+                            })
+                            .with_span(self.stamp(span)),
+                        )));
+                    };
+                    cause = Some(Arc::clone(e));
+                }
+                Some("stack") => {
+                    if !matches!(
+                        kw_val,
+                        RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+                    ) {
+                        return Err(Stop::from(EvalError::Runtime(
+                            problem_err(Problem::ThrowStackNotArray {
+                                class_name: Wtf8String::from(kw_val.class_name().as_ref()),
+                            })
+                            .with_span(self.stamp(span)),
+                        )));
+                    }
+                    match validate_stack_array(kw_val) {
+                        Ok(arr) => stack = Some(ErrorStack::Value(arr)),
+                        Err(why) => {
+                            return Err(Stop::from(EvalError::Runtime(
+                                problem_err(Problem::ThrowStackNotWellFormed {
+                                    why: Wtf8String::from(why),
+                                })
+                                .with_span(self.stamp(span)),
+                            )));
+                        }
+                    }
+                }
+                _ => unreachable!("every keyword was checked above"),
+            }
+        }
+        let stack = stack.unwrap_or_else(|| {
+            let span = Some(self.stamp(span));
+            ErrorStack::Raw(self.capture_stack(span, BuiltInFrames::default()))
+        });
+        Ok(Stop::Error(self.make_error_object(problem, cause, stack)))
+    }
+
+    /// Assigns `new_val` by the statement `stmt`. `guard` is the one which the statement itself
+    /// evaluated or read, if any.
+    #[inline(never)]
+    fn assign(
+        &mut self,
+        stmt: &CompiledAssign,
+        guard: Option<RuntimeValue>,
+        new_val: Option<RuntimeValue>,
+        site: Site,
+    ) -> Result<(), Stop> {
+        let CompiledAssign {
+            target,
+            ref name,
+            optional,
+            target_opt,
+            ref value_span,
+            span: ref stmt_span,
+            member_kind,
+            ref guard_mode,
+            ..
+        } = *stmt;
+        if new_val.is_none() {
+            let use_desc = if !optional {
+                Some(match member_kind {
+                    MemberVarKind::Instance => "the value of an instance variable",
+                    MemberVarKind::Static => "the value of a static variable",
+                    MemberVarKind::Local => "the value of an assignment",
+                })
+            } else if !target_opt {
+                Some("the value of a variable not declared with `?`")
+            } else {
+                None
+            };
+            if let Some(use_desc) = use_desc {
+                return Err(self
+                    .void_used(use_desc, span_or(value_span, stmt_span))
+                    .into());
+            }
+        }
+        let cid = match target {
+            AssignTarget::LocalVal(slot) => {
+                self.frame_mut().locals[slot as usize] = LocalSlot::Val(new_val);
+                return Ok(());
+            }
+            AssignTarget::LocalCell(slot) => {
+                let LocalSlot::Cell(cid) = self.frame().locals[slot as usize] else {
+                    unreachable!("LocalCell slot holds CellId");
+                };
+                cid
+            }
+            AssignTarget::CaptureCell(cap_idx) => {
+                let fid = self
+                    .frame()
+                    .func_id
+                    .expect("CaptureCell inside function frame");
+                let CaptureSlot::Cell(cid) = self.heap.func(fid).captures[cap_idx as usize] else {
+                    unreachable!("CaptureCell holds CellId");
+                };
+                cid
+            }
+            AssignTarget::ClassCaptureCell(cap_idx) => {
+                let cls_id = self
+                    .frame()
+                    .class_env
+                    .expect("ClassCaptureCell inside class member frame")
+                    .definer_cls_id();
+                let CaptureSlot::Cell(cid) =
+                    self.heap.user_class(cls_id).captures[cap_idx as usize]
+                else {
+                    unreachable!("ClassCaptureCell holds CellId");
+                };
+                cid
+            }
+            AssignTarget::LevelCell(slot) => {
+                let env = self
+                    .frame()
+                    .class_env
+                    .expect("LevelCell inside class member frame");
+                let CaptureSlot::Cell(cid) = *self.read_level_slot(env, slot) else {
+                    unreachable!("LevelCell holds CellId");
+                };
+                cid
+            }
+            AssignTarget::TopLevelCell(cid) => cid,
+            AssignTarget::NotAVariable => {
+                return Err(Stop::from(EvalError::Runtime(
+                    problem_err(Problem::NotAVariable {
+                        reference: Wtf8String::from(flan_parse::reference_text_of(name)),
+                    })
+                    .with_span(self.stamp(stmt_span)),
+                )));
+            }
+            AssignTarget::Unbound => {
+                return Err(unbound_variable(name, self.stamp(stmt_span)).into());
+            }
+        };
+
+        let guard = match guard_mode {
+            AssignGuardMode::Normal => self.heap.cell(cid).guard.clone(),
+            _ => guard,
+        };
+        self.check_stmt_guard(&guard, &new_val, site)?;
+        if matches!(guard_mode, AssignGuardMode::InitGuardedCell { .. })
+            && let Some(guard) = guard
+        {
+            self.heap.init_cell_guard(cid, guard);
+        }
+        self.heap
+            .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+        Ok(())
+    }
+
+    /// Does one of the statements which evaluate the guards of a class's members, in a
+    /// constructor.
+    #[inline(never)]
+    fn run_member_guard(
+        &mut self,
+        guard: &CompiledGuardRef,
+        mode: &MemberGuardMode,
+        site: Site,
+    ) -> Result<(), Stop> {
+        let guard = self.eval_guard_ref(guard)?;
+        match mode {
+            MemberGuardMode::StoreLocal(slot) => {
+                self.frame_mut().locals[*slot as usize] = LocalSlot::Val(Some(guard));
+            }
+            MemberGuardMode::CheckCell { level_slot, .. } => {
+                let val = self.heap.cell(self.member_cell(*level_slot)).value.clone();
+                self.check_stmt_guard(&Some(guard), &val, site)?;
+            }
+            MemberGuardMode::InitCell {
+                level_slot,
+                check_span,
+            } => {
+                let cell = self.member_cell(*level_slot);
+                let val = self.heap.cell(cell).value.clone();
+                if check_span.is_some() {
+                    self.check_stmt_guard(&Some(guard.clone()), &val, site)?;
+                }
+                self.heap.init_cell_guard(cell, guard);
+            }
+            MemberGuardMode::StoreStaticGuard {
+                is_helper,
+                fn_idx,
+                arg_idx,
+            } => self.store_static_guard(guard, *is_helper, *fn_idx, *arg_idx),
+        }
+        Ok(())
+    }
+
+    /// Returns the cell of a variable of the object which is being constructed.
+    fn member_cell(&self, level_slot: u32) -> CellId {
+        let env = self.frame().class_env.expect("in a constructor");
+        let CaptureSlot::Cell(cell) = *self.read_level_slot(env, level_slot) else {
+            unreachable!("member level slot holds CellId");
+        };
+        cell
+    }
+
+    fn store_static_guard(
+        &mut self,
+        guard: RuntimeValue,
+        is_helper: bool,
+        fn_idx: u32,
+        arg_idx: Option<u32>,
+    ) {
+        let Some(ClassEnv::Static {
+            receiver_cls_id,
+            level_idx,
+            ..
+        }) = self.frame().class_env
+        else {
+            unreachable!("StoreStaticGuard inside static constructor");
+        };
+        let level =
+            &mut self.heap.user_class_mut(receiver_cls_id).static_levels[level_idx as usize];
+        let guards = if is_helper {
+            let id = level.static_helper_ids[fn_idx as usize];
+            &mut self.heap.func_mut(id).guards
+        } else {
+            &mut level.static_method_guards[fn_idx as usize]
+        };
+        let guards = Rc::make_mut(guards);
+        match arg_idx {
+            Some(i) => guards.arg_guards[i as usize] = Some(guard),
+            None => guards.result_guard = Some(guard),
+        }
+    }
 
     fn read_cell_val(
         &self,
@@ -836,7 +2146,7 @@ impl<'a> Vm<'a> {
     /// Returns the `boolean` which `val`, a test at `span` in the current frame's code, must
     /// be.
     fn require_test(&self, val: Option<RuntimeValue>, span: &Span) -> Result<bool, EvalError> {
-        match self.require_val(val, "an if test", span)? {
+        match val.ok_or_else(|| self.void_used("an if test", span))? {
             RuntimeValue::Data(Value::Boolean(b)) => Ok(b),
             other => Err(EvalError::Runtime(
                 problem_err(Problem::PartWrongClass {
@@ -1048,33 +2358,2347 @@ impl<'a> Vm<'a> {
     // Operators, getters, and calls
     // -----------------------------------------------------------------------
 
+    #[inline(never)]
+    fn unary_op(&mut self, op: UnaryOp, val: RuntimeValue, site: Site) -> Evaluated {
+        let op_name = match op {
+            UnaryOp::Pos => "op +",
+            UnaryOp::Neg => "op -",
+            UnaryOp::Not => "op !",
+            UnaryOp::BitNot => "op ~",
+        };
+        if is_user_defined(&val) {
+            let name = Wtf8String::from(op_name);
+            return self.call(
+                val,
+                Some(name),
+                Vec::new(),
+                BTreeMap::new(),
+                site,
+                CallBuiltIns::none(),
+            );
+        }
+        eval_unary(op, &val)
+            .map(Some)
+            .map_err(|e| self.error_of_op(e, op_name, op_name, site))
+    }
+
+    #[inline(never)]
+    fn index(&mut self, recv: RuntimeValue, key: RuntimeValue, site: Site) -> Evaluated {
+        if is_user_defined(&recv) {
+            let name = Wtf8String::from("op []");
+            return self.call(
+                recv,
+                Some(name),
+                vec![key],
+                BTreeMap::new(),
+                site,
+                CallBuiltIns::none(),
+            );
+        }
+        eval_index(&recv, &key).map_err(|e| self.error_of_op(e, "op []", "op []", site))
+    }
+
+    /// Makes the error of an operator which is a method, `op_name`, of a built-in class.
+    fn error_of_op(
+        &self,
+        err: RuntimeError,
+        op_name: &str,
+        frame_name: &'static str,
+        site: Site,
+    ) -> Stop {
+        let is_missing = is_missing_method_problem(&err, false, Some(op_name));
+        let err = self.error_at(err, site);
+        if is_missing {
+            err.into()
+        } else {
+            self.error_in(err, frame_name, "core:base")
+        }
+    }
+
+    #[inline(never)]
+    fn binary_op(
+        &mut self,
+        op: BinaryOp,
+        left: RuntimeValue,
+        right: RuntimeValue,
+        site: Site,
+    ) -> Evaluated {
+        let infix_name = binary_op_infix_name(op);
+        if op == BinaryOp::As {
+            match right {
+                RuntimeValue::Class(target) => {
+                    return self.coerce(left, CoercionTarget::Class(target), site);
+                }
+                RuntimeValue::Forwarder(target) => {
+                    return self.coerce(left, CoercionTarget::Forwarder(target), site);
+                }
+                _ => {}
+            }
+        }
+        if op == BinaryOp::InstanceOf
+            && let RuntimeValue::Forwarder(target) = right
+        {
+            return self.call_forwarder(
+                target,
+                Wtf8String::from("op instanceof from"),
+                vec![left],
+                BTreeMap::new(),
+                site,
+                CallBuiltIns::single(infix_name, "core:base"),
+            );
+        }
+        if let Some(op_name) = binary_op_method_name(op) {
+            match &left {
+                RuntimeValue::Forwarder(fwd) => {
+                    return self.call_forwarder(
+                        fwd.clone(),
+                        Wtf8String::from(op_name),
+                        vec![right],
+                        BTreeMap::new(),
+                        site,
+                        CallBuiltIns::single(infix_name, "core:base"),
+                    );
+                }
+                RuntimeValue::UserObject(oh) => {
+                    return self.dispatch_user_object_binary_op(
+                        oh.clone(),
+                        infix_name,
+                        op_name,
+                        right,
+                        site,
+                    );
+                }
+                RuntimeValue::Class(ClassObject::UserClass(uh)) => {
+                    return self.dispatch_user_class_binary_op(
+                        uh.clone(),
+                        infix_name,
+                        op_name,
+                        right,
+                        site,
+                    );
+                }
+                _ => {}
+            }
+        }
+        let result = if op == BinaryOp::As {
+            eval_as(&left, &right).map(Some)
+        } else {
+            eval_binary(op, &left, &right)
+        };
+        result.map_err(|e| self.error_in(self.error_at(e, site), infix_name, "core:base"))
+    }
+
+    #[inline(never)]
+    fn get(
+        &mut self,
+        recv: RuntimeValue,
+        name: &Wtf8String,
+        method_name: &Wtf8String,
+        site: Site,
+    ) -> Evaluated {
+        let is_built_in = match &recv {
+            RuntimeValue::UserObject(_) | RuntimeValue::Forwarder(_) => {
+                matches!(name.as_ascii(), Some("class" | "iota"))
+            }
+            RuntimeValue::Class(ClassObject::UserClass(_)) => matches!(
+                name.as_ascii(),
+                Some("class" | "iota" | "name" | "superclass")
+            ),
+            RuntimeValue::Vat(vh) => {
+                if matches!(name.as_ascii(), Some("children" | "ended" | "endReason")) {
+                    return Ok(self.eval_vat_getter(vh, name));
+                }
+                true
+            }
+            _ => true,
+        };
+        if !is_built_in {
+            let name = method_name.clone();
+            return self.call(
+                recv,
+                Some(name),
+                Vec::new(),
+                BTreeMap::new(),
+                site,
+                CallBuiltIns::none(),
+            );
+        }
+        Ok(eval_getter(&recv, name).map_err(|e| attach_span(e, || self.span_at(site)))?)
+    }
+
+    /// Calls the method `method_name` of `recv`, or if there's no name, calls `recv`.
+    /// It's small, as each call of a function in the program has one on the stack.
+    fn call(
+        &mut self,
+        recv: RuntimeValue,
+        method_name: Option<Wtf8String>,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Evaluated {
+        let is_function_call = match &method_name {
+            None => true,
+            Some(name) => name.as_ascii() == Some("op ()"),
+        };
+        match recv {
+            RuntimeValue::Function(fh) if is_function_call => {
+                let f = self.heap.func(fh.id);
+                let (code, func_idx, guards) =
+                    (Rc::clone(&f.code), f.func_idx, Rc::clone(&f.guards));
+                self.call_func_code(
+                    code,
+                    func_idx,
+                    Some(fh.id),
+                    None,
+                    None,
+                    guards,
+                    pos_args,
+                    keywords,
+                    call_site,
+                    built_ins,
+                )
+            }
+            RuntimeValue::UserObject(ref oh) if self.is_own_method(&oh.class, &method_name) => {
+                let name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
+                self.dispatch_user_object_method_with_built_ins(
+                    oh.clone(),
+                    name,
+                    pos_args,
+                    keywords,
+                    call_site,
+                    built_ins,
+                )
+            }
+            recv => self.call_built_in(recv, method_name, pos_args, keywords, call_site, built_ins),
+        }
+    }
+
+    /// Returns whether a method of a user's object is one which its class has written: or if
+    /// it has none of the name, whether an object has no such method of its own.
+    fn is_own_method(&self, class: &UserClassHandle, method_name: &Option<Wtf8String>) -> bool {
+        let Some(name) = method_name else {
+            return true;
+        };
+        let is_universal = matches!(
+            name.as_ascii(),
+            Some(
+                "get class"
+                    | "class"
+                    | "get iota"
+                    | "iota"
+                    | "hash"
+                    | "op :==:"
+                    | "op :<=>:"
+                    | "op =="
+                    | "op <=>"
+            )
+        );
+        let has = || {
+            self.heap
+                .user_class(class.id)
+                .method_table
+                .contains_key(name)
+        };
+        !is_universal && (name.as_ascii() != Some("op as") || has())
+    }
+
+    /// Calls a function's code: checks and binds the arguments, evaluates the body in a frame
+    /// of its own, and checks the result.
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn call_func_code(
+        &mut self,
+        code: Rc<CodeUnit>,
+        func_code_id: FuncCodeId,
+        func_id: Option<FuncId>,
+        class_env: Option<ClassEnv>,
+        method_name: Option<Wtf8String>,
+        guards: Rc<ResolvedFnGuards>,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Evaluated {
+        let (guards, return_breaker) = self.enter_function(
+            code,
+            func_code_id,
+            func_id,
+            class_env,
+            method_name,
+            guards,
+            pos_args,
+            keywords,
+            call_site,
+            built_ins,
+        )?;
+        self.run_function(func_code_id, &guards, return_breaker)
+    }
+
+    /// Checks a call's arguments, and pushes the function's frame with them. Returns its
+    /// guards, and its breaker, if it needs one.
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn enter_function(
+        &mut self,
+        code: Rc<CodeUnit>,
+        func_code_id: FuncCodeId,
+        func_id: Option<FuncId>,
+        class_env: Option<ClassEnv>,
+        method_name: Option<Wtf8String>,
+        guards: Rc<ResolvedFnGuards>,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Result<(Rc<ResolvedFnGuards>, Option<BreakerId>), Stop> {
+        let fc = &code.funcs[func_code_id.0 as usize];
+        check_args(fc, &pos_args, &keywords)
+            .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+        // A function of a `DefRun` may be called before the run's guards are evaluated.
+        let guards = match func_id {
+            Some(fid) if self.heap.func(fid).deferred_guards.is_some() => {
+                self.resolve_deferred_func_guards(fid)?;
+                Rc::clone(&self.heap.func(fid).guards)
+            }
+            _ => guards,
+        };
+        if self.vat_depth() >= MAX_CALL_DEPTH || self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
+            return Err(stack_overflow());
+        }
+        self.check_interrupt()?;
+        let locals = bind_args(fc, pos_args, keywords)
+            .map_err(|e| Stop::from(self.error_at(e, call_site)))?;
+        let return_breaker_slot = fc.return_breaker_slot;
+        let is_breaker_reachable = fc.is_return_breaker_reachable;
+        let mut frame = CallFrame {
+            vat_id: self.current_vat,
+            code: Rc::clone(&code),
+            func_id,
+            class_env,
+            method_name,
+            call_site,
+            is_transparent: false,
+            is_outermost: built_ins.is_outermost,
+            built_ins: built_ins.for_callee.clone(),
+            locals,
+        };
+        if !fc.arg_guard_checks.is_empty() {
+            frame = self.check_arg_guards(fc, &guards, frame, &built_ins)?;
+        }
+        let return_breaker = return_breaker_slot.map(|slot| {
+            let id = self.breaker_iota_id(is_breaker_reachable);
+            let name = Some(Wtf8String::from("break return"));
+            let breaker = self.heap.alloc_breaker(id, self.current_vat, name);
+            let breaker_id = breaker.id;
+            frame.locals[slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(breaker)));
+            breaker_id
+        });
+        self.call_stack.push(frame);
+        Ok((guards, return_breaker))
+    }
+
+    /// Evaluates the body of the function whose frame has just been pushed, and pops it.
+    #[inline(never)]
+    fn run_function(
+        &mut self,
+        func_code_id: FuncCodeId,
+        guards: &ResolvedFnGuards,
+        return_breaker: Option<BreakerId>,
+    ) -> Evaluated {
+        let code = Rc::clone(&self.frame().code);
+        let fc = &code.funcs[func_code_id.0 as usize];
+        let base = self.held.len();
+        let result = match self.eval(&code, fc.body) {
+            Err(Stop::Return(val)) => Ok(val),
+            Err(Stop::Breaker { id, val }) if return_breaker == Some(id) => Ok(val),
+            other => other,
+        };
+        self.held.truncate(base);
+        if let Some(breaker_id) = return_breaker {
+            self.heap.finish_breaker(breaker_id);
+        }
+        // The result is checked in the function's frame, so an error of it has that in its
+        // stack.
+        let result = result.and_then(|val| self.check_result(fc, func_code_id, guards, val));
+        match result {
+            Ok(val) => {
+                self.call_stack.pop();
+                self.collect_if_due(val.as_ref());
+                Ok(val)
+            }
+            Err(stop) => Err(self.leave_function(stop, &fc.body_enclosing_span)),
+        }
+    }
+
+    /// Pops the frame of a function which is being left without a result, and returns the
+    /// reason to go on with. A frame which stack traces leave out is of no function of the
+    /// program's, so the error is for the caller's frame to settle.
+    fn leave_function(&mut self, stop: Stop, span: &Span) -> Stop {
+        let mut stop = stop;
+        if !self.frame().is_transparent {
+            self.locate(&mut stop, span);
+            stop = self.settle(stop);
+            if let Stop::Error(err) = stop {
+                stop = Stop::Error(self.renumber_internal_error(err));
+            }
+        }
+        self.call_stack.pop();
+        stop
+    }
+
+    fn check_result(
+        &mut self,
+        fc: &FuncCode,
+        func_code_id: FuncCodeId,
+        guards: &ResolvedFnGuards,
+        val: Option<RuntimeValue>,
+    ) -> Evaluated {
+        let site = Site::Result(func_code_id);
+        match (&guards.result_guard, &val) {
+            (Some(guard), Some(result)) => {
+                self.check_guard(guard, result, site, &GuardedCall::NONE)?;
+            }
+            (Some(_), None) if !fc.result_guard.as_ref().is_some_and(|g| g.optional) => {
+                return Err(self
+                    .error_at(problem_err(Problem::VoidResult {}), site)
+                    .into());
+            }
+            (None, None) if !fc.result_opt => {
+                let use_desc = "the result of this function";
+                return Err(self.void_used(use_desc, &fc.body_span).into());
+            }
+            _ => {}
+        }
+        Ok(val)
+    }
+
     // -----------------------------------------------------------------------
     // Guards
     // -----------------------------------------------------------------------
+
+    /// Checks a call's arguments with their guards. The errors are the caller's, so the
+    /// callee's frame isn't on the call stack yet: it's in `entering`, which holds what it has.
+    fn check_arg_guards(
+        &mut self,
+        fc: &FuncCode,
+        guards: &ResolvedFnGuards,
+        frame: CallFrame,
+        built_ins: &CallBuiltIns,
+    ) -> Result<CallFrame, Stop> {
+        let call = GuardedCall {
+            built_ins: built_ins.for_callee.clone(),
+            is_outermost: built_ins.is_outermost,
+            is_arg: true,
+        };
+        let call_site = frame.call_site;
+        let at = self.entering.len();
+        self.entering.push(frame);
+        let result = fc.arg_guard_checks.iter().try_for_each(|check| {
+            let arg = match &self.entering[at].locals[check.slot as usize] {
+                LocalSlot::Val(Some(arg)) => arg.clone(),
+                _ => return Ok(()),
+            };
+            match &guards.arg_guards[check.guard_idx as usize] {
+                Some(guard) => self.check_guard(guard, &arg, call_site, &call),
+                None => Ok(()),
+            }
+        });
+        let frame = self.entering.pop().expect("the frame being entered");
+        result.map(|()| frame)
+    }
+
+    /// Checks that `guard` accepts `val`, or fails at `site`. This holds them both.
+    #[inline(never)]
+    fn check_guard(
+        &mut self,
+        guard: &RuntimeValue,
+        val: &RuntimeValue,
+        site: Site,
+        call: &GuardedCall,
+    ) -> Result<(), Stop> {
+        match guard {
+            // A class's `.assertAccepts()` can't be overridden.
+            RuntimeValue::Class(cls) => {
+                if cls.is_instance(val) {
+                    return Ok(());
+                }
+                let err = problem_err(Problem::NotAccepted {
+                    guard_name: Some(cls.name_wtf8()),
+                    class_name: val.class_name_wtf8(),
+                    span: None,
+                });
+                Err(Stop::raised(
+                    self.error_at(err, site),
+                    call.built_ins.clone(),
+                ))
+            }
+            // Nor can a `Guard`'s, and its frame is there only if it calls the program's code.
+            RuntimeValue::Guard(gh) => {
+                let mode = GuardCallMode::Implicit {
+                    outer_built_ins: call.built_ins.clone(),
+                    is_outermost: call.is_outermost,
+                };
+                self.assert_accepts(gh, val, site, &mode)
+            }
+            _ => {
+                let mut built_ins = if call.built_ins.is_empty() {
+                    CallBuiltIns::none()
+                } else {
+                    CallBuiltIns::same(call.built_ins.clone())
+                };
+                built_ins.is_outermost = call.is_outermost;
+                if matches!(guard, RuntimeValue::Forwarder(_)) {
+                    built_ins.is_implicit_guard = true;
+                    built_ins.is_checking_arg = call.is_arg;
+                }
+                let name = Some(Wtf8String::from("assertAccepts"));
+                self.keeping([guard.clone(), val.clone()], |vm| {
+                    let args = vec![val.clone()];
+                    vm.call(guard.clone(), name, args, BTreeMap::new(), site, built_ins)
+                })?;
+                Ok(())
+            }
+        }
+    }
+
+    /// Does what a built-in `Guard`'s `.assertAccepts()` does.
+    fn assert_accepts(
+        &mut self,
+        gh: &GuardHandle,
+        item: &RuntimeValue,
+        site: Site,
+        mode: &GuardCallMode,
+    ) -> Result<(), Stop> {
+        let guard = RuntimeValue::Guard(gh.clone());
+        let accepts = self.keeping([guard.clone(), item.clone()], |vm| {
+            vm.guard_accepts(&guard, item, site, mode)
+        })?;
+        if accepts {
+            return Ok(());
+        }
+        let class_name = item.class_name_wtf8();
+        let err = problem_err(match &gh.span {
+            Some(span) => Problem::NotAccepted {
+                guard_name: None,
+                class_name,
+                span: Some(span.clone()),
+            },
+            None => Problem::NotAccepted {
+                guard_name: Some(gh.name.clone()),
+                class_name,
+                span: None,
+            },
+        });
+        Err(Stop::raised(
+            self.error_at(err, site),
+            mode.own_error_frames(),
+        ))
+    }
+
+    /// Returns whether `guard` accepts `item`: both of which the caller holds, and so holds
+    /// their parts.
+    fn guard_accepts(
+        &mut self,
+        guard: &RuntimeValue,
+        item: &RuntimeValue,
+        site: Site,
+        mode: &GuardCallMode,
+    ) -> Result<bool, Stop> {
+        self.check_stack()?;
+        let raise = |vm: &Self, err| Stop::raised(vm.error_at(err, site), mode.own_error_frames());
+        let gh = match guard {
+            RuntimeValue::Class(cls) => return Ok(cls.is_instance(item)),
+            RuntimeValue::Guard(gh) => gh,
+            RuntimeValue::UserObject(_) | RuntimeValue::Forwarder(_) => {
+                let built_ins = mode.callback_built_ins_for(guard);
+                let name = Some(Wtf8String::from("accepts"));
+                let args = vec![item.clone()];
+                let result =
+                    self.call(guard.clone(), name, args, BTreeMap::new(), site, built_ins)?;
+                return boolean_of(result).map_err(|actual| {
+                    let err = problem_err(Problem::MethodResult {
+                        method_name: Wtf8String::from("accepts"),
+                        expected: Wtf8String::from("a `Boolean`"),
+                        actual,
+                    });
+                    raise(self, err)
+                });
+            }
+            other => {
+                let err = missing_method_error(other, &Wtf8String::from("accepts"));
+                return Err(raise(self, err));
+            }
+        };
+        match self.heap.guard(gh.id).kind.clone() {
+            GuardKind::Exact(expected) => item.data_equals(&expected).map_err(|e| raise(self, e)),
+            GuardKind::Union(members) => {
+                for member in &members {
+                    if self.guard_accepts(member, item, site, mode)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+            GuardKind::ArrayOf(element) => {
+                let is_array = matches!(
+                    item,
+                    RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+                );
+                if !is_array || array_size(item) != array_len(item) {
+                    return Ok(false);
+                }
+                for i in 0..array_len(item) {
+                    let val = array_get(item, i).expect("dense array element exists");
+                    if !self.guard_accepts(&element, &val, site, mode)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            GuardKind::From(predicate) => {
+                let built_ins = mode.callback_built_ins_for(&predicate);
+                let args = vec![item.clone()];
+                let result = self.call(predicate, None, args, BTreeMap::new(), site, built_ins)?;
+                boolean_of(result).map_err(|actual| {
+                    let err = problem_err(Problem::GivenFunctionResult {
+                        callee: Wtf8String::from("function"),
+                        name: Wtf8String::from("from"),
+                        expected: Wtf8String::from("a `Boolean`"),
+                        actual,
+                    });
+                    raise(self, err)
+                })
+            }
+        }
+    }
 
     // -----------------------------------------------------------------------
     // Methods which visit a collection's elements
     // -----------------------------------------------------------------------
 
+    /// Calls `forEach`, `map`, or `filter` of an array, record, string, or blob.
+    fn visit(
+        &mut self,
+        recv: &RuntimeValue,
+        method: &'static str,
+        callback: &RuntimeValue,
+        site: Site,
+    ) -> Evaluated {
+        // What `map` makes is held after these two.
+        self.keeping([recv.clone(), callback.clone()], |vm| {
+            let mut call = |vm: &mut Self, key: Value, val: RuntimeValue| {
+                vm.call(
+                    callback.clone(),
+                    None,
+                    vec![RuntimeValue::Data(key), val],
+                    BTreeMap::new(),
+                    site,
+                    CallBuiltIns::single(method, "core:base"),
+                )
+            };
+            match (recv, method) {
+                (RuntimeValue::Data(Value::String(s)), _) => vm.visit_string(s, method, &mut call),
+                (RuntimeValue::Data(Value::Blob(b)), _) => vm.visit_blob(b, method, &mut call),
+                (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_), _) => {
+                    vm.visit_record(recv, method, &mut call)
+                }
+                _ => vm.visit_array(recv, method, &mut call),
+            }
+        })
+        .map_err(|stop| match stop {
+            Stop::Raised(raised) if raised.err_has_no_place() => {
+                let err = attach_span(raised.err, || self.span_at(site));
+                self.error_in(err, method, "core:base")
+            }
+            other => other,
+        })
+    }
+
+    fn visit_array(
+        &mut self,
+        source: &RuntimeValue,
+        method: &'static str,
+        call: Visitor<'_, Self>,
+    ) -> Evaluated {
+        let mut out = RuntimeArrayBuilder::new();
+        let mut changed = array_len(source) != array_size(source) && method == "filter";
+        let mut pos = 0;
+        while let Some((idx, elem)) = array_present_at(source, pos) {
+            pos += 1;
+            let result = call(self, Value::int(idx), elem.clone())?;
+            match method {
+                "map" => {
+                    out.push_holes(idx - out.len())
+                        .map_err(EvalError::Runtime)?;
+                    changed |= !result.as_ref().is_some_and(|val| val.same_identity(&elem));
+                    match result {
+                        Some(val) => {
+                            self.hold(val.clone());
+                            out.push(val).map_err(EvalError::Runtime)?;
+                        }
+                        None => out.push_holes(1).map_err(EvalError::Runtime)?,
+                    }
+                }
+                "filter" => {
+                    if expect_filter_bool(result)? {
+                        out.push(elem).map_err(EvalError::Runtime)?;
+                    } else {
+                        changed = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if method == "forEach" {
+            return Ok(None);
+        }
+        if !changed {
+            return Ok(Some(source.clone()));
+        }
+        if method == "map" {
+            out.push_holes(array_len(source) - out.len())
+                .map_err(EvalError::Runtime)?;
+        }
+        Ok(Some(out.finish().map_err(EvalError::Runtime)?))
+    }
+
+    fn visit_record(
+        &mut self,
+        source: &RuntimeValue,
+        method: &'static str,
+        call: Visitor<'_, Self>,
+    ) -> Evaluated {
+        let mut out = BTreeMap::new();
+        let mut changed = false;
+        for (key, val) in record_map(source) {
+            let symbol = Value::symbol(key.clone()).map_err(EvalError::Runtime)?;
+            let result = call(self, symbol, val.clone())?;
+            match method {
+                "map" => {
+                    changed |= !result.as_ref().is_some_and(|new| new.same_identity(&val));
+                    if let Some(new) = result {
+                        self.hold(new.clone());
+                        out.insert(key, new);
+                    }
+                }
+                "filter" => {
+                    if expect_filter_bool(result)? {
+                        out.insert(key, val);
+                    } else {
+                        changed = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if method == "forEach" {
+            return Ok(None);
+        }
+        if !changed {
+            return Ok(Some(source.clone()));
+        }
+        Ok(Some(
+            RuntimeValue::from_record_map(out).map_err(EvalError::Runtime)?,
+        ))
+    }
+
+    fn visit_string(
+        &mut self,
+        source: &Wtf8Text,
+        method: &'static str,
+        call: Visitor<'_, Self>,
+    ) -> Evaluated {
+        let mut out = Wtf8Buf::with_capacity(source.code_point_len());
+        let mut out_u16_len = 0;
+        let mut pos = 0;
+        while let Some(ch) = source.code_point_string_at(pos) {
+            let result = call(self, Value::int(pos), RuntimeValue::Data(Value::string(ch)))?;
+            if method == "map" {
+                let new = expect_map_code_point(result)?;
+                out_u16_len = check_string_map_utf16_bound(out_u16_len, new)?;
+                out.push_code_point(new).expect("valid code point");
+            }
+            pos += 1;
+        }
+        Ok((method == "map").then(|| RuntimeValue::Data(Value::string(out.into_string()))))
+    }
+
+    fn visit_blob(
+        &mut self,
+        source: &FabricBlob,
+        method: &'static str,
+        call: Visitor<'_, Self>,
+    ) -> Evaluated {
+        let mut out = Vec::with_capacity(source.len());
+        for (i, byte) in source.iter().enumerate() {
+            let byte = RuntimeValue::Data(Value::int(usize::from(*byte)));
+            let result = call(self, Value::int(i), byte)?;
+            if method == "map" {
+                out.push(expect_map_byte(result)?);
+            }
+        }
+        Ok((method == "map").then(|| RuntimeValue::Data(Value::blob(out))))
+    }
+
+    /// Calls what isn't a function of the program's, nor a method of one of its objects: a
+    /// built-in, a class's static method, or another vat's.
+    #[inline(never)]
+    fn call_built_in(
+        &mut self,
+        recv: RuntimeValue,
+        method_name: Option<Wtf8String>,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Evaluated {
+        let is_function_call = match &method_name {
+            None => true,
+            Some(m) => m.as_ascii() == Some("op ()"),
+        };
+        if is_function_call && let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
+            return self.dispatch_user_class_method_with_built_ins(
+                uh.clone(),
+                Wtf8String::from("op ()"),
+                pos_args,
+                keywords,
+                call_site,
+                built_ins,
+            );
+        }
+        if is_function_call && let RuntimeValue::HostFn(ref hf) = recv {
+            let fn_name = hf.name().clone();
+            let arity = hf.arity();
+            check_positional_count(&fn_name, arity, Some(arity), pos_args.len())
+                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+            check_no_keywords(&fn_name, &keywords)
+                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+            let mut ctx = crate::runtime_value::HostFnContext::new(self.vats);
+            return match hf.invoke(&pos_args, &mut ctx) {
+                Ok(val) => Ok(val),
+                Err(EvalError::Runtime(re)) => {
+                    let err = if re.is_self_located() {
+                        EvalError::Runtime(re)
+                    } else {
+                        self.error_at(re, call_site)
+                    };
+                    Err(self.error_of_builtin_call(
+                        err,
+                        call_site,
+                        &fn_name,
+                        "core:base",
+                        false,
+                        &built_ins,
+                    ))
+                }
+                Err(other) => Err(other.into()),
+            };
+        }
+        if is_function_call && let RuntimeValue::BuiltinFn(bf) = recv {
+            let res = if matches!(
+                bf,
+                BuiltinFn::GuardsArrayOf
+                    | BuiltinFn::GuardsExact
+                    | BuiltinFn::GuardsFrom
+                    | BuiltinFn::GuardsOneOf
+                    | BuiltinFn::GuardsUnion
+            ) {
+                let is_internal = self.is_internal_frame();
+                let current_vat = self.current_vat;
+                let vat = self.vats.get_mut(current_vat).expect("active vat present");
+                crate::guards::call_guard_constructor(
+                    bf,
+                    &pos_args,
+                    &keywords,
+                    self.heap,
+                    current_vat,
+                    &mut || {
+                        if is_internal {
+                            system_iotas::INTERNAL_ID
+                        } else {
+                            vat.alloc_iota_id()
+                        }
+                    },
+                )
+                .map(Some)
+            } else {
+                crate::builtins::call_builtin_fn(bf, &pos_args, &keywords)
+            };
+            return match res {
+                Ok(val) => Ok(val),
+                Err(EvalError::Runtime(re)) => {
+                    let err = if re.is_self_located() {
+                        EvalError::Runtime(re)
+                    } else {
+                        self.error_at(re, call_site)
+                    };
+                    let fn_name = Wtf8String::from(bf.name());
+                    Err(self.error_of_builtin_call(
+                        err,
+                        call_site,
+                        &fn_name,
+                        bf.source(),
+                        false,
+                        &built_ins,
+                    ))
+                }
+                Err(other) => Err(other.into()),
+            };
+        }
+
+        if let RuntimeValue::Forwarder(ref fwd) = recv {
+            let call_name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
+            let is_universal = matches!(
+                call_name.as_ascii(),
+                Some(
+                    "get class" | "get iota" | "hash" | "op :==:" | "op :<=>:" | "op ==" | "op <=>"
+                )
+            );
+            if !is_universal {
+                return self.call_forwarder(
+                    fwd.clone(),
+                    call_name,
+                    pos_args,
+                    keywords,
+                    call_site,
+                    built_ins,
+                );
+            }
+            let current_vat = self.current_vat;
+            let next_iota_id = &mut self
+                .vats
+                .get_mut(current_vat)
+                .expect("active vat present")
+                .next_iota_id;
+            let out = eval_method_call(
+                &recv,
+                &call_name,
+                &pos_args,
+                &keywords,
+                current_vat,
+                next_iota_id,
+                self.heap,
+                self.interrupt,
+            )
+            .map_err(|e| {
+                self.error_of_builtin_call(e, call_site, &call_name, "core:base", false, &built_ins)
+            })?;
+            return Ok(out);
+        }
+
+        if let RuntimeValue::Vats(ref vh) = recv
+            && let Some(ref mname) = method_name
+            && mname.as_ascii() == Some("make")
+        {
+            check_positional_count(mname, 1, Some(1), pos_args.len())
+                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+            check_allowed_keywords(mname, &keywords, &["grant"])
+                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+            let grant_val = keywords.get(&Wtf8String::from("grant"));
+            return self.make_vat(vh.clone(), &pos_args[0], grant_val, call_site, &built_ins);
+        }
+
+        if let RuntimeValue::Vat(ref vh) = recv
+            && let Some(ref mname) = method_name
+        {
+            match mname.as_ascii() {
+                Some("init") => {
+                    return self.init_vat(vh, pos_args, keywords, call_site, built_ins);
+                }
+                Some("end") => {
+                    check_positional_count(mname, 0, Some(0), pos_args.len())
+                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                    check_no_keywords(mname, &keywords)
+                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                    end_vat_tree(
+                        self.vats,
+                        self.heap,
+                        vh.target_vat(),
+                        VatEnding::new(Problem::EndedByController {}, Vec::new()),
+                    );
+                    if self.vats.is_ended(self.current_vat) {
+                        return Err(Stop::EndedVat(Box::new(None)));
+                    }
+                    return Ok(None);
+                }
+                Some("reap") => {
+                    check_positional_count(mname, 1, Some(1), pos_args.len())
+                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                    check_no_keywords(mname, &keywords)
+                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                    self.eval_vat_reap(vh, &pos_args[0]).map_err(|e| {
+                        self.error_of_builtin_call(
+                            e,
+                            call_site,
+                            mname,
+                            "core:base",
+                            false,
+                            &built_ins,
+                        )
+                    })?;
+                    return Ok(None);
+                }
+                Some("get children" | "get ended" | "get endReason") => {
+                    check_positional_count(mname, 0, Some(0), pos_args.len())
+                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                    check_no_keywords(mname, &keywords)
+                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                    let getter = Wtf8String::from(
+                        mname
+                            .as_ascii()
+                            .expect("checked")
+                            .strip_prefix("get ")
+                            .expect("checked"),
+                    );
+                    let out = self.eval_vat_getter(vh, &getter);
+                    return Ok(out);
+                }
+                _ => {}
+            }
+        }
+
+        if let RuntimeValue::Breaker(ref bh) = recv
+            && let Some(ref mname) = method_name
+            && mname.as_ascii() == Some("break")
+        {
+            check_positional_count(mname, 0, Some(1), pos_args.len())
+                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+            check_no_keywords(mname, &keywords)
+                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+            let entry = self.heap.breaker(bh.id);
+            if !entry.active {
+                let err = self.error_at(
+                    problem_err(Problem::BreakerFinished {
+                        breaker_name: entry.binding_name.clone(),
+                    }),
+                    call_site,
+                );
+                return Err(self.error_of_builtin_call(
+                    err,
+                    call_site,
+                    mname,
+                    "core:base",
+                    false,
+                    &built_ins,
+                ));
+            }
+            if entry.is_exit {
+                let code: u8 = if let Some(arg) = pos_args.first() {
+                    match arg {
+                        RuntimeValue::Data(Value::Int(n)) => {
+                            let v = n.as_bigint();
+                            if v.sign() == Sign::Minus || v > &BigInt::from(255u8) {
+                                let err = self.error_at(
+                                    problem_err(Problem::ArgOutOfRange {
+                                        callee: Wtf8String::from("method"),
+                                        name: mname.clone(),
+                                        index: BigInt::from(1),
+                                        min: BigInt::from(0),
+                                        max: BigInt::from(255),
+                                        value: v.clone(),
+                                    }),
+                                    call_site,
+                                );
+                                return Err(self.error_of_builtin_call(
+                                    err,
+                                    call_site,
+                                    mname,
+                                    "core:base",
+                                    false,
+                                    &built_ins,
+                                ));
+                            }
+                            u8::try_from(v).expect("exit status 0..=255 fits in u8")
+                        }
+                        other => {
+                            let err = self.error_at(
+                                problem_err(Problem::ArgWrongClass {
+                                    callee: Wtf8String::from("method"),
+                                    name: mname.clone(),
+                                    index: BigInt::from(1),
+                                    expected: vec![Wtf8String::from("Int")],
+                                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                                }),
+                                call_site,
+                            );
+                            return Err(self.error_of_builtin_call(
+                                err,
+                                call_site,
+                                mname,
+                                "core:base",
+                                false,
+                                &built_ins,
+                            ));
+                        }
+                    }
+                } else {
+                    0
+                };
+                return Err(EvalError::Exit(code).into());
+            }
+            let val = pos_args.into_iter().next();
+            return Err(Stop::Breaker { id: bh.id, val });
+        }
+
+        if let Some(name) = method_name {
+            let visiting = visiting_method(&recv, &name, &pos_args, &keywords, self.heap);
+            if let Some(method) = visiting.map_err(|e| {
+                self.error_of_builtin_call(e, call_site, &name, "core:base", false, &built_ins)
+            })? {
+                return self.visit(&recv, method, &pos_args[0], call_site);
+            }
+
+            // User-defined class static method dispatch (universal `Class`
+            // methods fall through to `eval_method_call` even before the class
+            // is ready).
+            if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
+                if name.as_ascii() == Some("op new") {
+                    return self.construct_user_object(uh.clone(), pos_args, keywords, call_site);
+                }
+                if !is_universal_class_method(&name) {
+                    let cls = self.heap.user_class(uh.id);
+                    if !cls.ready {
+                        return Err(self.error_of_call(
+                            problem_err(Problem::ObjectNotReady {
+                                class_name: uh.name.clone(),
+                                is_static: Some(true),
+                            })
+                            .ending_run(),
+                            call_site,
+                            &built_ins,
+                        ));
+                    }
+                    if cls.static_method_table.contains_key(&name) {
+                        return self.dispatch_user_class_method_with_built_ins(
+                            uh.clone(),
+                            name,
+                            pos_args,
+                            keywords,
+                            call_site,
+                            built_ins,
+                        );
+                    }
+                    if !matches!(name.as_ascii(), Some("op as" | "op as from")) {
+                        return Err(self.error_of_call(
+                            missing_method_error(&recv, &name),
+                            call_site,
+                            &built_ins,
+                        ));
+                    }
+                }
+            }
+
+            // Built-in `Guard` protocol methods (`.accepts()` and `.assertAccepts()`).
+            if let RuntimeValue::Guard(ref gh) = recv
+                && matches!(name.as_ascii(), Some("accepts" | "assertAccepts"))
+            {
+                check_positional_count(&name, 1, Some(1), pos_args.len())
+                    .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                check_no_keywords(&name, &keywords)
+                    .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                let item = pos_args.into_iter().next().expect("checked len == 1");
+                let at_vat_boundary = call_site == Site::Nowhere;
+                let mode = GuardCallMode::Direct {
+                    method_name: name.clone(),
+                    at_vat_boundary,
+                };
+                if name.as_ascii() == Some("assertAccepts") {
+                    self.assert_accepts(gh, &item, call_site, &mode)?;
+                    return Ok(None);
+                }
+                let accepts = self.keeping([recv.clone(), item.clone()], |vm| {
+                    vm.guard_accepts(&recv, &item, call_site, &mode)
+                })?;
+                return Ok(Some(boolean(accepts)));
+            }
+
+            // Built-in `Error."op new"(problem, cause: ?, stack: ?)`.
+            if matches!(
+                recv,
+                RuntimeValue::Class(ClassObject::Class(BuiltinClass::Error))
+            ) && name.as_ascii() == Some("op new")
+            {
+                let err_obj = self
+                    .construct_error(pos_args, &keywords, call_site, &built_ins.for_call)
+                    .map_err(|e| {
+                        self.error_of_builtin_call(
+                            e,
+                            call_site,
+                            &name,
+                            "core:base",
+                            false,
+                            &built_ins,
+                        )
+                    })?;
+                return Ok(Some(RuntimeValue::Error(err_obj)));
+            }
+
+            // Built-in `intrinsics."infix ..."(a, b)` for user objects:
+            // binary operators dispatch to the receiver's `op <sym>` method
+            // (and report `ClassLacksMethod` if missing); `infix as` runs
+            // user `op as` coercion.
+            if matches!(recv, RuntimeValue::Intrinsics { .. })
+                && let Some(op_str) = name.as_ascii()
+                && let Some(rest) = op_str.strip_prefix("infix ")
+                && pos_args.len() == 2
+                && keywords.is_empty()
+            {
+                if rest == "as" {
+                    match &pos_args[1] {
+                        RuntimeValue::Class(target_cls) => {
+                            return self.coerce(
+                                pos_args[0].clone(),
+                                CoercionTarget::Class(target_cls.clone()),
+                                call_site,
+                            );
+                        }
+                        RuntimeValue::Forwarder(target_fwd) => {
+                            return self.coerce(
+                                pos_args[0].clone(),
+                                CoercionTarget::Forwarder(target_fwd.clone()),
+                                call_site,
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+                if rest == "instanceof"
+                    && let RuntimeValue::Forwarder(ref target_fwd) = pos_args[1]
+                {
+                    return self.call_forwarder(
+                        target_fwd.clone(),
+                        Wtf8String::from("op instanceof from"),
+                        vec![pos_args[0].clone()],
+                        BTreeMap::new(),
+                        call_site,
+                        CallBuiltIns::single("infix instanceof", "core:base"),
+                    );
+                }
+                if let Some((infix_name, op_name)) = match rest {
+                    "+" => Some(("infix +", "op +")),
+                    "-" => Some(("infix -", "op -")),
+                    "*" => Some(("infix *", "op *")),
+                    "/" => Some(("infix /", "op /")),
+                    "%" => Some(("infix %", "op %")),
+                    "**" => Some(("infix **", "op **")),
+                    "&" => Some(("infix &", "op &")),
+                    "|" => Some(("infix |", "op |")),
+                    "^" => Some(("infix ^", "op ^")),
+                    "<<" => Some(("infix <<", "op <<")),
+                    ">>" => Some(("infix >>", "op >>")),
+                    _ => None,
+                } {
+                    if let RuntimeValue::UserObject(ref oh) = pos_args[0] {
+                        return self.dispatch_user_object_binary_op(
+                            oh.clone(),
+                            infix_name,
+                            op_name,
+                            pos_args[1].clone(),
+                            call_site,
+                        );
+                    }
+                    if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = pos_args[0] {
+                        return self.dispatch_user_class_binary_op(
+                            uh.clone(),
+                            infix_name,
+                            op_name,
+                            pos_args[1].clone(),
+                            call_site,
+                        );
+                    }
+                    if let RuntimeValue::Forwarder(ref fwd) = pos_args[0] {
+                        return self.call_forwarder(
+                            fwd.clone(),
+                            Wtf8String::from(op_name),
+                            vec![pos_args[1].clone()],
+                            BTreeMap::new(),
+                            call_site,
+                            CallBuiltIns::single(infix_name, "core:base"),
+                        );
+                    }
+                }
+            }
+
+            // Built-in `intrinsics.interpolate(pieces, ...holes)`.
+            if matches!(recv, RuntimeValue::Intrinsics { .. })
+                && name.as_ascii() == Some("interpolate")
+            {
+                return self.interpolate(&name, pos_args, &keywords, call_site, &built_ins);
+            }
+
+            // Built-in `DataFormat.readToEnd(fwd)` over a `Forwarder` stream.
+            if let RuntimeValue::DataFormat(df) = recv
+                && name.as_ascii() == Some("readToEnd")
+                && matches!(
+                    df,
+                    DataFormatKind::FlanCode
+                        | DataFormatKind::Fval1
+                        | DataFormatKind::Fvj1
+                        | DataFormatKind::Json
+                        | DataFormatKind::Jsonc
+                        | DataFormatKind::String
+                )
+                && pos_args.len() == 1
+                && keywords.is_empty()
+                && let RuntimeValue::Forwarder(ref fwd) = pos_args[0]
+            {
+                return self.read_forwarder(
+                    None,
+                    fwd.clone(),
+                    &name,
+                    call_site,
+                    &built_ins,
+                    |host| read_to_end(df, fwd.clone(), host),
+                );
+            }
+
+            // Built-in `FormatReader.read()` over a `Forwarder` stream.
+            if let RuntimeValue::FormatReader(ref reader) = recv
+                && name.as_ascii() == Some("read")
+                && pos_args.is_empty()
+                && keywords.is_empty()
+                && reader.is_forwarder()
+            {
+                let fwd = reader
+                    .forwarder_stream()
+                    .expect("a forwarder's reader")
+                    .clone();
+                let of = Some(reader.clone());
+                return self.read_forwarder(of, fwd, &name, call_site, &built_ins, |host| {
+                    read_format_reader(reader.clone(), host)
+                });
+            }
+
+            let is_intrinsics = matches!(recv, RuntimeValue::Intrinsics { .. });
+            let current_vat = self.current_vat;
+            let next_iota_id = &mut self
+                .vats
+                .get_mut(current_vat)
+                .expect("active vat present")
+                .next_iota_id;
+            let out = eval_method_call(
+                &recv,
+                &name,
+                &pos_args,
+                &keywords,
+                current_vat,
+                next_iota_id,
+                self.heap,
+                self.interrupt,
+            )
+            .map_err(|e| {
+                self.error_of_builtin_call(
+                    e,
+                    call_site,
+                    &name,
+                    "core:base",
+                    is_intrinsics,
+                    &built_ins,
+                )
+            })?;
+            Ok(out)
+        } else {
+            let err = missing_method_error(&recv, &Wtf8String::from("op ()"));
+            Err(self.error_of_call(err, call_site, &built_ins))
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Calls whose arguments are made as the program runs
     // -----------------------------------------------------------------------
+
+    fn eval_apply_target(
+        &mut self,
+        code: &CodeUnit,
+        target: CallTargetSpec,
+        span: &Span,
+        use_desc: impl FnOnce() -> &'static str,
+    ) -> Result<ApplyTarget, Stop> {
+        match target {
+            CallTargetSpec::Expr(expr_id) => match self.eval(code, expr_id)? {
+                Some(val) => Ok(ApplyTarget::Value(val)),
+                None => Err(self.void_used(use_desc(), span).into()),
+            },
+            CallTargetSpec::Super {
+                this_loc,
+                class_loc,
+            } => {
+                let (this, class) = self.read_super_locs(this_loc, class_loc, span)?;
+                Ok(ApplyTarget::Super(this, class))
+            }
+            CallTargetSpec::SuperConstruct => Ok(ApplyTarget::SuperConstruct),
+        }
+    }
+
+    /// Holds what a call is of, if that's a value which nothing else holds, or else `null`.
+    fn hold_target(&mut self, target: &ApplyTarget) {
+        self.hold(match target {
+            ApplyTarget::Value(val) => val.clone(),
+            ApplyTarget::Super(..) | ApplyTarget::SuperConstruct => RuntimeValue::Data(Value::Null),
+        });
+    }
+
+    fn call_target(
+        &mut self,
+        target: ApplyTarget,
+        name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        expr_id: ExprId,
+    ) -> Evaluated {
+        let site = Site::Expr(expr_id);
+        match target {
+            ApplyTarget::Value(recv) => {
+                let built_ins = self.built_ins_of_call(expr_id);
+                self.call(recv, Some(name), pos_args, keywords, site, built_ins)
+            }
+            ApplyTarget::Super(this, class) => {
+                self.dispatch_super_method(this, class, name, pos_args, keywords, site)
+            }
+            ApplyTarget::SuperConstruct => self.eval_super_construct(pos_args, keywords, site),
+        }
+    }
+
+    #[inline(never)]
+    fn eval_apply_message(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: ExprId,
+        e: &CompiledApplyMessage,
+    ) -> Evaluated {
+        let use_desc = "the receiver of an applied message";
+        let target = self.eval_apply_target(code, e.target, &e.span, || use_desc)?;
+        self.hold_target(&target);
+        let use_desc = "a message to apply";
+        let message = self.eval_value(code, e.message, use_desc, &e.message_span, &e.span)?;
+        self.unhold();
+        let (name, pos_args, keywords) =
+            self.parts_of_message(&message, span_or(&e.message_span, &e.span))?;
+        self.call_target(target, name, pos_args, keywords, expr_id)
+    }
+
+    #[inline(never)]
+    fn eval_apply_parts(
+        &mut self,
+        code: &CodeUnit,
+        expr_id: ExprId,
+        e: &CompiledApplyParts,
+    ) -> Evaluated {
+        let CompiledApplyParts {
+            target,
+            name,
+            args,
+            args_span,
+            keywords,
+            span,
+        } = e;
+        let target =
+            self.eval_apply_target(code, *target, span, || receiver_use_desc(Some(name)))?;
+        self.hold_target(&target);
+        let args_span = span_or(args_span, span);
+        let Some(args) = self.eval(code, *args)? else {
+            return Err(self.void_used(args_use_desc(name, false), args_span).into());
+        };
+        let mut kw_args = BTreeMap::new();
+        if let Some((keywords, kw_span)) = keywords {
+            self.hold(args.clone());
+            let kw_span = span_or(kw_span, span);
+            let Some(keywords) = self.eval(code, *keywords)? else {
+                return Err(self.void_used(args_use_desc(name, true), kw_span).into());
+            };
+            self.check_part(
+                is_record(&keywords),
+                "keyword arguments",
+                "Record",
+                &keywords,
+                kw_span,
+            )?;
+            kw_args = record_map(&keywords);
+            self.unhold();
+        }
+        self.unhold();
+        let is_array = matches!(
+            args,
+            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
+        );
+        self.check_part(is_array, "arguments", "Array", &args, args_span)?;
+        let pos_args = extract_dense_array_args(&args)
+            .map_err(|e| EvalError::Runtime(e.with_span(self.stamp(args_span))))?;
+        self.call_target(target, name.clone(), pos_args, kw_args, expr_id)
+    }
+
+    /// Fails, at `span`, if a part of a call isn't of the class it has to be.
+    fn check_part(
+        &self,
+        is_right: bool,
+        part: &str,
+        expected: &str,
+        val: &RuntimeValue,
+        span: &Span,
+    ) -> Result<(), Stop> {
+        if is_right {
+            return Ok(());
+        }
+        let err = problem_err(Problem::PartWrongClass {
+            part: Wtf8String::from(part),
+            expected: vec![Wtf8String::from(expected)],
+            class_name: Wtf8String::from(val.class_name().as_ref()),
+        });
+        Err(EvalError::Runtime(err.with_span(self.stamp(span))).into())
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn parts_of_message(
+        &self,
+        message: &RuntimeValue,
+        span: &Span,
+    ) -> Result<
+        (
+            Wtf8String,
+            Vec<RuntimeValue>,
+            BTreeMap<Wtf8String, RuntimeValue>,
+        ),
+        Stop,
+    > {
+        match message {
+            RuntimeValue::Data(Value::Message(m)) => {
+                let args = m.args().items().filter_map(|item| match item {
+                    flan_data_model::ArrayItem::Value { value, .. } => {
+                        Some(RuntimeValue::Data(value.clone()))
+                    }
+                    _ => None,
+                });
+                let keywords = m.keywords().iter();
+                let keywords = keywords.map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())));
+                Ok((m.name().clone(), args.collect(), keywords.collect()))
+            }
+            RuntimeValue::RuntimeMessage(m) => Ok((m.name.clone(), m.args_vec(), m.keywords_map())),
+            other => {
+                self.check_part(false, "message to apply", "Message", other, span)?;
+                unreachable!()
+            }
+        }
+    }
+
+    /// Evaluates a chain of `.overlay()` and `.without()` calls. The arguments of each are
+    /// held until the end, as the record being made has their parts.
+    fn eval_record_chain(
+        &mut self,
+        code: &CodeUnit,
+        base: ConstIdx,
+        steps: &[RecordChainStep],
+    ) -> Evaluated {
+        let held_base = self.held.len();
+        let mut acc = RecordChainAcc::Record(code.const_pool[base.0 as usize].clone());
+        for step in steps {
+            let (args, step_span) = step.parts();
+            let first = self.held.len();
+            for (expr_id, span) in args {
+                let val = self
+                    .eval_value(code, *expr_id, "a method argument", span, step_span)
+                    .map_err(|mut stop| {
+                        self.locate(&mut stop, step_span);
+                        stop
+                    })?;
+                self.hold(val);
+            }
+            let result = acc.apply(step, &self.held[first..]);
+            result.map_err(|(err, name)| {
+                self.error_in(
+                    EvalError::Runtime(err.with_span(self.stamp(step_span))),
+                    name,
+                    "core:base",
+                )
+            })?;
+        }
+        self.held.truncate(held_base);
+        Ok(Some(acc.into_value()?))
+    }
 
     // -----------------------------------------------------------------------
     // Templates (`intrinsics.interpolate`)
     // -----------------------------------------------------------------------
 
+    fn interpolate(
+        &mut self,
+        name: &Wtf8String,
+        mut pos_args: Vec<RuntimeValue>,
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        check_no_keywords(name, keywords)
+            .and_then(|()| check_positional_count(name, 1, None, pos_args.len()))
+            .map_err(|e| self.error_of_call(e, call_site, built_ins))?;
+        let holes = pos_args.split_off(1);
+        self.keeping(holes.iter().cloned(), |vm| {
+            vm.fill_template(&pos_args[0], &holes, call_site)
+        })
+        .map_err(|stop| match stop {
+            Stop::Raised(raised) if raised.err_has_no_place() => {
+                let err = attach_span(raised.err, || self.span_at(call_site));
+                self.error_in(err, "interpolate", "core:base")
+            }
+            other => other,
+        })
+    }
+
+    fn fill_template(
+        &mut self,
+        pieces: &RuntimeValue,
+        holes: &[RuntimeValue],
+        call_site: Site,
+    ) -> Evaluated {
+        let pieces = cook_pieces(pieces)?;
+        if pieces.len() != holes.len() + 1 {
+            return Err(EvalError::Runtime(problem_err(Problem::TemplateHoleCount {
+                pieces: BigInt::from(pieces.len()),
+                holes: BigInt::from(holes.len()),
+            }))
+            .into());
+        }
+        let mut out = Wtf8Buf::new();
+        let mut out_u16_len = 0;
+        push_checked_utf16(&mut out, &mut out_u16_len, &pieces[0])?;
+        for (i, hole) in holes.iter().enumerate() {
+            let hole = parse_hole(hole, i + 1, self.heap)?;
+            let text = match &hole.array_spec {
+                Some(spec) => self.text_of_array_hole(&hole, spec, i + 1, call_site)?,
+                None => render_value_by_directive(
+                    hole.value.as_ref(),
+                    hole.directive.as_ref(),
+                    &hole.format_options,
+                    i + 1,
+                )?,
+            };
+            let text = apply_widths(text, hole.min_width.as_ref(), hole.max_width.as_ref())?;
+            push_checked_utf16(&mut out, &mut out_u16_len, &text)?;
+            push_checked_utf16(&mut out, &mut out_u16_len, &pieces[i + 1])?;
+        }
+        Ok(Some(RuntimeValue::Data(Value::string(out.into_string()))))
+    }
+
+    fn text_of_array_hole(
+        &mut self,
+        hole: &ParsedHole,
+        spec: &ArraySpec,
+        hole_number: usize,
+        call_site: Site,
+    ) -> Result<Wtf8String, Stop> {
+        let Some(val) = &hole.value else {
+            return Ok(Wtf8String::empty());
+        };
+        let elements = extract_template_array_elements(val, hole_number)?;
+        if elements.is_empty() {
+            return Ok(spec.empty.clone());
+        }
+        let mut out = Wtf8Buf::new();
+        let mut out_u16_len = 0;
+        push_checked_utf16(&mut out, &mut out_u16_len, &spec.open)?;
+        let count = elements.len();
+        for (i, element) in elements.into_iter().enumerate() {
+            let element = match &spec.map {
+                None => element,
+                Some(map) => {
+                    let args = vec![RuntimeValue::Data(Value::int(i)), element];
+                    let built_ins = CallBuiltIns::single("interpolate", "core:base");
+                    let mapped = self.call(
+                        map.clone(),
+                        None,
+                        args,
+                        BTreeMap::new(),
+                        call_site,
+                        built_ins,
+                    )?;
+                    mapped.ok_or_else(|| {
+                        EvalError::Runtime(problem_err(Problem::TemplateArrayMapVoid {
+                            template_hole: BigInt::from(hole_number),
+                            index: BigInt::from(i),
+                        }))
+                    })?
+                }
+            };
+            let text = render_value_by_directive(
+                Some(&element),
+                hole.directive.as_ref(),
+                &hole.format_options,
+                hole_number,
+            )?;
+            push_checked_utf16(&mut out, &mut out_u16_len, sep_before(i, count, spec))?;
+            push_checked_utf16(&mut out, &mut out_u16_len, &text)?;
+        }
+        push_checked_utf16(&mut out, &mut out_u16_len, &spec.close)?;
+        Ok(out.into_string())
+    }
+
     // -----------------------------------------------------------------------
     // Calls between vats
     // -----------------------------------------------------------------------
+
+    fn make_vat(
+        &mut self,
+        vats_handle: VatsHandle,
+        program: &RuntimeValue,
+        grant: Option<&RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let caller_vat = self.current_vat;
+        let raise = |vm: &Self, err| {
+            let name = Wtf8String::from("make");
+            vm.error_of_builtin_call(err, call_site, &name, "core:base", false, built_ins)
+        };
+        let state = begin_vat_make(
+            &vats_handle,
+            program,
+            grant,
+            caller_vat,
+            false,
+            self.heap,
+            self.vats,
+        );
+        let mut state = state.map_err(|e| raise(self, e))?;
+        let child_id = state.child_id;
+        // `make()` runs nothing of the program's but its top level, and system modules, so
+        // there's no end to what `state` holds but its own.
+        loop {
+            let step = advance_vat_make(&mut state, self.vats, self.heap);
+            self.current_vat = caller_vat;
+            let (code, roots, pending) = match step.map_err(|e| raise(self, e))? {
+                VatMakeStep::EvalModule(pending) => {
+                    let mut roots = state.held_values();
+                    roots.extend(pending.extra_roots.iter().cloned());
+                    (Rc::clone(&pending.code), roots, Some(pending))
+                }
+                VatMakeStep::EvalInit { code, extra_roots } => (code, extra_roots, None),
+            };
+            let result = self.keeping(roots, |vm| vm.eval_for_vat(&code, child_id));
+            self.current_vat = caller_vat;
+            match (result, pending) {
+                (Ok(val), Some(pending)) => {
+                    let exports = val.expect("a module's exports are a record");
+                    let done = finish_system_module_eval(&pending, exports, self.vats, child_id);
+                    if let Err(err) = done {
+                        abort_vat_make(child_id, self.vats, self.heap);
+                        return Err(raise(self, err));
+                    }
+                }
+                (Ok(val), None) => {
+                    let init_fn = val.expect("a vat's program gives its `init`");
+                    let vat = finish_vat_make_init(state, init_fn, self.vats);
+                    return Ok(Some(RuntimeValue::Vat(vat)));
+                }
+                (Err(stop), pending) => {
+                    abort_vat_make(child_id, self.vats, self.heap);
+                    return Err(match (stop, pending) {
+                        // It ran out of stack, say, which the vat that's being made had no
+                        // part in: that's the maker's own failure.
+                        (Stop::EndedVat(err), _) if err.is_some() => {
+                            Stop::from(err.expect("checked just above"))
+                        }
+                        (stop @ Stop::Error(_), Some(pending)) => {
+                            let err = self.value_for_host(stop).expect_err("an error");
+                            Stop::Host(Box::new(format_module_eval_error(&pending, err)))
+                        }
+                        (stop, _) => stop,
+                    });
+                }
+            }
+        }
+    }
+
+    /// Evaluates a whole program's code in a vat which is being made.
+    fn eval_for_vat(&mut self, code: &Rc<CodeUnit>, vat_id: VatId) -> Evaluated {
+        self.vat_calls.push(VatCall {
+            callee_vat: vat_id,
+            call_base: self.call_stack.len(),
+        });
+        self.push_root_frame(code, vat_id);
+        self.current_vat = vat_id;
+        self.handlers += 1;
+        let result = self.eval_root(code);
+        self.handlers -= 1;
+        self.vat_calls.pop();
+        self.call_stack.pop();
+        result
+    }
+
+    /// Returns the error of a call into a vat which can take none: it has ended, or it's blocked.
+    fn error_of_refused_call(
+        &mut self,
+        callee_vat: VatId,
+        method_name: &BuiltInName,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Stop {
+        let frames = built_ins.of_vat_call(method_name.clone(), call_site);
+        let stack = self.capture_stack(Some(self.span_at(call_site)), frames);
+        let is_ended = self.vats.is_ended(callee_vat);
+        Stop::Error(if !is_ended && self.vats.is_blocked(callee_vat) {
+            make_vat_blocked_error(self.current_vat, stack)
+        } else {
+            make_vat_ended_error(self.current_vat, callee_vat, self.vats, stack)
+        })
+    }
+
+    /// Checks that the current vat can call into another.
+    fn check_vat_call(
+        &mut self,
+        callee_vat: VatId,
+        method_name: &BuiltInName,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Result<(), Stop> {
+        if self.vats.is_ended(self.current_vat) {
+            return Err(Stop::EndedVat(Box::new(None)));
+        }
+        if self.vats.is_ended(callee_vat) || self.vats.is_blocked(callee_vat) {
+            return Err(self.error_of_refused_call(callee_vat, method_name, call_site, built_ins));
+        }
+        if self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
+            return Err(stack_overflow());
+        }
+        Ok(())
+    }
+
+    fn init_vat(
+        &mut self,
+        vh: &VatObjHandle,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Evaluated {
+        let caller_vat = self.current_vat;
+        let callee_vat = vh.target_vat();
+        let init = BuiltInName::from("init");
+        self.check_vat_call(callee_vat, &init, call_site, &built_ins)?;
+
+        let raise = |vm: &Self, err| {
+            let (err, name) = (EvalError::Runtime(err), Wtf8String::from("init"));
+            vm.error_of_builtin_call(err, call_site, &name, "core:base", false, &built_ins)
+        };
+        let init_state = self
+            .vats
+            .get_mut(callee_vat)
+            .map(|v| std::mem::replace(&mut v.init_state, VatInitState::Started));
+        let Some(VatInitState::Pending {
+            declares_main,
+            is_top_level,
+            init_fn,
+        }) = init_state
+        else {
+            return Err(raise(self, problem_err(Problem::VatAlreadyInitialized {})));
+        };
+        let kw_keys: Vec<Wtf8String> = keywords.keys().cloned().collect();
+        if let Some(err) =
+            flan_parse::init_error_for_flags(declares_main, is_top_level, pos_args.len(), &kw_keys)
+        {
+            self.end_vat_init(callee_vat);
+            return Err(raise(self, err));
+        }
+
+        let mut crossing = is_top_level.then(InternalCrossing::default);
+        let (pos_args, keywords) = cross_args(
+            &pos_args,
+            &keywords,
+            caller_vat,
+            callee_vat,
+            self.vats,
+            crossing.as_mut(),
+        );
+        let result = self.call_into_vat(callee_vat, true, &init, call_site, &built_ins, |vm| {
+            vm.call(
+                init_fn,
+                None,
+                pos_args,
+                keywords,
+                Site::Nowhere,
+                CallBuiltIns::none(),
+            )
+        });
+        // However an `init()` ends but by returning, the vat ends.
+        if result.is_err() {
+            self.end_vat_init(callee_vat);
+        }
+        result
+    }
+
+    fn end_vat_init(&mut self, vat_id: VatId) {
+        if !self.vats.is_ended(vat_id) {
+            self.end_vat(
+                vat_id,
+                VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
+            );
+        }
+    }
+
+    /// Calls a method of another vat's object.
+    fn call_forwarder(
+        &mut self,
+        fwd: ForwarderHandle,
+        method_name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Evaluated {
+        let caller_vat = self.current_vat;
+        let key = IdentityKey::Forwarder(fwd.uid());
+        let origin = self.vats.lookup_origin(fwd.origin_vat(), key).cloned();
+        // A forwarder for an object of a vat which has ended crosses as an object of the vat
+        // which has it. Yet a call by way of that vat is one into the ended vat, even while
+        // the one between is blocked.
+        let callee_vat = match origin {
+            Some(RuntimeValue::Forwarder(ref held)) if self.vats.is_ended(held.origin_vat()) => {
+                held.origin_vat()
+            }
+            _ => fwd.origin_vat(),
+        };
+        let name = BuiltInName::from(method_name.clone());
+        self.check_vat_call(callee_vat, &name, call_site, &built_ins)?;
+        let Some(origin) = origin else {
+            return Err(self.error_of_refused_call(callee_vat, &name, call_site, &built_ins));
+        };
+        let (pos_args, keywords) = cross_args(
+            &pos_args, &keywords, caller_vat, callee_vat, self.vats, None,
+        );
+        let method_name = (method_name.as_ascii() != Some("op ()")).then_some(method_name);
+        self.call_into_vat(callee_vat, false, &name, call_site, &built_ins, |vm| {
+            vm.call(
+                origin,
+                method_name,
+                pos_args,
+                keywords,
+                Site::Nowhere,
+                CallBuiltIns::none(),
+            )
+        })
+    }
+
+    /// Makes a call into another vat, and brings its value, or what stopped it, back. The
+    /// calling vat is blocked meanwhile.
+    fn call_into_vat(
+        &mut self,
+        callee_vat: VatId,
+        is_init: bool,
+        method_name: &BuiltInName,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+        call: impl FnOnce(&mut Self) -> Evaluated,
+    ) -> Evaluated {
+        let caller_vat = self.current_vat;
+        self.vat_calls.push(VatCall {
+            callee_vat,
+            call_base: self.call_stack.len(),
+        });
+        self.vats.set_blocked(caller_vat, true);
+        self.current_vat = callee_vat;
+        self.handlers += 1;
+        // The call may be of a built-in method, which checks for this nowhere else.
+        let result = self.check_interrupt().and_then(|()| call(self));
+        let result = result.map_err(|stop| match stop {
+            // An error of the call itself, which none of the vat's functions had a part in,
+            // is the caller's.
+            Stop::Raised(raised)
+                if !is_init
+                    && raised.err_has_no_place()
+                    && !self.vats.is_ended(caller_vat)
+                    && !self.vats.is_ended(callee_vat) =>
+            {
+                Stop::Raised(raised)
+            }
+            other => self.settle(other),
+        });
+        self.handlers -= 1;
+        self.vat_calls.pop();
+        self.current_vat = caller_vat;
+        self.vats.set_blocked(caller_vat, false);
+        match result {
+            Ok(_) if self.vats.is_ended(caller_vat) => Err(Stop::EndedVat(Box::new(None))),
+            Ok(val) => Ok(val.map(|v| cross_value(&v, callee_vat, caller_vat, self.vats, None))),
+            Err(Stop::Raised(mut raised)) => {
+                if built_ins.is_callback || built_ins.is_implicit_guard {
+                    raised.built_ins = built_ins.for_call.clone();
+                }
+                raised.err = attach_span(raised.err, || self.span_at(call_site));
+                Err(Stop::Raised(raised))
+            }
+            Err(stop) => {
+                Err(self.cross_stop(stop, callee_vat, is_init, method_name, call_site, built_ins))
+            }
+        }
+    }
+
+    /// Returns what it means in the current vat that a call into another stopped by `stop`.
+    fn cross_stop(
+        &mut self,
+        stop: Stop,
+        callee_vat: VatId,
+        is_init: bool,
+        method_name: &BuiltInName,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Stop {
+        let caller_vat = self.current_vat;
+        let is_caller_ended = self.vats.is_ended(caller_vat);
+        match stop {
+            Stop::EndedVat(_) if !is_caller_ended => {
+                if is_init {
+                    self.end_vat_init(callee_vat);
+                }
+                self.error_of_refused_call(callee_vat, method_name, call_site, built_ins)
+            }
+            Stop::Error(_) if is_caller_ended => Stop::EndedVat(Box::new(None)),
+            Stop::Error(err) if !is_init && err.iota == system_iotas::INTERNAL_ID => {
+                // An error with an internal `iota` has left none of the vat's own program (a
+                // dead forwarder, a passed-on `Vat`, or a `core:` function written in Flan).
+                // It has the stack of the call here, as in JS `VatSides.#builtInErrorOfCall`.
+                let mut frames = err.built_in_frames().to_vec();
+                if call_site != Site::Nowhere {
+                    let built_ins = if frames.is_empty() {
+                        built_ins.of_vat_call(method_name.clone(), call_site)
+                    } else {
+                        built_ins.for_call.clone()
+                    };
+                    frames.extend(self.capture_stack(Some(self.span_at(call_site)), built_ins));
+                }
+                let problem = cross_value(&err.problem, callee_vat, caller_vat, self.vats, None);
+                let cause = err.cause.as_ref().map(|cause| {
+                    if cause.iota == system_iotas::INTERNAL_ID {
+                        Arc::clone(cause)
+                    } else {
+                        self.cross_error(cause, callee_vat)
+                    }
+                });
+                Stop::Error(Arc::new(ErrorObject::in_vat(
+                    system_iotas::INTERNAL_ID,
+                    caller_vat,
+                    problem,
+                    cause,
+                    ErrorStack::Raw(frames),
+                )))
+            }
+            Stop::Error(err) => Stop::Error(self.cross_error(&err, callee_vat)),
+            Stop::Return(_) | Stop::Break { .. } | Stop::Breaker { .. } => {
+                unreachable!("no break goes from one vat to another")
+            }
+            other => other,
+        }
+    }
+
+    fn cross_error(&mut self, err: &Arc<ErrorObject>, from_vat: VatId) -> Arc<ErrorObject> {
+        let err = RuntimeValue::Error(Arc::clone(err));
+        let crossed = cross_value(&err, from_vat, self.current_vat, self.vats, None);
+        let RuntimeValue::Error(ref err) = crossed else {
+            unreachable!("crossing Error always returns Error");
+        };
+        Arc::clone(err)
+    }
 
     // -----------------------------------------------------------------------
     // Coercion
     // -----------------------------------------------------------------------
 
+    fn coerce(&mut self, val: RuntimeValue, target: CoercionTarget, site: Site) -> Evaluated {
+        self.keeping([val.clone(), target.to_value()], |vm| {
+            vm.coerce_held(&val, &target, site)
+        })
+    }
+
+    /// Does `val as target`, both of which are held.
+    fn coerce_held(
+        &mut self,
+        val: &RuntimeValue,
+        target: &CoercionTarget,
+        site: Site,
+    ) -> Evaluated {
+        if self.is_instance_of(val, target, site)? {
+            return Ok(Some(val.clone()));
+        }
+        let is_users = |v: &RuntimeValue| {
+            matches!(
+                v,
+                RuntimeValue::UserObject(_)
+                    | RuntimeValue::Class(ClassObject::UserClass(_))
+                    | RuntimeValue::Forwarder(_)
+            )
+        };
+        let target_val = target.to_value();
+        if !is_users(val) && !is_users(&target_val) {
+            let result = eval_as(val, &target_val);
+            return result.map(Some).map_err(|e| self.error_of_as(e, site));
+        }
+        for (recv, method, arg) in [
+            (val, "op as", &target_val),
+            (&target_val, "op as from", val),
+        ] {
+            if !self.has_coercion(recv, method, site)? {
+                continue;
+            }
+            let args = vec![arg.clone()];
+            let name = Some(Wtf8String::from(method));
+            let built_ins = CallBuiltIns::single("infix as", "core:base");
+            let result = self.call(recv.clone(), name, args, BTreeMap::new(), site, built_ins)?;
+            let Some(result) = result else {
+                continue;
+            };
+            if self.is_instance_of(&result, target, site)? {
+                return Ok(Some(result));
+            }
+            let err = problem_err(Problem::AsWrongResult {
+                method_name: Wtf8String::from(method),
+                to_class_name: target.target_name(),
+                class_name: result.class_name_wtf8(),
+            });
+            return Err(self.error_of_as(err, site));
+        }
+        let err = problem_err(Problem::NotConvertible {
+            class_name: val.class_name_wtf8(),
+            to_class_name: target.target_name(),
+        });
+        Err(self.error_of_as(err, site))
+    }
+
+    fn error_of_as(&self, err: RuntimeError, site: Site) -> Stop {
+        self.error_in(self.error_at(err, site), "infix as", "core:base")
+    }
+
+    /// Whether a value is an instance of what it's to be converted to. This evaluates no Flan
+    /// code, so nothing has to be held for it: `op instanceof from` is a built-in method of every
+    /// class, a vat's included, and no program can define it.
+    fn is_instance_of(
+        &mut self,
+        val: &RuntimeValue,
+        target: &CoercionTarget,
+        site: Site,
+    ) -> Result<bool, Stop> {
+        match target {
+            CoercionTarget::Class(cls) => Ok(cls.is_instance(val)),
+            CoercionTarget::Forwarder(fwd) => {
+                let result = self.call_forwarder(
+                    fwd.clone(),
+                    Wtf8String::from("op instanceof from"),
+                    vec![val.clone()],
+                    BTreeMap::new(),
+                    site,
+                    CallBuiltIns::single("infix as", "core:base"),
+                )?;
+                Ok(matches!(
+                    result,
+                    Some(RuntimeValue::Data(Value::Boolean(true)))
+                ))
+            }
+        }
+    }
+
+    /// Returns whether one side of a coercion has a method for it.
+    fn has_coercion(&self, recv: &RuntimeValue, method: &str, site: Site) -> Result<bool, Stop> {
+        let name = Wtf8String::from(method);
+        let (ready, has, class_name, is_static) = match recv {
+            RuntimeValue::Forwarder(_) => return Ok(true),
+            RuntimeValue::UserObject(oh) if method == "op as" => (
+                self.heap.user_object(oh.id).ready,
+                self.heap
+                    .user_class(oh.class.id)
+                    .method_table
+                    .contains_key(&name),
+                oh.class.name.clone(),
+                None,
+            ),
+            RuntimeValue::Class(ClassObject::UserClass(uh)) => {
+                let cls = self.heap.user_class(uh.id);
+                let has = cls.static_method_table.contains_key(&name);
+                (cls.ready, has, uh.name.clone(), Some(true))
+            }
+            _ => return Ok(false),
+        };
+        if !ready {
+            let err = problem_err(Problem::ObjectNotReady {
+                class_name,
+                is_static,
+            });
+            return Err(self.error_of_as(err.ending_run(), site));
+        }
+        Ok(has)
+    }
+
     // -----------------------------------------------------------------------
     // Making functions and classes
     // -----------------------------------------------------------------------
+
+    #[inline(never)]
+    fn eval_class(&mut self, code: &CodeUnit, id: ClassCodeId) -> Evaluated {
+        let class = self.eval_make_class(code, id)?;
+        self.resolve_class_guards(class.id)?;
+        let ctors = self.set_up_static_levels(class.id)?;
+        let val = RuntimeValue::Class(ClassObject::UserClass(class.clone()));
+        // As the last of them returns, nothing else holds the class. No collection can be due
+        // then, as things are, since a constructor's last statement has just had one.
+        self.keeping([val.clone()], |vm| vm.run_static_ctors(class.id, ctors))?;
+        Ok(Some(val))
+    }
+
+    /// Evaluates a class's `extends`, and makes the class.
+    fn eval_make_class(
+        &mut self,
+        code: &CodeUnit,
+        id: ClassCodeId,
+    ) -> Result<UserClassHandle, Stop> {
+        let cc = &code.classes[id.0 as usize];
+        let superclass = self.eval(code, cc.superclass);
+        let superclass = self.locating(superclass, span_or(&cc.superclass_span, &cc.span))?;
+        Ok(self.build_user_class(id, superclass)?)
+    }
+
+    /// Runs a group of `fn` and `class` statements, each of which may refer to the others.
+    #[inline(never)]
+    fn run_definitions(
+        &mut self,
+        code: &CodeUnit,
+        entries: &[(u32, Wtf8String, CompiledDef)],
+        span: &Span,
+    ) -> Result<(), Stop> {
+        // The frame holds what's made, by these.
+        let mut cells = Vec::with_capacity(entries.len());
+        for (slot, name, _) in entries {
+            let cell = self.heap.alloc_pending_cell(name.clone());
+            self.frame_mut().locals[*slot as usize] = LocalSlot::Cell(cell);
+            cells.push(cell);
+        }
+        let result = self.make_definitions(code, entries, &cells, span);
+        for cell in cells {
+            self.heap.settle_cell(cell);
+        }
+        for (class_id, ctors) in result? {
+            self.run_static_ctors(class_id, ctors)?;
+        }
+        Ok(())
+    }
+
+    /// Makes each function and class of a group, evaluates their guards, and sets up the
+    /// classes' static sides. Returns the classes which have static constructors to run.
+    fn make_definitions(
+        &mut self,
+        code: &CodeUnit,
+        entries: &[(u32, Wtf8String, CompiledDef)],
+        cells: &[CellId],
+        span: &Span,
+    ) -> Result<Vec<PendingStaticClass>, Stop> {
+        let mut funcs_and_classes = Vec::with_capacity(entries.len());
+        for ((_, _, def), cell) in entries.iter().zip(cells) {
+            let (made, val) = match def {
+                CompiledDef::Fn(id) => {
+                    let handle = self.make_deferred_fn(&code.funcs[id.0 as usize], *id);
+                    (DefRunCreated::Fn(handle.id), RuntimeValue::Function(handle))
+                }
+                CompiledDef::Class(id) => {
+                    let handle = self.eval_make_class(code, *id)?;
+                    let val = RuntimeValue::Class(ClassObject::UserClass(handle.clone()));
+                    (DefRunCreated::Class(handle.id), val)
+                }
+            };
+            self.heap.settle_cell(*cell);
+            self.heap
+                .write_cell(*cell, Some(val), self.checkpoint.as_deref_mut());
+            funcs_and_classes.push(made);
+        }
+        let mut pending = Vec::new();
+        let mut finish = || -> Result<(), EvalError> {
+            for made in &funcs_and_classes {
+                match *made {
+                    DefRunCreated::Fn(id) => self.resolve_deferred_func_guards(id)?,
+                    DefRunCreated::Class(id) => self.resolve_class_guards(id)?,
+                }
+            }
+            for made in &funcs_and_classes {
+                if let DefRunCreated::Class(id) = *made {
+                    pending.push((id, self.set_up_static_levels(id)?));
+                }
+            }
+            Ok(())
+        };
+        finish().map_err(|e| attach_span(e, || self.stamp(span)))?;
+        // One with nothing to run is ready before any of the others' code runs.
+        for (id, ctors) in &pending {
+            if ctors.is_empty() {
+                self.heap.user_class_mut(*id).ready = true;
+            }
+        }
+        Ok(pending)
+    }
+
+    /// Makes a function of a group, whose guards are evaluated once the group is made.
+    fn make_deferred_fn(&mut self, fc: &FuncCode, id: FuncCodeId) -> FuncHandle {
+        let deferred_guards = fc.const_guards.is_none().then(|| DeferredFnGuards {
+            arg_sources: fc
+                .arg_guards
+                .iter()
+                .map(|g| self.snapshot_var_loc(g.loc))
+                .collect(),
+            result_source: fc
+                .result_guard
+                .as_ref()
+                .map(|rg| self.snapshot_var_loc(rg.guard.loc)),
+        });
+        let captures = self.populate_captures(&fc.capture_specs);
+        let iota_id = fc.iota_override.unwrap_or_else(|| self.alloc_iota_id());
+        self.heap.alloc_func(FuncEntry {
+            code: Rc::clone(&self.call_stack.last().expect("a frame").code),
+            func_idx: id,
+            iota_id,
+            vat_id: self.current_vat,
+            name: fc.name.clone(),
+            captures,
+            guards: fc.const_guards.clone().unwrap_or_default(),
+            deferred_guards,
+        })
+    }
+
+    /// Runs the static constructors of a class, which something holds, and of those it
+    /// extends. Then it's ready.
+    fn run_static_ctors(
+        &mut self,
+        class_id: UserClassId,
+        ctors: Vec<StaticCtor>,
+    ) -> Result<(), Stop> {
+        for (definer_cls_id, level_idx, func_code_id) in ctors {
+            let site = Site::Class(self.heap.user_class(class_id).class_idx);
+            let code = Rc::clone(&self.heap.user_class(definer_cls_id).code);
+            let env = ClassEnv::Static {
+                definer_cls_id,
+                receiver_cls_id: class_id,
+                level_idx,
+            };
+            let guards = Rc::default();
+            let (args, keywords) = (Vec::new(), BTreeMap::new());
+            self.invoke_func_code(
+                code,
+                func_code_id,
+                None,
+                Some(env),
+                None,
+                guards,
+                args,
+                keywords,
+                site,
+            )?;
+        }
+        self.heap.user_class_mut(class_id).ready = true;
+        Ok(())
+    }
+
+    /// Makes a breaker, and binds it to a variable.
+    fn bind_breaker(&mut self, slot: u32, iota_id: i64, name: Wtf8String) -> BreakerId {
+        let breaker = self
+            .heap
+            .alloc_breaker(iota_id, self.current_vat, Some(name));
+        let id = breaker.id;
+        self.frame_mut().locals[slot as usize] =
+            LocalSlot::Val(Some(RuntimeValue::Breaker(breaker)));
+        id
+    }
 
     /// Reads the receiver of a `super` form at `span`.
     fn read_super_locs(
@@ -1082,7 +4706,7 @@ impl<'a> Vm<'a> {
         this_loc: VarLoc,
         class_loc: VarLoc,
         span: &Span,
-    ) -> Result<CallReceiver, EvalError> {
+    ) -> Result<(RuntimeValue, UserClassHandle), EvalError> {
         let this_val = self
             .read_implied_var(this_loc, "this", span)?
             .expect("`this` in class scope");
@@ -1092,10 +4716,7 @@ impl<'a> Vm<'a> {
         let RuntimeValue::Class(ClassObject::UserClass(ref class_handle)) = class_val else {
             unreachable!("`class` in super call is a UserClass");
         };
-        Ok(CallReceiver::Super {
-            this_val,
-            class_handle: class_handle.clone(),
-        })
+        Ok((this_val, class_handle.clone()))
     }
 
     /// Evaluates the guards of a function which the current frame's code makes.
@@ -1118,7 +4739,10 @@ impl<'a> Vm<'a> {
         }))
     }
 
-    fn eval_make_fn(&mut self, func_code_id: FuncCodeId) -> Result<VmAction, EvalError> {
+    fn eval_make_fn(
+        &mut self,
+        func_code_id: FuncCodeId,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
         let code = Rc::clone(&self.frame().code);
         let fc = &code.funcs[func_code_id.0 as usize];
 
@@ -1140,7 +4764,7 @@ impl<'a> Vm<'a> {
             self.heap.func_mut(handle.id).captures[self_slot as usize] =
                 CaptureSlot::Value(Some(RuntimeValue::Function(handle.clone())));
         }
-        Ok(VmAction::Value(Some(RuntimeValue::Function(handle))))
+        Ok(Some(RuntimeValue::Function(handle)))
     }
 
     /// Returns the number of a new breaker: the vat's next one, if the program
@@ -1152,6 +4776,7 @@ impl<'a> Vm<'a> {
         self.alloc_iota_id()
     }
 
+    #[inline(never)]
     fn eval_funcs_run(&mut self, entries: &[(u32, FuncCodeId)]) -> Result<(), EvalError> {
         let code = Rc::clone(&self.frame().code);
 
@@ -1206,13 +4831,14 @@ impl<'a> Vm<'a> {
     }
 
     /// Makes the message which the message literal `expr_id` is of.
+    #[inline(never)]
     fn make_message(
         &mut self,
         expr_id: ExprId,
         msg_name: Wtf8String,
         args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         let make_parts = || -> Result<_, RuntimeError> {
             let mut builder = RuntimeArrayBuilder::new();
             for v in args {
@@ -1229,8 +4855,8 @@ impl<'a> Vm<'a> {
         let site = Site::Expr(expr_id);
         let (args_val, kw_val) = make_parts().map_err(|e| self.error_at(e, site))?;
         let msg = RuntimeValue::from_message_containers(msg_name, args_val, kw_val)
-            .map_err(|e| self.with_builtin_frame(self.error_at(e, site), "message", "core:base"))?;
-        Ok(VmAction::Value(Some(msg)))
+            .map_err(|e| self.error_in(self.error_at(e, site), "message", "core:base"))?;
+        Ok(Some(msg))
     }
 
     /// Constructs an `Error` via `Error."op new"(problem, cause: ?, stack: ?)`,
@@ -1336,8 +4962,8 @@ impl<'a> Vm<'a> {
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
-    ) -> Result<VmAction, EvalError> {
-        self.invoke_func_code_with_built_ins(
+    ) -> Evaluated {
+        self.call_func_code(
             callee_code,
             fc_idx,
             func_id,
@@ -1429,7 +5055,7 @@ impl<'a> Vm<'a> {
         let cc = &code.classes[class_code_id.0 as usize];
         let super_span = span_or(&cc.superclass_span, &cc.span);
 
-        let sv = self.require_val(super_val, "a class's superclass", super_span)?;
+        let sv = super_val.ok_or_else(|| self.void_used("a class's superclass", super_span))?;
         let RuntimeValue::Class(ref super_cls) = sv else {
             return Err(EvalError::Runtime(
                 problem_err(Problem::NotAClass {
@@ -1729,19 +5355,16 @@ impl<'a> Vm<'a> {
 
     fn eval_static_ref_target(
         &mut self,
-        expr_id: ExprId,
+        e: &CompiledStaticRef,
         target_val: Option<RuntimeValue>,
         this_val: Option<RuntimeValue>,
-    ) -> Result<VmAction, EvalError> {
-        let CompiledExpr::StaticRef(CompiledStaticRef {
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        let CompiledStaticRef {
             name: member_name,
             stands_in,
             span,
             ..
-        }) = self.expr(expr_id)
-        else {
-            unreachable!();
-        };
+        } = e;
         let Some(RuntimeValue::Class(ClassObject::UserClass(ref level_uh))) = target_val else {
             unreachable!("StaticRef target evaluates to a UserClass");
         };
@@ -1786,7 +5409,7 @@ impl<'a> Vm<'a> {
             CaptureSlot::Value(v) => v.clone(),
             CaptureSlot::Cell(cid) => self.heap.cell(*cid).value.clone(),
         };
-        Ok(VmAction::Value(val))
+        Ok(val)
     }
 
     fn resolve_class_guards(&mut self, cls_id: UserClassId) -> Result<(), EvalError> {
@@ -1881,7 +5504,7 @@ impl<'a> Vm<'a> {
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         self.resolve_class_guards(cls_handle.id)?;
 
         // Collect class levels from topmost user superclass down to `cls_handle`.
@@ -1997,24 +5620,28 @@ impl<'a> Vm<'a> {
         let own_lvl_idx = (chain.len() - 1) as u16;
         let ctor_guards = Rc::clone(&self.heap.user_class(cls_handle.id).guards.ctor);
 
-        self.cont_stack.push(Cont::FinishConstruct {
-            obj: obj_handle.clone(),
-        });
-        self.invoke_func_code(
-            own_code,
-            ctor_id,
-            None,
-            Some(ClassEnv::Instance {
-                definer_cls_id: cls_handle.id,
-                obj_id: obj_handle.id,
-                level_idx: own_lvl_idx,
-            }),
-            None,
-            ctor_guards,
-            pos_args,
-            keywords,
-            call_site,
-        )
+        // The frame holds the object while its constructor runs, but not as that returns.
+        let obj = RuntimeValue::UserObject(obj_handle.clone());
+        let env = ClassEnv::Instance {
+            definer_cls_id: cls_handle.id,
+            obj_id: obj_handle.id,
+            level_idx: own_lvl_idx,
+        };
+        self.keeping([obj.clone()], |vm| {
+            vm.invoke_func_code(
+                own_code,
+                ctor_id,
+                None,
+                Some(env),
+                None,
+                ctor_guards,
+                pos_args,
+                keywords,
+                call_site,
+            )
+        })?;
+        self.heap.user_object_mut(obj_handle.id).ready = true;
+        Ok(Some(obj))
     }
 
     fn eval_super_construct(
@@ -2022,7 +5649,7 @@ impl<'a> Vm<'a> {
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         let Some(ClassEnv::Instance {
             definer_cls_id: cls_id,
             obj_id,
@@ -2051,7 +5678,7 @@ impl<'a> Vm<'a> {
         match super_cls.as_ref() {
             ClassObject::Class(BuiltinClass::Object) => {
                 self.check_new_without_args(&pos_args, &keywords, call_site)?;
-                Ok(VmAction::Value(None))
+                Ok(None)
             }
             ClassObject::UserClass(super_uh) => {
                 self.resolve_class_guards(super_uh.id)?;
@@ -2099,10 +5726,10 @@ impl<'a> Vm<'a> {
         op_name: &str,
         rhs: RuntimeValue,
         call_site: Site,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         let obj = self.heap.user_object(oh.id);
         if !obj.ready {
-            return Err(self.with_builtin_frame(
+            return Err(self.error_in(
                 self.error_at(
                     problem_err(Problem::ObjectNotReady {
                         class_name: oh.class.name.clone(),
@@ -2122,7 +5749,7 @@ impl<'a> Vm<'a> {
             .method_table
             .contains_key(&method_name)
         {
-            return Err(self.with_builtin_frame(
+            return Err(self.error_in(
                 self.error_at(
                     problem_err(Problem::ClassLacksMethod {
                         name: method_name,
@@ -2152,17 +5779,17 @@ impl<'a> Vm<'a> {
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         let obj = self.heap.user_object(oh.id);
         if !obj.ready {
-            self.settle_err_built_ins(built_ins.for_call);
-            return Err(self.error_at(
+            return Err(self.error_of_call(
                 problem_err(Problem::ObjectNotReady {
                     class_name: oh.class.name.clone(),
                     is_static: None,
                 })
                 .ending_run(),
                 call_site,
+                &built_ins,
             ));
         }
         let Some(&(def_cls_id, method_idx)) = self
@@ -2171,10 +5798,10 @@ impl<'a> Vm<'a> {
             .method_table
             .get(&method_name)
         else {
-            self.settle_err_built_ins(built_ins.for_call);
-            return Err(self.error_at(
+            return Err(self.error_of_call(
                 missing_method_error(&RuntimeValue::UserObject(oh), &method_name),
                 call_site,
+                &built_ins,
             ));
         };
         self.resolve_class_guards(def_cls_id)?;
@@ -2194,7 +5821,7 @@ impl<'a> Vm<'a> {
                 Rc::clone(&def_entry.guards.methods[method_idx as usize]),
             )
         };
-        self.invoke_func_code_with_built_ins(
+        self.call_func_code(
             code,
             func_code_id,
             None,
@@ -2219,10 +5846,10 @@ impl<'a> Vm<'a> {
         op_name: &str,
         rhs: RuntimeValue,
         call_site: Site,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         let cls = self.heap.user_class(uh.id);
         if !cls.ready {
-            return Err(self.with_builtin_frame(
+            return Err(self.error_in(
                 self.error_at(
                     problem_err(Problem::ObjectNotReady {
                         class_name: uh.name.clone(),
@@ -2237,7 +5864,7 @@ impl<'a> Vm<'a> {
         }
         let method_name = Wtf8String::from(op_name);
         if !cls.static_method_table.contains_key(&method_name) {
-            return Err(self.with_builtin_frame(
+            return Err(self.error_in(
                 self.error_at(
                     problem_err(Problem::ClassLacksMethod {
                         class_name: uh.meta_name.clone(),
@@ -2267,27 +5894,27 @@ impl<'a> Vm<'a> {
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         let cls = self.heap.user_class(uh.id);
         if !cls.ready {
-            self.settle_err_built_ins(built_ins.for_call);
-            return Err(self.error_at(
+            return Err(self.error_of_call(
                 problem_err(Problem::ObjectNotReady {
                     class_name: uh.name.clone(),
                     is_static: Some(true),
                 })
                 .ending_run(),
                 call_site,
+                &built_ins,
             ));
         }
         let Some(&(def_cls_id, method_idx)) = cls.static_method_table.get(&method_name) else {
-            self.settle_err_built_ins(built_ins.for_call);
-            return Err(self.error_at(
+            return Err(self.error_of_call(
                 missing_method_error(
                     &RuntimeValue::Class(ClassObject::UserClass(uh)),
                     &method_name,
                 ),
                 call_site,
+                &built_ins,
             ));
         };
         let lvl_idx = cls
@@ -2305,7 +5932,7 @@ impl<'a> Vm<'a> {
                 cc.static_methods[method_idx as usize].1,
             )
         };
-        self.invoke_func_code_with_built_ins(
+        self.call_func_code(
             code,
             func_code_id,
             None,
@@ -2331,19 +5958,21 @@ impl<'a> Vm<'a> {
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
-    ) -> Result<VmAction, EvalError> {
+    ) -> Evaluated {
         match &recv {
             RuntimeValue::UserObject(oh) => {
                 let oh = oh.clone();
                 let obj = self.heap.user_object(oh.id);
                 if !obj.ready {
-                    return Err(self.error_at(
-                        problem_err(Problem::ObjectNotReady {
-                            class_name: oh.class.name.clone(),
-                            is_static: None,
-                        })
-                        .ending_run(),
-                        call_site,
+                    return Err(Stop::from(
+                        self.error_at(
+                            problem_err(Problem::ObjectNotReady {
+                                class_name: oh.class.name.clone(),
+                                is_static: None,
+                            })
+                            .ending_run(),
+                            call_site,
+                        ),
                     ));
                 }
 
@@ -2422,7 +6051,7 @@ impl<'a> Vm<'a> {
                         self.interrupt,
                     )
                     .map_err(|e| {
-                        self.finish_builtin_call_err(
+                        self.error_of_builtin_call(
                             e,
                             call_site,
                             &method_name,
@@ -2431,28 +6060,30 @@ impl<'a> Vm<'a> {
                             &CallBuiltIns::none(),
                         )
                     })?;
-                    return Ok(VmAction::Value(out));
+                    return Ok(out);
                 }
 
-                Err(self.error_at(
+                Err(Stop::from(self.error_at(
                     problem_err(Problem::SuperLacksMethod {
                         class_name: definer_cls.superclass.name_wtf8(),
                         name: method_name,
                     }),
                     call_site,
-                ))
+                )))
             }
             RuntimeValue::Class(ClassObject::UserClass(receiver_uh)) => {
                 let receiver_uh = receiver_uh.clone();
                 let recv_entry = self.heap.user_class(receiver_uh.id);
                 if !recv_entry.ready {
-                    return Err(self.error_at(
-                        problem_err(Problem::ObjectNotReady {
-                            class_name: receiver_uh.name.clone(),
-                            is_static: Some(true),
-                        })
-                        .ending_run(),
-                        call_site,
+                    return Err(Stop::from(
+                        self.error_at(
+                            problem_err(Problem::ObjectNotReady {
+                                class_name: receiver_uh.name.clone(),
+                                is_static: Some(true),
+                            })
+                            .ending_run(),
+                            call_site,
+                        ),
                     ));
                 }
 
@@ -2521,7 +6152,7 @@ impl<'a> Vm<'a> {
                         self.interrupt,
                     )
                     .map_err(|e| {
-                        self.finish_builtin_call_err(
+                        self.error_of_builtin_call(
                             e,
                             call_site,
                             &method_name,
@@ -2530,19 +6161,62 @@ impl<'a> Vm<'a> {
                             &CallBuiltIns::none(),
                         )
                     })?;
-                    return Ok(VmAction::Value(out));
+                    return Ok(out);
                 }
 
-                Err(self.error_at(
+                Err(Stop::from(self.error_at(
                     problem_err(Problem::SuperLacksMethod {
                         class_name: definer_cls.superclass.name_wtf8(),
                         name: method_name,
                     }),
                     call_site,
-                ))
+                )))
             }
             _ => unreachable!("SuperMethod receiver is a UserObject or UserClass"),
         }
+    }
+
+    /// Reads a stream of another vat, by `read`, for the method `method_name`.
+    fn read_forwarder(
+        &mut self,
+        reader: Option<FormatReaderHandle>,
+        fwd: ForwarderHandle,
+        method_name: &Wtf8String,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+        read: impl FnOnce(&mut VmForwarderHost<'_, 'a>) -> Result<Option<RuntimeValue>, PendingFailure>,
+    ) -> Evaluated {
+        if self.active_forwarder_reads.len() >= MAX_FORWARDER_READ_DEPTH {
+            return Err(stack_overflow());
+        }
+        let caller_vat = self.current_vat;
+        let frames = built_ins
+            .for_call
+            .with_inner(method_name.clone(), "core:base");
+        self.active_forwarder_reads.push((reader, fwd));
+        let result = read(&mut VmForwarderHost {
+            vm: self,
+            caller_vat,
+            call_site,
+            call_built_ins: CallBuiltIns::same(frames),
+        });
+        self.active_forwarder_reads.pop();
+        result.map_err(|failure| match failure {
+            PendingFailure::Error(err) => Stop::Error(err),
+            PendingFailure::Runtime(re) => {
+                let err = EvalError::Runtime(re);
+                self.error_of_builtin_call(
+                    err,
+                    call_site,
+                    method_name,
+                    "core:base",
+                    false,
+                    built_ins,
+                )
+            }
+            PendingFailure::EndedVat(err) => Stop::EndedVat(Box::new(err)),
+            PendingFailure::RootFatal(err) => Stop::Host(Box::new(err)),
+        })
     }
 
     fn abort_active_forwarder_reads(&mut self) {
@@ -2562,10 +6236,150 @@ impl<'a> Vm<'a> {
     }
 }
 
-impl GuardedCall {
+/// What a call whose parts are made as the program runs is of.
+enum ApplyTarget {
+    Value(RuntimeValue),
+    /// `this`, and the class whose superclass's method it is.
+    Super(RuntimeValue, UserClassHandle),
+    SuperConstruct,
 }
 
+/// What a check of a guard which isn't written as a call has of the call around it.
+struct GuardedCall {
+    /// The frames of the built-ins which called the function whose argument it is.
+    built_ins: BuiltInFrames,
+    is_outermost: bool,
+    is_arg: bool,
+}
+
+impl GuardedCall {
+    const NONE: Self = Self {
+        built_ins: BuiltInFrames(None),
+        is_outermost: false,
+        is_arg: false,
+    };
+}
+
+/// Calls what visits a collection, for one element: with its key and its value.
+type Visitor<'c, V> = &'c mut dyn FnMut(&mut V, Value, RuntimeValue) -> Evaluated;
+
+/// A static constructor to run: the class which defines it, its level there, and its code.
+type StaticCtor = (UserClassId, u16, FuncCodeId);
+
 impl Raised {
+    /// Returns whether it's an error which may still be given a place.
+    fn err_has_no_place(&self) -> bool {
+        matches!(&self.err, EvalError::Runtime(re) if re.span().is_none() && !re.ends_run())
+    }
+}
+
+fn stack_overflow() -> Stop {
+    let err = problem_err(Problem::EngineFailure {
+        kind: Wtf8String::from("stackOverflow"),
+        message: None,
+    });
+    EvalError::Runtime(err.ending_run()).into()
+}
+
+fn is_engine_failure(re: &RuntimeError) -> bool {
+    re.problem().tag().as_ascii() == Some("core.problem.EngineFailure@1")
+}
+
+fn boolean(val: bool) -> RuntimeValue {
+    RuntimeValue::Data(Value::Boolean(val))
+}
+
+/// Returns the `boolean` which a guard's function gave, or a description of what it gave.
+fn boolean_of(val: Option<RuntimeValue>) -> Result<bool, Wtf8String> {
+    match val {
+        Some(RuntimeValue::Data(Value::Boolean(val))) => Ok(val),
+        None => Err(Wtf8String::from("`void`")),
+        Some(other) => Err(Wtf8String::from(format!(
+            "a value of class `{}`",
+            flan_util::content_of_wtf8(&other.class_name_wtf8())
+        ))),
+    }
+}
+
+/// Returns whether a value's operators are methods which a program wrote, or another vat's.
+fn is_user_defined(val: &RuntimeValue) -> bool {
+    matches!(
+        val,
+        RuntimeValue::UserObject(_)
+            | RuntimeValue::Class(ClassObject::UserClass(_))
+            | RuntimeValue::Forwarder(_)
+    )
+}
+
+/// Checks the count of a call's arguments, and its keywords.
+fn check_args(
+    fc: &FuncCode,
+    pos_args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<(), RuntimeError> {
+    let callee = || Wtf8String::from("function");
+    let min = fc.required_slots.len();
+    let max = (!fc.has_rest).then_some(min + fc.opt_slots.len());
+    if pos_args.len() < min || max.is_some_and(|max| pos_args.len() > max) {
+        return Err(problem_err(Problem::ArgCount {
+            callee: callee(),
+            name: fc.name.clone(),
+            min: BigInt::from(min),
+            max: max.map(BigInt::from),
+            actual: BigInt::from(pos_args.len()),
+        }));
+    }
+    let is_unknown = |key: &&Wtf8String| !fc.keywords.iter().any(|dk| &dk.key == *key);
+    if !fc.has_keyword_rest && keywords.keys().any(|key| is_unknown(&key)) {
+        return Err(problem_err(Problem::KeywordUnknown {
+            callee: callee(),
+            name: fc.name.clone(),
+            keys: keywords.keys().filter(is_unknown).cloned().collect(),
+        }));
+    }
+    let is_missing = |dk: &&CompiledKeywordParam| !dk.optional && !keywords.contains_key(&dk.key);
+    if let Some(dk) = fc.keywords.iter().find(is_missing) {
+        return Err(problem_err(Problem::KeywordMissing {
+            callee: callee(),
+            name: fc.name.clone(),
+            key: dk.key.clone(),
+        }));
+    }
+    Ok(())
+}
+
+/// Puts a call's arguments into the variables of the function's frame.
+fn bind_args(
+    fc: &FuncCode,
+    pos_args: Vec<RuntimeValue>,
+    mut keywords: BTreeMap<Wtf8String, RuntimeValue>,
+) -> Result<Vec<LocalSlot>, RuntimeError> {
+    let mut locals = vec![LocalSlot::Val(None); fc.frame_size as usize];
+    let mut pos_args = pos_args.into_iter();
+    for slot in fc.required_slots.iter().chain(&fc.opt_slots) {
+        let arg = pos_args.next();
+        if let Some(slot) = *slot {
+            locals[slot as usize] = LocalSlot::Val(arg);
+        }
+    }
+    if let Some(rest_slot) = fc.rest_slot {
+        let mut builder = RuntimeArrayBuilder::new();
+        for arg in pos_args {
+            builder.push(arg)?;
+        }
+        locals[rest_slot as usize] = LocalSlot::Val(Some(builder.finish()?));
+    }
+    for dk in &fc.keywords {
+        let arg = keywords.remove(&dk.key);
+        if let Some(slot) = dk.slot {
+            locals[slot as usize] = LocalSlot::Val(arg);
+        }
+    }
+    if let Some(kw_rest_slot) = fc.keyword_rest_slot {
+        let rest = RuntimeValue::from_record_map(keywords)?;
+        locals[kw_rest_slot as usize] = LocalSlot::Val(Some(rest));
+    }
+    Ok(locals)
 }
 
 struct VmForwarderHost<'vm, 'a> {
@@ -2576,17 +6390,53 @@ struct VmForwarderHost<'vm, 'a> {
 }
 
 impl ForwarderHost for VmForwarderHost<'_, '_> {
+    fn call_forwarder(
+        &mut self,
+        fwd: ForwarderHandle,
+        method: &str,
+        args: Vec<RuntimeValue>,
+        allow_missing_location: bool,
+    ) -> SubcallOutcome {
+        self.vm.handlers += 1;
+        let result = self.vm.call_forwarder(
+            fwd,
+            Wtf8String::from(method),
+            args,
+            BTreeMap::new(),
+            self.call_site,
+            self.call_built_ins.clone(),
+        );
+        if let Err(Stop::Raised(raised)) = &result
+            && let EvalError::Runtime(re) = &raised.err
+            && allow_missing_location
+            && is_lack_of_location_problem(re.problem())
+        {
+            self.vm.handlers -= 1;
+            return SubcallOutcome::LackOfLocation;
+        }
+        let result = result.map_err(|stop| self.vm.settle(stop));
+        self.vm.handlers -= 1;
+        match result {
+            Ok(val) => SubcallOutcome::Value(val),
+            Err(Stop::Error(err)) => SubcallOutcome::Error(err),
+            Err(Stop::EndedVat(err)) => SubcallOutcome::EndedVat(*err),
+            Err(Stop::Host(err)) => SubcallOutcome::RootFatal(*err),
+            Err(Stop::Return(_) | Stop::Break { .. } | Stop::Breaker { .. } | Stop::Raised(_)) => {
+                unreachable!("ends within the vat, or is settled")
+            }
+        }
+    }
 
     fn roots_len(&self) -> usize {
-        self.vm.subcall_roots.len()
+        self.vm.held.len()
     }
 
     fn push_root(&mut self, val: RuntimeValue) {
-        self.vm.subcall_roots.push(val);
+        self.vm.hold(val);
     }
 
     fn truncate_roots(&mut self, len: usize) {
-        self.vm.subcall_roots.truncate(len);
+        self.vm.held.truncate(len);
     }
 
     fn is_caller_ended(&self) -> bool {

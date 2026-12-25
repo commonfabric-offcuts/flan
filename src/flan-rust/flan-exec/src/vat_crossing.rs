@@ -23,7 +23,7 @@ use num_bigint::BigInt;
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
-use crate::heap::{GcMarker, SessionHeap};
+use crate::heap::SessionHeap;
 use crate::methods::record_map;
 use crate::problem_err;
 use crate::runtime_value::{
@@ -859,19 +859,15 @@ pub(crate) struct PendingVatMake {
 }
 
 impl PendingVatMake {
-    pub(crate) fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
-        marker.mark_vat_id(self.caller_vat);
-        marker.mark_vat_id(self.child_id);
-        marker.mark_value(&RuntimeValue::Vats(self.vats_handle.clone()));
-        for v in self.grant_entries.values() {
-            marker.mark_value(v);
-        }
-        for v in self.prelude_vals.values() {
-            marker.mark_value(v);
-        }
-        for v in self.resolved_imports.values() {
-            marker.mark_value(v);
-        }
+    /// Returns the values which it has, for the collector.
+    pub(crate) fn held_values(&self) -> Vec<RuntimeValue> {
+        let vals = self
+            .grant_entries
+            .values()
+            .chain(self.prelude_vals.values());
+        let vals = vals.chain(self.resolved_imports.values()).cloned();
+        vals.chain([RuntimeValue::Vats(self.vats_handle.clone())])
+            .collect()
     }
 }
 

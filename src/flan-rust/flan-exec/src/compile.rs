@@ -618,7 +618,6 @@ pub(crate) enum CompiledExpr {
     Try(CompiledTry),
     Throw(CompiledThrow),
     Get(CompiledGet),
-    MethodCall(CompiledMethodCall),
     Call(CompiledCall),
     MessageLiteral(CompiledMessageLiteral),
     ApplyParts(CompiledApplyParts),
@@ -713,6 +712,8 @@ pub(crate) struct CompiledTry {
     pub(crate) handler: Option<ExprId>,
     pub(crate) finally_block: Option<ExprId>,
     pub(crate) span: Span,
+    /// Its span, or if it has none, that of the nearest thing around which does.
+    pub(crate) enclosing_span: Span,
 }
 
 /// A `throw`.
@@ -735,25 +736,17 @@ pub(crate) struct CompiledGet {
     pub(crate) span: Span,
 }
 
-/// A call of a method by its name.
+/// A call of a method by its name, or of a value.
 #[derive(Clone, Debug)]
-pub(crate) struct CompiledMethodCall {
+pub(crate) struct CompiledCall {
     pub(crate) target: ExprId,
-    pub(crate) name: Wtf8String,
+    /// The method's name, or `None` for a call of the value itself.
+    pub(crate) name: Option<Wtf8String>,
     pub(crate) pos_args: Vec<(ExprId, Span)>,
     pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
     /// True when calling `.break(...)` on a `Var("break ...")` breaker
     /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
     pub(crate) is_escape_call: bool,
-    pub(crate) span: Span,
-}
-
-/// A call of a value.
-#[derive(Clone, Debug)]
-pub(crate) struct CompiledCall {
-    pub(crate) target: ExprId,
-    pub(crate) pos_args: Vec<(ExprId, Span)>,
-    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
     pub(crate) span: Span,
 }
 
@@ -876,7 +869,6 @@ impl CompiledExpr {
             | Self::Try(CompiledTry { span, .. })
             | Self::Throw(CompiledThrow { span, .. })
             | Self::Get(CompiledGet { span, .. })
-            | Self::MethodCall(CompiledMethodCall { span, .. })
             | Self::Call(CompiledCall { span, .. })
             | Self::MessageLiteral(CompiledMessageLiteral { span, .. })
             | Self::ApplyParts(CompiledApplyParts { span, .. })
@@ -3913,6 +3905,7 @@ impl<'a> Compiler<'a> {
                     handler: handler_id,
                     finally_block: finally_id,
                     span: sp,
+                    enclosing_span: self.cur_span().clone(),
                 });
                 // Push in reverse order: finally, handler (with catch binding scope), body.
                 if let (Some(fin), Some(fid)) = (t.finally_expr.as_deref(), finally_id) {
@@ -4473,8 +4466,10 @@ impl<'a> Compiler<'a> {
                 let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Call(CompiledCall {
                     target: tid,
+                    name: None,
                     pos_args,
                     kw_args,
+                    is_escape_call: false,
                     span: call_span,
                 });
                 stack.push(CompileWork::Expr {
@@ -4491,9 +4486,9 @@ impl<'a> Compiler<'a> {
                 self.break_targets.insert(tid);
             }
             let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
-            self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall(CompiledMethodCall {
+            self.exprs[target_id.0 as usize] = CompiledExpr::Call(CompiledCall {
                 target: tid,
-                name: msg.name.clone(),
+                name: Some(msg.name.clone()),
                 pos_args,
                 kw_args,
                 is_escape_call,
@@ -4624,9 +4619,9 @@ impl<'a> Compiler<'a> {
             if m.name().as_ascii() == Some("break") {
                 self.break_targets.insert(tid);
             }
-            self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall(CompiledMethodCall {
+            self.exprs[target_id.0 as usize] = CompiledExpr::Call(CompiledCall {
                 target: tid,
-                name: m.name().clone(),
+                name: Some(m.name().clone()),
                 pos_args,
                 kw_args,
                 is_escape_call: false,
