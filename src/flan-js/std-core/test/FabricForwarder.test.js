@@ -1,4 +1,6 @@
-import { FabricArray, FabricInt, IotaFactory } from '@this/data-model';
+import {
+  BaseFabricValue, FabricArray, FabricInt, IotaFactory
+} from '@this/data-model';
 import { FabricForwarder } from '@this/std-core';
 
 const ONE = new FabricInt(1n);
@@ -36,6 +38,33 @@ describe('callerElseNull()', () => {
     expect(result).toStrictEqual(
       new FabricArray([TWO, new FabricInt(4n)]));
     expect(calls.map(([name]) => name)).toStrictEqual(['op ()', 'op ()']);
+  });
+});
+
+describe.each`
+name
+${'op as'}
+${'op as from'}
+${'op instanceof from'}
+`('model method `$name`', ({ name }) => {
+  test('passes on whatever arguments it is given', () => {
+    const calls     = [];
+    const forwarder = forwarderOf(calls);
+    const method    = /** @type {*} */ (forwarder)[`_model_${name}`];
+
+    method.call(forwarder, ONE, TWO);
+    method.call(forwarder, ONE, TWO, new Map([['k', ONE]]));
+    expect(calls).toStrictEqual([
+      [name, [ONE, TWO], 0],
+      [name, [ONE, TWO], 1]
+    ]);
+  });
+
+  test('leaves the checking of its arguments to the object', () => {
+    const method = /** @type {*} */ (forwarderOf([]))[`_model_${name}`];
+
+    expect(BaseFabricValue.isVariadic(method)).toBe(true);
+    expect(BaseFabricValue.keywordArgsOf(method)).toBeNull();
   });
 });
 
