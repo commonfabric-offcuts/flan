@@ -54,13 +54,6 @@ impl ObjectPiece {
         Self::Data(FabricArray::from_values(values).expect("a piece is no longer than an array"))
     }
 
-    /// Makes a piece of `count` holes.
-    fn holes(count: usize) -> Result<Self, RuntimeError> {
-        let mut builder = FabricArrayBuilder::new();
-        builder.push_holes(count as u64)?;
-        Ok(Self::Data(builder.build()))
-    }
-
     /// Puts its elements at the end of `values`.
     fn copy_to(&self, values: &mut Vec<RuntimeValue>) {
         match self {
@@ -453,7 +446,9 @@ impl<'a> ArrayView<'a> {
         let len = tree.len();
         let mut before = tree.slice(0, from.min(len));
         if from > len {
-            before = before.join(&Tree::leaf(ObjectPiece::holes(from - len)?));
+            before = before.join(&Tree::leaf(ObjectPiece::Data(FabricArray::holes(
+                from - len,
+            )?)));
         }
         let after = tree.slice(to.min(len), len);
         Ok(value_of(before.join(&slots.to_tree()).join(&after)))
@@ -649,8 +644,6 @@ impl RuntimeArrayBuilder {
             last.push(value);
             if last.len() == MAX_PIECE {
                 finish_last(pieces, last);
-                // There is most often more to come.
-                last.reserve_exact(MAX_PIECE);
             }
         }
         Ok(())
@@ -667,7 +660,7 @@ impl RuntimeArrayBuilder {
             Self::Runtime { len, pieces, last } => {
                 *len += count;
                 finish_last(pieces, last);
-                push_piece(pieces, ObjectPiece::holes(count)?);
+                push_piece(pieces, ObjectPiece::Data(FabricArray::holes(count)?));
             }
         }
         Ok(())
@@ -697,7 +690,8 @@ impl RuntimeArrayBuilder {
 /// which are before them.
 fn finish_last(pieces: &mut Vec<ObjectPiece>, last: &mut Vec<RuntimeValue>) {
     if !last.is_empty() {
-        push_piece(pieces, ObjectPiece::of_run(mem::take(last)));
+        // This leaves `last` its room, as there is most often more to come.
+        push_piece(pieces, ObjectPiece::of_run(last.split_off(0)));
     }
 }
 

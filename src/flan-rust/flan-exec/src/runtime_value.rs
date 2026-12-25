@@ -5403,10 +5403,12 @@ pub(crate) mod tests {
         ErrorProblem,
         ErrorCause,
         ArraySlice,
+        ArrayMiddle,
+        ArrayLaterPiece,
     }
 
     impl Nesting {
-        const ALL: [Self; 8] = [
+        const ALL: [Self; 10] = [
             Self::ArrayElement,
             Self::RecordValue,
             Self::PicklePayload,
@@ -5415,6 +5417,8 @@ pub(crate) mod tests {
             Self::ErrorProblem,
             Self::ErrorCause,
             Self::ArraySlice,
+            Self::ArrayMiddle,
+            Self::ArrayLaterPiece,
         ];
 
         /// Puts `val` inside a new container, in this way. For a cause, `val`
@@ -5447,6 +5451,20 @@ pub(crate) mod tests {
                 Self::MessageArg => message_of(array_of(val), None),
                 Self::MessageKeyword => message_of(no_args(), Some(record_of(val))),
                 Self::ErrorProblem => RuntimeValue::Error(error_of(val, None)),
+                Self::ArrayMiddle => {
+                    let mut b = RuntimeArrayBuilder::new();
+                    for value in [test_intrinsics(), val, RuntimeValue::Data(Value::Null)] {
+                        b.push(value).unwrap();
+                    }
+                    b.finish().unwrap()
+                }
+                Self::ArrayLaterPiece => {
+                    let mut b = RuntimeArrayBuilder::new();
+                    b.push(test_intrinsics()).unwrap();
+                    b.push_holes(2).unwrap();
+                    b.push(val).unwrap();
+                    b.finish().unwrap()
+                }
                 Self::ArraySlice => {
                     // The piece which `val` is in is one which the whole array has too.
                     let mut b = RuntimeArrayBuilder::new();

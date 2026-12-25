@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
 
 use flan_ast::{BinaryOp, UnaryOp};
+use flan_data_model::array::MAX_PIECE;
 use flan_data_model::{
     FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
     MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
@@ -1235,12 +1236,9 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Intrinsics { .. }, Some("emptyArray")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let count = expect_nonneg_int_arg(name, 1, &args[0])?;
-            if count > MAX_ARRAY_LENGTH {
-                return Err(EvalError::Runtime(RuntimeError::array_too_long()));
-            }
-            let mut builder = FabricArrayBuilder::new();
-            builder.push_holes(count as u64)?;
-            Ok(Some(RuntimeValue::Data(Value::Array(builder.build()))))
+            Ok(Some(RuntimeValue::Data(Value::Array(FabricArray::holes(
+                count,
+            )?))))
         }
         (RuntimeValue::Intrinsics { .. }, Some("array")) => {
             check_no_keywords(name, keywords)?;
@@ -2946,6 +2944,12 @@ fn array_with_changes(
 
     let mut changes = changes.into_entries();
     changes.sort_unstable_by_key(|(index, _)| *index);
+    // Putting in a run copies the piece that it's in, or two. So with more runs than the array
+    // has pieces, it takes less time to go through all of it once.
+    let runs = changes.chunk_by(|(a, _), (b, _)| a + 1 == *b).count();
+    if runs > 1 + array_size(target) / MAX_PIECE {
+        return array_merged(target, changes, new_len);
+    }
     let mut array = target.clone();
     for run in changes.chunk_by(|(a, _), (b, _)| a + 1 == *b) {
         let mut slots = RuntimeArrayBuilder::with_capacity(run.len());
@@ -2964,6 +2968,36 @@ fn array_with_changes(
         array = ArrayView::of_array(&array).with_slots(new_len, ArrayView::Data(&none))?;
     }
     Ok(array)
+}
+
+/// Does the last part of [`array_with_changes`] by going through all of the array once. The
+/// changes are in the order of their indexes.
+fn array_merged(
+    target: &RuntimeValue,
+    changes: Vec<(usize, Option<RuntimeValue>)>,
+    new_len: usize,
+) -> Result<RuntimeValue, RuntimeError> {
+    let mut merged = RuntimeArrayBuilder::new();
+    let mut put = |index: usize, value: RuntimeValue| {
+        merged.push_holes(index - merged.len())?;
+        merged.push(value)
+    };
+    let mut elements = ArrayView::of_array(target).elements().peekable();
+    for (index, new) in changes {
+        while let Some((at, old)) = elements.next_if(|(at, _)| *at < index) {
+            put(at, old.to_value())?;
+        }
+        // What was there gives way to it.
+        elements.next_if(|(at, _)| *at == index);
+        if let Some(new) = new {
+            put(index, new)?;
+        }
+    }
+    for (at, old) in elements {
+        put(at, old.to_value())?;
+    }
+    merged.push_holes(new_len - merged.len())?;
+    merged.finish()
 }
 
 pub(crate) fn is_record(val: &RuntimeValue) -> bool {

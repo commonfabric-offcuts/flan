@@ -116,6 +116,17 @@ impl FabricArray {
         Self::of_piece(ArrayPiece::Elements(Box::from([])))
     }
 
+    /// Creates an array of nothing but `count` holes, returning `ArrayTooLong` if that
+    /// exceeds [`MAX_ARRAY_LENGTH`].
+    pub fn holes(count: usize) -> Result<Self, RuntimeError> {
+        if count == 0 {
+            return Ok(Self::empty());
+        } else if count > MAX_ARRAY_LENGTH {
+            return Err(RuntimeError::array_too_long());
+        }
+        Ok(Self::of_piece(ArrayPiece::Holes(count)))
+    }
+
     /// Creates an array from a `Vec<Option<Value>>`, where `None` is a hole,
     /// returning `ArrayTooLong` if `slots.len()` exceeds [`MAX_ARRAY_LENGTH`].
     pub fn from_slots(slots: Vec<Option<Value>>) -> Result<Self, RuntimeError> {
@@ -504,9 +515,7 @@ mod tests {
     }
 
     fn holes(count: usize) -> FabricArray {
-        let mut builder = FabricArrayBuilder::new();
-        builder.push_holes(count as u64).unwrap();
-        builder.build()
+        FabricArray::holes(count).unwrap()
     }
 
     /// Checks that an array has the given slots, where a number is an element and
@@ -673,6 +682,9 @@ mod tests {
         too_long(most.join(&one));
         too_long(one.join(&most));
         too_long(most.join(&most));
+        too_long(FabricArray::holes(MAX_ARRAY_LENGTH + 1));
+        check(&holes(0), &[]);
+        check(&holes(3), &[None; 3]);
         too_long(holes(MAX_ARRAY_LENGTH).join(&holes(1)));
         too_long(one.with_slots(MAX_ARRAY_LENGTH, &one));
         too_long(one.with_slots(MAX_ARRAY_LENGTH + 1, &holes(0)));

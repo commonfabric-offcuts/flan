@@ -627,7 +627,10 @@ mod tests {
 
     #[test]
     fn hashes_each_place_of_holes_beside_an_object_differently() {
-        let shapes: Vec<[usize; 3]> = (0..27).map(|n| [n / 9, n / 3 % 3, n % 3]).collect();
+        let counts = [0, 1, 2, 50, 100];
+        let shapes: Vec<[usize; 3]> = (0..125)
+            .map(|n| [counts[n / 25], counts[n / 5 % 5], counts[n % 5]])
+            .collect();
         let hash_of = |[before, between, after]: [usize; 3]| {
             let mut builder = RuntimeArrayBuilder::new();
             let object = RuntimeValue::Iota(IotaObject::in_vat(1, crate::vats::VatId::ROOT, None));
