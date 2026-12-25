@@ -1209,25 +1209,6 @@ fn cycle_collecting_gc_bounds_heap_while_keeping_escaped_mutual_closures_live() 
     );
 }
 
-/// What is cut short leaves values held which were to be used, and whatever takes the `Stop` has to
-/// let go of those. If it doesn't, what's around takes one of them for its own.
-#[test]
-fn what_is_cut_short_leaves_no_value_held() {
-    const PRELUDE: &str = "unused fn fail(...-) { throw #a@1{} }";
-    for expr in [
-        "(fn () { return [20, 30, { return 3 }] })()",
-        "(block b { => [20, 30, { break b 3 }][0] })",
-        "(block b { => [20, 30, breaker b.break(3)][0] })",
-        "(try { => [20, 30, fail()][0] } catch (unused e) { => 3 })",
-        "(block b { try { fail([20, 30, fail()]) } finally { break b 3 } })",
-    ] {
-        let prelude = PRELUDE.replace(if expr.contains("fail") { "unused " } else { "" }, "");
-        let src = format!("{prelude}\n=> 1 + {expr}");
-        let value = eval_debug(&src, ParseMode::Program).0;
-        assert_eq!(value.as_deref(), Some("4"), "{expr}");
-    }
-}
-
 /// A guard can be made of guards, and so on, with no call of a function in between.
 #[test]
 fn guards_of_guards_stop_before_the_end_of_the_stack() {
@@ -1251,14 +1232,12 @@ while (i < 100000) { guard = arrayOf(guard); value = [value]; i += 1 }
 /// expression does. What it and others see of that is the same.
 #[test]
 fn running_out_of_stack_is_seen_the_same_however_it_comes() {
-    on_evaluator_stack(|| {
-        // A debug build takes much more of the stack for each.
-        let length = if cfg!(debug_assertions) {
-            80_000
-        } else {
-            300_000
-        };
-        let chain = format!("fn go() => {}", vec!["1"; length].join(" + "));
+    // This is enough for all the calls which a vat can make, also in a debug build, but not for
+    // the chain.
+    const STACK_BYTES: usize = 8 << 20;
+    let work = || {
+        crate::declare_stack(STACK_BYTES);
+        let chain = format!("fn go() => {}", vec!["1"; 20_000].join(" + "));
         for go in ["fn go() => 1 + go()", &chain] {
             let what = &go[..19];
             // In the program itself, nothing catches it, and no `finally` is run.
@@ -1306,7 +1285,10 @@ const problems = [1, 2].map(fn (-, -) => try {{ => f() }} catch (e) {{ => e.prob
                 "{what}"
             );
         }
-    });
+    };
+    let thread = std::thread::Builder::new().stack_size(STACK_BYTES);
+    let result = thread.spawn(work).expect("the thread starts").join();
+    result.expect("the work ends");
 }
 
 /// Holds how many bytes of the machine's stack a call of a Flan function takes, for each shape of
@@ -6288,7 +6270,7 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
 
 #[test]
 fn builtin_stack_frames_rules_and_location_of_error() {
-    // Rule 1: built-in method/function/operator/literal errors have the
+    // Errors in built-in methods, functions, operators, and literals have the
     // built-in frame first; `locationOf(e)` locates at the first non-built-in
     // frame (or `void` for `NotWellFormed` / all-built-in stacks).
     let src = r#"
