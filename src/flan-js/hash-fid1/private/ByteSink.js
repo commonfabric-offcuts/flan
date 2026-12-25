@@ -109,17 +109,21 @@ export class ByteSink {
   }
 
   /**
-   * Appends the bytes of a `blob` value, as {@link #appendBytes} appends an
-   * array: from the value's own buffer, uncopied, which is copied into this
-   * sink's buffer if it fits in the space left there, and otherwise sent to
-   * the hasher as it is.
+   * Appends the bytes of a `blob` value, a piece at a time, as
+   * {@link #appendBytes} appends an array: from the value's own storage,
+   * uncopied, of which a piece is copied into this sink's buffer if it fits in
+   * the space left there, and otherwise sent to the hasher as it is.
    *
    * @param {import('@this/data-model').FabricBlob} value The value.
    */
   appendFabricBlob(value) {
     // This method and the hasher (during `update()`) only read the value's
-    // buffer, and do not keep it.
-    this.appendBytes(value._unsafe_borrowBuffer());
+    // storage, and do not keep it.
+    const pieces = value._unsafe_borrowPieces();
+
+    for (let i = 0; i < pieces.length; i++) {
+      this.appendBytes(pieces[i]);
+    }
   }
 
   /**

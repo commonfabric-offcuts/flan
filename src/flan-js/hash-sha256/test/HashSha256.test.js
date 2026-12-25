@@ -44,6 +44,14 @@ describe('HashSha256', () => {
       .toBe(true);
   });
 
+  test('digests a blob made of others as it does one made at once', () => {
+    const bytes = Uint8Array.from({ length: 3000 }, (_unused, i) => i & 0xff);
+    const long  = new FabricBlob(bytes);
+
+    expect(b64(HashSha256.hash(long._model_concat(blob(5), long)))).toBe(
+      b64(HashSha256.hash(blob(...bytes, 5, ...bytes))));
+  });
+
   test.each`
     value                                                   | className
     ${new FabricString('abc')}                              | ${'String'}

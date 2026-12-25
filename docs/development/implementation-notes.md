@@ -132,7 +132,7 @@ The pieces are not of one size, as an array's are:
   them.
 
 A `blob` is held in the same way (`FabricBlob`), its pieces being arrays of
-bytes.
+bytes, in the JS too.
 
 Nothing about the pieces is to show in what a program does. A text of up to
 1,024 code points is always one piece, so there is little to find by trying
@@ -174,7 +174,8 @@ each of many is made by adding to one long array. The tree has two basic
 operations, `join()` and `slice()`, and the others are made of them. In both
 implementations the class is `FabricArray`. Its tree is the module `tree` of
 `flan-util` in the Rust, where a piece is a _leaf_, and the class `Trees` of
-`@this/data-model` in the JS. Neither knows anything of arrays.
+`@this/data-model` in the JS. Neither knows anything of arrays, and a `blob` is
+such a tree too (see "[The text of strings](#the-text-of-strings)").
 
 Nothing about the pieces shows in what an array is or does:
 
@@ -225,9 +226,9 @@ strings](#the-text-of-strings)"), so the storage is the piece's. An array of
 data needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what
 holds the items:
 
-* A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is
-  always a copy, since that takes less time than to get the length of the
-  storage.
+* In a `blob`, each piece goes by it, as in the Rust, but only for a part of at
+  least 1,024 bytes. A shorter part is always a copy, since that takes less time
+  than to get the length of the storage.
 * A string goes by it if it is held as an array of its code points (see "[The
   text of strings](#the-text-of-strings)"). If it is held as a JS string, then
   whether a slice shares is up to the JS engine.
@@ -1707,7 +1708,8 @@ A few measurements (with `scripts/dev-bench`) settled the details:
   directly, with no sink, was faster by less than a tenth, which is about
   the benchmark's run-to-run variation.
 * The writers encode a `blob` value from its own buffer
-  (`_unsafe_borrowBuffer()`) rather than from a copy. On the `binary` bench
+  (`_unsafe_borrowBuffer()`) rather than from a copy, unless it is in more than
+  one piece. On the `binary` bench
   document, indented FVAL1 writing measured about 12 percent slower that way
   in-process at the engine's default young-generation size, and 6 to 10
   percent faster at 8 or 64 MiB, with the same number of collections but

@@ -600,10 +600,11 @@ carry its state from one time round to the next.
   the problem [`EngineFailure`](./flan/errors.md#enginefailure).
 * **Blobs.** V8 makes one of 2^32 - 1 bytes, the most there may be (see
   [arrays, `blob`s, and integers](#arrays-blobs-and-integers)), so what bounds a
-  shorter one is the host's memory. On a host as above, joining two `blob`s of
-  half that length takes about two seconds, and reading as many bytes from
-  `stdin` about 35, since the bytes are held twice as they are read. Where the
-  memory cannot be had, the run ends with the problem
+  shorter one is the host's memory. On a host as above, reading as many bytes
+  from `stdin` takes about 35 seconds, since the bytes are held twice as they are
+  read. A `blob` which a program makes of others shares their storage, so joining
+  two of half that length takes next to no time or memory. Where the memory
+  cannot be had, the run ends with the problem
   [`EngineFailure`](./flan/errors.md#enginefailure).
 * **Integers.** A hex, binary, or decimal literal or an FVJ1 state too large
   for an `int` (see [arrays, `blob`s, and

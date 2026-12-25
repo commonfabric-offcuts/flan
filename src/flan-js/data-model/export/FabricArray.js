@@ -764,7 +764,7 @@ export class FabricArray extends BaseFabricValue {
     const result = [];
 
     for (let at = 0; at < this.length;) {
-      const { piece } = FabricArray.#pieceAt(this.#tree, at);
+      const { piece } = Trees.pieceAt(this.#tree, at);
 
       result.push((piece instanceof HoleRun) ? -piece.length : piece.length);
       at += piece.length;
@@ -814,48 +814,34 @@ export class FabricArray extends BaseFabricValue {
    *   there is no difference.
    */
   #firstDifference(other, atHole, compare) {
-    const length = Math.min(this.length, other.length);
-
-    for (let at = 0; at < length;) {
-      const { piece: mine, start: myStart } =
-        FabricArray.#pieceAt(this.#tree, at);
-      const { piece: theirs, start: theirStart } =
-        FabricArray.#pieceAt(other.#tree, at);
-
-      if ((mine === theirs) && (myStart === theirStart)) {
-        // They share this piece, and maybe more which it is a part of. Pieces
-        // end together before one which is shared, so `at` is where it starts.
-        at += Trees.sharedAt(this.#tree, other.#tree, at);
-        continue;
+    /**
+     * @type {(piece: *, from: number, other: *, otherFrom: number,
+     *   count: number) => number}
+     */
+    const comparePieces = (piece, from, otherPiece, otherFrom, count) => {
+      if (piece instanceof HoleRun) {
+        return (otherPiece instanceof HoleRun) ? 0 : atHole;
+      } else if (otherPiece instanceof HoleRun) {
+        return 1;
       }
 
-      const end = Math.min(myStart + mine.length, theirStart + theirs.length);
+      for (let i = 0; i < count; i++) {
+        const element      = piece[from + i];
+        const otherElement = otherPiece[otherFrom + i];
 
-      if (mine instanceof HoleRun) {
-        if ((atHole !== 0) && !(theirs instanceof HoleRun)) {
-          return atHole;
-        }
-      } else if (theirs instanceof HoleRun) {
-        return 1;
-      } else {
-        for (let i = at; i < end; i++) {
-          const element      = mine[i - myStart];
-          const theirElement = theirs[i - theirStart];
+        if (element !== otherElement) {
+          const result = compare(element, otherElement);
 
-          if (element !== theirElement) {
-            const result = compare(element, theirElement);
-
-            if (result !== 0) {
-              return result;
-            }
+          if (result !== 0) {
+            return result;
           }
         }
       }
 
-      at = end;
-    }
+      return 0;
+    };
 
-    return 0;
+    return Trees.firstDifference(this.#tree, 0, other.#tree, comparePieces);
   }
 
   /**
@@ -1307,33 +1293,6 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Finds the piece of a tree which holds an index.
-   *
-   * @param {*} tree The tree.
-   * @param {number} index The index, which must be in range.
-   * @returns {{ piece: (HoleRun|ReadonlyArray<BaseFabricValue>),
-   *   start: number }} The piece, and the index in the tree of its first item.
-   */
-  static #pieceAt(tree, index) {
-    let piece = tree;
-    let start = 0;
-
-    while (piece instanceof TreePair) {
-      const left = piece.left;
-      const mid  = start + left.length;
-
-      if (index < mid) {
-        piece = left;
-      } else {
-        start = mid;
-        piece = piece.right;
-      }
-    }
-
-    return { piece, start };
-  }
-
-  /**
    * Makes a piece of a short JS array, as most are, if every slot of it holds a
    * `FabricValue`.
    *
@@ -1441,7 +1400,7 @@ export class FabricArray extends BaseFabricValue {
     if (Array.isArray(run)) {
       // Elements in place of others in one piece leave each piece as long as it
       // is.
-      const { piece, start } = FabricArray.#pieceAt(tree, from);
+      const { piece, start } = Trees.pieceAt(tree, from);
 
       if (Array.isArray(piece) && (to <= (start + piece.length))) {
         const changed = [...piece];
@@ -1770,7 +1729,7 @@ export class FabricArray extends BaseFabricValue {
           return false;
         }
 
-        const { piece, start } = FabricArray.#pieceAt(this.#source, at);
+        const { piece, start } = Trees.pieceAt(this.#source, at);
 
         if (piece instanceof HoleRun) {
           this.#end       = start + piece.length;

@@ -2,6 +2,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { MessageText } from '@this/text-syntax';
 
 import { SliceSharing } from '#p/SliceSharing';
+import { Trees } from '#p/Trees';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
@@ -12,19 +13,27 @@ import { FabricObject } from '#x/FabricObject';
  * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
  * constructor copies the contents in, and {@link #value} and
  * {@link #copyInto} copy them out, so an instance is immutable no matter what
- * callers do with the arrays they pass in or get back. Two named exceptions
+ * callers do with the arrays they pass in or get back. Some named exceptions
  * avoid a copy, each allowed only where the linter permits it:
  * {@link FabricBlob._unsafe_adoptBuffer} adopts a buffer its caller hands
- * over and must never use again, and {@link #_unsafe_borrowBuffer} lends
- * this instance's own buffer to a consumer that only reads it.
+ * over and must never use again, and {@link #_unsafe_borrowBuffer} and {@link
+ * #_unsafe_borrowPieces} lend this instance's own storage to a consumer that
+ * only reads it.
+ *
+ * A blob is a tree (see `Trees`) of pieces, each a `Uint8Array`. One which is
+ * made at once is one piece, however long, so that what reads, writes, or
+ * indexes it goes over one array. One which is made of others has their pieces,
+ * but where two which come together have at most {@link FabricBlob.#MAX_JOINED}
+ * bytes between them, they are copied into one. A part of a piece is a view of
+ * it, or a copy (see {@link FabricBlob.#partOf}).
  */
 export class FabricBlob extends BaseFabricValue {
   /**
-   * @type {Uint8Array} The bytes, which may be part of a larger `ArrayBuffer`
-   * (see {@link #sliced}). Never exposed, except as
-   * {@link #_unsafe_borrowBuffer} lends it.
+   * @type {*} The tree of {@link FabricBlob.#TREES} which holds the bytes. Its
+   * pieces are never exposed, except as {@link #_unsafe_borrowBuffer} and
+   * {@link #_unsafe_borrowPieces} lend them.
    */
-  #bytes;
+  #tree;
 
   /**
    * Constructs an instance.
@@ -42,7 +51,7 @@ export class FabricBlob extends BaseFabricValue {
 
     FabricBlob.checkLength(bytes.length);
 
-    this.#bytes = (bytes.length === 0)
+    this.#tree = (bytes.length === 0)
       ? FabricBlob.#NO_BYTES
       : new Uint8Array(bytes);
   }
@@ -53,17 +62,22 @@ export class FabricBlob extends BaseFabricValue {
 
   /** @returns {number} The length in bytes. */
   get length() {
-    return this.#bytes.length;
+    return this.#tree.length;
   }
 
   /** @returns {number} The length in bytes (same as `length`). */
   get size() {
-    return this.#bytes.length;
+    return this.#tree.length;
   }
 
   /** @returns {Uint8Array} A copy of the bytes. */
   get value() {
-    return new Uint8Array(this.#bytes);
+    const tree = this.#tree;
+
+    // Of more than one piece, what this gets is a copy already.
+    return (tree instanceof Uint8Array)
+      ? new Uint8Array(tree)
+      : this.#rangeOf(0, tree.length);
   }
 
   /**
@@ -85,8 +99,9 @@ export class FabricBlob extends BaseFabricValue {
    */
   copyInto(
       target, targetOffset = 0, sliceStart = 0,
-      sliceEnd = this.#bytes.length) {
-    const length = this.#bytes.length;
+      sliceEnd = this.#tree.length) {
+    const tree   = this.#tree;
+    const length = tree.length;
 
     if (!(target instanceof Uint8Array)) {
       throw FlanArgError.mustBe('target', 'Uint8Array');
@@ -115,26 +130,25 @@ export class FabricBlob extends BaseFabricValue {
         count, targetOffset, target.length);
     }
 
-    target.set(this.#bytes.subarray(sliceStart, sliceEnd), targetOffset);
+    for (let at = sliceStart; at < sliceEnd;) {
+      const { piece, start } = Trees.pieceAt(tree, at);
+      const end              = Math.min(start + piece.length, sliceEnd);
+
+      target.set(piece.subarray(at - start, end - start),
+        targetOffset + (at - sliceStart));
+      at = end;
+    }
+
     return count;
   }
 
   /** @override */
   _impl_equals(other) {
-    const a = this.#bytes;
-    const b = other.#bytes;
+    const tree      = this.#tree;
+    const otherTree = /** @type {FabricBlob} */ (other).#tree;
 
-    if (a.length !== b.length) {
-      return false;
-    }
-
-    for (let i = 0; i < a.length; i++) {
-      if (a[i] !== b[i]) {
-        return false;
-      }
-    }
-
-    return true;
+    return (tree.length === otherTree.length)
+      && (Trees.firstDifference(tree, 0, otherTree, FabricBlob.#compare) === 0);
   }
 
   /**
@@ -143,17 +157,12 @@ export class FabricBlob extends BaseFabricValue {
    * @override
    */
   _impl_compare(other) {
-    const a     = this.#bytes;
-    const b     = /** @type {FabricBlob} */ (other).#bytes;
-    const count = Math.min(a.length, b.length);
+    const tree      = this.#tree;
+    const otherTree = /** @type {FabricBlob} */ (other).#tree;
+    const result    =
+      Trees.firstDifference(tree, 0, otherTree, FabricBlob.#compare);
 
-    for (let i = 0; i < count; i++) {
-      if (a[i] !== b[i]) {
-        return a[i] - b[i];
-      }
-    }
-
-    return a.length - b.length;
+    return (result === 0) ? (tree.length - otherTree.length) : result;
   }
 
   /**
@@ -189,7 +198,7 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_concat(...blobs) {
     return this.#joined(
-      blobs.map((blob, i) => FabricBlob.#seqArg('concat', blob, i + 1)));
+      blobs.map((blob, i) => FabricBlob.#seqArg('concat', blob, i + 1).#tree));
   }
 
   /**
@@ -205,12 +214,11 @@ export class FabricBlob extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const call  = FabricObject.callerForArg('forEach', 1, fn);
-    const bytes = this.#bytes;
+    const call = FabricObject.callerForArg('forEach', 1, fn);
 
-    for (let i = 0; i < bytes.length; i++) {
-      call([FabricInt.from(i), FabricInt.from(bytes[i])]);
-    }
+    this.#forEachByte((index, byte) => {
+      call([FabricInt.from(index), FabricInt.from(byte)]);
+    });
 
     return null;
   }
@@ -222,7 +230,7 @@ export class FabricBlob extends BaseFabricValue {
    * @returns {FabricArray} The indices.
    */
   _model_keys() {
-    const length  = this.#bytes.length;
+    const length  = this.#tree.length;
     const indices = [];
 
     for (let i = 0; i < length; i++) {
@@ -248,33 +256,32 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_map(fn) {
     const call    = FabricObject.callerForArg('map', 1, fn);
-    const bytes   = this.#bytes;
-    const result  = new Uint8Array(bytes.length);
+    const mapped  = new Uint8Array(this.#tree.length);
     let   changed = false;
 
-    for (let i = 0; i < bytes.length; i++) {
-      const byte = FabricBlob.#byteResult(
-        call([FabricInt.from(i), FabricInt.from(bytes[i])]));
+    this.#forEachByte((index, byte) => {
+      const result = FabricBlob.#byteResult(
+        call([FabricInt.from(index), FabricInt.from(byte)]));
 
-      result[i] = byte;
-      changed ||= (byte !== bytes[i]);
-    }
+      mapped[index] = result;
+      changed ||= (result !== byte);
+    });
 
     if (!changed) {
       return this;
     }
 
-    return FabricBlob.#adopt(result);
+    return FabricBlob.#ofTree(mapped);
   }
 
   /** @returns {FabricInt} The model method `get length`: the length. */
   ['_model_get length']() {
-    return FabricInt.from(this.#bytes.length);
+    return FabricInt.from(this.#tree.length);
   }
 
   /** @returns {FabricInt} The model method `get size`: the size. */
   ['_model_get size']() {
-    return FabricInt.from(this.#bytes.length);
+    return FabricInt.from(this.#tree.length);
   }
 
   /**
@@ -285,11 +292,11 @@ export class FabricBlob extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if `item` is not such an `int`.
    */
   _model_endsWith(item) {
-    const byte  = FabricBlob.#byteArg('endsWith', item);
-    const bytes = this.#bytes;
+    const byte   = FabricBlob.#byteArg('endsWith', item);
+    const length = this.#tree.length;
 
     return FabricBoolean.from(
-      (bytes.length !== 0) && (bytes[bytes.length - 1] === byte));
+      (length !== 0) && (this.#at(length - 1) === byte));
   }
 
   /**
@@ -302,11 +309,9 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_endsWithSeq(seq) {
     const search = FabricBlob.#seqArg('endsWithSeq', seq);
-    const bytes  = this.#bytes;
-    const at     = bytes.length - search.length;
+    const at     = this.#tree.length - search.#tree.length;
 
-    return FabricBoolean.from(
-      (at >= 0) && FabricBlob.#matchesAt(bytes, search, at));
+    return FabricBoolean.from((at >= 0) && this.#hasAt(search, at));
   }
 
   /**
@@ -324,11 +329,12 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_locate(item, keywords = null) {
     const byte  = FabricBlob.#byteArg('locate', item);
-    const bytes = this.#bytes;
-    const from  = this._prot_searchFrom(keywords, bytes.length, 0);
-    const at    = bytes.indexOf(byte, from);
+    const tree  = this.#tree;
+    const from  = this._prot_searchFrom(keywords, tree.length, 0);
+    const found = Trees.locate(tree, 1, from,
+      (piece, at) => piece.indexOf(byte, at), () => false);
 
-    return (at < 0) ? null : FabricInt.from(at);
+    return (found < 0) ? null : FabricInt.from(found);
   }
 
   /**
@@ -345,17 +351,13 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_locateLast(item, keywords = null) {
     const byte   = FabricBlob.#byteArg('locateLast', item);
-    const bytes  = this.#bytes;
-    const length = bytes.length;
+    const tree   = this.#tree;
+    const length = tree.length;
     const from   = this._prot_searchFrom(keywords, length, length);
+    const found  = Trees.locateLast(tree, 1, from,
+      (piece, at) => piece.lastIndexOf(byte, at), () => false);
 
-    if (length === 0) {
-      return null;
-    }
-
-    const at = bytes.lastIndexOf(byte, Math.min(from, length - 1));
-
-    return (at < 0) ? null : FabricInt.from(at);
+    return (found < 0) ? null : FabricInt.from(found);
   }
 
   /**
@@ -373,17 +375,27 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_locateLastSeq(seq, keywords = null) {
     const search = FabricBlob.#seqArg('locateLastSeq', seq);
-    const bytes  = this.#bytes;
-    const length = bytes.length;
+    const tree   = this.#tree;
+    const length = tree.length;
     const from   = this._prot_searchFrom(keywords, length, length);
+    const bytes  = search.#rangeOf(0, search.length);
 
-    for (let at = Math.min(from, length - search.length); at >= 0; at--) {
-      if (FabricBlob.#matchesAt(bytes, search, at)) {
-        return FabricInt.from(at);
+    /** @type {(piece: Uint8Array, start: number) => number} */
+    const inPiece = (piece, start) => {
+      for (let at = start; at >= 0; at--) {
+        if (FabricBlob.#matchesAt(piece, bytes, at)) {
+          return at;
+        }
       }
-    }
 
-    return null;
+      return -1;
+    };
+
+    const found = Trees.locateLast(tree, bytes.length, from, inPiece,
+      (piece, at, index) =>
+        (piece[at] === bytes[0]) && this.#hasAt(search, index));
+
+    return (found < 0) ? null : FabricInt.from(found);
   }
 
   /**
@@ -400,17 +412,28 @@ export class FabricBlob extends BaseFabricValue {
    */
   _model_locateSeq(seq, keywords = null) {
     const search = FabricBlob.#seqArg('locateSeq', seq);
-    const bytes  = this.#bytes;
-    const from   = this._prot_searchFrom(keywords, bytes.length, 0);
-    const last   = bytes.length - search.length;
+    const tree   = this.#tree;
+    const from   = this._prot_searchFrom(keywords, tree.length, 0);
+    const bytes  = search.#rangeOf(0, search.length);
 
-    for (let at = from; at <= last; at++) {
-      if (FabricBlob.#matchesAt(bytes, search, at)) {
-        return FabricInt.from(at);
+    /** @type {(piece: Uint8Array, start: number) => number} */
+    const inPiece = (piece, start) => {
+      const last = piece.length - bytes.length;
+
+      for (let at = start; at <= last; at++) {
+        if (FabricBlob.#matchesAt(piece, bytes, at)) {
+          return at;
+        }
       }
-    }
 
-    return null;
+      return -1;
+    };
+
+    const found = Trees.locate(tree, bytes.length, from, inPiece,
+      (piece, at, index) =>
+        (piece[at] === bytes[0]) && this.#hasAt(search, index));
+
+    return (found < 0) ? null : FabricInt.from(found);
   }
 
   /**
@@ -422,10 +445,10 @@ export class FabricBlob extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if `item` is not such an `int`.
    */
   _model_startsWith(item) {
-    const byte  = FabricBlob.#byteArg('startsWith', item);
-    const bytes = this.#bytes;
+    const byte = FabricBlob.#byteArg('startsWith', item);
 
-    return FabricBoolean.from((bytes.length !== 0) && (bytes[0] === byte));
+    return FabricBoolean.from(
+      (this.#tree.length !== 0) && (this.#at(0) === byte));
   }
 
   /**
@@ -440,8 +463,7 @@ export class FabricBlob extends BaseFabricValue {
     const search = FabricBlob.#seqArg('startsWithSeq', seq);
 
     return FabricBoolean.from(
-      (search.length <= this.#bytes.length)
-      && FabricBlob.#matchesAt(this.#bytes, search, 0));
+      (search.#tree.length <= this.#tree.length) && this.#hasAt(search, 0));
   }
 
   /**
@@ -454,10 +476,9 @@ export class FabricBlob extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
-    const bytes = this.#bytes;
-    const index = this._prot_getIndexElseNull(key, bytes.length);
+    const index = this._prot_getIndexElseNull(key, this.#tree.length);
 
-    return (index === null) ? null : FabricInt.from(bytes[index]);
+    return (index === null) ? null : FabricInt.from(this.#at(index));
   }
 
   /**
@@ -504,76 +525,194 @@ export class FabricBlob extends BaseFabricValue {
       return null;
     }
 
-    const bytes    = this.#bytes;
     const elements = [];
 
-    for (let i = 0; i < bytes.length; i++) {
-      elements.push(FabricInt.from(bytes[i]));
-    }
+    this.#forEachByte((_index_unused, byte) => {
+      elements.push(FabricInt.from(byte));
+    });
 
     return new FabricArray(elements);
   }
 
   /**
-   * Lends out this instance's buffer: the array that holds its bytes,
-   * itself, not a copy. **Unsafe.** The array is writable (JS has no read-only
-   * `Uint8Array`, and a `subarray()` of it would be just as writable), and
-   * writing to it changes this value, which is meant to be immutable,
-   * breaking everything that relies on that: its equality with other values,
-   * every hash of it, and every holder of it, all of whom see the change.
-   * This is for a consumer that only reads the bytes, during the call that
-   * gets them, and neither keeps the array nor hands it to anything that
-   * might keep or change it: feeding a hasher or an encoder, say, where a
-   * copy would be made only to be read once and dropped. Anything else gets
-   * a copy, from {@link #value} or {@link #copyInto}. The linter reports a
-   * use of an `_unsafe_*` member outside the files it allows (see
+   * Gets the lengths of the pieces which hold the bytes, for unit tests.
+   *
+   * @returns {Array<number>} The lengths, in order.
+   */
+  _testing_pieceLengths() {
+    return this.#pieces().map((piece) => piece.length);
+  }
+
+  /**
+   * Lends out this instance's bytes, or a range of them, as one array: a view
+   * of the array that holds them, or that array itself, and not a copy, unless
+   * they are in more than one piece, and then a copy of just those. (What can
+   * take them a piece at a time gets them from {@link #_unsafe_borrowPieces},
+   * with no copy at all.) **Unsafe.** The array is writable (JS has no
+   * read-only `Uint8Array`, and a `subarray()` of it would be just as
+   * writable), and writing to it changes this value, which is meant to be
+   * immutable, breaking everything that relies on that: its equality with other
+   * values, every hash of it, and every holder of it, all of whom see the
+   * change. This is for a consumer that only reads the bytes, during the call
+   * that gets them, and neither keeps the array nor hands it to anything that
+   * might keep or change it: feeding a hasher or an encoder, say, where a copy
+   * would be made only to be read once and dropped. Anything else gets a copy,
+   * from {@link #value} or {@link #copyInto}. The linter reports a use of an
+   * `_unsafe_*` member outside the files it allows (see
    * `src/eslint.config.mjs`), so that each new use is a deliberate one.
    *
+   * @param {number} [start] The index of the first byte wanted. Default `0`.
+   * @param {number} [end] The index just past the last. Default the length.
    * @returns {Uint8Array} The buffer, to be read during the caller's call
    *   only: never written to, kept, or exposed.
    */
-  _unsafe_borrowBuffer() {
-    return this.#bytes;
+  _unsafe_borrowBuffer(start = 0, end = this.#tree.length) {
+    return this.#rangeOf(start, end);
+  }
+
+  /**
+   * Lends out the arrays which hold this instance's bytes, themselves, not
+   * copies. **Unsafe**, just as {@link #_unsafe_borrowBuffer} is, which says
+   * what a caller may do with them.
+   *
+   * @returns {Array<Uint8Array>} The arrays, in order: one of none, if there
+   *   are no bytes. Each is to be read during the caller's call only.
+   */
+  _unsafe_borrowPieces() {
+    return this.#pieces();
+  }
+
+  /**
+   * Gets the byte at an index.
+   *
+   * @param {number} index The index, less than the length.
+   * @returns {number} The byte.
+   */
+  #at(index) {
+    const tree = this.#tree;
+
+    if (tree instanceof Uint8Array) {
+      return tree[index];
+    }
+
+    const { piece, start } = Trees.pieceAt(tree, index);
+
+    return piece[index - start];
+  }
+
+  /**
+   * Calls a function for each byte, in order.
+   *
+   * @param {(index: number, byte: number) => void} fn The function.
+   */
+  #forEachByte(fn) {
+    const tree = this.#tree;
+
+    for (let start = 0; start < tree.length;) {
+      const { piece } = Trees.pieceAt(tree, start);
+
+      for (let i = 0; i < piece.length; i++) {
+        fn(start + i, piece[i]);
+      }
+
+      start += piece.length;
+    }
+  }
+
+  /**
+   * Indicates whether another blob's bytes occur in this one at an index.
+   *
+   * @param {FabricBlob} search The other.
+   * @param {number} at The index, which leaves room for all of them.
+   * @returns {boolean} `true` iff so.
+   */
+  #hasAt(search, at) {
+    return Trees.firstDifference(
+      this.#tree, at, search.#tree, FabricBlob.#compare) === 0;
   }
 
   /**
    * Makes a blob of this one's bytes followed by others.
    *
-   * @param {Array<Uint8Array>} parts The others, in order.
-   * @returns {FabricBlob} The blob, which is this one if there are none.
+   * @param {Array<*>} trees The trees of the others, in order.
+   * @returns {FabricBlob} The blob, which is this one if there is nothing to
+   *   add.
    * @throws {FlanRuntimeError} Thrown if it would be longer than a blob may be.
    */
-  #joined(parts) {
-    const bytes  = this.#bytes;
-    let   length = bytes.length;
+  #joined(trees) {
+    let tree   = this.#tree;
+    let length = tree.length;
 
-    for (const part of parts) {
-      length += part.length;
+    for (const after of trees) {
+      length += after.length;
     }
 
-    if (length === bytes.length) {
+    if (length === tree.length) {
       return this;
     }
 
     FabricBlob.checkLength(length);
 
-    const joined = new Uint8Array(length);
-    let   at     = bytes.length;
-
-    joined.set(bytes);
-
-    for (const part of parts) {
-      joined.set(part, at);
-      at += part.length;
+    for (const after of trees) {
+      tree = FabricBlob.#TREES.join(tree, after);
     }
 
-    return FabricBlob.#adopt(joined);
+    return FabricBlob.#ofTree(tree);
+  }
+
+  /**
+   * Gets the pieces which hold the bytes.
+   *
+   * @returns {Array<Uint8Array>} The pieces, in order, only to be read: one of
+   *   none, if there are no bytes.
+   */
+  #pieces() {
+    const tree = this.#tree;
+
+    if (tree instanceof Uint8Array) {
+      return [tree];
+    }
+
+    const result = [];
+
+    for (let at = 0; at < tree.length;) {
+      const { piece } = Trees.pieceAt(tree, at);
+
+      result.push(piece);
+      at += piece.length;
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets a range of the bytes as one array: a view of the piece which holds
+   * them (or the piece itself, for all of it), or a copy if they are in more
+   * than one.
+   *
+   * @param {number} start The index of the first byte.
+   * @param {number} end The index just past the last.
+   * @returns {Uint8Array} The array, only to be read.
+   */
+  #rangeOf(start, end) {
+    const { piece, start: from } = Trees.pieceAt(this.#tree, start);
+
+    if ((start === from) && ((end - start) === piece.length)) {
+      return piece;
+    } else if (end <= (from + piece.length)) {
+      return piece.subarray(start - from, end - from);
+    }
+
+    const result = new Uint8Array(end - start);
+
+    this.copyInto(result, 0, start, end);
+
+    return result;
   }
 
   /**
    * Makes a slice of this blob, for `op [..]` and `op [..!]`: its bytes from
-   * one index to another. It shares this blob's `ArrayBuffer` where {@link
-   * SliceSharing} says so, unless it is short, and is otherwise a copy.
+   * one index to another.
    *
    * @param {string} name The method's name.
    * @param {BaseFabricValue} start The start.
@@ -581,23 +720,12 @@ export class FabricBlob extends BaseFabricValue {
    * @returns {FabricBlob} The slice.
    */
   #sliced(name, start, end) {
-    const bytes        = this.#bytes;
-    const { from, to } = this._prot_sliceRange(name, start, end, bytes.length);
+    const tree         = this.#tree;
+    const { from, to } = this._prot_sliceRange(name, start, end, tree.length);
 
-    if ((from === 0) && (to === bytes.length)) {
-      return this;
-    }
-
-    const part = bytes.subarray(from, to);
-
-    // The length first, since getting a small array's `buffer` costs more than
-    // copying it.
-    if ((part.length < FabricBlob.#SHARE_MIN)
-        || !SliceSharing.isShared(part.length, bytes.buffer.byteLength)) {
-      return new FabricBlob(part);
-    }
-
-    return FabricBlob.#adopt(part);
+    return ((from === 0) && (to === tree.length))
+      ? this
+      : FabricBlob.#ofTree(FabricBlob.#TREES.slice(tree, from, to));
   }
 
   //
@@ -622,7 +750,10 @@ export class FabricBlob extends BaseFabricValue {
    */
   static #TRANSFER_MIN = 1024;
 
-  /** @type {number} The fewest bytes which {@link #sliced} shares. */
+  /** @type {number} The most bytes of a piece which is made of two. */
+  static #MAX_JOINED = 1024;
+
+  /** @type {number} The fewest bytes which {@link #partOf} shares. */
   static #SHARE_MIN = 1024;
 
   /**
@@ -639,6 +770,13 @@ export class FabricBlob extends BaseFabricValue {
    * over.
    */
   static #NO_BYTES = Object.freeze(new Uint8Array(0));
+
+  /** @type {Trees} The operations on trees of bytes. */
+  static #TREES = new Trees({
+    joinedElseNull: (piece, after) => FabricBlob.#joinedElseNull(piece, after),
+    partOf:         (piece, from, to) => FabricBlob.#partOf(piece, from, to),
+    countOf:        () => 0
+  });
 
   /**
    * Checks that a blob may have a length. What makes a long one checks before
@@ -708,27 +846,13 @@ export class FabricBlob extends BaseFabricValue {
         && (buffer.byteLength === arrayBuffer.byteLength)) {
       const result = new FabricBlob(FabricBlob.#NO_BYTES);
 
-      result.#bytes = new Uint8Array(
+      result.#tree = new Uint8Array(
         /** @type {*} */ (arrayBuffer).transfer());
 
       return result;
     }
 
     return new FabricBlob(buffer);
-  }
-
-  /**
-   * Makes an instance which holds the given bytes themselves, uncopied: ones
-   * which this class made, or another instance's, and which nothing changes.
-   *
-   * @param {Uint8Array} bytes The bytes.
-   * @returns {FabricBlob} The instance.
-   */
-  static #adopt(bytes) {
-    const result = new FabricBlob(FabricBlob.#NO_BYTES);
-
-    result.#bytes = bytes;
-    return result;
   }
 
   /**
@@ -787,6 +911,53 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
+   * Compares some bytes of an array with as many of another, as
+   * `Trees.firstDifference()` has it.
+   *
+   * @param {Uint8Array} bytes The one array.
+   * @param {number} from The index in it of the first.
+   * @param {Uint8Array} other The other.
+   * @param {number} otherFrom The index in it of the first.
+   * @param {number} count How many to compare.
+   * @returns {number} The difference of the first two which differ, or `0`.
+   */
+  static #compare(bytes, from, other, otherFrom, count) {
+    for (let i = 0; i < count; i++) {
+      const byte      = bytes[from + i];
+      const otherByte = other[otherFrom + i];
+
+      if (byte !== otherByte) {
+        return byte - otherByte;
+      }
+    }
+
+    return 0;
+  }
+
+  /**
+   * Makes one piece of two, for {@link FabricBlob.#TREES}.
+   *
+   * @param {Uint8Array} piece The one.
+   * @param {Uint8Array} after The one after it.
+   * @returns {?Uint8Array} The piece, or `null` if it would be longer than
+   *   {@link FabricBlob.#MAX_JOINED}.
+   */
+  static #joinedElseNull(piece, after) {
+    const length = piece.length + after.length;
+
+    if (length > FabricBlob.#MAX_JOINED) {
+      return null;
+    }
+
+    const result = new Uint8Array(length);
+
+    result.set(piece);
+    result.set(after, piece.length);
+
+    return result;
+  }
+
+  /**
    * Indicates whether the given bytes occur in a buffer at an index, which
    * leaves room for all of them.
    *
@@ -806,12 +977,53 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * Gets the bytes of a method's sequence argument, which must be a `blob`.
+   * Makes an instance which holds a tree itself, uncopied: one of pieces which
+   * this class made, or another instance's, and which nothing changes.
+   *
+   * @param {*} tree The tree.
+   * @returns {FabricBlob} The instance.
+   */
+  static #ofTree(tree) {
+    const result = new FabricBlob(FabricBlob.#NO_BYTES);
+
+    result.#tree = tree;
+    return result;
+  }
+
+  /**
+   * Makes a piece of a part of one, for {@link FabricBlob.#TREES}. It is a view
+   * of it, which shares its `ArrayBuffer`, where {@link SliceSharing} says so,
+   * unless it is short, and is otherwise a copy.
+   *
+   * @param {Uint8Array} piece The piece.
+   * @param {number} from The index in it to start at.
+   * @param {number} to The index to stop before.
+   * @returns {Uint8Array} The part.
+   */
+  static #partOf(piece, from, to) {
+    if (from === to) {
+      return FabricBlob.#NO_BYTES;
+    }
+
+    const part = piece.subarray(from, to);
+
+    // The length first, since getting a small array's `buffer` costs more than
+    // copying it.
+    if ((part.length < FabricBlob.#SHARE_MIN)
+        || !SliceSharing.isShared(part.length, piece.buffer.byteLength)) {
+      return new Uint8Array(part);
+    }
+
+    return part;
+  }
+
+  /**
+   * Gets a method's sequence argument, which must be a `blob`.
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
    * @param {number} [index] The argument's position, 1-based, for an error.
-   * @returns {Uint8Array} Its bytes (its own buffer, only to be read).
+   * @returns {FabricBlob} The argument.
    * @throws {FlanRuntimeError} Thrown if `arg` is not a `blob`.
    */
   static #seqArg(name, arg, index = 1) {
@@ -819,7 +1031,7 @@ export class FabricBlob extends BaseFabricValue {
       throw FlanRuntimeError.methodArgClass(name, index, 'Blob', arg.className);
     }
 
-    return arg.#bytes;
+    return arg;
   }
 
   static {
