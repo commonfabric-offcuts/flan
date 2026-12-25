@@ -609,6 +609,7 @@ pub(crate) enum CompiledExpr {
         expr: ExprId,
         span: Span,
     },
+    GuardCheck(CompiledGuardCheck),
     If(CompiledIf),
     Block(CompiledBlock),
     Loop {
@@ -647,6 +648,17 @@ pub(crate) enum CompiledExpr {
         span: Span,
     },
 }
+/// A check of an expression's value against a guard, evaluated after it.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledGuardCheck {
+    pub(crate) expr: ExprId,
+    pub(crate) expr_span: Span,
+    pub(crate) guard: CompiledGuardRef,
+    /// Whether the expression may produce `void`, which isn't checked.
+    pub(crate) optional: bool,
+    pub(crate) span: Span,
+}
+
 /// A call of a prefix operator.
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledUnary {
@@ -857,6 +869,7 @@ impl CompiledExpr {
             | Self::VoidWrangler { span, .. }
             | Self::IsPresent { span, .. }
             | Self::IsVoid { span, .. }
+            | Self::GuardCheck(CompiledGuardCheck { span, .. })
             | Self::If(CompiledIf { span, .. })
             | Self::Block(CompiledBlock { span, .. })
             | Self::Loop { span, .. }
@@ -3679,6 +3692,27 @@ impl<'a> Compiler<'a> {
                 };
                 stack.push(CompileWork::Expr {
                     ast: &iv.expr,
+                    target_id: eid,
+                    top_depth: 0,
+                });
+            }
+            CoreExpr::GuardCheck(gc) => {
+                let sp = self.resolve_span(gc.span.as_ref());
+                self.push_resolved_span(sp.clone(), stack);
+                let eid = self.reserve_expr();
+                let guard_ref = gc.guard.var_ref();
+                if guard_ref.name.starts_with("break ") {
+                    self.note_reachable_breaker(&guard_ref.name);
+                }
+                self.exprs[target_id.0 as usize] = CompiledExpr::GuardCheck(CompiledGuardCheck {
+                    expr: eid,
+                    expr_span: self.resolve_exec_span(&gc.expr),
+                    guard: self.resolve_guard_with_wrapper(guard_ref, gc.guard.optional_span()),
+                    optional: gc.guard.optional().is_some(),
+                    span: sp,
+                });
+                stack.push(CompileWork::Expr {
+                    ast: &gc.expr,
                     target_id: eid,
                     top_depth: 0,
                 });

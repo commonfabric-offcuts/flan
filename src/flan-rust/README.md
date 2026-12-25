@@ -16,7 +16,7 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   `debug` writer for data values.
 * `flan-tty/`: pure-Rust terminal colors, light/dark palettes, ANSI SGR
   wrapping renderer, OSC 11 / DA1 reply scanner, and `--tty` policy.
-* `flan-ast/`: typed surface AST and canonical 25-node `core.flan.ast.*@1` AST
+* `flan-ast/`: typed surface AST and canonical 26-node `core.flan.ast.*@1` AST
   definitions with code-point source spans, single-source AST schema, iterative
   `CoreAst -> Value` serializer, and iterative drop.
 * `flan-parse/`: streaming Flan lexer, iterative parser (with optional

@@ -20,12 +20,13 @@ use crate::builtins::call_builtin_fn;
 use crate::compile::{
     AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
     CompiledApplyMessage, CompiledApplyParts, CompiledAssign, CompiledBinary, CompiledBlock,
-    CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet, CompiledGuardRef,
-    CompiledIf, CompiledIndex, CompiledKeywordParam, CompiledLet, CompiledLocalBreak,
-    CompiledLogical, CompiledMessageLiteral, CompiledReturn, CompiledStaticRef, CompiledStmt,
-    CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow, CompiledTry,
-    CompiledUnary, ConstIdx, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode, MemberVarKind,
-    PosArg, RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet, CompiledGuardCheck,
+    CompiledGuardRef, CompiledIf, CompiledIndex, CompiledKeywordParam, CompiledLet,
+    CompiledLocalBreak, CompiledLogical, CompiledMessageLiteral, CompiledReturn, CompiledStaticRef,
+    CompiledStmt, CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow,
+    CompiledTry, CompiledUnary, ConstIdx, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode,
+    MemberVarKind, PosArg, RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot,
+    VarLoc,
 };
 use crate::formats::forwarder_stream::{
     ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
@@ -1265,6 +1266,7 @@ impl<'a> Vm<'a> {
             CompiledExpr::VoidWrangler { operands, .. } => self.eval_void_wrangler(code, operands),
             CompiledExpr::IsPresent { expr, .. } => self.eval_is_present(code, *expr, true),
             CompiledExpr::IsVoid { expr, .. } => self.eval_is_present(code, *expr, false),
+            CompiledExpr::GuardCheck(e) => self.eval_guard_check(code, e, site),
             CompiledExpr::If(e) => self.eval_if(code, e),
             CompiledExpr::Block(e) => self.eval_block(code, expr_id, e),
             CompiledExpr::Loop { body, .. } => self.eval_loop(code, *body),
@@ -1381,6 +1383,27 @@ impl<'a> Vm<'a> {
     fn eval_is_present(&mut self, code: &CodeUnit, expr_id: ExprId, wanted: bool) -> Evaluated {
         let is_present = self.eval(code, expr_id)?.is_some();
         Ok(Some(boolean(is_present == wanted)))
+    }
+
+    #[inline(never)]
+    fn eval_guard_check(
+        &mut self,
+        code: &CodeUnit,
+        e: &CompiledGuardCheck,
+        site: Site,
+    ) -> Evaluated {
+        let val = self.eval(code, e.expr)?;
+        if val.is_none() && !e.optional {
+            let use_desc = "the value which a guard checks";
+            return Err(self.void_stop(use_desc, span_or(&e.expr_span, &e.span)));
+        }
+        // Reading the guard evaluates nothing, and the check holds what it checks, so the value
+        // needn't be held here.
+        let guard = self.read_guard(&e.guard)?;
+        if let Some(val) = &val {
+            self.check_guard(&guard, val, site, &GuardedCall::NONE)?;
+        }
+        Ok(val)
     }
 
     #[inline(never)]

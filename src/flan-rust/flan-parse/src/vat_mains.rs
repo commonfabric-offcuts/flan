@@ -11,9 +11,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use flan_ast::core_ast::{
-    AstError, CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
-    CoreExpr, CoreFunction, CoreImport, CoreImportBinding, CoreProgram, CoreResultGuard,
-    CoreVarDef, CoreVarRef, CoreVarSet,
+    AstError, CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall,
+    CoreCheckGuard, CoreClass, CoreExpr, CoreFunction, CoreImport, CoreImportBinding, CoreProgram,
+    CoreResultGuard, CoreVarDef, CoreVarRef, CoreVarSet,
 };
 use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
@@ -692,6 +692,17 @@ fn strip_block_spans(root: &mut CoreBlock) {
                     iv.span = None;
                     stack.push(StripWork::Expr(&mut iv.expr));
                 }
+                CoreExpr::GuardCheck(gc) => {
+                    gc.span = None;
+                    match &mut gc.guard {
+                        CoreCheckGuard::VarRef(vr) => vr.span = None,
+                        CoreCheckGuard::OptionalGuard(og) => {
+                            og.span = None;
+                            og.guard.span = None;
+                        }
+                    }
+                    stack.push(StripWork::Expr(&mut gc.expr));
+                }
                 CoreExpr::Try(t) => {
                     t.span = None;
                     if let Some(ref mut ca) = t.catch_arg {
@@ -928,6 +939,10 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                 CoreExpr::Function(f) => stack.push(NameWork::Func(f)),
                 CoreExpr::Class(c) => stack.push(NameWork::Class(c)),
                 CoreExpr::IsVoid(iv) => stack.push(NameWork::Expr(&iv.expr)),
+                CoreExpr::GuardCheck(gc) => {
+                    names.insert(gc.guard.var_ref().name.clone());
+                    stack.push(NameWork::Expr(&gc.expr));
+                }
                 CoreExpr::Try(t) => {
                     if let Some(ref ca) = t.catch_arg
                         && let Some(ref cn) = ca.name
@@ -1202,6 +1217,10 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                 CoreExpr::Function(f) => stack.push(FreeWork::Func(f, true)),
                 CoreExpr::Class(c) => stack.push(FreeWork::Class(c)),
                 CoreExpr::IsVoid(iv) => stack.push(FreeWork::Expr(&iv.expr)),
+                CoreExpr::GuardCheck(gc) => {
+                    stack.push(FreeWork::VarRef(gc.guard.var_ref()));
+                    stack.push(FreeWork::Expr(&gc.expr));
+                }
                 CoreExpr::Try(t) => {
                     if let Some(ref f) = t.finally_expr {
                         stack.push(FreeWork::Expr(f));

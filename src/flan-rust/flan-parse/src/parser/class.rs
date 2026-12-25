@@ -2527,7 +2527,7 @@ pub(super) fn rewrite_all_state_refs(
                             stack.push(MutWork::Expr(op));
                         }
                     }
-                    Expr::IsPresent { expr: inner, .. } => {
+                    Expr::IsPresent { expr: inner, .. } | Expr::GuardCheck { expr: inner, .. } => {
                         stack.push(MutWork::Expr(inner.as_mut()));
                     }
                     Expr::Get { target, .. } => stack.push(MutWork::Expr(target.as_mut())),
@@ -2857,7 +2857,9 @@ fn push_expr_children<'a, T>(
                 stack.push(wrap(e));
             }
         }
-        Expr::Unary { operand, .. } | Expr::IsPresent { expr: operand, .. } => {
+        Expr::Unary { operand, .. }
+        | Expr::IsPresent { expr: operand, .. }
+        | Expr::GuardCheck { expr: operand, .. } => {
             stack.push(wrap(operand));
         }
         Expr::Binary { left, right, .. } => {

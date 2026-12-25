@@ -7090,6 +7090,15 @@ fn fused_wrapper_spans_preserved_on_spanless_asts() {
             r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, name: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { name: @String }, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
             "p@7+20: The value must be accepted by `String`; got a value of class `Int`.",
         ),
+        // 12. Guard check with a span, and with only the parts around it having one.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.GuardCheck@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.Literal@1 { value: "x" }, guard: #core.flan.ast.VarRef@1 { name: @Int } } }"#,
+            "p@7+20: The value must be accepted by `Int`; got a value of class `String`.",
+        ),
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Block@1 { statements: [] }, guard: #core.flan.ast.VarRef@1 { span: { start: 40, length: 3 }, name: @Int } } } }"#,
+            "p@7+20: Cannot use an expression which produces `void` as the value which a guard checks.",
+        ),
     ];
 
     for (idx, (src, expected)) in cases.iter().enumerate() {
@@ -7535,6 +7544,22 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
         ),
         ("instance variable", "new Variable().f", "1"),
         ("result", "(fn () :: slow => make(1))()()", "1"),
+        ("value within an expression", "(make(1) :: slow)()", "1"),
+        (
+            "value within an expression, which may be `void`",
+            "(make(1) :: ?slow)()",
+            "1",
+        ),
+        (
+            "value within an expression, by a guard which calls back",
+            "(fn () { const g = from(fn (f) => work(f() == 1)); return (make(1) :: g)() })()",
+            "1",
+        ),
+        (
+            "left operand, as a guard checks the right one",
+            "new Held(make(1)) + (make(2) :: slow)()",
+            "3",
+        ),
         (
             "elements",
             "arrayOf(from(fn (f) => work(f() > 0))).accepts([make(1), make(2), make(3)])",
