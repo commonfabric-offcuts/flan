@@ -30,7 +30,9 @@ import { FlanArgError } from '@this/error';
  * coercion and instance-test operators send those methods to it as they do
  * to any value, and so does its {@link #callerElseNull}, for `op ()`, so
  * that a built-in method calls one it is given (as `map` calls its
- * function) as it calls any value.
+ * function) as it calls any value. Those members are defaults (see
+ * `BaseFabricValue.isDefaultMethod()`), whose place the object's own method
+ * takes in a call by name, so that it is what checks the arguments.
  *
  * The object it stands for is held not here but by crossing (`VatSides`, in
  * `@this/flan-exec`), which lets go of it once that object's vat has ended,
@@ -166,6 +168,9 @@ export class FabricForwarder extends FabricObject {
   static CLASS = FabricClass.define('Forwarder');
 
   static {
+    this._prot_defaultMethod('op as');
+    this._prot_defaultMethod('op as from');
+    this._prot_defaultMethod('op instanceof from');
     Object.freeze(this);
   }
 }

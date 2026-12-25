@@ -36,6 +36,14 @@ which does not overflow, reaches 1,250 calls the first time from the maker's
 top level, about 2,000 from there once the engine has compiled the code, 1,693
 from 300 calls deep in the maker, and 1,393 from 600.
 
+The Rust counts calls, so there the depth of those which a child reaches is
+fixed: 512 in the child, and 4,096 in all the vats. But how deep an expression
+can nest, or how long a chain of operators can be, turns on how much of the
+stack is left, which its maker's calls have taken from. Measured with `flan`,
+with the maker finding the longest chain of `+` which a child gets through, that
+is about 251,000 operands from the maker's top level, and 240,000 from 500 calls
+deep in it.
+
 By the cases of [what a vat observes of another's
 failure](../flan/vats.md#determinism), a child which the system ran
 for its maker would not have this shortfall: its failure would be input to the
@@ -162,10 +170,9 @@ does there (see [implementation
 guarantees](../formats/fvj1.md#implementation-guarantees)), so one
 which refused it with an error which a `catch` could catch would diverge.
 
-The Rust implementation (`src/flan-rust`) uses explicit heap stacks for parsing
-and evaluation rather than the host call stack, so it evaluates inputs such as
-10,000 nested parentheses and 100,000-term operator chains where the JS's
-engine fails.
+The Rust implementation (`src/flan-rust`) parses with a stack in memory, and
+evaluates on one of 256 MiB, so it evaluates inputs such as 10,000 nested
+parentheses and 100,000-term operator chains where the JS's engine fails.
 
 Closing it takes the FVJ1 page to state that past a guarantee a value is
 handled or the run ends.

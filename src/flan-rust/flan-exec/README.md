@@ -2,13 +2,12 @@ flan-exec
 =========
 
 Core Flan runtime values, universal prelude, host grants, built-in methods,
-lexical compiler, cycle-collecting session heap, and iterative continuation-stack
-VM. Its value classes, method dispatch, lexical addressing, and evaluation rules
-follow the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
+lexical compiler, cycle-collecting session heap, and recursive evaluator. Its
+value classes, method dispatch, lexical addressing, and evaluation rules follow
+the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 `FabricIota`, `FabricFunction`, `FabricIntrinsics`, `FabricOutputStream`,
-`MethodCaller`, `Evaluation`, `FlanRuntime`, `LexicalScope`, `Translator`,
-the `*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and
-`CommandLinePrelude`.
+`MethodCaller`, `Evaluation`, `FlanRuntime`, `LexicalScope`, `Translator`, the
+`*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and `CommandLinePrelude`.
 
 `flan-parse` lowers parsed source to the canonical `flan_ast::core_ast`
 (`CoreProgram` / `CoreExpr`), and `flan-exec` checks and compiles that
@@ -30,8 +29,12 @@ supported.
   record-chain fusion (`RecordChain`).
 * `site`: `Site`, which names a place in compiled code, so that the span of a
   call or an error is looked up only when it's needed.
-* `vm`: unified iterative continuation-stack VM (`Vec<Cont>` + `Vec<CallFrame>`,
-  `MAX_CALL_DEPTH = 512`), safe-point GC, and spans found through a frame's code.
+* `vm`: the evaluator, which is recursive, with a method for each kind of
+  expression and statement. The calls in progress are a `Vec<CallFrame>`
+  (`MAX_CALL_DEPTH = 512`), and `Vm::held` has the values which the garbage
+  collector couldn't see otherwise.
+* `stack`: how much of the machine's stack evaluation has, and the thread which
+  has enough of it.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
   and rollback.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with
@@ -54,21 +57,21 @@ supported.
   `Blob` decoding.
 * `methods`: arithmetic (including correctly rounded `flan_util::float_pow` and
   ECMA-262 `Math.round`), bitwise operators, `as` coercions, `instanceof`,
-  comparison, indexing, slices (`op [..]`, `op [..!]`), getters,
+  comparison, indexing, slices (`op [..]`, `op [..!]`), getters, joins
+  (`append`, `concat`),
   `Class.accepts`/`assertAccepts`, search and split methods (`startsWith`,
   `endsWith`, `startsWithSeq`, `endsWithSeq`, `locate`, `locateLast`,
   `locateSeq`, `locateLastSeq`, `split`), and identity-preserving changed copies
   on arrays and records.
-* `higher_order`: iterative state machine (`CollectionIterState`) for visiting
-  methods (`forEach`, `map`, `filter` on `Array` and `Record`; `forEach` and
-  `map` on `String` and `Blob`), preserving container identity on unchanged
-  results and running callbacks on the VM continuation stack with zero native
-  recursion.
+* `higher_order`: which methods visit the elements of their receiver (`forEach`,
+  `map`, `filter` on `Array` and `Record`; `forEach` and `map` on `String` and
+  `Blob`), and the checks on what they're given and on what the functions given
+  to them return. The visits themselves are in `vm`.
 * `templates`: `intrinsics.interpolate` and template literal rendering (piece
   backslash-escape cooking, directives `quote`/`fval1`/`fvj1`/`json`/`jsonc`/
   `debug`, `minWidth`/`maxWidth` with WTF-8 grapheme/control-string-safe
-  truncation, `array` formatting specs, iterative `array: { map }` callbacks on
-  the VM stack, and `TextTooLong` enforcement).
+  truncation, `array` formatting specs, and `TextTooLong` enforcement). `vm` calls
+  the functions of `array: { map }`.
 
 ## Supported subset
 

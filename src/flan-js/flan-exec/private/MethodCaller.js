@@ -364,19 +364,13 @@ export class MethodCaller {
    * @returns {FlanRuntimeError} The error.
    */
   #noKeyword(receiver, keys) {
-    const form = MethodCaller.#formOf(this.#name);
-
-    if (form === 'call') {
+    if (MethodCaller.#formOf(this.#name) === 'call') {
       // Only a function is called with this form; its error names it.
       return FlanRuntimeError.functionNoKeyword(
         /** @type {*} */ (receiver).name ?? null, keys);
     }
 
-    const name = (form === 'getter')
-      ? this.#name.slice(Call.GETTER_PREFIX.length)
-      : this.#name;
-
-    return FlanRuntimeError.methodNoKeyword(name, keys);
+    return FlanRuntimeError.methodNoKeyword(this.#name, keys);
   }
 
   /**

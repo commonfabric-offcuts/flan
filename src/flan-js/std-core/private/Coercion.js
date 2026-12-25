@@ -111,6 +111,9 @@ export class Coercion {
 
       FabricObject.noteCallback();
       result = user.call([arg]);
+    } else if (target instanceof FabricForwarder) {
+      // The object's own method, by a cross-vat call.
+      result = method.call(target, arg);
     } else {
       // The default, which gives no answer: we need not call it.
       return null;

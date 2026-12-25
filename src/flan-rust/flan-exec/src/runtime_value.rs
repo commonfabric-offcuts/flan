@@ -29,7 +29,7 @@ use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
 use crate::heap::{
-    BreakerHandle, BreakerId, FuncHandle, FuncId, GcMarker, GuardHandle, GuardId, SessionHeap,
+    BreakerHandle, BreakerId, FuncHandle, FuncId, GuardHandle, GuardId, SessionHeap,
     UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
@@ -1099,15 +1099,6 @@ impl RuntimeArrayBuilder {
         }
     }
 
-    /// Returns the elements so far, each with its index, for the collector to
-    /// mark; or none if they are all data, which has nothing to mark.
-    pub(crate) fn entries_to_mark(&self) -> &[(usize, RuntimeValue)] {
-        match self {
-            Self::Data(_) => &[],
-            Self::Runtime { entries, .. } => entries,
-        }
-    }
-
     /// Appends one element.
     pub(crate) fn push(&mut self, value: RuntimeValue) -> Result<(), RuntimeError> {
         let len = self.len();
@@ -1315,15 +1306,6 @@ impl RuntimeRecordBuilder {
         match self {
             Self::Data(map) => map.contains_key(key),
             Self::Runtime(map) => map.contains_key(key),
-        }
-    }
-
-    /// Marks for the garbage collector what the properties refer to.
-    pub(crate) fn trace_gc(&self, marker: &mut GcMarker<'_, '_>) {
-        if let Self::Runtime(map) = self {
-            for value in map.values() {
-                marker.mark_value(value);
-            }
         }
     }
 

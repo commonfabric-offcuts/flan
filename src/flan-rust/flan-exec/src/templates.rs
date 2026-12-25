@@ -1,11 +1,11 @@
 //! Template interpolation helpers matching `TemplateRenderer.js`.
 //!
-//! All array `map` callbacks run iteratively on the VM continuation stack in
-//! `vm.rs`; this module handles piece escape cooking, hole record & keyword
+//! The evaluator, in `vm.rs`, calls the functions which an array's `map` gives.
+//! This module handles piece escape cooking, hole record & keyword
 //! parsing, directive rendering (delegating to `formats.rs`), WTF-8 display-
 //! width truncation (`flan_text_width::truncate_wtf8_to_width`), right-padding,
-//! and `TextTooLong` enforcement. An error made here has no span: the VM gives it
-//! that of the call.
+//! and `TextTooLong` enforcement. An error made here has no span: the evaluator
+//! gives it that of the call.
 
 use std::collections::BTreeMap;
 

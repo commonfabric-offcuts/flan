@@ -19,9 +19,9 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   `name_text_of_wtf8`, and `is_non_graphic`) for strings, syntax tokens, and
   Flan member names.
 * `sharing`: when a slice of a `blob`, of an array which holds objects, or of one
-  piece of a string shares the storage of what it is a slice of (`shares_storage`),
-  and
-  finding the last item of a kind without a look at the whole slice (`last_in`).
+  piece of a string shares the storage of what it is a slice of
+  (`shares_storage`), and finding the last item of a kind without a look at the
+  whole slice (`last_in`).
 * `string_escapes`: backslash escape cooking (`cook_str_escapes`,
   `cook_string_escapes`) for string literals and template pieces.
 * `tree`: `Tree`, an immutable sequence as a balanced tree of pieces. Two put

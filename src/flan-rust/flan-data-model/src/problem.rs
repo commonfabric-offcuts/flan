@@ -3091,12 +3091,17 @@ impl RuntimeError {
     /// Attaches `span` if this error does not already carry one and `span` is
     /// non-empty (carries at least one of `path`, `start`, or `length`).
     pub fn with_span(mut self, span: Span) -> Self {
+        self.set_span(span);
+        self
+    }
+
+    /// Does what [`Self::with_span`] does, in place.
+    pub fn set_span(&mut self, span: Span) {
         if self.inner.span.is_none()
             && (span.path.is_some() || span.start.is_some() || span.length.is_some())
         {
             self.inner.span = Some(span);
         }
-        self
     }
 
     /// Replaces this error's span with `span` (for relocating an error that

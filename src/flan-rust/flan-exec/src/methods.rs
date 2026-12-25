@@ -76,7 +76,7 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
 
 /// Evaluates a unary prefix operator (`!`, `~`, `-`, `+`), matching
 /// `LanguageParser.#parsePrefixRest` (`(operand)."op <op>"()`).
-pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
+pub(crate) fn builtin_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
     match op {
         UnaryOp::Not => match val {
             RuntimeValue::Data(Value::Boolean(b)) => Ok(RuntimeValue::Data(Value::Boolean(!b))),
@@ -108,7 +108,7 @@ pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue
 /// coercion, instanceof, or comparison), matching `FabricIntrinsics`.
 ///
 /// Returns `Ok(None)` for `<=>` on unordered `nan` values (`void`).
-pub(crate) fn eval_binary(
+pub(crate) fn builtin_binary(
     op: BinaryOp,
     left: &RuntimeValue,
     right: &RuntimeValue,
@@ -143,9 +143,9 @@ pub(crate) fn eval_binary(
         }
         BinaryOp::Shl => eval_int_binary(left, right, "op <<", "shift", int_shl).map(Some),
         BinaryOp::Shr => eval_int_binary(left, right, "op >>", "shift", int_shr).map(Some),
-        BinaryOp::As => eval_as(left, right).map(Some),
+        BinaryOp::As => builtin_as(left, right).map(Some),
         BinaryOp::InstanceOf => {
-            eval_instanceof(left, right).map(|b| Some(RuntimeValue::Data(Value::Boolean(b))))
+            builtin_instanceof(left, right).map(|b| Some(RuntimeValue::Data(Value::Boolean(b))))
         }
         BinaryOp::DataEq => Ok(Some(RuntimeValue::Data(Value::Boolean(
             left.data_equals(right)?,
@@ -272,7 +272,7 @@ fn int_shr(a: &BigInt, b: &BigInt) -> Result<BigInt, RuntimeError> {
 }
 
 /// Evaluates `val instanceof cls` (`FabricIntrinsics."infix instanceof"`).
-pub(crate) fn eval_instanceof(
+pub(crate) fn builtin_instanceof(
     val: &RuntimeValue,
     cls: &RuntimeValue,
 ) -> Result<bool, RuntimeError> {
@@ -286,7 +286,7 @@ pub(crate) fn eval_instanceof(
 }
 
 /// Evaluates `val as cls` (`Coercion.coerce`).
-pub(crate) fn eval_as(
+pub(crate) fn builtin_as(
     val: &RuntimeValue,
     cls: &RuntimeValue,
 ) -> Result<RuntimeValue, RuntimeError> {
@@ -298,7 +298,7 @@ pub(crate) fn eval_as(
     if target.is_instance(val) {
         return Ok(val.clone());
     }
-    if let Some(converted) = eval_op_as(val, target)? {
+    if let Some(converted) = builtin_op_as(val, target)? {
         if !target.is_instance(&converted) {
             return Err(problem_err(Problem::AsWrongResult {
                 method_name: Wtf8String::from("op as"),
@@ -316,7 +316,7 @@ pub(crate) fn eval_as(
 
 /// Evaluates the built-in `val."op as"(target)` method (returning `Ok(None)`
 /// for `void` / no conversion).
-pub(crate) fn eval_op_as(
+pub(crate) fn builtin_op_as(
     val: &RuntimeValue,
     target: &ClassObject,
 ) -> Result<Option<RuntimeValue>, RuntimeError> {
@@ -828,7 +828,7 @@ fn intra_compare_symbol(cmp: IntraCompare) -> Option<RuntimeValue> {
 }
 
 /// Evaluates `target[key]`. Returns `Ok(None)` (`void`) when index/key is absent.
-pub(crate) fn eval_index(
+pub(crate) fn builtin_index(
     target: &RuntimeValue,
     key: &RuntimeValue,
 ) -> Result<Option<RuntimeValue>, RuntimeError> {
@@ -893,7 +893,7 @@ fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8Text, RuntimeError> {
 }
 
 /// Evaluates a getter access `target.name`.
-pub(crate) fn eval_getter(
+pub(crate) fn builtin_getter(
     target: &RuntimeValue,
     name: &Wtf8String,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -1102,7 +1102,7 @@ pub(crate) fn eval_getter(
 
 /// Evaluates a built-in method call `target.name(args..., keywords...)`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn eval_method_call(
+pub(crate) fn builtin_method(
     target: &RuntimeValue,
     name: &Wtf8String,
     args: &[RuntimeValue],
@@ -1123,7 +1123,7 @@ pub(crate) fn eval_method_call(
 
     // Handle `get <name>` invoked via method syntax `x."get length"()`.
     if let Some(getter_name) = name.strip_prefix("get ") {
-        let res = eval_getter(target, &getter_name)?;
+        let res = builtin_getter(target, &getter_name)?;
         check_arg_count(name, 0, Some(0), args.len())?;
         return Ok(res);
     }
@@ -1172,14 +1172,14 @@ pub(crate) fn eval_method_call(
                 return Err(EvalError::Runtime(missing_method_error(target, name)));
             }
             check_arg_count(name, 1, Some(1), args.len())?;
-            return eval_index(target, &args[0]).map_err(EvalError::Runtime);
+            return builtin_index(target, &args[0]).map_err(EvalError::Runtime);
         }
         Some("op as") => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let RuntimeValue::Class(ref cls) = args[0] else {
                 return Ok(None);
             };
-            return eval_op_as(target, cls).map_err(EvalError::Runtime);
+            return builtin_op_as(target, cls).map_err(EvalError::Runtime);
         }
         Some("hash") => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1454,7 +1454,7 @@ pub(crate) fn eval_method_call(
             };
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
-                eval_binary(op, &args[0], &args[1]).map_err(EvalError::Runtime)
+                builtin_binary(op, &args[0], &args[1]).map_err(EvalError::Runtime)
             } else {
                 Err(EvalError::Runtime(missing_method_error(target, name)))
             }
@@ -1703,58 +1703,58 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Int(_)), Some("op +")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Pos, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Pos, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Add, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Add, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op -")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Neg, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Neg, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Sub, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Sub, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op *")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Mul, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Mul, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op /")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Div, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Div, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op %")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Rem, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Rem, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op **")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Pow, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Pow, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op ~")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            Ok(Some(eval_unary(UnaryOp::BitNot, target)?))
+            Ok(Some(builtin_unary(UnaryOp::BitNot, target)?))
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op &")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::BitAnd, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::BitAnd, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op |")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::BitOr, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::BitOr, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op ^")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::BitXor, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::BitXor, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op <<")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Shl, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Shl, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op >>")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Shr, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Shr, target, &args[0])?)
         }
 
         // Float methods.
@@ -1777,40 +1777,40 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Float(_)), Some("op +")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Pos, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Pos, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Add, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Add, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op -")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Neg, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Neg, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Sub, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Sub, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op *")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Mul, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Mul, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op /")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Div, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Div, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op %")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Rem, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Rem, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op **")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Pow, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Pow, target, &args[0])?)
         }
 
         // Boolean methods.
         (RuntimeValue::Data(Value::Boolean(_)), Some("op !")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            Ok(Some(eval_unary(UnaryOp::Not, target)?))
+            Ok(Some(builtin_unary(UnaryOp::Not, target)?))
         }
 
         // String methods.
@@ -1832,24 +1832,24 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let item = expect_string_item_arg(name, &args[0])?;
+            let item = expect_string_item_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(s.has_at(item, 0)))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let item = expect_string_item_arg(name, &args[0])?;
+            let item = expect_string_item_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(string_ends_with(
                 s, item,
             )))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_string_search_arg(name, &args[0])?;
+            let seq = expect_string_search_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(s.has_at(seq, 0)))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_string_search_arg(name, &args[0])?;
+            let seq = expect_string_search_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(string_ends_with(
                 s, seq,
             )))))
@@ -1857,7 +1857,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let item = expect_string_item_arg(name, &args[0])?;
+            let item = expect_string_item_arg(name, 1, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
             Ok(s.locate(item, from)
@@ -1866,7 +1866,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let item = expect_string_item_arg(name, &args[0])?;
+            let item = expect_string_item_arg(name, 1, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
             Ok(s.locate_last(item, from)
@@ -1875,7 +1875,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_string_search_arg(name, &args[0])?;
+            let seq = expect_string_search_arg(name, 1, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
             Ok(s.locate(seq, from)
@@ -1884,7 +1884,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_string_search_arg(name, &args[0])?;
+            let seq = expect_string_search_arg(name, 1, &args[0])?;
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
             Ok(s.locate_last(seq, from)
@@ -1892,10 +1892,28 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let sep = expect_string_search_arg(name, &args[0])?;
+            let sep = expect_string_search_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Array(string_split(
                 s, sep,
             )?))))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("append")) => {
+            check_no_keywords(name, keywords)?;
+            let items = args
+                .iter()
+                .enumerate()
+                .map(|(i, arg)| expect_string_item_arg(name, i + 1, arg))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(string_joined(s, &items)?))
+        }
+        (RuntimeValue::Data(Value::String(s)), Some("concat")) => {
+            check_no_keywords(name, keywords)?;
+            let strings = args
+                .iter()
+                .enumerate()
+                .map(|(i, arg)| expect_string_search_arg(name, i + 1, arg))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(string_joined(s, &strings)?))
         }
 
         // Blob methods.
@@ -1915,28 +1933,28 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let b = expect_byte_arg(name, &args[0])?;
+            let b = expect_byte_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.first() == Some(&b),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let b = expect_byte_arg(name, &args[0])?;
+            let b = expect_byte_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.last() == Some(&b),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_blob_search_arg(name, &args[0])?;
+            let seq = expect_blob_search_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.starts_with(seq),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let seq = expect_blob_search_arg(name, &args[0])?;
+            let seq = expect_blob_search_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
                 bytes.ends_with(seq),
             ))))
@@ -1944,7 +1962,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let b = expect_byte_arg(name, &args[0])?;
+            let b = expect_byte_arg(name, 1, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
             let found = bytes[from..].iter().position(|&x| x == b).map(|i| from + i);
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
@@ -1952,7 +1970,7 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let b = expect_byte_arg(name, &args[0])?;
+            let b = expect_byte_arg(name, 1, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
             let found = if len == 0 {
@@ -1966,17 +1984,35 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_blob_search_arg(name, &args[0])?;
+            let seq = expect_blob_search_arg(name, 1, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
             Ok(locate_seq(bytes, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let seq = expect_blob_search_arg(name, &args[0])?;
+            let seq = expect_blob_search_arg(name, 1, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
             Ok(locate_last_seq(bytes, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("append")) => {
+            check_no_keywords(name, keywords)?;
+            let items = args
+                .iter()
+                .enumerate()
+                .map(|(i, arg)| expect_byte_arg(name, i + 1, arg))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(blob_joined(bytes, &[&items])))
+        }
+        (RuntimeValue::Data(Value::Blob(bytes)), Some("concat")) => {
+            check_no_keywords(name, keywords)?;
+            let blobs = args
+                .iter()
+                .enumerate()
+                .map(|(i, arg)| expect_blob_search_arg(name, i + 1, arg))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(blob_joined(bytes, &blobs)))
         }
 
         // Array methods.
@@ -2678,12 +2714,13 @@ fn parse_search_from(
 
 fn expect_string_item_arg<'a>(
     name: &Wtf8String,
+    index: usize,
     arg: &'a RuntimeValue,
 ) -> Result<&'a Wtf8Text, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
         return Err(arg_wrong_class(
             name,
-            1,
+            index,
             &["String"],
             arg.class_name().as_ref(),
         ));
@@ -2693,7 +2730,7 @@ fn expect_string_item_arg<'a>(
         return Err(problem_err(Problem::ArgWrongValue {
             callee: Wtf8String::from("method"),
             name: name.clone(),
-            index: BigInt::from(1),
+            index: BigInt::from(index),
             expected: Wtf8String::from("a one-code-point `string`"),
             actual: Wtf8String::from(format!("a `string` of {cp_len} code points")),
         }));
@@ -2703,12 +2740,13 @@ fn expect_string_item_arg<'a>(
 
 fn expect_string_search_arg<'a>(
     name: &Wtf8String,
+    index: usize,
     arg: &'a RuntimeValue,
 ) -> Result<&'a Wtf8Text, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
         return Err(arg_wrong_class(
             name,
-            1,
+            index,
             &["String"],
             arg.class_name().as_ref(),
         ));
@@ -2716,11 +2754,15 @@ fn expect_string_search_arg<'a>(
     Ok(s)
 }
 
-fn expect_byte_arg(name: &Wtf8String, arg: &RuntimeValue) -> Result<u8, RuntimeError> {
+fn expect_byte_arg(
+    name: &Wtf8String,
+    index: usize,
+    arg: &RuntimeValue,
+) -> Result<u8, RuntimeError> {
     let RuntimeValue::Data(Value::Int(n)) = arg else {
         return Err(arg_wrong_class(
             name,
-            1,
+            index,
             &["Int"],
             arg.class_name().as_ref(),
         ));
@@ -2730,7 +2772,7 @@ fn expect_byte_arg(name: &Wtf8String, arg: &RuntimeValue) -> Result<u8, RuntimeE
         return Err(problem_err(Problem::ArgOutOfRange {
             callee: Wtf8String::from("method"),
             name: name.clone(),
-            index: BigInt::from(1),
+            index: BigInt::from(index),
             min: BigInt::from(0),
             max: BigInt::from(255),
             value: v.clone(),
@@ -2741,12 +2783,13 @@ fn expect_byte_arg(name: &Wtf8String, arg: &RuntimeValue) -> Result<u8, RuntimeE
 
 fn expect_blob_search_arg<'a>(
     name: &Wtf8String,
+    index: usize,
     arg: &'a RuntimeValue,
 ) -> Result<&'a [u8], RuntimeError> {
     let RuntimeValue::Data(Value::Blob(b)) = arg else {
         return Err(arg_wrong_class(
             name,
-            1,
+            index,
             &["Blob"],
             arg.class_name().as_ref(),
         ));
@@ -2810,6 +2853,31 @@ fn expect_dense_array_seq_arg(
             other.class_name().as_ref(),
         )),
     }
+}
+
+/// Returns the string of `first`'s code points followed by those of `rest`, or an error if
+/// it would be longer than a string may be.
+fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, RuntimeError> {
+    let mut buf = Wtf8TextBuf::default();
+    for part in std::iter::once(first).chain(rest.iter().copied()) {
+        if !buf.push_within(part, MAX_STRING_LENGTH) {
+            return Err(problem_err(Problem::TextTooLong {
+                max: BigInt::from(MAX_STRING_LENGTH),
+            }));
+        }
+    }
+    Ok(RuntimeValue::Data(Value::string(buf.into_text())))
+}
+
+/// Returns the `blob` of `first` followed by `rest`.
+fn blob_joined(first: &[u8], rest: &[&[u8]]) -> RuntimeValue {
+    let len = first.len() + rest.iter().map(|part| part.len()).sum::<usize>();
+    let mut bytes = Vec::with_capacity(len);
+    bytes.extend_from_slice(first);
+    for part in rest {
+        bytes.extend_from_slice(part);
+    }
+    RuntimeValue::Data(Value::blob(bytes))
 }
 
 fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {

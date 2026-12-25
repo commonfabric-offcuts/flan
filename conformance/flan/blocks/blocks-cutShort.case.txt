@@ -1,0 +1,65 @@
+#
+# What a `break`, a `return`, or an error cuts short had parts evaluated already:
+# operands on the left, elements, and arguments. None of them is left behind
+# for what is around to use, which goes on with its own.
+#
+
+$ flan --eval '1 + (block b { => 20 + (if (true) { break b 300 } else { => 0 }) })'
+301
+--
+
+$ flan --eval 'fn f() { return 20 + (if (true) { return 300 } else { => 0 }) }; => 1 + f()'
+301
+--
+
+$ flan --eval 'fn bad() { throw #my.bad@1(1) }; => 1 + (try { => 20 + bad() } catch { => 300 })'
+301
+--
+
+#
+# The same, with more than one part evaluated.
+#
+
+$ flan --eval 'fn f() { return [20, 30, { return 3 }] }; => [1, f(), 2]'
+[
+  1,
+  3,
+  2
+]
+--
+
+$ flan --eval '=> [1, block b { => [20, 30, { break b 3 }][0] }, 2]'
+[
+  1,
+  3,
+  2
+]
+--
+
+# By a `break` which is called as a method, as one from another function is.
+
+$ flan --eval '=> [1, block b { => [20, 30, breaker b.break(3)][0] }, 2]'
+[
+  1,
+  3,
+  2
+]
+--
+
+$ flan --eval 'fn bad(...-) { throw #my.bad@1{} }; => [1, try { => bad(20, 30, bad()) } catch { => 3 }, 2]'
+[
+  1,
+  3,
+  2
+]
+--
+
+# By a `finally` which goes elsewhere than the error it was run for.
+
+$ flan --eval 'fn bad(...-) { throw #my.bad@1{} }; => [1, block b { try { bad(20, bad()) } finally { break b 3 } }, 2]'
+[
+  1,
+  3,
+  2
+]
+--
