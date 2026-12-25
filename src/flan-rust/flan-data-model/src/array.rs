@@ -550,19 +550,27 @@ mod tests {
 
     #[test]
     fn slices_arrays_as_long_as_can_be() {
+        // One element, holes, and enough elements at the end to be shared.
+        const LAST: usize = 20;
         let mut builder = FabricArrayBuilder::new();
         builder.push_value(Value::int(1)).unwrap();
-        builder.push_holes(MAX_ARRAY_LENGTH as u64 - 2).unwrap();
-        builder.push_value(Value::int(2)).unwrap();
+        builder
+            .push_holes((MAX_ARRAY_LENGTH - 1 - LAST) as u64)
+            .unwrap();
+        for i in 0..LAST {
+            builder.push_value(Value::int(i)).unwrap();
+        }
         let array = builder.build();
 
         let rest = array.slice(1, MAX_ARRAY_LENGTH);
+        assert!(is_shared(&rest));
         assert_eq!(rest.len(), MAX_ARRAY_LENGTH - 1);
-        assert_eq!(rest.present_at(0).unwrap().0, MAX_ARRAY_LENGTH - 2);
+        assert_eq!(rest.present_at(0).unwrap().0, rest.len() - LAST);
 
-        let last = rest.slice(MAX_ARRAY_LENGTH - 2, MAX_ARRAY_LENGTH - 1);
-        assert_eq!((last.len(), last.first_hole()), (1, None));
-        assert!(matches!(last.get(0), Some(Value::Int(_))));
+        let last = rest.slice(rest.len() - LAST + 1, rest.len());
+        assert!(is_shared(&last));
+        assert_eq!((last.len(), last.first_hole()), (LAST - 1, None));
+        assert_eq!(last.get(0).map(int_of), Some(int_of(&Value::int(1))));
     }
 
     #[test]
