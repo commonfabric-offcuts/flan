@@ -3,7 +3,7 @@
 //! and recursive evaluator.
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
-use flan_util::Wtf8String;
+use flan_util::FlanStringAtom;
 
 mod builtins;
 mod compile;
@@ -56,8 +56,8 @@ pub(crate) fn problem_err(problem: Problem) -> RuntimeError {
         Err(ProblemError::SymbolTooLong) => RuntimeError::symbol_too_long(),
         Err(ProblemError::IntTooLarge) => RuntimeError::int_too_large(),
         Err(ProblemError::EmptyField(field)) => RuntimeError::try_new(Problem::EngineFailure {
-            kind: Wtf8String::from("other"),
-            message: Some(Wtf8String::from(format!(
+            kind: FlanStringAtom::from("other"),
+            message: Some(FlanStringAtom::from(format!(
                 "internal problem field `{field}` was empty"
             ))),
         })

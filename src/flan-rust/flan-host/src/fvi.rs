@@ -10,7 +10,7 @@ use flan::data_model::{Problem, RuntimeError, Value};
 use flan::exec::{ByteSource, FileOpenError, FileOpener, StreamWriteError, SystemProgramOutcome};
 use flan::fval1::SpanKind;
 use flan::tty::{ColorMode, Palette, PaletteKey, RenderWidth, Rgb, StreamFacts};
-use flan::util::Wtf8String;
+use flan::util::FlanStringAtom;
 use flan::{EvalError, HostGrants, RuntimeValue, Session, TerminalFacility};
 
 use crate::grants::{ProcessFacts, ProcessTerminalFacility};
@@ -23,7 +23,7 @@ use crate::terminal;
 /// Result-file opener abstraction used by [`FviHostIo`] (backed by
 /// [`open_output_file`] in production and injectable in tests).
 pub type ResultFileOpener = Box<
-    dyn Fn(&Wtf8String, bool) -> Result<(Box<dyn RawFileIo>, StreamFacts), FileOpenError>
+    dyn Fn(&FlanStringAtom, bool) -> Result<(Box<dyn RawFileIo>, StreamFacts), FileOpenError>
         + Send
         + Sync,
 >;
@@ -237,14 +237,14 @@ fn parse_stream_default(val: &Value) -> PerStreamDefault {
             resolved: None,
         };
     };
-    let width = match rec.get(&Wtf8String::from("width")) {
+    let width = match rec.get(&FlanStringAtom::from("width")) {
         Some(Value::Int(n)) => {
             usize::try_from(n.as_bigint()).map_or(RenderWidth::Unlimited, RenderWidth::Columns)
         }
         _ => RenderWidth::Unlimited,
     };
     let mut palettes = Vec::new();
-    if let Some(Value::Record(pals)) = rec.get(&Wtf8String::from("palettes")) {
+    if let Some(Value::Record(pals)) = rec.get(&FlanStringAtom::from("palettes")) {
         for (k, v) in pals.iter() {
             if let Some(mode) = k.as_ascii().and_then(ColorMode::from_name) {
                 palettes.push((mode, v.clone()));
@@ -327,10 +327,10 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
                 Ok(()) | Err(StreamWriteError::Interrupted) => Ok(None),
                 Err(StreamWriteError::ReaderGone) => Err(EvalError::ReaderGone),
                 Err(StreamWriteError::Failed { stream, why }) => {
-                    let object_name = stream.map(Wtf8String::from);
+                    let object_name = stream.map(FlanStringAtom::from);
                     let re = RuntimeError::try_new(Problem::StreamWriteFailed {
                         object_name,
-                        why: Wtf8String::from(why),
+                        why: FlanStringAtom::from(why),
                     })
                     .unwrap_or_else(|_| RuntimeError::symbol_too_long());
                     Err(EvalError::Runtime(re))
@@ -370,8 +370,8 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
             3,
             Box::new(move |args, ctx| {
                 let path = match &args[0] {
-                    RuntimeValue::Data(Value::String(s)) => s.to_one_form(),
-                    _ => Wtf8String::from("-"),
+                    RuntimeValue::Data(Value::String(s)) => s.to_atom(),
+                    _ => FlanStringAtom::from("-"),
                 };
                 let append = matches!(&args[1], RuntimeValue::Data(Value::Boolean(true)));
                 let not_terminal = matches!(&args[2], RuntimeValue::Data(Value::Boolean(true)));
@@ -382,8 +382,8 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
                         .expect("result_opened mutex not poisoned");
                     if *opened_guard {
                         let re = RuntimeError::try_new(Problem::EngineFailure {
-                            kind: Wtf8String::from("other"),
-                            message: Some(Wtf8String::from("result file opened twice")),
+                            kind: FlanStringAtom::from("other"),
+                            message: Some(FlanStringAtom::from("result file opened twice")),
                         })
                         .unwrap_or_else(|_| RuntimeError::symbol_too_long())
                         .ending_run();
@@ -396,7 +396,7 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
                     let writer = streams
                         .attach_result_file("stdout".to_string(), None, not_terminal)
                         .map_err(map_flush_error)?;
-                    (Wtf8String::from("stdout"), writer, stdout_facts)
+                    (FlanStringAtom::from("stdout"), writer, stdout_facts)
                 } else {
                     let (raw_file, facts) = match open_fn(&path, append) {
                         Ok(res) => res,
@@ -405,7 +405,7 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
                                 .lock()
                                 .expect("result_opened mutex not poisoned") = false;
                             let re = RuntimeError::try_new(Problem::FileOpenFailed {
-                                why: e.code.map(Wtf8String::from),
+                                why: e.code.map(FlanStringAtom::from),
                             })
                             .unwrap_or_else(|_| RuntimeError::symbol_too_long());
                             return Err(EvalError::Runtime(re));
@@ -446,11 +446,11 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
     };
 
     let extra_grant = vec![
-        (Wtf8String::from("endPartialLine"), end_partial_fn),
-        (Wtf8String::from("noteContext"), note_context_fn),
-        (Wtf8String::from("openResultFile"), open_result_file_fn),
+        (FlanStringAtom::from("endPartialLine"), end_partial_fn),
+        (FlanStringAtom::from("noteContext"), note_context_fn),
+        (FlanStringAtom::from("openResultFile"), open_result_file_fn),
         (
-            Wtf8String::from("setStreamDefaults"),
+            FlanStringAtom::from("setStreamDefaults"),
             set_stream_defaults_fn,
         ),
     ];
@@ -482,10 +482,10 @@ fn map_flush_error(err: StreamWriteError) -> EvalError {
         StreamWriteError::ReaderGone => EvalError::ReaderGone,
         StreamWriteError::Interrupted => EvalError::Interrupted,
         StreamWriteError::Failed { stream, why } => {
-            let object_name = stream.map(Wtf8String::from);
+            let object_name = stream.map(FlanStringAtom::from);
             let re = RuntimeError::try_new(Problem::StreamWriteFailed {
                 object_name,
-                why: Wtf8String::from(why),
+                why: FlanStringAtom::from(why),
             })
             .unwrap_or_else(|_| RuntimeError::symbol_too_long());
             EvalError::Runtime(re)
@@ -530,7 +530,7 @@ mod tests {
 
     use flan::exec::{ByteSource, FileOpenError, FileOpener, StreamReadError, StreamWriteError};
     use flan::tty::{Rgb, StreamFacts};
-    use flan::util::Wtf8Text;
+    use flan::util::FlanString;
 
     use crate::streams::{RawFdIo, RawFileIo, StandardStreams};
 
@@ -560,13 +560,13 @@ mod tests {
     struct DenyOpener;
 
     impl FileOpener for DenyOpener {
-        fn open_read(&self, _path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError> {
+        fn open_read(&self, _path: &FlanString) -> Result<Box<dyn ByteSource>, FileOpenError> {
             Err(FileOpenError::new(Some("ENOENT".to_string())))
         }
 
         fn open_write(
             &self,
-            _path: &Wtf8Text,
+            _path: &FlanString,
             _append: bool,
         ) -> Result<Box<dyn flan::exec::StreamWriter>, FileOpenError> {
             Err(FileOpenError::new(Some("ENOENT".to_string())))

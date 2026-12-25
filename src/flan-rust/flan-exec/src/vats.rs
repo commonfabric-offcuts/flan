@@ -12,7 +12,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{FabricPickle, Problem, RuntimeError};
-use flan_util::Wtf8String;
+use flan_util::FlanStringAtom;
 
 use crate::heap::{BreakerId, FuncId, GuardId, UserClassId, UserObjectId};
 use crate::runtime_value::{ClassObject, IotaObject, RawStackFrame, RuntimeValue};
@@ -246,9 +246,9 @@ pub struct ForwarderHandle {
     id: i64,
     uid: u64,
     vat_id: VatId,
-    iota_name: Option<Wtf8String>,
+    iota_name: Option<FlanStringAtom>,
     origin_vat: VatId,
-    source_name: Option<Wtf8String>,
+    source_name: Option<FlanStringAtom>,
 }
 
 impl ForwarderHandle {
@@ -258,9 +258,9 @@ impl ForwarderHandle {
         id: i64,
         uid: u64,
         vat_id: VatId,
-        iota_name: Option<Wtf8String>,
+        iota_name: Option<FlanStringAtom>,
         origin_vat: VatId,
-        source_name: Option<Wtf8String>,
+        source_name: Option<FlanStringAtom>,
     ) -> Self {
         Self {
             id,
@@ -288,7 +288,7 @@ impl ForwarderHandle {
     }
 
     /// Returns the forwarder's optional iota name (copied from its target).
-    pub fn iota_name(&self) -> Option<&Wtf8String> {
+    pub fn iota_name(&self) -> Option<&FlanStringAtom> {
         self.iota_name.as_ref()
     }
 
@@ -300,7 +300,7 @@ impl ForwarderHandle {
     /// Returns the name by which text read through this forwarder is located:
     /// that of the forwarded stream's source when forwarding an input stream,
     /// and otherwise the forwarder's own name, if it has one.
-    pub fn source_name(&self) -> Option<&Wtf8String> {
+    pub fn source_name(&self) -> Option<&FlanStringAtom> {
         self.source_name.as_ref().or(self.iota_name.as_ref())
     }
 }
@@ -326,7 +326,7 @@ pub(crate) enum VatInitState {
 #[derive(Clone, Debug)]
 pub(crate) struct VatEnding {
     pub(crate) pickle: FabricPickle,
-    pub(crate) reason: Wtf8String,
+    pub(crate) reason: FlanStringAtom,
     pub(crate) stack: Vec<RawStackFrame>,
 }
 
@@ -1510,7 +1510,7 @@ mod tests {
         CoreCheckOptions, ParseMode, check_core_program, lower_program, lower_repl_program,
         parse_program, prelude_scope_bindings, vat_program_of,
     };
-    use flan_util::Wtf8String;
+    use flan_util::FlanStringAtom;
 
     use super::*;
     use crate::compile::{CompileEnv, IotaPlan, compile_core_program};
@@ -1857,7 +1857,7 @@ mod tests {
         let mut prelude_vals = HashMap::new();
         for &cls in BuiltinClass::PRELUDE {
             prelude_vals.insert(
-                Wtf8String::from(cls.name()),
+                FlanStringAtom::from(cls.name()),
                 RuntimeValue::Class(ClassObject::Class(cls)),
             );
         }
@@ -1945,7 +1945,7 @@ mod tests {
         // `IotaPlan` (non-ownless) it would resolve to the function itself.
         let make_anon_ref_prog = || CoreProgram {
             imports: Vec::new(),
-            body: Box::new(CoreExpr::var_ref(Wtf8String::from("(anonymous)"), None)),
+            body: Box::new(CoreExpr::var_ref(FlanStringAtom::from("(anonymous)"), None)),
             exports: Vec::new(),
             doc: None,
             span: None,
@@ -2112,7 +2112,7 @@ mod tests {
             ("terminal", term.clone()),
             ("myIota", iota.clone()),
         ] {
-            let k = Wtf8String::from(name);
+            let k = FlanStringAtom::from(name);
             grants_scope.insert(
                 k.clone(),
                 flan_parse::BindingInfo {
@@ -2694,7 +2694,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 let mut prelude_vals = HashMap::new();
                 for &cls in BuiltinClass::PRELUDE {
                     prelude_vals.insert(
-                        Wtf8String::from(cls.name()),
+                        FlanStringAtom::from(cls.name()),
                         RuntimeValue::Class(ClassObject::Class(cls)),
                     );
                 }
@@ -2747,11 +2747,11 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
             };
 
         let run_driver = |driver_src: &str,
-                          grants: HashMap<Wtf8String, RuntimeValue>,
+                          grants: HashMap<FlanStringAtom, RuntimeValue>,
                           heap: &mut SessionHeap,
                           vats: &mut VatTable| {
             let prelude_scope = prelude_scope_bindings(&[]);
-            let grant_scope: HashMap<Wtf8String, flan_parse::BindingInfo> = grants
+            let grant_scope: HashMap<FlanStringAtom, flan_parse::BindingInfo> = grants
                 .keys()
                 .map(|k| {
                     (
@@ -2822,7 +2822,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
             &mut vats,
         );
         let mut g1 = HashMap::new();
-        g1.insert(Wtf8String::from("initFn"), main_init);
+        g1.insert(FlanStringAtom::from("initFn"), main_init);
         let main_val = run_driver(
             "fn outer() => initFn()\n=> outer()",
             g1,
@@ -2856,10 +2856,10 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
             None,
         ));
         let mut g2 = HashMap::new();
-        g2.insert(Wtf8String::from("initFn"), top_init_throw);
-        g2.insert(Wtf8String::from("out"), out_stream);
+        g2.insert(FlanStringAtom::from("initFn"), top_init_throw);
+        g2.insert(FlanStringAtom::from("out"), out_stream);
         g2.insert(
-            Wtf8String::from("fmt"),
+            FlanStringAtom::from("fmt"),
             RuntimeValue::DataFormat(crate::DataFormatKind::Fval1),
         );
         let top_val = run_driver(

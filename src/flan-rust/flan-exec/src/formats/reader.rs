@@ -18,7 +18,7 @@ use flan_parse::{
     CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax_with_origin,
     lower_program, parse_program_with_options, prelude_scope_bindings,
 };
-use flan_util::{LineTally, Wtf8String, exceeds_utf16_len};
+use flan_util::{FlanStringAtom, LineTally, exceeds_utf16_len};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -40,7 +40,7 @@ pub(crate) enum AnyInputStream<'a> {
 }
 
 impl<'a> AnyInputStream<'a> {
-    pub(crate) fn source_name(&self) -> &'a Wtf8String {
+    pub(crate) fn source_name(&self) -> &'a FlanStringAtom {
         match self {
             Self::Plain(s) => s.source_name(),
             Self::Rewindable(s) => s.source_name(),
@@ -49,11 +49,11 @@ impl<'a> AnyInputStream<'a> {
 }
 
 /// Tags a [`SyntaxError`] with `format_name` and the stream's optional raw
-/// `Wtf8String` path.
+/// `FlanStringAtom` path.
 pub(super) fn tag_syntax_error(
     err: SyntaxError,
     format_name: &'static str,
-    raw_path: Option<&Wtf8String>,
+    raw_path: Option<&FlanStringAtom>,
 ) -> RuntimeError {
     err.into_runtime_error_with_path(Some(format_name), raw_path)
         .expect("static format name fits MAX_SYMBOL_LENGTH")
@@ -64,7 +64,7 @@ pub(super) fn tag_syntax_error(
 pub(super) fn map_stream_parse_error(
     err: StreamParseError,
     format_name: &'static str,
-    raw_path: Option<&Wtf8String>,
+    raw_path: Option<&FlanStringAtom>,
 ) -> RuntimeError {
     match err {
         StreamParseError::Syntax(s) => tag_syntax_error(s, format_name, raw_path),
@@ -77,7 +77,7 @@ pub(super) fn map_stream_parse_error(
 // ---------------------------------------------------------------------------
 
 pub(super) struct TextCollector<'a> {
-    path: Option<Cow<'a, Wtf8String>>,
+    path: Option<Cow<'a, FlanStringAtom>>,
     format_name: &'static str,
     origin_byte: usize,
     decoded_bytes: usize,
@@ -92,13 +92,13 @@ pub(super) struct TextCollector<'a> {
 }
 
 impl<'a> TextCollector<'a> {
-    pub(super) fn new(origin: StreamOrigin, path: Option<&'a Wtf8String>) -> Self {
+    pub(super) fn new(origin: StreamOrigin, path: Option<&'a FlanStringAtom>) -> Self {
         Self::with_format(origin, path, "string")
     }
 
     pub(super) fn with_format(
         origin: StreamOrigin,
-        path: Option<&'a Wtf8String>,
+        path: Option<&'a FlanStringAtom>,
         format_name: &'static str,
     ) -> Self {
         Self {
@@ -245,7 +245,7 @@ fn decode_single_slice(
     origin: StreamOrigin,
     skipped_lf: bool,
     slice: &[u8],
-    path: &Wtf8String,
+    path: &FlanStringAtom,
 ) -> Result<String, RuntimeError> {
     match std::str::from_utf8(slice) {
         Ok(text) => {
@@ -325,7 +325,7 @@ pub(crate) fn read_whole_text(
 /// with optional stream `path` and `origin`.
 pub(super) fn parse_flan_code_text(
     text: &str,
-    path: Option<&Wtf8String>,
+    path: Option<&FlanStringAtom>,
     origin: StreamOrigin,
 ) -> Result<Value, EvalError> {
     let format_name = DataFormatKind::FlanCode.name();
@@ -478,7 +478,7 @@ impl FormatReaderState {
             return Err(EvalError::Runtime(problem_err(
                 Problem::StreamReadStopped {
                     object_name: stream_object_name(self.rewindable().name()),
-                    kind: Wtf8String::from("reader"),
+                    kind: FlanStringAtom::from("reader"),
                 },
             )));
         }

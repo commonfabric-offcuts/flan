@@ -1982,7 +1982,7 @@ fn imports_namespaces_core_sources_and_repl_persistence() {
 }
 
 #[test]
-fn data_formats_parse_write_options_utf8_blob_and_wtf8_paths() {
+fn data_formats_parse_write_options_utf8_blob_and_paths_with_surrogates() {
     let (mut s, out) = new_session();
 
     // JSON, JSONC, FVJ1, FVAL1, and string parsing and writing with indent/layout.
@@ -2023,14 +2023,14 @@ fn data_formats_parse_write_options_utf8_blob_and_wtf8_paths() {
         "#core.problem.NotWellFormed@1{column:2,formatName:@json,line:2,message:\"Invalid UTF-8 byte sequence at byte 3.\",path:\"(text)\"}"
     );
 
-    // Unpaired surrogates in `path` and string input are preserved as WTF-8.
-    let wtf8_src = "try { dataFormats.fval1.parse(\"\\u{d800}\", path: \"p\\u{dc00}\") } catch (e) { => [e.problem.payload[@path], e.problem.payload[@formatName]] }";
-    let wtf8_res = s
-        .eval(wtf8_src, Some("program"), ParseMode::Eval)
+    // Unpaired surrogates in `path` and string input are preserved.
+    let path_src = "try { dataFormats.fval1.parse(\"\\u{d800}\", path: \"p\\u{dc00}\") } catch (e) { => [e.problem.payload[@path], e.problem.payload[@formatName]] }";
+    let path_res = s
+        .eval(path_src, Some("program"), ParseMode::Eval)
         .unwrap()
         .unwrap();
     assert_eq!(
-        stringify_runtime_debug(&wtf8_res, Layout::Compact).unwrap(),
+        stringify_runtime_debug(&path_res, Layout::Compact).unwrap(),
         "[\"p\\u{dc00}\",@fval1]"
     );
 
@@ -2894,19 +2894,19 @@ fn templates_enforce_max_string_length_utf16_bound() {
     }];
 
     // Text of ASCII which is as long as may be, but for one code unit or none.
-    let mut long = flan_util::Wtf8Text::from("a".repeat(max / 16));
+    let mut long = flan_util::FlanString::from("a".repeat(max / 16));
     for _ in 0..4 {
         long = long.join(&long);
     }
 
     for cps in pieces {
-        let piece = flan_util::Wtf8String::from_code_points(cps.iter().copied()).unwrap();
+        let piece = flan_util::FlanStringAtom::from_code_points(cps.iter().copied()).unwrap();
         let push = |units: usize| {
             let before = long.slice_code_points(0, units);
-            let mut buf = flan_util::Wtf8TextBuf::default();
+            let mut buf = flan_util::FlanStringBuf::default();
             crate::templates::push_checked_utf16(&mut buf, &before)
                 .and_then(|()| crate::templates::push_checked_utf16(&mut buf, &piece))
-                .map(|()| buf.into_text())
+                .map(|()| buf.into_string())
         };
 
         let text = push(max - 40).unwrap();
@@ -2922,7 +2922,7 @@ fn templates_enforce_max_string_length_utf16_bound() {
 }
 
 // What takes text as UTF-8 takes any text which has no surrogate, and not only
-// ASCII, which is all that `Wtf8String::as_ascii()` gives.
+// ASCII, which is all that `FlanStringAtom::as_ascii()` gives.
 #[test]
 fn takes_text_which_is_not_ascii_as_utf8() {
     let printed = |src: &str| eval_debug(src, ParseMode::Program).1;
@@ -3078,7 +3078,7 @@ fn template_literals_multiline_and_non_ascii_text() {
 }
 
 #[test]
-fn template_directives_widths_and_wtf8_truncation() {
+fn template_directives_widths_and_truncation() {
     assert_eq!(
         eval_debug("`$quote{\"a\\nb\"}`", ParseMode::Eval)
             .0
@@ -3891,7 +3891,7 @@ fn record_literals_compare_no_values() {
 }
 
 #[test]
-fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_iotas() {
+fn runtime_pickle_catalog_rendering_stack_paths_with_surrogates_cached_stack_and_initial_iotas() {
     on_evaluator_stack(|| {
         // 1. Runtime pickle with an extra non-data field still renders through the
         //    catalog (`#core.problem.DivisionByZero@1 { extra: Int }` -> "Division by zero.").
@@ -4146,14 +4146,16 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
             "Control character in a string must be escaped.",
         ),
     ] {
-        let escaped =
-            flan_fval1::internal::escape_string_content(&flan_util::Wtf8String::from(input), false);
+        let escaped = flan_fval1::internal::escape_string_content(
+            &flan_util::FlanStringAtom::from(input),
+            false,
+        );
         let src = format!(
             r#"try {{ => dataFormats.json.parse("{escaped}", path: "p.json") }} catch (e) {{ => [e.problem.payload[@path], e.problem.payload[@column], e.problem.payload[@message]] }}"#
         );
         let (got, _) = eval_debug(&src, ParseMode::Eval);
         let expected_esc = flan_fval1::internal::escape_string_content(
-            &flan_util::Wtf8String::from(exp_msg),
+            &flan_util::FlanStringAtom::from(exp_msg),
             false,
         );
         assert_eq!(
@@ -4262,7 +4264,7 @@ fn codex_review_2_pr212_regressions() {
         "e:1:1-61: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
     );
 
-    // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_wtf8`
+    // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_string`
     // so ESC renders as `\e` rather than `\u{1b}`.
     let esc_key_err = eval_err_msg(
         r#"intrinsics.interpolate(["", ""], { "\u{1b}": 1 })"#,
@@ -5902,7 +5904,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     impl crate::FileOpener for MockOpener {
         fn open_read(
             &self,
-            path: &flan_util::Wtf8Text,
+            path: &flan_util::FlanString,
         ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
             let key = path.to_string_lossy().into_owned();
             let data = self
@@ -5923,7 +5925,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
 
         fn open_write(
             &self,
-            path: &flan_util::Wtf8Text,
+            path: &flan_util::FlanString,
             append: bool,
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             let key = path.to_string_lossy().into_owned();
@@ -6023,14 +6025,14 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
     impl crate::FileOpener for PanickingOpener {
         fn open_read(
             &self,
-            path: &flan_util::Wtf8Text,
+            path: &flan_util::FlanString,
         ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
             panic!("opener should not be asked to read: {:?}", path);
         }
 
         fn open_write(
             &self,
-            path: &flan_util::Wtf8Text,
+            path: &flan_util::FlanString,
             _append: bool,
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             panic!("opener should not be asked to write: {:?}", path);

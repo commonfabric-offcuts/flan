@@ -4,19 +4,19 @@ flan-util
 Shared foundational utilities for the Rust Flan implementation, with no OS I/O
 so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
-* `wtf8`: `Wtf8Text` and `Wtf8String`, which hold the text of Flan strings (the
-  first) and names (the second) as Unicode code points (surrogates included);
-  `Wtf8TextBuf` and `Wtf8Buf`, which build the one out of other texts, and either
-  out of parts of any kind; and _generalized UTF-8_, which they are read from and
-  written as. A `Wtf8Text` is a tree of pieces, each an array of bytes if it is
-  all ASCII and otherwise of `u32`s.
+* `flan_string`: `FlanString` and `FlanStringAtom`, which hold the text of Flan
+  strings (the first) and names (the second) as Unicode code points (surrogates
+  included); `FlanStringBuf` and `FlanStringAtomBuf`, which build the one out of
+  other texts, and either out of parts of any kind; and _generalized UTF-8_,
+  which they are read from and written as. A `FlanString` is a tree of pieces,
+  each an array of bytes if it is all ASCII and otherwise of `u32`s.
 * `identifier`: predicates and limits for identifiers, minimal whole numbers,
   tags, type tags, unquoted tags, and unquoted record keys.
 * `location`: source spans (`Span`), 1-based line and column positions
   (`LineCol`, `LineTally`), and `LineCol` formatting.
 * `byte_codec`: strict hex and unpadded base64url encoding and decoding.
 * `message_text`: error-message quoting rules (`visible_of`, `content_of`,
-  `name_text_of_wtf8`, and `is_non_graphic`) for strings, syntax tokens, and
+  `name_text_of_atom`, and `is_non_graphic`) for strings, syntax tokens, and
   Flan member names.
 * `sharing`: when a slice of an array which holds objects, or of one piece of a
   string or a `blob`, shares the storage of what it is a slice of
@@ -48,10 +48,11 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
   error-message quoting, member-name formatting, and backslash-escape cooking
   rules ported in `message_text` and `string_escapes`.
 * Simon Sapin, [The WTF-8 encoding](https://wtf-8.codeberg.page/): generalized
-  UTF-8, which `wtf8` encodes and decodes.
+  UTF-8, which `flan_string` encodes and decodes.
 * [PEP 393](https://peps.python.org/pep-0393/), "Flexible String
   Representation": the idea, in Python's strings, of a width for each string by
-  the widest character in it, which `Wtf8String` takes up with two widths.
+  the widest character in it, which each piece of a `FlanString` takes up with
+  two widths.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648), section 5: the base64url
   alphabet and canonical encoding rules followed by `byte_codec`.
 * Nick Galbreath's [`stringencoders`](https://github.com/client9/stringencoders)
@@ -90,10 +91,10 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
 ### Possibly recalled
 
-* POSSIBLY-RECALLED: `src/wtf8.rs` closely resembles the Rust standard
+* POSSIBLY-RECALLED: `src/flan_string.rs` closely resembles the Rust standard
   library's internal WTF-8 module (originally by Simon Sapin, MIT OR
-  Apache-2.0): the type and method names (`Wtf8Buf`, `Wtf8CodePoints`,
-  `push_wtf8`, `push_code_point`, `to_string_lossy`), and the `Debug` escape
+  Apache-2.0): what its builder and its iterator over code points do, some names
+  of methods (`push_code_point`, `to_string_lossy`), and the `Debug` escape
   formatting. No source was consulted directly while writing it.
 
 ### CORE-MATH's license

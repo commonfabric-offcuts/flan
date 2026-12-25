@@ -13,8 +13,8 @@ use flan_data_model::{
     MAX_SYMBOL_LENGTH, QuantNumber, Value,
 };
 use flan_util::{
-    Base64UrlError, Wtf8String, decode_base64url, decode_hex, is_identifier, is_tag, is_type_tag,
-    is_unquoted_key, is_unquoted_pickle_tag,
+    Base64UrlError, FlanStringAtom, decode_base64url, decode_hex, is_identifier, is_tag,
+    is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
 };
 use num_bigint::BigInt;
 
@@ -127,7 +127,7 @@ pub fn parse_broad_tag(
     lexer: &mut Lexer<'_>,
     token: &Token,
     kind: TagKind,
-) -> Result<Wtf8String, SyntaxError> {
+) -> Result<FlanStringAtom, SyntaxError> {
     Parser::new(lexer, false).tag_from(token, kind)
 }
 
@@ -183,22 +183,22 @@ enum ValueFrame {
     },
     Record {
         depth: usize,
-        entries: BTreeMap<Wtf8String, Value>,
-        first_duplicate: Option<(Wtf8String, usize)>,
-        pending_key: Option<(Wtf8String, usize)>,
+        entries: BTreeMap<FlanStringAtom, Value>,
+        first_duplicate: Option<(FlanStringAtom, usize)>,
+        pending_key: Option<(FlanStringAtom, usize)>,
     },
     Pickle {
         depth: usize,
-        tag: Wtf8String,
+        tag: FlanStringAtom,
         close_paren: bool,
     },
     Message {
         depth: usize,
         open_pos: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: Vec<Value>,
-        keywords: BTreeMap<Wtf8String, Value>,
-        pending_key: Option<Wtf8String>,
+        keywords: BTreeMap<FlanStringAtom, Value>,
+        pending_key: Option<FlanStringAtom>,
     },
 }
 
@@ -622,8 +622,8 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn record_entry_at(
         &mut self,
         depth: usize,
-        mut entries: BTreeMap<Wtf8String, Value>,
-        mut first_duplicate: Option<(Wtf8String, usize)>,
+        mut entries: BTreeMap<FlanStringAtom, Value>,
+        mut first_duplicate: Option<(FlanStringAtom, usize)>,
         mut token: Token,
         stack: &mut Vec<ValueFrame>,
     ) -> Result<StepResult, SyntaxError> {
@@ -661,8 +661,8 @@ impl<'b, 'a> Parser<'b, 'a> {
 
     fn finish_record(
         &self,
-        entries: BTreeMap<Wtf8String, Value>,
-        first_duplicate: Option<(Wtf8String, usize)>,
+        entries: BTreeMap<FlanStringAtom, Value>,
+        first_duplicate: Option<(FlanStringAtom, usize)>,
     ) -> Result<Value, SyntaxError> {
         if let Some((key, key_pos)) = first_duplicate {
             return Err(SyntaxError::duplicate_key(&key, self.location_at(key_pos)));
@@ -671,16 +671,16 @@ impl<'b, 'a> Parser<'b, 'a> {
         Ok(Value::Record(rec))
     }
 
-    fn record_key_from(&self, token: &Token) -> Result<Wtf8String, SyntaxError> {
+    fn record_key_from(&self, token: &Token) -> Result<FlanStringAtom, SyntaxError> {
         match &token.kind {
             TokenKind::String(s) => self.check_symbol_len(s, token.pos),
             TokenKind::Word { is_identifier } => {
                 let text = self.token_str(token);
                 if *is_identifier {
-                    return Ok(Wtf8String::from(text));
+                    return Ok(FlanStringAtom::from(text));
                 }
                 if is_unquoted_key(text) {
-                    return self.check_symbol_len(&Wtf8String::from(text), token.pos);
+                    return self.check_symbol_len(&FlanStringAtom::from(text), token.pos);
                 }
                 Err(SyntaxError::invalid_record_key(
                     text,
@@ -690,7 +690,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             TokenKind::Number(_) => {
                 let text = self.token_str(token);
                 if is_unquoted_key(text) {
-                    return self.check_symbol_len(&Wtf8String::from(text), token.pos);
+                    return self.check_symbol_len(&FlanStringAtom::from(text), token.pos);
                 }
                 Err(SyntaxError::invalid_record_key(
                     text,
@@ -806,7 +806,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             self.lexer.next_base64_lead_with(fallback)?
         };
 
-        let mut tag: Option<Wtf8String> = None;
+        let mut tag: Option<FlanStringAtom> = None;
         match lead.kind {
             TokenKind::HexRun | TokenKind::Base64Run | TokenKind::TagRun => {
                 self.lexer.skip_whitespace()?;
@@ -1083,14 +1083,14 @@ impl<'b, 'a> Parser<'b, 'a> {
         &mut self,
         depth: usize,
         open_pos: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         mut args: Vec<Value>,
-        mut keywords: BTreeMap<Wtf8String, Value>,
+        mut keywords: BTreeMap<FlanStringAtom, Value>,
         mut token: Token,
         stack: &mut Vec<ValueFrame>,
     ) -> Result<StepResult, SyntaxError> {
         loop {
-            let mut key: Option<Wtf8String> = None;
+            let mut key: Option<FlanStringAtom> = None;
             let first = if matches!(token.kind, TokenKind::Word { .. } | TokenKind::String(_))
                 && self
                     .lexer
@@ -1151,9 +1151,9 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn finish_message(
         &self,
         open_pos: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: Vec<Value>,
-        keywords: BTreeMap<Wtf8String, Value>,
+        keywords: BTreeMap<FlanStringAtom, Value>,
     ) -> Result<Value, SyntaxError> {
         let rec = FabricRecord::from_map(keywords).expect("keyword keys already validated");
         let arg_arr = FabricArray::from_values(args).map_err(|_| {
@@ -1164,14 +1164,14 @@ impl<'b, 'a> Parser<'b, 'a> {
         Ok(Value::message(msg))
     }
 
-    fn message_name_from(&self, token: &Token) -> Result<Wtf8String, SyntaxError> {
+    fn message_name_from(&self, token: &Token) -> Result<FlanStringAtom, SyntaxError> {
         match &token.kind {
             TokenKind::Word {
                 is_identifier: is_id,
             } => {
                 let text = self.token_str(token);
                 if *is_id || is_identifier(text) {
-                    Ok(Wtf8String::from(text))
+                    Ok(FlanStringAtom::from(text))
                 } else {
                     Err(SyntaxError::not_identifier(
                         text,
@@ -1188,7 +1188,7 @@ impl<'b, 'a> Parser<'b, 'a> {
     // Tags and leaves
     // -----------------------------------------------------------------------
 
-    fn tag_from(&self, token: &Token, kind: TagKind) -> Result<Wtf8String, SyntaxError> {
+    fn tag_from(&self, token: &Token, kind: TagKind) -> Result<FlanStringAtom, SyntaxError> {
         let what = match kind {
             TagKind::QuantUnit => "a unit",
             TagKind::Pickle | TagKind::Hash => "a tag",
@@ -1198,7 +1198,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             TokenKind::Word { is_identifier } => {
                 let text = self.token_str(token);
                 if *is_identifier {
-                    (Wtf8String::from(text), false)
+                    (FlanStringAtom::from(text), false)
                 } else {
                     (self.unquoted_tag_from(text, token.pos)?, false)
                 }
@@ -1244,9 +1244,9 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
     }
 
-    fn unquoted_tag_from(&self, text: &str, pos: usize) -> Result<Wtf8String, SyntaxError> {
+    fn unquoted_tag_from(&self, text: &str, pos: usize) -> Result<FlanStringAtom, SyntaxError> {
         match unquoted_flaw(text) {
-            None => Ok(Wtf8String::from(text)),
+            None => Ok(FlanStringAtom::from(text)),
             Some(TagFlaw::Name) => Err(SyntaxError::invalid_tag(text, self.location_at(pos))),
             Some(TagFlaw::Version) => Err(SyntaxError::invalid_tag_version(
                 text,
@@ -1255,7 +1255,11 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
     }
 
-    fn check_symbol_len(&self, text: &Wtf8String, pos: usize) -> Result<Wtf8String, SyntaxError> {
+    fn check_symbol_len(
+        &self,
+        text: &FlanStringAtom,
+        pos: usize,
+    ) -> Result<FlanStringAtom, SyntaxError> {
         if text.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(SyntaxError::symbol_too_long(
                 MAX_SYMBOL_LENGTH,
@@ -1339,9 +1343,9 @@ fn is_float_out_of_range(x: f64, text: &str) -> bool {
 }
 
 fn insert_record_entry(
-    entries: &mut BTreeMap<Wtf8String, Value>,
-    first_duplicate: &mut Option<(Wtf8String, usize)>,
-    key: Wtf8String,
+    entries: &mut BTreeMap<FlanStringAtom, Value>,
+    first_duplicate: &mut Option<(FlanStringAtom, usize)>,
+    key: FlanStringAtom,
     key_pos: usize,
     value: Value,
 ) {

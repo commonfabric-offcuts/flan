@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
-use flan_util::Wtf8String;
+use flan_util::FlanStringAtom;
 use num_bigint::BigInt;
 
 use crate::array::FabricArray;
@@ -12,7 +12,7 @@ use crate::record::FabricRecord;
 use crate::value::{drop_message_inner, fmt_message_debug};
 
 pub(crate) struct MessageInner {
-    pub(crate) name: Wtf8String,
+    pub(crate) name: FlanStringAtom,
     pub(crate) args: FabricArray,
     pub(crate) keywords: FabricRecord,
 }
@@ -44,7 +44,7 @@ impl FabricMessage {
     /// [`FabricRecord`] instance, matching `FabricMessage.#NO_KEYWORDS` in the
     /// reference implementation.
     pub fn new(
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: FabricArray,
         keywords: FabricRecord,
     ) -> Result<Self, RuntimeError> {
@@ -75,7 +75,7 @@ impl FabricMessage {
     /// `keywords` record (even when empty) and sharing the canonical empty
     /// record only when `keywords` is `None`.
     pub fn new_preserving_keywords(
-        name: Wtf8String,
+        name: FlanStringAtom,
         args: FabricArray,
         keywords: Option<FabricRecord>,
     ) -> Result<Self, RuntimeError> {
@@ -111,7 +111,7 @@ impl FabricMessage {
     }
 
     /// Returns the message's method name.
-    pub fn name(&self) -> &Wtf8String {
+    pub fn name(&self) -> &FlanStringAtom {
         &self.inner_ref().name
     }
 

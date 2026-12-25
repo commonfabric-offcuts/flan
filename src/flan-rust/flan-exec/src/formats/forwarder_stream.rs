@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{ByteChunkSource, FIRST_PIECE_SIZE, STREAM_BLOCK_SIZE, StreamOrigin};
-use flan_util::{Wtf8String, content_of_wtf8};
+use flan_util::{FlanStringAtom, content_of_string};
 
 use crate::problem_err;
 use crate::runtime_value::{DataFormatKind, ErrorObject, RuntimeValue};
@@ -204,7 +204,7 @@ fn got_text(val: Option<&RuntimeValue>) -> String {
         None => "`void`".to_string(),
         Some(v) => format!(
             "a value of class `{}`",
-            content_of_wtf8(&v.class_name_wtf8())
+            content_of_string(&v.class_name_atom())
         ),
     }
 }
@@ -215,9 +215,9 @@ fn method_result_err(
     actual: impl Into<String>,
 ) -> RuntimeError {
     problem_err(Problem::MethodResult {
-        method_name: Wtf8String::from(method_name),
-        expected: Wtf8String::from(expected.into()),
-        actual: Wtf8String::from(actual.into()),
+        method_name: FlanStringAtom::from(method_name),
+        expected: FlanStringAtom::from(expected.into()),
+        actual: FlanStringAtom::from(actual.into()),
     })
 }
 
@@ -227,15 +227,15 @@ pub(crate) fn is_lack_of_location_problem(pickle: &flan_data_model::FabricPickle
     };
     match pickle.tag().as_ascii() {
         Some("core.problem.ClassLacksMethod@1") => matches!(
-            rec.get(&Wtf8String::from("name")),
+            rec.get(&FlanStringAtom::from("name")),
             Some(Value::Symbol(s)) if s.as_ascii() == Some("get location")
         ),
         Some("core.problem.ObjectLacksMethod@1") => {
             matches!(
-                rec.get(&Wtf8String::from("form")),
+                rec.get(&FlanStringAtom::from("form")),
                 Some(Value::Symbol(s)) if s.as_ascii() == Some("getter")
             ) && matches!(
-                rec.get(&Wtf8String::from("name")),
+                rec.get(&FlanStringAtom::from("name")),
                 Some(Value::Symbol(s)) if s.as_ascii() == Some("location")
             )
         }
@@ -244,7 +244,7 @@ pub(crate) fn is_lack_of_location_problem(pickle: &flan_data_model::FabricPickle
 }
 
 fn record_field_int(rec: &RuntimeValue, key: &str) -> Option<i64> {
-    let wk = Wtf8String::from(key);
+    let wk = FlanStringAtom::from(key);
     match rec {
         RuntimeValue::Data(Value::Record(map)) => match map.get(&wk) {
             Some(Value::Int(n)) => i64::try_from(n.as_bigint()).ok(),
@@ -259,7 +259,7 @@ fn record_field_int(rec: &RuntimeValue, key: &str) -> Option<i64> {
 }
 
 fn record_field_is_int(rec: &RuntimeValue, key: &str) -> bool {
-    let wk = Wtf8String::from(key);
+    let wk = FlanStringAtom::from(key);
     match rec {
         RuntimeValue::Data(Value::Record(map)) => matches!(map.get(&wk), Some(Value::Int(_))),
         RuntimeValue::RuntimeRecord(map) => {
@@ -476,8 +476,8 @@ fn detect_after_cr(
 
 fn sentinel_err() -> RuntimeError {
     problem_err(Problem::EngineFailure {
-        kind: Wtf8String::from("other"),
-        message: Some(Wtf8String::from("forwarder stream stop")),
+        kind: FlanStringAtom::from("other"),
+        message: Some(FlanStringAtom::from("forwarder stream stop")),
     })
 }
 
@@ -1063,7 +1063,7 @@ pub(crate) fn read_format_reader(
         return Err(PendingFailure::Runtime(problem_err(
             Problem::StreamReadStopped {
                 object_name: fwd.iota_name().and_then(stream_object_name),
-                kind: Wtf8String::from("reader"),
+                kind: FlanStringAtom::from("reader"),
             },
         )));
     }

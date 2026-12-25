@@ -8,7 +8,7 @@ use flan_ast::{
 use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
 use flan_fval1::internal::word_form_ahead;
-use flan_util::{Span, Wtf8String, visible_of};
+use flan_util::{FlanStringAtom, Span, visible_of};
 
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState, TemplateHoleStart, TemplateState};
 
@@ -666,7 +666,7 @@ impl<'a> Parser<'a> {
                         let arg_span = key_pe.expr.span().clone();
                         let new_node = Expr::MethodCall {
                             target: Box::new(node),
-                            name: Wtf8String::from(method),
+                            name: FlanStringAtom::from(method),
                             name_span: span.clone(),
                             args: vec![CallArg::Positional {
                                 expr: Box::new(key_pe.expr),
@@ -711,7 +711,7 @@ impl<'a> Parser<'a> {
                 let end_span = end_pe.expr.span().clone();
                 let new_node = Expr::MethodCall {
                     target: Box::new(node),
-                    name: Wtf8String::from(method),
+                    name: FlanStringAtom::from(method),
                     name_span: span.clone(),
                     args: vec![
                         CallArg::Positional {
@@ -1493,7 +1493,7 @@ impl<'a> Parser<'a> {
                     let span = self.span_from(token.pos);
                     return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
                         Expr::Template(Box::new(TemplateExpr {
-                            pieces: vec![Wtf8String::empty()],
+                            pieces: vec![FlanStringAtom::empty()],
                             holes: Vec::new(),
                             span,
                         })),
@@ -1604,7 +1604,7 @@ impl<'a> Parser<'a> {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
-                        let this_name = Wtf8String::from("this");
+                        let this_name = FlanStringAtom::from("this");
                         self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
                             name: this_name,
@@ -1841,7 +1841,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target,
-                name: Wtf8String::from("op new"),
+                name: FlanStringAtom::from("op new"),
                 name_span,
                 args,
                 args_span,
@@ -1914,7 +1914,7 @@ impl<'a> Parser<'a> {
                 keyword.pos,
                 format!(
                     "Cannot assign to `super.{}`.",
-                    flan_util::name_text_of_wtf8(&name)
+                    flan_util::name_text_of_atom(&name)
                 ),
             ));
         }
@@ -1954,7 +1954,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_end: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         open_pos: usize,
         ret: Ret,
@@ -2037,7 +2037,7 @@ impl<'a> Parser<'a> {
                 keyword.pos,
                 format!(
                     "Cannot assign to `class.{}`.",
-                    flan_util::name_text_of_wtf8(&name)
+                    flan_util::name_text_of_atom(&name)
                 ),
             ));
         }
@@ -2046,7 +2046,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(keyword.pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
             target: Box::new(Expr::Var {
-                name: Wtf8String::from("class"),
+                name: FlanStringAtom::from("class"),
                 span: class_span,
             }),
             name,
@@ -2077,7 +2077,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::ApplyMessage {
                 target: Box::new(Expr::Var {
-                    name: Wtf8String::from("class"),
+                    name: FlanStringAtom::from("class"),
                     span: class_span,
                 }),
                 message: Box::new(msg_pe.expr),
@@ -2090,7 +2090,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_end: usize,
-        name: Wtf8String,
+        name: FlanStringAtom,
         name_span: Span,
         open_pos: usize,
         ret: Ret,
@@ -2104,7 +2104,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: Wtf8String::from("class"),
+                    name: FlanStringAtom::from("class"),
                     span: class_span,
                 }),
                 name,
@@ -2124,7 +2124,7 @@ impl<'a> Parser<'a> {
         &mut self,
         start_pos: usize,
         mut state: TemplateState,
-        mut pieces: Vec<Wtf8String>,
+        mut pieces: Vec<FlanStringAtom>,
         holes: Vec<TemplateHole>,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -2167,7 +2167,7 @@ impl<'a> Parser<'a> {
         &mut self,
         start_pos: usize,
         state: TemplateState,
-        pieces: Vec<Wtf8String>,
+        pieces: Vec<FlanStringAtom>,
         mut holes: Vec<TemplateHole>,
         current_hole: TemplateHoleStart,
         saved_line_mode: LineModeState,
@@ -2193,7 +2193,7 @@ impl<'a> Parser<'a> {
         let keywords = iter.collect();
 
         holes.push(TemplateHole {
-            name: current_hole.name.map(Wtf8String::from),
+            name: current_hole.name.map(FlanStringAtom::from),
             value,
             optional,
             value_span,

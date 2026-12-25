@@ -20,7 +20,7 @@ use flan_parse::{
     declares_main, lower_program, lower_repl_program, parse_program, program_from_value,
     reference_text_of,
 };
-use flan_util::{SOURCE_STDIN, Span, Wtf8String, name_text_of_wtf8, visible_of};
+use flan_util::{FlanStringAtom, SOURCE_STDIN, Span, name_text_of_atom, visible_of};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
@@ -261,14 +261,14 @@ fn granted_id(name: &str) -> i64 {
 /// with cycle-collecting GC, earlier-entry source store, and the vat's `iota`
 /// counter.
 pub struct Session {
-    prelude: HashMap<Wtf8String, RuntimeValue>,
+    prelude: HashMap<FlanStringAtom, RuntimeValue>,
     universal_prelude_scope: ScopeBindings,
     cli_prelude_scope: ScopeBindings,
-    grants: HashMap<Wtf8String, RuntimeValue>,
+    grants: HashMap<FlanStringAtom, RuntimeValue>,
     grants_scope: ScopeBindings,
-    top_level: HashMap<Wtf8String, TopLevelEntry>,
+    top_level: HashMap<FlanStringAtom, TopLevelEntry>,
     top_level_scope: ScopeBindings,
-    top_level_namespaces: HashMap<Wtf8String, Wtf8String>,
+    top_level_namespaces: HashMap<FlanStringAtom, FlanStringAtom>,
     auto_last_value: bool,
     last_value: Option<RuntimeValue>,
     vats: VatTable,
@@ -284,7 +284,7 @@ impl Session {
         let mut universal_prelude_scope = HashMap::new();
 
         for &cls in BuiltinClass::PRELUDE {
-            let name = Wtf8String::from(cls.name());
+            let name = FlanStringAtom::from(cls.name());
             prelude.insert(name.clone(), RuntimeValue::Class(ClassObject::Class(cls)));
             universal_prelude_scope.insert(
                 name,
@@ -311,7 +311,7 @@ impl Session {
         let exit_breaker = heap.alloc_exit_breaker(exit_id, VatId::ROOT);
         let exit_breaker_id = exit_breaker.id;
 
-        let intr_key = Wtf8String::from("intrinsics");
+        let intr_key = FlanStringAtom::from("intrinsics");
         prelude.insert(
             intr_key.clone(),
             RuntimeValue::Intrinsics {
@@ -330,7 +330,7 @@ impl Session {
         let mut cli_prelude_scope = universal_prelude_scope.clone();
         for &ns in CLI_PRELUDE_NAMESPACES {
             cli_prelude_scope.insert(
-                Wtf8String::from(ns),
+                FlanStringAtom::from(ns),
                 BindingInfo {
                     kind: BindingKind::Namespace,
                 },
@@ -341,7 +341,7 @@ impl Session {
         let terminal = TerminalHandle::new(terminal_id, host.terminal);
         let file_system = FileSystemHandle::new(file_system_id, host.file_opener);
         let vats_handle = VatsHandle::new_in_vat(vats_id, VatId::ROOT, false);
-        let stdin_source = Some(Wtf8String::from(SOURCE_STDIN));
+        let stdin_source = Some(FlanStringAtom::from(SOURCE_STDIN));
         let stdin = if host.stdin_closed {
             InputStreamHandle::new_closed_with_source_name(
                 stdin_id,
@@ -383,7 +383,7 @@ impl Session {
         );
         let mut env_map = BTreeMap::new();
         for (k, v) in host.env {
-            let wk = Wtf8String::from(k.as_str());
+            let wk = FlanStringAtom::from(k.as_str());
             if wk.code_point_len() <= flan_data_model::MAX_SYMBOL_LENGTH {
                 env_map.insert(wk, Value::string(v));
             }
@@ -406,7 +406,7 @@ impl Session {
             ("argv", RuntimeValue::Data(argv_val)),
             ("env", RuntimeValue::Data(env_val)),
         ] {
-            let k = Wtf8String::from(name);
+            let k = FlanStringAtom::from(name);
             grants.insert(k.clone(), val);
             grants_scope.insert(
                 k,
@@ -454,7 +454,7 @@ impl Session {
 
     /// Returns this session's granted `stdin` stream handle, if present.
     pub fn stdin_handle(&self) -> Option<&InputStreamHandle> {
-        match self.grants.get(&Wtf8String::from("stdin")) {
+        match self.grants.get(&FlanStringAtom::from("stdin")) {
             Some(RuntimeValue::InputStream(s)) => Some(s),
             _ => None,
         }
@@ -462,7 +462,7 @@ impl Session {
 
     /// Returns this session's granted `stdout` stream handle, if present.
     pub fn stdout_handle(&self) -> Option<&OutputStreamHandle> {
-        match self.grants.get(&Wtf8String::from("stdout")) {
+        match self.grants.get(&FlanStringAtom::from("stdout")) {
             Some(RuntimeValue::OutputStream(s)) => Some(s),
             _ => None,
         }
@@ -470,7 +470,7 @@ impl Session {
 
     /// Returns this session's granted `stderr` stream handle, if present.
     pub fn stderr_handle(&self) -> Option<&OutputStreamHandle> {
-        match self.grants.get(&Wtf8String::from("stderr")) {
+        match self.grants.get(&FlanStringAtom::from("stderr")) {
             Some(RuntimeValue::OutputStream(s)) => Some(s),
             _ => None,
         }
@@ -500,8 +500,8 @@ impl Session {
 
     fn resolve_core_binding_in_session(
         &mut self,
-        source: &Wtf8String,
-        key: &Wtf8String,
+        source: &FlanStringAtom,
+        key: &FlanStringAtom,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         let Some(path) = source.as_ascii().and_then(|s| s.strip_prefix("core:")) else {
             return Ok(None);
@@ -623,7 +623,7 @@ impl Session {
     /// granting to a system Flan program.
     pub fn alloc_host_fn(
         &mut self,
-        name: impl Into<Wtf8String>,
+        name: impl Into<FlanStringAtom>,
         arity: usize,
         callback: Box<HostFnCallback>,
     ) -> RuntimeValue {
@@ -645,7 +645,7 @@ impl Session {
     pub fn run_system_program(
         &mut self,
         program_name: &str,
-        extra_grant: Vec<(Wtf8String, RuntimeValue)>,
+        extra_grant: Vec<(FlanStringAtom, RuntimeValue)>,
     ) -> Result<SystemProgramOutcome, EvalError> {
         let Some(text) = system_modules::embedded_program_text(program_name) else {
             return Err(system_modules::system_flan_error(
@@ -662,7 +662,7 @@ impl Session {
         &mut self,
         program_name: &str,
         text: &str,
-        extra_grant: Vec<(Wtf8String, RuntimeValue)>,
+        extra_grant: Vec<(FlanStringAtom, RuntimeValue)>,
     ) -> Result<SystemProgramOutcome, EvalError> {
         let source_path = format!("flan-system/programs/{program_name}.flan");
         let empty_scope = ScopeBindings::new();
@@ -755,7 +755,7 @@ impl Session {
         // the 9 standard host entries (`argv`, `env`, `stdin`, `stdout`, `stderr`,
         // `fileSystem`, `terminal`, `debugger`, `vats` — no `args`) plus the
         // host-specific entries (`extra_grant`).
-        let mut grant_map: BTreeMap<Wtf8String, RuntimeValue> = BTreeMap::new();
+        let mut grant_map: BTreeMap<FlanStringAtom, RuntimeValue> = BTreeMap::new();
         for key in [
             "argv",
             "debugger",
@@ -767,7 +767,7 @@ impl Session {
             "terminal",
             "vats",
         ] {
-            let wk = Wtf8String::from(key);
+            let wk = FlanStringAtom::from(key);
             if let Some(val) = self.grants.get(&wk) {
                 grant_map.insert(wk, val.clone());
             }
@@ -780,13 +780,13 @@ impl Session {
         // Compile and run `__sysVat.init(__sysGrant).run()` in `VatId::ROOT`.
         let mut driver_scope = ScopeBindings::new();
         driver_scope.insert(
-            Wtf8String::from("__sysVat"),
+            FlanStringAtom::from("__sysVat"),
             BindingInfo {
                 kind: BindingKind::Grant,
             },
         );
         driver_scope.insert(
-            Wtf8String::from("__sysGrant"),
+            FlanStringAtom::from("__sysGrant"),
             BindingInfo {
                 kind: BindingKind::Grant,
             },
@@ -801,8 +801,11 @@ impl Session {
         .expect("system program driver parses");
         let driver_core = lower_program(&driver_parsed, &[], None);
         let mut driver_grants = HashMap::new();
-        driver_grants.insert(Wtf8String::from("__sysVat"), RuntimeValue::Vat(sys_vat_obj));
-        driver_grants.insert(Wtf8String::from("__sysGrant"), sys_grant);
+        driver_grants.insert(
+            FlanStringAtom::from("__sysVat"),
+            RuntimeValue::Vat(sys_vat_obj),
+        );
+        driver_grants.insert(FlanStringAtom::from("__sysGrant"), sys_grant);
         let empty_imports = HashMap::new();
         let compile_env = CompileEnv {
             imports: &empty_imports,
@@ -855,7 +858,7 @@ impl Session {
             let pickle = ending.end_reason();
             if pickle.tag().as_ascii() == Some("core.problem.Exited@1")
                 && let Value::Record(rec) = pickle.payload()
-                && let Some(Value::Int(code)) = rec.get(&Wtf8String::from("status"))
+                && let Some(Value::Int(code)) = rec.get(&FlanStringAtom::from("status"))
                 && let Ok(byte) = u8::try_from(code.as_bigint())
             {
                 return Ok(SystemProgramOutcome::Exited(byte));
@@ -1045,17 +1048,17 @@ impl Session {
             ParseMode::Repl => {
                 let mut ex = Vec::new();
                 for &(ns, src) in COMMAND_LINE_PRELUDE_NAMESPACES {
-                    let key = Wtf8String::from(ns);
+                    let key = FlanStringAtom::from(ns);
                     if !self.top_level_scope.contains_key(&key) {
                         ex.push(ImportDecl {
                             namespace: Some(key),
-                            source: Wtf8String::from(src),
+                            source: FlanStringAtom::from(src),
                             bindings: Vec::new(),
                             span: Span::default(),
                         });
                     }
                 }
-                let mut repl_ns: Vec<(&Wtf8String, &Wtf8String)> = self
+                let mut repl_ns: Vec<(&FlanStringAtom, &FlanStringAtom)> = self
                     .top_level_namespaces
                     .iter()
                     .filter(|(ns, _)| {
@@ -1084,7 +1087,7 @@ impl Session {
         let mut grants_with_auto = self.grants_scope.clone();
         if is_repl {
             grants_with_auto.insert(
-                Wtf8String::from("_"),
+                FlanStringAtom::from("_"),
                 BindingInfo {
                     kind: BindingKind::Grant,
                 },
@@ -1132,7 +1135,7 @@ impl Session {
     ) -> Result<Option<RuntimeValue>, EvalError> {
         self.sources.clear_error_pins();
 
-        let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
+        let mut resolved_imports: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
         // Text programs inherit their source path; AST programs only inherit a
         // path named by the AST itself (never the host's fallback program name).
         let effective_path = if source.is_some() {
@@ -1181,9 +1184,9 @@ impl Session {
                         let use_span = first_var_ref_span(program, &b.name);
                         let ref_span = attach_path(use_span.as_ref()).or_else(|| imp_span.clone());
                         let reference =
-                            format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
+                            format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
                         let mut re = problem_err(Problem::ImportNoNamespaceName {
-                            reference: Wtf8String::from(reference),
+                            reference: FlanStringAtom::from(reference),
                             name: b.key.clone(),
                             source: imp.source.clone(),
                             span: ref_span.clone(),
@@ -1255,7 +1258,7 @@ impl Session {
         match run_res {
             Ok(root_res) => {
                 if is_repl {
-                    let underscore = Wtf8String::from("_");
+                    let underscore = FlanStringAtom::from("_");
                     for imp in &program.imports[written_import_start..] {
                         if let Some(ref ns) = imp.namespace {
                             if ns == &underscore {
@@ -1428,7 +1431,7 @@ fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
 /// node's, with inherited path) of the first `VarRef` naming `target` inside
 /// `program.body` (including guard references), matching JS
 /// `Translator.#useSpanOf`.
-fn first_var_ref_span(program: &CoreProgram, target: &Wtf8String) -> Option<Span> {
+fn first_var_ref_span(program: &CoreProgram, target: &FlanStringAtom) -> Option<Span> {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction),

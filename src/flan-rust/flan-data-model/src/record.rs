@@ -1,7 +1,7 @@
 //! Immutable Flan `record` values backed by a [`BTreeMap`] keyed by
-//! [`Wtf8String`].
+//! [`FlanStringAtom`].
 //!
-//! Because [`Wtf8String`] orders by Unicode code point, storing entries in a
+//! Because [`FlanStringAtom`] orders by Unicode code point, storing entries in a
 //! [`BTreeMap`] keeps properties in canonical key order.
 
 use std::collections::BTreeMap;
@@ -9,17 +9,17 @@ use std::collections::btree_map;
 use std::fmt;
 use std::sync::Arc;
 
-use flan_util::{Wtf8String, Wtf8Text};
+use flan_util::{FlanString, FlanStringAtom};
 
 use crate::problem::{MAX_SYMBOL_LENGTH, RuntimeError};
 use crate::value::{Value, drop_record_map, fmt_record_debug};
 
 /// An immutable Flan `record`: a map from symbol keys (stored as
-/// [`Wtf8String`], at most [`MAX_SYMBOL_LENGTH`] code points each) to
+/// [`FlanStringAtom`], at most [`MAX_SYMBOL_LENGTH`] code points each) to
 /// [`Value`]s, ordered by key code points.
 #[derive(Clone)]
 pub struct FabricRecord {
-    entries: Option<Arc<BTreeMap<Wtf8String, Value>>>,
+    entries: Option<Arc<BTreeMap<FlanStringAtom, Value>>>,
 }
 
 impl fmt::Debug for FabricRecord {
@@ -38,7 +38,7 @@ impl FabricRecord {
 
     /// Creates a record from a `BTreeMap`, validating that every key fits
     /// within [`MAX_SYMBOL_LENGTH`] code points.
-    pub fn from_map(map: BTreeMap<Wtf8String, Value>) -> Result<Self, RuntimeError> {
+    pub fn from_map(map: BTreeMap<FlanStringAtom, Value>) -> Result<Self, RuntimeError> {
         for key in map.keys() {
             if key.code_point_len() > MAX_SYMBOL_LENGTH {
                 return Err(RuntimeError::symbol_too_long());
@@ -50,7 +50,7 @@ impl FabricRecord {
     }
 
     /// Copies the record's properties into a map.
-    pub fn to_map(&self) -> BTreeMap<Wtf8String, Value> {
+    pub fn to_map(&self) -> BTreeMap<FlanStringAtom, Value> {
         self.entries.as_deref().cloned().unwrap_or_default()
     }
 
@@ -65,18 +65,18 @@ impl FabricRecord {
     }
 
     /// Looks up a property by its key.
-    pub fn get(&self, key: &Wtf8Text) -> Option<&Value> {
+    pub fn get(&self, key: &FlanString) -> Option<&Value> {
         self.entries.as_deref().and_then(|map| map.get(key))
     }
 
     /// Iterates over `(key, value)` pairs in canonical code-point key order.
-    pub fn iter(&self) -> btree_map::Iter<'_, Wtf8String, Value> {
+    pub fn iter(&self) -> btree_map::Iter<'_, FlanStringAtom, Value> {
         self.btree_iter()
     }
 
     /// Returns the underlying `BTreeMap` iterator for crate-internal traversal
     /// frames.
-    pub(crate) fn btree_iter(&self) -> btree_map::Iter<'_, Wtf8String, Value> {
+    pub(crate) fn btree_iter(&self) -> btree_map::Iter<'_, FlanStringAtom, Value> {
         match self.entries.as_deref() {
             Some(map) => map.iter(),
             None => btree_map::Iter::default(),
@@ -84,7 +84,7 @@ impl FabricRecord {
     }
 
     /// Iterates over keys in canonical code-point order.
-    pub fn keys(&self) -> impl Iterator<Item = &Wtf8String> {
+    pub fn keys(&self) -> impl Iterator<Item = &FlanStringAtom> {
         self.iter().map(|(k, _)| k)
     }
 
@@ -103,7 +103,7 @@ impl FabricRecord {
 
     /// Moves out the owned map if this is the sole handle, leaving `self`
     /// empty so its `Drop` is a no-op.
-    pub(crate) fn into_unique_inner(mut self) -> Option<BTreeMap<Wtf8String, Value>> {
+    pub(crate) fn into_unique_inner(mut self) -> Option<BTreeMap<FlanStringAtom, Value>> {
         let arc = self.entries.take()?;
         Arc::into_inner(arc)
     }

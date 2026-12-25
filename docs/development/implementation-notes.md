@@ -105,11 +105,12 @@ shorter could have a half. Otherwise a program which builds a long text by
 adding to it in a loop would copy all of it at each step.
 
 The Rust implementation holds text as its code points, in types of its own
-(`Wtf8Text` and `Wtf8String`, in `flan-util`), so that a split pair is just two
-code points. What makes a string goes through the types or their builders. Going
-to UTF-8 and back is for the edges: input, output, source text, and hashing.
+(`FlanString` and `FlanStringAtom`, in `flan-util`), so that a split pair is
+just two code points. What makes a string goes through the types or their
+builders. Going to UTF-8 and back is for the edges: input, output, source text,
+and hashing.
 
-A program's strings are of the type `Wtf8Text`, which is a balanced tree of
+A program's strings are of the type `FlanString`, which is a balanced tree of
 pieces, by the same `Tree` as an [array](#arrays). Each piece is an array of
 code points, of one of two widths: a byte for each where all of them are ASCII,
 and otherwise a `u32` for each. So text of ASCII, which is nearly all of it,
@@ -138,10 +139,12 @@ Nothing about the pieces is to show in what a program does. A text of up to
 short ones. A view is not looked at, so it may be all ASCII and still be held as
 wide. Equality, order, and hashing go by the code points, however they are held.
 
-Names are of the type `Wtf8String`, which is always one piece, in the form which
-its code points call for. The compiler sees to the difference: only a
-`Wtf8String` has `as_ascii()`, and a string has to be made one first
-(`to_one_form()`).
+Names are of the type `FlanStringAtom`, which is always one piece, in the
+simplest form for its code points. (It is an atom in having no parts. Two which
+are equal may or may not be one in memory, so they are to be compared as text,
+and never by where they are.) The compiler sees to the difference: only a
+`FlanStringAtom` has `as_ascii()`, and a string has to be made one first
+(`to_atom()`).
 
 We tried pieces of at most 1,024 for all text too, and of at most 64 Ki for what
 is made at once. Then finding a character by its index, and taking the rest of a

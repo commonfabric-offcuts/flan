@@ -11,7 +11,7 @@ property crates (`Default_Ignorable_Code_Point`, general categories
 `Grapheme_Cluster_Break`, `Extended_Pictographic`, Hangul syllable type, RGI
 emoji sequences, and `SUB`), skipping standard terminal escape sequences and
 control strings (CSI, OSC, DCS, SOS, PM, APC, and short `ESC` forms). Exposes
-`display_width`, `display_width_wtf8` (segmenting lone surrogates as break
+`display_width`, `display_width_of_string` (segmenting lone surrogates as break
 class `Other` via `U+FFFD` stand-ins while counting them as invisible), `cells`,
 and `is_printable_ascii`.
 

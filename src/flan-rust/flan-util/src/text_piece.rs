@@ -1,4 +1,4 @@
-//! The pieces of a [`Wtf8Text`](crate::Wtf8Text), and what each holds its code
+//! The pieces of a [`FlanString`](crate::FlanString), and what each holds its code
 //! points as.
 //!
 //! A piece is an array of its code points, in one of two forms: a byte for each, if
@@ -18,9 +18,9 @@ use std::cmp::Ordering;
 use std::ops::Range;
 use std::slice;
 
+use crate::flan_string::{locate_last_seq, locate_seq};
 use crate::sharing::shares_storage;
 use crate::tree::{Leaf, Tree};
-use crate::wtf8::{locate_last_seq, locate_seq};
 
 /// The most code points in a piece which is made by joining others.
 ///

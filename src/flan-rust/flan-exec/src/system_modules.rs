@@ -19,7 +19,7 @@ use flan_parse::{
     BindingInfo, BindingKind, CoreCheckOptions, ParseMode, ScopeBindings, check_core_program,
     lower_repl_program, parse_program,
 };
-use flan_util::{Wtf8String, content_of_wtf8, name_text_of_wtf8};
+use flan_util::{FlanStringAtom, content_of_string, name_text_of_atom};
 
 use crate::builtins::{builtin_core_record, lookup_source_binding};
 use crate::compile::{CodeUnit, CompileEnv, TopLevelEntry, compile_core_program};
@@ -56,7 +56,7 @@ struct ParsedSystemModule {
     text: String,
     program: CoreProgram,
     top_block_depth: usize,
-    exports_set: HashSet<Wtf8String>,
+    exports_set: HashSet<FlanStringAtom>,
     source_entry: Rc<SourceEntry>,
 }
 
@@ -167,7 +167,7 @@ impl ModuleLibrary {
             CoreExpr::Call(Box::new(CoreCall {
                 target: Box::new(CoreExpr::Intrinsics),
                 message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
-                    name: Wtf8String::from("record"),
+                    name: FlanStringAtom::from("record"),
                     args,
                     keywords: Vec::new(),
                     span: None,
@@ -191,7 +191,8 @@ impl ModuleLibrary {
             *b.as_mut() = taken.with_top_level_result(result_expr, false);
         }
 
-        let exports_set: HashSet<Wtf8String> = lowered.program.exports.iter().cloned().collect();
+        let exports_set: HashSet<FlanStringAtom> =
+            lowered.program.exports.iter().cloned().collect();
         let source_entry = Rc::new(SourceEntry {
             path: Some(source_path.to_string()),
             text: Some(text.clone()),
@@ -244,7 +245,7 @@ pub(crate) fn load_source(
     heap: &mut SessionHeap,
     vats: &mut VatTable,
     current_vat: VatId,
-    top_level: &HashMap<Wtf8String, TopLevelEntry>,
+    top_level: &HashMap<FlanStringAtom, TopLevelEntry>,
     last_value: &Option<RuntimeValue>,
 ) -> Result<Option<RuntimeValue>, EvalError> {
     if !vats.module_library().has(scheme, name) {
@@ -375,18 +376,21 @@ fn prepare_module_step(
     name: &str,
     source_path: &str,
     parsed: &ParsedSystemModule,
-    prelude_vals: &HashMap<Wtf8String, RuntimeValue>,
+    prelude_vals: &HashMap<FlanStringAtom, RuntimeValue>,
     chain: &mut Vec<String>,
     vats: &VatTable,
     current_vat: VatId,
 ) -> Result<ModuleLoadStep, EvalError> {
-    let mut resolved_imports: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
+    let mut resolved_imports: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
 
     for imp in &parsed.program.imports {
         let Some(src_str) = imp.source.as_ascii() else {
             return Err(system_flan_error(
                 source_path,
-                format!("Unknown import source `{}`.", content_of_wtf8(&imp.source)),
+                format!(
+                    "Unknown import source `{}`.",
+                    content_of_string(&imp.source)
+                ),
             ));
         };
         let Some((from_scheme, from_path)) = src_str.split_once(':') else {
@@ -423,7 +427,7 @@ fn prepare_module_step(
                         source_path,
                         format!(
                             "Import source `core:` has no `{}`.",
-                            name_text_of_wtf8(&b.key)
+                            name_text_of_atom(&b.key)
                         ),
                     ));
                 }
@@ -455,7 +459,7 @@ fn prepare_module_step(
                         source_path,
                         format!(
                             "Import source `{src_str}` has no `{}`.",
-                            name_text_of_wtf8(&b.key)
+                            name_text_of_atom(&b.key)
                         ),
                     ));
                 };
@@ -468,7 +472,7 @@ fn prepare_module_step(
                     source_path,
                     format!(
                         "Import source `{src_str}` has no `{}`.",
-                        name_text_of_wtf8(&b.key)
+                        name_text_of_atom(&b.key)
                     ),
                 ));
             }
@@ -515,11 +519,11 @@ fn prepare_module_step(
     }))
 }
 
-fn module_universal_prelude() -> (ScopeBindings, HashMap<Wtf8String, RuntimeValue>) {
+fn module_universal_prelude() -> (ScopeBindings, HashMap<FlanStringAtom, RuntimeValue>) {
     let mut scope = ScopeBindings::new();
     let mut vals = HashMap::new();
     for &cls in BuiltinClass::PRELUDE {
-        let name = Wtf8String::from(cls.name());
+        let name = FlanStringAtom::from(cls.name());
         scope.insert(
             name.clone(),
             BindingInfo {
@@ -528,7 +532,7 @@ fn module_universal_prelude() -> (ScopeBindings, HashMap<Wtf8String, RuntimeValu
         );
         vals.insert(name, RuntimeValue::Class(ClassObject::Class(cls)));
     }
-    let intr = Wtf8String::from("intrinsics");
+    let intr = FlanStringAtom::from("intrinsics");
     scope.insert(
         intr.clone(),
         BindingInfo {
@@ -548,7 +552,7 @@ fn merge_module_with_builtin(
         return Ok(module_record);
     };
 
-    let mut merged: BTreeMap<Wtf8String, RuntimeValue> = match &bi {
+    let mut merged: BTreeMap<FlanStringAtom, RuntimeValue> = match &bi {
         RuntimeValue::Data(Value::Record(r)) => r
             .iter()
             .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
@@ -557,7 +561,7 @@ fn merge_module_with_builtin(
         _ => unreachable!("built-in source is always a record"),
     };
 
-    let mod_entries: Vec<(Wtf8String, RuntimeValue)> = match &module_record {
+    let mod_entries: Vec<(FlanStringAtom, RuntimeValue)> = match &module_record {
         RuntimeValue::Data(Value::Record(r)) => r
             .iter()
             .map(|(k, v)| (k.clone(), RuntimeValue::Data(v.clone())))
@@ -572,7 +576,7 @@ fn merge_module_with_builtin(
                 source_path,
                 format!(
                     "It exports `{}`; its source already has it built in.",
-                    content_of_wtf8(&k)
+                    content_of_string(&k)
                 ),
             ));
         }
@@ -585,8 +589,8 @@ fn merge_module_with_builtin(
 pub(crate) fn system_flan_error(source_path: &str, detail: String) -> EvalError {
     EvalError::Runtime(
         problem_err(Problem::EngineFailure {
-            kind: Wtf8String::from("other"),
-            message: Some(Wtf8String::from(format!(
+            kind: FlanStringAtom::from("other"),
+            message: Some(FlanStringAtom::from(format!(
                 "System Flan `{source_path}` failed to load: {detail}"
             ))),
         })

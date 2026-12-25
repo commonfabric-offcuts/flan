@@ -18,7 +18,7 @@ use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, program_from_value,
     reference_text_of, vat_program_of,
 };
-use flan_util::{Span, Wtf8String, name_text_of_wtf8};
+use flan_util::{FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
@@ -207,9 +207,9 @@ enum CrossFrame {
     Record {
         cur_from: VatId,
         orig: Arc<RuntimeRecordObject>,
-        entries: Vec<(Wtf8String, RuntimeValue)>,
+        entries: Vec<(FlanStringAtom, RuntimeValue)>,
         next_idx: usize,
-        out: BTreeMap<Wtf8String, RuntimeValue>,
+        out: BTreeMap<FlanStringAtom, RuntimeValue>,
         changed: bool,
     },
     Pickle {
@@ -292,7 +292,7 @@ pub(crate) fn cross_value(
                         }
                     }
                     RuntimeValue::RuntimeRecord(ref map) => {
-                        let entries: Vec<(Wtf8String, RuntimeValue)> =
+                        let entries: Vec<(FlanStringAtom, RuntimeValue)> =
                             map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                         if entries.is_empty() {
                             step = CrossStep::Done(val);
@@ -711,12 +711,12 @@ fn cross_object_step(
 /// canonical key order (`VatSides.crossArgs`).
 pub(crate) fn cross_args(
     args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     from: VatId,
     to: VatId,
     vats: &mut VatTable,
     mut internal: Option<&mut InternalCrossing>,
-) -> (Vec<RuntimeValue>, BTreeMap<Wtf8String, RuntimeValue>) {
+) -> (Vec<RuntimeValue>, BTreeMap<FlanStringAtom, RuntimeValue>) {
     let in_args = args
         .iter()
         .map(|a| cross_value(a, from, to, vats, internal.as_deref_mut()))
@@ -848,12 +848,12 @@ pub(crate) struct PendingVatMake {
     pub(crate) child_id: VatId,
     pub(crate) is_system: bool,
     pub(crate) for_host: bool,
-    pub(crate) grant_entries: BTreeMap<Wtf8String, RuntimeValue>,
+    pub(crate) grant_entries: BTreeMap<FlanStringAtom, RuntimeValue>,
     pub(crate) vat_prog: flan_parse::VatProgram,
     pub(crate) given_span: Option<Span>,
-    pub(crate) prelude_vals: HashMap<Wtf8String, RuntimeValue>,
-    pub(crate) resolved_imports: HashMap<Wtf8String, RuntimeValue>,
-    pub(crate) pending_mutable_guard: Option<(Wtf8String, Option<Span>)>,
+    pub(crate) prelude_vals: HashMap<FlanStringAtom, RuntimeValue>,
+    pub(crate) resolved_imports: HashMap<FlanStringAtom, RuntimeValue>,
+    pub(crate) pending_mutable_guard: Option<(FlanStringAtom, Option<Span>)>,
     pub(crate) next_import_idx: usize,
     pub(crate) next_binding_idx: usize,
 }
@@ -896,16 +896,16 @@ pub(crate) fn begin_vat_make(
     vats: &mut VatTable,
 ) -> Result<PendingVatMake, EvalError> {
     // 1. Validate `grant:` keyword (if supplied) is a Record.
-    let grant_entries: BTreeMap<Wtf8String, RuntimeValue> = if let Some(gv) = grant_val {
+    let grant_entries: BTreeMap<FlanStringAtom, RuntimeValue> = if let Some(gv) = grant_val {
         if !matches!(
             gv,
             RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
         ) {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                subject: Wtf8String::from("keyword"),
-                key: Wtf8String::from("grant"),
-                expected: vec![Wtf8String::from("Record")],
-                class_name: gv.class_name_wtf8(),
+                subject: FlanStringAtom::from("keyword"),
+                key: FlanStringAtom::from("grant"),
+                expected: vec![FlanStringAtom::from("Record")],
+                class_name: gv.class_name_atom(),
             })));
         }
         record_map(gv)
@@ -917,24 +917,24 @@ pub(crate) fn begin_vat_make(
     let given = match program_val {
         RuntimeValue::Data(v) => program_from_value(v).map_err(|e| {
             EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("make"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("make"),
                 index: BigInt::from(1),
-                expected: Wtf8String::from("a `Program`"),
-                why: Wtf8String::from(e.message),
+                expected: FlanStringAtom::from("a `Program`"),
+                why: FlanStringAtom::from(e.message),
             }))
         })?,
         other => {
             let why = format!(
                 "At the root: Expected a Flan AST node; got a value of class `{}`.",
-                flan_util::content_of_wtf8(&other.class_name_wtf8())
+                flan_util::content_of_string(&other.class_name_atom())
             );
             return Err(EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("make"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("make"),
                 index: BigInt::from(1),
-                expected: Wtf8String::from("a `Program`"),
-                why: Wtf8String::from(why),
+                expected: FlanStringAtom::from("a `Program`"),
+                why: FlanStringAtom::from(why),
             })));
         }
     };
@@ -962,11 +962,11 @@ pub(crate) fn begin_vat_make(
     // 3. Desugar via `vat_program_of`.
     let vat_prog = vat_program_of(given).map_err(|e| {
         EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-            callee: Wtf8String::from("method"),
-            name: Wtf8String::from("make"),
+            callee: FlanStringAtom::from("method"),
+            name: FlanStringAtom::from("make"),
             index: BigInt::from(1),
-            expected: Wtf8String::from("a `Program`"),
-            why: Wtf8String::from(e.message),
+            expected: FlanStringAtom::from("a `Program`"),
+            why: FlanStringAtom::from(e.message),
         }))
     })?;
 
@@ -976,7 +976,7 @@ pub(crate) fn begin_vat_make(
         Ok(()) => None,
         Err(BindingError::UnboundVariable { name, span }) => {
             return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
-                reference: Wtf8String::from(reference_text_of(&name)),
+                reference: FlanStringAtom::from(reference_text_of(&name)),
                 span,
             })));
         }
@@ -994,15 +994,15 @@ pub(crate) fn begin_vat_make(
     let created_id = vats.create_child(exit_breaker.id, is_system);
     debug_assert_eq!(created_id, child_id);
 
-    let mut prelude_vals: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
+    let mut prelude_vals: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
     for &cls in BuiltinClass::PRELUDE {
         prelude_vals.insert(
-            Wtf8String::from(cls.name()),
+            FlanStringAtom::from(cls.name()),
             RuntimeValue::Class(ClassObject::Class(cls)),
         );
     }
     prelude_vals.insert(
-        Wtf8String::from("intrinsics"),
+        FlanStringAtom::from("intrinsics"),
         RuntimeValue::Intrinsics {
             id: 0,
             vat_id: child_id,
@@ -1099,9 +1099,9 @@ pub(crate) fn advance_vat_make(
                                 state.given_span.as_ref(),
                             );
                             let reference =
-                                format!("{}.{}", reference_text_of(ns), name_text_of_wtf8(&b.key));
+                                format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
                             let mut re = problem_err(Problem::ImportNoNamespaceName {
-                                reference: Wtf8String::from(reference),
+                                reference: FlanStringAtom::from(reference),
                                 name: b.key.clone(),
                                 source: imp.source.clone(),
                                 span: ref_span.clone(),
@@ -1132,7 +1132,7 @@ pub(crate) fn advance_vat_make(
         }
         if let Some((ref_name, span)) = state.pending_mutable_guard.take() {
             let mut re = problem_err(Problem::MutableGuard {
-                reference: Wtf8String::from(reference_text_of(&ref_name)),
+                reference: FlanStringAtom::from(reference_text_of(&ref_name)),
                 span: span.clone(),
             });
             if state.for_host
@@ -1156,7 +1156,7 @@ pub(crate) fn advance_vat_make(
 
     // 7. Cross the entire `grant` record into `child_id` in canonical key order
     //    (even unused entries take their sequence numbers!).
-    let mut child_grants: HashMap<Wtf8String, RuntimeValue> = HashMap::new();
+    let mut child_grants: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
     let mut crossed_grant_roots: Vec<RuntimeValue> = Vec::new();
     for (k, v) in &state.grant_entries {
         let cv = cross_value(v, state.caller_vat, state.child_id, vats, None);
@@ -1225,7 +1225,7 @@ enum VatImportStep {
     Resolved(Option<RuntimeValue>),
 }
 
-fn is_known_vat_import_source(source: &Wtf8String, is_system: bool, vats: &VatTable) -> bool {
+fn is_known_vat_import_source(source: &FlanStringAtom, is_system: bool, vats: &VatTable) -> bool {
     if is_known_core_source(source) {
         return true;
     }
@@ -1240,8 +1240,8 @@ fn is_known_vat_import_source(source: &Wtf8String, is_system: bool, vats: &VatTa
 }
 
 fn step_vat_import_binding(
-    source: &Wtf8String,
-    key: &Wtf8String,
+    source: &FlanStringAtom,
+    key: &FlanStringAtom,
     is_system: bool,
     vats: &VatTable,
     child_vat: VatId,
@@ -1300,7 +1300,7 @@ fn inherit_program_span(node_span: Option<&Span>, prog_span: Option<&Span>) -> O
 
 /// Iteratively finds the first [`Span`] of a `VarRef` naming `target` inside
 /// `root` (including guard references).
-fn first_var_ref_span_in_expr(root: &CoreExpr, target: &Wtf8String) -> Option<Span> {
+fn first_var_ref_span_in_expr(root: &CoreExpr, target: &FlanStringAtom) -> Option<Span> {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction),

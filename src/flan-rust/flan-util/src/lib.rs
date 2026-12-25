@@ -3,7 +3,7 @@
 //! This crate performs no OS I/O, so it compiles cleanly for both native hosts
 //! and `wasm32-wasip2`.
 //!
-//! * [`wtf8`]: The text of Flan strings and names: arbitrary Unicode code
+//! * [`flan_string`]: The text of Flan strings and names: arbitrary Unicode code
 //!   points, surrogates included.
 //! * [`identifier`]: Predicates and limits for identifiers, tags, type tags,
 //!   whole numbers, and unquoted record keys.
@@ -19,6 +19,7 @@
 //! * [`string_escapes`]: Backslash-escape cooking for strings and templates.
 
 pub mod byte_codec;
+pub mod flan_string;
 pub mod float_pow;
 pub mod identifier;
 pub mod location;
@@ -28,10 +29,14 @@ pub mod source_name;
 pub mod string_escapes;
 mod text_piece;
 pub mod tree;
-pub mod wtf8;
 
 pub use byte_codec::{
     Base64UrlError, HexError, decode_base64url, decode_hex, encode_base64url, encode_hex,
+};
+pub use flan_string::{
+    CodePoints, FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, InvalidCodePoint,
+    decode_wtf8_next, exceeds_utf16_len, is_wtf8_boundary, locate_last_seq, locate_seq,
+    wtf8_utf16_len,
 };
 pub use float_pow::float_pow;
 pub use identifier::{
@@ -41,13 +46,9 @@ pub use identifier::{
 };
 pub use location::{LineCol, LineTally, Span, format_span_location, position_of};
 pub use message_text::{
-    content_of, content_of_wtf8, is_non_graphic, list_of, name_text_of_wtf8, visible_of,
-    visible_of_wtf8, visible_of_wtf8_bytes,
+    content_of, content_of_string, is_non_graphic, list_of, name_text_of_atom, visible_of,
+    visible_of_string, visible_of_wtf8_bytes,
 };
 pub use sharing::{last_in, shares_storage};
 pub use source_name::{SOURCE_PRELUDE, SOURCE_PROGRAM, SOURCE_STDIN, SOURCE_TEXT, source_entry};
 pub use string_escapes::{EscapeError, cook_str_escapes, cook_string_escapes};
-pub use wtf8::{
-    InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, Wtf8Text, Wtf8TextBuf, decode_wtf8_next,
-    exceeds_utf16_len, is_wtf8_boundary, locate_last_seq, locate_seq, wtf8_utf16_len,
-};

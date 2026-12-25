@@ -11,7 +11,7 @@
 //! `0`, `1`, or `2` monospace columns. Escape sequences are emitted as
 //! zero-width cells so a renderer can round-trip them intact.
 
-use flan_util::{Wtf8String, Wtf8Text};
+use flan_util::{FlanString, FlanStringAtom};
 use icu_properties::props::{
     DefaultIgnorableCodePoint, EastAsianWidth, EmojiModifier, EmojiModifierBase,
     ExtendedPictographic, GeneralCategory, GraphemeClusterBreak, HangulSyllableType,
@@ -66,9 +66,9 @@ pub fn display_width(text: &str) -> usize {
     result + width_of_clusters(&text[run_start..])
 }
 
-/// Computes the display width of a [`Wtf8Text`] (which may contain unpaired
+/// Computes the display width of a [`FlanString`] (which may contain unpaired
 /// UTF-16 surrogates) in terminal columns.
-pub fn display_width_wtf8(text: &Wtf8Text) -> usize {
+pub fn display_width_of_string(text: &FlanString) -> usize {
     if let Some(s) = text.to_utf8() {
         return display_width(&s);
     }
@@ -94,11 +94,11 @@ pub fn display_width_wtf8(text: &Wtf8Text) -> usize {
     result + width_of_wtf8_run(&bytes[run_start..])
 }
 
-/// Truncates a [`Wtf8String`] to at most `max_width` display columns on a
+/// Truncates a [`FlanStringAtom`] to at most `max_width` display columns on a
 /// grapheme-cluster boundary, keeping zero-width ECMA-48 escape sequences and
 /// never splitting a grapheme cluster or control string when lone surrogates
 /// appear anywhere in `text`.
-pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String {
+pub fn truncate_atom_to_width(text: &FlanStringAtom, max_width: usize) -> FlanStringAtom {
     if let Some(s) = text.to_utf8() {
         if display_width(&s) <= max_width {
             return text.clone();
@@ -112,10 +112,10 @@ pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String
             out.push_str(cell.text);
             width += cell.width;
         }
-        return Wtf8String::from(out);
+        return FlanStringAtom::from(out);
     }
 
-    if display_width_wtf8(text) <= max_width {
+    if display_width_of_string(text) <= max_width {
         return text.clone();
     }
 
@@ -155,7 +155,7 @@ pub fn truncate_wtf8_to_width(text: &Wtf8String, max_width: usize) -> Wtf8String
         cut_byte = run_start + run_cut;
     }
 
-    Wtf8String::from_utf8_bytes(&bytes[..cut_byte])
+    FlanStringAtom::from_utf8_bytes(&bytes[..cut_byte])
 }
 
 /// Walks a WTF-8 run without escape sequences, accumulating cluster widths up
@@ -675,11 +675,11 @@ fn is_bare_keycap(cluster: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use flan_util::{Wtf8Buf, Wtf8String};
+    use flan_util::{FlanStringAtom, FlanStringAtomBuf};
 
     use super::{
-        TextCell, cells, display_width, display_width_wtf8, is_printable_ascii,
-        truncate_wtf8_to_width,
+        TextCell, cells, display_width, display_width_of_string, is_printable_ascii,
+        truncate_atom_to_width,
     };
 
     #[test]
@@ -806,12 +806,12 @@ mod tests {
         }
 
         // With a lone surrogate in the text, which is measured another way.
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         buf.push_str("a🏽");
         buf.push_code_point(0xd800).unwrap();
-        let text = buf.into_string();
-        assert_eq!(display_width_wtf8(&text), 3);
-        assert_eq!(truncate_wtf8_to_width(&text, 2), Wtf8String::from("a"));
+        let text = buf.into_atom();
+        assert_eq!(display_width_of_string(&text), 3);
+        assert_eq!(truncate_atom_to_width(&text, 2), FlanStringAtom::from("a"));
     }
 
     #[test]
@@ -822,88 +822,88 @@ mod tests {
     }
 
     #[test]
-    fn handles_wtf8_unpaired_surrogates_without_splitting_clusters() {
-        let mut buf = Wtf8Buf::new();
+    fn handles_unpaired_surrogates_without_splitting_clusters() {
+        let mut buf = FlanStringAtomBuf::new();
         buf.push_str("a");
         buf.push_code_point(0xd800).unwrap();
         buf.push_str("字");
-        let s = buf.into_string();
-        assert_eq!(display_width_wtf8(&s), 3);
+        let s = buf.into_atom();
+        assert_eq!(display_width_of_string(&s), 3);
 
         // Prepend (`U+0D4E`) + lone surrogate (`U+D800`) + SpacingMark
         // (`U+0E33`) forms one grapheme cluster, whose last attaches to its
         // first.
-        let mut prep = Wtf8Buf::new();
+        let mut prep = FlanStringAtomBuf::new();
         prep.push_char('\u{0d4e}');
         prep.push_code_point(0xd800).unwrap();
         prep.push_char('\u{0e33}');
-        assert_eq!(display_width_wtf8(&prep.into_string()), 2);
+        assert_eq!(display_width_of_string(&prep.into_atom()), 2);
 
         // Real U+FFFD keeps width 1 next to a lone surrogate of width 0.
-        let mut mixed = Wtf8Buf::new();
+        let mut mixed = FlanStringAtomBuf::new();
         mixed.push_char('\u{fffd}');
         mixed.push_code_point(0xd800).unwrap();
-        assert_eq!(display_width_wtf8(&mixed.into_string()), 1);
+        assert_eq!(display_width_of_string(&mixed.into_atom()), 1);
 
         // Lone surrogate + combining mark is one zero-width cluster.
-        let mut comb = Wtf8Buf::new();
+        let mut comb = FlanStringAtomBuf::new();
         comb.push_code_point(0xd800).unwrap();
         comb.push_char('\u{0301}');
-        assert_eq!(display_width_wtf8(&comb.into_string()), 0);
+        assert_eq!(display_width_of_string(&comb.into_atom()), 0);
 
         // Unpaired surrogate inside an OSC control string is zero-width payload.
-        let mut osc = Wtf8Buf::new();
+        let mut osc = FlanStringAtomBuf::new();
         osc.push_str("\x1b]0;");
         osc.push_code_point(0xd800).unwrap();
         osc.push_str("\x07x");
-        assert_eq!(display_width_wtf8(&osc.into_string()), 1);
+        assert_eq!(display_width_of_string(&osc.into_atom()), 1);
 
         // Unpaired surrogate as final character of an intermediate escape.
-        let mut inter = Wtf8Buf::new();
+        let mut inter = FlanStringAtomBuf::new();
         inter.push_str("\x1b(");
         inter.push_code_point(0xd800).unwrap();
         inter.push_str("x");
-        assert_eq!(display_width_wtf8(&inter.into_string()), 1);
+        assert_eq!(display_width_of_string(&inter.into_atom()), 1);
 
         // Plain valid string fast path.
-        assert_eq!(display_width_wtf8(&Wtf8String::from("hello")), 5);
+        assert_eq!(display_width_of_string(&FlanStringAtom::from("hello")), 5);
         assert!(is_printable_ascii("hello ~"));
         assert!(!is_printable_ascii("hello\n"));
     }
 
     #[test]
-    fn truncates_wtf8_at_grapheme_and_control_string_boundaries() {
+    fn truncates_at_grapheme_and_control_string_boundaries() {
         // Lone surrogate past the cut must not split a preceding ZWJ emoji cluster.
-        let mut astro = Wtf8Buf::new();
+        let mut astro = FlanStringAtomBuf::new();
         astro.push_str("\u{1f469}\u{200d}\u{1f680}x");
         astro.push_code_point(0xd800).unwrap();
-        let astro = astro.into_string();
+        let astro = astro.into_atom();
         assert_eq!(
-            truncate_wtf8_to_width(&astro, 2),
-            Wtf8String::from("\u{1f469}\u{200d}\u{1f680}")
+            truncate_atom_to_width(&astro, 2),
+            FlanStringAtom::from("\u{1f469}\u{200d}\u{1f680}")
         );
-        assert_eq!(truncate_wtf8_to_width(&astro, 1), Wtf8String::empty());
+        assert_eq!(truncate_atom_to_width(&astro, 1), FlanStringAtom::empty());
 
         // Control string across the cut stays intact and zero-width.
-        let mut ctrl = Wtf8Buf::new();
+        let mut ctrl = FlanStringAtomBuf::new();
         ctrl.push_str("\x1b]0;");
         ctrl.push_code_point(0xd800).unwrap();
         ctrl.push_str("\x07ab\x1b[31mcd");
-        let ctrl = ctrl.into_string();
-        let mut expected = Wtf8Buf::new();
+        let ctrl = ctrl.into_atom();
+        let mut expected = FlanStringAtomBuf::new();
         expected.push_str("\x1b]0;");
         expected.push_code_point(0xd800).unwrap();
         expected.push_str("\x07ab\x1b[31m");
-        assert_eq!(truncate_wtf8_to_width(&ctrl, 2), expected.into_string());
+        assert_eq!(truncate_atom_to_width(&ctrl, 2), expected.into_atom());
 
         // Wide CJK cluster that would exceed max_width is omitted whole.
         assert_eq!(
-            truncate_wtf8_to_width(&Wtf8String::from("a字b"), 2),
-            Wtf8String::from("a")
+            truncate_atom_to_width(&FlanStringAtom::from("a字b"), 2),
+            FlanStringAtom::from("a")
         );
         assert_eq!(
-            truncate_wtf8_to_width(&Wtf8String::from("a字b"), 3),
-            Wtf8String::from("a字")
+            truncate_atom_to_width(&FlanStringAtom::from("a字b"), 3),
+            FlanStringAtom::from("a字")
         );
     }
 }

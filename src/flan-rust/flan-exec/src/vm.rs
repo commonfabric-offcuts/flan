@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{FabricBlob, Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, Span};
 use num_bigint::BigInt;
 
 use crate::builtins::call_builtin_fn;
@@ -147,7 +147,7 @@ type PendingStaticClass = (UserClassId, Vec<StaticCtor>);
 #[derive(Clone)]
 enum BuiltInName {
     Fixed(&'static str),
-    Given(Wtf8String),
+    Given(FlanStringAtom),
 }
 
 impl From<&'static str> for BuiltInName {
@@ -156,8 +156,8 @@ impl From<&'static str> for BuiltInName {
     }
 }
 
-impl From<Wtf8String> for BuiltInName {
-    fn from(name: Wtf8String) -> Self {
+impl From<FlanStringAtom> for BuiltInName {
+    fn from(name: FlanStringAtom) -> Self {
         Self::Given(name)
     }
 }
@@ -179,7 +179,7 @@ impl BuiltInFrame {
                 length: None,
             }),
             name: Some(match &self.name {
-                BuiltInName::Fixed(name) => Wtf8String::from(*name),
+                BuiltInName::Fixed(name) => FlanStringAtom::from(*name),
                 BuiltInName::Given(name) => name.clone(),
             }),
             built_in: true,
@@ -306,7 +306,7 @@ pub(crate) struct CallFrame {
     pub(crate) code: Rc<CodeUnit>,
     pub(crate) func_id: Option<FuncId>,
     pub(crate) class_env: Option<ClassEnv>,
-    pub(crate) method_name: Option<Wtf8String>,
+    pub(crate) method_name: Option<FlanStringAtom>,
     /// Where the frame's call is, in the code of the frame below it.
     pub(crate) call_site: Site,
     /// Whether stack traces leave the frame out: it's of a constructor which its class
@@ -333,13 +333,13 @@ impl CoercionTarget {
         }
     }
 
-    fn target_name(&self) -> Wtf8String {
+    fn target_name(&self) -> FlanStringAtom {
         match self {
-            Self::Class(c) => c.name_wtf8(),
+            Self::Class(c) => c.name_atom(),
             Self::Forwarder(f) => f
                 .iota_name()
                 .cloned()
-                .unwrap_or_else(|| Wtf8String::from("Forwarder")),
+                .unwrap_or_else(|| FlanStringAtom::from("Forwarder")),
         }
     }
 }
@@ -362,7 +362,7 @@ enum DefRunCreated {
 enum GuardCallMode {
     /// Explicit call `guard.accepts(v)` or `guard.assertAccepts(v)`.
     Direct {
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         at_vat_boundary: bool,
     },
     /// Implicit runtime check carrying any enclosing callback built-ins (empty
@@ -432,7 +432,7 @@ impl RecordChainAcc {
         }
     }
 
-    fn contains_key(&self, key: &Wtf8String) -> bool {
+    fn contains_key(&self, key: &FlanStringAtom) -> bool {
         match self {
             Self::Record(v) => record_contains_key(v, key),
             Self::Builder(b) => b.contains_key(key),
@@ -470,7 +470,7 @@ impl RecordChainAcc {
                 let mut last_non_empty_idx = None;
                 for (idx, arg) in args.iter().enumerate() {
                     if !is_record(arg) {
-                        let name = Wtf8String::from("overlay");
+                        let name = FlanStringAtom::from("overlay");
                         let err =
                             arg_wrong_class(&name, idx + 1, &["Record"], arg.class_name().as_ref());
                         return Err((err, "overlay"));
@@ -493,7 +493,7 @@ impl RecordChainAcc {
                 }
             }
             RecordChainStep::Without { .. } => {
-                let name = Wtf8String::from("without");
+                let name = FlanStringAtom::from("without");
                 let mut keys = Vec::new();
                 for (idx, arg) in args.iter().enumerate() {
                     let key = expect_key_class(&name, idx + 1, arg).map_err(|e| (e, "without"))?;
@@ -581,7 +581,7 @@ struct Callee {
     /// The object or class which it's of, if it's of one, and at which level.
     class_env: Option<ClassEnv>,
     /// What stack traces call it, if it's a method.
-    method_name: Option<Wtf8String>,
+    method_name: Option<FlanStringAtom>,
     guards: Rc<ResolvedFnGuards>,
 }
 
@@ -603,7 +603,7 @@ pub(crate) struct Vm<'a> {
     vats: &'a mut VatTable,
     current_vat: VatId,
     is_repl: bool,
-    top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
+    top_level: &'a HashMap<FlanStringAtom, TopLevelEntry>,
     last_value: &'a Option<RuntimeValue>,
     extra_gc_roots: &'a [RuntimeValue],
     checkpoint: Option<&'a mut CheckpointLog>,
@@ -634,7 +634,7 @@ impl<'a> Vm<'a> {
         vats: &'a mut VatTable,
         current_vat: VatId,
         is_repl: bool,
-        top_level: &'a HashMap<Wtf8String, TopLevelEntry>,
+        top_level: &'a HashMap<FlanStringAtom, TopLevelEntry>,
         last_value: &'a Option<RuntimeValue>,
         extra_gc_roots: &'a [RuntimeValue],
         checkpoint: Option<&'a mut CheckpointLog>,
@@ -887,7 +887,7 @@ impl<'a> Vm<'a> {
         &self,
         err: EvalError,
         call_site: Site,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         source: &'static str,
         is_intrinsics: bool,
         built_ins: &CallBuiltIns,
@@ -910,7 +910,7 @@ impl<'a> Vm<'a> {
         &self,
         err: EvalError,
         call_site: Site,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         built_ins: &CallBuiltIns,
     ) -> Stop {
         self.error_of_builtin_call(err, call_site, name, "core:base", false, built_ins)
@@ -922,7 +922,7 @@ impl<'a> Vm<'a> {
         &self,
         err: EvalError,
         call_site: Site,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         source: &'static str,
         built_ins: &CallBuiltIns,
     ) -> Stop {
@@ -1291,7 +1291,7 @@ impl<'a> Vm<'a> {
     }
 
     #[inline(never)]
-    fn eval_var(&self, loc: VarLoc, name: &Wtf8String, span: &Span) -> Evaluated {
+    fn eval_var(&self, loc: VarLoc, name: &FlanStringAtom, span: &Span) -> Evaluated {
         Ok(self.read_var_loc(loc, name, span)?)
     }
 
@@ -1449,7 +1449,7 @@ impl<'a> Vm<'a> {
         kw_args: &[KwArg],
         span: &Span,
         use_desc: impl Fn() -> &'static str,
-    ) -> Result<(Vec<RuntimeValue>, BTreeMap<Wtf8String, RuntimeValue>), Stop> {
+    ) -> Result<(Vec<RuntimeValue>, BTreeMap<FlanStringAtom, RuntimeValue>), Stop> {
         let base = self.held.len();
         for (expr_id, arg_span) in pos_args {
             let Some(val) = self.eval(code, *expr_id)? else {
@@ -1790,7 +1790,7 @@ impl<'a> Vm<'a> {
             return Ok(());
         }
         let err = problem_err(Problem::ThrowWrongValue {
-            class_name: Wtf8String::from(problem.class_name().as_ref()),
+            class_name: FlanStringAtom::from(problem.class_name().as_ref()),
             braced,
         });
         Err(EvalError::Runtime(err.with_span(self.stamp(span))).into())
@@ -1826,7 +1826,7 @@ impl<'a> Vm<'a> {
             kw_span,
         )?;
         let collected = record_map(&kw_val);
-        let unknown: Vec<Wtf8String> = collected
+        let unknown: Vec<FlanStringAtom> = collected
             .keys()
             .filter(|k| !matches!(k.as_ascii(), Some("cause" | "stack")))
             .cloned()
@@ -1845,7 +1845,7 @@ impl<'a> Vm<'a> {
                     let RuntimeValue::Error(e) = kw_val else {
                         return Err(Stop::from(EvalError::Runtime(
                             problem_err(Problem::ThrowCauseNotError {
-                                class_name: Wtf8String::from(kw_val.class_name().as_ref()),
+                                class_name: FlanStringAtom::from(kw_val.class_name().as_ref()),
                             })
                             .with_span(self.stamp(span)),
                         )));
@@ -1859,7 +1859,7 @@ impl<'a> Vm<'a> {
                     ) {
                         return Err(Stop::from(EvalError::Runtime(
                             problem_err(Problem::ThrowStackNotArray {
-                                class_name: Wtf8String::from(kw_val.class_name().as_ref()),
+                                class_name: FlanStringAtom::from(kw_val.class_name().as_ref()),
                             })
                             .with_span(self.stamp(span)),
                         )));
@@ -1869,7 +1869,7 @@ impl<'a> Vm<'a> {
                         Err(why) => {
                             return Err(Stop::from(EvalError::Runtime(
                                 problem_err(Problem::ThrowStackNotWellFormed {
-                                    why: Wtf8String::from(why),
+                                    why: FlanStringAtom::from(why),
                                 })
                                 .with_span(self.stamp(span)),
                             )));
@@ -1973,7 +1973,7 @@ impl<'a> Vm<'a> {
             AssignTarget::NotAVariable => {
                 return Err(Stop::from(EvalError::Runtime(
                     problem_err(Problem::NotAVariable {
-                        reference: Wtf8String::from(flan_parse::reference_text_of(name)),
+                        reference: FlanStringAtom::from(flan_parse::reference_text_of(name)),
                     })
                     .with_span(self.stamp(stmt_span)),
                 )));
@@ -2086,7 +2086,7 @@ impl<'a> Vm<'a> {
             let sp = stamp_span(span, source);
             return Err(EvalError::Runtime(
                 problem_err(Problem::DefinitionNotEvaluated {
-                    reference: Wtf8String::from(flan_parse::reference_text_of(pending_name)),
+                    reference: FlanStringAtom::from(flan_parse::reference_text_of(pending_name)),
                 })
                 .with_span(sp),
             ));
@@ -2103,9 +2103,9 @@ impl<'a> Vm<'a> {
         span: &Span,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         let name = match loc {
-            VarLoc::Unbound => Wtf8String::from(name),
+            VarLoc::Unbound => FlanStringAtom::from(name),
             // The name is just for the error of its being unbound.
-            _ => Wtf8String::empty(),
+            _ => FlanStringAtom::empty(),
         };
         self.read_var_loc(loc, &name, span)
     }
@@ -2113,7 +2113,7 @@ impl<'a> Vm<'a> {
     fn read_var_loc(
         &self,
         loc: VarLoc,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         span: &Span,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         let frame = self.frame();
@@ -2188,7 +2188,7 @@ impl<'a> Vm<'a> {
     fn void_used(&self, use_desc: &str, span: &Span) -> EvalError {
         EvalError::Runtime(
             problem_err(Problem::VoidUsed {
-                use_desc: Wtf8String::from(use_desc),
+                use_desc: FlanStringAtom::from(use_desc),
             })
             .with_span(self.stamp(span)),
         )
@@ -2211,9 +2211,9 @@ impl<'a> Vm<'a> {
             RuntimeValue::Data(Value::Boolean(b)) => Ok(b),
             other => Err(EvalError::Runtime(
                 problem_err(Problem::PartWrongClass {
-                    part: Wtf8String::from("if test"),
-                    expected: vec![Wtf8String::from("Boolean")],
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                    part: FlanStringAtom::from("if test"),
+                    expected: vec![FlanStringAtom::from("Boolean")],
+                    class_name: FlanStringAtom::from(other.class_name().as_ref()),
                 })
                 .with_span(self.stamp(span)),
             )),
@@ -2430,7 +2430,7 @@ impl<'a> Vm<'a> {
             UnaryOp::BitNot => "op ~",
         };
         if is_user_defined(&val) {
-            let name = Wtf8String::from(op_name);
+            let name = FlanStringAtom::from(op_name);
             return self.call(
                 val,
                 Some(name),
@@ -2448,7 +2448,7 @@ impl<'a> Vm<'a> {
     #[inline(never)]
     fn index(&mut self, recv: RuntimeValue, key: RuntimeValue, site: Site) -> Evaluated {
         if is_user_defined(&recv) {
-            let name = Wtf8String::from("op []");
+            let name = FlanStringAtom::from("op []");
             return self.call(
                 recv,
                 Some(name),
@@ -2503,7 +2503,7 @@ impl<'a> Vm<'a> {
         {
             return self.call_forwarder(
                 target,
-                Wtf8String::from("op instanceof from"),
+                FlanStringAtom::from("op instanceof from"),
                 vec![left],
                 BTreeMap::new(),
                 site,
@@ -2515,7 +2515,7 @@ impl<'a> Vm<'a> {
                 RuntimeValue::Forwarder(fwd) => {
                     return self.call_forwarder(
                         fwd.clone(),
-                        Wtf8String::from(op_name),
+                        FlanStringAtom::from(op_name),
                         vec![right],
                         BTreeMap::new(),
                         site,
@@ -2543,8 +2543,8 @@ impl<'a> Vm<'a> {
     fn get(
         &mut self,
         recv: RuntimeValue,
-        name: &Wtf8String,
-        method_name: &Wtf8String,
+        name: &FlanStringAtom,
+        method_name: &FlanStringAtom,
         site: Site,
     ) -> Evaluated {
         let is_built_in = match &recv {
@@ -2582,9 +2582,9 @@ impl<'a> Vm<'a> {
     fn call(
         &mut self,
         recv: RuntimeValue,
-        method_name: Option<Wtf8String>,
+        method_name: Option<FlanStringAtom>,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -2606,7 +2606,7 @@ impl<'a> Vm<'a> {
                 self.call_function(callee, pos_args, keywords, call_site, built_ins)
             }
             RuntimeValue::UserObject(ref oh) if self.is_own_method(&oh.class, &method_name) => {
-                let name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
+                let name = method_name.unwrap_or_else(|| FlanStringAtom::from("op ()"));
                 self.call_object_method(oh.clone(), name, pos_args, keywords, call_site, built_ins)
             }
             recv => self.call_built_in(recv, method_name, pos_args, keywords, call_site, built_ins),
@@ -2615,7 +2615,7 @@ impl<'a> Vm<'a> {
 
     /// Returns whether a method of a user's object is one which its class has written: or if
     /// it has none of the name, whether an object has no such method of its own.
-    fn is_own_method(&self, class: &UserClassHandle, method_name: &Option<Wtf8String>) -> bool {
+    fn is_own_method(&self, class: &UserClassHandle, method_name: &Option<FlanStringAtom>) -> bool {
         let Some(name) = method_name else {
             return true;
         };
@@ -2635,7 +2635,7 @@ impl<'a> Vm<'a> {
         &mut self,
         callee: Callee,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -2652,7 +2652,7 @@ impl<'a> Vm<'a> {
         &mut self,
         callee: Callee,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Result<(Rc<ResolvedFnGuards>, Option<BreakerId>), Stop> {
@@ -2700,7 +2700,7 @@ impl<'a> Vm<'a> {
         }
         let return_breaker = return_breaker_slot.map(|slot| {
             let id = self.breaker_iota_id(is_breaker_reachable);
-            let name = Some(Wtf8String::from("break return"));
+            let name = Some(FlanStringAtom::from("break return"));
             let breaker = self.heap.alloc_breaker(id, self.current_vat, name);
             let breaker_id = breaker.id;
             frame.locals[slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(breaker)));
@@ -2856,8 +2856,8 @@ impl<'a> Vm<'a> {
                     return Ok(());
                 }
                 let err = problem_err(Problem::NotAccepted {
-                    guard_name: Some(cls.name_wtf8()),
-                    class_name: val.class_name_wtf8(),
+                    guard_name: Some(cls.name_atom()),
+                    class_name: val.class_name_atom(),
                     span: None,
                 });
                 Err(Stop::raised(
@@ -2884,7 +2884,7 @@ impl<'a> Vm<'a> {
                     built_ins.is_implicit_guard = true;
                     built_ins.is_checking_arg = call.is_arg;
                 }
-                let name = Some(Wtf8String::from("assertAccepts"));
+                let name = Some(FlanStringAtom::from("assertAccepts"));
                 self.keeping([guard.clone(), val.clone()], |vm| {
                     let args = vec![val.clone()];
                     vm.call(guard.clone(), name, args, BTreeMap::new(), site, built_ins)
@@ -2909,7 +2909,7 @@ impl<'a> Vm<'a> {
         if accepts {
             return Ok(());
         }
-        let class_name = item.class_name_wtf8();
+        let class_name = item.class_name_atom();
         let err = problem_err(match &gh.span {
             Some(span) => Problem::NotAccepted {
                 guard_name: None,
@@ -2944,21 +2944,21 @@ impl<'a> Vm<'a> {
             RuntimeValue::Guard(gh) => gh,
             RuntimeValue::UserObject(_) | RuntimeValue::Forwarder(_) => {
                 let built_ins = mode.callback_built_ins_for(guard);
-                let name = Some(Wtf8String::from("accepts"));
+                let name = Some(FlanStringAtom::from("accepts"));
                 let args = vec![item.clone()];
                 let result =
                     self.call(guard.clone(), name, args, BTreeMap::new(), site, built_ins)?;
                 return boolean_of(result).map_err(|actual| {
                     let err = problem_err(Problem::MethodResult {
-                        method_name: Wtf8String::from("accepts"),
-                        expected: Wtf8String::from("a `Boolean`"),
+                        method_name: FlanStringAtom::from("accepts"),
+                        expected: FlanStringAtom::from("a `Boolean`"),
                         actual,
                     });
                     raise(self, err)
                 });
             }
             other => {
-                let err = missing_method_error(other, &Wtf8String::from("accepts"));
+                let err = missing_method_error(other, &FlanStringAtom::from("accepts"));
                 return Err(raise(self, err));
             }
         };
@@ -2994,9 +2994,9 @@ impl<'a> Vm<'a> {
                 let result = self.call(predicate, None, args, BTreeMap::new(), site, built_ins)?;
                 boolean_of(result).map_err(|actual| {
                     let err = problem_err(Problem::GivenFunctionResult {
-                        callee: Wtf8String::from("function"),
-                        name: Wtf8String::from("from"),
-                        expected: Wtf8String::from("a `Boolean`"),
+                        callee: FlanStringAtom::from("function"),
+                        name: FlanStringAtom::from("from"),
+                        expected: FlanStringAtom::from("a `Boolean`"),
                         actual,
                     });
                     raise(self, err)
@@ -3137,11 +3137,11 @@ impl<'a> Vm<'a> {
 
     fn visit_string(
         &mut self,
-        source: &Wtf8Text,
+        source: &FlanString,
         method: Visiting,
         call: Visitor<'_, Self>,
     ) -> Evaluated {
-        let mut out = Wtf8Buf::with_capacity(source.code_point_len());
+        let mut out = FlanStringAtomBuf::with_capacity(source.code_point_len());
         let mut out_u16_len = 0;
         let mut pos = 0;
         while let Some(ch) = source.code_point_string_at(pos) {
@@ -3153,7 +3153,7 @@ impl<'a> Vm<'a> {
             }
             pos += 1;
         }
-        Ok((method == Visiting::Map).then(|| RuntimeValue::Data(Value::string(out.into_string()))))
+        Ok((method == Visiting::Map).then(|| RuntimeValue::Data(Value::string(out.into_atom()))))
     }
 
     fn visit_blob(
@@ -3180,13 +3180,13 @@ impl<'a> Vm<'a> {
     fn call_built_in(
         &mut self,
         recv: RuntimeValue,
-        method_name: Option<Wtf8String>,
+        method_name: Option<FlanStringAtom>,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
-        let name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
+        let name = method_name.unwrap_or_else(|| FlanStringAtom::from("op ()"));
         let visiting = Visiting::of_call(&recv, &name, &pos_args, &keywords, self.heap)
             .map_err(|e| self.error_of_method(e, call_site, &name, &built_ins))?;
         if let Some(method) = visiting {
@@ -3210,7 +3210,7 @@ impl<'a> Vm<'a> {
                 self.check_arg_count(&name, 1..=1, &pos_args, call_site, &built_ins)?;
                 check_allowed_keywords(&name, &keywords, &["grant"])
                     .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                let grant = keywords.get(&Wtf8String::from("grant"));
+                let grant = keywords.get(&FlanStringAtom::from("grant"));
                 self.make_vat(vats.clone(), &pos_args[0], grant, call_site, &built_ins)
             }
             (RuntimeValue::Vat(vat), Some("init")) => {
@@ -3276,9 +3276,9 @@ impl<'a> Vm<'a> {
     fn call_data_method(
         &mut self,
         recv: &RuntimeValue,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Evaluated {
@@ -3303,7 +3303,7 @@ impl<'a> Vm<'a> {
     /// Fails if a call of a built-in method has a number of arguments which it doesn't take.
     fn check_arg_count(
         &self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         allowed: RangeInclusive<usize>,
         pos_args: &[RuntimeValue],
         call_site: Site,
@@ -3316,8 +3316,8 @@ impl<'a> Vm<'a> {
     /// Fails if a call of a built-in method which takes no keywords has one.
     fn check_no_keywords(
         &self,
-        name: &Wtf8String,
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        name: &FlanStringAtom,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Result<(), Stop> {
@@ -3329,9 +3329,9 @@ impl<'a> Vm<'a> {
     fn call_class(
         &mut self,
         uh: &UserClassHandle,
-        name: Wtf8String,
+        name: FlanStringAtom,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -3358,7 +3358,7 @@ impl<'a> Vm<'a> {
         &mut self,
         function: &HostFnHandle,
         pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Evaluated {
@@ -3375,7 +3375,7 @@ impl<'a> Vm<'a> {
         &mut self,
         function: BuiltinFn,
         pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Evaluated {
@@ -3405,7 +3405,7 @@ impl<'a> Vm<'a> {
             call_builtin_fn(function, pos_args, keywords)
         };
         result.map_err(|e| {
-            let name = Wtf8String::from(function.name());
+            let name = FlanStringAtom::from(function.name());
             self.error_of_function(e, call_site, &name, function.source(), built_ins)
         })
     }
@@ -3415,9 +3415,9 @@ impl<'a> Vm<'a> {
     fn control_vat(
         &mut self,
         vat: &VatObjHandle,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Evaluated {
@@ -3440,7 +3440,7 @@ impl<'a> Vm<'a> {
             }
             getter => {
                 let getter = getter.and_then(|name| name.strip_prefix("get "));
-                Ok(self.vat_getter(vat, &Wtf8String::from(getter.expect("a getter"))))
+                Ok(self.vat_getter(vat, &FlanStringAtom::from(getter.expect("a getter"))))
             }
         }
     }
@@ -3450,7 +3450,7 @@ impl<'a> Vm<'a> {
     fn call_break(
         &self,
         breaker: &BreakerHandle,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         value: Option<RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
@@ -3477,7 +3477,7 @@ impl<'a> Vm<'a> {
                 Ok(status) => status,
                 Err(_) => {
                     return fail(Problem::ArgOutOfRange {
-                        callee: Wtf8String::from("method"),
+                        callee: FlanStringAtom::from("method"),
                         name: name.clone(),
                         index: BigInt::from(1),
                         min: BigInt::from(0),
@@ -3488,11 +3488,11 @@ impl<'a> Vm<'a> {
             },
             Some(other) => {
                 return fail(Problem::ArgWrongClass {
-                    callee: Wtf8String::from("method"),
+                    callee: FlanStringAtom::from("method"),
                     name: name.clone(),
                     index: BigInt::from(1),
-                    expected: vec![Wtf8String::from("Int")],
-                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                    expected: vec![FlanStringAtom::from("Int")],
+                    class_name: FlanStringAtom::from(other.class_name().as_ref()),
                 });
             }
         };
@@ -3504,7 +3504,7 @@ impl<'a> Vm<'a> {
     fn call_guard(
         &mut self,
         guard: &GuardHandle,
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         item: &RuntimeValue,
         call_site: Site,
     ) -> Evaluated {
@@ -3550,7 +3550,7 @@ impl<'a> Vm<'a> {
                 );
             }
             ("infix instanceof", RuntimeValue::Forwarder(fwd)) => {
-                let name = Wtf8String::from("op instanceof from");
+                let name = FlanStringAtom::from("op instanceof from");
                 let (args, keywords) = (vec![left.clone()], BTreeMap::new());
                 let built_ins = CallBuiltIns::single("infix instanceof", "core:base");
                 return self.call_forwarder(
@@ -3576,7 +3576,7 @@ impl<'a> Vm<'a> {
             RuntimeValue::Forwarder(fwd) => {
                 let (args, keywords) = (vec![right], BTreeMap::new());
                 let built_ins = CallBuiltIns::single(infix_name, "core:base");
-                let name = Wtf8String::from(op_name);
+                let name = FlanStringAtom::from(op_name);
                 self.call_forwarder(fwd.clone(), name, args, keywords, call_site, built_ins)
             }
             _ => unreachable!("checked by `is_users_infix()`"),
@@ -3621,9 +3621,9 @@ impl<'a> Vm<'a> {
     fn call_target(
         &mut self,
         target: ApplyTarget,
-        name: Wtf8String,
+        name: FlanStringAtom,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         expr_id: ExprId,
     ) -> Evaluated {
         let site = Site::Expr(expr_id);
@@ -3720,9 +3720,9 @@ impl<'a> Vm<'a> {
             return Ok(());
         }
         let err = problem_err(Problem::PartWrongClass {
-            part: Wtf8String::from(part),
-            expected: vec![Wtf8String::from(expected)],
-            class_name: Wtf8String::from(val.class_name().as_ref()),
+            part: FlanStringAtom::from(part),
+            expected: vec![FlanStringAtom::from(expected)],
+            class_name: FlanStringAtom::from(val.class_name().as_ref()),
         });
         Err(EvalError::Runtime(err.with_span(self.stamp(span))).into())
     }
@@ -3734,9 +3734,9 @@ impl<'a> Vm<'a> {
         span: &Span,
     ) -> Result<
         (
-            Wtf8String,
+            FlanStringAtom,
             Vec<RuntimeValue>,
-            BTreeMap<Wtf8String, RuntimeValue>,
+            BTreeMap<FlanStringAtom, RuntimeValue>,
         ),
         Stop,
     > {
@@ -3801,9 +3801,9 @@ impl<'a> Vm<'a> {
 
     fn interpolate(
         &mut self,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         mut pos_args: Vec<RuntimeValue>,
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Evaluated {
@@ -3837,7 +3837,7 @@ impl<'a> Vm<'a> {
             }))
             .into());
         }
-        let mut out = Wtf8TextBuf::default();
+        let mut out = FlanStringBuf::default();
         push_checked_utf16(&mut out, &pieces[0])?;
         for (i, hole) in holes.iter().enumerate() {
             let hole = parse_hole(hole, i + 1, self.heap)?;
@@ -3854,7 +3854,7 @@ impl<'a> Vm<'a> {
             push_checked_utf16(&mut out, &text)?;
             push_checked_utf16(&mut out, &pieces[i + 1])?;
         }
-        Ok(Some(RuntimeValue::Data(Value::string(out.into_text()))))
+        Ok(Some(RuntimeValue::Data(Value::string(out.into_string()))))
     }
 
     fn text_of_array_hole(
@@ -3863,15 +3863,15 @@ impl<'a> Vm<'a> {
         spec: &ArraySpec,
         hole_number: usize,
         call_site: Site,
-    ) -> Result<Wtf8Text, Stop> {
+    ) -> Result<FlanString, Stop> {
         let Some(val) = &hole.value else {
-            return Ok(Wtf8Text::default());
+            return Ok(FlanString::default());
         };
         let elements = extract_template_array_elements(val, hole_number)?;
         if elements.is_empty() {
             return Ok(spec.empty.clone().into());
         }
-        let mut out = Wtf8TextBuf::default();
+        let mut out = FlanStringBuf::default();
         push_checked_utf16(&mut out, &spec.open)?;
         let count = elements.len();
         for (i, element) in elements.into_iter().enumerate() {
@@ -3906,7 +3906,7 @@ impl<'a> Vm<'a> {
             push_checked_utf16(&mut out, &text)?;
         }
         push_checked_utf16(&mut out, &spec.close)?;
-        Ok(out.into_text())
+        Ok(out.into_string())
     }
 
     // -----------------------------------------------------------------------
@@ -3923,7 +3923,7 @@ impl<'a> Vm<'a> {
     ) -> Evaluated {
         let caller_vat = self.current_vat;
         let raise = |vm: &Self, err| {
-            let name = Wtf8String::from("make");
+            let name = FlanStringAtom::from("make");
             vm.error_of_builtin_call(err, call_site, &name, "core:base", false, built_ins)
         };
         let state = begin_vat_make(
@@ -4045,7 +4045,7 @@ impl<'a> Vm<'a> {
         &mut self,
         vh: &VatObjHandle,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -4055,7 +4055,7 @@ impl<'a> Vm<'a> {
         self.check_vat_call(callee_vat, &init, call_site, &built_ins)?;
 
         let raise = |vm: &Self, err| {
-            let (err, name) = (EvalError::Runtime(err), Wtf8String::from("init"));
+            let (err, name) = (EvalError::Runtime(err), FlanStringAtom::from("init"));
             vm.error_of_builtin_call(err, call_site, &name, "core:base", false, &built_ins)
         };
         let init_state = self
@@ -4070,7 +4070,7 @@ impl<'a> Vm<'a> {
         else {
             return Err(raise(self, problem_err(Problem::VatAlreadyInitialized {})));
         };
-        let kw_keys: Vec<Wtf8String> = keywords.keys().cloned().collect();
+        let kw_keys: Vec<FlanStringAtom> = keywords.keys().cloned().collect();
         if let Some(err) =
             flan_parse::init_error_for_flags(declares_main, is_top_level, pos_args.len(), &kw_keys)
         {
@@ -4117,9 +4117,9 @@ impl<'a> Vm<'a> {
     fn call_forwarder(
         &mut self,
         fwd: ForwarderHandle,
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -4320,7 +4320,7 @@ impl<'a> Vm<'a> {
                 continue;
             }
             let args = vec![arg.clone()];
-            let name = Some(Wtf8String::from(method));
+            let name = Some(FlanStringAtom::from(method));
             let built_ins = CallBuiltIns::single("infix as", "core:base");
             let result = self.call(recv.clone(), name, args, BTreeMap::new(), site, built_ins)?;
             let Some(result) = result else {
@@ -4330,14 +4330,14 @@ impl<'a> Vm<'a> {
                 return Ok(Some(result));
             }
             let err = problem_err(Problem::AsWrongResult {
-                method_name: Wtf8String::from(method),
+                method_name: FlanStringAtom::from(method),
                 to_class_name: target.target_name(),
-                class_name: result.class_name_wtf8(),
+                class_name: result.class_name_atom(),
             });
             return Err(self.error_of_as(err, site));
         }
         let err = problem_err(Problem::NotConvertible {
-            class_name: val.class_name_wtf8(),
+            class_name: val.class_name_atom(),
             to_class_name: target.target_name(),
         });
         Err(self.error_of_as(err, site))
@@ -4361,7 +4361,7 @@ impl<'a> Vm<'a> {
             CoercionTarget::Forwarder(fwd) => {
                 let result = self.call_forwarder(
                     fwd.clone(),
-                    Wtf8String::from("op instanceof from"),
+                    FlanStringAtom::from("op instanceof from"),
                     vec![val.clone()],
                     BTreeMap::new(),
                     site,
@@ -4377,7 +4377,7 @@ impl<'a> Vm<'a> {
 
     /// Returns whether one side of a coercion has a method for it.
     fn has_coercion(&self, recv: &RuntimeValue, method: &str, site: Site) -> Result<bool, Stop> {
-        let name = Wtf8String::from(method);
+        let name = FlanStringAtom::from(method);
         let (ready, has, class_name, is_static) = match recv {
             RuntimeValue::Forwarder(_) => return Ok(true),
             RuntimeValue::UserObject(oh) if method == "op as" => (
@@ -4435,7 +4435,7 @@ impl<'a> Vm<'a> {
     fn run_definitions(
         &mut self,
         code: &CodeUnit,
-        entries: &[(u32, Wtf8String, CompiledDef)],
+        entries: &[(u32, FlanStringAtom, CompiledDef)],
         span: &Span,
     ) -> Result<(), Stop> {
         // The frame holds what's made, by these.
@@ -4460,7 +4460,7 @@ impl<'a> Vm<'a> {
     fn make_definitions(
         &mut self,
         code: &CodeUnit,
-        entries: &[(u32, Wtf8String, CompiledDef)],
+        entries: &[(u32, FlanStringAtom, CompiledDef)],
         cells: &[CellId],
         span: &Span,
     ) -> Result<Vec<PendingStaticClass>, Stop> {
@@ -4565,7 +4565,7 @@ impl<'a> Vm<'a> {
     }
 
     /// Makes a breaker, and binds it to a variable.
-    fn bind_breaker(&mut self, slot: u32, iota_id: i64, name: Wtf8String) -> BreakerId {
+    fn bind_breaker(&mut self, slot: u32, iota_id: i64, name: FlanStringAtom) -> BreakerId {
         let breaker = self
             .heap
             .alloc_breaker(iota_id, self.current_vat, Some(name));
@@ -4707,9 +4707,9 @@ impl<'a> Vm<'a> {
     fn make_message(
         &mut self,
         expr_id: ExprId,
-        msg_name: Wtf8String,
+        msg_name: FlanStringAtom,
         args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
     ) -> Evaluated {
         let make_parts = || -> Result<_, RuntimeError> {
             let mut builder = RuntimeArrayBuilder::new();
@@ -4736,11 +4736,11 @@ impl<'a> Vm<'a> {
     fn construct_error(
         &mut self,
         pos_args: Vec<RuntimeValue>,
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         caller_built_ins: &BuiltInFrames,
     ) -> Result<Arc<ErrorObject>, EvalError> {
-        let method = Wtf8String::from("op new");
+        let method = FlanStringAtom::from("op new");
         check_positional_count(&method, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
 
         let problem = pos_args.into_iter().next().expect("checked len == 1");
@@ -4749,11 +4749,11 @@ impl<'a> Vm<'a> {
             RuntimeValue::Data(Value::Pickle(_)) | RuntimeValue::RuntimePickle(_)
         ) {
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
-                callee: Wtf8String::from("method"),
+                callee: FlanStringAtom::from("method"),
                 name: method,
                 index: BigInt::from(1),
-                expected: vec![Wtf8String::from("Pickle")],
-                class_name: Wtf8String::from(problem.class_name().as_ref()),
+                expected: vec![FlanStringAtom::from("Pickle")],
+                class_name: FlanStringAtom::from(problem.class_name().as_ref()),
             })));
         }
 
@@ -4772,15 +4772,15 @@ impl<'a> Vm<'a> {
                     other => {
                         let actual = format!(
                             "a value of class `{}`",
-                            flan_util::content_of_wtf8(&Wtf8String::from(
+                            flan_util::content_of_string(&FlanStringAtom::from(
                                 other.class_name().as_ref()
                             ))
                         );
                         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
-                            subject: Wtf8String::from("keyword"),
+                            subject: FlanStringAtom::from("keyword"),
                             key: key.clone(),
-                            expected: Wtf8String::from("an `Error`"),
-                            actual: Wtf8String::from(actual),
+                            expected: FlanStringAtom::from("an `Error`"),
+                            actual: FlanStringAtom::from(actual),
                         })));
                     }
                 },
@@ -4790,10 +4790,10 @@ impl<'a> Vm<'a> {
                         RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
                     ) {
                         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                            subject: Wtf8String::from("keyword"),
+                            subject: FlanStringAtom::from("keyword"),
                             key: key.clone(),
-                            expected: vec![Wtf8String::from("Array")],
-                            class_name: Wtf8String::from(value.class_name().as_ref()),
+                            expected: vec![FlanStringAtom::from("Array")],
+                            class_name: FlanStringAtom::from(value.class_name().as_ref()),
                         })));
                     }
                     match validate_stack_array(value) {
@@ -4801,10 +4801,10 @@ impl<'a> Vm<'a> {
                         Err(why) => {
                             return Err(EvalError::Runtime(problem_err(
                                 Problem::OptionNotWellFormed {
-                                    subject: Wtf8String::from("keyword"),
+                                    subject: FlanStringAtom::from("keyword"),
                                     key: key.clone(),
-                                    expected: Wtf8String::from("an `array` of stack frames"),
-                                    why: Wtf8String::from(why),
+                                    expected: FlanStringAtom::from("an `array` of stack frames"),
+                                    why: FlanStringAtom::from(why),
                                 },
                             )));
                         }
@@ -4822,7 +4822,7 @@ impl<'a> Vm<'a> {
         Ok(self.make_error_object(problem, cause, error_stack))
     }
 
-    fn vat_getter(&mut self, vh: &VatObjHandle, name: &Wtf8String) -> Option<RuntimeValue> {
+    fn vat_getter(&mut self, vh: &VatObjHandle, name: &FlanStringAtom) -> Option<RuntimeValue> {
         let target = vh.target_vat();
         match name.as_ascii() {
             Some("ended") => Some(RuntimeValue::Data(Value::Boolean(
@@ -4865,7 +4865,7 @@ impl<'a> Vm<'a> {
     ) -> Result<(), EvalError> {
         let RuntimeValue::Vat(child_vh) = child_arg else {
             return Err(EvalError::Runtime(arg_wrong_class(
-                &Wtf8String::from("reap"),
+                &FlanStringAtom::from("reap"),
                 1,
                 &["Vat"],
                 child_arg.class_name().as_ref(),
@@ -4904,16 +4904,16 @@ impl<'a> Vm<'a> {
         let RuntimeValue::Class(ref super_cls) = sv else {
             return Err(EvalError::Runtime(
                 problem_err(Problem::NotAClass {
-                    class_name: sv.class_name_wtf8(),
-                    operator: Wtf8String::from("extends"),
+                    class_name: sv.class_name_atom(),
+                    operator: FlanStringAtom::from("extends"),
                 })
                 .with_span(self.stamp(super_span)),
             ));
         };
         let super_cls = super_cls.clone();
 
-        let mut method_table: HashMap<Wtf8String, (UserClassId, u32)> = HashMap::new();
-        let mut static_method_table: HashMap<Wtf8String, (UserClassId, u32)> = HashMap::new();
+        let mut method_table: HashMap<FlanStringAtom, (UserClassId, u32)> = HashMap::new();
+        let mut static_method_table: HashMap<FlanStringAtom, (UserClassId, u32)> = HashMap::new();
         match &super_cls {
             ClassObject::Class(BuiltinClass::Object) => {}
             ClassObject::UserClass(uh) => {
@@ -4932,7 +4932,7 @@ impl<'a> Vm<'a> {
                 let own_name = cc
                     .name
                     .clone()
-                    .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                    .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                 // Check final instance method overrides first, then final static
                 // method overrides (matching `FabricUserClass` constructor order).
                 let mut cur_super = Some(uh.clone());
@@ -4990,7 +4990,7 @@ impl<'a> Vm<'a> {
                 );
                 return Err(EvalError::Runtime(
                     problem_err(Problem::NotExtendable {
-                        class_name: super_cls.name_wtf8(),
+                        class_name: super_cls.name_atom(),
                         sealed: is_sealed.then_some(true),
                     })
                     .with_span(self.stamp(super_span)),
@@ -4999,7 +4999,7 @@ impl<'a> Vm<'a> {
             ClassObject::Metaclass(_) | ClassObject::UserMetaclass(_) => {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::NotExtendable {
-                        class_name: super_cls.name_wtf8(),
+                        class_name: super_cls.name_atom(),
                         sealed: None,
                     })
                     .with_span(self.stamp(super_span)),
@@ -5016,17 +5016,17 @@ impl<'a> Vm<'a> {
         let name = cc
             .name
             .clone()
-            .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
         let iota_name = cc.name.clone();
-        let mut meta_buf = Wtf8Buf::new();
+        let mut meta_buf = FlanStringAtomBuf::new();
         meta_buf.push_str("metaclass ");
-        meta_buf.push_wtf8(&name);
-        let meta_name = meta_buf.into_string();
+        meta_buf.push_string(&name);
+        let meta_name = meta_buf.into_atom();
         let meta_iota_name = iota_name.as_ref().map(|n| {
-            let mut mb = Wtf8Buf::new();
+            let mut mb = FlanStringAtomBuf::new();
             mb.push_str("metaclass ");
-            mb.push_wtf8(n);
-            mb.into_string()
+            mb.push_string(n);
+            mb.into_atom()
         });
 
         let handle = UserClassHandle::new(UserClassHandleInfo {
@@ -5332,13 +5332,13 @@ impl<'a> Vm<'a> {
     fn check_new_without_args(
         &self,
         pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
     ) -> Result<(), EvalError> {
         if pos_args.is_empty() && keywords.is_empty() {
             return Ok(());
         }
-        let name = Wtf8String::from("op new");
+        let name = FlanStringAtom::from("op new");
         check_no_keywords(&name, keywords)
             .and_then(|()| check_positional_count(&name, 0, Some(0), pos_args.len()))
             .map_err(|e| self.error_at(e, call_site))
@@ -5348,7 +5348,7 @@ impl<'a> Vm<'a> {
         &mut self,
         cls_handle: UserClassHandle,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
     ) -> Evaluated {
         self.resolve_class_guards(cls_handle.id)?;
@@ -5488,7 +5488,7 @@ impl<'a> Vm<'a> {
     fn construct_super(
         &mut self,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
     ) -> Evaluated {
         let Some(ClassEnv::Instance {
@@ -5559,7 +5559,7 @@ impl<'a> Vm<'a> {
             let err = self.error_at(object_not_ready(&oh), call_site);
             return Err(self.error_in(err, infix_name, "core:base"));
         }
-        let name = Wtf8String::from(op_name);
+        let name = FlanStringAtom::from(op_name);
         let class = self.heap.user_class(oh.class.id);
         if !class.method_table.contains_key(&name) {
             let class_name = oh.class.name.clone();
@@ -5575,9 +5575,9 @@ impl<'a> Vm<'a> {
     fn call_object_method(
         &mut self,
         oh: UserObjectHandle,
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -5600,7 +5600,7 @@ impl<'a> Vm<'a> {
         &mut self,
         oh: &UserObjectHandle,
         (definer_cls_id, method_idx): (UserClassId, u32),
-        name: Wtf8String,
+        name: FlanStringAtom,
     ) -> Result<Callee, EvalError> {
         self.resolve_class_guards(definer_cls_id)?;
         let mut levels = self.heap.user_object(oh.id).levels.iter();
@@ -5637,7 +5637,7 @@ impl<'a> Vm<'a> {
             let err = self.error_at(class_not_ready(&uh), call_site);
             return Err(self.error_in(err, infix_name, "core:base"));
         }
-        let name = Wtf8String::from(op_name);
+        let name = FlanStringAtom::from(op_name);
         if !class.static_method_table.contains_key(&name) {
             let class_name = uh.meta_name.clone();
             let err = problem_err(Problem::ClassLacksMethod { class_name, name });
@@ -5652,9 +5652,9 @@ impl<'a> Vm<'a> {
     fn call_class_method(
         &mut self,
         uh: UserClassHandle,
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
@@ -5678,7 +5678,7 @@ impl<'a> Vm<'a> {
         &self,
         uh: &UserClassHandle,
         (definer_cls_id, method_idx): (UserClassId, u32),
-        name: Wtf8String,
+        name: FlanStringAtom,
     ) -> Callee {
         let levels = &self.heap.user_class(uh.id).static_levels;
         let level_idx = levels
@@ -5708,9 +5708,9 @@ impl<'a> Vm<'a> {
         &mut self,
         recv: RuntimeValue,
         definer_cls: UserClassHandle,
-        method_name: Wtf8String,
+        method_name: FlanStringAtom,
         pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
     ) -> Evaluated {
         let super_cls = match definer_cls.superclass.as_ref() {
@@ -5764,7 +5764,7 @@ impl<'a> Vm<'a> {
             );
         }
         let err = problem_err(Problem::SuperLacksMethod {
-            class_name: definer_cls.superclass.name_wtf8(),
+            class_name: definer_cls.superclass.name_atom(),
             name: method_name,
         });
         Err(self.error_at(err, call_site).into())
@@ -5775,7 +5775,7 @@ impl<'a> Vm<'a> {
         &mut self,
         reader: Option<FormatReaderHandle>,
         fwd: ForwarderHandle,
-        method_name: &Wtf8String,
+        method_name: &FlanStringAtom,
         call_site: Site,
         built_ins: &CallBuiltIns,
         read: impl FnOnce(&mut VmForwarderHost<'_, 'a>) -> Result<Option<RuntimeValue>, PendingFailure>,
@@ -5869,7 +5869,7 @@ impl Raised {
 
 fn stack_overflow() -> Stop {
     let err = problem_err(Problem::EngineFailure {
-        kind: Wtf8String::from("stackOverflow"),
+        kind: FlanStringAtom::from("stackOverflow"),
         message: None,
     });
     EvalError::Runtime(err.ending_run()).into()
@@ -5884,13 +5884,13 @@ fn boolean(val: bool) -> RuntimeValue {
 }
 
 /// Returns the `boolean` which a guard's function gave, or a description of what it gave.
-fn boolean_of(val: Option<RuntimeValue>) -> Result<bool, Wtf8String> {
+fn boolean_of(val: Option<RuntimeValue>) -> Result<bool, FlanStringAtom> {
     match val {
         Some(RuntimeValue::Data(Value::Boolean(val))) => Ok(val),
-        None => Err(Wtf8String::from("`void`")),
-        Some(other) => Err(Wtf8String::from(format!(
+        None => Err(FlanStringAtom::from("`void`")),
+        Some(other) => Err(FlanStringAtom::from(format!(
             "a value of class `{}`",
-            flan_util::content_of_wtf8(&other.class_name_wtf8())
+            flan_util::content_of_string(&other.class_name_atom())
         ))),
     }
 }
@@ -5909,9 +5909,9 @@ fn is_user_defined(val: &RuntimeValue) -> bool {
 fn check_args(
     fc: &FuncCode,
     pos_args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<(), RuntimeError> {
-    let callee = || Wtf8String::from("function");
+    let callee = || FlanStringAtom::from("function");
     let min = fc.required_slots.len();
     let max = (!fc.has_rest).then_some(min + fc.opt_slots.len());
     if pos_args.len() < min || max.is_some_and(|max| pos_args.len() > max) {
@@ -5923,7 +5923,7 @@ fn check_args(
             actual: BigInt::from(pos_args.len()),
         }));
     }
-    let is_unknown = |key: &&Wtf8String| !fc.keywords.iter().any(|dk| &dk.key == *key);
+    let is_unknown = |key: &&FlanStringAtom| !fc.keywords.iter().any(|dk| &dk.key == *key);
     if !fc.has_keyword_rest && keywords.keys().any(|key| is_unknown(&key)) {
         return Err(problem_err(Problem::KeywordUnknown {
             callee: callee(),
@@ -5946,7 +5946,7 @@ fn check_args(
 fn bind_args(
     fc: &FuncCode,
     pos_args: Vec<RuntimeValue>,
-    mut keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    mut keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
 ) -> Result<Vec<LocalSlot>, RuntimeError> {
     let mut locals = vec![LocalSlot::Val(None); fc.frame_size as usize];
     let mut pos_args = pos_args.into_iter();
@@ -5994,7 +5994,7 @@ impl ForwarderHost for VmForwarderHost<'_, '_> {
         self.vm.handlers += 1;
         let result = self.vm.call_forwarder(
             fwd,
-            Wtf8String::from(method),
+            FlanStringAtom::from(method),
             args,
             BTreeMap::new(),
             self.call_site,
@@ -6111,7 +6111,7 @@ fn is_forwarders_own(method: &str) -> bool {
 }
 
 /// Returns whether every object has a method of the name, which its class can't write.
-fn is_universal_object_method(name: &Wtf8String) -> bool {
+fn is_universal_object_method(name: &FlanStringAtom) -> bool {
     name.as_ascii()
         .is_some_and(|name| is_forwarders_own(name) || matches!(name, "class" | "iota"))
 }
@@ -6158,7 +6158,7 @@ fn is_missing_method_problem(
         Some("core.problem.ClassLacksMethod@1") => !is_intrinsics,
         Some("core.problem.NotAClass@1") => {
             if let Value::Record(rec) = re.problem().payload()
-                && let Some(Value::Symbol(op)) = rec.get(&Wtf8String::from("operator"))
+                && let Some(Value::Symbol(op)) = rec.get(&FlanStringAtom::from("operator"))
             {
                 op.as_ascii() == Some("new")
                     || (op.as_ascii() == Some("instanceof")
@@ -6188,7 +6188,7 @@ fn binary_op_method_name(op: BinaryOp) -> Option<&'static str> {
     }
 }
 
-fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
+fn receiver_use_desc(method_name: Option<&FlanStringAtom>) -> &'static str {
     let Some(name) = method_name else {
         return "the receiver of a call";
     };
@@ -6201,7 +6201,7 @@ fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
     }
 }
 
-fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
+fn arg_use_desc(method_name: Option<&FlanStringAtom>) -> &'static str {
     let Some(name) = method_name else {
         return "a call argument";
     };
@@ -6213,7 +6213,7 @@ fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
     }
 }
 
-fn args_use_desc(method_name: &Wtf8String, keywords: bool) -> &'static str {
+fn args_use_desc(method_name: &FlanStringAtom, keywords: bool) -> &'static str {
     match (method_name.as_ascii(), keywords) {
         (Some("op ()"), false) => "the arguments of a call",
         (Some("op ()"), true) => "the keyword arguments of a call",
@@ -6252,7 +6252,7 @@ fn require_guard(
     val.ok_or_else(|| {
         EvalError::Runtime(
             problem_err(Problem::VoidUsed {
-                use_desc: Wtf8String::from("the receiver of a method call"),
+                use_desc: FlanStringAtom::from("the receiver of a method call"),
             })
             .with_span(stamp_span(&g.span, source)),
         )
@@ -6260,17 +6260,17 @@ fn require_guard(
 }
 
 /// Makes the error of a reference at `span` to a variable which there isn't.
-fn unbound_variable(name: &Wtf8String, span: Span) -> EvalError {
+fn unbound_variable(name: &FlanStringAtom, span: Span) -> EvalError {
     EvalError::Runtime(
         problem_err(Problem::UnboundVariable {
-            reference: Wtf8String::from(flan_parse::reference_text_of(name)),
+            reference: FlanStringAtom::from(flan_parse::reference_text_of(name)),
             span: Some(span.clone()),
         })
         .with_span(span),
     )
 }
 
-fn is_universal_class_method(name: &Wtf8String) -> bool {
+fn is_universal_class_method(name: &FlanStringAtom) -> bool {
     matches!(
         name.as_ascii(),
         Some(

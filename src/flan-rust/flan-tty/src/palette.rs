@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{FabricRecord, Value};
 use flan_fval1::{SpanKind, parse_value};
-use flan_util::{Wtf8String, list_of};
+use flan_util::{FlanStringAtom, list_of};
 
 use crate::color::{Color, ColorDepth, ColorMode, DepthColor};
 
@@ -190,7 +190,7 @@ impl Style {
         let Value::Record(rec) = value else {
             return Err("`style` must be a `Record` or a `Null`.".to_string());
         };
-        let unknown: Vec<&Wtf8String> = rec
+        let unknown: Vec<&FlanStringAtom> = rec
             .iter()
             .map(|(k, _)| k)
             .filter(|k| !matches!(k.as_ascii(), Some("background" | "bold" | "color" | "dim")))
@@ -322,7 +322,7 @@ impl Palette {
         let Value::Record(rec) = value else {
             return Err("`palette` must be a `Record`.".to_string());
         };
-        let unknown: Vec<&Wtf8String> = rec
+        let unknown: Vec<&FlanStringAtom> = rec
             .iter()
             .map(|(k, _)| k)
             .filter(|k| k.as_ascii().and_then(PaletteKey::from_name).is_none())
@@ -358,7 +358,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
         return Err("`palette` must be a `Record`.".to_string());
     };
 
-    let unknown_kinds: Vec<&Wtf8String> = rec
+    let unknown_kinds: Vec<&FlanStringAtom> = rec
         .iter()
         .map(|(k, _)| k)
         .filter(|k| k.as_ascii().and_then(PaletteKey::from_name).is_none())
@@ -379,7 +379,7 @@ pub fn check_palette_record(value: &Value) -> Result<(), String> {
         match style {
             Value::Null => {}
             Value::Record(style_rec) => {
-                let unknown_opts: Vec<&Wtf8String> = style_rec
+                let unknown_opts: Vec<&FlanStringAtom> = style_rec
                     .iter()
                     .map(|(k, _)| k)
                     .filter(|k| {
@@ -492,7 +492,7 @@ impl PaletteOverride {
             });
         }
 
-        let unknown_modes: Vec<&Wtf8String> = rec
+        let unknown_modes: Vec<&FlanStringAtom> = rec
             .iter()
             .map(|(k, _)| k)
             .filter(|k| !matches!(k.as_ascii(), Some("light" | "dark")))
@@ -539,7 +539,7 @@ impl PaletteOverride {
         let Some(Value::Record(rec)) = self.record_for_mode(mode) else {
             return false;
         };
-        rec.get(&Wtf8String::from(key.name()))
+        rec.get(&FlanStringAtom::from(key.name()))
             .is_some_and(|v| !matches!(v, Value::Null))
     }
 }

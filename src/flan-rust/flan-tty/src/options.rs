@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use flan_data_model::Value;
 use flan_fval1::SpanKind;
-use flan_util::{Wtf8String, content_of_wtf8};
+use flan_util::{FlanStringAtom, content_of_string};
 use num_bigint::BigInt;
 
 use crate::color::{ColorDepth, ColorMode, Rgb};
@@ -124,7 +124,7 @@ impl TtyOptions {
             ));
         };
 
-        let unknown: Vec<&Wtf8String> = rec
+        let unknown: Vec<&FlanStringAtom> = rec
             .iter()
             .map(|(k, _)| k)
             .filter(|k| {
@@ -160,12 +160,15 @@ impl TtyOptions {
                             None => {
                                 return Err(format!(
                                     "Unknown tty color: `{}`.",
-                                    content_of_wtf8(sym)
+                                    content_of_string(sym)
                                 ));
                             }
                         },
                         None => {
-                            return Err(format!("Unknown tty color: `{}`.", content_of_wtf8(sym)));
+                            return Err(format!(
+                                "Unknown tty color: `{}`.",
+                                content_of_string(sym)
+                            ));
                         }
                     };
                 }
@@ -178,7 +181,7 @@ impl TtyOptions {
                         _ => {
                             return Err(format!(
                                 "Unknown tty color mode: `{}`.",
-                                content_of_wtf8(sym)
+                                content_of_string(sym)
                             ));
                         }
                     };
@@ -533,9 +536,9 @@ impl<Q: FnMut() -> Option<Rgb>> StreamStyles<Q> {
     }
 }
 
-fn symbol_option<'a>(key: &str, value: &'a Value) -> Result<&'a Wtf8String, String> {
+fn symbol_option<'a>(key: &str, value: &'a Value) -> Result<&'a FlanStringAtom, String> {
     match value {
-        Value::Symbol(sym) => Ok(sym.as_wtf8()),
+        Value::Symbol(sym) => Ok(sym.as_atom()),
         _ => Err(format!(
             "The tty option `{key}` must be a `Symbol`; got a value of class `{}`.",
             value.value_type().class_name()
@@ -550,7 +553,7 @@ fn width_option(value: &Value) -> Result<TtyWidthOption, String> {
             Some("none") => Ok(TtyWidthOption::None),
             _ => Err(format!(
                 "Unknown tty width: `{}`.",
-                content_of_wtf8(sym.as_wtf8())
+                content_of_string(sym.as_atom())
             )),
         },
         Value::Int(n) => {

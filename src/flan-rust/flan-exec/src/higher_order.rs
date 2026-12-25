@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{Problem, Value};
-use flan_util::{Wtf8String, content_of_wtf8};
+use flan_util::{FlanStringAtom, content_of_string};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::SessionHeap;
@@ -46,9 +46,9 @@ impl Visiting {
     /// another method.
     pub(crate) fn of_call(
         recv: &RuntimeValue,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         pos_args: &[RuntimeValue],
-        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         heap: &SessionHeap,
     ) -> Result<Option<Self>, EvalError> {
         let Some(method) = name.as_ascii().and_then(Self::named) else {
@@ -71,9 +71,9 @@ impl Visiting {
 
 /// Checks the arguments of a visiting method: one, which can be called.
 fn check_visitor(
-    name: &Wtf8String,
+    name: &FlanStringAtom,
     pos_args: &[RuntimeValue],
-    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
     heap: &SessionHeap,
 ) -> Result<(), EvalError> {
     check_positional_count(name, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
@@ -82,13 +82,13 @@ fn check_visitor(
     let callback = pos_args[0].clone();
     let not_callable_err = || -> EvalError {
         EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-            callee: Wtf8String::from("method"),
+            callee: FlanStringAtom::from("method"),
             name: name.clone(),
             index: BigInt::from(1),
-            expected: Wtf8String::from("a value which can be called"),
-            actual: Wtf8String::from(format!(
+            expected: FlanStringAtom::from("a value which can be called"),
+            actual: FlanStringAtom::from(format!(
                 "a value of class `{}`",
-                content_of_wtf8(&callback.class_name_wtf8())
+                content_of_string(&callback.class_name_atom())
             )),
         }))
     };
@@ -111,7 +111,7 @@ fn check_visitor(
             if !heap
                 .user_class(oh.class.id)
                 .method_table
-                .contains_key(&Wtf8String::from("op ()"))
+                .contains_key(&FlanStringAtom::from("op ()"))
             {
                 return Err(not_callable_err());
             }
@@ -129,7 +129,7 @@ fn check_visitor(
             }
             if !cls
                 .static_method_table
-                .contains_key(&Wtf8String::from("op ()"))
+                .contains_key(&FlanStringAtom::from("op ()"))
             {
                 return Err(not_callable_err());
             }
@@ -161,20 +161,20 @@ pub(crate) fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, Eval
         Some(RuntimeValue::Data(Value::Boolean(b))) => Ok(b),
         None => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("filter"),
-                expected: Wtf8String::from("a `Boolean`"),
-                actual: Wtf8String::from("`void`"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("filter"),
+                expected: FlanStringAtom::from("a `Boolean`"),
+                actual: FlanStringAtom::from("`void`"),
             },
         ))),
         Some(other) => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("filter"),
-                expected: Wtf8String::from("a `Boolean`"),
-                actual: Wtf8String::from(format!(
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("filter"),
+                expected: FlanStringAtom::from("a `Boolean`"),
+                actual: FlanStringAtom::from(format!(
                     "a value of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
                 )),
             },
         ))),
@@ -182,14 +182,14 @@ pub(crate) fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, Eval
 }
 
 pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
-    let expected = Wtf8String::from("a one-code-point `string`");
+    let expected = FlanStringAtom::from("a one-code-point `string`");
     match val {
         None => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("map"),
                 expected,
-                actual: Wtf8String::from("`void`"),
+                actual: FlanStringAtom::from("`void`"),
             },
         ))),
         Some(RuntimeValue::Data(Value::String(ref s))) => {
@@ -197,10 +197,10 @@ pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, Ev
             if cp_len != 1 {
                 return Err(EvalError::Runtime(problem_err(
                     Problem::GivenFunctionResult {
-                        callee: Wtf8String::from("method"),
-                        name: Wtf8String::from("map"),
+                        callee: FlanStringAtom::from("method"),
+                        name: FlanStringAtom::from("map"),
                         expected,
-                        actual: Wtf8String::from(format!("a `string` of {cp_len} code points")),
+                        actual: FlanStringAtom::from(format!("a `string` of {cp_len} code points")),
                     },
                 )));
             }
@@ -208,12 +208,12 @@ pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, Ev
         }
         Some(other) => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("map"),
                 expected,
-                actual: Wtf8String::from(format!(
+                actual: FlanStringAtom::from(format!(
                     "a value of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
                 )),
             },
         ))),
@@ -221,14 +221,14 @@ pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, Ev
 }
 
 pub(crate) fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError> {
-    let expected = Wtf8String::from("an `int` from 0 to 255");
+    let expected = FlanStringAtom::from("an `int` from 0 to 255");
     match val {
         None => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("map"),
                 expected,
-                actual: Wtf8String::from("`void`"),
+                actual: FlanStringAtom::from("`void`"),
             },
         ))),
         Some(RuntimeValue::Data(Value::Int(ref n))) => {
@@ -236,10 +236,10 @@ pub(crate) fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError
             if v.sign() == Sign::Minus || v > &BigInt::from(255) {
                 return Err(EvalError::Runtime(problem_err(
                     Problem::GivenFunctionResult {
-                        callee: Wtf8String::from("method"),
-                        name: Wtf8String::from("map"),
+                        callee: FlanStringAtom::from("method"),
+                        name: FlanStringAtom::from("map"),
                         expected,
-                        actual: Wtf8String::from(format!("`{v}`")),
+                        actual: FlanStringAtom::from(format!("`{v}`")),
                     },
                 )));
             }
@@ -247,12 +247,12 @@ pub(crate) fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError
         }
         Some(other) => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("map"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("map"),
                 expected,
-                actual: Wtf8String::from(format!(
+                actual: FlanStringAtom::from(format!(
                     "a value of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
                 )),
             },
         ))),

@@ -32,4 +32,4 @@ pub use flan_fval1::{
 pub use flan_parse::{self as parse, ParseError, ParseMode};
 pub use flan_text_width as text_width;
 pub use flan_tty as tty;
-pub use flan_util::{self as util, Wtf8Buf, Wtf8String, identifier, is_identifier};
+pub use flan_util::{self as util, FlanStringAtom, FlanStringAtomBuf, identifier, is_identifier};

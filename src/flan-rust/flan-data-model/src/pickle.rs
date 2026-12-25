@@ -3,13 +3,13 @@
 use std::fmt;
 use std::sync::Arc;
 
-use flan_util::Wtf8String;
+use flan_util::FlanStringAtom;
 
 use crate::problem::{MAX_SYMBOL_LENGTH, RuntimeError};
 use crate::value::{Value, drop_pickle_inner, fmt_pickle_debug};
 
 pub(crate) struct PickleInner {
-    pub(crate) tag: Wtf8String,
+    pub(crate) tag: FlanStringAtom,
     pub(crate) payload: Value,
 }
 
@@ -29,7 +29,7 @@ impl fmt::Debug for FabricPickle {
 impl FabricPickle {
     /// Creates a new [`FabricPickle`], validating that `tag` fits within
     /// [`MAX_SYMBOL_LENGTH`] code points.
-    pub fn new(tag: impl Into<Wtf8String>, payload: Value) -> Result<Self, RuntimeError> {
+    pub fn new(tag: impl Into<FlanStringAtom>, payload: Value) -> Result<Self, RuntimeError> {
         let tag = tag.into();
         if tag.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(RuntimeError::symbol_too_long());
@@ -40,7 +40,7 @@ impl FabricPickle {
     }
 
     /// Returns the pickle's tag.
-    pub fn tag(&self) -> &Wtf8String {
+    pub fn tag(&self) -> &FlanStringAtom {
         &self
             .inner
             .as_deref()

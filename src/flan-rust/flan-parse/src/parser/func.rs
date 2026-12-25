@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard, Statement};
 use flan_fval1::internal::word_form_ahead;
-use flan_util::{Span, Wtf8String, content_of_wtf8};
+use flan_util::{FlanStringAtom, Span, content_of_string};
 
 use crate::doc_section::{DocSection, VoidReason};
 use crate::lexer::{DocCommentData, FlanToken, FlanTokenKind};
@@ -43,7 +43,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         is_constructor: bool,
-        member_name: Option<(Wtf8String, Span)>,
+        member_name: Option<(FlanStringAtom, Span)>,
         binds_own_name: bool,
         doc: Option<(Box<DocCommentData>, usize)>,
         stack: &mut Vec<ParseFrame>,
@@ -69,7 +69,7 @@ impl<'a> Parser<'a> {
         closer: Option<&'static str>,
         comma_ends: bool,
         is_constructor: bool,
-        member_name: Option<(Wtf8String, Span)>,
+        member_name: Option<(FlanStringAtom, Span)>,
         binds_own_name: bool,
         doc: Option<(Box<DocCommentData>, usize)>,
         stack: &mut Vec<ParseFrame>,
@@ -100,8 +100,8 @@ impl<'a> Parser<'a> {
         self.expect_punct("(", None)?;
 
         let mut params: Vec<ParamDecl> = Vec::new();
-        let mut names: HashSet<Wtf8String> = HashSet::new();
-        let mut keys: HashSet<Wtf8String> = HashSet::new();
+        let mut names: HashSet<FlanStringAtom> = HashSet::new();
+        let mut keys: HashSet<FlanStringAtom> = HashSet::new();
         let mut had_opt = false;
         let mut had_rest = false;
         let mut had_kw_rest = false;
@@ -306,7 +306,7 @@ impl<'a> Parser<'a> {
         if binds_own_name {
             let own_name = name
                 .clone()
-                .unwrap_or_else(|| Wtf8String::from("(anonymous)"));
+                .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
             self.decl_scopes
                 .insert_if_absent_in_current(own_name, DeclKind::Function);
         }
@@ -391,7 +391,7 @@ impl<'a> Parser<'a> {
         &mut self,
         in_list: bool,
         kw_pos: usize,
-        name: Option<Wtf8String>,
+        name: Option<FlanStringAtom>,
         name_span: Option<Span>,
         mut params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
@@ -479,7 +479,7 @@ impl<'a> Parser<'a> {
         if ret_ctx.used {
             let bspan = body_expr.span().clone();
             body_expr = Expr::Block {
-                breaker: Some(Wtf8String::from("break return")),
+                breaker: Some(FlanStringAtom::from("break return")),
                 statements: Vec::new(),
                 result: Some(BlockResult {
                     optional: true,
@@ -497,14 +497,14 @@ impl<'a> Parser<'a> {
         let (doc, result_doc) = if let Some(raw) = doc_text {
             if let Some(arg_docs) = arg_docs {
                 for (param, adoc) in params.iter_mut().zip(arg_docs) {
-                    param.doc = adoc.map(Wtf8String::from);
+                    param.doc = adoc.map(FlanStringAtom::from);
                 }
             }
             match doc_section {
-                None => (Some(Wtf8String::from(raw)), None),
+                None => (Some(FlanStringAtom::from(raw)), None),
                 Some(sec) => (
-                    sec.prose().map(Wtf8String::from),
-                    sec.returns().map(Wtf8String::from),
+                    sec.prose().map(FlanStringAtom::from),
+                    sec.returns().map(FlanStringAtom::from),
                 ),
             }
         } else {
@@ -565,7 +565,7 @@ impl<'a> Parser<'a> {
         &mut self,
         token: &FlanToken,
         unused_mark: Option<&FlanToken>,
-    ) -> Result<Option<Wtf8String>, ParseError> {
+    ) -> Result<Option<FlanStringAtom>, ParseError> {
         if token.is_punct("-") {
             if let Some(m) = unused_mark {
                 return Err(self.syn_msg(
@@ -578,12 +578,12 @@ impl<'a> Parser<'a> {
         Ok(Some(self.name_from(token, true)?))
     }
 
-    pub(super) fn name_ahead_else_none(&mut self) -> Result<Option<Wtf8String>, ParseError> {
+    pub(super) fn name_ahead_else_none(&mut self) -> Result<Option<FlanStringAtom>, ParseError> {
         let mark = self.lexer.mark();
-        let res = (|| -> Result<Option<Wtf8String>, ParseError> {
+        let res = (|| -> Result<Option<FlanStringAtom>, ParseError> {
             let tok = self.lexer.next_token()?;
             if let FlanTokenKind::Word { .. } = tok.kind {
-                return Ok(Some(Wtf8String::from(tok.text(self.src()))));
+                return Ok(Some(FlanStringAtom::from(tok.text(self.src()))));
             } else if tok.is_punct("#")
                 && word_form_ahead(self.lexer.inner(), "ident")
                 && let Ok(name) = self.parse_ident_form_rest()
@@ -600,8 +600,8 @@ impl<'a> Parser<'a> {
         &mut self,
         tok: &FlanToken,
         unused_mark: Option<&FlanToken>,
-        keys: &mut HashSet<Wtf8String>,
-        names: &mut HashSet<Wtf8String>,
+        keys: &mut HashSet<FlanStringAtom>,
+        names: &mut HashSet<FlanStringAtom>,
     ) -> Result<Option<KeywordParamDecl>, ParseError> {
         let key = if tok.is_punct(":") {
             None
@@ -651,7 +651,7 @@ impl<'a> Parser<'a> {
     pub(super) fn check_statement_name(
         &self,
         first_pos: usize,
-        name: &Wtf8String,
+        name: &FlanStringAtom,
         name_pos: usize,
     ) -> Result<(), ParseError> {
         let is_member = self.member_start == Some(first_pos);
@@ -676,9 +676,9 @@ impl<'a> Parser<'a> {
     /// argument list, which must not have it already (`None` for a placeholder).
     fn declare_arg(
         &self,
-        name: Option<&Wtf8String>,
+        name: Option<&FlanStringAtom>,
         pos: usize,
-        names: &mut HashSet<Wtf8String>,
+        names: &mut HashSet<FlanStringAtom>,
     ) -> Result<(), ParseError> {
         let Some(name) = name else {
             return Ok(());
@@ -697,16 +697,16 @@ impl<'a> Parser<'a> {
     /// argument list, which must not have it already.
     fn declare_arg_key(
         &self,
-        key: &Wtf8String,
+        key: &FlanStringAtom,
         pos: usize,
-        keys: &mut HashSet<Wtf8String>,
+        keys: &mut HashSet<FlanStringAtom>,
     ) -> Result<(), ParseError> {
         if !keys.insert(key.clone()) {
             return Err(self.syn_msg(
                 pos,
                 format!(
                     "Cannot declare the keyword argument `{}` twice.",
-                    content_of_wtf8(key)
+                    content_of_string(key)
                 ),
             ));
         }

@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use flan_util::{Wtf8String, content_of_wtf8, list_of};
+use flan_util::{FlanStringAtom, content_of_string, list_of};
 
 use super::{ParseError, Parser};
 
@@ -39,7 +39,7 @@ pub(super) enum PositionalKind {
 #[derive(Clone, Copy)]
 pub(super) enum KeywordForm<'k> {
     /// `<name>: ...`, or a shorthand.
-    Named(&'k Wtf8String),
+    Named(&'k FlanStringAtom),
     /// `(<expression>): ...`.
     Computed,
     /// `...: <expression>`.
@@ -52,7 +52,7 @@ pub(super) enum KeywordForm<'k> {
 #[derive(Default)]
 pub(super) struct WrongKeywords {
     /// The keys of those which have one.
-    keys: BTreeSet<Wtf8String>,
+    keys: BTreeSet<FlanStringAtom>,
     /// Whether there has been a computed keyword, which has no key.
     had_computed: bool,
     /// Whether there has been a keyword spread, which has no key.
@@ -64,7 +64,7 @@ pub(super) struct WrongKeywords {
 /// The state of one argument list, as far as what it allows next.
 pub(super) struct ArgRules {
     kind: ArgListKind,
-    keys: HashSet<Wtf8String>,
+    keys: HashSet<FlanStringAtom>,
     had_keyword: bool,
     had_value: bool,
 }
@@ -165,7 +165,7 @@ impl Parser<'_> {
                 pos,
                 format!(
                     "Cannot give the keyword argument `{}` twice.",
-                    content_of_wtf8(key)
+                    content_of_string(key)
                 ),
             ));
         }
@@ -223,12 +223,12 @@ impl Parser<'_> {
     /// spread.
     fn wrong_keywords_error(&self, wrong: &WrongKeywords) -> Option<ParseError> {
         let pos = wrong.first_pos?;
-        let mut names: Vec<Wtf8String> = wrong.keys.iter().cloned().collect();
+        let mut names: Vec<FlanStringAtom> = wrong.keys.iter().cloned().collect();
         if wrong.had_computed {
-            names.push(Wtf8String::from("(...):"));
+            names.push(FlanStringAtom::from("(...):"));
         }
         if wrong.had_spread {
-            names.push(Wtf8String::from("...:"));
+            names.push(FlanStringAtom::from("...:"));
         }
         Some(self.syn_msg(
             pos,

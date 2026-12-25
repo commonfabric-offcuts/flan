@@ -2,18 +2,18 @@
 //!
 //! The evaluator, in `vm.rs`, calls the functions which an array's `map` gives.
 //! This module handles piece escape cooking, hole record & keyword
-//! parsing, directive rendering (delegating to `formats.rs`), WTF-8 display-
-//! width truncation (`flan_text_width::truncate_wtf8_to_width`), right-padding,
+//! parsing, directive rendering (delegating to `formats.rs`), display-
+//! width truncation (`flan_text_width::truncate_atom_to_width`), right-padding,
 //! and `TextTooLong` enforcement. An error made here has no span: the evaluator
 //! gives it that of the call.
 
 use std::collections::BTreeMap;
 
 use flan_data_model::{ArrayItem, Problem, Value};
-use flan_text_width::{display_width_wtf8, truncate_wtf8_to_width};
+use flan_text_width::{display_width_of_string, truncate_atom_to_width};
 use flan_util::{
-    EscapeError, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf, content_of_wtf8, cook_string_escapes,
-    list_of,
+    EscapeError, FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, content_of_string,
+    cook_string_escapes, list_of,
 };
 use num_bigint::{BigInt, Sign};
 
@@ -33,12 +33,12 @@ const HOLE_EXPECTED: &str = "a record of a hole's `value`, `name`, and `keywords
 /// Resolved `array` keyword specification for a template hole.
 #[derive(Clone, Debug)]
 pub(crate) struct ArraySpec {
-    pub(crate) sep: Wtf8String,
-    pub(crate) last_sep: Wtf8String,
-    pub(crate) pair_sep: Wtf8String,
-    pub(crate) open: Wtf8String,
-    pub(crate) close: Wtf8String,
-    pub(crate) empty: Wtf8String,
+    pub(crate) sep: FlanStringAtom,
+    pub(crate) last_sep: FlanStringAtom,
+    pub(crate) pair_sep: FlanStringAtom,
+    pub(crate) open: FlanStringAtom,
+    pub(crate) close: FlanStringAtom,
+    pub(crate) empty: FlanStringAtom,
     pub(crate) map: Option<RuntimeValue>,
 }
 
@@ -46,8 +46,8 @@ pub(crate) struct ArraySpec {
 #[derive(Clone, Debug)]
 pub(crate) struct ParsedHole {
     pub(crate) value: Option<RuntimeValue>,
-    pub(crate) directive: Option<Wtf8String>,
-    pub(crate) format_options: BTreeMap<Wtf8String, RuntimeValue>,
+    pub(crate) directive: Option<FlanStringAtom>,
+    pub(crate) format_options: BTreeMap<FlanStringAtom, RuntimeValue>,
     pub(crate) min_width: Option<BigInt>,
     pub(crate) max_width: Option<BigInt>,
     pub(crate) array_spec: Option<ArraySpec>,
@@ -55,7 +55,7 @@ pub(crate) struct ParsedHole {
 
 /// Maps a template directive name to its [`DataFormatKind`], if it names one of
 /// the five print formats (`fval1`, `fvj1`, `json`, `jsonc`, `debug`).
-pub(crate) fn directive_format(name: &Wtf8String) -> Option<DataFormatKind> {
+pub(crate) fn directive_format(name: &FlanStringAtom) -> Option<DataFormatKind> {
     match name.as_ascii()? {
         "fval1" => Some(DataFormatKind::Fval1),
         "fvj1" => Some(DataFormatKind::Fvj1),
@@ -66,7 +66,7 @@ pub(crate) fn directive_format(name: &Wtf8String) -> Option<DataFormatKind> {
     }
 }
 
-fn is_known_directive(name: Option<&Wtf8String>) -> bool {
+fn is_known_directive(name: Option<&FlanStringAtom>) -> bool {
     match name {
         None => true,
         Some(n) => n.as_ascii() == Some("quote") || directive_format(n).is_some(),
@@ -85,18 +85,18 @@ fn is_debug_limit_keyword(key: &str) -> bool {
 }
 
 /// Validates and cooks the `pieces` argument of `intrinsics.interpolate`,
-/// returning one cooked [`Wtf8String`] per piece (`TemplateRenderer.#piecesOf`).
-pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<Wtf8String>, EvalError> {
+/// returning one cooked [`FlanStringAtom`] per piece (`TemplateRenderer.#piecesOf`).
+pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<FlanStringAtom>, EvalError> {
     let len = match pieces {
         RuntimeValue::Data(Value::Array(arr)) => arr.len(),
         RuntimeValue::RuntimeArray(arr) => arr.len(),
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("interpolate"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(1),
-                expected: vec![Wtf8String::from("Array")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
+                expected: vec![FlanStringAtom::from("Array")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
             })));
         }
     };
@@ -113,15 +113,15 @@ pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<Wtf8String>, Eval
                 None => format!("a hole at index {i}"),
                 Some(v) => format!(
                     "a value of class `{}` at index {i}",
-                    content_of_wtf8(&Wtf8String::from(v.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(v.class_name().as_ref()))
                 ),
             };
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("interpolate"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(1),
-                expected: Wtf8String::from("an array of `string`s"),
-                actual: Wtf8String::from(actual),
+                expected: FlanStringAtom::from("an array of `string`s"),
+                actual: FlanStringAtom::from(actual),
             })));
         };
         let cooked = cook_string_escapes(raw).map_err(|err| {
@@ -135,19 +135,19 @@ pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<Wtf8String>, Eval
     Ok(out)
 }
 
-fn escape_why(err: &EscapeError) -> Wtf8String {
+fn escape_why(err: &EscapeError) -> FlanStringAtom {
     match err {
-        EscapeError::Brace => Wtf8String::from("Expected `{` after `\\u`."),
-        EscapeError::Unicode => Wtf8String::from("Invalid `\\u{...}` escape."),
+        EscapeError::Brace => FlanStringAtom::from("Expected `{` after `\\u`."),
+        EscapeError::Unicode => FlanStringAtom::from("Invalid `\\u{...}` escape."),
         EscapeError::Range { hex } => {
-            Wtf8String::from(format!("Code point out of range: `\\u{{{hex}}}`."))
+            FlanStringAtom::from(format!("Code point out of range: `\\u{{{hex}}}`."))
         }
-        EscapeError::End => Wtf8String::from("A `\\` ends it."),
+        EscapeError::End => FlanStringAtom::from("A `\\` ends it."),
         EscapeError::Escape { ch } => {
-            let mut buf = Wtf8Buf::from("Invalid escape: `\\");
-            buf.push_wtf8(ch);
+            let mut buf = FlanStringAtomBuf::from("Invalid escape: `\\");
+            buf.push_string(ch);
             buf.push_str("`.");
-            buf.into_string()
+            buf.into_atom()
         }
     }
 }
@@ -165,18 +165,18 @@ pub(crate) fn parse_hole(
         RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_) => record_map(hole),
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("interpolate"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(arg_index),
-                expected: vec![Wtf8String::from("Record")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
+                expected: vec![FlanStringAtom::from("Record")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
             })));
         }
     };
 
     for key in entries.keys() {
         if !matches!(key.as_ascii(), Some("value" | "name" | "keywords")) {
-            let keys: Vec<&Wtf8String> = entries
+            let keys: Vec<&FlanStringAtom> = entries
                 .keys()
                 .filter(|k| !matches!(k.as_ascii(), Some("value" | "name" | "keywords")))
                 .collect();
@@ -187,52 +187,52 @@ pub(crate) fn parse_hole(
                 format!("a record with the keys {list}")
             };
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("interpolate"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(arg_index),
-                expected: Wtf8String::from(HOLE_EXPECTED),
-                actual: Wtf8String::from(actual),
+                expected: FlanStringAtom::from(HOLE_EXPECTED),
+                actual: FlanStringAtom::from(actual),
             })));
         }
     }
 
-    let directive = match entries.get(&Wtf8String::from("name")) {
+    let directive = match entries.get(&FlanStringAtom::from("name")) {
         None => None,
-        Some(RuntimeValue::Data(Value::Symbol(s))) => Some(s.as_wtf8().clone()),
+        Some(RuntimeValue::Data(Value::Symbol(s))) => Some(s.as_atom().clone()),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("interpolate"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(arg_index),
-                expected: Wtf8String::from(HOLE_EXPECTED),
-                actual: Wtf8String::from(format!(
+                expected: FlanStringAtom::from(HOLE_EXPECTED),
+                actual: FlanStringAtom::from(format!(
                     "a `name` of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
                 )),
             })));
         }
     };
 
-    let kw_entries = match entries.get(&Wtf8String::from("keywords")) {
+    let kw_entries = match entries.get(&FlanStringAtom::from("keywords")) {
         None => BTreeMap::new(),
         Some(v @ (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_))) => {
             record_map(v)
         }
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                callee: Wtf8String::from("method"),
-                name: Wtf8String::from("interpolate"),
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(arg_index),
-                expected: Wtf8String::from(HOLE_EXPECTED),
-                actual: Wtf8String::from(format!(
+                expected: FlanStringAtom::from(HOLE_EXPECTED),
+                actual: FlanStringAtom::from(format!(
                     "`keywords` of class `{}`",
-                    content_of_wtf8(&Wtf8String::from(other.class_name().as_ref()))
+                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
                 )),
             })));
         }
     };
 
-    let value = entries.get(&Wtf8String::from("value")).cloned();
+    let value = entries.get(&FlanStringAtom::from("value")).cloned();
     validate_hole_parts(value, directive, kw_entries, hole_number, heap)
 }
 
@@ -240,20 +240,20 @@ pub(crate) fn parse_hole(
 /// from either `parse_hole` or a parsed template expression.
 pub(crate) fn validate_hole_parts(
     value: Option<RuntimeValue>,
-    directive: Option<Wtf8String>,
-    keywords: BTreeMap<Wtf8String, RuntimeValue>,
+    directive: Option<FlanStringAtom>,
+    keywords: BTreeMap<FlanStringAtom, RuntimeValue>,
     hole_number: usize,
     heap: &SessionHeap,
 ) -> Result<ParsedHole, EvalError> {
     let mut min_width: Option<BigInt> = None;
     let mut max_width: Option<BigInt> = None;
     let mut array_spec: Option<ArraySpec> = None;
-    let mut format_options: BTreeMap<Wtf8String, RuntimeValue> = BTreeMap::new();
+    let mut format_options: BTreeMap<FlanStringAtom, RuntimeValue> = BTreeMap::new();
 
     let directive_fmt = directive.as_ref().and_then(directive_format);
     let has_format = directive_fmt.is_some();
     let is_debug = directive_fmt == Some(DataFormatKind::Debug);
-    let unknown_keys: Vec<Wtf8String> = keywords
+    let unknown_keys: Vec<FlanStringAtom> = keywords
         .keys()
         .filter(|k| {
             !matches!(k.as_ascii(), Some("minWidth" | "maxWidth" | "array"))
@@ -332,33 +332,33 @@ pub(crate) fn validate_hole_parts(
     })
 }
 
-fn parse_width_keyword(key: &Wtf8String, value: &RuntimeValue) -> Result<BigInt, EvalError> {
+fn parse_width_keyword(key: &FlanStringAtom, value: &RuntimeValue) -> Result<BigInt, EvalError> {
     let RuntimeValue::Data(Value::Int(n)) = value else {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
             key: key.clone(),
-            expected: vec![Wtf8String::from("Int")],
-            class_name: Wtf8String::from(value.class_name().as_ref()),
-            subject: Wtf8String::from("keyword"),
+            expected: vec![FlanStringAtom::from("Int")],
+            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+            subject: FlanStringAtom::from("keyword"),
         })));
     };
     if n.sign() == Sign::Minus {
         return Err(EvalError::Runtime(problem_err(Problem::OptionNegative {
             key: key.clone(),
             value: n.as_bigint().clone(),
-            subject: Wtf8String::from("keyword"),
+            subject: FlanStringAtom::from("keyword"),
         })));
     }
     Ok(n.as_bigint().clone())
 }
 
 fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpec, EvalError> {
-    let key = Wtf8String::from("array");
+    let key = FlanStringAtom::from("array");
     let bad = |why: String| -> EvalError {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
             key: key.clone(),
-            expected: Wtf8String::from(ARRAY_EXPECTED),
-            why: Wtf8String::from(why),
-            subject: Wtf8String::from("keyword"),
+            expected: FlanStringAtom::from(ARRAY_EXPECTED),
+            why: FlanStringAtom::from(why),
+            subject: FlanStringAtom::from("keyword"),
         }))
     };
 
@@ -367,14 +367,14 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key,
-                expected: vec![Wtf8String::from("Record")],
-                class_name: Wtf8String::from(other.class_name().as_ref()),
-                subject: Wtf8String::from("keyword"),
+                expected: vec![FlanStringAtom::from("Record")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                subject: FlanStringAtom::from("keyword"),
             })));
         }
     };
 
-    let unknown_keys: Vec<&Wtf8String> = entries
+    let unknown_keys: Vec<&FlanStringAtom> = entries
         .keys()
         .filter(|ak| {
             !matches!(
@@ -392,12 +392,12 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
         }));
     }
 
-    let mut sep: Option<Wtf8String> = None;
-    let mut last_sep: Option<Wtf8String> = None;
-    let mut pair_sep: Option<Wtf8String> = None;
-    let mut open: Option<Wtf8String> = None;
-    let mut close: Option<Wtf8String> = None;
-    let mut empty: Option<Wtf8String> = None;
+    let mut sep: Option<FlanStringAtom> = None;
+    let mut last_sep: Option<FlanStringAtom> = None;
+    let mut pair_sep: Option<FlanStringAtom> = None;
+    let mut open: Option<FlanStringAtom> = None;
+    let mut close: Option<FlanStringAtom> = None;
+    let mut empty: Option<FlanStringAtom> = None;
     let mut map: Option<RuntimeValue> = None;
 
     for (k, v) in &entries {
@@ -406,7 +406,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                 let RuntimeValue::Data(Value::String(s)) = v else {
                     return Err(bad(format!(
                         "Its `{ks}` must be a `String`; got a value of class `{}`.",
-                        content_of_wtf8(&Wtf8String::from(v.class_name().as_ref()))
+                        content_of_string(&FlanStringAtom::from(v.class_name().as_ref()))
                     )));
                 };
                 match ks {
@@ -439,11 +439,11 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                         if !heap
                             .user_class(oh.class.id)
                             .method_table
-                            .contains_key(&Wtf8String::from("op ()"))
+                            .contains_key(&FlanStringAtom::from("op ()"))
                         {
                             return Err(bad(format!(
                                 "Its `map` must be callable; got a value of class `{}`.",
-                                content_of_wtf8(&v.class_name_wtf8())
+                                content_of_string(&v.class_name_atom())
                             )));
                         }
                     }
@@ -460,18 +460,18 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                         }
                         if !cls
                             .static_method_table
-                            .contains_key(&Wtf8String::from("op ()"))
+                            .contains_key(&FlanStringAtom::from("op ()"))
                         {
                             return Err(bad(format!(
                                 "Its `map` must be callable; got a value of class `{}`.",
-                                content_of_wtf8(&v.class_name_wtf8())
+                                content_of_string(&v.class_name_atom())
                             )));
                         }
                     }
                     _ => {
                         return Err(bad(format!(
                             "Its `map` must be callable; got a value of class `{}`.",
-                            content_of_wtf8(&v.class_name_wtf8())
+                            content_of_string(&v.class_name_atom())
                         )));
                     }
                 }
@@ -489,10 +489,10 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
     let open = open.unwrap_or_default();
     let close = close.unwrap_or_default();
     let empty = empty.unwrap_or_else(|| {
-        let mut buf = Wtf8Buf::new();
-        buf.push_wtf8(&open);
-        buf.push_wtf8(&close);
-        buf.into_string()
+        let mut buf = FlanStringAtomBuf::new();
+        buf.push_string(&open);
+        buf.push_string(&close);
+        buf.into_atom()
     });
 
     Ok(ArraySpec {
@@ -561,7 +561,7 @@ pub(crate) fn extract_template_array_elements(
         other => Err(EvalError::Runtime(problem_err(
             Problem::TemplateArrayNotArray {
                 template_hole: BigInt::from(hole_number),
-                class_name: Wtf8String::from(other.class_name().as_ref()),
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
             },
         ))),
     }
@@ -571,12 +571,12 @@ pub(crate) fn extract_template_array_elements(
 /// options (`TemplateRenderer.#textOf`).
 pub(crate) fn render_value_by_directive(
     value: Option<&RuntimeValue>,
-    directive: Option<&Wtf8String>,
-    format_options: &BTreeMap<Wtf8String, RuntimeValue>,
+    directive: Option<&FlanStringAtom>,
+    format_options: &BTreeMap<FlanStringAtom, RuntimeValue>,
     hole_number: usize,
-) -> Result<Wtf8Text, EvalError> {
+) -> Result<FlanString, EvalError> {
     let Some(val) = value else {
-        return Ok(Wtf8Text::default());
+        return Ok(FlanString::default());
     };
     let Some(dir) = directive else {
         return match val {
@@ -592,7 +592,7 @@ pub(crate) fn render_value_by_directive(
             return Err(EvalError::Runtime(problem_err(
                 Problem::TemplateQuoteNotString {
                     template_hole: BigInt::from(hole_number),
-                    class_name: Wtf8String::from(val.class_name().as_ref()),
+                    class_name: FlanStringAtom::from(val.class_name().as_ref()),
                 },
             )));
         }
@@ -605,10 +605,10 @@ pub(crate) fn render_value_by_directive(
 
 /// Returns the separator before element `at` of `count` elements in an `array`
 /// hole (`TemplateRenderer.#sepBefore`).
-pub(crate) fn sep_before(at: usize, count: usize, spec: &ArraySpec) -> &Wtf8String {
-    static EMPTY: std::sync::OnceLock<Wtf8String> = std::sync::OnceLock::new();
+pub(crate) fn sep_before(at: usize, count: usize, spec: &ArraySpec) -> &FlanStringAtom {
+    static EMPTY: std::sync::OnceLock<FlanStringAtom> = std::sync::OnceLock::new();
     if at == 0 {
-        EMPTY.get_or_init(Wtf8String::empty)
+        EMPTY.get_or_init(FlanStringAtom::empty)
     } else if at + 1 < count {
         &spec.sep
     } else if count == 2 {
@@ -618,22 +618,22 @@ pub(crate) fn sep_before(at: usize, count: usize, spec: &ArraySpec) -> &Wtf8Stri
     }
 }
 
-/// Applies `maxWidth` truncation (using WTF-8 grapheme/control-string aware
-/// [`truncate_wtf8_to_width`]) and `minWidth` right-padding, checking
+/// Applies `maxWidth` truncation (using grapheme/control-string aware
+/// [`truncate_atom_to_width`]) and `minWidth` right-padding, checking
 /// `TextTooLong`.
 pub(crate) fn apply_widths(
-    mut text: Wtf8Text,
+    mut text: FlanString,
     min_width: Option<&BigInt>,
     max_width: Option<&BigInt>,
-) -> Result<Wtf8Text, EvalError> {
+) -> Result<FlanString, EvalError> {
     if let Some(max) = max_width
         && let Ok(max_cols) = usize::try_from(max)
     {
-        text = truncate_wtf8_to_width(&text.to_one_form(), max_cols).into();
+        text = truncate_atom_to_width(&text.to_atom(), max_cols).into();
     }
 
     if let Some(min) = min_width {
-        let width = BigInt::from(display_width_wtf8(&text));
+        let width = BigInt::from(display_width_of_string(&text));
         if &width < min {
             let padding = min - width;
             let cur_u16 = BigInt::from(text.utf16_len());
@@ -646,12 +646,12 @@ pub(crate) fn apply_widths(
                 ));
             }
             let pad_count = usize::try_from(&padding).expect("checked <= MAX_STRING_UTF16_LEN");
-            let mut buf = Wtf8Buf::with_capacity(text.code_point_len() + pad_count);
-            buf.push_wtf8(&text);
+            let mut buf = FlanStringAtomBuf::with_capacity(text.code_point_len() + pad_count);
+            buf.push_string(&text);
             for _ in 0..pad_count {
                 buf.push_char(' ');
             }
-            text = buf.into_string().into();
+            text = buf.into_atom().into();
         }
     }
 
@@ -660,7 +660,10 @@ pub(crate) fn apply_widths(
 
 /// Appends `piece` to `buf`, raising `TextTooLong` if that would exceed
 /// [`MAX_STRING_UTF16_LEN`].
-pub(crate) fn push_checked_utf16(buf: &mut Wtf8TextBuf, piece: &Wtf8Text) -> Result<(), EvalError> {
+pub(crate) fn push_checked_utf16(
+    buf: &mut FlanStringBuf,
+    piece: &FlanString,
+) -> Result<(), EvalError> {
     if buf.push_within(piece, MAX_STRING_UTF16_LEN) {
         return Ok(());
     }

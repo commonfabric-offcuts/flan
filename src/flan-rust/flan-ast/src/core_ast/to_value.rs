@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
-use flan_util::{Span, Wtf8String};
+use flan_util::{FlanStringAtom, Span};
 
 use super::schema::{FieldSpec, FieldType, NodeKind, NodeSpec};
 use super::{
@@ -171,22 +171,22 @@ impl<'a> NodeRef<'a> {
 /// Extracted view of one schema field of a [`NodeRef`].
 enum FieldValue<'a> {
     Absent,
-    Symbol(Wtf8String),
-    String(&'a Wtf8String),
+    Symbol(FlanStringAtom),
+    String(&'a FlanStringAtom),
     True,
     Value(&'a Value),
     Child(NodeRef<'a>),
     ChildArray(Vec<NodeRef<'a>>),
-    SymbolArray(&'a [Wtf8String]),
+    SymbolArray(&'a [FlanStringAtom]),
     ImportBindings(&'a [CoreImportBinding]),
-    MessageKeywords(&'a [(Wtf8String, CoreExpr)]),
+    MessageKeywords(&'a [(FlanStringAtom, CoreExpr)]),
 }
 
 fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
     match (node, field.name) {
         // Arg
         (NodeRef::Arg(n), "name") => opt_sym(n.name.as_ref()),
-        (NodeRef::Arg(n), "kind") => FieldValue::Symbol(Wtf8String::from(n.kind.as_str())),
+        (NodeRef::Arg(n), "kind") => FieldValue::Symbol(FlanStringAtom::from(n.kind.as_str())),
         (NodeRef::Arg(n), "key") => opt_sym(n.key.as_ref()),
         (NodeRef::Arg(n), "guard") => opt_child(n.guard.as_ref().map(NodeRef::VarRef)),
         (NodeRef::Arg(n), "doc") => opt_str(n.doc.as_ref()),
@@ -367,14 +367,14 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
     }
 }
 
-fn opt_sym<'a>(s: Option<&Wtf8String>) -> FieldValue<'a> {
+fn opt_sym<'a>(s: Option<&FlanStringAtom>) -> FieldValue<'a> {
     match s {
         Some(v) => FieldValue::Symbol(v.clone()),
         None => FieldValue::Absent,
     }
 }
 
-fn opt_str<'a>(s: Option<&'a Wtf8String>) -> FieldValue<'a> {
+fn opt_str<'a>(s: Option<&'a FlanStringAtom>) -> FieldValue<'a> {
     match s {
         Some(v) => FieldValue::String(v),
         None => FieldValue::Absent,
@@ -404,7 +404,7 @@ fn opt_children<'a>(v: Vec<NodeRef<'a>>) -> FieldValue<'a> {
     }
 }
 
-fn opt_sym_array<'a>(v: &'a [Wtf8String]) -> FieldValue<'a> {
+fn opt_sym_array<'a>(v: &'a [FlanStringAtom]) -> FieldValue<'a> {
     if v.is_empty() {
         FieldValue::Absent
     } else {
@@ -414,23 +414,29 @@ fn opt_sym_array<'a>(v: &'a [Wtf8String]) -> FieldValue<'a> {
 
 fn span_to_value_with_path(
     span: Option<&Span>,
-    root_path: Option<&Wtf8String>,
+    root_path: Option<&FlanStringAtom>,
 ) -> Result<Option<Value>, RuntimeError> {
     let mut map = BTreeMap::new();
     if let Some(sp) = span {
         if let Some(len) = sp.length {
-            map.insert(Wtf8String::from("length"), Value::int(len as u64));
+            map.insert(FlanStringAtom::from("length"), Value::int(len as u64));
         }
         if let Some(raw_path) = root_path {
-            map.insert(Wtf8String::from("path"), Value::string(raw_path.clone()));
+            map.insert(
+                FlanStringAtom::from("path"),
+                Value::string(raw_path.clone()),
+            );
         } else if let Some(ref path) = sp.path {
-            map.insert(Wtf8String::from("path"), Value::string(path.as_str()));
+            map.insert(FlanStringAtom::from("path"), Value::string(path.as_str()));
         }
         if let Some(start) = sp.start {
-            map.insert(Wtf8String::from("start"), Value::int(start as u64));
+            map.insert(FlanStringAtom::from("start"), Value::int(start as u64));
         }
     } else if let Some(raw_path) = root_path {
-        map.insert(Wtf8String::from("path"), Value::string(raw_path.clone()));
+        map.insert(
+            FlanStringAtom::from("path"),
+            Value::string(raw_path.clone()),
+        );
     }
     if map.is_empty() {
         Ok(None)
@@ -445,7 +451,7 @@ enum Frame<'a> {
         node: NodeRef<'a>,
         spec: &'static NodeSpec,
         field_idx: usize,
-        record: BTreeMap<Wtf8String, Value>,
+        record: BTreeMap<FlanStringAtom, Value>,
     },
     ChildField {
         key: &'static str,
@@ -458,13 +464,16 @@ enum Frame<'a> {
     },
     MessageKeywords {
         key: &'static str,
-        pairs: &'a [(Wtf8String, CoreExpr)],
+        pairs: &'a [(FlanStringAtom, CoreExpr)],
         next_idx: usize,
         built: Vec<Value>,
     },
 }
 
-fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Value, RuntimeError> {
+fn serialize_ref(
+    root: NodeRef<'_>,
+    root_path: Option<&FlanStringAtom>,
+) -> Result<Value, RuntimeError> {
     let mut stack: Vec<Frame<'_>> = Vec::new();
     let mut current: Option<NodeRef<'_>> = Some(root);
     let mut result: Option<Value> = None;
@@ -496,7 +505,7 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                     let Some(Frame::Node { record, .. }) = stack.last_mut() else {
                         unreachable!("ChildField always sits above Node");
                     };
-                    record.insert(Wtf8String::from(key), val);
+                    record.insert(FlanStringAtom::from(key), val);
                 }
                 Frame::ChildArray {
                     key,
@@ -517,7 +526,7 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                             unreachable!("ChildArray always sits above Node");
                         };
                         let arr = Value::Array(FabricArray::from_values(built)?);
-                        record.insert(Wtf8String::from(key), arr);
+                        record.insert(FlanStringAtom::from(key), arr);
                     }
                 }
                 Frame::MessageKeywords {
@@ -540,7 +549,7 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                             unreachable!("MessageKeywords always sits above Node");
                         };
                         let arr = Value::Array(FabricArray::from_values(built)?);
-                        record.insert(Wtf8String::from(key), arr);
+                        record.insert(FlanStringAtom::from(key), arr);
                     }
                 }
                 Frame::Node { .. } => {
@@ -574,19 +583,19 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                 FieldValue::Absent => {}
                 FieldValue::Symbol(s) => {
                     debug_assert_eq!(field.field_type, FieldType::Symbol);
-                    record.insert(Wtf8String::from(field.name), Value::symbol(s)?);
+                    record.insert(FlanStringAtom::from(field.name), Value::symbol(s)?);
                 }
                 FieldValue::String(s) => {
                     debug_assert_eq!(field.field_type, FieldType::String);
-                    record.insert(Wtf8String::from(field.name), Value::string(s.clone()));
+                    record.insert(FlanStringAtom::from(field.name), Value::string(s.clone()));
                 }
                 FieldValue::True => {
                     debug_assert_eq!(field.field_type, FieldType::TrueFlag);
-                    record.insert(Wtf8String::from(field.name), Value::Boolean(true));
+                    record.insert(FlanStringAtom::from(field.name), Value::Boolean(true));
                 }
                 FieldValue::Value(v) => {
                     debug_assert_eq!(field.field_type, FieldType::Value);
-                    record.insert(Wtf8String::from(field.name), v.clone());
+                    record.insert(FlanStringAtom::from(field.name), v.clone());
                 }
                 FieldValue::Child(child) => {
                     debug_assert!(matches!(field.field_type, FieldType::Child(_)));
@@ -597,7 +606,7 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                     debug_assert!(matches!(field.field_type, FieldType::ChildArray(_)));
                     if children.is_empty() {
                         record.insert(
-                            Wtf8String::from(field.name),
+                            FlanStringAtom::from(field.name),
                             Value::Array(FabricArray::empty()),
                         );
                     } else {
@@ -619,7 +628,7 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                         vals.push(Value::symbol(s.clone())?);
                     }
                     record.insert(
-                        Wtf8String::from(field.name),
+                        FlanStringAtom::from(field.name),
                         Value::Array(FabricArray::from_values(vals)?),
                     );
                 }
@@ -628,12 +637,12 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
                     let mut vals = Vec::with_capacity(bindings.len());
                     for b in bindings {
                         let mut bmap = BTreeMap::new();
-                        bmap.insert(Wtf8String::from("key"), Value::symbol(b.key.clone())?);
-                        bmap.insert(Wtf8String::from("name"), Value::symbol(b.name.clone())?);
+                        bmap.insert(FlanStringAtom::from("key"), Value::symbol(b.key.clone())?);
+                        bmap.insert(FlanStringAtom::from("name"), Value::symbol(b.name.clone())?);
                         vals.push(Value::Record(FabricRecord::from_map(bmap)?));
                     }
                     record.insert(
-                        Wtf8String::from(field.name),
+                        FlanStringAtom::from(field.name),
                         Value::Array(FabricArray::from_values(vals)?),
                     );
                 }
@@ -666,7 +675,7 @@ fn serialize_ref(root: NodeRef<'_>, root_path: Option<&Wtf8String>) -> Result<Va
         };
         let path_override = if stack.is_empty() { root_path } else { None };
         if let Some(sp_val) = span_to_value_with_path(node.span(), path_override)? {
-            record.insert(Wtf8String::from("span"), sp_val);
+            record.insert(FlanStringAtom::from("span"), sp_val);
         }
         let payload = Value::Record(FabricRecord::from_map(record)?);
         result = Some(Value::pickle(spec.tag, payload)?);
@@ -682,7 +691,7 @@ pub fn core_program_to_value(program: &CoreProgram) -> Result<Value, RuntimeErro
 /// stamping `root_path` (which may contain unpaired surrogates) on the root `Program` span.
 pub fn core_program_to_value_with_path(
     program: &CoreProgram,
-    root_path: Option<&Wtf8String>,
+    root_path: Option<&FlanStringAtom>,
 ) -> Result<Value, RuntimeError> {
     serialize_ref(NodeRef::Program(program), root_path)
 }

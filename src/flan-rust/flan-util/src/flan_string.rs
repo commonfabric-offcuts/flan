@@ -4,7 +4,7 @@
 //! surrogates (`0xd800..=0xdfff`) included, with no code point changed by what
 //! is beside it, and it is indexed by them. So a Rust [`String`] cannot hold
 //! one: it has no surrogates, and finding its `n`th code point takes a walk.
-//! [`Wtf8Text`] is a [tree](crate::tree) of pieces instead, each of which is an
+//! [`FlanString`] is a [tree](crate::tree) of pieces instead, each of which is an
 //! array of its code points. (See the module `text_piece` for the forms of them.) So
 //! text which is made of other texts shares most of its storage with them.
 //!
@@ -12,10 +12,11 @@
 //! many ways. What a name is compared with is a `str`, though, so there are two
 //! types:
 //!
-//! * [`Wtf8Text`] is any text. The strings of a program are of it.
-//! * [`Wtf8String`] is always one piece, in the form which its code points call for,
-//!   and is what names are. So just it can be had as a `str`, for comparing with a
-//!   name of the system's own.
+//! * [`FlanString`] is any text. The strings of a program are of it.
+//! * [`FlanStringAtom`] is always one piece, in the simplest form for its code
+//!   points, and is what names are. So just it can be had as a `str`, for comparing
+//!   with a name of the system's own. (It's an atom in having no parts. Nothing may
+//!   count on its being interned.)
 //!
 //! Outside the program, text is _generalized UTF-8_: UTF-8, but for each
 //! surrogate taking the 3 bytes which its number would. (Unlike strict WTF-8, it
@@ -43,7 +44,7 @@ const SURROGATE_END: u32 = 0xdfff;
 /// Highest valid Unicode code point (`U+10FFFF`).
 pub const MAX_CODE_POINT: u32 = 0x10_ffff;
 
-/// How many code points are in a piece of [`Wtf8Text::utf8_pieces`], in the wide
+/// How many code points are in a piece of [`FlanString::utf8_pieces`], in the wide
 /// form.
 const PIECE_LEN: usize = 4096;
 
@@ -141,10 +142,10 @@ impl fmt::Display for InvalidCodePoint {
 
 impl std::error::Error for InvalidCodePoint {}
 
-/// Mutable builder for a [`Wtf8String`]. It begins in the ASCII form, and
+/// Mutable builder for a [`FlanStringAtom`]. It begins in the ASCII form, and
 /// widens once, at the first code point which isn't ASCII.
 #[derive(Clone)]
-pub struct Wtf8Buf {
+pub struct FlanStringAtomBuf {
     form: BufForm,
 }
 
@@ -156,7 +157,7 @@ enum BufForm {
     Wide(Vec<u32>),
 }
 
-impl Wtf8Buf {
+impl FlanStringAtomBuf {
     /// Creates an empty buffer.
     pub fn new() -> Self {
         Self::with_capacity(0)
@@ -209,7 +210,7 @@ impl Wtf8Buf {
     }
 
     /// Appends other text.
-    pub fn push_wtf8(&mut self, other: &Wtf8Text) {
+    pub fn push_string(&mut self, other: &FlanString) {
         if let (BufForm::Ascii(text), Some(more)) = (&mut self.form, other.held_as_ascii()) {
             text.push_str(more);
             return;
@@ -241,11 +242,11 @@ impl Wtf8Buf {
         debug_assert_eq!(pos, bytes.len());
     }
 
-    /// Finishes building and returns an immutable [`Wtf8String`].
-    pub fn into_string(self) -> Wtf8String {
+    /// Finishes building and returns an immutable [`FlanStringAtom`].
+    pub fn into_atom(self) -> FlanStringAtom {
         match self.form {
-            BufForm::Ascii(text) => Wtf8String::from_ascii(text),
-            BufForm::Wide(cps) => Wtf8String::from_wide(cps),
+            BufForm::Ascii(text) => FlanStringAtom::from_ascii(text),
+            BufForm::Wide(cps) => FlanStringAtom::from_wide(cps),
         }
     }
 
@@ -273,7 +274,7 @@ impl Wtf8Buf {
     }
 }
 
-impl From<&str> for Wtf8Buf {
+impl From<&str> for FlanStringAtomBuf {
     fn from(s: &str) -> Self {
         let mut buf = Self::with_capacity(s.len());
         buf.push_str(s);
@@ -281,37 +282,37 @@ impl From<&str> for Wtf8Buf {
     }
 }
 
-impl Default for Wtf8Buf {
+impl Default for FlanStringAtomBuf {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl fmt::Debug for Wtf8Buf {
+impl fmt::Debug for FlanStringAtomBuf {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&self.clone().into_string(), f)
+        fmt::Debug::fmt(&self.clone().into_atom(), f)
     }
 }
 
-/// Mutable builder for a [`Wtf8Text`] which is made of others. It shares the
+/// Mutable builder for a [`FlanString`] which is made of others. It shares the
 /// storage of long ones, and copies short ones, any number of them in a row at once.
 #[derive(Default)]
-pub struct Wtf8TextBuf {
+pub struct FlanStringBuf {
     /// The text so far, but for `rest`.
-    text: Wtf8Text,
+    text: FlanString,
     /// What is copied, and isn't in `text` yet.
-    rest: Wtf8Buf,
+    rest: FlanStringAtomBuf,
     /// A number which the UTF-16 code units so far aren't more than.
     most_utf16_len: usize,
 }
 
-impl Wtf8TextBuf {
+impl FlanStringBuf {
     /// Appends other text, unless there would be more than `max` UTF-16 code units
     /// then. Returns `true` if it did.
     ///
     /// Counting them takes a look at each code point of a long text, and there are at
     /// most two for each. So they are counted only when there may be too many by that.
-    pub fn push_within(&mut self, more: &Wtf8Text, max: usize) -> bool {
+    pub fn push_within(&mut self, more: &FlanString, max: usize) -> bool {
         self.most_utf16_len += 2 * more.code_point_len();
         if self.most_utf16_len > max {
             self.most_utf16_len =
@@ -322,7 +323,7 @@ impl Wtf8TextBuf {
         }
 
         if more.code_point_len() <= MAX_PIECE {
-            self.rest.push_wtf8(more);
+            self.rest.push_string(more);
         } else {
             self.join_rest();
             self.text = self.text.join(more);
@@ -331,14 +332,14 @@ impl Wtf8TextBuf {
     }
 
     /// Finishes building and returns the text.
-    pub fn into_text(mut self) -> Wtf8Text {
+    pub fn into_string(mut self) -> FlanString {
         self.join_rest();
         self.text
     }
 
     /// Puts what is copied at the end of the text.
     fn join_rest(&mut self) {
-        let rest = mem::take(&mut self.rest).into_string();
+        let rest = mem::take(&mut self.rest).into_atom();
         self.text = if self.text.is_empty() {
             rest.into()
         } else {
@@ -347,10 +348,10 @@ impl Wtf8TextBuf {
     }
 }
 
-static EMPTY: LazyLock<Wtf8String> = LazyLock::new(|| Wtf8String::new_ascii(""));
+static EMPTY: LazyLock<FlanStringAtom> = LazyLock::new(|| FlanStringAtom::new_ascii(""));
 
-static ASCII_CHARS: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
-    std::array::from_fn(|b| Wtf8String::new_ascii(char::from(b as u8).to_string()))
+static ASCII_CHARS: LazyLock<[FlanStringAtom; 128]> = LazyLock::new(|| {
+    std::array::from_fn(|b| FlanStringAtom::new_ascii(char::from(b as u8).to_string()))
 });
 
 /// Immutable text of zero or more Unicode code points, surrogates (split
@@ -362,14 +363,14 @@ static ASCII_CHARS: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
 /// joining two each take time in proportion to the logarithm of the length at most.
 ///
 /// Equality, order (which is by code point), and hashing go by the code points,
-/// however they are held. What needs the text as a `str` needs a [`Wtf8String`] (see
-/// [`Self::to_one_form`]).
+/// however they are held. What needs the text as a `str` needs a
+/// [`FlanStringAtom`] (see [`Self::to_atom`]).
 #[derive(Clone)]
-pub struct Wtf8Text {
+pub struct FlanString {
     tree: Tree<TextPiece>,
 }
 
-impl Wtf8Text {
+impl FlanString {
     fn from_piece(piece: TextPiece) -> Self {
         Self {
             tree: Tree::leaf(piece),
@@ -408,15 +409,15 @@ impl Wtf8Text {
         self.tree.as_leaf()?.held_as_ascii()
     }
 
-    /// Returns this text as a [`Wtf8String`], which is a copy if it is more than one
-    /// piece, or isn't held in the form which its code points call for.
-    pub fn to_one_form(&self) -> Wtf8String {
+    /// Returns this text as a [`FlanStringAtom`], which is a copy if it is more than
+    /// one piece, or isn't held in the simplest form for its code points.
+    pub fn to_atom(&self) -> FlanStringAtom {
         if self.tree.as_leaf().is_some_and(TextPiece::is_in_its_form) {
-            return Wtf8String(self.clone());
+            return FlanStringAtom(self.clone());
         }
-        let mut buf = Wtf8Buf::with_capacity(self.code_point_len());
-        buf.push_wtf8(self);
-        buf.into_string()
+        let mut buf = FlanStringAtomBuf::with_capacity(self.code_point_len());
+        buf.push_string(self);
+        buf.into_atom()
     }
 
     /// Returns the text in UTF-8, or `None` if it has a surrogate in it.
@@ -511,9 +512,9 @@ impl Wtf8Text {
     }
 
     /// Returns an iterator over the string's Unicode code points (`u32`).
-    pub fn code_points(&self) -> Wtf8CodePoints<'_> {
+    pub fn code_points(&self) -> CodePoints<'_> {
         let run = self.run_from(0);
-        Wtf8CodePoints {
+        CodePoints {
             text: self,
             run: run.code_points(),
             next: run.len(),
@@ -529,10 +530,10 @@ impl Wtf8Text {
     }
 
     /// Like [`Self::code_point_at`], but returns the code point as a
-    /// [`Wtf8String`].
-    pub fn code_point_string_at(&self, index: usize) -> Option<Wtf8String> {
+    /// [`FlanStringAtom`].
+    pub fn code_point_string_at(&self, index: usize) -> Option<FlanStringAtom> {
         self.code_point_at(index)
-            .map(|cp| Wtf8String::from_code_point(cp).expect("text holds valid code points"))
+            .map(|cp| FlanStringAtom::from_code_point(cp).expect("text holds valid code points"))
     }
 
     /// Returns a slice spanning `[start..end)` in code-point indices, clamped
@@ -583,7 +584,7 @@ impl Wtf8Text {
     /// Finds the first place at or after code-point index `from` where `needle`
     /// is. (An empty one is at `from`.)
     pub fn locate(&self, needle: &Self, from: usize) -> Option<usize> {
-        let needle = needle.to_one_form();
+        let needle = needle.to_atom();
         let head = needle.code_point_at(0);
         self.tree.locate(
             needle.code_point_len(),
@@ -596,7 +597,7 @@ impl Wtf8Text {
     /// Finds the last place at or before code-point index `from` where `needle`
     /// is. (An empty one is at `from`.)
     pub fn locate_last(&self, needle: &Self, from: usize) -> Option<usize> {
-        let needle = needle.to_one_form();
+        let needle = needle.to_atom();
         let head = needle.code_point_at(0);
         self.tree.locate_last(
             needle.code_point_len(),
@@ -626,22 +627,27 @@ impl Wtf8Text {
     }
 }
 
-/// Immutable text which is always held as one piece, in the form which its code
-/// points call for: as ASCII, if it all is. Names are of this type, and so is any
-/// text which isn't made of other texts.
+/// Immutable text which is always held as one piece, in the simplest form for its
+/// code points: as ASCII, if it all is. Names are of this type, and so is any text
+/// which isn't made of other texts.
 ///
-/// It is a [`Wtf8Text`], which it dereferences to, with the one thing more which
+/// It is a [`FlanString`], which it dereferences to, with the one thing more which
 /// that can't do: give its text as a `str`, at no cost.
+///
+/// An _atom_ here is what isn't made of parts. In some other places, the word is for
+/// a string which is interned, and nothing may count on that of these: two which are
+/// equal may or may not be one in memory. So compare them as text, and never by where
+/// they are.
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct Wtf8String(Wtf8Text);
+pub struct FlanStringAtom(FlanString);
 
-impl Wtf8String {
-    /// Creates an empty [`Wtf8String`] without allocating.
+impl FlanStringAtom {
+    /// Creates an empty [`FlanStringAtom`] without allocating.
     pub fn empty() -> Self {
         EMPTY.clone()
     }
 
-    /// Creates a one-code-point [`Wtf8String`] from `cp` (`0..=0x10ffff`),
+    /// Creates a one-code-point [`FlanStringAtom`] from `cp` (`0..=0x10ffff`),
     /// without allocating if it is ASCII.
     pub fn from_code_point(cp: u32) -> Result<Self, InvalidCodePoint> {
         if cp > MAX_CODE_POINT {
@@ -653,27 +659,27 @@ impl Wtf8String {
         }
     }
 
-    /// Creates a [`Wtf8String`] from a sequence of Unicode code points.
+    /// Creates a [`FlanStringAtom`] from a sequence of Unicode code points.
     ///
     /// Returns [`InvalidCodePoint`] if any item exceeds `0x10ffff`.
     pub fn from_code_points(iter: impl IntoIterator<Item = u32>) -> Result<Self, InvalidCodePoint> {
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         for cp in iter {
             buf.push_code_point(cp)?;
         }
-        Ok(buf.into_string())
+        Ok(buf.into_atom())
     }
 
-    /// Creates a [`Wtf8String`] from well-formed generalized UTF-8.
+    /// Creates a [`FlanStringAtom`] from well-formed generalized UTF-8.
     pub fn from_utf8_bytes(bytes: &[u8]) -> Self {
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         buf.push_utf8_bytes(bytes);
-        buf.into_string()
+        buf.into_atom()
     }
 
     /// Makes the ASCII form, always as a new allocation.
     fn new_ascii<T: AsRef<str> + Into<Box<str>>>(text: T) -> Self {
-        Self(Wtf8Text::from_piece(TextPiece::from_ascii(text)))
+        Self(FlanString::from_piece(TextPiece::from_ascii(text)))
     }
 
     /// Makes the ASCII form, or shares it if the text is short enough.
@@ -689,13 +695,13 @@ impl Wtf8String {
     fn from_wide(cps: impl Into<Box<[u32]>>) -> Self {
         let cps = cps.into();
         debug_assert!(!is_all_ascii(&cps));
-        Self(Wtf8Text::from_piece(TextPiece::Wide(cps)))
+        Self(FlanString::from_piece(TextPiece::Wide(cps)))
     }
 
     /// Returns the text as a `str` if it is all ASCII, or `None` if any of it
     /// isn't. This is for comparing with a name, or for taking apart text whose
     /// syntax is ASCII. For any text which UTF-8 can encode, see
-    /// [`Wtf8Text::to_utf8`].
+    /// [`FlanString::to_utf8`].
     ///
     /// `None` is of any other text, and not of no text. So where there may be no
     /// name, say, `name.and_then(|n| n.as_ascii())` takes one which isn't ASCII for
@@ -711,85 +717,85 @@ impl Wtf8String {
     pub fn strip_prefix(&self, prefix: &str) -> Option<Self> {
         self.starts_with(prefix).then(|| {
             self.slice_code_points(prefix.chars().count(), self.code_point_len())
-                .to_one_form()
+                .to_atom()
         })
     }
 }
 
-impl Deref for Wtf8String {
-    type Target = Wtf8Text;
+impl Deref for FlanStringAtom {
+    type Target = FlanString;
 
     #[inline]
-    fn deref(&self) -> &Wtf8Text {
+    fn deref(&self) -> &FlanString {
         &self.0
     }
 }
 
-impl fmt::Debug for Wtf8String {
+impl fmt::Debug for FlanStringAtom {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
 }
 
-impl PartialEq<str> for Wtf8String {
+impl PartialEq<str> for FlanStringAtom {
     #[inline]
     fn eq(&self, other: &str) -> bool {
         self.0 == *other
     }
 }
 
-impl PartialEq<&str> for Wtf8String {
+impl PartialEq<&str> for FlanStringAtom {
     #[inline]
     fn eq(&self, other: &&str) -> bool {
         self.0 == **other
     }
 }
 
-impl Borrow<Wtf8Text> for Wtf8String {
+impl Borrow<FlanString> for FlanStringAtom {
     /// A map with keys of this type can be asked for any text, since equality,
-    /// order, and hashing are those of [`Wtf8Text`].
-    fn borrow(&self) -> &Wtf8Text {
+    /// order, and hashing are those of [`FlanString`].
+    fn borrow(&self) -> &FlanString {
         self
     }
 }
 
-impl AsRef<Wtf8Text> for Wtf8String {
-    fn as_ref(&self) -> &Wtf8Text {
+impl AsRef<FlanString> for FlanStringAtom {
+    fn as_ref(&self) -> &FlanString {
         self
     }
 }
 
-impl AsRef<Wtf8Text> for Wtf8Text {
-    fn as_ref(&self) -> &Wtf8Text {
+impl AsRef<FlanString> for FlanString {
+    fn as_ref(&self) -> &FlanString {
         self
     }
 }
 
-impl From<Wtf8String> for Wtf8Text {
-    fn from(text: Wtf8String) -> Self {
+impl From<FlanStringAtom> for FlanString {
+    fn from(text: FlanStringAtom) -> Self {
         text.0
     }
 }
 
-impl From<Wtf8Text> for Wtf8String {
-    fn from(text: Wtf8Text) -> Self {
-        text.to_one_form()
+impl From<FlanString> for FlanStringAtom {
+    fn from(text: FlanString) -> Self {
+        text.to_atom()
     }
 }
 
-impl From<&str> for Wtf8Text {
+impl From<&str> for FlanString {
     fn from(text: &str) -> Self {
-        Wtf8String::from(text).into()
+        FlanStringAtom::from(text).into()
     }
 }
 
-impl From<String> for Wtf8Text {
+impl From<String> for FlanString {
     fn from(text: String) -> Self {
-        Wtf8String::from(text).into()
+        FlanStringAtom::from(text).into()
     }
 }
 
-impl PartialEq for Wtf8Text {
+impl PartialEq for FlanString {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
         self.tree.ptr_eq(&other.tree)
@@ -800,27 +806,27 @@ impl PartialEq for Wtf8Text {
     }
 }
 
-impl Eq for Wtf8Text {}
+impl Eq for FlanString {}
 
-impl Hash for Wtf8Text {
+impl Hash for FlanString {
     /// Hashes the code points alone, and not how they are held.
     #[inline]
     fn hash<H: Hasher>(&self, state: &mut H) {
-        match self.to_one_form().run_from(0) {
+        match self.to_atom().run_from(0) {
             TextRun::Ascii(text) => text.hash(state),
             TextRun::Wide(cps) => cps.hash(state),
         }
     }
 }
 
-impl PartialOrd for Wtf8Text {
+impl PartialOrd for FlanString {
     #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl Ord for Wtf8Text {
+impl Ord for FlanString {
     #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
         match (self.tree.as_leaf(), other.tree.as_leaf()) {
@@ -834,31 +840,31 @@ impl Ord for Wtf8Text {
     }
 }
 
-impl Default for Wtf8String {
+impl Default for FlanStringAtom {
     fn default() -> Self {
         Self::empty()
     }
 }
 
-impl Default for Wtf8Text {
+impl Default for FlanString {
     fn default() -> Self {
-        Wtf8String::empty().into()
+        FlanStringAtom::empty().into()
     }
 }
 
-impl From<&str> for Wtf8String {
+impl From<&str> for FlanStringAtom {
     fn from(s: &str) -> Self {
         if s.is_ascii() {
             Self::from_ascii(s)
         } else {
-            let mut buf = Wtf8Buf::new();
+            let mut buf = FlanStringAtomBuf::new();
             buf.push_str(s);
-            buf.into_string()
+            buf.into_atom()
         }
     }
 }
 
-impl From<String> for Wtf8String {
+impl From<String> for FlanStringAtom {
     fn from(s: String) -> Self {
         if s.is_ascii() {
             Self::from_ascii(s)
@@ -868,13 +874,13 @@ impl From<String> for Wtf8String {
     }
 }
 
-impl From<Wtf8Buf> for Wtf8String {
-    fn from(buf: Wtf8Buf) -> Self {
-        buf.into_string()
+impl From<FlanStringAtomBuf> for FlanStringAtom {
+    fn from(buf: FlanStringAtomBuf) -> Self {
+        buf.into_atom()
     }
 }
 
-impl PartialEq<str> for Wtf8Text {
+impl PartialEq<str> for FlanString {
     #[inline]
     fn eq(&self, other: &str) -> bool {
         match self.held_as_ascii() {
@@ -884,14 +890,14 @@ impl PartialEq<str> for Wtf8Text {
     }
 }
 
-impl PartialEq<&str> for Wtf8Text {
+impl PartialEq<&str> for FlanString {
     #[inline]
     fn eq(&self, other: &&str) -> bool {
         *self == **other
     }
 }
 
-impl fmt::Debug for Wtf8Text {
+impl fmt::Debug for FlanString {
     /// Writes the text as a Rust string literal, with surrogates as `\u{xxxx}`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("\"")?;
@@ -905,17 +911,17 @@ impl fmt::Debug for Wtf8Text {
     }
 }
 
-/// Iterator over the Unicode code points (`u32`) of a [`Wtf8Text`].
+/// Iterator over the Unicode code points (`u32`) of a [`FlanString`].
 #[derive(Clone, Debug)]
-pub struct Wtf8CodePoints<'a> {
-    text: &'a Wtf8Text,
+pub struct CodePoints<'a> {
+    text: &'a FlanString,
     /// What is left of the piece which it is in.
     run: RunCodePoints<'a>,
     /// The index after that piece.
     next: usize,
 }
 
-impl Iterator for Wtf8CodePoints<'_> {
+impl Iterator for CodePoints<'_> {
     type Item = u32;
 
     #[inline]
@@ -1007,23 +1013,23 @@ mod tests {
     use std::hash::{Hash, Hasher};
 
     use super::{
-        InvalidCodePoint, MAX_CODE_POINT, PIECE_LEN, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf,
-        locate_last_seq, locate_seq,
+        FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, InvalidCodePoint,
+        MAX_CODE_POINT, PIECE_LEN, locate_last_seq, locate_seq,
     };
     use crate::text_piece::{MAX_PIECE, MAX_SHORT, TextPiece, TextRun};
 
     /// Code points of each length in UTF-8, and surrogates.
     const SAMPLES: [u32; 6] = [0x61, 0x62, 0x161, 0xd83d, 0xde00, 0x1f600];
 
-    fn text(cps: &[u32]) -> Wtf8String {
-        Wtf8String::from_code_points(cps.iter().copied()).unwrap()
+    fn text(cps: &[u32]) -> FlanStringAtom {
+        FlanStringAtom::from_code_points(cps.iter().copied()).unwrap()
     }
 
-    fn cps_of(text: &Wtf8Text) -> Vec<u32> {
+    fn cps_of(text: &FlanString) -> Vec<u32> {
         text.code_points().collect()
     }
 
-    fn hash_of(text: &Wtf8Text) -> u64 {
+    fn hash_of(text: &FlanString) -> u64 {
         let mut hasher = DefaultHasher::new();
         text.hash(&mut hasher);
         hasher.finish()
@@ -1047,12 +1053,12 @@ mod tests {
 
     #[test]
     fn empty_and_utf8_round_trip() {
-        let empty = Wtf8String::empty();
+        let empty = FlanStringAtom::empty();
         assert!(empty.is_empty());
         assert_eq!(empty.code_point_len(), 0);
         assert_eq!(empty.as_ascii(), Some(""));
 
-        let text = Wtf8String::from("héllo 😀");
+        let text = FlanStringAtom::from("héllo 😀");
         assert_eq!(text.as_ascii(), None);
         assert_eq!(text.to_utf8().as_deref(), Some("héllo 😀"));
         assert_eq!(text.to_string_lossy(), "héllo 😀");
@@ -1064,7 +1070,7 @@ mod tests {
 
     #[test]
     fn unpaired_surrogates_round_trip() {
-        let s = Wtf8String::from_code_points([0x61, 0xd800, 0x62, 0xdfff, 0x63]).unwrap();
+        let s = FlanStringAtom::from_code_points([0x61, 0xd800, 0x62, 0xdfff, 0x63]).unwrap();
         assert_eq!(s.to_utf8(), None);
         assert_eq!(s.code_point_len(), 5);
         assert_eq!(
@@ -1077,7 +1083,7 @@ mod tests {
 
     #[test]
     fn preserves_split_lead_and_trail_surrogates() {
-        let s = Wtf8String::from_code_points([0xd83d, 0xde00, 0xdc00, 0xd800]).unwrap();
+        let s = FlanStringAtom::from_code_points([0xd83d, 0xde00, 0xdc00, 0xd800]).unwrap();
         assert_eq!(
             s.code_points().collect::<Vec<_>>(),
             vec![0xd83d, 0xde00, 0xdc00, 0xd800]
@@ -1087,7 +1093,7 @@ mod tests {
         assert!(s.has_split_surrogate_pair());
         assert_ne!(
             s,
-            Wtf8String::from_code_points([0x1f600, 0xdc00, 0xd800]).unwrap()
+            FlanStringAtom::from_code_points([0x1f600, 0xdc00, 0xd800]).unwrap()
         );
     }
 
@@ -1098,34 +1104,34 @@ mod tests {
             let expected = text(&cps);
             let utf8 = expected.to_utf8().map(|s| s.into_owned());
 
-            let mut by_text = Wtf8Buf::new();
+            let mut by_text = FlanStringAtomBuf::new();
             for &cp in &cps {
-                by_text.push_wtf8(&Wtf8String::from_code_point(cp).unwrap());
+                by_text.push_string(&FlanStringAtom::from_code_point(cp).unwrap());
             }
 
             // A slice of wide text, which may have only ASCII in it.
             let wrapped = [&[0x4e2d], cps.as_slice(), &[0x4e2d]].concat();
 
             let mut made = vec![
-                by_text.into_string(),
-                Wtf8String::from_utf8_bytes(&expected.to_utf8_bytes()),
+                by_text.into_atom(),
+                FlanStringAtom::from_utf8_bytes(&expected.to_utf8_bytes()),
                 text(&wrapped).slice_code_points(1, 1 + cps.len()).into(),
                 text(&wrapped[..=cps.len()])
                     .slice_code_points(1, usize::MAX)
                     .into(),
             ];
             if let Some(utf8) = utf8 {
-                let mut by_char = Wtf8Buf::new();
+                let mut by_char = FlanStringAtomBuf::new();
                 utf8.chars().for_each(|c| by_char.push_char(c));
-                let mut by_str = Wtf8Buf::new();
+                let mut by_str = FlanStringAtomBuf::new();
                 by_str.push_str(&utf8);
 
                 assert_eq!(expected, utf8.as_str());
                 made.extend([
-                    Wtf8String::from(utf8.as_str()),
-                    Wtf8String::from(utf8),
-                    by_char.into_string(),
-                    by_str.into_string(),
+                    FlanStringAtom::from(utf8.as_str()),
+                    FlanStringAtom::from(utf8),
+                    by_char.into_atom(),
+                    by_str.into_atom(),
                 ]);
             }
 
@@ -1140,7 +1146,7 @@ mod tests {
 
     /// Checks that a text does all that one made at once of `cps` does, by itself and
     /// with each of `others`, which come with their code points too.
-    fn check(two: &Wtf8Text, cps: &[u32], others: &[(&Wtf8Text, &[u32])]) {
+    fn check(two: &FlanString, cps: &[u32], others: &[(&FlanString, &[u32])]) {
         let expected = text(cps);
         let len = cps.len();
 
@@ -1173,17 +1179,17 @@ mod tests {
             assert_eq!(two.code_point_at(at), cps.get(at).copied());
         }
 
-        let name = two.to_one_form();
+        let name = two.to_atom();
         assert_eq!(name, expected);
         assert_eq!(name.as_ascii(), expected.as_ascii());
         assert_eq!(name.as_ascii().is_some(), cps.iter().all(|&cp| cp < 0x80));
 
         for before in ["a", "é"] {
-            let mut buf = Wtf8Buf::from(before);
-            buf.push_wtf8(two);
-            let mut other = Wtf8Buf::from(before);
-            other.push_wtf8(&expected);
-            let (joined, other) = (buf.into_string(), other.into_string());
+            let mut buf = FlanStringAtomBuf::from(before);
+            buf.push_string(two);
+            let mut other = FlanStringAtomBuf::from(before);
+            other.push_string(&expected);
+            let (joined, other) = (buf.into_atom(), other.into_atom());
             assert_eq!(joined, other);
             assert_eq!(joined.as_ascii(), other.as_ascii());
         }
@@ -1223,7 +1229,7 @@ mod tests {
             state = state.wrapping_mul(1_103_515_245).wrapping_add(12345);
             (state >> 8) as usize % n
         };
-        let mut all: Vec<(Wtf8Text, Vec<u32>)> = vec![(Wtf8Text::default(), vec![])];
+        let mut all: Vec<(FlanString, Vec<u32>)> = vec![(FlanString::default(), vec![])];
         let (mut in_pieces, mut across) = (0, 0);
 
         for _ in 0..3000 {
@@ -1252,11 +1258,14 @@ mod tests {
                     (before.join(&text(&[0x161])).join(&after), cps)
                 }
                 _ => {
-                    let mut buf = Wtf8TextBuf::default();
+                    let mut buf = FlanStringBuf::default();
                     for text in [&one, &two, &one] {
                         assert!(buf.push_within(text, usize::MAX));
                     }
-                    (buf.into_text(), [&one_cps[..], &two_cps, &one_cps].concat())
+                    (
+                        buf.into_string(),
+                        [&one_cps[..], &two_cps, &one_cps].concat(),
+                    )
                 }
             };
             if cps.len() > 6 * MAX_PIECE {
@@ -1292,8 +1301,8 @@ mod tests {
 
     #[test]
     fn text_of_up_to_a_piece_is_one_piece_however_made() {
-        for one in ["a", "é"].map(Wtf8Text::from) {
-            let (mut by_end, mut by_start) = (Wtf8Text::default(), Wtf8Text::default());
+        for one in ["a", "é"].map(FlanString::from) {
+            let (mut by_end, mut by_start) = (FlanString::default(), FlanString::default());
             for len in 1..=MAX_PIECE + 1 {
                 (by_end, by_start) = (by_end.join(&one), one.join(&by_start));
                 assert_eq!(by_end, by_start);
@@ -1309,27 +1318,27 @@ mod tests {
     fn builds_text_within_a_limit() {
         // 3 code points which take 4 units, in one piece or as many as there are.
         let three = text(&[0x61, 0x1f600, 0xe9]);
-        let long = Wtf8Text::from("a".repeat(MAX_PIECE + 1));
+        let long = FlanString::from("a".repeat(MAX_PIECE + 1));
         for max in 0..30 {
-            let mut buf = Wtf8TextBuf::default();
+            let mut buf = FlanStringBuf::default();
             let count = (0..).take_while(|_| buf.push_within(&three, max)).count();
             assert_eq!(count, max / 4);
             assert!(!buf.push_within(&long, max));
             assert_eq!(buf.push_within(&text(&[0x61]), max), max % 4 > 0);
             assert_eq!(
-                buf.into_text().utf16_len(),
+                buf.into_string().utf16_len(),
                 count * 4 + usize::from(max % 4 > 0)
             );
         }
         for max in [MAX_PIECE + 4, MAX_PIECE + 5, 2 * MAX_PIECE + 10] {
-            let mut buf = Wtf8TextBuf::default();
+            let mut buf = FlanStringBuf::default();
             assert!(buf.push_within(&long, max));
             assert_eq!(buf.push_within(&three, max), max > MAX_PIECE + 4);
         }
     }
 
     /// Whether a text is a slice which shares its storage.
-    fn is_shared(text: &Wtf8Text) -> bool {
+    fn is_shared(text: &FlanString) -> bool {
         matches!(text.tree.as_leaf(), Some(TextPiece::View { .. }))
     }
 
@@ -1384,7 +1393,7 @@ mod tests {
     #[test]
     fn taking_the_rest_again_and_again_copies_less_than_the_whole() {
         for last in ['z', '猫'] {
-            let mut rest = Wtf8String::from(format!("{}{last}", "a".repeat(9999)));
+            let mut rest = FlanStringAtom::from(format!("{}{last}", "a".repeat(9999)));
             let mut copied = 0;
             while !rest.is_empty() {
                 let next = rest.slice_code_points(1, usize::MAX);
@@ -1400,7 +1409,7 @@ mod tests {
     #[test]
     fn slices_which_share_storage_are_equal_only_if_their_text_is() {
         for wide in ["", "é"] {
-            let whole = Wtf8String::from(format!("{}{wide}", "a".repeat(50)));
+            let whole = FlanStringAtom::from(format!("{}{wide}", "a".repeat(50)));
             for (from, to) in [
                 (0, 40),
                 (1, 41),
@@ -1430,11 +1439,11 @@ mod tests {
 
     #[test]
     fn parts_of_wide_text_which_are_ascii_are_a_name_in_ascii_when_joined() {
-        let whole = Wtf8String::from(format!("é{}", "a".repeat(40)));
+        let whole = FlanStringAtom::from(format!("é{}", "a".repeat(40)));
         let part = whole.slice_code_points(1, 41);
         assert!(is_shared(&part) && matches!(part.run_from(0), TextRun::Wide(_)));
         let joined = part.join(&part);
-        assert_eq!(joined.to_one_form().as_ascii(), Some(&*"a".repeat(80)));
+        assert_eq!(joined.to_atom().as_ascii(), Some(&*"a".repeat(80)));
     }
 
     #[test]
@@ -1461,7 +1470,7 @@ mod tests {
 
     #[test]
     fn a_slice_keeps_at_most_twice_what_it_shows() {
-        let mut rest = Wtf8String::from("abcdefghij".repeat(100));
+        let mut rest = FlanStringAtom::from("abcdefghij".repeat(100));
         while !rest.is_empty() {
             let kept = match rest.tree.as_leaf().unwrap() {
                 TextPiece::View { whole, .. } => whole.len(),
@@ -1474,14 +1483,14 @@ mod tests {
 
     #[test]
     fn joins_halves_without_making_a_pair() {
-        let mut buf = Wtf8Buf::from("a");
-        buf.push_wtf8(&text(&[0xd83d]));
-        buf.push_wtf8(&text(&[0xde00]));
-        buf.push_wtf8(&Wtf8String::from("b"));
-        let joined = buf.into_string();
+        let mut buf = FlanStringAtomBuf::from("a");
+        buf.push_string(&text(&[0xd83d]));
+        buf.push_string(&text(&[0xde00]));
+        buf.push_string(&FlanStringAtom::from("b"));
+        let joined = buf.into_atom();
         assert_eq!(cps_of(&joined), [0x61, 0xd83d, 0xde00, 0x62]);
         assert!(joined.has_split_surrogate_pair());
-        assert_ne!(joined, Wtf8String::from("a😀b"));
+        assert_ne!(joined, FlanStringAtom::from("a😀b"));
     }
 
     #[test]
@@ -1500,7 +1509,7 @@ mod tests {
             let pieces: Vec<u8> = text.utf8_pieces().flat_map(|p| p.into_owned()).collect();
             assert_eq!(pieces, *whole);
             assert_eq!(text.utf8_len(), whole.len());
-            assert_eq!(Wtf8String::from_utf8_bytes(&whole), text);
+            assert_eq!(FlanStringAtom::from_utf8_bytes(&whole), text);
             if let Some(utf8) = text.to_utf8() {
                 assert_eq!(utf8.as_bytes(), &*whole);
             }
@@ -1553,69 +1562,69 @@ mod tests {
     #[test]
     fn takes_off_an_ascii_prefix() {
         for (rest, name) in [("size", "get size"), ("é", "get é"), ("", "get ")] {
-            let name = Wtf8String::from(name);
-            assert_eq!(name.strip_prefix("get "), Some(Wtf8String::from(rest)));
+            let name = FlanStringAtom::from(name);
+            assert_eq!(name.strip_prefix("get "), Some(FlanStringAtom::from(rest)));
         }
         assert_eq!(
             text(&[0x61, 0xd800]).strip_prefix("a"),
             Some(text(&[0xd800]))
         );
-        assert_eq!(Wtf8String::from("get").strip_prefix("get "), None);
-        assert_eq!(Wtf8String::from("é").strip_prefix("get "), None);
+        assert_eq!(FlanStringAtom::from("get").strip_prefix("get "), None);
+        assert_eq!(FlanStringAtom::from("é").strip_prefix("get "), None);
     }
 
     #[test]
     fn detects_split_surrogate_pairs() {
-        assert!(!Wtf8String::empty().has_split_surrogate_pair());
-        assert!(!Wtf8String::from("hello 😀").has_split_surrogate_pair());
+        assert!(!FlanStringAtom::empty().has_split_surrogate_pair());
+        assert!(!FlanStringAtom::from("hello 😀").has_split_surrogate_pair());
         assert!(
-            !Wtf8String::from_code_points([0xd83d])
+            !FlanStringAtom::from_code_points([0xd83d])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            !Wtf8String::from_code_points([0xde00])
+            !FlanStringAtom::from_code_points([0xde00])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            !Wtf8String::from_code_points([0xde00, 0xd83d])
+            !FlanStringAtom::from_code_points([0xde00, 0xd83d])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            !Wtf8String::from_code_points([0xd83d, 0xffff, 0xde00])
+            !FlanStringAtom::from_code_points([0xd83d, 0xffff, 0xde00])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            !Wtf8String::from_code_points([0xd7ff, 0xdc00])
+            !FlanStringAtom::from_code_points([0xd7ff, 0xdc00])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            !Wtf8String::from_code_points([0xdbff, 0xe000])
+            !FlanStringAtom::from_code_points([0xdbff, 0xe000])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            Wtf8String::from_code_points([0xd800, 0xdc00])
+            FlanStringAtom::from_code_points([0xd800, 0xdc00])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            Wtf8String::from_code_points([0xdbff, 0xdfff])
+            FlanStringAtom::from_code_points([0xdbff, 0xdfff])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
         assert!(
-            Wtf8String::from_code_points([0xd7ff, 0xd83d, 0xd83d, 0xde00])
+            FlanStringAtom::from_code_points([0xd7ff, 0xd83d, 0xd83d, 0xde00])
                 .unwrap()
                 .has_split_surrogate_pair()
         );
 
         // The halves at the ends of two pieces, and with one of ASCII between them.
-        let ascii = Wtf8Text::from("a".repeat(MAX_PIECE));
+        let ascii = FlanString::from("a".repeat(MAX_PIECE));
         let (lead, trail) = (ascii.join(&text(&[0xd83d])), text(&[0xde00]).join(&ascii));
         assert!(lead.join(&trail).has_split_surrogate_pair());
         assert!(!lead.join(&ascii).join(&trail).has_split_surrogate_pair());
@@ -1623,7 +1632,7 @@ mod tests {
 
     #[test]
     fn rejects_out_of_range_code_point() {
-        let mut buf = Wtf8Buf::new();
+        let mut buf = FlanStringAtomBuf::new();
         assert_eq!(
             buf.push_code_point(MAX_CODE_POINT + 1),
             Err(InvalidCodePoint(0x11_0000))
@@ -1633,7 +1642,7 @@ mod tests {
         // Infinite iterator (`size_hint().0 == usize::MAX`) must reject the
         // first invalid item immediately without allocating based on the hint.
         assert_eq!(
-            Wtf8String::from_code_points(std::iter::repeat(0x11_0000)),
+            FlanStringAtom::from_code_points(std::iter::repeat(0x11_0000)),
             Err(InvalidCodePoint(0x11_0000))
         );
     }
@@ -1651,9 +1660,9 @@ mod tests {
             0x0000, 0x007f, 0x0080, 0x07ff, 0x0800, 0xd7ff, 0xd800, 0xdbff, 0xdc00, 0xdfff, 0xe000,
             0xffff, 0x1_0000, 0x1f600, 0x10_ffff,
         ];
-        let strings: Vec<Wtf8String> = cps
+        let strings: Vec<FlanStringAtom> = cps
             .iter()
-            .map(|&cp| Wtf8String::from_code_points([cp]).unwrap())
+            .map(|&cp| FlanStringAtom::from_code_points([cp]).unwrap())
             .collect();
 
         for i in 0..strings.len() {
@@ -1671,7 +1680,7 @@ mod tests {
 
     #[test]
     fn slices_by_code_point() {
-        let s = Wtf8String::from_code_points([0x61, 0x1f600, 0xd800, 0x62]).unwrap();
+        let s = FlanStringAtom::from_code_points([0x61, 0x1f600, 0xd800, 0x62]).unwrap();
         assert_eq!(
             s.slice_code_points(1, 3).code_points().collect::<Vec<_>>(),
             vec![0x1f600, 0xd800]
@@ -1697,7 +1706,7 @@ mod tests {
             for len in 0..300 {
                 let cps: Vec<u32> = pattern.iter().copied().cycle().take(len).collect();
                 let expected: usize = cps.iter().map(|&cp| 1 + usize::from(cp > 0xffff)).sum();
-                let text = Wtf8String::from_code_points(cps).unwrap();
+                let text = FlanStringAtom::from_code_points(cps).unwrap();
                 assert_eq!(text.utf16_len(), expected, "{pattern:x?} to {len}");
             }
         }
@@ -1723,26 +1732,26 @@ mod tests {
         let long = "0123456789abcdef".repeat(4);
 
         for len in 0..=long.len() {
-            let expected = Wtf8String::from(&long[..len]);
-            let mut buf = Wtf8Buf::new();
+            let expected = FlanStringAtom::from(&long[..len]);
+            let mut buf = FlanStringAtomBuf::new();
             long[..len].chars().for_each(|c| buf.push_char(c));
 
             for one in [
-                Wtf8String::from(long[..len].to_owned()),
-                Wtf8String::from(long.as_str())
+                FlanStringAtom::from(long[..len].to_owned()),
+                FlanStringAtom::from(long.as_str())
                     .slice_code_points(0, len)
                     .into(),
-                Wtf8String::from(format!("{long}é"))
+                FlanStringAtom::from(format!("{long}é"))
                     .slice_code_points(0, len)
                     .into(),
-                buf.into_string(),
+                buf.into_atom(),
             ] {
                 assert_eq!(one, expected);
                 assert_eq!(hash_of(&one), hash_of(&expected));
                 assert_eq!(one.as_ascii(), Some(&long[..len]));
                 assert_eq!(one.code_point_len(), len);
                 assert_eq!(
-                    one.cmp(&Wtf8String::from(long.as_str())),
+                    one.cmp(&FlanStringAtom::from(long.as_str())),
                     len.cmp(&long.len())
                 );
             }
@@ -1754,7 +1763,7 @@ mod tests {
         let texts = ["", "\0", "\0\0", "a", "a\0", "a\0\0", "a\0b", "a\u{1}", "b"];
         for (i, a) in texts.iter().enumerate() {
             for (j, b) in texts.iter().enumerate() {
-                let (a, b) = (Wtf8String::from(*a), Wtf8String::from(*b));
+                let (a, b) = (FlanStringAtom::from(*a), FlanStringAtom::from(*b));
                 assert_eq!(a == b, i == j, "{a:?} and {b:?}");
                 assert_eq!(a.cmp(&b), i.cmp(&j), "{a:?} and {b:?}");
             }
@@ -1763,7 +1772,7 @@ mod tests {
 
     #[test]
     fn a_handle_is_one_pointer_and_a_piece_no_larger_than_the_text_in_it() {
-        assert_eq!(size_of::<Wtf8String>(), size_of::<usize>());
+        assert_eq!(size_of::<FlanStringAtom>(), size_of::<usize>());
         assert_eq!(size_of::<TextPiece>(), MAX_SHORT + 2);
     }
 }
