@@ -56,13 +56,13 @@ import { VarRef } from '#x/VarRef';
  * its code, or a static one as `class.x` or `C.x`). The rest is no binding
  * of a program's own and does not count: a placeholder argument (`-`),
  * which binds no name; a method, which a message reaches; a function
- * expression's or a class's own name inside its own code, so that a function
- * which only calls itself is unused; a top-level program's arguments, which
- * its run binds; and the universal prelude's `intrinsics`. A module's
- * exported definitions, and a program's top-level function `main` (which its
- * vat calls), are read by definition. A binding the parser makes up in a
- * desugaring (a constructor's renamed argument, say) counts as any other
- * does, and is read by the code made with it.
+ * expression's, a helper function's, or a class's own name inside its own
+ * code, so that a function which only calls itself is unused; a top-level
+ * program's arguments, which its run binds; and the universal prelude's
+ * `intrinsics`. A module's exported definitions, and a program's top-level
+ * function `main` (which its vat calls), are read by definition. A binding the
+ * parser makes up in a desugaring (a constructor's renamed argument, say)
+ * counts as any other does, and is read by the code made with it.
  */
 export class UnusedBindings {
   /**
@@ -479,8 +479,11 @@ export class UnusedBindings {
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} argsCount Whether its declared arguments are bindings
    *   which count (not a top-level program's, which its run binds).
+   * @param {boolean} [hidesOwnName] Whether its own name in its expression is
+   *   not a use of what binds it: by default, whether it binds the name there.
    */
-  #walkFunction(node, path, outerSpan, argsCount) {
+  #walkFunction(node, path, outerSpan, argsCount,
+      hidesOwnName = node.bindsOwnName) {
     const span = node.span ?? outerSpan;
 
     // Each argument's guard and the result guard resolve in the scope around
@@ -498,7 +501,7 @@ export class UnusedBindings {
 
     this.#scopes.push(new Map());
 
-    if (node.bindsOwnName) {
+    if (hidesOwnName) {
       this.#declare(node.ownName, null, false, path, span);
     }
 
@@ -579,18 +582,19 @@ export class UnusedBindings {
       }
     }
 
-    const walkFn = (/** @type {*} */ f, /** @type {string} */ field,
-        /** @type {?number} */ i = null) =>
-      this.#walkFunction(f,
-        (i === null) ? [...path, field] : [...path, field, i], span, true);
-
-    walkFn(node.instanceConstructor, 'instanceConstructor');
-    walkFn(node.staticConstructor, 'staticConstructor');
+    for (const field of ['instanceConstructor', 'staticConstructor']) {
+      this.#walkFunction(node[field], [...path, field], span, true);
+    }
 
     for (const field of ['instanceMethods', 'instanceFuncs', 'staticMethods',
       'staticFuncs']) {
+      // A helper function binds no name of its own in its code, where its name
+      // is the class's binding of it, but one which only calls itself is
+      // unused, as any function is. A method's name is no binding.
+      const isHelper = (field === 'instanceFuncs') || (field === 'staticFuncs');
+
       for (const [i, f] of node[field].entries()) {
-        walkFn(f, field, i);
+        this.#walkFunction(f, [...path, field, i], span, true, isHelper);
       }
     }
 

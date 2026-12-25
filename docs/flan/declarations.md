@@ -317,7 +317,7 @@ only ever assigned is unused too. The names which count:
 
 A method is no binding: a message reaches it, by name, as the program runs.
 Neither is a function's or a class's own name inside its own code, so a
-function which only calls itself is unused. A
+function which only calls itself is unused, a class's helper function included. A
 [module](./imports.md#modules)'s exported definitions, and a
 program's top-level function `main`, which its [vat](./vats.md)
 calls, are read by definition, as are the names a top-level program's run

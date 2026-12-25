@@ -4468,7 +4468,8 @@ fn checkBindings(program :: Pickle) :: void {
     const shared  = sharedOf(item)
     const outer   = item[@scope]
     const isTop   = item[@isTop] ?? false
-    const scope   = ((item[@isMember] ?? false)
+    // A helper function's name in its own code is no use of it.
+    const scope   = (((item[@isMember] ?? false) && !item[@isHelper]?)
       ? outer
       : { ...outer, (payload[@name] ?? ANONYMOUS_NAME): true })
     const bound   = (isTop
@@ -4519,24 +4520,28 @@ fn checkBindings(program :: Pickle) :: void {
       state: { around: ?item[@state], :ownName, :statics }
     }
 
-    // The constructors come before the functions of either side.
-    const nodes = [
-      ...(payload[@instanceVars] ?? []),
-      ...(payload[@staticVars] ?? []),
-      payload[@instanceConstructor],
-      payload[@staticConstructor],
-      ...(payload[@instanceMethods] ?? []),
-      ...(payload[@instanceFuncs] ?? []),
-      ...(payload[@staticMethods] ?? []),
-      ...(payload[@staticFuncs] ?? [])
-    ]
+    fn membersIn(nodes :: Array) :: Array => (
+      itemsOf(nodes, own[@scope], { ...code, isMember: true }))
+
+    fn helpersIn(nodes :: Array) :: Array => (
+      itemsOf(nodes, own[@scope], { ...code, isHelper: true, isMember: true }))
 
     return [
       ...itemsOf([payload[@superclass]], scope, shared),
       ...vars[@items],
       ...funcs[@items],
       ...statics,
-      ...itemsOf(nodes, own[@scope], { ...code, isMember: true })
+      // The constructors come before the functions of either side.
+      ...membersIn([
+        ...(payload[@instanceVars] ?? []),
+        ...(payload[@staticVars] ?? []),
+        payload[@instanceConstructor],
+        payload[@staticConstructor],
+        ...(payload[@instanceMethods] ?? [])
+      ]),
+      ...helpersIn(payload[@instanceFuncs] ?? []),
+      ...membersIn(payload[@staticMethods] ?? []),
+      ...helpersIn(payload[@staticFuncs] ?? [])
     ]
   }
 
