@@ -6804,6 +6804,7 @@ impl<'a> Vm<'a> {
             .vats
             .lookup_origin(fwd.origin_vat(), IdentityKey::Forwarder(fwd.uid()))
             .cloned();
+        debug_assert!(origin.is_some() || self.vats.is_ended(fwd.origin_vat()));
         // A forwarder for an object of a vat which has ended crosses as an object of the vat
         // which has it. Yet a call by way of that vat is one into the ended vat, even while
         // the one between is blocked.
