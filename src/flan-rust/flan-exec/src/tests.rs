@@ -2819,6 +2819,44 @@ fn string_map_enforces_max_string_length_utf16_bound() {
 }
 
 #[test]
+fn a_blob_in_pieces_does_as_one_made_at_once() {
+    // Of ASCII, so that it can be parsed too. No two of the three parts fit in one piece.
+    let hex: String = (0..3000)
+        .map(|i| format!("{:02x}", 0x30 + i % 10))
+        .collect();
+    let whole = format!("#0x[{hex}]");
+    let pieces = format!(
+        "#0x[{}].concat(#0x[{}], #0x[{}])",
+        &hex[..2000],
+        &hex[2000..4000],
+        &hex[4000..]
+    );
+    for expr in [
+        "b",
+        "b.hash(@flan)",
+        "b.hash(@fid1)",
+        "b.hash(@sha256)",
+        "b as Array",
+        "b.map(fn (i, x) => (x + i) % 256)",
+        "{ let n = 0; b.forEach(fn (i, x) { n = ((n * 31) + (x * i)) % 1000003 }); => n }",
+        "`$fval1{b}`",
+        "`$fvj1{b}`",
+        "string.parse(b)",
+        "[b.startsWithSeq(b[0..!2500]), b.endsWithSeq(b[500..]), b.endsWithSeq(b[0..!5])]",
+        "[b.locateSeq(b[995..!1005]), b.locateLastSeq(b[995..!1005])]",
+    ] {
+        let eval = |blob: &str| {
+            let src = format!(
+                "import {{ string }} from core:dataFormats; \
+                 unused const u = string; const b = {blob}; => {expr}"
+            );
+            eval_debug(&src, ParseMode::Program).0.unwrap()
+        };
+        assert_eq!(eval(&pieces), eval(&whole), "{expr}");
+    }
+}
+
+#[test]
 fn a_blob_is_held_to_its_longest() {
     let grow = "let b = #0x[00]; let i = 0; while (i < 31) { b = b.concat(b); i += 1 }";
     let longest = format!("{grow}; const c = b.concat(b[1..])");

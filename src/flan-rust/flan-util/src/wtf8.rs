@@ -1008,6 +1008,7 @@ mod tests {
 
     use super::{
         InvalidCodePoint, MAX_CODE_POINT, PIECE_LEN, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf,
+        locate_last_seq, locate_seq,
     };
     use crate::text_piece::{MAX_PIECE, MAX_SHORT, TextPiece, TextRun};
 
@@ -1523,6 +1524,10 @@ mod tests {
 
     #[test]
     fn finds_parts_as_an_array_does() {
+        // One item is looked for in a way of its own.
+        assert_eq!(locate_seq(&[1, 2, 1], &[1], 1), Some(2));
+        assert_eq!(locate_last_seq(&[1, 2, 1], &[1], 1), Some(0));
+
         let needles = all_samples(2);
 
         for cps in all_samples(4) {
