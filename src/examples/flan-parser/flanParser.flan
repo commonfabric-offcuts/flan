@@ -4336,6 +4336,11 @@ fn checkOwnUses(program :: Pickle) :: void {
 }
 
 ---
+What kind of thing the name of a static member class is of, as a message says it.
+---
+const STATIC_MEMBER_CLASS = "static member class"
+
+---
 A name which a program binds, for the check of whether it is used.
 ---
 class Binding {
@@ -4353,6 +4358,11 @@ class Binding {
     * start: Where it is declared.
   ---
   constructor(name, what, isMarked, ?start) {}
+
+  ---
+  Gives what kind of thing it is of.
+  ---
+  public "get what"() :: String => what
 
   ---
   Notes that it is used.
@@ -4515,7 +4525,8 @@ fn checkBindings(program :: Pickle) :: void {
   }
 
   // Gets the items of what is in a class. The state of what is in its code has
-  // the bindings of its static members, which may be used by way of the class.
+  // the bindings of its static members, which may be used by way of the class,
+  // and in the own code of one of them, its binding, as what it is `within`.
   fn partsOfClass(item :: Record) :: Array {
     const payload = item[@node].payload
     const shared  = sharedOf(item)
@@ -4537,23 +4548,33 @@ fn checkBindings(program :: Pickle) :: void {
       payload[@staticVars] ?? [],
       funcs[@scope],
       fn (node) => (node.payload[@memberClass]?
-        ? "static member class"
+        ? STATIC_MEMBER_CLASS
         : "static variable"),
       ?shared[@start])
     const own     = bindAll(
       payload[@staticFuncs] ?? [], ownVars[@scope],
       fn (-) => "static helper function", ?shared[@start])
     const statics = [...ownVars[@items], ...own[@items]]
+    const ?slot   = item[@slot]
+    const ?around = (slot?
+      ? { ...item[@state], within: slot }
+      : item[@state])
     const code    = {
       ...shared,
-      state: { around: ?item[@state], :ownName, :statics }
+      state: { :?around, :ownName, :statics }
     }
 
     fn membersIn(nodes :: Array) :: Array => (
       itemsOf(nodes, own[@scope], { ...code, isMember: true }))
 
-    fn helpersIn(nodes :: Array) :: Array => (
-      itemsOf(nodes, own[@scope], { ...code, isHelper: true, isMember: true }))
+    fn helpersIn(nodes :: Array) :: Array => nodes.map(fn (-, node) => {
+      ...code,
+      isHelper: true,
+      isMember: true,
+      :node,
+      scope: own[@scope],
+      state: { ...code[@state], within: own[@scope][node.payload[@name]] }
+    })
 
     return [
       ...itemsOf([payload[@superclass]], scope, shared),
@@ -4575,7 +4596,7 @@ fn checkBindings(program :: Pickle) :: void {
   }
 
   // Notes the use of a static member by way of its class, the nearest of the
-  // name.
+  // name, but for its use in its own code.
   fn useStatic(node :: Pickle, ?classes) :: void {
     const target = node.payload[@target].payload[@name]
     let ?here    = classes
@@ -4585,9 +4606,14 @@ fn checkBindings(program :: Pickle) :: void {
     }
 
     if (here?) {
+      const ?within = here[@within]
+
       here[@statics].forEach(fn (-, item) {
-        if (item[@name] == node.payload[@name]) {
-          item[@binding].use()
+        const binding = item[@binding]
+
+        if ((item[@name] == node.payload[@name])
+            && !(within? && (binding == within))) {
+          binding.use()
         }
       })
     }
@@ -4680,6 +4706,15 @@ fn checkBindings(program :: Pickle) :: void {
       ]
     } else if (tag == @core.flan.ast.StaticRef@1) {
       useStatic(node, ?item[@state])
+    } else if ((tag == @core.flan.ast.VarSet@1)
+        && (payload[@expr].tag == @core.flan.ast.Class@1)) {
+      const ?bound = item[@scope][payload[@name]]
+
+      if (bound? && (bound instanceof Binding)
+          && (bound.what == STATIC_MEMBER_CLASS)) {
+        // The making of a static member class, which its slot is assigned.
+        return partsOf(item).map(fn (-, part) => { ...part, slot: bound })
+      }
     }
 
     return partsOf(item)

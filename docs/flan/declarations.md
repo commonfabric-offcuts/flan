@@ -313,7 +313,8 @@ only ever assigned is unused too. The names which count:
   is read through any reference to it, `ns.name`);
 * a class's private members: its instance and static variables, its member
   classes, and its helper functions (a static one is read through
-  `class.<name>` or `C.<name>` too).
+  `class.<name>` or `C.<name>` too, but for that of a member class or a helper
+  function in its own code).
 
 A method is no binding: a message reaches it, by name, as the program runs.
 Neither is a function's or a class's own name inside its own code, so a
