@@ -705,6 +705,11 @@ impl<'a> Vm<'a> {
                 Some(re) => EvalError::Runtime(re),
                 None => EvalError::Thrown(err),
             }),
+            // With no error, this is only ever in a vat which something else has ended:
+            // `call_into_vat()` makes it an `Error` in the first caller which hasn't. The vat here
+            // is one which `run_root()` runs, and nothing else can end that. It's the root, which
+            // no `Vat` stands for, or one that the host is making, of which only the top level
+            // runs, and that calls into no other.
             Stop::EndedVat(err) => {
                 Err(err.expect("only its own failure ends a vat which the host runs"))
             }
@@ -3967,6 +3972,8 @@ impl<'a> Vm<'a> {
                             let err = self.value_for_host(stop).expect_err("an error");
                             Stop::Host(Box::new(format_module_eval_error(&pending, err)))
                         }
+                        // This is no `EndedVat`: one with no error is only in a vat which
+                        // something else has ended, and nothing can end one that's being made.
                         (stop, _) => stop,
                     });
                 }
