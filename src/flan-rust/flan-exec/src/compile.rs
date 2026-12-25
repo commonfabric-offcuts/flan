@@ -522,38 +522,9 @@ pub(crate) enum CallTargetSpec {
 #[derive(Clone, Debug)]
 pub(crate) enum CompiledStmt {
     Placeholder,
-    Const {
-        slot: u32,
-        optional: bool,
-        guard: Option<CompiledGuardRef>,
-        value: ExprId,
-        value_span: Span,
-        stmt_span: Span,
-    },
-    Let {
-        slot: u32,
-        optional: bool,
-        boxed: bool,
-        guard: Option<CompiledGuardRef>,
-        value: Option<ExprId>,
-        value_span: Option<Span>,
-        stmt_span: Span,
-    },
-    Assign {
-        target: AssignTarget,
-        name: Wtf8String,
-        optional: bool,
-        /// Whether the target variable was declared with `?` (`true` for
-        /// non-variable targets so `NotAVariable` / `Unbound` reports cleanly).
-        target_opt: bool,
-        value: ExprId,
-        value_span: Span,
-        span: Span,
-        /// Whether this assignment targets an instance or static variable
-        /// inside its constructor (controls `void` error description).
-        member_kind: MemberVarKind,
-        guard_mode: AssignGuardMode,
-    },
+    Const(CompiledConst),
+    Let(CompiledLet),
+    Assign(CompiledAssign),
     /// Mutually-recursive group of adjacent function-only statements.
     FuncsRun {
         entries: Vec<(u32, FuncCodeId)>,
@@ -571,6 +542,46 @@ pub(crate) enum CompiledStmt {
     },
     Expr(ExprId),
 }
+/// A `const` statement.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledConst {
+    pub(crate) slot: u32,
+    pub(crate) optional: bool,
+    pub(crate) guard: Option<CompiledGuardRef>,
+    pub(crate) value: ExprId,
+    pub(crate) value_span: Span,
+    pub(crate) stmt_span: Span,
+}
+
+/// A `let` statement.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledLet {
+    pub(crate) slot: u32,
+    pub(crate) optional: bool,
+    pub(crate) boxed: bool,
+    pub(crate) guard: Option<CompiledGuardRef>,
+    pub(crate) value: Option<ExprId>,
+    pub(crate) value_span: Option<Span>,
+    pub(crate) stmt_span: Span,
+}
+
+/// An assignment to a variable.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledAssign {
+    pub(crate) target: AssignTarget,
+    pub(crate) name: Wtf8String,
+    pub(crate) optional: bool,
+    /// Whether the target variable was declared with `?` (`true` for
+    /// non-variable targets so `NotAVariable` / `Unbound` reports cleanly).
+    pub(crate) target_opt: bool,
+    pub(crate) value: ExprId,
+    pub(crate) value_span: Span,
+    pub(crate) span: Span,
+    /// Whether this assignment targets an instance or static variable
+    /// inside its constructor (controls `void` error description).
+    pub(crate) member_kind: MemberVarKind,
+    pub(crate) guard_mode: AssignGuardMode,
+}
 
 /// Compiled expression inside [`CodeUnit::exprs`].
 #[derive(Clone, Debug)]
@@ -583,27 +594,9 @@ pub(crate) enum CompiledExpr {
         name: Wtf8String,
         span: Span,
     },
-    Unary {
-        op: UnaryOp,
-        operand: ExprId,
-        span: Span,
-    },
-    Binary {
-        op: BinaryOp,
-        left: ExprId,
-        left_span: Span,
-        right: ExprId,
-        right_span: Span,
-        span: Span,
-    },
-    Logical {
-        is_and: bool,
-        left: ExprId,
-        left_span: Span,
-        right: ExprId,
-        right_span: Span,
-        span: Span,
-    },
+    Unary(CompiledUnary),
+    Binary(CompiledBinary),
+    Logical(CompiledLogical),
     VoidWrangler {
         operands: Vec<ExprId>,
         span: Span,
@@ -616,135 +609,29 @@ pub(crate) enum CompiledExpr {
         expr: ExprId,
         span: Span,
     },
-    If {
-        test: ExprId,
-        test_span: Span,
-        then_branch: ExprId,
-        else_branch: Option<ExprId>,
-        span: Span,
-    },
-    Block {
-        stmts: Vec<StmtId>,
-        result: Option<CompiledBlockResult>,
-        /// Optional heap breaker binding `(local_slot, binding_name)`, set
-        /// only when the block's breaker is observed as a value or captured
-        /// across a closure boundary.
-        breaker: Option<(u32, Wtf8String)>,
-        /// Whether the program refers to the breaker other than to call its
-        /// `break`, and so can reach it. If not, it takes no number.
-        is_breaker_reachable: bool,
-        /// Whether any direct same-frame `LocalBreak` targets this block.
-        is_break_target: bool,
-        span: Span,
-    },
+    If(CompiledIf),
+    Block(CompiledBlock),
     Loop {
         body: ExprId,
         span: Span,
     },
-    Try {
-        body: ExprId,
-        catch_slot: Option<u32>,
-        handler: Option<ExprId>,
-        finally_block: Option<ExprId>,
-        span: Span,
-    },
-    Throw {
-        problem: ExprId,
-        problem_span: Span,
-        keywords: Option<(ExprId, Span)>,
-        span: Span,
-    },
-    Get {
-        target: ExprId,
-        /// What it gets: `x`, for the method `get x`.
-        name: Wtf8String,
-        /// The method's name in full, by which a user's class has it.
-        method_name: Wtf8String,
-        span: Span,
-    },
-    MethodCall {
-        target: ExprId,
-        name: Wtf8String,
-        pos_args: Vec<(ExprId, Span)>,
-        kw_args: Vec<(Wtf8String, ExprId, Span)>,
-        /// True when calling `.break(...)` on a `Var("break ...")` breaker
-        /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
-        is_escape_call: bool,
-        span: Span,
-    },
-    Call {
-        target: ExprId,
-        pos_args: Vec<(ExprId, Span)>,
-        kw_args: Vec<(Wtf8String, ExprId, Span)>,
-        span: Span,
-    },
-    MessageLiteral {
-        name: Wtf8String,
-        pos_args: Vec<(ExprId, Span)>,
-        kw_args: Vec<(Wtf8String, ExprId, Span)>,
-        span: Span,
-    },
-    ApplyParts {
-        target: CallTargetSpec,
-        name: Wtf8String,
-        args: ExprId,
-        args_span: Span,
-        keywords: Option<(ExprId, Span)>,
-        span: Span,
-    },
-    ApplyMessage {
-        target: CallTargetSpec,
-        message: ExprId,
-        message_span: Span,
-        span: Span,
-    },
-    Index {
-        target: ExprId,
-        key: ExprId,
-        key_span: Span,
-        span: Span,
-    },
+    Try(CompiledTry),
+    Throw(CompiledThrow),
+    Get(CompiledGet),
+    MethodCall(CompiledMethodCall),
+    Call(CompiledCall),
+    MessageLiteral(CompiledMessageLiteral),
+    ApplyParts(CompiledApplyParts),
+    ApplyMessage(CompiledApplyMessage),
+    Index(CompiledIndex),
     MakeFn(FuncCodeId),
     MakeClass(ClassCodeId),
-    SuperConstruct {
-        pos_args: Vec<(ExprId, Span)>,
-        kw_args: Vec<(Wtf8String, ExprId, Span)>,
-        span: Span,
-    },
-    SuperGet {
-        this_loc: VarLoc,
-        class_loc: VarLoc,
-        method_name: Wtf8String,
-        span: Span,
-    },
-    SuperMethodCall {
-        this_loc: VarLoc,
-        class_loc: VarLoc,
-        name: Wtf8String,
-        pos_args: Vec<(ExprId, Span)>,
-        kw_args: Vec<(Wtf8String, ExprId, Span)>,
-        span: Span,
-    },
-    StaticRef {
-        target: ExprId,
-        name: Wtf8String,
-        stands_in: StaticRefContext,
-        this_loc: Option<VarLoc>,
-        span: Span,
-    },
-    Return {
-        expr: Option<ExprId>,
-        optional: bool,
-        expr_span: Option<Span>,
-        span: Span,
-    },
-    LocalBreak {
-        target_block: ExprId,
-        expr: Option<ExprId>,
-        optional: bool,
-        expr_span: Option<Span>,
-        span: Span,
-    },
+    SuperConstruct(CompiledSuperConstruct),
+    SuperGet(CompiledSuperGet),
+    SuperMethodCall(CompiledSuperMethodCall),
+    StaticRef(CompiledStaticRef),
+    Return(CompiledReturn),
+    LocalBreak(CompiledLocalBreak),
     /// Chain of 2+ `.overlay(...)` / `.without(...)` calls rooted at a
     /// guaranteed `Record` literal (e.g. `{}.overlay(...).without(...)...`).
     /// Mutates a uniquely-owned map in place when 2+ operands combine so
@@ -761,6 +648,215 @@ pub(crate) enum CompiledExpr {
         span: Span,
     },
 }
+/// A call of a prefix operator.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledUnary {
+    pub(crate) op: UnaryOp,
+    pub(crate) operand: ExprId,
+    pub(crate) span: Span,
+}
+
+/// A call of an infix operator which evaluates both of its operands.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledBinary {
+    pub(crate) op: BinaryOp,
+    pub(crate) left: ExprId,
+    pub(crate) left_span: Span,
+    pub(crate) right: ExprId,
+    pub(crate) right_span: Span,
+    pub(crate) span: Span,
+}
+
+/// `&&` or `||`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledLogical {
+    pub(crate) is_and: bool,
+    pub(crate) left: ExprId,
+    pub(crate) left_span: Span,
+    pub(crate) right: ExprId,
+    pub(crate) right_span: Span,
+    pub(crate) span: Span,
+}
+
+/// An `if`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledIf {
+    pub(crate) test: ExprId,
+    pub(crate) test_span: Span,
+    pub(crate) then_branch: ExprId,
+    pub(crate) else_branch: Option<ExprId>,
+    pub(crate) span: Span,
+}
+
+/// A block, named or not.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledBlock {
+    pub(crate) stmts: Vec<StmtId>,
+    pub(crate) result: Option<CompiledBlockResult>,
+    /// Optional heap breaker binding `(local_slot, binding_name)`, set
+    /// only when the block's breaker is observed as a value or captured
+    /// across a closure boundary.
+    pub(crate) breaker: Option<(u32, Wtf8String)>,
+    /// Whether the program refers to the breaker other than to call its
+    /// `break`, and so can reach it. If not, it takes no number.
+    pub(crate) is_breaker_reachable: bool,
+    /// Whether any direct same-frame `LocalBreak` targets this block.
+    pub(crate) is_break_target: bool,
+    pub(crate) span: Span,
+}
+
+/// A `try`, with a `catch`, a `finally`, or both.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledTry {
+    pub(crate) body: ExprId,
+    pub(crate) catch_slot: Option<u32>,
+    pub(crate) handler: Option<ExprId>,
+    pub(crate) finally_block: Option<ExprId>,
+    pub(crate) span: Span,
+}
+
+/// A `throw`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledThrow {
+    pub(crate) problem: ExprId,
+    pub(crate) problem_span: Span,
+    pub(crate) keywords: Option<(ExprId, Span)>,
+    pub(crate) span: Span,
+}
+
+/// A call of a getter.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledGet {
+    pub(crate) target: ExprId,
+    /// What it gets: `x`, for the method `get x`.
+    pub(crate) name: Wtf8String,
+    /// The method's name in full, by which a user's class has it.
+    pub(crate) method_name: Wtf8String,
+    pub(crate) span: Span,
+}
+
+/// A call of a method by its name.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledMethodCall {
+    pub(crate) target: ExprId,
+    pub(crate) name: Wtf8String,
+    pub(crate) pos_args: Vec<(ExprId, Span)>,
+    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    /// True when calling `.break(...)` on a `Var("break ...")` breaker
+    /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
+    pub(crate) is_escape_call: bool,
+    pub(crate) span: Span,
+}
+
+/// A call of a value.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledCall {
+    pub(crate) target: ExprId,
+    pub(crate) pos_args: Vec<(ExprId, Span)>,
+    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) span: Span,
+}
+
+/// A message, with its arguments.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledMessageLiteral {
+    pub(crate) name: Wtf8String,
+    pub(crate) pos_args: Vec<(ExprId, Span)>,
+    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) span: Span,
+}
+
+/// A call whose arguments are given by an array, a record, or both.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledApplyParts {
+    pub(crate) target: CallTargetSpec,
+    pub(crate) name: Wtf8String,
+    pub(crate) args: ExprId,
+    pub(crate) args_span: Span,
+    pub(crate) keywords: Option<(ExprId, Span)>,
+    pub(crate) span: Span,
+}
+
+/// A call by a message which an expression gives.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledApplyMessage {
+    pub(crate) target: CallTargetSpec,
+    pub(crate) message: ExprId,
+    pub(crate) message_span: Span,
+    pub(crate) span: Span,
+}
+
+/// An index, as in `target[key]`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledIndex {
+    pub(crate) target: ExprId,
+    pub(crate) key: ExprId,
+    pub(crate) key_span: Span,
+    pub(crate) span: Span,
+}
+
+/// A call of a superclass's constructor, `super(...)`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledSuperConstruct {
+    pub(crate) pos_args: Vec<(ExprId, Span)>,
+    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) span: Span,
+}
+
+/// A call of a getter of a superclass, `super.name`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledSuperGet {
+    pub(crate) this_loc: VarLoc,
+    pub(crate) class_loc: VarLoc,
+    pub(crate) method_name: Wtf8String,
+    pub(crate) span: Span,
+}
+
+/// A call of a method of a superclass, `super.name(...)`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledSuperMethodCall {
+    pub(crate) this_loc: VarLoc,
+    pub(crate) class_loc: VarLoc,
+    pub(crate) name: Wtf8String,
+    pub(crate) pos_args: Vec<(ExprId, Span)>,
+    pub(crate) kw_args: Vec<(Wtf8String, ExprId, Span)>,
+    pub(crate) span: Span,
+}
+
+/// A reference to a static variable through a class.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledStaticRef {
+    pub(crate) target: ExprId,
+    pub(crate) name: Wtf8String,
+    pub(crate) stands_in: StaticRefContext,
+    pub(crate) this_loc: Option<VarLoc>,
+    pub(crate) span: Span,
+}
+
+/// A `return`.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledReturn {
+    pub(crate) expr: Option<ExprId>,
+    pub(crate) optional: bool,
+    pub(crate) expr_span: Option<Span>,
+    pub(crate) span: Span,
+    /// Whether it has no value, and is the last of what it leaves: see
+    /// [`Compiler::mark_tail_escapes`].
+    pub(crate) is_tail: bool,
+}
+
+/// A `break` out of a block of the same function.
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledLocalBreak {
+    pub(crate) target_block: ExprId,
+    pub(crate) expr: Option<ExprId>,
+    pub(crate) optional: bool,
+    pub(crate) expr_span: Option<Span>,
+    pub(crate) span: Span,
+    /// Whether it has no value, and is the last of what it leaves: see
+    /// [`Compiler::mark_tail_escapes`].
+    pub(crate) is_tail: bool,
+}
 
 impl CompiledExpr {
     /// Returns the expression's own span as it was compiled: with no path, if the program
@@ -768,30 +864,30 @@ impl CompiledExpr {
     pub(crate) fn span(&self) -> &Span {
         match self {
             Self::Var { span, .. }
-            | Self::Unary { span, .. }
-            | Self::Binary { span, .. }
-            | Self::Logical { span, .. }
+            | Self::Unary(CompiledUnary { span, .. })
+            | Self::Binary(CompiledBinary { span, .. })
+            | Self::Logical(CompiledLogical { span, .. })
             | Self::VoidWrangler { span, .. }
             | Self::IsPresent { span, .. }
             | Self::IsVoid { span, .. }
-            | Self::If { span, .. }
-            | Self::Block { span, .. }
+            | Self::If(CompiledIf { span, .. })
+            | Self::Block(CompiledBlock { span, .. })
             | Self::Loop { span, .. }
-            | Self::Try { span, .. }
-            | Self::Throw { span, .. }
-            | Self::Get { span, .. }
-            | Self::MethodCall { span, .. }
-            | Self::Call { span, .. }
-            | Self::MessageLiteral { span, .. }
-            | Self::ApplyParts { span, .. }
-            | Self::ApplyMessage { span, .. }
-            | Self::Index { span, .. }
-            | Self::SuperConstruct { span, .. }
-            | Self::SuperGet { span, .. }
-            | Self::SuperMethodCall { span, .. }
-            | Self::StaticRef { span, .. }
-            | Self::Return { span, .. }
-            | Self::LocalBreak { span, .. }
+            | Self::Try(CompiledTry { span, .. })
+            | Self::Throw(CompiledThrow { span, .. })
+            | Self::Get(CompiledGet { span, .. })
+            | Self::MethodCall(CompiledMethodCall { span, .. })
+            | Self::Call(CompiledCall { span, .. })
+            | Self::MessageLiteral(CompiledMessageLiteral { span, .. })
+            | Self::ApplyParts(CompiledApplyParts { span, .. })
+            | Self::ApplyMessage(CompiledApplyMessage { span, .. })
+            | Self::Index(CompiledIndex { span, .. })
+            | Self::SuperConstruct(CompiledSuperConstruct { span, .. })
+            | Self::SuperGet(CompiledSuperGet { span, .. })
+            | Self::SuperMethodCall(CompiledSuperMethodCall { span, .. })
+            | Self::StaticRef(CompiledStaticRef { span, .. })
+            | Self::Return(CompiledReturn { span, .. })
+            | Self::LocalBreak(CompiledLocalBreak { span, .. })
             | Self::SpanWrap { span, .. } => span,
             Self::Placeholder
             | Self::Literal(_)
@@ -1552,7 +1648,51 @@ impl<'a> Compiler<'a> {
         }
     }
 
+    /// Marks each `break` and `return` with no value which ends what it leaves: such a one
+    /// gives `void` where it stands, so the innermost thing which needs a value refuses it.
+    fn mark_tail_escapes(&mut self) {
+        let mut pending: Vec<(Option<ExprId>, ExprId)> =
+            self.funcs.iter().map(|func| (None, func.body)).collect();
+        for (idx, expr) in self.exprs.iter().enumerate() {
+            if let CompiledExpr::Block(block) = expr
+                && block.is_break_target
+                && let Some(result) = &block.result
+            {
+                pending.push((Some(ExprId(idx as u32)), result.expr));
+            }
+        }
+        while let Some((target, id)) = pending.pop() {
+            match &mut self.exprs[id.0 as usize] {
+                CompiledExpr::Return(e) if target.is_none() => e.is_tail = e.expr.is_none(),
+                CompiledExpr::LocalBreak(e) if target == Some(e.target_block) => {
+                    e.is_tail = e.expr.is_none();
+                }
+                CompiledExpr::If(e) => {
+                    pending.push((target, e.then_branch));
+                    pending.extend(e.else_branch.map(|branch| (target, branch)));
+                }
+                CompiledExpr::Try(e) => {
+                    pending.push((target, e.body));
+                    pending.extend(e.handler.map(|handler| (target, handler)));
+                }
+                CompiledExpr::Block(e) if e.breaker.is_none() && !e.is_break_target => {
+                    let last = match (&e.result, e.stmts.last()) {
+                        (Some(result), _) => Some(result.expr),
+                        (None, Some(stmt)) => match self.stmts[stmt.0 as usize] {
+                            CompiledStmt::Expr(expr) => Some(expr),
+                            _ => None,
+                        },
+                        (None, None) => None,
+                    };
+                    pending.extend(last.map(|last| (target, last)));
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn finish(mut self) -> Rc<CodeUnit> {
+        self.mark_tail_escapes();
         let root_boundary = self.boundaries.pop().expect("root boundary present");
         for (fid, id) in self.func_iota_overrides {
             self.funcs[fid.0 as usize].iota_override = Some(id);
@@ -1745,7 +1885,9 @@ impl<'a> Compiler<'a> {
         for site in sites {
             match site {
                 PromotableSite::LetStmt(sid) => {
-                    if let CompiledStmt::Let { boxed, .. } = &mut self.stmts[sid.0 as usize] {
+                    if let CompiledStmt::Let(CompiledLet { boxed, .. }) =
+                        &mut self.stmts[sid.0 as usize]
+                    {
                         *boxed = true;
                     }
                 }
@@ -1755,7 +1897,9 @@ impl<'a> Compiler<'a> {
                     }
                 }
                 PromotableSite::AssignStmt(sid) => {
-                    if let CompiledStmt::Assign { target, .. } = &mut self.stmts[sid.0 as usize] {
+                    if let CompiledStmt::Assign(CompiledAssign { target, .. }) =
+                        &mut self.stmts[sid.0 as usize]
+                    {
                         *target = AssignTarget::LocalCell(slot);
                     }
                 }
@@ -1794,7 +1938,9 @@ impl<'a> Compiler<'a> {
     }
 
     fn materialize_block_breaker(&mut self, expr_id: ExprId, slot: u32, name: Wtf8String) {
-        if let CompiledExpr::Block { breaker, .. } = &mut self.exprs[expr_id.0 as usize] {
+        if let CompiledExpr::Block(CompiledBlock { breaker, .. }) =
+            &mut self.exprs[expr_id.0 as usize]
+        {
             *breaker = Some((slot, name));
         }
     }
@@ -1809,10 +1955,10 @@ impl<'a> Compiler<'a> {
                 Some(Ok(_)) => return,
                 Some(Err(brk)) => {
                     let expr_id = brk.expr_id;
-                    if let CompiledExpr::Block {
+                    if let CompiledExpr::Block(CompiledBlock {
                         is_breaker_reachable,
                         ..
-                    } = &mut self.exprs[expr_id.0 as usize]
+                    }) = &mut self.exprs[expr_id.0 as usize]
                     {
                         *is_breaker_reachable = true;
                     }
@@ -2429,7 +2575,7 @@ impl<'a> Compiler<'a> {
                                 Some(self.resolve_exec_span(&v.expr)),
                             )
                         };
-                        self.stmts[target_id.0 as usize] = CompiledStmt::Let {
+                        self.stmts[target_id.0 as usize] = CompiledStmt::Let(CompiledLet {
                             slot,
                             optional: v.opt,
                             boxed: initially_boxed,
@@ -2437,7 +2583,7 @@ impl<'a> Compiler<'a> {
                             value: val_id,
                             value_span: val_span,
                             stmt_span,
-                        };
+                        });
                         stack.push(CompileWork::BindLet {
                             name: v.name.clone(),
                             slot,
@@ -2455,14 +2601,14 @@ impl<'a> Compiler<'a> {
                         }
                     } else {
                         let val_id = self.reserve_expr();
-                        self.stmts[target_id.0 as usize] = CompiledStmt::Const {
+                        self.stmts[target_id.0 as usize] = CompiledStmt::Const(CompiledConst {
                             slot,
                             optional: v.opt,
                             guard,
                             value: val_id,
                             value_span: self.resolve_exec_span(&v.expr),
                             stmt_span,
-                        };
+                        });
                         stack.push(CompileWork::BindConst {
                             name: v.name.clone(),
                             slot,
@@ -3487,7 +3633,7 @@ impl<'a> Compiler<'a> {
                                 (MemberVarKind::Local, AssignGuardMode::Normal)
                             };
                         let val_id = self.reserve_expr();
-                        self.stmts[target_id.0 as usize] = CompiledStmt::Assign {
+                        self.stmts[target_id.0 as usize] = CompiledStmt::Assign(CompiledAssign {
                             target,
                             name: a.name.clone(),
                             optional: a.opt,
@@ -3497,7 +3643,7 @@ impl<'a> Compiler<'a> {
                             span: a_span,
                             member_kind,
                             guard_mode,
-                        };
+                        });
                         stack.push(CompileWork::Expr {
                             ast: &a.expr,
                             target_id: val_id,
@@ -3591,14 +3737,14 @@ impl<'a> Compiler<'a> {
                 if let Some((is_and, left, right)) = match_logical_if(if_node) {
                     let lid = self.reserve_expr();
                     let rid = self.reserve_expr();
-                    self.exprs[target_id.0 as usize] = CompiledExpr::Logical {
+                    self.exprs[target_id.0 as usize] = CompiledExpr::Logical(CompiledLogical {
                         is_and,
                         left: lid,
                         left_span: self.resolve_span(left.span()),
                         right: rid,
                         right_span: self.resolve_span(right.span()),
                         span: sp,
-                    };
+                    });
                     stack.push(CompileWork::Expr {
                         ast: right,
                         target_id: rid,
@@ -3614,13 +3760,13 @@ impl<'a> Compiler<'a> {
                 let test_id = self.reserve_expr();
                 let then_id = self.reserve_expr();
                 let else_id = if_node.else_branch.as_ref().map(|_| self.reserve_expr());
-                self.exprs[target_id.0 as usize] = CompiledExpr::If {
+                self.exprs[target_id.0 as usize] = CompiledExpr::If(CompiledIf {
                     test: test_id,
                     test_span: self.resolve_span(if_node.test.span()),
                     then_branch: then_id,
                     else_branch: else_id,
                     span: sp,
-                };
+                });
                 if let (Some(eb), Some(eid)) = (if_node.else_branch.as_deref(), else_id) {
                     stack.push(CompileWork::Expr {
                         ast: eb,
@@ -3681,14 +3827,14 @@ impl<'a> Compiler<'a> {
                     }
                 });
 
-                self.exprs[target_id.0 as usize] = CompiledExpr::Block {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Block(CompiledBlock {
                     stmts: stmt_ids,
                     result: compiled_result.clone(),
                     breaker: None,
                     is_breaker_reachable: false,
                     is_break_target: false,
                     span: blk_span,
-                };
+                });
 
                 // Push work in reverse execution order (LIFO).
                 if !is_top_block {
@@ -3761,13 +3907,13 @@ impl<'a> Compiler<'a> {
                             .expect("active boundary")
                             .alloc_slot()
                     });
-                self.exprs[target_id.0 as usize] = CompiledExpr::Try {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Try(CompiledTry {
                     body: body_id,
                     catch_slot,
                     handler: handler_id,
                     finally_block: finally_id,
                     span: sp,
-                };
+                });
                 // Push in reverse order: finally, handler (with catch binding scope), body.
                 if let (Some(fin), Some(fid)) = (t.finally_expr.as_deref(), finally_id) {
                     stack.push(CompileWork::Expr {
@@ -3814,12 +3960,12 @@ impl<'a> Compiler<'a> {
                     let kid = self.reserve_expr();
                     (kid, self.resolve_exec_span(kw))
                 });
-                self.exprs[target_id.0 as usize] = CompiledExpr::Throw {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Throw(CompiledThrow {
                     problem: prob_id,
                     problem_span: self.resolve_exec_span(&t.problem),
                     keywords: compiled_kws.clone(),
                     span: sp,
-                };
+                });
                 if let (Some(kw_ast), Some((kid, _))) = (t.keywords.as_deref(), compiled_kws) {
                     stack.push(CompileWork::Expr {
                         ast: kw_ast,
@@ -3841,12 +3987,13 @@ impl<'a> Compiler<'a> {
                 self.push_resolved_span(sp.clone(), stack);
                 let (pos_args, kw_args) =
                     self.compile_static_message_args(msg, &Span::default(), stack);
-                self.exprs[target_id.0 as usize] = CompiledExpr::MessageLiteral {
-                    name: msg.name.clone(),
-                    pos_args,
-                    kw_args,
-                    span: sp,
-                };
+                self.exprs[target_id.0 as usize] =
+                    CompiledExpr::MessageLiteral(CompiledMessageLiteral {
+                        name: msg.name.clone(),
+                        pos_args,
+                        kw_args,
+                        span: sp,
+                    });
             }
             CoreExpr::Function(fn_def) => {
                 let func_code_id = self.reserve_func();
@@ -3895,11 +4042,12 @@ impl<'a> Compiler<'a> {
                         pos_args.push((eid, self.resolve_exec_span_with_fallback(arg, &args_span)));
                         children.push((arg, inner_id));
                     }
-                    self.exprs[target_id.0 as usize] = CompiledExpr::SuperConstruct {
-                        pos_args,
-                        kw_args: Vec::new(),
-                        span: call_span,
-                    };
+                    self.exprs[target_id.0 as usize] =
+                        CompiledExpr::SuperConstruct(CompiledSuperConstruct {
+                            pos_args,
+                            kw_args: Vec::new(),
+                            span: call_span,
+                        });
                     for (ast, eid) in children.into_iter().rev() {
                         Self::push_expr_with_span(ast, eid, &args_span, stack);
                     }
@@ -3920,14 +4068,14 @@ impl<'a> Compiler<'a> {
                     let kid = self.wrap_expr_span(kw_inner, &around_kw);
                     (kid, self.resolve_exec_span(kw))
                 });
-                self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts {
+                self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts(CompiledApplyParts {
                     target: CallTargetSpec::SuperConstruct,
                     name: Wtf8String::from("op new"),
                     args: args_id,
                     args_span: self.resolve_exec_span(&sc.args),
                     keywords: kw_spec,
                     span: call_span,
-                };
+                });
                 if let Some((kw, kw_inner)) = kw {
                     Self::push_expr_with_span(kw, kw_inner, &around_kw, stack);
                 }
@@ -3947,13 +4095,13 @@ impl<'a> Compiler<'a> {
                     Some(self.resolve_in_boundary(top, &Wtf8String::from("this"), None))
                 };
                 let tid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::StaticRef {
+                self.exprs[target_id.0 as usize] = CompiledExpr::StaticRef(CompiledStaticRef {
                     target: tid,
                     name: sr.name.clone(),
                     stands_in,
                     this_loc,
                     span: sp,
-                };
+                });
                 stack.push(CompileWork::Expr {
                     ast: &sr.target,
                     target_id: tid,
@@ -4013,27 +4161,29 @@ impl<'a> Compiler<'a> {
         };
         match escape_kind {
             LocalEscapeKind::Return => {
-                self.exprs[target_id.0 as usize] = CompiledExpr::Return {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Return(CompiledReturn {
                     expr: expr_opt,
                     optional,
                     expr_span,
                     span: call_span,
-                };
+                    is_tail: false,
+                });
             }
             LocalEscapeKind::Block(target_block) => {
-                if let CompiledExpr::Block {
+                if let CompiledExpr::Block(CompiledBlock {
                     is_break_target, ..
-                } = &mut self.exprs[target_block.0 as usize]
+                }) = &mut self.exprs[target_block.0 as usize]
                 {
                     *is_break_target = true;
                 }
-                self.exprs[target_id.0 as usize] = CompiledExpr::LocalBreak {
+                self.exprs[target_id.0 as usize] = CompiledExpr::LocalBreak(CompiledLocalBreak {
                     target_block,
                     expr: expr_opt,
                     optional,
                     expr_span,
                     span: call_span,
-                };
+                    is_tail: false,
+                });
             }
         }
     }
@@ -4063,14 +4213,14 @@ impl<'a> Compiler<'a> {
                     let r_inner = self.reserve_expr();
                     let lid = self.wrap_expr_span(l_inner, &msg_span);
                     let rid = self.wrap_expr_span(r_inner, &msg_span);
-                    self.exprs[target_id.0 as usize] = CompiledExpr::Binary {
+                    self.exprs[target_id.0 as usize] = CompiledExpr::Binary(CompiledBinary {
                         op,
                         left: lid,
                         left_span: self.resolve_exec_span_with_fallback(&msg.args[0], &msg_span),
                         right: rid,
                         right_span: self.resolve_exec_span_with_fallback(&msg.args[1], &msg_span),
                         span: call_span,
-                    };
+                    });
                     Self::push_expr_with_span(&msg.args[1], r_inner, &msg_span, stack);
                     Self::push_expr_with_span(&msg.args[0], l_inner, &msg_span, stack);
                     return;
@@ -4124,23 +4274,24 @@ impl<'a> Compiler<'a> {
                     && msg.keywords.is_empty()
                     && strip_get_prefix(&msg.name).is_some()
                 {
-                    self.exprs[target_id.0 as usize] = CompiledExpr::SuperGet {
+                    self.exprs[target_id.0 as usize] = CompiledExpr::SuperGet(CompiledSuperGet {
                         this_loc,
                         class_loc,
                         method_name: msg.name.clone(),
                         span: call_span,
-                    };
+                    });
                     return;
                 }
                 let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
-                self.exprs[target_id.0 as usize] = CompiledExpr::SuperMethodCall {
-                    this_loc,
-                    class_loc,
-                    name: msg.name.clone(),
-                    pos_args,
-                    kw_args,
-                    span: call_span,
-                };
+                self.exprs[target_id.0 as usize] =
+                    CompiledExpr::SuperMethodCall(CompiledSuperMethodCall {
+                        this_loc,
+                        class_loc,
+                        name: msg.name.clone(),
+                        pos_args,
+                        kw_args,
+                        span: call_span,
+                    });
                 return;
             }
 
@@ -4173,11 +4324,11 @@ impl<'a> Compiler<'a> {
                 && let Some(op) = unary_op_from_name(&msg.name)
             {
                 let oid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::Unary {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Unary(CompiledUnary {
                     op,
                     operand: oid,
                     span: call_span,
-                };
+                });
                 stack.push(CompileWork::Expr {
                     ast: &call.target,
                     target_id: oid,
@@ -4192,12 +4343,12 @@ impl<'a> Compiler<'a> {
                 && let Some(prop) = strip_get_prefix(&msg.name)
             {
                 let tid = self.reserve_expr();
-                self.exprs[target_id.0 as usize] = CompiledExpr::Get {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Get(CompiledGet {
                     target: tid,
                     name: prop,
                     method_name: msg.name.clone(),
                     span: call_span,
-                };
+                });
                 stack.push(CompileWork::Expr {
                     ast: &call.target,
                     target_id: tid,
@@ -4301,12 +4452,12 @@ impl<'a> Compiler<'a> {
                 let tid = self.reserve_expr();
                 let k_inner = self.reserve_expr();
                 let kid = self.wrap_expr_span(k_inner, &msg_span);
-                self.exprs[target_id.0 as usize] = CompiledExpr::Index {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Index(CompiledIndex {
                     target: tid,
                     key: kid,
                     key_span: self.resolve_exec_span_with_fallback(&msg.args[0], &msg_span),
                     span: call_span,
-                };
+                });
                 Self::push_expr_with_span(&msg.args[0], k_inner, &msg_span, stack);
                 stack.push(CompileWork::Expr {
                     ast: &call.target,
@@ -4320,12 +4471,12 @@ impl<'a> Compiler<'a> {
             if msg.name.as_ascii() == Some("op ()") {
                 let tid = self.reserve_expr();
                 let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
-                self.exprs[target_id.0 as usize] = CompiledExpr::Call {
+                self.exprs[target_id.0 as usize] = CompiledExpr::Call(CompiledCall {
                     target: tid,
                     pos_args,
                     kw_args,
                     span: call_span,
-                };
+                });
                 stack.push(CompileWork::Expr {
                     ast: &call.target,
                     target_id: tid,
@@ -4340,14 +4491,14 @@ impl<'a> Compiler<'a> {
                 self.break_targets.insert(tid);
             }
             let (pos_args, kw_args) = self.compile_static_message_args(msg, &msg_span, stack);
-            self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
+            self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall(CompiledMethodCall {
                 target: tid,
                 name: msg.name.clone(),
                 pos_args,
                 kw_args,
                 is_escape_call,
                 span: call_span,
-            };
+            });
             stack.push(CompileWork::Expr {
                 ast: &call.target,
                 target_id: tid,
@@ -4411,14 +4562,14 @@ impl<'a> Compiler<'a> {
                 )
             });
             let kw_spec = kw_inner_and_spec.as_ref().map(|(_, spec)| spec.clone());
-            self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts {
+            self.exprs[target_id.0 as usize] = CompiledExpr::ApplyParts(CompiledApplyParts {
                 target: target_spec,
                 name: method_name.clone(),
                 args: args_id,
                 args_span: self.resolve_exec_span_with_fallback(args_expr, &fused_msg_span),
                 keywords: kw_spec,
                 span: call_span,
-            };
+            });
             if let (Some(kw_ast), Some((k_inner, _))) = (kw_expr, kw_inner_and_spec) {
                 Self::push_expr_with_span(kw_ast, k_inner, &fused_msg_span, stack);
             }
@@ -4458,28 +4609,29 @@ impl<'a> Compiler<'a> {
                 let top = self.boundaries.len() - 1;
                 let this_loc = self.resolve_in_boundary(top, &Wtf8String::from("this"), None);
                 let class_loc = self.resolve_in_boundary(top, &Wtf8String::from("class"), None);
-                self.exprs[target_id.0 as usize] = CompiledExpr::SuperMethodCall {
-                    this_loc,
-                    class_loc,
-                    name: m.name().clone(),
-                    pos_args,
-                    kw_args,
-                    span: call_span,
-                };
+                self.exprs[target_id.0 as usize] =
+                    CompiledExpr::SuperMethodCall(CompiledSuperMethodCall {
+                        this_loc,
+                        class_loc,
+                        name: m.name().clone(),
+                        pos_args,
+                        kw_args,
+                        span: call_span,
+                    });
                 return;
             }
             let tid = self.reserve_expr();
             if m.name().as_ascii() == Some("break") {
                 self.break_targets.insert(tid);
             }
-            self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall {
+            self.exprs[target_id.0 as usize] = CompiledExpr::MethodCall(CompiledMethodCall {
                 target: tid,
                 name: m.name().clone(),
                 pos_args,
                 kw_args,
                 is_escape_call: false,
                 span: call_span,
-            };
+            });
             stack.push(CompileWork::Expr {
                 ast: &call.target,
                 target_id: tid,
@@ -4501,12 +4653,12 @@ impl<'a> Compiler<'a> {
             CallTargetSpec::Expr(self.reserve_expr())
         };
         let mid = self.reserve_expr();
-        self.exprs[target_id.0 as usize] = CompiledExpr::ApplyMessage {
+        self.exprs[target_id.0 as usize] = CompiledExpr::ApplyMessage(CompiledApplyMessage {
             target: target_spec,
             message: mid,
             message_span: self.resolve_exec_span(&call.message),
             span: call_span,
-        };
+        });
         stack.push(CompileWork::Expr {
             ast: &call.message,
             target_id: mid,
@@ -4621,7 +4773,7 @@ impl<'a> Compiler<'a> {
                 preamble.push(sid);
             }
             let inner_id = self.reserve_expr();
-            self.exprs[body_id.0 as usize] = CompiledExpr::Block {
+            self.exprs[body_id.0 as usize] = CompiledExpr::Block(CompiledBlock {
                 stmts: preamble,
                 result: Some(CompiledBlockResult {
                     optional: true,
@@ -4632,7 +4784,7 @@ impl<'a> Compiler<'a> {
                 is_breaker_reachable: false,
                 is_break_target: false,
                 span: Span::default(),
-            };
+            });
             stack.push(CompileWork::Expr {
                 ast: body_ast,
                 target_id: inner_id,
@@ -4682,7 +4834,7 @@ impl<'a> Compiler<'a> {
                 let sid = self.reserve_stmt();
                 let (target, target_opt) = self.resolve_assign(&a.name, sid);
                 let val_id = self.reserve_expr();
-                self.stmts[sid.0 as usize] = CompiledStmt::Assign {
+                self.stmts[sid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
                     target,
                     name: a.name.clone(),
                     optional: a.opt,
@@ -4692,7 +4844,7 @@ impl<'a> Compiler<'a> {
                     span: self.resolve_span(a.span.as_ref()),
                     member_kind,
                     guard_mode: AssignGuardMode::PendingGuardedArg,
-                };
+                });
                 compiled_stmts.push(sid);
                 expr_work.push((&a.expr, val_id));
                 idx += 1;
@@ -4731,7 +4883,7 @@ impl<'a> Compiler<'a> {
                         let asid = self.reserve_stmt();
                         let (target, target_opt) = self.resolve_assign(&a.name, asid);
                         let val_id = self.reserve_expr();
-                        self.stmts[asid.0 as usize] = CompiledStmt::Assign {
+                        self.stmts[asid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
                             target,
                             name: a.name.clone(),
                             optional: a.opt,
@@ -4745,7 +4897,7 @@ impl<'a> Compiler<'a> {
                             },
                             member_kind,
                             guard_mode: AssignGuardMode::Normal,
-                        };
+                        });
                         compiled_stmts.push(asid);
                         expr_work.push((&a.expr, val_id));
                     } else {
@@ -4763,7 +4915,7 @@ impl<'a> Compiler<'a> {
                         let asid = self.reserve_stmt();
                         let (target, target_opt) = self.resolve_assign(&a.name, asid);
                         let val_id = self.reserve_expr();
-                        self.stmts[asid.0 as usize] = CompiledStmt::Assign {
+                        self.stmts[asid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
                             target,
                             name: a.name.clone(),
                             optional: a.opt,
@@ -4773,7 +4925,7 @@ impl<'a> Compiler<'a> {
                             span: a_span,
                             member_kind,
                             guard_mode,
-                        };
+                        });
                         compiled_stmts.push(asid);
                         expr_work.push((&a.expr, val_id));
                     }
@@ -4781,7 +4933,7 @@ impl<'a> Compiler<'a> {
                     let asid = self.reserve_stmt();
                     let (target, target_opt) = self.resolve_assign(&a.name, asid);
                     let val_id = self.reserve_expr();
-                    self.stmts[asid.0 as usize] = CompiledStmt::Assign {
+                    self.stmts[asid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
                         target,
                         name: a.name.clone(),
                         optional: a.opt,
@@ -4791,7 +4943,7 @@ impl<'a> Compiler<'a> {
                         span: a_span,
                         member_kind,
                         guard_mode: AssignGuardMode::Normal,
-                    };
+                    });
                     compiled_stmts.push(asid);
                     expr_work.push((&a.expr, val_id));
                 }
@@ -4889,14 +5041,14 @@ impl<'a> Compiler<'a> {
                 expr_span: self.resolve_span(stated_result_of(block).and_then(CoreExpr::span)),
             }
         });
-        self.exprs[body_id.0 as usize] = CompiledExpr::Block {
+        self.exprs[body_id.0 as usize] = CompiledExpr::Block(CompiledBlock {
             stmts: compiled_stmts,
             result: compiled_result,
             breaker: None,
             is_breaker_reachable: false,
             is_break_target: false,
             span: block_span,
-        };
+        });
         for (ast, eid) in expr_work.into_iter().rev() {
             stack.push(CompileWork::Expr {
                 ast,

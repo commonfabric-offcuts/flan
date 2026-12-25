@@ -17,9 +17,13 @@ use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
     AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
-    CompiledBlockResult, CompiledDef, CompiledExpr, CompiledGuardRef, CompiledStmt, ExprId,
-    FuncCode, FuncCodeId, KwArg, MemberGuardMode, MemberVarKind, PosArg, RecordChainStep,
-    StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
+    CompiledApplyMessage, CompiledApplyParts, CompiledAssign, CompiledBinary, CompiledBlock,
+    CompiledBlockResult, CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet,
+    CompiledGuardRef, CompiledIf, CompiledIndex, CompiledLet, CompiledLocalBreak, CompiledLogical,
+    CompiledMessageLiteral, CompiledMethodCall, CompiledReturn, CompiledStaticRef, CompiledStmt,
+    CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow, CompiledTry,
+    CompiledUnary, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode, MemberVarKind, PosArg,
+    RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::formats::forwarder_stream::{
     ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
@@ -2925,15 +2929,15 @@ impl<'a> Vm<'a> {
             CompiledExpr::Literal(_) | CompiledExpr::Void | CompiledExpr::Var { .. } => {
                 self.eval(expr_id)
             }
-            CompiledExpr::Unary { operand, .. } => {
+            CompiledExpr::Unary(CompiledUnary { operand, .. }) => {
                 self.cont_stack.push(Cont::Unary { expr_id });
                 self.eval(*operand)
             }
-            CompiledExpr::Binary { left, .. } => {
+            CompiledExpr::Binary(CompiledBinary { left, .. }) => {
                 self.cont_stack.push(Cont::BinaryLeft { expr_id });
                 self.eval(*left)
             }
-            CompiledExpr::Logical { left, .. } => {
+            CompiledExpr::Logical(CompiledLogical { left, .. }) => {
                 self.cont_stack.push(Cont::LogicalLeft { expr_id });
                 self.eval(*left)
             }
@@ -2955,20 +2959,20 @@ impl<'a> Vm<'a> {
                 self.cont_stack.push(Cont::IsVoid { expr_id });
                 self.eval(*expr)
             }
-            CompiledExpr::If { test, .. } => {
+            CompiledExpr::If(CompiledIf { test, .. }) => {
                 self.cont_stack.push(Cont::IfTest {
                     if_expr_id: expr_id,
                 });
                 self.eval(*test)
             }
-            CompiledExpr::Block {
+            CompiledExpr::Block(CompiledBlock {
                 breaker,
                 is_breaker_reachable,
                 is_break_target,
                 result,
                 span,
                 ..
-            } => {
+            }) => {
                 if let Some(res) = result
                     && (!res.optional || span_non_empty(span))
                 {
@@ -3003,13 +3007,13 @@ impl<'a> Vm<'a> {
                 });
                 self.eval(*body)
             }
-            CompiledExpr::Try {
+            CompiledExpr::Try(CompiledTry {
                 body,
                 catch_slot,
                 handler,
                 finally_block,
                 ..
-            } => {
+            }) => {
                 if let Some(fb) = finally_block {
                     self.cont_stack.push(Cont::TryFinally {
                         try_expr_id: expr_id,
@@ -3025,24 +3029,26 @@ impl<'a> Vm<'a> {
                 }
                 self.eval(*body)
             }
-            CompiledExpr::Throw { problem, .. } => {
+            CompiledExpr::Throw(CompiledThrow { problem, .. }) => {
                 self.cont_stack.push(Cont::ThrowProblem { expr_id });
                 self.eval(*problem)
             }
-            CompiledExpr::Get { target, .. } => {
+            CompiledExpr::Get(CompiledGet { target, .. }) => {
                 self.cont_stack.push(Cont::Get { expr_id });
                 self.eval(*target)
             }
-            CompiledExpr::MethodCall { target, .. } | CompiledExpr::Call { target, .. } => {
+            CompiledExpr::MethodCall(CompiledMethodCall { target, .. })
+            | CompiledExpr::Call(CompiledCall { target, .. }) => {
                 self.cont_stack.push(Cont::CallTarget { expr_id });
                 self.eval(*target)
             }
-            CompiledExpr::MessageLiteral { .. } | CompiledExpr::SuperConstruct { .. } => {
+            CompiledExpr::MessageLiteral(CompiledMessageLiteral { .. })
+            | CompiledExpr::SuperConstruct(CompiledSuperConstruct { .. }) => {
                 self.start_call_args(expr_id, CallReceiver::None)
             }
-            CompiledExpr::ApplyParts {
+            CompiledExpr::ApplyParts(CompiledApplyParts {
                 target, args, span, ..
-            } => match *target {
+            }) => match *target {
                 CallTargetSpec::Expr(tid) => {
                     self.cont_stack.push(Cont::ApplyPartsTarget { expr_id });
                     self.eval(tid)
@@ -3064,12 +3070,12 @@ impl<'a> Vm<'a> {
                     self.eval(*args)
                 }
             },
-            CompiledExpr::ApplyMessage {
+            CompiledExpr::ApplyMessage(CompiledApplyMessage {
                 target,
                 message,
                 span,
                 ..
-            } => match *target {
+            }) => match *target {
                 CallTargetSpec::Expr(tid) => {
                     self.cont_stack.push(Cont::ApplyMessageTarget { expr_id });
                     self.eval(tid)
@@ -3087,7 +3093,7 @@ impl<'a> Vm<'a> {
                     unreachable!("ApplyMessage never targets SuperConstruct");
                 }
             },
-            CompiledExpr::Index { target, .. } => {
+            CompiledExpr::Index(CompiledIndex { target, .. }) => {
                 self.cont_stack.push(Cont::IndexTarget { expr_id });
                 self.eval(*target)
             }
@@ -3095,12 +3101,12 @@ impl<'a> Vm<'a> {
             CompiledExpr::MakeClass(class_code_id) => {
                 self.start_make_class(*class_code_id, MakeClassAfter::Standalone)
             }
-            CompiledExpr::SuperGet {
+            CompiledExpr::SuperGet(CompiledSuperGet {
                 this_loc,
                 class_loc,
                 method_name,
                 span,
-            } => {
+            }) => {
                 let receiver = self.read_super_locs(*this_loc, *class_loc, span)?;
                 self.dispatch_receiver(
                     receiver,
@@ -3110,21 +3116,21 @@ impl<'a> Vm<'a> {
                     expr_id,
                 )
             }
-            CompiledExpr::SuperMethodCall {
+            CompiledExpr::SuperMethodCall(CompiledSuperMethodCall {
                 this_loc,
                 class_loc,
                 span,
                 ..
-            } => {
+            }) => {
                 let receiver = self.read_super_locs(*this_loc, *class_loc, span)?;
                 self.start_call_args(expr_id, receiver)
             }
-            CompiledExpr::StaticRef {
+            CompiledExpr::StaticRef(CompiledStaticRef {
                 target,
                 this_loc,
                 span,
                 ..
-            } => {
+            }) => {
                 let this_val = if let Some(loc) = this_loc {
                     self.read_implied_var(*loc, "this", span)?
                 } else {
@@ -3134,23 +3140,26 @@ impl<'a> Vm<'a> {
                     .push(Cont::StaticRefTarget { expr_id, this_val });
                 self.eval(*target)
             }
-            CompiledExpr::Return { expr, .. } => {
+            CompiledExpr::Return(CompiledReturn { expr, is_tail, .. }) => {
                 if let Some(eid) = expr {
                     self.cont_stack.push(Cont::Return { expr_id });
                     self.eval(*eid)
-                } else if self.is_tail_void_escape(None) {
+                } else if *is_tail {
                     Ok(VmAction::Value(None))
                 } else {
                     self.unwind(UnwindReason::Return(None))
                 }
             }
-            CompiledExpr::LocalBreak {
-                target_block, expr, ..
-            } => {
+            CompiledExpr::LocalBreak(CompiledLocalBreak {
+                target_block,
+                expr,
+                is_tail,
+                ..
+            }) => {
                 if let Some(eid) = expr {
                     self.cont_stack.push(Cont::LocalBreak { expr_id });
                     self.eval(*eid)
-                } else if self.is_tail_void_escape(Some(*target_block)) {
+                } else if *is_tail {
                     Ok(VmAction::Value(None))
                 } else {
                     self.unwind(UnwindReason::LocalBreak {
@@ -3296,51 +3305,6 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    /// Returns `true` when a value-less same-frame `break`/`return` is in tail
-    /// position of its target block (or enclosing function), matching JS
-    /// `TailBreaks`: every continuation strictly between the current expression
-    /// and the target's `BlockExit` (or `FnReturn`) is an unnamed-block
-    /// `BlockResult`, `TryCatch`, `TryFinally`, or an unnamed `Cont::Block`
-    /// whose final statement just completed with no `=>` result.
-    fn is_tail_void_escape(&self, target_block: Option<ExprId>) -> bool {
-        let code = &self.frame().code;
-        for cont in self.cont_stack.iter().rev() {
-            match cont {
-                Cont::BlockExit { block_expr_id, .. } => {
-                    return target_block == Some(*block_expr_id);
-                }
-                Cont::FnReturn { .. } => {
-                    return target_block.is_none();
-                }
-                Cont::BlockResult { .. }
-                | Cont::IfBranch { .. }
-                | Cont::TryCatch { .. }
-                | Cont::TryFinally { .. }
-                | Cont::TrySpan { .. } => {}
-                Cont::Block {
-                    stmts_expr: blk_id,
-                    next_stmt,
-                } => {
-                    if let CompiledExpr::Block {
-                        stmts,
-                        result: None,
-                        breaker: None,
-                        is_breaker_reachable: false,
-                        is_break_target: false,
-                        ..
-                    } = &code.exprs[blk_id.0 as usize]
-                        && *next_stmt == stmts.len()
-                    {
-                        continue;
-                    }
-                    return false;
-                }
-                _ => return false,
-            }
-        }
-        false
-    }
-
     /// Leaves what's being evaluated, for `reason`, up to where that's caught or ends, and
     /// returns how to go on from there. An `Err` of an error which is being unwound ends the
     /// run. So a handler or a `finally` is left for the next step to evaluate, though it be
@@ -3409,7 +3373,7 @@ impl<'a> Vm<'a> {
                             self.frame_mut().locals[slot as usize] =
                                 LocalSlot::Val(Some(RuntimeValue::Error(err_obj)));
                         }
-                        if let CompiledExpr::Try { span, .. } =
+                        if let CompiledExpr::Try(CompiledTry { span, .. }) =
                             &self.frame().code.exprs[try_expr_id.0 as usize]
                             && span_non_empty(span)
                         {
@@ -3738,11 +3702,12 @@ impl<'a> Vm<'a> {
         self.maybe_collect_gc(None);
 
         let code = Rc::clone(&self.frame().code);
-        let (stmts, result): (&[StmtId], Option<&CompiledBlockResult>) =
-            match &code.exprs[stmts_expr.0 as usize] {
-                CompiledExpr::Block { stmts, result, .. } => (stmts, result.as_ref()),
-                _ => unreachable!("Cont::Block points to CompiledExpr::Block"),
-            };
+        let (stmts, result): (&[StmtId], Option<&CompiledBlockResult>) = match &code.exprs
+            [stmts_expr.0 as usize]
+        {
+            CompiledExpr::Block(CompiledBlock { stmts, result, .. }) => (stmts, result.as_ref()),
+            _ => unreachable!("Cont::Block points to CompiledExpr::Block"),
+        };
 
         while next_stmt < stmts.len() {
             let sid = stmts[next_stmt];
@@ -3859,12 +3824,12 @@ impl<'a> Vm<'a> {
                         }
                     }
                 }
-                CompiledStmt::Const {
+                CompiledStmt::Const(CompiledConst {
                     guard,
                     value,
                     stmt_span,
                     ..
-                } => {
+                }) => {
                     let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
                     self.cont_stack.push(Cont::Block {
                         stmts_expr,
@@ -3876,24 +3841,24 @@ impl<'a> Vm<'a> {
                     });
                     return self.eval(*value);
                 }
-                CompiledStmt::Let {
+                CompiledStmt::Let(CompiledLet {
                     slot,
                     boxed,
                     guard,
                     value: None,
                     stmt_span,
                     ..
-                } => {
+                }) => {
                     let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
                     self.bind_let(*slot, *boxed, guard, None);
                     continue;
                 }
-                CompiledStmt::Let {
+                CompiledStmt::Let(CompiledLet {
                     guard,
                     value: Some(init),
                     stmt_span,
                     ..
-                } => {
+                }) => {
                     let guard = self.eval_stmt_guard(guard.as_ref(), stmt_span)?;
                     self.cont_stack.push(Cont::Block {
                         stmts_expr,
@@ -3905,9 +3870,9 @@ impl<'a> Vm<'a> {
                     });
                     return self.eval(*init);
                 }
-                CompiledStmt::Assign {
+                CompiledStmt::Assign(CompiledAssign {
                     value, guard_mode, ..
-                } => {
+                }) => {
                     let guard = match guard_mode {
                         AssignGuardMode::Normal | AssignGuardMode::PendingGuardedArg => None,
                         AssignGuardMode::CheckedConstInit { guard, .. }
@@ -3985,12 +3950,12 @@ impl<'a> Vm<'a> {
                 FinallyPending::Unwind(reason) => self.unwind(reason),
             },
             Cont::ThrowProblem { expr_id } => {
-                let CompiledExpr::Throw {
+                let CompiledExpr::Throw(CompiledThrow {
                     problem_span,
                     keywords,
                     span,
                     ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4027,11 +3992,11 @@ impl<'a> Vm<'a> {
                 self.unwind(UnwindReason::Error(err_obj))
             }
             Cont::ThrowKeywords { expr_id, problem } => {
-                let CompiledExpr::Throw {
+                let CompiledExpr::Throw(CompiledThrow {
                     keywords: Some((_, kw_span)),
                     span,
                     ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4114,13 +4079,13 @@ impl<'a> Vm<'a> {
                 self.unwind(UnwindReason::Error(err_obj))
             }
             Cont::LocalBreak { expr_id } => {
-                let CompiledExpr::LocalBreak {
+                let CompiledExpr::LocalBreak(CompiledLocalBreak {
                     target_block,
                     optional,
                     expr_span,
                     span,
                     ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4132,11 +4097,11 @@ impl<'a> Vm<'a> {
             }
             Cont::BlockResult { block_expr_id } => {
                 if val.is_none() {
-                    let CompiledExpr::Block {
+                    let CompiledExpr::Block(CompiledBlock {
                         result: Some(result),
                         span,
                         ..
-                    } = self.expr(block_expr_id)
+                    }) = self.expr(block_expr_id)
                     else {
                         unreachable!();
                     };
@@ -4151,13 +4116,13 @@ impl<'a> Vm<'a> {
             }
             Cont::Const { stmt_id, guard } => {
                 let code = Rc::clone(&self.frame().code);
-                let CompiledStmt::Const {
+                let CompiledStmt::Const(CompiledConst {
                     slot,
                     optional,
                     ref value_span,
                     ref stmt_span,
                     ..
-                } = code.stmts[stmt_id.0 as usize]
+                }) = code.stmts[stmt_id.0 as usize]
                 else {
                     unreachable!();
                 };
@@ -4179,14 +4144,14 @@ impl<'a> Vm<'a> {
             }
             Cont::Let { stmt_id, guard } => {
                 let code = Rc::clone(&self.frame().code);
-                let CompiledStmt::Let {
+                let CompiledStmt::Let(CompiledLet {
                     slot,
                     optional,
                     boxed,
                     value_span: Some(ref value_span),
                     ref stmt_span,
                     ..
-                } = code.stmts[stmt_id.0 as usize]
+                }) = code.stmts[stmt_id.0 as usize]
                 else {
                     unreachable!();
                 };
@@ -4271,7 +4236,8 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(Some(RuntimeValue::UserObject(obj))))
             }
             Cont::Unary { expr_id } => {
-                let CompiledExpr::Unary { op, ref span, .. } = *self.expr(expr_id) else {
+                let CompiledExpr::Unary(CompiledUnary { op, ref span, .. }) = *self.expr(expr_id)
+                else {
                     unreachable!();
                 };
                 let v = self.require_val(val, "the receiver of a method call", span)?;
@@ -4315,12 +4281,12 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(Some(out)))
             }
             Cont::BinaryLeft { expr_id } => {
-                let CompiledExpr::Binary {
+                let CompiledExpr::Binary(CompiledBinary {
                     left_span,
                     right,
                     span,
                     ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4332,12 +4298,12 @@ impl<'a> Vm<'a> {
                 self.eval(right)
             }
             Cont::BinaryRight { expr_id, left_val } => {
-                let CompiledExpr::Binary {
+                let CompiledExpr::Binary(CompiledBinary {
                     op,
                     ref right_span,
                     ref span,
                     ..
-                } = *self.expr(expr_id)
+                }) = *self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4424,13 +4390,13 @@ impl<'a> Vm<'a> {
                 Ok(VmAction::Value(out))
             }
             Cont::LogicalLeft { expr_id } => {
-                let CompiledExpr::Logical {
+                let CompiledExpr::Logical(CompiledLogical {
                     is_and,
                     ref left_span,
                     right,
                     ref span,
                     ..
-                } = *self.expr(expr_id)
+                }) = *self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4443,9 +4409,9 @@ impl<'a> Vm<'a> {
                 self.eval(right)
             }
             Cont::LogicalRight { expr_id } => {
-                let CompiledExpr::Logical {
+                let CompiledExpr::Logical(CompiledLogical {
                     right_span, span, ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4477,13 +4443,13 @@ impl<'a> Vm<'a> {
                 val.is_none(),
             ))))),
             Cont::IfTest { if_expr_id } => {
-                let CompiledExpr::If {
+                let CompiledExpr::If(CompiledIf {
                     ref test_span,
                     then_branch,
                     else_branch,
                     ref span,
                     ..
-                } = *self.expr(if_expr_id)
+                }) = *self.expr(if_expr_id)
                 else {
                     unreachable!();
                 };
@@ -4502,12 +4468,12 @@ impl<'a> Vm<'a> {
             Cont::IfBranch { .. } => Ok(VmAction::Value(val)),
             Cont::Get { expr_id } => {
                 let code = Rc::clone(&self.frame().code);
-                let CompiledExpr::Get {
+                let CompiledExpr::Get(CompiledGet {
                     name,
                     method_name,
                     span,
                     ..
-                } = &code.exprs[expr_id.0 as usize]
+                }) = &code.exprs[expr_id.0 as usize]
                 else {
                     unreachable!();
                 };
@@ -4583,9 +4549,9 @@ impl<'a> Vm<'a> {
                 self.advance_call_args(state)
             }
             Cont::ApplyPartsTarget { expr_id } => {
-                let CompiledExpr::ApplyParts {
+                let CompiledExpr::ApplyParts(CompiledApplyParts {
                     name, args, span, ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4600,13 +4566,13 @@ impl<'a> Vm<'a> {
                 self.eval(args)
             }
             Cont::ApplyPartsArgs { expr_id, receiver } => {
-                let CompiledExpr::ApplyParts {
+                let CompiledExpr::ApplyParts(CompiledApplyParts {
                     name,
                     args_span,
                     keywords,
                     span,
                     ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4628,12 +4594,12 @@ impl<'a> Vm<'a> {
                 receiver_and_args,
             } => {
                 let (receiver, args_val) = *receiver_and_args;
-                let CompiledExpr::ApplyParts {
+                let CompiledExpr::ApplyParts(CompiledApplyParts {
                     name,
                     keywords: Some((_, kw_span)),
                     span,
                     ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4657,7 +4623,9 @@ impl<'a> Vm<'a> {
                 self.finish_apply_parts(expr_id, receiver, args_val, record_map(&kw_val))
             }
             Cont::ApplyMessageTarget { expr_id } => {
-                let CompiledExpr::ApplyMessage { message, span, .. } = self.expr(expr_id) else {
+                let CompiledExpr::ApplyMessage(CompiledApplyMessage { message, span, .. }) =
+                    self.expr(expr_id)
+                else {
                     unreachable!();
                 };
                 let recv = self.require_val(val, "the receiver of an applied message", span)?;
@@ -4669,9 +4637,9 @@ impl<'a> Vm<'a> {
                 self.eval(message)
             }
             Cont::ApplyMessageMsg { expr_id, receiver } => {
-                let CompiledExpr::ApplyMessage {
+                let CompiledExpr::ApplyMessage(CompiledApplyMessage {
                     message_span, span, ..
-                } = self.expr(expr_id)
+                }) = self.expr(expr_id)
                 else {
                     unreachable!();
                 };
@@ -4713,7 +4681,8 @@ impl<'a> Vm<'a> {
                 self.dispatch_receiver(receiver, Some(msg_name), pos_args, keywords, expr_id)
             }
             Cont::IndexTarget { expr_id } => {
-                let CompiledExpr::Index { key, span, .. } = self.expr(expr_id) else {
+                let CompiledExpr::Index(CompiledIndex { key, span, .. }) = self.expr(expr_id)
+                else {
                     unreachable!();
                 };
                 let receiver = self.require_val(val, "the receiver of a bracket form", span)?;
@@ -4722,7 +4691,8 @@ impl<'a> Vm<'a> {
                 self.eval(key)
             }
             Cont::IndexKey { expr_id, receiver } => {
-                let CompiledExpr::Index { key_span, span, .. } = self.expr(expr_id) else {
+                let CompiledExpr::Index(CompiledIndex { key_span, span, .. }) = self.expr(expr_id)
+                else {
                     unreachable!();
                 };
                 let kv = self.require_val(val, "a bracket key", span_or(key_span, span))?;
@@ -4756,12 +4726,12 @@ impl<'a> Vm<'a> {
             }
             Cont::Return { expr_id } => {
                 if val.is_none() {
-                    let CompiledExpr::Return {
+                    let CompiledExpr::Return(CompiledReturn {
                         optional,
                         expr_span,
                         span,
                         ..
-                    } = self.expr(expr_id)
+                    }) = self.expr(expr_id)
                     else {
                         unreachable!();
                     };
@@ -4809,7 +4779,7 @@ impl<'a> Vm<'a> {
         new_val: Option<RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
         let code = Rc::clone(&self.frame().code);
-        let CompiledStmt::Assign {
+        let CompiledStmt::Assign(CompiledAssign {
             target,
             ref name,
             optional,
@@ -4819,7 +4789,7 @@ impl<'a> Vm<'a> {
             member_kind,
             ref guard_mode,
             ..
-        } = code.stmts[stmt_id.0 as usize]
+        }) = code.stmts[stmt_id.0 as usize]
         else {
             unreachable!();
         };
@@ -4933,12 +4903,12 @@ impl<'a> Vm<'a> {
         args_val: RuntimeValue,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
-        let CompiledExpr::ApplyParts {
+        let CompiledExpr::ApplyParts(CompiledApplyParts {
             name,
             args_span,
             span,
             ..
-        } = self.expr(expr_id)
+        }) = self.expr(expr_id)
         else {
             unreachable!();
         };
@@ -5066,12 +5036,12 @@ impl<'a> Vm<'a> {
         let idx = state.next_idx - 1;
         let (use_desc, arg_span) = if let Some((_, arg_span)) = pos_args.get(idx) {
             let use_desc = match expr {
-                CompiledExpr::MethodCall {
+                CompiledExpr::MethodCall(CompiledMethodCall {
                     is_escape_call: true,
                     ..
-                } => "the value of a `break` or `return`",
-                CompiledExpr::MessageLiteral { .. } => "a message argument",
-                CompiledExpr::SuperConstruct { .. } => "a method argument",
+                }) => "the value of a `break` or `return`",
+                CompiledExpr::MessageLiteral(CompiledMessageLiteral { .. }) => "a message argument",
+                CompiledExpr::SuperConstruct(CompiledSuperConstruct { .. }) => "a method argument",
                 _ => arg_use_desc(method_name_of(expr)),
             };
             (use_desc, arg_span)
@@ -5179,7 +5149,7 @@ impl<'a> Vm<'a> {
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
         let expr = self.expr(expr_id);
-        if let CompiledExpr::MessageLiteral { name, .. } = expr {
+        if let CompiledExpr::MessageLiteral(CompiledMessageLiteral { name, .. }) = expr {
             let msg_name = name.clone();
             return self.make_message(expr_id, msg_name, pos_args, keywords);
         }
@@ -7758,12 +7728,12 @@ impl<'a> Vm<'a> {
         target_val: Option<RuntimeValue>,
         this_val: Option<RuntimeValue>,
     ) -> Result<VmAction, EvalError> {
-        let CompiledExpr::StaticRef {
+        let CompiledExpr::StaticRef(CompiledStaticRef {
             name: member_name,
             stands_in,
             span,
             ..
-        } = self.expr(expr_id)
+        }) = self.expr(expr_id)
         else {
             unreachable!();
         };
@@ -7883,11 +7853,11 @@ impl<'a> Vm<'a> {
             Cont::Const { stmt_id, .. }
             | Cont::Let { stmt_id, .. }
             | Cont::Assign { stmt_id, .. } => match &code.stmts[stmt_id.0 as usize] {
-                CompiledStmt::Const { stmt_span, .. }
-                | CompiledStmt::Let { stmt_span, .. }
-                | CompiledStmt::Assign {
+                CompiledStmt::Const(CompiledConst { stmt_span, .. })
+                | CompiledStmt::Let(CompiledLet { stmt_span, .. })
+                | CompiledStmt::Assign(CompiledAssign {
                     span: stmt_span, ..
-                } => stmt_span,
+                }) => stmt_span,
                 _ => unreachable!(),
             },
             Cont::MakeClassSuper { class_code_id, .. } => {
@@ -9094,21 +9064,21 @@ fn binary_op_method_name(op: BinaryOp) -> Option<&'static str> {
 
 fn call_args_of(expr: &CompiledExpr) -> (&[PosArg], &[KwArg]) {
     match expr {
-        CompiledExpr::Call {
+        CompiledExpr::Call(CompiledCall {
             pos_args, kw_args, ..
-        }
-        | CompiledExpr::MethodCall {
+        })
+        | CompiledExpr::MethodCall(CompiledMethodCall {
             pos_args, kw_args, ..
-        }
-        | CompiledExpr::MessageLiteral {
+        })
+        | CompiledExpr::MessageLiteral(CompiledMessageLiteral {
             pos_args, kw_args, ..
-        }
-        | CompiledExpr::SuperConstruct {
+        })
+        | CompiledExpr::SuperConstruct(CompiledSuperConstruct {
             pos_args, kw_args, ..
-        }
-        | CompiledExpr::SuperMethodCall {
+        })
+        | CompiledExpr::SuperMethodCall(CompiledSuperMethodCall {
             pos_args, kw_args, ..
-        } => (pos_args, kw_args),
+        }) => (pos_args, kw_args),
         _ => unreachable!("expected call/message expr"),
     }
 }
@@ -9116,9 +9086,8 @@ fn call_args_of(expr: &CompiledExpr) -> (&[PosArg], &[KwArg]) {
 /// Returns the name of the method which `expr` calls, or `None` if it calls a value.
 fn method_name_of(expr: &CompiledExpr) -> Option<&Wtf8String> {
     match expr {
-        CompiledExpr::MethodCall { name, .. } | CompiledExpr::SuperMethodCall { name, .. } => {
-            Some(name)
-        }
+        CompiledExpr::MethodCall(CompiledMethodCall { name, .. })
+        | CompiledExpr::SuperMethodCall(CompiledSuperMethodCall { name, .. }) => Some(name),
         _ => None,
     }
 }
