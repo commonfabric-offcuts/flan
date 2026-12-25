@@ -1266,17 +1266,27 @@ mod tests {
                         assert_eq!(joined.as_ascii(), other.as_ascii());
                     }
 
-                    for hay in [&*whole, &one] {
-                        assert_eq!(hay.locate(&two, 0), hay.locate(&expected, 0));
+                    // What it is looked for in: text which has it, and is all ASCII
+                    // if it is; and text which has the low byte of each of its
+                    // code points instead.
+                    let around = text(&[&[0x78], part, &[0x79]].concat());
+                    let low_bytes: Vec<u32> = part.iter().map(|&cp| cp & 0xff).collect();
+                    let low_bytes = text(&low_bytes);
+                    for hay in [&*whole, &one, &around, &low_bytes] {
                         let last = hay.code_point_len();
+                        assert_eq!(hay.locate(&two, 0), hay.locate(&expected, 0));
                         assert_eq!(
                             hay.locate_last(&two, last),
                             hay.locate_last(&expected, last)
                         );
-                        assert_eq!(hay.has_at(&two, 1), hay.has_at(&expected, 1));
+                        for at in [0, 1] {
+                            assert_eq!(hay.has_at(&two, at), hay.has_at(&expected, at));
+                        }
                     }
-                    let ascii = Wtf8String::from("bbb");
-                    assert_eq!(ascii.locate(&two, 0), ascii.locate(&expected, 0));
+                    assert_eq!(around.locate(&two, 1), Some(1));
+                    assert_eq!(around.locate_last(&two, 1), Some(1));
+                    assert!(around.has_at(&two, 1));
+                    assert_eq!(low_bytes.has_at(&two, 0), low_bytes == expected);
 
                     if is_shared(&two) {
                         shared += 1;
