@@ -600,7 +600,7 @@ impl Wtf8String {
             } => (last_wide - start) as usize,
             _ => usize::MAX,
         };
-        last_in(start..end, known, |i| !is_ascii(cps[i]))
+        last_in(cps, start..end, known, |&cp| !is_ascii(cp))
     }
 
     /// Makes a slice which shares this text's storage, or returns `None` if it is

@@ -992,9 +992,12 @@ impl SparseRuntimeArray {
     /// Returns the elements and holes in `from..to`, as an array.
     pub(crate) fn slice(&self, from: usize, to: usize) -> Result<RuntimeValue, RuntimeError> {
         let shown = self.position(from)..self.position(to);
-        let last_object = last_in(shown.clone(), self.last_object, |pos| {
-            !matches!(self.stored[pos].1, RuntimeValue::Data(_))
-        });
+        let last_object = last_in(
+            &self.stored,
+            shown.clone(),
+            self.last_object,
+            |(_, value)| !matches!(value, RuntimeValue::Data(_)),
+        );
 
         if let Some(last_object) = last_object
             && shares_storage(shown.len(), self.stored.len())

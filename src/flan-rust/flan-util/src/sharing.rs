@@ -28,22 +28,24 @@ pub const fn shares_storage(shown: usize, stored: usize) -> bool {
     shown >= stored.div_ceil(2)
 }
 
-/// Finds the last index in `range` for which `is_sought` is true. `known` is the
-/// last one before an end which `range` doesn't go past, or, if that isn't known,
-/// any number not less than the end of `range`.
+/// Finds the index of the last of `items[range]` for which `is_sought` is true.
+/// `known` is that of the last one before an end which `range` doesn't go past,
+/// or, if that isn't known, any number not less than the end of `range`.
 ///
 /// It looks at nothing if `known` is before the end of `range`. So where it is
 /// recorded for each slice, going through a whole value by taking the rest again
 /// and again, or by taking the last item off, looks at each item once at most.
-pub fn last_in(
-    mut range: Range<usize>,
+pub fn last_in<T>(
+    items: &[T],
+    range: Range<usize>,
     known: usize,
-    is_sought: impl Fn(usize) -> bool,
+    is_sought: impl Fn(&T) -> bool,
 ) -> Option<usize> {
     if known < range.end {
         (known >= range.start).then_some(known)
     } else {
-        range.rfind(|&i| is_sought(i))
+        let last = items[range.clone()].iter().rposition(is_sought)?;
+        Some(range.start + last)
     }
 }
 
@@ -64,18 +66,19 @@ mod tests {
     fn finds_the_last_with_and_without_knowing_it() {
         const LEN: usize = 6;
         for sought in 0..1u32 << LEN {
-            let is_sought = |i: usize| sought & (1 << i) != 0;
-            let last_before = |end: usize| (0..end).rfind(|&i| is_sought(i));
+            let items: Vec<bool> = (0..LEN).map(|i| sought & (1 << i) != 0).collect();
+            let last = |range, known| last_in(&items, range, known, |&is_sought| is_sought);
+            let last_before = |end: usize| (0..end).rfind(|&i| items[i]);
             for end in 0..=LEN {
                 for start in 0..=end {
                     let expected = last_before(end).filter(|&i| i >= start);
                     for known_end in end..=LEN {
                         // A slice up to `known_end` which has one records it.
                         if let Some(known) = last_before(known_end) {
-                            assert_eq!(last_in(start..end, known, is_sought), expected);
+                            assert_eq!(last(start..end, known), expected);
                         }
                     }
-                    assert_eq!(last_in(start..end, usize::MAX, is_sought), expected);
+                    assert_eq!(last(start..end, usize::MAX), expected);
                 }
             }
         }
