@@ -21,7 +21,8 @@ use flan_util::{
 use num_bigint::BigInt;
 
 use crate::problem_err;
-use crate::runtime_value::RuntimeValue;
+use crate::runtime_array::ArrayView;
+use crate::runtime_value::{RuntimeValue, ValueRef};
 
 use super::json::{
     JsonNode, JsonScanner, JsonTokKind, LocatedNode, ValRef, format_visible_cp, json_float_text,
@@ -807,9 +808,9 @@ pub(super) fn write_fvj1_value(
                         }
                         sink.emit(SpanKind::Delimiter, "[");
                         stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("]")));
-                        let mut pieces: Vec<Result<&RuntimeValue, usize>> = Vec::new();
+                        let mut pieces: Vec<Result<ValueRef<'_>, usize>> = Vec::new();
                         let mut cursor = 0usize;
-                        for (idx, elem) in arr.entries() {
+                        for (idx, elem) in ArrayView::Runtime(arr).elements() {
                             if idx > cursor {
                                 pieces.push(Err(idx - cursor));
                             }
@@ -829,7 +830,7 @@ pub(super) fn write_fvj1_value(
                             }
                             match piece {
                                 Ok(elem) => stack.push(Fvj1WriteTask::Encode {
-                                    val: ValRef::Runtime(elem),
+                                    val: ValRef::from(elem),
                                     levels: levels - 1,
                                     literal: false,
                                 }),

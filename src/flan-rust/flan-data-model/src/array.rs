@@ -16,13 +16,13 @@ use flan_util::tree::{Leaf, Parts, Tree};
 use crate::problem::{MAX_ARRAY_LENGTH, RuntimeError};
 use crate::value::{Value, drop_array_parts, fmt_array_debug};
 
-/// The most elements in one piece of an array.
+/// The most elements in one piece of an array, here and in an array which holds objects too.
 ///
 /// With longer ones, finding an element by its index takes fewer steps, and so does
 /// going through all of an array; with shorter ones, there is less to copy for each
 /// array made of another. In whole Flan programs, any from 16 to 64 does about as
 /// well as another. At 128, what is copied begins to tell.
-const MAX_PIECE: usize = 32;
+pub const MAX_PIECE: usize = 32;
 
 /// A piece of an array. A run of elements next to a run of holes is always a piece
 /// of its own, however short, so that finding an element in it takes no search.
@@ -201,8 +201,14 @@ impl FabricArray {
     }
 
     /// Iterates over the elements alone, each with its index.
-    pub(crate) fn elements(&self) -> ArrayElements<'_> {
-        ArrayElements(self.items())
+    pub fn elements(&self) -> ArrayElements<'_> {
+        self.elements_from(0)
+    }
+
+    /// Iterates like [`elements`](Self::elements), but over just those at index `from`
+    /// and after it.
+    pub fn elements_from(&self, from: usize) -> ArrayElements<'_> {
+        ArrayElements(self.items_from(from))
     }
 
     /// Returns the elements and holes in `from..to`, as an array. It is one of its
@@ -249,16 +255,11 @@ impl FabricArray {
         Ok(Self::new(before.join(slots.tree()).join(&after).apart()))
     }
 
-    /// Returns the `entry_pos`-th present `(index, &Value)` pair in index
-    /// order, or `None` if `entry_pos >= self.size()`.
-    pub fn present_at(&self, entry_pos: usize) -> Option<(usize, &Value)> {
-        match self.tree().leaf_with(entry_pos) {
-            (ArrayPiece::Elements(values), start, before) => {
-                let at = entry_pos - before;
-                Some((start + at, values.get(at)?))
-            }
-            (ArrayPiece::Holes(_), ..) => None,
-        }
+    /// Makes this an array of its own, which isn't the same by
+    /// [identity](Value::same_identity) as any other.
+    pub fn apart(mut self) -> Self {
+        let tree = self.tree.take().expect("an array in use has a tree");
+        Self::new(tree.apart())
     }
 
     /// Returns `true` if `self` and `other` are the same array, and not just
@@ -322,15 +323,29 @@ impl<'a> Iterator for ArrayItems<'a> {
 }
 
 /// Resumable iterator over a [`FabricArray`]'s elements, without its holes.
-pub(crate) struct ArrayElements<'a>(ArrayItems<'a>);
+pub struct ArrayElements<'a>(ArrayItems<'a>);
 
 impl ArrayElements<'_> {
+    /// Returns the index up to which it has gone. What it gives next is at that index or
+    /// after it.
+    pub fn index(&self) -> usize {
+        self.0.cursor
+    }
+
     /// Passes over what comes next in both this and `other` if it is the same storage
-    /// at the same place, as most of an array made out of another is.
+    /// at the same index, as most of an array made out of another is.
     pub(crate) fn skip_shared(&mut self, other: &mut Self) {
+        if self.index() == other.index() {
+            self.skip_shared_anywhere(other);
+        }
+    }
+
+    /// Like [`skip_shared`](Self::skip_shared), but wherever the two are in their arrays,
+    /// which may be parts of longer ones.
+    pub fn skip_shared_anywhere(&mut self, other: &mut Self) {
         let (a, b) = (&mut self.0, &mut other.0);
-        while a.values.is_empty() && a.cursor == b.cursor {
-            let count = a.tree.shared_at(b.tree, a.cursor);
+        while a.values.is_empty() && b.values.is_empty() {
+            let count = a.tree.shared_at(a.cursor, b.tree, b.cursor);
             if count == 0 {
                 break;
             }
@@ -440,19 +455,14 @@ impl FabricArrayBuilder {
         }
     }
 
-    /// Gives up building, and returns the elements so far, each with its index.
-    pub fn into_entries(mut self) -> Vec<(usize, Value)> {
-        self.finish_last();
-        let mut entries = Vec::new();
-        let mut start = 0;
-        for piece in self.pieces {
-            let len = piece.len();
-            if let ArrayPiece::Elements(values) = piece {
-                entries.extend(values.into_iter().zip(start..).map(|(v, i)| (i, v)));
-            }
-            start += len;
-        }
-        entries
+    /// Gives up building, and returns what there is so far: an array, or `None` if that
+    /// would be empty, and then the elements after it, fewer than [`MAX_PIECE`], which
+    /// aren't in a piece yet.
+    pub fn into_unfinished(self) -> (Option<FabricArray>, Vec<Value>) {
+        (
+            Tree::from_leaves(self.pieces).map(FabricArray::new),
+            self.last,
+        )
     }
 
     /// Finishes building and returns the immutable [`FabricArray`].
@@ -514,10 +524,6 @@ mod tests {
             let expected = slots.get(i).copied().flatten();
             assert_eq!(array.get(i).map(int_of), expected);
         }
-        for i in 0..=elements.len() {
-            let got = array.present_at(i).map(|(i, v)| (i, int_of(v)));
-            assert_eq!(got, elements.get(i).copied());
-        }
 
         // Its pieces are no longer than they may be, nor more than are needed.
         let (mut at, mut before) = (0, None::<&ArrayPiece>);
@@ -552,6 +558,9 @@ mod tests {
                 }
             }
             assert_eq!(next, slots.len());
+
+            let got = array.elements_from(from).map(|(i, v)| (i, int_of(v)));
+            assert!(got.eq(elements.iter().copied().filter(|(i, _)| *i >= from)));
         }
     }
 
@@ -633,7 +642,6 @@ mod tests {
         }
         assert_eq!(builder.len(), slots.len());
 
-        let entries = slots.iter().flatten().map(|&i| (i, i));
         let array = builder.build();
         check(&array, &slots);
 
@@ -644,8 +652,12 @@ mod tests {
                 ArrayItem::Holes { count, .. } => builder.push_holes(count as u64).unwrap(),
             }
         }
-        let got = builder.into_entries();
-        assert!(got.iter().map(|(i, v)| (*i, int_of(v))).eq(entries));
+        let (before, last) = builder.into_unfinished();
+        let (first_slots, last_slots) = slots.split_at(slots.len() - last.len());
+        assert!(last.len() < MAX_PIECE);
+        check(&before.unwrap(), first_slots);
+        assert!(last.iter().map(|v| Some(int_of(v))).eq(last_slots.to_vec()));
+        assert!(FabricArrayBuilder::new().into_unfinished().0.is_none());
     }
 
     #[test]
@@ -678,7 +690,7 @@ mod tests {
         assert_eq!((both.len(), both.size()), (MAX_ARRAY_LENGTH, 2));
         assert_eq!(both.get(last).map(int_of), Some(2));
         assert_eq!(both.first_hole(), Some(1));
-        assert_eq!(both.present_at(1).map(|(i, _)| i), Some(last));
+        assert!(both.elements().map(|(i, _)| i).eq([0, last]));
 
         let rest = both.slice(1, MAX_ARRAY_LENGTH);
         assert_eq!((rest.len(), rest.size()), (last, 1));

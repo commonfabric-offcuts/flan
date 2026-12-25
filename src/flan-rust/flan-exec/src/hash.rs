@@ -14,7 +14,8 @@ use flan_data_model::{
 use flan_util::{FlanString, FlanStringAtom};
 
 use crate::problem_err;
-use crate::runtime_value::{RuntimeValue, SparseRuntimeArray};
+use crate::runtime_array::{ArrayElements, ArrayView};
+use crate::runtime_value::{RuntimeValue, ValueRef};
 use crate::session::{EvalError, InterruptSource};
 
 /// Chunk size (64 KiB) between interrupt checks when hashing large byte/text
@@ -120,18 +121,14 @@ fn hash_fid1_or_flan(
     identity: bool,
     interrupt: Option<&InterruptSource>,
 ) -> Result<Value, EvalError> {
-    enum WalkItem<'a> {
-        Data(&'a Value),
-        Runtime(&'a RuntimeValue),
-    }
-
     enum Frame<'a> {
         DataArray(ArrayItems<'a>),
         DataRecord(btree_map::Iter<'a, FlanStringAtom, Value>),
         DataMessageKeywords(&'a FabricRecord),
         RuntimeArray {
-            array: &'a SparseRuntimeArray,
-            pos: usize,
+            elements: ArrayElements<'a>,
+            len: usize,
+            /// The index after the last slot which is written.
             cursor: usize,
         },
         RuntimeRecord(btree_map::Iter<'a, FlanStringAtom, RuntimeValue>),
@@ -144,7 +141,7 @@ fn hash_fid1_or_flan(
     }
 
     let mut stack: Vec<Frame<'_>> = Vec::new();
-    let mut next: Option<WalkItem<'_>> = Some(WalkItem::Runtime(root));
+    let mut next: Option<ValueRef<'_>> = Some(ValueRef::Runtime(root));
     let mut steps: u32 = 0;
 
     loop {
@@ -155,7 +152,7 @@ fn hash_fid1_or_flan(
 
         if let Some(item) = next.take() {
             match item {
-                WalkItem::Runtime(RuntimeValue::Data(v)) | WalkItem::Data(v) => match v {
+                ValueRef::Runtime(RuntimeValue::Data(v)) | ValueRef::Data(v) => match v {
                     Value::Null => writer.write_byte(hash_tags::NULL),
                     Value::Undefined => writer.write_byte(hash_tags::UNDEFINED),
                     Value::Boolean(b) => {
@@ -216,7 +213,7 @@ fn hash_fid1_or_flan(
                     Value::Pickle(p) => {
                         writer.write_byte(hash_tags::PICKLE);
                         write_string_checked(&mut writer, p.tag(), identity, interrupt)?;
-                        next = Some(WalkItem::Data(p.payload()));
+                        next = Some(ValueRef::Data(p.payload()));
                     }
                     Value::Message(m) => {
                         writer.write_byte(hash_tags::MESSAGE);
@@ -226,7 +223,7 @@ fn hash_fid1_or_flan(
                         stack.push(Frame::DataArray(m.args().items()));
                     }
                 },
-                WalkItem::Runtime(rv) => match rv {
+                ValueRef::Runtime(rv) => match rv {
                     RuntimeValue::Data(_) => unreachable!("handled in arm above"),
                     RuntimeValue::Iota(iota) => {
                         if !identity {
@@ -240,8 +237,8 @@ fn hash_fid1_or_flan(
                     RuntimeValue::RuntimeArray(arr) => {
                         writer.write_byte(hash_tags::ARRAY);
                         stack.push(Frame::RuntimeArray {
-                            array: arr,
-                            pos: 0,
+                            elements: ArrayView::Runtime(arr).elements(),
+                            len: arr.len(),
                             cursor: 0,
                         });
                     }
@@ -252,13 +249,13 @@ fn hash_fid1_or_flan(
                     RuntimeValue::RuntimePickle(p) => {
                         writer.write_byte(hash_tags::PICKLE);
                         write_string_checked(&mut writer, &p.tag, identity, interrupt)?;
-                        next = Some(WalkItem::Runtime(&p.payload));
+                        next = Some(ValueRef::Runtime(&p.payload));
                     }
                     RuntimeValue::RuntimeMessage(m) => {
                         writer.write_byte(hash_tags::MESSAGE);
                         write_string_checked(&mut writer, &m.name, identity, interrupt)?;
                         stack.push(Frame::RuntimeMessageKeywords(&m.keywords));
-                        next = Some(WalkItem::Runtime(&m.args));
+                        next = Some(ValueRef::Runtime(&m.args));
                     }
                     RuntimeValue::Class(_)
                     | RuntimeValue::Intrinsics { .. }
@@ -312,7 +309,7 @@ fn hash_fid1_or_flan(
             Frame::RuntimeMessageKeywords(kw_val) => {
                 let kw_val = *kw_val;
                 stack.pop();
-                next = Some(WalkItem::Runtime(kw_val));
+                next = Some(ValueRef::Runtime(kw_val));
             }
             Frame::DataArray(items) => {
                 let mut pushed = false;
@@ -323,7 +320,7 @@ fn hash_fid1_or_flan(
                             writer.write_leb128(count as u64);
                         }
                         ArrayItem::Value { value, .. } => {
-                            next = Some(WalkItem::Data(value));
+                            next = Some(ValueRef::Data(value));
                             pushed = true;
                             break;
                         }
@@ -337,28 +334,26 @@ fn hash_fid1_or_flan(
             Frame::DataRecord(iter) => {
                 if let Some((key, value)) = iter.next() {
                     write_string_checked(&mut writer, key, identity, interrupt)?;
-                    next = Some(WalkItem::Data(value));
+                    next = Some(ValueRef::Data(value));
                 } else {
                     writer.write_byte(hash_tags::END);
                     stack.pop();
                 }
             }
-            Frame::RuntimeArray { array, pos, cursor } => {
-                if let Some((idx, val)) = array.present_at(*pos) {
-                    if *cursor < idx {
-                        writer.write_byte(hash_tags::HOLE);
-                        writer.write_leb128((idx - *cursor) as u64);
-                        *cursor = idx;
-                    } else {
-                        *pos += 1;
-                        *cursor = idx + 1;
-                        next = Some(WalkItem::Runtime(val));
-                    }
-                } else if *cursor < array.len() {
+            Frame::RuntimeArray {
+                elements,
+                len,
+                cursor,
+            } => {
+                let element = elements.next();
+                let index = element.map_or(*len, |(index, _)| index);
+                if index > *cursor {
                     writer.write_byte(hash_tags::HOLE);
-                    writer.write_leb128((array.len() - *cursor) as u64);
-                    *cursor = array.len();
-                } else {
+                    writer.write_leb128((index - *cursor) as u64);
+                }
+                *cursor = index + 1;
+                next = element.map(|(_, value)| value);
+                if next.is_none() {
                     writer.write_byte(hash_tags::END);
                     stack.pop();
                 }
@@ -366,7 +361,7 @@ fn hash_fid1_or_flan(
             Frame::RuntimeRecord(iter) => {
                 if let Some((key, value)) = iter.next() {
                     write_string_checked(&mut writer, key, identity, interrupt)?;
-                    next = Some(WalkItem::Runtime(value));
+                    next = Some(ValueRef::Runtime(value));
                 } else {
                     writer.write_byte(hash_tags::END);
                     stack.pop();
@@ -393,9 +388,8 @@ mod tests {
 
     use super::*;
     use crate::formats::{parse_fvj1_for_test, parse_json_for_test};
-    use crate::runtime_value::{
-        IotaObject, RuntimeArrayBuilder, RuntimeMessageObject, stringify_runtime_debug,
-    };
+    use crate::runtime_array::RuntimeArrayBuilder;
+    use crate::runtime_value::{IotaObject, RuntimeMessageObject, stringify_runtime_debug};
     use crate::session::Session;
 
     fn to_hex(bytes: &[u8]) -> String {
@@ -627,6 +621,26 @@ mod tests {
                 "]"
             )
         );
+    }
+
+    #[test]
+    fn hashes_each_place_of_holes_beside_an_object_differently() {
+        let shapes: Vec<[usize; 3]> = (0..27).map(|n| [n / 9, n / 3 % 3, n % 3]).collect();
+        let hash_of = |[before, between, after]: [usize; 3]| {
+            let mut builder = RuntimeArrayBuilder::new();
+            let object = RuntimeValue::Iota(IotaObject::in_vat(1, crate::vats::VatId::ROOT, None));
+            builder.push_holes(before).unwrap();
+            builder.push(object).unwrap();
+            builder.push_holes(between).unwrap();
+            builder.push(RuntimeValue::Data(Value::int(1))).unwrap();
+            builder.push_holes(after).unwrap();
+            let array = builder.finish().unwrap();
+            let hash = hash_runtime_value(&array, &FlanStringAtom::from("flan"), None).unwrap();
+            format!("{hash:?}")
+        };
+        let hashes: std::collections::HashSet<String> =
+            shapes.iter().map(|shape| hash_of(*shape)).collect();
+        assert_eq!(hashes.len(), shapes.len());
     }
 
     #[test]

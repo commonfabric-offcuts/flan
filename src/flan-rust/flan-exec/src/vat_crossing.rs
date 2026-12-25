@@ -26,10 +26,10 @@ use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
 use crate::heap::SessionHeap;
 use crate::methods::record_map;
 use crate::problem_err;
+use crate::runtime_array::RuntimeArrayObject;
 use crate::runtime_value::{
     BuiltinClass, ClassObject, ErrorObject, ErrorStack, IotaObject, RawStackFrame,
-    RuntimeArrayBuilder, RuntimeMessageObject, RuntimePickleObject, RuntimeRecordObject,
-    RuntimeValue, SparseRuntimeArray,
+    RuntimeMessageObject, RuntimePickleObject, RuntimeRecordObject, RuntimeValue,
 };
 use crate::session::EvalError;
 use crate::source::SourceEntry;
@@ -197,11 +197,11 @@ fn forwarder_for(
 enum CrossFrame {
     Array {
         cur_from: VatId,
-        orig: Arc<SparseRuntimeArray>,
-        entries: Vec<(usize, RuntimeValue)>,
-        next_idx: usize,
-        builder: RuntimeArrayBuilder,
-        cursor: usize,
+        orig: RuntimeArrayObject,
+        /// Its elements which aren't data. Data crosses as it is.
+        objects: Vec<RuntimeValue>,
+        /// What the first of those are on the other side.
+        crossed: Vec<RuntimeValue>,
         changed: bool,
     },
     Record {
@@ -269,27 +269,19 @@ pub(crate) fn cross_value(
                 }
                 match val {
                     RuntimeValue::Data(_) => unreachable!(),
-                    RuntimeValue::RuntimeArray(ref arr) => {
-                        let entries: Vec<(usize, RuntimeValue)> =
-                            arr.entries().map(|(i, v)| (i, v.clone())).collect();
-                        if entries.is_empty() {
-                            step = CrossStep::Done(val);
-                        } else {
-                            let first_val = entries[0].1.clone();
-                            frames.push(CrossFrame::Array {
-                                cur_from,
-                                orig: Arc::clone(arr),
-                                entries,
-                                next_idx: 0,
-                                builder: RuntimeArrayBuilder::new(),
-                                cursor: 0,
-                                changed: false,
-                            });
-                            step = CrossStep::Enter {
-                                val: first_val,
-                                cur_from,
-                            };
-                        }
+                    RuntimeValue::RuntimeArray(orig) => {
+                        let objects: Vec<RuntimeValue> = orig.objects().cloned().collect();
+                        step = CrossStep::Enter {
+                            val: objects[0].clone(),
+                            cur_from,
+                        };
+                        frames.push(CrossFrame::Array {
+                            cur_from,
+                            orig,
+                            crossed: Vec::with_capacity(objects.len()),
+                            objects,
+                            changed: false,
+                        });
                     }
                     RuntimeValue::RuntimeRecord(ref map) => {
                         let entries: Vec<(FlanStringAtom, RuntimeValue)> =
@@ -363,51 +355,31 @@ pub(crate) fn cross_value(
                     CrossFrame::Array {
                         cur_from,
                         orig,
-                        entries,
-                        next_idx,
-                        mut builder,
-                        mut cursor,
+                        objects,
+                        mut crossed,
                         mut changed,
                     } => {
-                        let (elem_idx, ref orig_elem) = entries[next_idx];
-                        if !result.same_identity(orig_elem) {
-                            changed = true;
-                        }
-                        if elem_idx > cursor {
-                            builder
-                                .push_holes(elem_idx - cursor)
-                                .expect("crossed array fits limit");
-                        }
-                        builder.push(result).expect("crossed array fits limit");
-                        cursor = elem_idx + 1;
+                        changed |= !result.same_identity(&objects[crossed.len()]);
+                        crossed.push(result);
 
-                        let next = next_idx + 1;
-                        if next < entries.len() {
-                            let next_val = entries[next].1.clone();
+                        if let Some(next) = objects.get(crossed.len()) {
+                            step = CrossStep::Enter {
+                                val: next.clone(),
+                                cur_from,
+                            };
                             frames.push(CrossFrame::Array {
                                 cur_from,
                                 orig,
-                                entries,
-                                next_idx: next,
-                                builder,
-                                cursor,
+                                objects,
+                                crossed,
                                 changed,
                             });
-                            step = CrossStep::Enter {
-                                val: next_val,
-                                cur_from,
-                            };
-                        } else if !changed {
-                            step = CrossStep::Done(RuntimeValue::RuntimeArray(orig));
                         } else {
-                            if orig.len() > cursor {
-                                builder
-                                    .push_holes(orig.len() - cursor)
-                                    .expect("crossed array fits limit");
-                            }
-                            step = CrossStep::Done(
-                                builder.finish().expect("crossed array fits limit"),
-                            );
+                            step = CrossStep::Done(if changed {
+                                orig.with_objects(crossed)
+                            } else {
+                                RuntimeValue::RuntimeArray(orig)
+                            });
                         }
                     }
                     CrossFrame::Record {

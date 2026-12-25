@@ -9,14 +9,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::mem;
-use std::ops::Range;
-use std::slice;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, FabricMessage, FabricPickle, FabricRecord,
-    IntraCompare, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError,
-    Value,
+    ArrayItem, FabricArray, FabricMessage, FabricPickle, FabricRecord, IntraCompare,
+    MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError, Value,
 };
 use flan_fval1::internal::{
     format_debug_tag, format_key, format_name, with_debug_limit_sink, write_cut_container,
@@ -24,7 +21,7 @@ use flan_fval1::internal::{
 };
 use flan_fval1::{DebugLimits, FormatMode, Layout, OutputSink, SpanKind, TextSink};
 use flan_tty::{Palette, RenderWidth};
-use flan_util::{FlanStringAtom, Span, content_of_string, last_in, shares_storage};
+use flan_util::{FlanStringAtom, Span, content_of_string};
 use num_bigint::BigInt;
 
 use crate::formats::reader::FormatReaderHandle;
@@ -33,6 +30,7 @@ use crate::heap::{
     UserClassHandle, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::problem_err;
+use crate::runtime_array::{ArrayElements, ArrayView, RuntimeArrayBuilder, RuntimeArrayObject};
 use crate::session::EvalError;
 use crate::streams::{
     FileSystemHandle, InputStreamHandle, RewindableInputStreamHandle, StreamMarkHandle,
@@ -909,289 +907,6 @@ impl OutputStreamHandle {
     }
 }
 
-/// Runtime array, which may have holes, holding at least one element which isn't
-/// data. A slice of one shares its storage, where [that is
-/// right](flan_util::sharing).
-pub struct SparseRuntimeArray {
-    /// The storage: elements in the order of their indexes, each with its index.
-    stored: Arc<Vec<(usize, RuntimeValue)>>,
-    /// Which elements of `stored` are in this array, by position.
-    shown: Range<usize>,
-    /// How much more the index of each is in `stored` than in this array.
-    start: usize,
-    /// The length, holes included.
-    len: usize,
-    /// The position in `stored` of the last element in this array which isn't
-    /// data.
-    last_object: usize,
-}
-
-impl SparseRuntimeArray {
-    /// Creates an array from its elements, at least one of which isn't data, in
-    /// the order of their indexes.
-    fn new(len: usize, entries: Vec<(usize, RuntimeValue)>) -> Self {
-        let last_object = entries
-            .iter()
-            .rposition(|(_, value)| !matches!(value, RuntimeValue::Data(_)))
-            .expect("not all data");
-        Self {
-            shown: 0..entries.len(),
-            stored: Arc::new(entries),
-            start: 0,
-            len,
-            last_object,
-        }
-    }
-
-    /// Total length including holes.
-    pub const fn len(&self) -> usize {
-        self.len
-    }
-
-    /// Returns `true` if the array has zero length.
-    pub const fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
-    /// Number of present (non-hole) elements.
-    pub fn size(&self) -> usize {
-        self.shown.len()
-    }
-
-    /// Present `(index, &RuntimeValue)` entries in ascending index order.
-    pub fn entries(&self) -> RuntimeEntries<'_> {
-        self.entries_from(0)
-    }
-
-    /// The part of [`entries`](Self::entries) at or after index `from`, found
-    /// by binary search.
-    pub fn entries_from(&self, from: usize) -> RuntimeEntries<'_> {
-        RuntimeEntries {
-            stored: self.stored[self.position(from)..self.shown.end].iter(),
-            start: self.start,
-        }
-    }
-
-    /// Returns the `pos`-th present entry, not counting holes, or `None` if there
-    /// are no more than `pos`.
-    pub fn present_at(&self, pos: usize) -> Option<(usize, &RuntimeValue)> {
-        self.stored[self.shown.clone()]
-            .get(pos)
-            .map(|(index, value)| (index - self.start, value))
-    }
-
-    /// Looks up the element at `index`, returning `None` for out-of-bounds or
-    /// holes.
-    pub fn get(&self, index: usize) -> Option<&RuntimeValue> {
-        self.entries_from(index)
-            .next()
-            .filter(|(i, _)| *i == index)
-            .map(|(_, value)| value)
-    }
-
-    /// Returns the elements and holes in `from..to`, as an array.
-    pub(crate) fn slice(&self, from: usize, to: usize) -> Result<RuntimeValue, RuntimeError> {
-        let shown = self.position(from)..self.position(to);
-        let last_object = last_in(
-            &self.stored,
-            shown.clone(),
-            self.last_object,
-            |(_, value)| !matches!(value, RuntimeValue::Data(_)),
-        );
-
-        if let Some(last_object) = last_object
-            && shares_storage(shown.len(), self.stored.len())
-        {
-            return Ok(RuntimeValue::RuntimeArray(Arc::new(Self {
-                stored: Arc::clone(&self.stored),
-                shown,
-                start: self.start + from,
-                len: to - from,
-                last_object,
-            })));
-        }
-
-        let mut builder = RuntimeArrayBuilder::with_capacity(shown.len());
-        for (index, value) in self.entries_from(from).take(shown.len()) {
-            builder.push_holes(index - from - builder.len())?;
-            builder.push(value.clone())?;
-        }
-        builder.push_holes(to - from - builder.len())?;
-        builder.finish()
-    }
-
-    /// Returns the position in `stored` of the first element at or after `index`
-    /// in this array, or the end of this array's.
-    fn position(&self, index: usize) -> usize {
-        let shown = &self.stored[self.shown.clone()];
-        self.shown.start + shown.partition_point(|(i, _)| i - self.start < index)
-    }
-}
-
-/// Iterator over the elements of a [`SparseRuntimeArray`], each with its index.
-#[derive(Clone)]
-pub struct RuntimeEntries<'a> {
-    stored: slice::Iter<'a, (usize, RuntimeValue)>,
-    start: usize,
-}
-
-impl<'a> Iterator for RuntimeEntries<'a> {
-    type Item = (usize, &'a RuntimeValue);
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let (index, value) = self.stored.next()?;
-        Some((index - self.start, value))
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.stored.size_hint()
-    }
-}
-
-impl ExactSizeIterator for RuntimeEntries<'_> {}
-
-impl RuntimeContainer for SparseRuntimeArray {
-    fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>) {
-        // What another slice shares is dropped with the last which does.
-        for (_, value) in Arc::get_mut(&mut self.stored).into_iter().flatten() {
-            move_container(value, stack);
-        }
-    }
-}
-
-impl Drop for SparseRuntimeArray {
-    fn drop(&mut self) {
-        drop_contents(self);
-    }
-}
-
-/// Builder for arrays of [`RuntimeValue`]. It holds plain data for as long as
-/// every element put in it is data, so that making one array of data from
-/// another copies no value into a [`RuntimeValue`] and back.
-pub(crate) enum RuntimeArrayBuilder {
-    /// Elements which are all data.
-    Data(FabricArrayBuilder),
-    /// Elements of any kind, once one which isn't data has been put in, each with
-    /// its index.
-    Runtime {
-        len: usize,
-        entries: Vec<(usize, RuntimeValue)>,
-    },
-}
-
-impl RuntimeArrayBuilder {
-    /// Creates an empty builder.
-    pub(crate) fn new() -> Self {
-        Self::Data(FabricArrayBuilder::new())
-    }
-
-    /// Creates an empty builder with room for `size` elements, not counting
-    /// holes, while they are all data.
-    pub(crate) fn with_capacity(size: usize) -> Self {
-        Self::Data(FabricArrayBuilder::with_capacity(size))
-    }
-
-    /// Returns the length so far, holes included.
-    pub(crate) fn len(&self) -> usize {
-        match self {
-            Self::Data(builder) => builder.len(),
-            Self::Runtime { len, .. } => *len,
-        }
-    }
-
-    /// Appends one element.
-    pub(crate) fn push(&mut self, value: RuntimeValue) -> Result<(), RuntimeError> {
-        let len = self.len();
-        if len >= MAX_ARRAY_LENGTH {
-            return Err(RuntimeError::array_too_long());
-        }
-        match (&mut *self, value) {
-            (Self::Data(builder), RuntimeValue::Data(value)) => builder.push_value(value)?,
-            (Self::Data(builder), value) => {
-                let mut entries: Vec<_> = mem::take(builder)
-                    .into_entries()
-                    .into_iter()
-                    .map(|(i, v)| (i, RuntimeValue::Data(v)))
-                    .collect();
-                entries.push((len, value));
-                *self = Self::Runtime {
-                    len: len + 1,
-                    entries,
-                };
-            }
-            (Self::Runtime { len, entries }, value) => {
-                entries.push((*len, value));
-                *len += 1;
-            }
-        }
-        Ok(())
-    }
-
-    /// Appends `count` holes.
-    pub(crate) fn push_holes(&mut self, count: usize) -> Result<(), RuntimeError> {
-        match self {
-            Self::Data(builder) => builder.push_holes(count as u64)?,
-            Self::Runtime { len, .. } => {
-                *len = len
-                    .checked_add(count)
-                    .filter(|&n| n <= MAX_ARRAY_LENGTH)
-                    .ok_or_else(RuntimeError::array_too_long)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Appends the elements and holes of `arr`.
-    pub(crate) fn extend_from_runtime(&mut self, arr: &RuntimeValue) -> Result<(), RuntimeError> {
-        match arr {
-            RuntimeValue::Data(Value::Array(a)) => {
-                for item in a.items() {
-                    match item {
-                        ArrayItem::Value { value, .. } => {
-                            self.push(RuntimeValue::Data(value.clone()))?;
-                        }
-                        ArrayItem::Holes { count, .. } => self.push_holes(count)?,
-                    }
-                }
-            }
-            RuntimeValue::RuntimeArray(a) => {
-                let start = self.len();
-                for (index, value) in a.entries() {
-                    self.push_holes(start + index - self.len())?;
-                    self.push(value.clone())?;
-                }
-                self.push_holes(start + a.len() - self.len())?;
-            }
-            _ => unreachable!("extend_from_runtime expects an Array"),
-        }
-        Ok(())
-    }
-
-    /// Makes an array of length `len` from its elements by index.
-    pub(crate) fn from_sparse_map(
-        len: usize,
-        map: BTreeMap<usize, RuntimeValue>,
-    ) -> Result<RuntimeValue, RuntimeError> {
-        let mut builder = Self::new();
-        for (index, value) in map {
-            builder.push_holes(index - builder.len())?;
-            builder.push(value)?;
-        }
-        builder.push_holes(len - builder.len())?;
-        builder.finish()
-    }
-
-    /// Finishes building, and returns the array.
-    pub(crate) fn finish(self) -> Result<RuntimeValue, RuntimeError> {
-        Ok(match self {
-            Self::Data(builder) => RuntimeValue::Data(Value::Array(builder.build())),
-            Self::Runtime { len, entries } => {
-                RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray::new(len, entries)))
-            }
-        })
-    }
-}
-
 /// Runtime `Record` holding at least one non-data [`RuntimeValue`]: a map,
 /// which it dereferences to.
 #[derive(Clone)]
@@ -1376,11 +1091,7 @@ pub struct RuntimeMessageObject {
 impl RuntimeMessageObject {
     /// Returns the number of positional arguments.
     pub fn args_len(&self) -> usize {
-        match &self.args {
-            RuntimeValue::Data(Value::Array(a)) => a.len(),
-            RuntimeValue::RuntimeArray(a) => a.len(),
-            _ => unreachable!("RuntimeMessageObject.args is always an Array"),
-        }
+        ArrayView::of_array(&self.args).len()
     }
 
     /// Returns the number of keyword arguments.
@@ -1395,17 +1106,8 @@ impl RuntimeMessageObject {
     /// Clones positional arguments into a dense `Vec<RuntimeValue>` (for
     /// `target(*message)` dispatch).
     pub(crate) fn args_vec(&self) -> Vec<RuntimeValue> {
-        match &self.args {
-            RuntimeValue::Data(Value::Array(a)) => a
-                .items()
-                .filter_map(|it| match it {
-                    ArrayItem::Value { value, .. } => Some(RuntimeValue::Data(value.clone())),
-                    ArrayItem::Holes { .. } => None,
-                })
-                .collect(),
-            RuntimeValue::RuntimeArray(a) => a.entries().map(|(_, v)| v.clone()).collect(),
-            _ => unreachable!("RuntimeMessageObject.args is always an Array"),
-        }
+        let args = ArrayView::of_array(&self.args).elements();
+        args.map(|(_, arg)| arg.to_value()).collect()
     }
 
     /// Clones keyword arguments into a `BTreeMap` (for `target(*message)`
@@ -1961,35 +1663,13 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         Ok(())
     };
 
+    for (index, slot) in ArrayView::of_array(val).dense_elements().enumerate() {
+        let frame = slot.map_err(|hole| format!("It has a hole at index {hole}."))?;
+        check_frame(&frame.to_value(), index)?;
+    }
     match val {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            for item in arr.items() {
-                match item {
-                    ArrayItem::Holes { index, .. } => {
-                        return Err(format!("It has a hole at index {index}."));
-                    }
-                    ArrayItem::Value { index, value } => {
-                        check_frame(&RuntimeValue::Data(value.clone()), index)?;
-                    }
-                }
-            }
-            Ok(arr.clone())
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            let mut cursor = 0usize;
-            for (index, elem) in arr.entries() {
-                if index > cursor {
-                    return Err(format!("It has a hole at index {cursor}."));
-                }
-                check_frame(elem, index)?;
-                cursor = index + 1;
-            }
-            if arr.len() > cursor {
-                return Err(format!("It has a hole at index {cursor}."));
-            }
-            unreachable!("validated stack array has only data values")
-        }
-        _ => unreachable!("validate_stack_array expects an Array"),
+        RuntimeValue::Data(Value::Array(arr)) => Ok(arr.clone()),
+        _ => unreachable!("validated stack array has only data values"),
     }
 }
 
@@ -2539,7 +2219,7 @@ pub enum RuntimeValue {
     /// A built-in `Guard` created by `core:guards` stored in the session heap.
     Guard(GuardHandle),
     /// An array containing at least one identity-bearing object.
-    RuntimeArray(Arc<SparseRuntimeArray>),
+    RuntimeArray(RuntimeArrayObject),
     /// A record containing at least one identity-bearing object.
     RuntimeRecord(Arc<RuntimeRecordObject>),
     /// A pickle whose payload contains at least one identity-bearing object.
@@ -2549,7 +2229,7 @@ pub enum RuntimeValue {
     RuntimeMessage(Arc<RuntimeMessageObject>),
 }
 
-impl fmt::Debug for SparseRuntimeArray {
+impl fmt::Debug for RuntimeArrayObject {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt_runtime_array_debug(self, f)
     }
@@ -2637,7 +2317,7 @@ impl RuntimeValue {
             Self::UserObject(x) => matches!(other, Self::UserObject(y) if x == y),
             Self::Guard(x) => matches!(other, Self::Guard(y) if x == y),
             Self::RuntimeArray(x) => {
-                matches!(other, Self::RuntimeArray(y) if Arc::ptr_eq(x, y))
+                matches!(other, Self::RuntimeArray(y) if x.ptr_eq(y))
             }
             Self::RuntimeRecord(x) => {
                 matches!(other, Self::RuntimeRecord(y) if Arc::ptr_eq(x, y))
@@ -2652,16 +2332,16 @@ impl RuntimeValue {
     }
 }
 
-fn fmt_runtime_array_debug(arr: &SparseRuntimeArray, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+fn fmt_runtime_array_debug(arr: &RuntimeArrayObject, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let mut stack = vec![
         RuntimeDebugStep::Str("] }"),
         RuntimeDebugStep::ArrayEntries {
-            iter: arr.entries(),
+            iter: ArrayView::Runtime(arr).elements(),
             first: true,
         },
         RuntimeDebugStep::Str(", entries: ["),
     ];
-    write!(f, "SparseRuntimeArray {{ len: {}", arr.len)?;
+    write!(f, "RuntimeArrayObject {{ len: {}", arr.len())?;
     drive_runtime_debug_stack(&mut stack, f)
 }
 
@@ -2675,7 +2355,7 @@ enum RuntimeDebugStep<'a> {
     Error(&'a ErrorObject),
     Str(&'static str),
     ArrayEntries {
-        iter: RuntimeEntries<'a>,
+        iter: ArrayElements<'a>,
         first: bool,
     },
     RecordEntries {
@@ -2725,10 +2405,10 @@ fn drive_runtime_debug_stack(
                     stack.push(RuntimeDebugStep::Str("Error("));
                 }
                 RuntimeValue::RuntimeArray(arr) => {
-                    write!(f, "RuntimeArray(SparseRuntimeArray {{ len: {}", arr.len)?;
+                    write!(f, "RuntimeArray(RuntimeArrayObject {{ len: {}", arr.len())?;
                     stack.push(RuntimeDebugStep::Str("] })"));
                     stack.push(RuntimeDebugStep::ArrayEntries {
-                        iter: arr.entries(),
+                        iter: ArrayView::Runtime(arr).elements(),
                         first: true,
                     });
                     stack.push(RuntimeDebugStep::Str(", entries: ["));
@@ -2777,7 +2457,10 @@ fn drive_runtime_debug_stack(
                     write!(f, "({idx}, ")?;
                     stack.push(RuntimeDebugStep::ArrayEntries { iter, first: false });
                     stack.push(RuntimeDebugStep::Str(")"));
-                    stack.push(RuntimeDebugStep::Val(elem));
+                    match elem {
+                        ValueRef::Runtime(elem) => stack.push(RuntimeDebugStep::Val(elem)),
+                        ValueRef::Data(elem) => write!(f, "Data({elem:?})")?,
+                    }
                 }
             }
             RuntimeDebugStep::RecordEntries { mut iter, first } => {
@@ -2802,14 +2485,14 @@ fn drive_runtime_debug_stack(
 /// What holds runtime values, and so can nest to any depth. Each is dropped by
 /// [`drop_contents`], as the data model's containers are by code of their own,
 /// so that no depth of nesting overflows the thread's stack.
-trait RuntimeContainer {
+pub(crate) trait RuntimeContainer {
     /// Moves each container directly inside this one onto `stack`.
     fn move_containers(&mut self, stack: &mut Vec<RuntimeValue>);
 }
 
 /// Moves `value` onto `stack`, if it could be a [`RuntimeContainer`], leaving
 /// `null` in its place. Data holds no runtime values, so it stays.
-fn move_container(value: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
+pub(crate) fn move_container(value: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
     if !matches!(value, RuntimeValue::Data(_)) {
         stack.push(mem::replace(value, RuntimeValue::Data(Value::Null)));
     }
@@ -2817,7 +2500,7 @@ fn move_container(value: &mut RuntimeValue, stack: &mut Vec<RuntimeValue>) {
 
 /// Drops what is inside a container which is being dropped, with a stack of its
 /// own in place of recursion.
-fn drop_contents(container: &mut impl RuntimeContainer) {
+pub(crate) fn drop_contents(container: &mut impl RuntimeContainer) {
     /// Empties a container which nothing else shares, so that dropping it drops
     /// nothing more.
     fn empty_unshared<T: RuntimeContainer>(container: Arc<T>, stack: &mut Vec<RuntimeValue>) {
@@ -2831,7 +2514,7 @@ fn drop_contents(container: &mut impl RuntimeContainer) {
     while let Some(value) = stack.pop() {
         match value {
             RuntimeValue::Error(e) => empty_unshared(e, &mut stack),
-            RuntimeValue::RuntimeArray(a) => empty_unshared(a, &mut stack),
+            RuntimeValue::RuntimeArray(mut a) => a.move_containers(&mut stack),
             RuntimeValue::RuntimeRecord(r) => empty_unshared(r, &mut stack),
             RuntimeValue::RuntimePickle(p) => empty_unshared(p, &mut stack),
             RuntimeValue::RuntimeMessage(m) => empty_unshared(m, &mut stack),
@@ -3311,12 +2994,12 @@ impl RuntimeValue {
 
     /// Inter-type equality (`:==:`).
     pub fn data_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
-        data_equals_iter(CmpVal::Runtime(self), CmpVal::Runtime(other))
+        data_equals_iter(ValueRef::Runtime(self), ValueRef::Runtime(other))
     }
 
     /// Inter-type total order (`:<=>:`).
     pub fn data_compare(&self, other: &Self) -> Result<Ordering, RuntimeError> {
-        data_compare_iter(CmpVal::Runtime(self), CmpVal::Runtime(other))
+        data_compare_iter(ValueRef::Runtime(self), ValueRef::Runtime(other))
     }
 
     /// Intra-type equality (`==`).
@@ -3348,13 +3031,32 @@ impl RuntimeValue {
     }
 }
 
+/// A reference to a value, which may be inside data.
 #[derive(Clone, Copy)]
-enum CmpVal<'a> {
+pub(crate) enum ValueRef<'a> {
     Runtime(&'a RuntimeValue),
     Data(&'a Value),
 }
 
-impl<'a> CmpVal<'a> {
+impl<'a> ValueRef<'a> {
+    /// Makes one to a value, as [`Self::Data`] if it is data.
+    pub(crate) fn of(value: &'a RuntimeValue) -> Self {
+        Self::Runtime(value).normalize()
+    }
+
+    /// Returns the value.
+    pub(crate) fn to_value(self) -> RuntimeValue {
+        match self {
+            Self::Runtime(value) => value.clone(),
+            Self::Data(value) => RuntimeValue::Data(value.clone()),
+        }
+    }
+
+    /// Inter-type equality (`:==:`).
+    pub(crate) fn data_equals(self, other: Self) -> Result<bool, RuntimeError> {
+        data_equals_iter(self, other)
+    }
+
     #[inline]
     fn normalize(self) -> Self {
         match self {
@@ -3363,7 +3065,8 @@ impl<'a> CmpVal<'a> {
         }
     }
 
-    fn class_name(self) -> Cow<'static, str> {
+    /// Returns the name of the value's class.
+    pub(crate) fn class_name(self) -> Cow<'static, str> {
         match self {
             Self::Data(v) => Cow::Borrowed(v.class_name()),
             Self::Runtime(r) => r.class_name(),
@@ -3378,54 +3081,25 @@ impl<'a> CmpVal<'a> {
     }
 }
 
-#[derive(Clone, Copy)]
-enum ArrayView<'a> {
-    Data(&'a FabricArray),
-    Runtime(&'a SparseRuntimeArray),
-}
-
-impl<'a> ArrayView<'a> {
-    fn len(self) -> usize {
-        match self {
-            Self::Data(a) => a.len(),
-            Self::Runtime(a) => a.len(),
-        }
-    }
-
-    fn present_at(self, pos: usize) -> Option<(usize, CmpVal<'a>)> {
-        match self {
-            Self::Data(a) => a.present_at(pos).map(|(i, v)| (i, CmpVal::Data(v))),
-            Self::Runtime(a) => a.present_at(pos).map(|(i, v)| (i, CmpVal::Runtime(v))),
-        }
-    }
-
-    fn get(self, index: usize) -> Option<CmpVal<'a>> {
-        match self {
-            Self::Data(a) => a.get(index).map(CmpVal::Data),
-            Self::Runtime(a) => a.get(index).map(CmpVal::Runtime),
-        }
-    }
-}
-
 enum RecordIter<'a> {
     Data(std::collections::btree_map::Iter<'a, FlanStringAtom, Value>),
     Runtime(std::collections::btree_map::Iter<'a, FlanStringAtom, RuntimeValue>),
 }
 
 impl<'a> RecordIter<'a> {
-    fn next_entry(&mut self) -> Option<(&'a FlanStringAtom, CmpVal<'a>)> {
+    fn next_entry(&mut self) -> Option<(&'a FlanStringAtom, ValueRef<'a>)> {
         match self {
-            Self::Data(it) => it.next().map(|(k, v)| (k, CmpVal::Data(v))),
-            Self::Runtime(it) => it.next().map(|(k, v)| (k, CmpVal::Runtime(v))),
+            Self::Data(it) => it.next().map(|(k, v)| (k, ValueRef::Data(v))),
+            Self::Runtime(it) => it.next().map(|(k, v)| (k, ValueRef::Runtime(v))),
         }
     }
 }
 
 enum RtEqFrame<'a> {
     Array {
-        a: ArrayView<'a>,
-        b: ArrayView<'a>,
-        pos: usize,
+        a: ArrayElements<'a>,
+        b: ArrayElements<'a>,
+        whole_b: ArrayView<'a>,
         depth: usize,
     },
     Record {
@@ -3434,13 +3108,25 @@ enum RtEqFrame<'a> {
         depth: usize,
     },
     Pair {
-        a: CmpVal<'a>,
-        b: CmpVal<'a>,
+        a: ValueRef<'a>,
+        b: ValueRef<'a>,
         depth: usize,
     },
 }
 
-fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, RuntimeError> {
+impl<'a> RtEqFrame<'a> {
+    /// Makes one for two arrays, whose lengths are the same, and their numbers of holes.
+    fn arrays(a: ArrayView<'a>, b: ArrayView<'a>, depth: usize) -> Self {
+        Self::Array {
+            a: a.elements(),
+            b: b.elements(),
+            whole_b: b,
+            depth,
+        }
+    }
+}
+
+fn data_equals_iter(root_a: ValueRef<'_>, root_b: ValueRef<'_>) -> Result<bool, RuntimeError> {
     let mut frames: Vec<RtEqFrame<'_>> = Vec::new();
     let mut a = root_a;
     let mut b = root_b;
@@ -3451,181 +3137,196 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
         let nb = b.normalize();
 
         match (na, nb) {
-            (CmpVal::Data(x), CmpVal::Data(y)) => {
+            (ValueRef::Data(x), ValueRef::Data(y)) => {
                 if !x.data_equals_from_depth(y, depth)? {
                     return Ok(false);
                 }
             }
-            (CmpVal::Runtime(x), CmpVal::Runtime(y)) if std::ptr::eq(x, y) => {}
-            (CmpVal::Runtime(RuntimeValue::Iota(x)), CmpVal::Runtime(RuntimeValue::Iota(y))) => {
+            (ValueRef::Runtime(x), ValueRef::Runtime(y)) if std::ptr::eq(x, y) => {}
+            (
+                ValueRef::Runtime(RuntimeValue::Iota(x)),
+                ValueRef::Runtime(RuntimeValue::Iota(y)),
+            ) => {
                 if x.id != y.id {
                     return Ok(false);
                 }
             }
-            (CmpVal::Runtime(RuntimeValue::Class(x)), CmpVal::Runtime(RuntimeValue::Class(y))) => {
-                if x != y {
-                    return Ok(false);
-                }
-            }
             (
-                CmpVal::Runtime(RuntimeValue::Intrinsics { id: x, .. }),
-                CmpVal::Runtime(RuntimeValue::Intrinsics { id: y, .. }),
+                ValueRef::Runtime(RuntimeValue::Class(x)),
+                ValueRef::Runtime(RuntimeValue::Class(y)),
             ) => {
                 if x != y {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::DataFormat(x)),
-                CmpVal::Runtime(RuntimeValue::DataFormat(y)),
+                ValueRef::Runtime(RuntimeValue::Intrinsics { id: x, .. }),
+                ValueRef::Runtime(RuntimeValue::Intrinsics { id: y, .. }),
             ) => {
                 if x != y {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::BuiltinFn(x)),
-                CmpVal::Runtime(RuntimeValue::BuiltinFn(y)),
+                ValueRef::Runtime(RuntimeValue::DataFormat(x)),
+                ValueRef::Runtime(RuntimeValue::DataFormat(y)),
             ) => {
                 if x != y {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::HostFn(x)),
-                CmpVal::Runtime(RuntimeValue::HostFn(y)),
+                ValueRef::Runtime(RuntimeValue::BuiltinFn(x)),
+                ValueRef::Runtime(RuntimeValue::BuiltinFn(y)),
+            ) => {
+                if x != y {
+                    return Ok(false);
+                }
+            }
+            (
+                ValueRef::Runtime(RuntimeValue::HostFn(x)),
+                ValueRef::Runtime(RuntimeValue::HostFn(y)),
             ) => {
                 if x.id() != y.id() || x.vat_id() != y.vat_id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::OutputStream(x)),
-                CmpVal::Runtime(RuntimeValue::OutputStream(y)),
+                ValueRef::Runtime(RuntimeValue::OutputStream(x)),
+                ValueRef::Runtime(RuntimeValue::OutputStream(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::InputStream(x)),
-                CmpVal::Runtime(RuntimeValue::InputStream(y)),
+                ValueRef::Runtime(RuntimeValue::InputStream(x)),
+                ValueRef::Runtime(RuntimeValue::InputStream(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::RewindableInputStream(x)),
-                CmpVal::Runtime(RuntimeValue::RewindableInputStream(y)),
+                ValueRef::Runtime(RuntimeValue::RewindableInputStream(x)),
+                ValueRef::Runtime(RuntimeValue::RewindableInputStream(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::StreamMark(x)),
-                CmpVal::Runtime(RuntimeValue::StreamMark(y)),
+                ValueRef::Runtime(RuntimeValue::StreamMark(x)),
+                ValueRef::Runtime(RuntimeValue::StreamMark(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::FileSystem(x)),
-                CmpVal::Runtime(RuntimeValue::FileSystem(y)),
+                ValueRef::Runtime(RuntimeValue::FileSystem(x)),
+                ValueRef::Runtime(RuntimeValue::FileSystem(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::Debugger(x)),
-                CmpVal::Runtime(RuntimeValue::Debugger(y)),
+                ValueRef::Runtime(RuntimeValue::Debugger(x)),
+                ValueRef::Runtime(RuntimeValue::Debugger(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::DebuggerFormat(x)),
-                CmpVal::Runtime(RuntimeValue::DebuggerFormat(y)),
+                ValueRef::Runtime(RuntimeValue::DebuggerFormat(x)),
+                ValueRef::Runtime(RuntimeValue::DebuggerFormat(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::Terminal(x)),
-                CmpVal::Runtime(RuntimeValue::Terminal(y)),
+                ValueRef::Runtime(RuntimeValue::Terminal(x)),
+                ValueRef::Runtime(RuntimeValue::Terminal(y)),
             ) => {
                 if x.id() != y.id() || x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
-            (CmpVal::Runtime(RuntimeValue::Vats(x)), CmpVal::Runtime(RuntimeValue::Vats(y))) => {
+            (
+                ValueRef::Runtime(RuntimeValue::Vats(x)),
+                ValueRef::Runtime(RuntimeValue::Vats(y)),
+            ) => {
                 if x.id() != y.id() || x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
-            (CmpVal::Runtime(RuntimeValue::Vat(x)), CmpVal::Runtime(RuntimeValue::Vat(y))) => {
+            (ValueRef::Runtime(RuntimeValue::Vat(x)), ValueRef::Runtime(RuntimeValue::Vat(y))) => {
                 if x.id() != y.id() || x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::Forwarder(x)),
-                CmpVal::Runtime(RuntimeValue::Forwarder(y)),
+                ValueRef::Runtime(RuntimeValue::Forwarder(x)),
+                ValueRef::Runtime(RuntimeValue::Forwarder(y)),
             ) => {
                 if x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::FormatReader(x)),
-                CmpVal::Runtime(RuntimeValue::FormatReader(y)),
+                ValueRef::Runtime(RuntimeValue::FormatReader(x)),
+                ValueRef::Runtime(RuntimeValue::FormatReader(y)),
             ) => {
                 if x.id() != y.id() {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::Function(x)),
-                CmpVal::Runtime(RuntimeValue::Function(y)),
+                ValueRef::Runtime(RuntimeValue::Function(x)),
+                ValueRef::Runtime(RuntimeValue::Function(y)),
             ) => {
                 if x.iota != y.iota {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::Breaker(x)),
-                CmpVal::Runtime(RuntimeValue::Breaker(y)),
+                ValueRef::Runtime(RuntimeValue::Breaker(x)),
+                ValueRef::Runtime(RuntimeValue::Breaker(y)),
             ) => {
-                if x.iota != y.iota {
-                    return Ok(false);
-                }
-            }
-            (CmpVal::Runtime(RuntimeValue::Error(x)), CmpVal::Runtime(RuntimeValue::Error(y))) => {
                 if x.iota != y.iota {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::UserObject(x)),
-                CmpVal::Runtime(RuntimeValue::UserObject(y)),
+                ValueRef::Runtime(RuntimeValue::Error(x)),
+                ValueRef::Runtime(RuntimeValue::Error(y)),
             ) => {
                 if x.iota != y.iota {
                     return Ok(false);
                 }
             }
-            (CmpVal::Runtime(RuntimeValue::Guard(x)), CmpVal::Runtime(RuntimeValue::Guard(y))) => {
+            (
+                ValueRef::Runtime(RuntimeValue::UserObject(x)),
+                ValueRef::Runtime(RuntimeValue::UserObject(y)),
+            ) => {
+                if x.iota != y.iota {
+                    return Ok(false);
+                }
+            }
+            (
+                ValueRef::Runtime(RuntimeValue::Guard(x)),
+                ValueRef::Runtime(RuntimeValue::Guard(y)),
+            ) => {
                 if x != y {
                     return Ok(false);
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
-                CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
+                ValueRef::Runtime(RuntimeValue::RuntimeMessage(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimeMessage(y)),
             ) => {
                 if !Arc::ptr_eq(x, y) {
                     let msg_depth = depth + 1;
@@ -3638,21 +3339,24 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     }
                     if x.keywords_len() > 0 {
                         frames.push(RtEqFrame::Pair {
-                            a: CmpVal::Runtime(&x.keywords),
-                            b: CmpVal::Runtime(&y.keywords),
+                            a: ValueRef::Runtime(&x.keywords),
+                            b: ValueRef::Runtime(&y.keywords),
                             depth: msg_depth,
                         });
                     }
                     if x.args_len() > 0 {
                         frames.push(RtEqFrame::Pair {
-                            a: CmpVal::Runtime(&x.args),
-                            b: CmpVal::Runtime(&y.args),
+                            a: ValueRef::Runtime(&x.args),
+                            b: ValueRef::Runtime(&y.args),
                             depth: msg_depth,
                         });
                     }
                 }
             }
-            (CmpVal::Data(Value::Message(x)), CmpVal::Runtime(RuntimeValue::RuntimeMessage(y))) => {
+            (
+                ValueRef::Data(Value::Message(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimeMessage(y)),
+            ) => {
                 let msg_depth = depth + 1;
                 check_depth(msg_depth)?;
                 if x.name() != &y.name
@@ -3673,12 +3377,11 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                         RuntimeValue::RuntimeArray(ya) => {
                             let inner_depth = msg_depth + 1;
                             check_depth(inner_depth)?;
-                            frames.push(RtEqFrame::Array {
-                                a: ArrayView::Data(x.args()),
-                                b: ArrayView::Runtime(ya),
-                                pos: 0,
-                                depth: inner_depth,
-                            });
+                            frames.push(RtEqFrame::arrays(
+                                ArrayView::Data(x.args()),
+                                ArrayView::Runtime(ya),
+                                inner_depth,
+                            ));
                         }
                         _ => unreachable!(),
                     }
@@ -3715,7 +3418,10 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     }
                 }
             }
-            (CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)), CmpVal::Data(Value::Message(y))) => {
+            (
+                ValueRef::Runtime(RuntimeValue::RuntimeMessage(x)),
+                ValueRef::Data(Value::Message(y)),
+            ) => {
                 let msg_depth = depth + 1;
                 check_depth(msg_depth)?;
                 if &x.name != y.name()
@@ -3737,12 +3443,11 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                         RuntimeValue::RuntimeArray(xa) => {
                             let inner_depth = msg_depth + 1;
                             check_depth(inner_depth)?;
-                            frames.push(RtEqFrame::Array {
-                                a: ArrayView::Runtime(xa),
-                                b: ArrayView::Data(y.args()),
-                                pos: 0,
-                                depth: inner_depth,
-                            });
+                            frames.push(RtEqFrame::arrays(
+                                ArrayView::Runtime(xa),
+                                ArrayView::Data(y.args()),
+                                inner_depth,
+                            ));
                         }
                         _ => unreachable!(),
                     }
@@ -3781,52 +3486,49 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 }
             }
             (
-                CmpVal::Runtime(RuntimeValue::RuntimeArray(x)),
-                CmpVal::Runtime(RuntimeValue::RuntimeArray(y)),
+                ValueRef::Runtime(RuntimeValue::RuntimeArray(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimeArray(y)),
             ) => {
-                if !Arc::ptr_eq(x, y) {
+                if !x.ptr_eq(y) {
                     let next = depth + 1;
                     check_depth(next)?;
                     if x.len() != y.len() || x.size() != y.size() {
                         return Ok(false);
                     }
-                    frames.push(RtEqFrame::Array {
-                        a: ArrayView::Runtime(x),
-                        b: ArrayView::Runtime(y),
-                        pos: 0,
-                        depth: next,
-                    });
+                    frames.push(RtEqFrame::arrays(
+                        ArrayView::Runtime(x),
+                        ArrayView::Runtime(y),
+                        next,
+                    ));
                 }
             }
-            (CmpVal::Data(Value::Array(x)), CmpVal::Runtime(RuntimeValue::RuntimeArray(y))) => {
+            (ValueRef::Data(Value::Array(x)), ValueRef::Runtime(RuntimeValue::RuntimeArray(y))) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if x.len() != y.len() || x.size() != y.size() {
                     return Ok(false);
                 }
-                frames.push(RtEqFrame::Array {
-                    a: ArrayView::Data(x),
-                    b: ArrayView::Runtime(y),
-                    pos: 0,
-                    depth: next,
-                });
+                frames.push(RtEqFrame::arrays(
+                    ArrayView::Data(x),
+                    ArrayView::Runtime(y),
+                    next,
+                ));
             }
-            (CmpVal::Runtime(RuntimeValue::RuntimeArray(x)), CmpVal::Data(Value::Array(y))) => {
+            (ValueRef::Runtime(RuntimeValue::RuntimeArray(x)), ValueRef::Data(Value::Array(y))) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if x.len() != y.len() || x.size() != y.size() {
                     return Ok(false);
                 }
-                frames.push(RtEqFrame::Array {
-                    a: ArrayView::Runtime(x),
-                    b: ArrayView::Data(y),
-                    pos: 0,
-                    depth: next,
-                });
+                frames.push(RtEqFrame::arrays(
+                    ArrayView::Runtime(x),
+                    ArrayView::Data(y),
+                    next,
+                ));
             }
             (
-                CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)),
-                CmpVal::Runtime(RuntimeValue::RuntimeRecord(y)),
+                ValueRef::Runtime(RuntimeValue::RuntimeRecord(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimeRecord(y)),
             ) => {
                 if !Arc::ptr_eq(x, y) {
                     let next = depth + 1;
@@ -3841,7 +3543,10 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     });
                 }
             }
-            (CmpVal::Data(Value::Record(x)), CmpVal::Runtime(RuntimeValue::RuntimeRecord(y))) => {
+            (
+                ValueRef::Data(Value::Record(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimeRecord(y)),
+            ) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if x.len() != y.len() {
@@ -3853,7 +3558,10 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     depth: next,
                 });
             }
-            (CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)), CmpVal::Data(Value::Record(y))) => {
+            (
+                ValueRef::Runtime(RuntimeValue::RuntimeRecord(x)),
+                ValueRef::Data(Value::Record(y)),
+            ) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if x.len() != y.len() {
@@ -3866,8 +3574,8 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                 });
             }
             (
-                CmpVal::Runtime(RuntimeValue::RuntimePickle(x)),
-                CmpVal::Runtime(RuntimeValue::RuntimePickle(y)),
+                ValueRef::Runtime(RuntimeValue::RuntimePickle(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimePickle(y)),
             ) => {
                 if !Arc::ptr_eq(x, y) {
                     let next = depth + 1;
@@ -3875,31 +3583,37 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
                     if x.tag != y.tag {
                         return Ok(false);
                     }
-                    a = CmpVal::Runtime(&x.payload);
-                    b = CmpVal::Runtime(&y.payload);
+                    a = ValueRef::Runtime(&x.payload);
+                    b = ValueRef::Runtime(&y.payload);
                     depth = next;
                     continue;
                 }
             }
-            (CmpVal::Data(Value::Pickle(x)), CmpVal::Runtime(RuntimeValue::RuntimePickle(y))) => {
+            (
+                ValueRef::Data(Value::Pickle(x)),
+                ValueRef::Runtime(RuntimeValue::RuntimePickle(y)),
+            ) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if x.tag() != &y.tag {
                     return Ok(false);
                 }
-                a = CmpVal::Data(x.payload());
-                b = CmpVal::Runtime(&y.payload);
+                a = ValueRef::Data(x.payload());
+                b = ValueRef::Runtime(&y.payload);
                 depth = next;
                 continue;
             }
-            (CmpVal::Runtime(RuntimeValue::RuntimePickle(x)), CmpVal::Data(Value::Pickle(y))) => {
+            (
+                ValueRef::Runtime(RuntimeValue::RuntimePickle(x)),
+                ValueRef::Data(Value::Pickle(y)),
+            ) => {
                 let next = depth + 1;
                 check_depth(next)?;
                 if &x.tag != y.tag() {
                     return Ok(false);
                 }
-                a = CmpVal::Runtime(&x.payload);
-                b = CmpVal::Data(y.payload());
+                a = ValueRef::Runtime(&x.payload);
+                b = ValueRef::Data(y.payload());
                 depth = next;
                 continue;
             }
@@ -3910,20 +3624,22 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
         while let Some(frame) = frames.last_mut() {
             match frame {
                 RtEqFrame::Array {
-                    a: av,
-                    b: bv,
-                    pos,
+                    a: left_a,
+                    b: left_b,
+                    whole_b,
                     depth: d,
                 } => {
-                    // Walk the first array's present elements by index (skipping
-                    // its holes). At each index, a hole in the second array
-                    // means they differ; otherwise compare the two elements.
-                    let p = *pos;
-                    if let Some((ia, va)) = av.present_at(p) {
-                        let Some(vb) = bv.get(ia) else {
+                    // Walk the first array's elements, passing over its holes. A hole
+                    // in the second array at the index of any means that they differ.
+                    left_a.skip_shared(left_b);
+                    if let Some((ia, va)) = left_a.next() {
+                        let vb = match left_b.next() {
+                            Some((ib, vb)) if ib == ia => Some(vb),
+                            _ => whole_b.get(ia),
+                        };
+                        let Some(vb) = vb else {
                             return Ok(false);
                         };
-                        *pos = p + 1;
                         next_pair = Some((va, vb, *d));
                         break;
                     }
@@ -3969,10 +3685,8 @@ fn data_equals_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<bool, Runt
 
 enum RtCmpFrame<'a> {
     Array {
-        a: ArrayView<'a>,
-        b: ArrayView<'a>,
-        pos_a: usize,
-        pos_b: usize,
+        a: (ArrayElements<'a>, usize),
+        b: (ArrayElements<'a>, usize),
         depth: usize,
     },
     Record {
@@ -3981,13 +3695,24 @@ enum RtCmpFrame<'a> {
         depth: usize,
     },
     Pair {
-        a: CmpVal<'a>,
-        b: CmpVal<'a>,
+        a: ValueRef<'a>,
+        b: ValueRef<'a>,
         depth: usize,
     },
 }
 
-fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering, RuntimeError> {
+impl<'a> RtCmpFrame<'a> {
+    /// Makes one for two arrays.
+    fn arrays(a: ArrayView<'a>, b: ArrayView<'a>, depth: usize) -> Self {
+        Self::Array {
+            a: (a.elements(), a.len()),
+            b: (b.elements(), b.len()),
+            depth,
+        }
+    }
+}
+
+fn data_compare_iter(root_a: ValueRef<'_>, root_b: ValueRef<'_>) -> Result<Ordering, RuntimeError> {
     let mut frames: Vec<RtCmpFrame<'_>> = Vec::new();
     let mut a = root_a;
     let mut b = root_b;
@@ -4007,16 +3732,16 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
             (Some(_), None) => return Ok(Ordering::Greater),
             (None, Some(_)) => return Ok(Ordering::Less),
             (None, None) => match (na, nb) {
-                (CmpVal::Data(x), CmpVal::Data(y)) => {
+                (ValueRef::Data(x), ValueRef::Data(y)) => {
                     let ord = x.data_compare_from_depth(y, depth)?;
                     if ord != Ordering::Equal {
                         return Ok(ord);
                     }
                 }
-                (CmpVal::Runtime(x), CmpVal::Runtime(y)) if std::ptr::eq(x, y) => {}
+                (ValueRef::Runtime(x), ValueRef::Runtime(y)) if std::ptr::eq(x, y) => {}
                 (
-                    CmpVal::Runtime(RuntimeValue::Iota(x)),
-                    CmpVal::Runtime(RuntimeValue::Iota(y)),
+                    ValueRef::Runtime(RuntimeValue::Iota(x)),
+                    ValueRef::Runtime(RuntimeValue::Iota(y)),
                 ) => {
                     let ord = x.id.cmp(&y.id);
                     if ord != Ordering::Equal {
@@ -4024,46 +3749,46 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     }
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimeArray(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimeArray(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeArray(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeArray(y)),
                 ) => {
-                    if !Arc::ptr_eq(x, y) {
+                    if !x.ptr_eq(y) {
                         let next = depth + 1;
                         check_depth(next)?;
-                        frames.push(RtCmpFrame::Array {
-                            a: ArrayView::Runtime(x),
-                            b: ArrayView::Runtime(y),
-                            pos_a: 0,
-                            pos_b: 0,
-                            depth: next,
-                        });
+                        frames.push(RtCmpFrame::arrays(
+                            ArrayView::Runtime(x),
+                            ArrayView::Runtime(y),
+                            next,
+                        ));
                     }
                 }
-                (CmpVal::Data(Value::Array(x)), CmpVal::Runtime(RuntimeValue::RuntimeArray(y))) => {
+                (
+                    ValueRef::Data(Value::Array(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeArray(y)),
+                ) => {
                     let next = depth + 1;
                     check_depth(next)?;
-                    frames.push(RtCmpFrame::Array {
-                        a: ArrayView::Data(x),
-                        b: ArrayView::Runtime(y),
-                        pos_a: 0,
-                        pos_b: 0,
-                        depth: next,
-                    });
-                }
-                (CmpVal::Runtime(RuntimeValue::RuntimeArray(x)), CmpVal::Data(Value::Array(y))) => {
-                    let next = depth + 1;
-                    check_depth(next)?;
-                    frames.push(RtCmpFrame::Array {
-                        a: ArrayView::Runtime(x),
-                        b: ArrayView::Data(y),
-                        pos_a: 0,
-                        pos_b: 0,
-                        depth: next,
-                    });
+                    frames.push(RtCmpFrame::arrays(
+                        ArrayView::Data(x),
+                        ArrayView::Runtime(y),
+                        next,
+                    ));
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeArray(x)),
+                    ValueRef::Data(Value::Array(y)),
+                ) => {
+                    let next = depth + 1;
+                    check_depth(next)?;
+                    frames.push(RtCmpFrame::arrays(
+                        ArrayView::Runtime(x),
+                        ArrayView::Data(y),
+                        next,
+                    ));
+                }
+                (
+                    ValueRef::Runtime(RuntimeValue::RuntimeRecord(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeRecord(y)),
                 ) => {
                     if !Arc::ptr_eq(x, y) {
                         let next = depth + 1;
@@ -4076,8 +3801,8 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     }
                 }
                 (
-                    CmpVal::Data(Value::Record(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(y)),
+                    ValueRef::Data(Value::Record(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeRecord(y)),
                 ) => {
                     let next = depth + 1;
                     check_depth(next)?;
@@ -4088,8 +3813,8 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     });
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimeRecord(x)),
-                    CmpVal::Data(Value::Record(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeRecord(x)),
+                    ValueRef::Data(Value::Record(y)),
                 ) => {
                     let next = depth + 1;
                     check_depth(next)?;
@@ -4100,8 +3825,8 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     });
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimePickle(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimePickle(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimePickle(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimePickle(y)),
                 ) => {
                     if !Arc::ptr_eq(x, y) {
                         let next = depth + 1;
@@ -4110,15 +3835,15 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         if tord != Ordering::Equal {
                             return Ok(tord);
                         }
-                        a = CmpVal::Runtime(&x.payload);
-                        b = CmpVal::Runtime(&y.payload);
+                        a = ValueRef::Runtime(&x.payload);
+                        b = ValueRef::Runtime(&y.payload);
                         depth = next;
                         continue;
                     }
                 }
                 (
-                    CmpVal::Data(Value::Pickle(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimePickle(y)),
+                    ValueRef::Data(Value::Pickle(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimePickle(y)),
                 ) => {
                     let next = depth + 1;
                     check_depth(next)?;
@@ -4126,14 +3851,14 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     if tord != Ordering::Equal {
                         return Ok(tord);
                     }
-                    a = CmpVal::Data(x.payload());
-                    b = CmpVal::Runtime(&y.payload);
+                    a = ValueRef::Data(x.payload());
+                    b = ValueRef::Runtime(&y.payload);
                     depth = next;
                     continue;
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimePickle(x)),
-                    CmpVal::Data(Value::Pickle(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimePickle(x)),
+                    ValueRef::Data(Value::Pickle(y)),
                 ) => {
                     let next = depth + 1;
                     check_depth(next)?;
@@ -4141,14 +3866,14 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                     if tord != Ordering::Equal {
                         return Ok(tord);
                     }
-                    a = CmpVal::Runtime(&x.payload);
-                    b = CmpVal::Data(y.payload());
+                    a = ValueRef::Runtime(&x.payload);
+                    b = ValueRef::Data(y.payload());
                     depth = next;
                     continue;
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeMessage(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeMessage(y)),
                 ) => {
                     if !Arc::ptr_eq(x, y) {
                         let msg_depth = depth + 1;
@@ -4159,23 +3884,23 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                         }
                         if x.keywords_len() > 0 || y.keywords_len() > 0 {
                             frames.push(RtCmpFrame::Pair {
-                                a: CmpVal::Runtime(&x.keywords),
-                                b: CmpVal::Runtime(&y.keywords),
+                                a: ValueRef::Runtime(&x.keywords),
+                                b: ValueRef::Runtime(&y.keywords),
                                 depth: msg_depth,
                             });
                         }
                         if x.args_len() > 0 || y.args_len() > 0 {
                             frames.push(RtCmpFrame::Pair {
-                                a: CmpVal::Runtime(&x.args),
-                                b: CmpVal::Runtime(&y.args),
+                                a: ValueRef::Runtime(&x.args),
+                                b: ValueRef::Runtime(&y.args),
                                 depth: msg_depth,
                             });
                         }
                     }
                 }
                 (
-                    CmpVal::Data(Value::Message(x)),
-                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(y)),
+                    ValueRef::Data(Value::Message(x)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeMessage(y)),
                 ) => {
                     let msg_depth = depth + 1;
                     check_depth(msg_depth)?;
@@ -4218,21 +3943,19 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                             }
                             RuntimeValue::RuntimeArray(ya) => {
                                 check_depth(inner_depth)?;
-                                frames.push(RtCmpFrame::Array {
-                                    a: ArrayView::Data(x.args()),
-                                    b: ArrayView::Runtime(ya),
-                                    pos_a: 0,
-                                    pos_b: 0,
-                                    depth: inner_depth,
-                                });
+                                frames.push(RtCmpFrame::arrays(
+                                    ArrayView::Data(x.args()),
+                                    ArrayView::Runtime(ya),
+                                    inner_depth,
+                                ));
                             }
                             _ => unreachable!(),
                         }
                     }
                 }
                 (
-                    CmpVal::Runtime(RuntimeValue::RuntimeMessage(x)),
-                    CmpVal::Data(Value::Message(y)),
+                    ValueRef::Runtime(RuntimeValue::RuntimeMessage(x)),
+                    ValueRef::Data(Value::Message(y)),
                 ) => {
                     let msg_depth = depth + 1;
                     check_depth(msg_depth)?;
@@ -4275,13 +3998,11 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                             }
                             RuntimeValue::RuntimeArray(xa) => {
                                 check_depth(inner_depth)?;
-                                frames.push(RtCmpFrame::Array {
-                                    a: ArrayView::Runtime(xa),
-                                    b: ArrayView::Data(y.args()),
-                                    pos_a: 0,
-                                    pos_b: 0,
-                                    depth: inner_depth,
-                                });
+                                frames.push(RtCmpFrame::arrays(
+                                    ArrayView::Runtime(xa),
+                                    ArrayView::Data(y.args()),
+                                    inner_depth,
+                                ));
                             }
                             _ => unreachable!(),
                         }
@@ -4300,18 +4021,17 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
         while let Some(frame) = frames.last_mut() {
             match frame {
                 RtCmpFrame::Array {
-                    a: av,
-                    b: bv,
-                    pos_a,
-                    pos_b,
+                    a: (left_a, a_len),
+                    b: (left_b, b_len),
                     depth: d,
                 } => {
-                    let min_len = av.len().min(bv.len());
-                    let next_a = av.present_at(*pos_a).filter(|(idx, _)| *idx < min_len);
-                    let next_b = bv.present_at(*pos_b).filter(|(idx, _)| *idx < min_len);
+                    let min_len = *a_len.min(b_len);
+                    left_a.skip_shared(left_b);
+                    let next_a = left_a.next().filter(|(idx, _)| *idx < min_len);
+                    let next_b = left_b.next().filter(|(idx, _)| *idx < min_len);
                     match (next_a, next_b) {
                         (None, None) => {
-                            let ord = av.len().cmp(&bv.len());
+                            let ord = a_len.cmp(&b_len);
                             if ord != Ordering::Equal {
                                 return Ok(ord);
                             }
@@ -4323,8 +4043,6 @@ fn data_compare_iter(root_a: CmpVal<'_>, root_b: CmpVal<'_>) -> Result<Ordering,
                             Ordering::Less => return Ok(Ordering::Greater),
                             Ordering::Greater => return Ok(Ordering::Less),
                             Ordering::Equal => {
-                                *pos_a += 1;
-                                *pos_b += 1;
                                 next_pair = Some((va, vb, *d));
                                 break;
                             }
@@ -4489,7 +4207,7 @@ impl RuntimeValue {
     }
 }
 
-/// Pointer identity of an `Arc`-backed runtime container for depth-aware
+/// Identity of a runtime container by its address, for depth-aware
 /// memoization in [`ObjectWalk`].
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum ContainerPtr {
@@ -4592,7 +4310,7 @@ impl<'a> ObjectWalk<'a> {
                     if limits.max_depth.is_some_and(|m| inner > m)
                         || !note_opened(
                             &mut opened_depths,
-                            ContainerPtr::Array(Arc::as_ptr(arr) as usize),
+                            ContainerPtr::Array(arr.address()),
                             depth,
                         )
                     {
@@ -4600,7 +4318,7 @@ impl<'a> ObjectWalk<'a> {
                     }
                     let mut count = 0usize;
                     let mut cursor = 0usize;
-                    for (index, elem) in arr.entries() {
+                    for (index, elem) in ArrayView::Runtime(arr).elements() {
                         if index > cursor {
                             if limits.max_items.is_some_and(|m| count >= m) {
                                 break;
@@ -4611,7 +4329,7 @@ impl<'a> ObjectWalk<'a> {
                             break;
                         }
                         count += 1;
-                        if !matches!(elem, RuntimeValue::Data(_)) {
+                        if let ValueRef::Runtime(elem) = elem {
                             parts.push(elem);
                         }
                         cursor = index + 1;
@@ -4676,12 +4394,12 @@ impl<'a> ObjectWalk<'a> {
                             count = limits.max_items.map_or(a.len(), |m| a.len().min(m));
                         }
                         RuntimeValue::RuntimeArray(a) => {
-                            for (_, arg) in a.entries() {
+                            for (_, arg) in ArrayView::Runtime(a).elements() {
                                 if limits.max_items.is_some_and(|m| count >= m) {
                                     break;
                                 }
                                 count += 1;
-                                if !matches!(arg, RuntimeValue::Data(_)) {
+                                if let ValueRef::Runtime(arg) = arg {
                                     parts.push(arg);
                                 }
                             }
@@ -4790,6 +4508,24 @@ enum WriteTask<'a> {
         depth: usize,
     },
     Emit(SpanKind, Cow<'static, str>),
+}
+
+impl<'a> WriteTask<'a> {
+    /// Makes one which writes a value.
+    fn of(val: ValueRef<'a>, indent_level: usize, depth: usize) -> Self {
+        match val {
+            ValueRef::Runtime(val) => Self::Value {
+                val,
+                indent_level,
+                depth,
+            },
+            ValueRef::Data(val) => Self::DataValue {
+                val,
+                indent_level,
+                depth,
+            },
+        }
+    }
 }
 
 /// Iteratively writes `value` in `debug` format to `sink`.
@@ -5201,49 +4937,17 @@ fn write_runtime_value_inner(
                             }
                         }
                         if shown_pos > 0 {
-                            match &msg.args {
-                                RuntimeValue::Data(Value::Array(a)) => {
-                                    let vals: Vec<&Value> = a
-                                        .items()
-                                        .filter_map(|it| match it {
-                                            ArrayItem::Value { value, .. } => Some(value),
-                                            ArrayItem::Holes { .. } => None,
-                                        })
-                                        .take(shown_pos)
-                                        .collect();
-                                    for arg in vals.into_iter().rev() {
-                                        push_sep(&mut stack, &mut idx);
-                                        stack.push(WriteTask::DataValue {
-                                            val: arg,
-                                            indent_level: indent_level + 1,
-                                            depth: args_depth,
-                                        });
-                                        if indented {
-                                            stack.push(WriteTask::Emit(
-                                                SpanKind::Indent,
-                                                Cow::Owned(child_indent.clone()),
-                                            ));
-                                        }
-                                    }
+                            let args = ArrayView::of_array(&msg.args).elements();
+                            let args: Vec<_> = args.take(shown_pos).collect();
+                            for (_, arg) in args.into_iter().rev() {
+                                push_sep(&mut stack, &mut idx);
+                                stack.push(WriteTask::of(arg, indent_level + 1, args_depth));
+                                if indented {
+                                    stack.push(WriteTask::Emit(
+                                        SpanKind::Indent,
+                                        Cow::Owned(child_indent.clone()),
+                                    ));
                                 }
-                                RuntimeValue::RuntimeArray(a) => {
-                                    let args: Vec<_> = a.entries().take(shown_pos).collect();
-                                    for (_, arg) in args.into_iter().rev() {
-                                        push_sep(&mut stack, &mut idx);
-                                        stack.push(WriteTask::Value {
-                                            val: arg,
-                                            indent_level: indent_level + 1,
-                                            depth: args_depth,
-                                        });
-                                        if indented {
-                                            stack.push(WriteTask::Emit(
-                                                SpanKind::Indent,
-                                                Cow::Owned(child_indent.clone()),
-                                            ));
-                                        }
-                                    }
-                                }
-                                _ => unreachable!(),
                             }
                         }
                     }
@@ -5321,7 +5025,7 @@ fn write_runtime_value_inner(
                                 pieces.push(p);
                             };
 
-                        for (index, elem) in arr.entries() {
+                        for (index, elem) in ArrayView::Runtime(arr).elements() {
                             if index > cursor {
                                 if max_items.is_some_and(|m| pieces.len() >= m) {
                                     is_cut = true;
@@ -5333,11 +5037,7 @@ fn write_runtime_value_inner(
                                 is_cut = true;
                                 break;
                             }
-                            pieces.push(vec![WriteTask::Value {
-                                val: elem,
-                                indent_level: indent_level + 1,
-                                depth: next_depth,
-                            }]);
+                            pieces.push(vec![WriteTask::of(elem, indent_level + 1, next_depth)]);
                             cursor = index + 1;
                         }
                         if !is_cut && arr.len() > cursor {
@@ -5652,23 +5352,24 @@ fn emit_identity_atom(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::cmp::Ordering;
 
-    use flan_data_model::{FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, Value};
+    use flan_data_model::{FabricArray, FabricArrayBuilder, IntraCompare, Value};
     use std::sync::Arc;
 
     use flan_fval1::Layout;
     use flan_util::FlanStringAtom;
 
     use super::{
-        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeArrayBuilder,
-        RuntimeRecordBuilder, RuntimeValue, SparseRuntimeArray, stringify_runtime_debug,
+        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeRecordBuilder, RuntimeValue,
+        stringify_runtime_debug,
     };
     use crate::heap::{BreakerHandle, BreakerId};
     use crate::methods::record_map;
+    use crate::runtime_array::{ArrayView, RuntimeArrayBuilder};
 
-    fn test_intrinsics() -> RuntimeValue {
+    pub(crate) fn test_intrinsics() -> RuntimeValue {
         RuntimeValue::Intrinsics {
             id: 0,
             vat_id: crate::vats::VatId::ROOT,
@@ -5719,12 +5420,9 @@ mod tests {
         /// Puts `val` inside a new container, in this way. For a cause, `val`
         /// is first made the problem of an error, unless it is an error.
         fn wrap(self, val: RuntimeValue) -> RuntimeValue {
-            let array_of = |val, more| {
+            let array_of = |val| {
                 let mut b = RuntimeArrayBuilder::new();
                 b.push(val).unwrap();
-                for _ in 0..more {
-                    b.push(RuntimeValue::Data(Value::Null)).unwrap();
-                }
                 b.finish().unwrap()
             };
             let record_of = |val| {
@@ -5741,23 +5439,20 @@ mod tests {
             let no_args = || RuntimeValue::Data(Value::Array(FabricArray::empty()));
 
             match self {
-                Self::ArrayElement => array_of(val, 0),
+                Self::ArrayElement => array_of(val),
                 Self::RecordValue => record_of(val),
                 Self::PicklePayload => {
                     RuntimeValue::from_pickle(FlanStringAtom::from("P@1"), val).unwrap()
                 }
-                Self::MessageArg => message_of(array_of(val, 0), None),
+                Self::MessageArg => message_of(array_of(val), None),
                 Self::MessageKeyword => message_of(no_args(), Some(record_of(val))),
                 Self::ErrorProblem => RuntimeValue::Error(error_of(val, None)),
                 Self::ArraySlice => {
-                    let RuntimeValue::RuntimeArray(array) = array_of(val, 18) else {
-                        unreachable!("an array of what isn't data");
-                    };
-                    let slice = array.slice(0, 18).unwrap();
-                    assert!(
-                        matches!(&slice, RuntimeValue::RuntimeArray(a) if a.stored.len() == 19)
-                    );
-                    slice
+                    // The piece which `val` is in is one which the whole array has too.
+                    let mut b = RuntimeArrayBuilder::new();
+                    b.push(val).unwrap();
+                    b.push_holes(2).unwrap();
+                    ArrayView::of_array(&b.finish().unwrap()).slice(0, 2)
                 }
                 Self::ErrorCause => {
                     let cause = match val {
@@ -5847,7 +5542,7 @@ mod tests {
     }
 
     /// Calls `check` with every sequence of `len` of the given `ops`.
-    fn for_each_sequence<T>(ops: &[T], len: u32, check: impl Fn(&[&T])) {
+    pub(crate) fn for_each_sequence<T>(ops: &[T], len: u32, mut check: impl FnMut(&[&T])) {
         for n in 0..ops.len().pow(len) {
             let sequence: Vec<&T> = (0..len)
                 .map(|i| &ops[n / ops.len().pow(i) % ops.len()])
@@ -5920,194 +5615,6 @@ mod tests {
                     "{start:?} then {sequence:?}"
                 );
             });
-        }
-    }
-
-    #[test]
-    fn array_builder_makes_plain_data_just_when_all_is_data() {
-        #[derive(Debug)]
-        enum Op {
-            Push(RuntimeValue),
-            PushHoles(usize),
-            Extend(Vec<Option<RuntimeValue>>),
-        }
-
-        let one = || RuntimeValue::Data(Value::int(1));
-        let two = || RuntimeValue::Data(Value::int(2));
-        let object = || RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int));
-        /// Makes an array of the given slots without the builder.
-        fn array_of(slots: &[Option<RuntimeValue>]) -> RuntimeValue {
-            let data: Option<Vec<Option<Value>>> = slots
-                .iter()
-                .map(|slot| match slot {
-                    None => Some(None),
-                    Some(RuntimeValue::Data(v)) => Some(Some(v.clone())),
-                    Some(_) => None,
-                })
-                .collect();
-            match data {
-                Some(data) => {
-                    RuntimeValue::Data(Value::Array(FabricArray::from_slots(data).unwrap()))
-                }
-                None => RuntimeValue::RuntimeArray(Arc::new(SparseRuntimeArray::new(
-                    slots.len(),
-                    slots
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, slot)| Some((i, slot.clone()?)))
-                        .collect(),
-                ))),
-            }
-        }
-        let ops = [
-            Op::Push(one()),
-            Op::Push(object()),
-            Op::PushHoles(0),
-            Op::PushHoles(2),
-            Op::Extend(vec![]),
-            Op::Extend(vec![Some(one()), Some(two())]),
-            Op::Extend(vec![None, Some(two()), None]),
-            Op::Extend(vec![None, Some(object()), None, Some(one()), None]),
-        ];
-
-        for_each_sequence(&ops, 4, |sequence| {
-            let mut builder = RuntimeArrayBuilder::new();
-            let mut slots: Vec<Option<RuntimeValue>> = Vec::new();
-            for op in sequence {
-                match op {
-                    Op::Push(value) => {
-                        builder.push(value.clone()).unwrap();
-                        slots.push(Some(value.clone()));
-                    }
-                    Op::PushHoles(count) => {
-                        builder.push_holes(*count).unwrap();
-                        slots.extend(vec![None; *count]);
-                    }
-                    Op::Extend(more) => {
-                        builder.extend_from_runtime(&array_of(more)).unwrap();
-                        slots.extend(more.iter().cloned());
-                    }
-                }
-                assert_eq!(builder.len(), slots.len(), "{sequence:?}");
-            }
-
-            // The debug form shows which kind of array it is.
-            let expected = format!("{:?}", array_of(&slots));
-            let got = builder.finish().unwrap();
-            assert_eq!(format!("{got:?}"), expected, "{sequence:?}");
-
-            let by_index = slots
-                .iter()
-                .enumerate()
-                .filter_map(|(i, slot)| Some((i, slot.clone()?)))
-                .collect();
-            let got = RuntimeArrayBuilder::from_sparse_map(slots.len(), by_index).unwrap();
-            assert_eq!(format!("{got:?}"), expected, "{sequence:?}, by index");
-        });
-    }
-
-    #[test]
-    fn slices_of_slices_are_as_arrays_made_otherwise() {
-        // Each array has a run of data which is long enough to be shared, and two
-        // slots before it and two after, each of any kind. It is cut at each of
-        // those.
-        const RUN: usize = 17;
-        const LEN: usize = 2 + RUN + 2;
-        let cuts = |from: usize| (from..=LEN).filter(|&i| i <= 2 || i >= 2 + RUN);
-        let one = Some(RuntimeValue::Data(Value::int(1)));
-        let slots = [
-            None,
-            Some(RuntimeValue::Data(Value::int(2))),
-            Some(RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int))),
-        ];
-        let array_of = |slots: &[&Option<RuntimeValue>]| {
-            let mut builder = RuntimeArrayBuilder::new();
-            for slot in slots {
-                match slot {
-                    None => builder.push_holes(1).unwrap(),
-                    Some(value) => builder.push(value.clone()).unwrap(),
-                }
-            }
-            builder.finish().unwrap()
-        };
-        let slice = |array: &RuntimeValue, from, to| match array {
-            RuntimeValue::Data(Value::Array(a)) => {
-                RuntimeValue::Data(Value::Array(a.slice(from, to)))
-            }
-            RuntimeValue::RuntimeArray(a) => a.slice(from, to).unwrap(),
-            _ => unreachable!("an array"),
-        };
-        let shared = std::cell::Cell::new(0);
-
-        for_each_sequence(&slots, 4, |ends| {
-            let slots = [&ends[..2], &[&one; RUN], &ends[2..]].concat();
-            let whole = array_of(&slots);
-            for (start, end) in cuts(0).flat_map(|i| cuts(i).map(move |j| (i, j))) {
-                let first = slice(&whole, start, end);
-                for (from, to) in cuts(start).flat_map(|i| cuts(i).map(move |j| (i, j))) {
-                    if to > end {
-                        continue;
-                    }
-                    let two = slice(&first, from - start, to - start);
-                    let expected = array_of(&slots[from..to]);
-
-                    // The debug form shows which kind of array it is.
-                    assert_eq!(format!("{two:?}"), format!("{expected:?}"));
-                    assert!(two.data_equals(&expected).unwrap());
-                    let (RuntimeValue::RuntimeArray(two), RuntimeValue::RuntimeArray(expected)) =
-                        (&two, &expected)
-                    else {
-                        continue;
-                    };
-                    if two.stored.len() > two.size() {
-                        shared.set(shared.get() + 1);
-                    }
-                    assert_eq!(two.size(), expected.size());
-                    for i in [0, 1, 2, to - from] {
-                        let show = |v: Option<&RuntimeValue>| format!("{v:?}");
-                        assert_eq!(show(two.get(i)), show(expected.get(i)));
-                        assert_eq!(
-                            format!("{:?}", two.present_at(i)),
-                            format!("{:?}", expected.present_at(i))
-                        );
-                        assert_eq!(
-                            format!("{:?}", two.entries_from(i).collect::<Vec<_>>()),
-                            format!("{:?}", expected.entries_from(i).collect::<Vec<_>>())
-                        );
-                    }
-                }
-            }
-        });
-
-        assert!(shared.get() > 500, "{}", shared.get());
-    }
-
-    #[test]
-    fn a_slice_keeps_at_most_twice_the_elements_it_shows() {
-        let mut builder = RuntimeArrayBuilder::new();
-        for _ in 0..100 {
-            builder.push(test_intrinsics()).unwrap();
-        }
-        let mut rest = builder.finish().unwrap();
-        while let RuntimeValue::RuntimeArray(array) = &rest {
-            assert!(array.stored.len() <= 2 * array.size());
-            rest = array.slice(1, array.len()).unwrap();
-        }
-    }
-
-    #[test]
-    fn array_builder_stops_at_the_longest_length() {
-        for value in [RuntimeValue::Data(Value::int(1)), test_intrinsics()] {
-            let mut builder = RuntimeArrayBuilder::new();
-            builder.push(value.clone()).unwrap();
-            assert!(builder.push_holes(MAX_ARRAY_LENGTH).is_err());
-            assert!(builder.push_holes(usize::MAX).is_err());
-            builder.push_holes(MAX_ARRAY_LENGTH - 1).unwrap();
-            builder.push_holes(0).unwrap();
-            assert!(builder.push_holes(1).is_err());
-            assert!(builder.push(RuntimeValue::Data(Value::int(2))).is_err());
-            assert!(builder.push(test_intrinsics()).is_err());
-            assert_eq!(builder.len(), MAX_ARRAY_LENGTH);
         }
     }
 

@@ -20,7 +20,8 @@ use flan_util::{
 use num_bigint::BigInt;
 
 use crate::problem_err;
-use crate::runtime_value::RuntimeValue;
+use crate::runtime_array::ArrayView;
+use crate::runtime_value::{RuntimeValue, ValueRef};
 
 /// Borrowed reference to a pure or runtime value during JSON / FVJ1 writing.
 #[derive(Clone, Copy)]
@@ -29,6 +30,15 @@ pub(super) enum ValRef<'a> {
     Data(&'a Value),
     DataArray(&'a FabricArray),
     DataRecord(&'a FabricRecord),
+}
+
+impl<'a> From<ValueRef<'a>> for ValRef<'a> {
+    fn from(value: ValueRef<'a>) -> Self {
+        match value {
+            ValueRef::Runtime(value) => Self::Runtime(value),
+            ValueRef::Data(value) => Self::Data(value),
+        }
+    }
 }
 
 /// Formats a finite `f64` as a JSON number (preserving `-0` for plain JSON).
@@ -236,17 +246,10 @@ pub(super) fn write_json_value(
                             continue;
                         }
                         let len = arr.len();
-                        let entries: Vec<_> = arr.entries().collect();
                         let has_hole = arr.size() != len;
-                        let prefix_len = if has_hole {
-                            entries
-                                .iter()
-                                .enumerate()
-                                .take_while(|(i, (idx, _))| idx == i)
-                                .count()
-                        } else {
-                            entries.len()
-                        };
+                        // What is after the first hole is never come to.
+                        let elements = ArrayView::Runtime(arr).dense_elements();
+                        let elements: Vec<_> = elements.map_while(Result::ok).collect();
                         sink.emit(SpanKind::Delimiter, "[");
                         let child_indent = if indented {
                             indent_unit.repeat(indent_level + 1)
@@ -272,7 +275,7 @@ pub(super) fn write_json_value(
                         if has_hole {
                             stack.push(JsonWriteTask::Hole);
                         }
-                        for i in (0..prefix_len).rev() {
+                        for (i, elem) in elements.into_iter().enumerate().rev() {
                             if i + 1 < len {
                                 stack.push(JsonWriteTask::Emit(
                                     SpanKind::Punctuation,
@@ -280,7 +283,7 @@ pub(super) fn write_json_value(
                                 ));
                             }
                             stack.push(JsonWriteTask::Val {
-                                val: ValRef::Runtime(entries[i].1),
+                                val: ValRef::from(elem),
                                 indent_level: indent_level + 1,
                                 depth: next_depth,
                             });

@@ -3807,7 +3807,7 @@ let looked = 0
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique
-    // `Arc<SparseRuntimeArray>` nodes), then allocate 1,050 short-lived
+    // `RuntimeArrayObject`s), then allocate 1,050 short-lived
     // functions to trigger GC.
     let mut prog = String::from("let x = Int\n");
     for _ in 0..25 {
@@ -3831,6 +3831,33 @@ fn gc_traces_shared_runtime_container_dag_once_per_collection() {
         steps > 0 && steps < 5_000,
         "expected O(V) GC trace steps for 25-deep diamond DAG, got {steps}"
     );
+}
+
+#[test]
+fn gc_traces_what_versions_of_an_array_share_once_per_collection() {
+    // Keeps each of the arrays which it makes on the way to a long one, whose elements are
+    // functions and numbers by turns. All of them together have about a million functions.
+    const COUNT: usize = 2_000;
+    let (mut s, _) = new_session();
+    let src = format!(
+        "fn make(n) => fn () => n
+         let x = []
+         let all = []
+         while (all.length < {COUNT}) {{
+           x = x.append(make(all.length), 0)
+           all = all.append(x)
+         }}
+         let i = 0
+         while (i < 2_000) {{ i = make(i + 1)() }}
+         => [all[{COUNT} - 1].size, all[500][998](), x[0]()]"
+    );
+    let val = s.eval(&src, None, ParseMode::Program).unwrap().unwrap();
+    let text = stringify_runtime_debug(&val, Layout::Compact).unwrap();
+    assert_eq!(text, format!("[{},499,0]", 2 * COUNT));
+
+    // Each has a piece of its own, of up to 32 elements, and a few parts of its tree.
+    let steps = s.last_gc_trace_steps();
+    assert!(steps > COUNT && steps < 32 * COUNT, "{steps}");
 }
 
 #[test]
