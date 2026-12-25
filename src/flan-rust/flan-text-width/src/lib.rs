@@ -66,7 +66,7 @@ pub fn display_width(text: &str) -> usize {
     result + width_of_clusters(&text[run_start..])
 }
 
-/// Computes the display width of a [`Wtf8String`] (which may contain unpaired
+/// Computes the display width of a [`Wtf8Text`] (which may contain unpaired
 /// UTF-16 surrogates) in terminal columns.
 pub fn display_width_wtf8(text: &Wtf8Text) -> usize {
     if let Some(s) = text.to_utf8() {

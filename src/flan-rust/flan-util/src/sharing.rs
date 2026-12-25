@@ -8,8 +8,8 @@
 //!
 //! * A slice keeps at most twice as many items in memory as it shows, however
 //!   many there were in the value it came from.
-//! * Going through a whole value copies less than its length in all: first half
-//!   of it, once that half is left, and then half of that, and so on.
+//! * Going through a whole value copies little more than its length in all:
+//!   first half of it, once that half is left, and then half of that, and so on.
 //!
 //! The half is of the _storage_, and not of the value which is sliced. That
 //! value may be a slice itself, and slices of slices would otherwise keep more

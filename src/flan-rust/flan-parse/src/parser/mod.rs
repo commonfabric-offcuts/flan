@@ -168,7 +168,7 @@ pub fn parse_program_with_options(
     parse_program_inner(source, lexer, path, mode, prelude, prior_bindings, options)
 }
 
-/// Parses a possibly non-UTF-8 WTF-8 [`Wtf8String`] in `mode` with `prelude`,
+/// Parses a possibly non-UTF-8 WTF-8 [`Wtf8Text`] in `mode` with `prelude`,
 /// `prior_bindings`, and [`ParseOptions`].
 pub fn parse_program_wtf8_with_options(
     source: &Wtf8Text,

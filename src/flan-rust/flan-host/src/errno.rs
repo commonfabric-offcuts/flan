@@ -122,7 +122,7 @@ pub fn errno_code_of(err: &io::Error) -> String {
     }
 }
 
-/// Converts a Flan [`Wtf8String`] filesystem path into an [`OsString`],
+/// Converts a Flan [`Wtf8Text`] filesystem path into an [`OsString`],
 /// preserving raw bytes on Unix and lossy UTF-8 elsewhere.
 pub fn path_to_os(path: &Wtf8Text) -> OsString {
     #[cfg(unix)]

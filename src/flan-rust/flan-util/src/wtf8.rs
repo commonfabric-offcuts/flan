@@ -938,12 +938,12 @@ impl fmt::Debug for Wtf8Text {
     }
 }
 
-/// Iterator over the Unicode code points (`u32`) of a [`Wtf8String`].
+/// Iterator over the Unicode code points (`u32`) of a [`Wtf8Text`].
 #[derive(Clone, Debug)]
 pub enum Wtf8CodePoints<'a> {
-    /// Over text which is all ASCII.
+    /// Over text which is held as ASCII.
     Ascii(slice::Iter<'a, u8>),
-    /// Over any other text.
+    /// Over text which is held as wide, which may be all ASCII.
     Wide(slice::Iter<'a, u32>),
 }
 
@@ -1077,7 +1077,7 @@ mod tests {
     };
 
     /// Code points of each length in UTF-8, and surrogates.
-    const SAMPLES: [u32; 6] = [0x61, 0x62, 0xe9, 0xd83d, 0xde00, 0x1f600];
+    const SAMPLES: [u32; 6] = [0x61, 0x62, 0x161, 0xd83d, 0xde00, 0x1f600];
 
     fn text(cps: &[u32]) -> Wtf8String {
         Wtf8String::from_code_points(cps.iter().copied()).unwrap()
