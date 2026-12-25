@@ -89,6 +89,7 @@ impl PartialEq for GuardHandle {
 impl Eq for GuardHandle {}
 
 /// Underlying check definition of a built-in `Guard`.
+#[derive(Clone)]
 pub(crate) enum GuardKind {
     /// `exact(value)`: accepts only values equal to `value` by `:==:`.
     Exact(RuntimeValue),
@@ -1446,10 +1447,6 @@ impl GcMarker<'_, '_> {
 
     pub(crate) fn mark_user_object(&mut self, id: UserObjectId) {
         mark_user_object_id(id, self.mark_gen, self.user_object_marks, self.id_worklist);
-    }
-
-    pub(crate) fn mark_guard(&mut self, id: GuardId) {
-        mark_guard_id(id, self.mark_gen, self.guard_marks, self.id_worklist);
     }
 
     pub(crate) fn mark_value(&mut self, val: &RuntimeValue) {

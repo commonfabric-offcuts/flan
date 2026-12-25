@@ -1,6 +1,6 @@
 //! Core Flan runtime values, universal prelude, built-in methods, single-pass
 //! lexical slot & flat-capture compiler, arena heap with cycle-collecting GC,
-//! and unified continuation-stack VM.
+//! and recursive evaluator.
 
 use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::Wtf8String;
@@ -41,7 +41,7 @@ pub use runtime_value::{
 pub use session::{
     EvalError, HostGrants, InterruptSource, Session, SystemProgramOutcome, is_fval1_ast_source,
 };
-pub use stack::spawn_evaluator;
+pub use stack::{EVALUATOR_STACK_BYTES, declare_stack, spawn_evaluator};
 pub use streams::{
     ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
     IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,
