@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 
-import { GuardCheck } from '#p/GuardCheck';
+import { GuardUtil } from '#p/GuardUtil';
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
@@ -133,7 +133,7 @@ export class GuardedCell {
     BaseFabricValue.mustBeValue(guard);
 
     if (this.#value !== null) {
-      GuardCheck.check(guard, this.#value, span);
+      GuardUtil.check(guard, this.#value, span);
     }
 
     this.#guard = guard;
@@ -164,7 +164,7 @@ export class GuardedCell {
       }
     } else {
       BaseFabricValue.mustBeValue(value);
-      GuardCheck.check(guard, value, span);
+      GuardUtil.check(guard, value, span);
     }
 
     this.#guard = guard;
@@ -204,7 +204,7 @@ export class GuardedCell {
       }
     } else {
       BaseFabricValue.mustBeValue(value);
-      GuardCheck.check(this.#guard, value, span);
+      GuardUtil.check(this.#guard, value, span);
     }
 
     this.#value = value;
@@ -236,7 +236,7 @@ export class GuardedCell {
       }
     } else {
       BaseFabricValue.mustBeValue(value);
-      GuardCheck.check(guard, value, span);
+      GuardUtil.check(guard, value, span);
     }
 
     return new GuardedCell(guard, value, opt);

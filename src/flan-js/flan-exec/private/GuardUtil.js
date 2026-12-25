@@ -14,7 +14,7 @@ import { MethodCaller } from '#p/MethodCaller';
  * object with an `assertAccepts` method). Shared by `VarDefExec` (guarded
  * declarations) and `GuardedCell` (guarded `let` cells).
  */
-export class GuardCheck {
+export class GuardUtil {
   //
   // Static members
   //
@@ -50,7 +50,7 @@ export class GuardCheck {
       // Fast path for a built-in `Guard`: `Guard` is final, so its
       // `assertAccepts` cannot be overridden.
       try {
-        Frames.state.callSite = GuardCheck.siteOf(span);
+        Frames.state.callSite = GuardUtil.siteOf(span);
         guard.assertAccepts(value);
       } catch (e) {
         throw FlanRuntimeError.withSpan(e, span);
@@ -59,7 +59,7 @@ export class GuardCheck {
       return;
     }
 
-    GuardCheck.#checkOther(guard, value, span);
+    GuardUtil.#checkOther(guard, value, span);
   }
 
   /**
@@ -70,7 +70,7 @@ export class GuardCheck {
    * @returns {CallSite} The site.
    */
   static siteOf(span) {
-    return new CallSite(span, GuardCheck.#ASSERT_ACCEPTS.name);
+    return new CallSite(span, GuardUtil.#ASSERT_ACCEPTS.name);
   }
 
   /**
@@ -83,9 +83,9 @@ export class GuardCheck {
    */
   static #checkOther(guard, value, span) {
     try {
-      const method = GuardCheck.#ASSERT_ACCEPTS.methodFor(guard, 1);
+      const method = GuardUtil.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
-      Frames.state.callSite = GuardCheck.siteOf(span);
+      Frames.state.callSite = GuardUtil.siteOf(span);
       method.call(guard, value);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
