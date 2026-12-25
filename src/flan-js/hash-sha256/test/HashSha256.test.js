@@ -48,6 +48,9 @@ describe('HashSha256', () => {
     const bytes = Uint8Array.from({ length: 3000 }, (_unused, i) => i & 0xff);
     const long  = new FabricBlob(bytes);
 
+    // Of two pieces, and of three.
+    expect(b64(HashSha256.hash(long._model_concat(blob(5))))).toBe(
+      b64(HashSha256.hash(blob(...bytes, 5))));
     expect(b64(HashSha256.hash(long._model_concat(blob(5), long)))).toBe(
       b64(HashSha256.hash(blob(...bytes, 5, ...bytes))));
   });

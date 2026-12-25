@@ -151,18 +151,18 @@ describe('ByteSink', () => {
     const recorder = new Recorder();
     const sink     = new ByteSink(recorder);
     const long     = new FabricBlob(filled(SIZE + 1, 7));
-    const value    = long._model_concat(new FabricBlob(filled(10, 1)), long);
-    const lent     = long._unsafe_borrowBuffer();
+    const other    = new FabricBlob(filled(SIZE + 2, 1));
+    const value    = long._model_concat(new FabricBlob(filled(10, 3)), other);
 
     sink.appendFabricBlob(value);
 
     expect(hex(sink.finish())).toBe(hex(value.value));
     expect(recorder.calls).toStrictEqual([
-      'create', `update ${SIZE + 1}`, 'update 10', `update ${SIZE + 1}`,
+      'create', `update ${SIZE + 1}`, 'update 10', `update ${SIZE + 2}`,
       'digest'
     ]);
-    expect(recorder.updates[0]).toBe(lent);
-    expect(recorder.updates[2]).toBe(lent);
+    expect(recorder.updates[0]).toBe(long._unsafe_borrowBuffer());
+    expect(recorder.updates[2]).toBe(other._unsafe_borrowBuffer());
   });
 
   test('writes each primitive encoding whole across the buffer\'s end', () => {
