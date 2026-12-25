@@ -217,6 +217,43 @@ test('copies no more than a few pieces, and shares the rest', () => {
   }
 });
 
+test('finds what two trees share', () => {
+  const pieces =
+    Array.from({ length: 1000 }, (_unused, i) => [i, i + 1, i + 2]);
+  const tree   = TREES.ofPieces(pieces);
+
+  for (const [other, expected] of [
+    [tree, 3000],
+    [TREES.withPiece(tree, 1500, [1, 2, 3]), 2997],
+    [TREES.join(tree, [1, 2]), 3000],
+    [TREES.join(tree, [1]), 2997],
+    [TREES.slice(tree, 0, 1500), 1500],
+    [TREES.slice(tree, 0, 1501), 1497],
+    [TREES.join(tree, tree), 3000],
+    // Nothing is at the same place.
+    [TREES.join([1, 2, 3, 4], tree), 0],
+    [TREES.ofPieces(pieces.map((piece) => [...piece])), 0]
+  ]) {
+    const length = Math.min(tree.length, other.length);
+    let   shared = 0;
+    let   looks  = 0;
+
+    for (let at = 0; at < length; looks++) {
+      const count = Trees.sharedAt(tree, other, at);
+
+      expect(Trees.sharedAt(other, tree, at)).toBe(count);
+      shared += count;
+      at     += Math.max(count, 1);
+    }
+
+    expect(shared).toBe(expected);
+
+    if (expected !== 0) {
+      expect(looks).toBeLessThan(40);
+    }
+  }
+});
+
 test('gives what it was given where there is nothing to make', () => {
   const tree = TREES.ofPieces([[1, 2, 3], [4, 5, 6], [7, 8, 9]]);
 

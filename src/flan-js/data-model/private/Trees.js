@@ -145,7 +145,7 @@ export class Trees {
    *
    * @param {*} tree The one.
    * @param {number} from The index of the first of them.
-   * @param {number} to The index just past the last, more than `from`.
+   * @param {number} to The index just past the last.
    * @returns {*} The tree, which may be a part of the one given, or all of it.
    */
   slice(tree, from, to) {
@@ -164,8 +164,14 @@ export class Trees {
       return this.slice(right, from - mid, to - mid);
     }
 
-    return this.join(
-      this.slice(left, from, mid), this.slice(right, 0, to - mid));
+    const before = this.slice(left, from, mid);
+    const after  = this.slice(right, 0, to - mid);
+
+    // Each is cut at its other end, if at all. So unless one is a single piece,
+    // the pieces which meet are as they were, and too large to be one.
+    return ((before instanceof TreePair) && (after instanceof TreePair))
+      ? this.#link(before, after)
+      : this.join(before, after);
   }
 
   /**
@@ -256,6 +262,33 @@ export class Trees {
   //
 
   /**
+   * Finds how many items there are, from an index on, which are in one part of
+   * two trees, at the same place in each. There may be more of them after
+   * those.
+   *
+   * @param {*} tree The one tree.
+   * @param {*} other The other.
+   * @param {number} index The index, less than the length of each.
+   * @returns {number} The number, or `0` if none are known to be.
+   */
+  static sharedAt(tree, other, index) {
+    let mine   = Trees.#partAtElseNull(tree, index);
+    let theirs = Trees.#partAtElseNull(other, index);
+
+    while ((mine !== null) && (theirs !== null)) {
+      if (mine === theirs) {
+        return mine.length;
+      } else if (mine.length >= theirs.length) {
+        mine = (mine instanceof TreePair) ? mine.left : null;
+      } else {
+        theirs = (theirs instanceof TreePair) ? theirs.left : null;
+      }
+    }
+
+    return 0;
+  }
+
+  /**
    * Gets a tree's first piece.
    *
    * @param {*} tree The tree.
@@ -266,6 +299,36 @@ export class Trees {
 
     while (result instanceof TreePair) {
       result = result.left;
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the largest part of a tree whose first item is at an index.
+   *
+   * @param {*} tree The tree.
+   * @param {number} index The index, less than the tree's length.
+   * @returns {*} The part, or `null` if no part starts there.
+   */
+  static #partAtElseNull(tree, index) {
+    let result = tree;
+    let at     = index;
+
+    while (at > 0) {
+      if (!(result instanceof TreePair)) {
+        return null;
+      }
+
+      const left = result.left;
+      const mid  = left.length;
+
+      if (at < mid) {
+        result = left;
+      } else {
+        at     -= mid;
+        result  = result.right;
+      }
     }
 
     return result;

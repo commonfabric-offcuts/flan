@@ -31,7 +31,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
 export class FabricArray extends BaseFabricValue {
   /**
    * @type {*} The tree of {@link #TREES} which holds the elements and holes. An
-   * empty array's is {@link #EMPTY}.
+   * empty array's is a piece of none.
    */
   #tree;
 
@@ -114,7 +114,7 @@ export class FabricArray extends BaseFabricValue {
     const mine   = this.items();
     const theirs = that.items();
 
-    while (mine.next()) {
+    while (mine.nextUnshared(theirs)) {
       const element = mine.element;
 
       if (element !== null) {
@@ -136,7 +136,7 @@ export class FabricArray extends BaseFabricValue {
    * a hole being before any element and two elements being in their own
    * order, and an array which begins another is before it. This visits the
    * two arrays' items in step, so a run of holes costs one step however long
-   * it is.
+   * it is, and passes over storage which they share.
    *
    * @override
    */
@@ -147,7 +147,7 @@ export class FabricArray extends BaseFabricValue {
     const length = Math.min(this.length, that.length);
     let   at     = 0;
 
-    while (at < length) {
+    while ((at += mine.passShared(theirs)) < length) {
       // Move each cursor to the item which covers the index `at`.
       mine.nextTo(at);
       theirs.nextTo(at);
@@ -798,6 +798,25 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Gets the lengths of the pieces which this array is made of, in order, that
+   * of a run of holes negated.
+   *
+   * @returns {Array<number>} The lengths.
+   */
+  _testing_pieceLengths() {
+    const result = [];
+
+    for (let at = 0; at < this.length;) {
+      const { piece } = FabricArray.#pieceAt(this.#tree, at);
+
+      result.push((piece instanceof HoleRun) ? -piece.length : piece.length);
+      at += piece.length;
+    }
+
+    return result;
+  }
+
+  /**
    * Gets the element at an index, or `null` if it is a hole.
    *
    * @param {number} index The index, which must be in range.
@@ -951,9 +970,7 @@ export class FabricArray extends BaseFabricValue {
       return this;
     }
 
-    return FabricArray.#ofTree((from === to)
-      ? FabricArray.#EMPTY
-      : FabricArray.#TREES.slice(this.#tree, from, to));
+    return FabricArray.#ofTree(FabricArray.#TREES.slice(this.#tree, from, to));
   }
 
   /**
@@ -987,9 +1004,8 @@ export class FabricArray extends BaseFabricValue {
    * the given length, with holes. Changes at indices in a row are made at once.
    * Where the result is equal to this array, it is this array, not a copy.
    *
-   * @param {{ indices: Array<number>, values: Array<?BaseFabricValue>,
-   *   placesInOrder: () => Array<number> }} changes The changes (see
-   *   {@link #Changes}): an element, or a hole (`null`), for each index.
+   * @param {{ indices: Array<number>, values: Array<?BaseFabricValue> }}
+   *   changes The changes: an element, or a hole (`null`), for each index.
    * @param {number} length The result's length, at least this array's and
    *   past every index changed.
    * @returns {FabricArray} The array.
@@ -1012,15 +1028,14 @@ export class FabricArray extends BaseFabricValue {
       return this;
     }
 
-    const places = (count === 1) ? [0] : changes.placesInOrder();
-    const run    = new FabricArray.Builder();
-    let   tree   = this.#tree;
+    const run  = new FabricArray.Builder();
+    let   tree = this.#tree;
 
     for (let i = 0; i < count;) {
-      const from = indices[places[i]];
+      const from = indices[i];
 
       do {
-        const element = values[places[i]];
+        const element = values[i];
 
         if (element === null) {
           run.addHoles(1);
@@ -1029,7 +1044,7 @@ export class FabricArray extends BaseFabricValue {
         }
 
         i++;
-      } while ((i < count) && (indices[places[i]] === (from + run.length)));
+      } while ((i < count) && (indices[i] === (from + run.length)));
 
       tree = FabricArray.#treeWith(tree, from, run.build().#tree);
     }
@@ -1101,8 +1116,8 @@ export class FabricArray extends BaseFabricValue {
   static #adopted = null;
 
   /**
-   * @type {ReadonlyArray<BaseFabricValue>} The tree of every empty instance,
-   * shared: a piece of no elements.
+   * @type {ReadonlyArray<BaseFabricValue>} A piece of no elements, which empty
+   * instances share.
    */
   static #EMPTY = Object.freeze([]);
 
@@ -1240,7 +1255,7 @@ export class FabricArray extends BaseFabricValue {
   /**
    * Makes an instance of a tree.
    *
-   * @param {*} tree The tree. One of no items is {@link #EMPTY}.
+   * @param {*} tree The tree.
    * @returns {FabricArray} The instance.
    */
   static #ofTree(tree) {
@@ -1301,12 +1316,12 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Makes a piece of a short JS array, as most are, if it has no holes. Each
-   * element is checked.
+   * Makes a piece of a short JS array, as most are, if every slot of it holds a
+   * `FabricValue`.
    *
    * @param {ReadonlyArray<*>} source The array.
-   * @returns {?ReadonlyArray<BaseFabricValue>} The piece, or `null` if there is
-   *   a hole.
+   * @returns {?ReadonlyArray<BaseFabricValue>} The piece, or `null` if a slot
+   *   does not.
    */
   static #pieceOfElseNull(source) {
     const length = source.length;
@@ -1320,13 +1335,11 @@ export class FabricArray extends BaseFabricValue {
     for (let i = 0; i < length; i++) {
       const element = source[i];
 
-      if (element instanceof BaseFabricValue) {
-        result[i] = element;
-      } else if (i in source) {
-        throw FlanArgError.mustBe('element', 'FabricValue');
-      } else {
+      if (!(element instanceof BaseFabricValue)) {
         return null;
       }
+
+      result[i] = element;
     }
 
     return Object.freeze(result);
@@ -1407,17 +1420,13 @@ export class FabricArray extends BaseFabricValue {
     const length = tree.length;
     const to     = from + run.length;
 
-    if ((from < length) && Array.isArray(run)) {
+    if (Array.isArray(run)) {
       // Elements in place of others in one piece leave each piece as long as it
       // is.
       const { piece, start } = FabricArray.#pieceAt(tree, from);
 
       if (Array.isArray(piece) && (to <= (start + piece.length))) {
-        const changed = new Array(piece.length);
-
-        for (let i = 0; i < changed.length; i++) {
-          changed[i] = piece[i];
-        }
+        const changed = [...piece];
 
         for (let i = 0; i < run.length; i++) {
           changed[(from - start) + i] = run[i];
@@ -1476,22 +1485,6 @@ export class FabricArray extends BaseFabricValue {
       } else {
         this.values[place] = value;
       }
-    }
-
-    /**
-     * Gets the places in the lists in order of index.
-     *
-     * @returns {Array<number>} The places.
-     */
-    placesInOrder() {
-      const indices = this.indices;
-      const result  = [];
-
-      for (let i = 0; i < indices.length; i++) {
-        result.push(i);
-      }
-
-      return result.sort((a, b) => indices[a] - indices[b]);
     }
 
     static {
@@ -1629,7 +1622,7 @@ export class FabricArray extends BaseFabricValue {
     /**
      * Makes a piece of the last elements, and leaves none.
      *
-     * @returns {HoleRun|ReadonlyArray<BaseFabricValue>} The piece.
+     * @returns {ReadonlyArray<BaseFabricValue>} The piece.
      */
     #takeLast() {
       const last = this.#last;
@@ -1638,7 +1631,7 @@ export class FabricArray extends BaseFabricValue {
 
       // A copy, which holds exactly its elements: on V8 14.6 (Node 26, 2026),
       // an array of three which was grown took 184 bytes, and a copy 72.
-      return FabricArray.#partOf(last, 0, last.length);
+      return Object.freeze([...last]);
     }
 
     /**
@@ -1776,6 +1769,54 @@ export class FabricArray extends BaseFabricValue {
       this.#end = at + 1;
 
       return true;
+    }
+
+    /**
+     * Moves as {@link #next} does, but first passes over what comes next in
+     * both this cursor's array and another's, as {@link #passShared} does.
+     *
+     * @param {ItemCursor} other The cursor over the other.
+     * @returns {boolean} `true` if there is a next item, `false` if the items
+     *   are used up.
+     */
+    nextUnshared(other) {
+      this.passShared(other);
+      return this.next();
+    }
+
+    /**
+     * Passes over what comes next in both this cursor's array and another's, if
+     * it is the same storage at the same place, as most of an array made out of
+     * another is. What it passes over is equal in the two.
+     *
+     * @param {ItemCursor} other The cursor over the other. It is moved too.
+     * @returns {number} How many slots were passed over.
+     */
+    passShared(other) {
+      const from = this.#end;
+
+      // What is shared starts with a piece.
+      if ((this.#place !== this.#piece.length) || (from !== other.#end)) {
+        return 0;
+      }
+
+      const length = Math.min(this.#source.length, other.#source.length);
+      let   at     = from;
+
+      while (at < length) {
+        const count = Trees.sharedAt(this.#source, other.#source, at);
+
+        if (count === 0) {
+          break;
+        }
+
+        at += count;
+      }
+
+      this.#end  = at;
+      other.#end = at;
+
+      return at - from;
     }
 
     /**

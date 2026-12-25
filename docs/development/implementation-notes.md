@@ -155,8 +155,10 @@ Nothing about the pieces shows in what an array is or does:
   where all of it is one part of that one's tree. In the Rust, whose arrays are
   the same if their trees are, `Tree::apart()` sees to this. In the JS, each
   array is an object of its own around its tree.
-* The tree is at most about 45 levels deep, for the longest array there can be,
-  so what goes through a tree may use recursion. An element may be an array
+* Two arrays which share storage are compared without going through it, as a
+  value is always equal to itself.
+* The tree is less than 50 levels deep, for the longest array there can be, so
+  what goes through a tree may use recursion. An element may be an array
   itself, though, and so on without a limit, so in the Rust what goes through
   _values_ may not (see the [guidelines for
   Rust](coding-guidelines/rust.md#crate-design)).

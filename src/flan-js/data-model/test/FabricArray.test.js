@@ -317,7 +317,16 @@ describe('arrays made of others', () => {
       && array.equals(again) && again.equals(array)
       && (array.compare(again) === 0);
 
-    if (!isRight) {
+    // Its pieces are no longer than they may be, nor more than are needed.
+    const pieces  = array._testing_pieceLengths();
+    const isTight = pieces.every((n, i) => {
+      const before = pieces[i - 1] ?? 0;
+
+      return (n <= 32) && ((i === 0) || ((n < 0) !== (before < 0))
+        || ((before + n) > 32));
+    });
+
+    if (!(isRight && isTight)) {
       throw new Error(
         `${how}: ${shownOf(array, 0)}; not ${shownOfSlots(slots, 0)}`);
     }
@@ -464,6 +473,54 @@ describe('arrays made of others', () => {
     expect(whole._model_with(int(40), int(40))).toBe(whole);
     expect(whole._model_with(int(40), int(41), int(40), int(40))).toBe(whole);
     expect(whole._model_with(int(40), int(41))).not.toBe(whole);
+  });
+
+  test('compare as others do, but without a look at what they share', () => {
+    let compared = 0;
+
+    /** An element which counts the times one is compared. */
+    class Counted extends FabricInt {
+      /** @override */
+      equals(other) {
+        compared++;
+        return super.equals(other);
+      }
+
+      /** @override */
+      compare(other) {
+        compared++;
+        return super.compare(other);
+      }
+    }
+
+    const ints  = Array.from({ length: 10000 }, (_unused, i) =>
+      new Counted(BigInt(i)));
+    const base  = new FabricArray(ints);
+    const holes = base._model_without(int(5000), int(5001));
+
+    for (const whole of [base, holes]) {
+      /** @type {Array<[FabricArray, number]>} */
+      const others = [
+        [whole._model_with(int(7001), int(9999)), -1],
+        [whole._model_with(int(7001), int(7)), 1],
+        [whole._model_with(int(7001), int(7), int(9000), int(9001)), 1],
+        [whole._model_with(int(7001), int(7))._model_with(
+          int(7001), int(7001)), 0],
+        [whole._model_without(int(7001)), 1],
+        [whole._model_append(int(1)), -1],
+        [whole['_model_op [..!]'](int(0), int(9990)), 1]
+      ];
+
+      for (const [other, order] of others) {
+        compared = 0;
+
+        expect(whole.equals(other)).toBe(order === 0);
+        expect(other.equals(whole)).toBe(order === 0);
+        expect(Math.sign(whole.compare(other))).toBe(order);
+        expect(Math.sign(other.compare(whole)) + order).toBe(0);
+        expect(compared).toBeLessThan(200);
+      }
+    }
   });
 
   test('of many holes take no time for each', () => {
