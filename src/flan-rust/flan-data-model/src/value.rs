@@ -766,11 +766,22 @@ enum DropFrame {
     },
 }
 
-/// Returns the frame which drops what an array is made of, or `None` if there is
-/// nothing in it to drop.
+/// Returns whether a value holds others, and so has to be dropped by a frame.
+fn is_container(value: &Value) -> bool {
+    matches!(
+        value,
+        Value::Array(_) | Value::Record(_) | Value::Pickle(_) | Value::Message(_)
+    )
+}
+
+/// Returns the frame which drops what an array is made of, or drops it and returns
+/// `None` if there is no container in it.
 fn array_drop_frame(parts: Parts<ArrayPiece>) -> Option<DropFrame> {
     match parts {
-        Parts::Leaf(ArrayPiece::Elements(values)) => Some(DropFrame::Elements { values, index: 0 }),
+        Parts::Leaf(ArrayPiece::Elements(values)) => values
+            .iter()
+            .any(is_container)
+            .then_some(DropFrame::Elements { values, index: 0 }),
         Parts::Leaf(ArrayPiece::Holes(_)) => None,
         Parts::Pair(left, right) => Some(DropFrame::ArrayParts(vec![right, left])),
     }
@@ -838,14 +849,12 @@ fn drain_drop_stack(mut stack: Vec<DropFrame>) {
         let next_frame = match frame {
             DropFrame::Elements { values, index } => {
                 let mut child = None;
-                while *index < values.len() {
-                    let i = *index;
-                    *index += 1;
-                    let val = std::mem::replace(&mut values[i], Value::Null);
-                    if let Some(next) = take_unique_frame(val) {
-                        child = Some(next);
-                        break;
-                    }
+                while child.is_none()
+                    && let Some(at) = values[*index..].iter().position(is_container)
+                {
+                    let val = std::mem::replace(&mut values[*index + at], Value::Null);
+                    *index += at + 1;
+                    child = take_unique_frame(val);
                 }
                 child
             }
@@ -907,12 +916,12 @@ fn drain_drop_stack(mut stack: Vec<DropFrame>) {
 
 enum EqFrame<'a> {
     Array {
-        /// The elements of one which are left.
+        /// The elements which are left of each.
         a: ArrayElements<'a>,
-        /// The elements of the other which are left, for as long as each is at the
-        /// index of its counterpart.
-        b_next: ArrayElements<'a>,
-        b: &'a FabricArray,
+        b: ArrayElements<'a>,
+        /// All of the second, to look in where its next element isn't at the index of
+        /// the first's.
+        whole_b: &'a FabricArray,
         depth: usize,
     },
     Record {
@@ -1008,8 +1017,8 @@ fn data_equals_iter(
                         }
                         frames.push(EqFrame::Array {
                             a: x.elements(),
-                            b_next: y.elements(),
-                            b: y,
+                            b: y.elements(),
+                            whole_b: y,
                             depth: next,
                         });
                     }
@@ -1061,8 +1070,8 @@ fn data_equals_iter(
                             }
                             frames.push(EqFrame::Array {
                                 a: x.args().elements(),
-                                b_next: y.args().elements(),
-                                b: y.args(),
+                                b: y.args().elements(),
+                                whole_b: y.args(),
                                 depth: args_depth,
                             });
                         }
@@ -1077,18 +1086,19 @@ fn data_equals_iter(
         while let Some(frame) = frames.last_mut() {
             match frame {
                 EqFrame::Array {
-                    a: a_next,
-                    b_next,
-                    b: arr_b,
+                    a: left_a,
+                    b: left_b,
+                    whole_b,
                     depth: d,
                 } => {
                     // Walk the present elements only. Equal `len` and `size`
                     // guarantee that every hole matches if every present element
                     // of one has an equal element at the same index in the other.
-                    if let Some((idx, v1)) = a_next.next() {
-                        let v2 = match b_next.next() {
+                    left_a.skip_shared(left_b);
+                    if let Some((idx, v1)) = left_a.next() {
+                        let v2 = match left_b.next() {
                             Some((i, v2)) if i == idx => Some(v2),
-                            _ => arr_b.get(idx),
+                            _ => whole_b.get(idx),
                         };
                         match v2 {
                             Some(v2) => {
@@ -1322,13 +1332,14 @@ fn data_compare_iter(
         while let Some(frame) = frames.last_mut() {
             match frame {
                 CmpFrame::Array {
-                    a: (a_next, a_len),
-                    b: (b_next, b_len),
+                    a: (left_a, a_len),
+                    b: (left_b, b_len),
                     depth: d,
                 } => {
                     let min_len = *a_len.min(b_len);
-                    let next_a = a_next.next().filter(|(i, _)| *i < min_len);
-                    let next_b = b_next.next().filter(|(i, _)| *i < min_len);
+                    left_a.skip_shared(left_b);
+                    let next_a = left_a.next().filter(|(i, _)| *i < min_len);
+                    let next_b = left_b.next().filter(|(i, _)| *i < min_len);
                     match (next_a, next_b) {
                         (Some((ia, va)), Some((ib, vb))) => match ia.cmp(&ib) {
                             Ordering::Equal => {
@@ -1427,6 +1438,54 @@ mod tests {
     #[test]
     fn a_value_is_at_most_40_bytes() {
         assert!(size_of::<Value>() <= 40, "{}", size_of::<Value>());
+    }
+
+    #[test]
+    fn arrays_with_holes_in_other_places_are_not_equal() {
+        let one = Some(Value::int(1));
+        let slots = [
+            vec![one.clone(), None],
+            vec![None, one.clone()],
+            vec![one.clone(), None, one.clone(), None],
+            vec![one.clone(), None, None, one.clone()],
+            vec![None, one.clone(), one, None],
+        ];
+        let arrays = slots.map(|slots| Value::Array(FabricArray::from_slots(slots).unwrap()));
+        for (i, a) in arrays.iter().enumerate() {
+            for (j, b) in arrays.iter().enumerate() {
+                assert_eq!(a.data_equals(b).unwrap(), i == j, "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn compares_arrays_which_share_storage() {
+        // Each is as another but for one slot, or for its end.
+        let whole = FabricArray::from_values((0..200).map(Value::int)).unwrap();
+        let slot = |n: Option<i32>| FabricArray::from_slots(vec![n.map(Value::int)]).unwrap();
+        let mut arrays = vec![whole.clone(), whole.slice(0, 199), whole.slice(0, 64)];
+        for i in [0, 1, 31, 32, 100, 199] {
+            for n in [None, Some(-1), Some(1000)] {
+                arrays.push(whole.with_slots(i, &slot(n)).unwrap());
+            }
+        }
+
+        // The same, with nothing shared.
+        let slots_of = |array: &FabricArray| -> Vec<Option<Value>> {
+            (0..array.len()).map(|i| array.get(i).cloned()).collect()
+        };
+        for (i, a) in arrays.iter().enumerate() {
+            for (j, b) in arrays.iter().enumerate() {
+                let apart = Value::Array(FabricArray::from_slots(slots_of(b)).unwrap());
+                let (a, b) = (Value::Array(a.clone()), Value::Array(b.clone()));
+                assert_eq!(a.data_equals(&b).unwrap(), i == j);
+                assert_eq!(a.data_equals(&apart).unwrap(), i == j);
+                let order = a.data_compare(&b).unwrap();
+                assert_eq!(order, a.data_compare(&apart).unwrap());
+                assert_eq!(order, b.data_compare(&a).unwrap().reverse());
+                assert_eq!(order == Ordering::Equal, i == j);
+            }
+        }
     }
 
     #[test]

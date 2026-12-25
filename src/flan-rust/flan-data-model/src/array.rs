@@ -20,10 +20,8 @@ use crate::value::{Value, drop_array_parts, fmt_array_debug};
 ///
 /// With longer ones, finding an element by its index takes fewer steps, and so does
 /// going through all of an array; with shorter ones, there is less to copy for each
-/// array made of another. We tried 16, 32, 64, and 128. Alone, 1,000,000 indexes at
-/// random in as many elements took 387, 225, 141, and 102 ms on an M1; as many steps
-/// of a stack about 200 deep, 187, 202, 228, and 439. In whole Flan programs, each
-/// from 16 to 64 was within a few percent of the others.
+/// array made of another. In whole Flan programs, any from 16 to 64 does about as
+/// well as another. At 128, what is copied begins to tell.
 const MAX_PIECE: usize = 32;
 
 /// A piece of an array. A run of elements next to a run of holes is always a piece
@@ -131,10 +129,11 @@ impl FabricArray {
         Ok(builder.build())
     }
 
-    /// Creates a dense array with no holes from a `Vec<Value>`, returning
-    /// `ArrayTooLong` if `values.len()` exceeds [`MAX_ARRAY_LENGTH`].
-    pub fn from_values(values: Vec<Value>) -> Result<Self, RuntimeError> {
-        let mut builder = FabricArrayBuilder::with_capacity(values.len());
+    /// Creates an array of the given values, with no holes, returning
+    /// `ArrayTooLong` if there are more than [`MAX_ARRAY_LENGTH`].
+    pub fn from_values(values: impl IntoIterator<Item = Value>) -> Result<Self, RuntimeError> {
+        let values = values.into_iter();
+        let mut builder = FabricArrayBuilder::with_capacity(values.size_hint().0);
         for value in values {
             builder.push_value(value)?;
         }
@@ -325,6 +324,22 @@ impl<'a> Iterator for ArrayItems<'a> {
 /// Resumable iterator over a [`FabricArray`]'s elements, without its holes.
 pub(crate) struct ArrayElements<'a>(ArrayItems<'a>);
 
+impl ArrayElements<'_> {
+    /// Passes over what comes next in both this and `other` if it is the same storage
+    /// at the same place, as most of an array made out of another is.
+    pub(crate) fn skip_shared(&mut self, other: &mut Self) {
+        let (a, b) = (&mut self.0, &mut other.0);
+        while a.values.is_empty() && a.cursor == b.cursor {
+            let count = a.tree.shared_at(b.tree, a.cursor);
+            if count == 0 {
+                break;
+            }
+            a.cursor += count;
+            b.cursor += count;
+        }
+    }
+}
+
 impl<'a> Iterator for ArrayElements<'a> {
     type Item = (usize, &'a Value);
 
@@ -390,7 +405,9 @@ impl FabricArrayBuilder {
         self.len += 1;
         self.last.push(value);
         if self.last.len() == MAX_PIECE {
-            self.finish_last();
+            // There is most often more to come.
+            let last = mem::replace(&mut self.last, Vec::with_capacity(MAX_PIECE));
+            self.pieces.push(ArrayPiece::Elements(last.into()));
         }
         Ok(())
     }
@@ -451,7 +468,13 @@ impl FabricArrayBuilder {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
+    use flan_util::Wtf8String;
+
     use super::*;
+    use crate::message::FabricMessage;
+    use crate::record::FabricRecord;
 
     /// Gets a comparable form of an item: its index, and its element or its
     /// count of holes.
@@ -709,8 +732,8 @@ mod tests {
     #[test]
     fn drops_deep_nesting_on_1mib_stack() {
         // Each array holds the last one, and is of many pieces, with a hole on either
-        // side of it, on one side, or on none.
-        const LEN: usize = 5 * MAX_PIECE;
+        // side of it, on one side, or on none; or holds it in some other container.
+        const LEN: usize = 3 * MAX_PIECE;
         std::thread::Builder::new()
             .stack_size(1024 * 1024)
             .spawn(|| {
@@ -718,7 +741,20 @@ mod tests {
                 for i in 0..20_000 {
                     let mut slots = vec![Some(Value::Null); LEN];
                     let at = 1 + i % (LEN - 2);
-                    slots[at] = Some(value);
+                    slots[at] = Some(match i / 4 % 4 {
+                        0 => value,
+                        1 => Value::pickle("a", value).unwrap(),
+                        2 => {
+                            let args = FabricArray::from_values([value]).unwrap();
+                            let name = Wtf8String::from("a");
+                            let message = FabricMessage::new(name, args, FabricRecord::empty());
+                            Value::Message(message.unwrap())
+                        }
+                        _ => {
+                            let map = BTreeMap::from([(Wtf8String::from("a"), value)]);
+                            Value::Record(FabricRecord::from_map(map).unwrap())
+                        }
+                    });
                     if i % 4 < 2 {
                         slots[at - 1] = None;
                     }

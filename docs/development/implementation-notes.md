@@ -152,8 +152,8 @@ Nothing about the pieces shows in what an array is or does:
   own of any piece which it shows only a part of.
 * An array is never "the same" by identity as one which it was made of, even
   where all of it is one part of that one's tree. `Tree::apart()` sees to this.
-* The tree is at most about 45 levels deep, for the longest array there can be,
-  so what goes through a tree may use recursion. An element may be an array
+* The tree is less than 50 levels deep, for the longest array there can be, so
+  what goes through a tree may use recursion. An element may be an array
   itself, though, and so on without a limit, so what goes through _values_ may
   not (see the [guidelines for Rust](coding-guidelines/rust.md#crate-design)).
 

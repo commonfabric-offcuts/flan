@@ -174,6 +174,48 @@ impl<L: Leaf> Tree<L> {
         }
     }
 
+    /// Returns how many items there are from `index` on which are in one part of both
+    /// this tree and `other`, at the same place in each; or `0` if none are known to
+    /// be. There may be more of them after those.
+    pub fn shared_at(&self, other: &Self, index: usize) -> usize {
+        let (mut a, mut b) = (self.part_at(index), other.part_at(index));
+        while let (Some(part), Some(other_part)) = (a, b) {
+            if part.ptr_eq(other_part) {
+                return part.len();
+            } else if part.len() >= other_part.len() {
+                a = part.first_part();
+            } else {
+                b = other_part.first_part();
+            }
+        }
+        0
+    }
+
+    /// Returns the largest part of the tree which starts at `index`, if one does.
+    fn part_at(&self, index: usize) -> Option<&Self> {
+        let (mut tree, mut start) = (self, 0);
+        while start < index {
+            let Node::Pair { left, right, .. } = &*tree.0 else {
+                return None;
+            };
+            if index < start + left.len() {
+                tree = left;
+            } else {
+                start += left.len();
+                tree = right;
+            }
+        }
+        Some(tree)
+    }
+
+    /// Returns the first of the two parts of a tree which isn't one leaf.
+    fn first_part(&self) -> Option<&Self> {
+        match &*self.0 {
+            Node::Leaf(_) => None,
+            Node::Pair { left, .. } => Some(left),
+        }
+    }
+
     /// Makes a sequence with `leaf` in place of the one which holds the item at
     /// `index`, or in place of the last if that's past the end. The leaves beside it
     /// must still be such that [`Leaf::joined`] makes no one leaf of it and either.
@@ -240,7 +282,14 @@ impl<L: Leaf> Tree<L> {
                 } else if from >= mid {
                     right.slice(from - mid, to - mid)
                 } else {
-                    left.slice(from, mid).join(&right.slice(0, to - mid))
+                    let (before, after) = (left.slice(from, mid), right.slice(0, to - mid));
+                    if before.height() == 0 || after.height() == 0 {
+                        before.join(&after)
+                    } else {
+                        // Each is cut at its other end, if at all, so the leaves which
+                        // meet are as they were, and too large to be one.
+                        link(before, after)
+                    }
                 }
             }
         }
@@ -546,6 +595,51 @@ mod tests {
             // It isn't made again if it's of its own already.
             let address = Arc::as_ptr(&apart.0);
             assert_eq!(Arc::as_ptr(&apart.apart().0), address);
+        }
+    }
+
+    /// Finds what two trees share by [`Tree::shared_at`], and checks that it's the
+    /// same in both. Returns how many items that is, and how many looks it took.
+    fn shared(a: &Tree<Numbers>, b: &Tree<Numbers>) -> (usize, usize) {
+        let (mut index, mut found, mut looks) = (0, 0, 0);
+        while index < a.len().min(b.len()) {
+            let count = a.shared_at(b, index);
+            for i in index..index + count {
+                let ((leaf, start), (other, other_start)) = (a.leaf_at(i), b.leaf_at(i));
+                assert_eq!(leaf[i - start], other[i - other_start]);
+            }
+            looks += 1;
+            found += count;
+            index += count.max(1);
+        }
+        (found, looks)
+    }
+
+    #[test]
+    fn finds_what_trees_share() {
+        const LEN: usize = 3 * 200;
+        let leaves = (0..200u32).map(|i| vec![i; 3]).collect();
+        let whole = Tree::from_leaves(leaves).unwrap();
+        let other = Tree::from_leaves((0..200u32).map(|i| vec![i; 3]).collect()).unwrap();
+
+        assert_eq!(shared(&whole, &whole), (LEN, 1));
+        assert_eq!(shared(&whole, &other), (0, LEN));
+        assert_eq!(whole.shared_at(&whole, LEN), 0);
+
+        for i in 0..LEN {
+            // All but the one leaf, in about a look for each level on either side.
+            let changed = whole.with_leaf(i, vec![1000; 3]);
+            let (found, looks) = shared(&whole, &changed);
+            assert_eq!(found, LEN - 3);
+            assert!(looks <= 3 + 2 * usize::from(whole.height()), "{looks}");
+
+            // Of the first part, all but the leaf which is cut, and the one before it if
+            // the two make one; of the last, nothing, since it's at another place.
+            assert!(i - shared(&whole, &whole.slice(0, i)).0 <= MAX_LEAF);
+            assert_eq!(
+                shared(&whole, &whole.slice(i, LEN)).0,
+                if i == 0 { LEN } else { 0 }
+            );
         }
     }
 

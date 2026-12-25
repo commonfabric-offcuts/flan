@@ -347,12 +347,9 @@ pub(crate) fn eval_op_as(
             Ok(Some(RuntimeValue::Data(Value::checked_int(n)?)))
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Array) => {
-            let mut elems = Vec::with_capacity(s.code_point_len());
-            for cp in s.code_points() {
-                elems.push(Value::string(
-                    Wtf8String::from_code_point(cp).expect("decoded code point is valid"),
-                ));
-            }
+            let elems = s.code_points().map(|cp| {
+                Value::string(Wtf8String::from_code_point(cp).expect("decoded code point is valid"))
+            });
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(elems)?,
             ))))
@@ -364,9 +361,8 @@ pub(crate) fn eval_op_as(
             RuntimeValue::Data(Value::string(sym.as_wtf8().clone())),
         )),
         (RuntimeValue::Data(Value::Blob(bytes)), BuiltinClass::Array) => {
-            let elems: Vec<Value> = bytes.iter().map(|&b| Value::int(b)).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(elems)?,
+                FabricArray::from_values(bytes.iter().map(|&b| Value::int(b)))?,
             ))))
         }
         (RuntimeValue::Data(Value::Record(rec)), BuiltinClass::Array) => {
@@ -1824,9 +1820,8 @@ pub(crate) fn eval_method_call(
         // String methods.
         (RuntimeValue::Data(Value::String(s)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = (0..s.code_point_len()).map(Value::int).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(keys)?,
+                FabricArray::from_values((0..s.code_point_len()).map(Value::int))?,
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("op [..]" | "op [..!]")) => {
@@ -1902,18 +1897,16 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let sep = expect_string_search_arg(name, &args[0])?;
-            let parts = string_split(s, sep)?;
-            Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(parts)?,
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Array(string_split(
+                s, sep,
+            )?))))
         }
 
         // Blob methods.
         (RuntimeValue::Data(Value::Blob(bytes)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = (0..bytes.len()).map(Value::int).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(keys)?,
+                FabricArray::from_values((0..bytes.len()).map(Value::int))?,
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("op [..]" | "op [..!]")) => {
@@ -2091,19 +2084,17 @@ pub(crate) fn eval_method_call(
         }
         (RuntimeValue::Data(Value::Array(arr)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let mut keys = Vec::with_capacity(arr.size());
-            for item in arr.items() {
-                if let ArrayItem::Value { index, .. } = item {
-                    keys.push(Value::int(index));
-                }
-            }
+            let keys = arr.items().filter_map(|item| match item {
+                ArrayItem::Value { index, .. } => Some(Value::int(index)),
+                ArrayItem::Holes { .. } => None,
+            });
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys)?,
             ))))
         }
         (RuntimeValue::RuntimeArray(arr), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = arr.entries().map(|(i, _)| Value::int(i)).collect();
+            let keys = arr.entries().map(|(i, _)| Value::int(i));
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys)?,
             ))))
@@ -2831,31 +2822,26 @@ fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {
         .is_some_and(|at| s.has_at(end, at))
 }
 
-fn string_split(s: &Wtf8Text, sep: &Wtf8Text) -> Result<Vec<Value>, RuntimeError> {
+fn string_split(s: &Wtf8Text, sep: &Wtf8Text) -> Result<FabricArray, RuntimeError> {
     if sep.is_empty() {
-        return Ok((0..s.code_point_len())
-            .filter_map(|i| s.code_point_string_at(i))
-            .map(Value::string)
-            .collect());
+        return FabricArray::from_values(
+            (0..s.code_point_len())
+                .filter_map(|i| s.code_point_string_at(i))
+                .map(Value::string),
+        );
     }
-    let mut parts = Vec::new();
+    let mut parts = FabricArrayBuilder::new();
     let mut start = 0usize;
-    loop {
-        if parts.len() >= MAX_ARRAY_LENGTH {
-            return Err(RuntimeError::array_too_long());
-        }
-        let Some(at) = s.locate(sep, start) else {
-            break;
-        };
-        parts.push(Value::String(s.slice_code_points(start, at)));
+    while let Some(at) = s.locate(sep, start) {
+        parts.push_value(Value::String(s.slice_code_points(start, at)))?;
         start = at + sep.code_point_len();
     }
-    parts.push(if start == 0 {
+    parts.push_value(if start == 0 {
         Value::String(s.clone())
     } else {
         Value::String(s.slice_code_points(start, s.code_point_len()))
-    });
-    Ok(parts)
+    })?;
+    Ok(parts.build())
 }
 
 /// Makes a slice of an array: its elements and holes in `from..to`.
@@ -3177,8 +3163,9 @@ fn array_with_changes(
     RuntimeArrayBuilder::from_sparse_map(new_len, map)
 }
 
-/// Makes the array which [`array_with_changes`] does, of data alone. It puts in each
-/// run of slots which are next to each other at once.
+/// Makes the array which [`array_with_changes`] does, of data alone. It sorts the
+/// changes, which come in the order that a program gave them in, so that it can put
+/// in each run of slots which are next to each other at once.
 fn data_array_with_changes(
     target: &FabricArray,
     changes: OrderedChanges<usize, Option<RuntimeValue>>,
