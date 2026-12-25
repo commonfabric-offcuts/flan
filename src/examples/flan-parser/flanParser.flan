@@ -514,13 +514,6 @@ const LOOP_BREAK = @"break break"
 const LOOP_CONTINUE = @"break continue"
 
 ---
-What stands for the superclass's constructor among the names of what a
-constructor assigns. No variable's name has a `(` in it which the text has not
-written as `#ident(...)`.
----
-const SUPER_CALLED = @"super(...)"
-
----
 The base of the name of the argument which stands for a constructor's argument
 named like an instance variable, before that name; and those of the arguments of
 the constructor of a class which has none in the text. Like `OPT_VALUE_NAME`,
@@ -3770,10 +3763,13 @@ Gets the fields of an item which those of the nodes in its own have as well.
 
 * args:
   * item: The item.
-* returns: A record of them: where the node `start`s, and the item's `state`.
+* returns: A record of them: where the node `start`s, the item's `state`, and
+  whether it `isNested`.
 ---
 fn sharedOf(item :: Record) :: Record => {
-  start: ?startOf(item[@node], ?item[@start]), state: ?item[@state]
+  isNested: ?item[@isNested],
+  start:    ?startOf(item[@node], ?item[@start]),
+  state:    ?item[@state]
 }
 
 ---
@@ -3831,7 +3827,7 @@ fn membersOf(payload :: Record, scope :: Record, shared :: Record) :: Array {
     ...(payload[@staticFuncs] ?? [])
   ]
 
-  return itemsOf(nodes, scope, { ...shared, isMember: true })
+  return itemsOf(nodes, scope, { ...shared, isMember: true, isNested: true })
 }
 
 ---
@@ -3931,7 +3927,9 @@ recurse, since a program can count on only so many calls within calls.
     what is bound where it is, by name; if known, where what is around it
     `start`s; for a function which is a member of a class, and so does not bind
     its own name, that it `isMember`; any `state`, which the items that
-    `partsOf()` makes of it have too; and what else `visit` uses.
+    `partsOf()` makes of it have too; and what else `visit` uses. What is in the
+    code of a class within it `isNested`: `this`, `class`, and `super` are that
+    class's there.
   * visit: What to call with each item. It gives the items to visit next, which
     are mostly `partsOf()` the item.
 ---
@@ -4499,7 +4497,7 @@ fn checkBindings(program :: Pickle) :: void {
 
     const vars    = bindAll(
       payload[@instanceVars] ?? [],
-      { ...scope, class: true, super: true, this: true, (ownName): true },
+      { ...scope, class: true, this: true, (ownName): true },
       varWord,
       ?shared[@start])
     const funcs   = bindAll(
@@ -5150,7 +5148,7 @@ class ClassChecker {
       const at      = startOf(node, ?item[@start])
 
       // In a class within this one, `class` is that one's.
-      const isOwn   = !scope[@this]?
+      const isOwn   = !item[@isNested]?
 
       if ((tag == @core.flan.ast.Call@1)
           || (tag == @core.flan.ast.StaticRef@1)) {
@@ -5341,13 +5339,17 @@ class AssignmentChecker {
   let helperWords = {}
 
   // What is assigned by now: on every way to here, and on some, each a record
-  // with the names as its keys, and with `SUPER_CALLED` for the superclass's
+  // with the names as its keys, and with `superCalled` for the superclass's
   // constructor; the names of the variables whose guards are found; and whether
   // there is no way to here.
   let assigned = {}
   let maybe    = {}
   let guarded  = {}
   let isDone   = false
+
+  // What stands for the superclass's constructor among those names: one which
+  // none of the variables has.
+  let superCalled = @"super(...)"
 
   // What there is to do, the next first: a record of the `step`, a function,
   // and of what is `after` it, likewise.
@@ -5392,6 +5394,11 @@ class AssignmentChecker {
         }
       }
     })
+
+    while (varsByName[superCalled]?) {
+      superCalled = `${superCalled.string} again` as Symbol
+    }
+
     args.forEach(fn (-, arg) {
       const ?name  = arg.payload[@name]
       const ?guard = arg.payload[@guard]
@@ -5582,7 +5589,7 @@ class AssignmentChecker {
       }
     })
 
-    if (!isStatic && !assigned[SUPER_CALLED]?) {
+    if (!isStatic && !assigned[superCalled]?) {
       stop("The constructor does not call `super(...)` on every path.", here)
     }
   }
@@ -5661,19 +5668,18 @@ class AssignmentChecker {
     const tag     = node.tag
     const payload = node.payload
 
-    if ((tag == @core.flan.ast.SuperConstruct@1) && !isStatic
-        && !scope[@this]?) {
+    if ((tag == @core.flan.ast.SuperConstruct@1) && !isStatic) {
       checkUses(payload[@args], scope, here)
 
       if (payload[@keywords]?) {
         checkUses(payload[@keywords], scope, here)
       }
 
-      if (maybe[SUPER_CALLED]?) {
+      if (maybe[superCalled]?) {
         stop("Cannot call `super(...)` twice.", here)
       }
 
-      noteAssigned(SUPER_CALLED)
+      noteAssigned(superCalled)
     } else if ((tag == @core.flan.ast.VarSet@1)
         && varsByName[payload[@name]]? && !scope[payload[@name]]?) {
       checkAssignment(node, scope, here)
@@ -5765,7 +5771,7 @@ class AssignmentChecker {
   Notes that something is assigned.
 
   * args:
-    * name: Its name, or `SUPER_CALLED`.
+    * name: Its name, or `superCalled`.
   ---
   fn noteAssigned(name :: Symbol) :: void {
     assigned = { ...assigned, (name): true }
@@ -5886,7 +5892,7 @@ class AssignmentChecker {
       const at      = startOf(part, item[@start])
 
       if ((tag == @core.flan.ast.SuperConstruct@1) && !isStatic
-          && !bound[@this]?) {
+          && !item[@isNested]?) {
         stop(
           `Cannot call $`super(...)$` here: a constructor calls it ${place}`,
           at)
@@ -5915,7 +5921,7 @@ class AssignmentChecker {
         }
       } else if (tag == @core.flan.ast.StaticRef@1) {
         if (isStatic && var? && !assigned[name]?
-            && isOwnClass(payload[@target], bound)) {
+            && isOwnClass(payload[@target], item)) {
           stop(unassignedMessage(name), at)
         }
       } else if (bound[name]?) {
@@ -5949,18 +5955,19 @@ class AssignmentChecker {
 
   * args:
     * target: The node of what it is of.
-    * scope: What is bound there.
+    * item: The item of the `StaticRef`.
   * returns: Whether it is.
   ---
-  fn isOwnClass(target :: Pickle, scope :: Record) :: Boolean {
+  fn isOwnClass(target :: Pickle, item :: Record) :: Boolean {
     const name    = target.payload[@name]
+    const scope   = item[@scope]
     const members = [
       ...(own[@instanceVars] ?? []), ...(own[@instanceFuncs] ?? []),
       ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
     ]
 
     return ((name == @class)
-      ? !scope[@this]? && !scope[name]?
+      ? !item[@isNested]? && !scope[name]?
       : ((name == (own[@name] ?? ANONYMOUS_NAME)) && !scope[name]?
         && !withNames({}, members)[name]?))
   }

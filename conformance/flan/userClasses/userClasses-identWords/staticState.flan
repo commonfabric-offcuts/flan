@@ -1,0 +1,25 @@
+class Base {
+  static let count = 0
+
+  static public add(n) { count += n }
+  static public byName(#ident("this")) => [Base.count, #ident("this")]
+
+  public byName(#ident("this")) => [Base.count, #ident("this")]
+  public byWord(#ident("this")) => [class.count, #ident("this")]
+  public inFunction(#ident("this")) => [
+    (fn () => class.count)(), #ident("this")
+  ]
+}
+
+class Derived extends Base {}
+
+Base.add(1)
+Derived.add(2)
+
+=> [Base, Derived].map(fn (-, c) {
+  const it = new c()
+
+  return [
+    c.byName(@a), it.byName(@b), it.byWord(@c), it.inFunction(@d)
+  ]
+})

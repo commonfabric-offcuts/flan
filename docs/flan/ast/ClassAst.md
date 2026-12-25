@@ -60,8 +60,8 @@ and the object given.
 A class's superclass is what its `superclass` evaluates to when the class
 is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of
 one not yet made is an error. Its value is `Object` or a class of a `Class`
-which is not `final`. In the class's code, `super` is bound to the
-superclass. Its objects' methods are
+which is not `final`. A `Super` or a `SuperConstruct` in the class's code refers
+to the superclass, which has no name there. Its objects' methods are
 the superclass's objects', and its own, which replace those of the same
 name; its static methods likewise, the superclass's bound to the class. A
 name in the `finalMethodNames` (or `staticFinalMethodNames`) of a class over

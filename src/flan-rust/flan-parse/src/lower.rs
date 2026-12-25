@@ -510,20 +510,15 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     .clone()
                     .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                 stack.push(Work::Bind(own));
-                stack.push(Work::Bind(FlanStringAtom::from("super")));
                 stack.push(Work::Bind(FlanStringAtom::from("class")));
                 stack.push(Work::Bind(FlanStringAtom::from("this")));
                 stack.push(Work::PushScope);
                 stack.push(Work::Expr(&c.superclass));
             }
             Work::Expr(e) => match e {
-                CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
+                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => note_ref(&v.name, &bound_counts, &mut free),
-                CoreExpr::Super(_) => {
-                    note_ref(&FlanStringAtom::from("super"), &bound_counts, &mut free);
-                }
                 CoreExpr::SuperConstruct(sc) => {
-                    note_ref(&FlanStringAtom::from("super"), &bound_counts, &mut free);
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
                     }

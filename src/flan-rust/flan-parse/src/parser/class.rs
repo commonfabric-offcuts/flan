@@ -1893,7 +1893,6 @@ fn first_free_occurrence_in(
         }
         stack.push(Work::Shadow(c.own_name()));
         stack.push(Work::Shadow(FlanStringAtom::from("this")));
-        stack.push(Work::Shadow(FlanStringAtom::from("super")));
         stack.push(Work::Shadow(FlanStringAtom::from("class")));
         stack.push(Work::PushScope);
         stack.push(Work::Expr(&c.superclass));
@@ -2028,7 +2027,6 @@ pub(super) fn rewrite_all_state_refs(
 
     let this_name = FlanStringAtom::from("this");
     let class_kw = FlanStringAtom::from("class");
-    let super_kw = FlanStringAtom::from("super");
 
     let mut infos: Vec<ClassStaticInfo> = Vec::new();
     let mut bindings = TargetBindings::new();
@@ -2094,9 +2092,6 @@ pub(super) fn rewrite_all_state_refs(
         match item {
             MutWork::Restore(mark) => bindings.restore(mark),
             MutWork::Shadow(n) => {
-                if n == this_name || n == class_kw {
-                    bindings.push(class_kw.clone(), None);
-                }
                 bindings.push(n, None);
             }
             MutWork::Bind(n, val) => bindings.push(n, val),
@@ -2105,9 +2100,6 @@ pub(super) fn rewrite_all_state_refs(
                 stack.push(MutWork::Restore(mark));
                 for p in &f.params {
                     if let Some(ref n) = p.name {
-                        if n == &this_name || n == &class_kw {
-                            bindings.push(class_kw.clone(), None);
-                        }
                         bindings.push(n.clone(), None);
                     }
                 }
@@ -2116,9 +2108,6 @@ pub(super) fn rewrite_all_state_refs(
                         .name
                         .clone()
                         .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                    if own == this_name || own == class_kw {
-                        bindings.push(class_kw.clone(), None);
-                    }
                     bindings.push(own, None);
                 }
                 stack.push(MutWork::Expr(f.body.as_mut()));
@@ -2183,11 +2172,10 @@ pub(super) fn rewrite_all_state_refs(
                 stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
                 // Push in reverse of execution order so that after `superclass`:
                 // 1. `own_name` -> `cid` (or `None` if no statics)
-                // 2. all members + `this` + `super` -> `None` (which also hides
+                // 2. all members + `this` -> `None` (which also hides
                 //    `own_name` if a member shares `own_name`, matching `name_hidden`)
                 // 3. `class` -> `cid` (so `class.<x>` inside `c` always targets `c`).
                 stack.push(MutWork::Bind(class_kw.clone(), cid));
-                stack.push(MutWork::Bind(super_kw.clone(), None));
                 stack.push(MutWork::Bind(this_name.clone(), None));
                 for n in member_shadows {
                     stack.push(MutWork::Bind(n, None));
@@ -2626,139 +2614,34 @@ pub(super) fn rewrite_all_state_refs(
 /// enclosing class (i.e., outside nested class bodies), mirroring JS
 /// `ClassChecks.callsSuper`.
 fn calls_super(body: &Expr) -> bool {
-    enum Work<'a> {
-        Expr(&'a Expr),
-        Stmt(&'a Statement),
-        FnDef(&'a FnDef),
-        ShadowThis,
-        UnshadowThis(usize),
-    }
+    let mut stack: Vec<&Expr> = vec![body];
 
-    let this_name = FlanStringAtom::from("this");
-    let mut this_shadows: usize = 0;
-    let mut stack: Vec<Work<'_>> = vec![Work::Expr(body)];
-
-    while let Some(item) = stack.pop() {
-        match item {
-            Work::ShadowThis => this_shadows += 1,
-            Work::UnshadowThis(saved) => this_shadows = saved,
-            Work::FnDef(f) => {
-                let saved = this_shadows;
-                stack.push(Work::UnshadowThis(saved));
-                stack.push(Work::Expr(&f.body));
-                for p in &f.params {
-                    if p.name.as_ref() == Some(&this_name) {
-                        stack.push(Work::ShadowThis);
+    while let Some(expr) = stack.pop() {
+        match expr {
+            Expr::SuperConstruct { .. } => return true,
+            Expr::Class(c) => stack.push(&c.superclass),
+            Expr::Fn(f) => stack.push(&f.body),
+            Expr::Block {
+                statements, result, ..
+            } => {
+                for stmt in statements {
+                    match stmt {
+                        Statement::Const(c) => stack.push(&c.value),
+                        Statement::Let(l) => stack.extend(l.value.as_ref()),
+                        Statement::Assign(a) => stack.push(&a.value),
+                        Statement::Fn(f) => stack.push(&f.body),
+                        Statement::Class(c) => stack.push(&c.superclass),
+                        Statement::Expr(e) => stack.push(e),
                     }
                 }
-                if f.binds_own_name && f.name.as_ref() == Some(&this_name) {
-                    stack.push(Work::ShadowThis);
-                }
+                stack.extend(result.as_ref().map(|r| r.expr.as_ref()));
             }
-            Work::Stmt(stmt) => match stmt {
-                Statement::Const(c) => stack.push(Work::Expr(&c.value)),
-                Statement::Let(l) => {
-                    if let Some(ref v) = l.value {
-                        stack.push(Work::Expr(v));
-                    }
-                }
-                Statement::Assign(a) => stack.push(Work::Expr(&a.value)),
-                Statement::Fn(f) => stack.push(Work::FnDef(f)),
-                Statement::Class(c) => stack.push(Work::Expr(&c.superclass)),
-                Statement::Expr(e) => stack.push(Work::Expr(e)),
-            },
-            Work::Expr(expr) => match expr {
-                Expr::SuperConstruct { .. } => {
-                    if this_shadows == 0 {
-                        return true;
-                    }
-                }
-                Expr::Literal { .. }
-                | Expr::Void { .. }
-                | Expr::Super { .. }
-                | Expr::Var { .. } => {}
-                Expr::Class(c) => stack.push(Work::Expr(&c.superclass)),
-                Expr::Fn(f) => stack.push(Work::FnDef(f)),
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    let saved = this_shadows;
-                    stack.push(Work::UnshadowThis(saved));
-                    if let Some(res) = result {
-                        stack.push(Work::Expr(&res.expr));
-                    }
-                    let mut i = statements.len();
-                    while i > 0 {
-                        i -= 1;
-                        if matches!(
-                            statements[i],
-                            Statement::Const(_)
-                                | Statement::Let(_)
-                                | Statement::Fn(_)
-                                | Statement::Class(_)
-                        ) {
-                            let end = i + 1;
-                            while i > 0
-                                && matches!(
-                                    statements[i - 1],
-                                    Statement::Fn(_) | Statement::Class(_)
-                                )
-                            {
-                                i -= 1;
-                            }
-                            while i > 0
-                                && matches!(
-                                    statements[i - 1],
-                                    Statement::Const(_) | Statement::Let(_)
-                                )
-                            {
-                                i -= 1;
-                            }
-                            for s in statements[i..end].iter().rev() {
-                                stack.push(Work::Stmt(s));
-                            }
-                            for s in &statements[i..end] {
-                                let dname = match s {
-                                    Statement::Const(c) => Some(&c.name),
-                                    Statement::Let(l) => Some(&l.name),
-                                    Statement::Fn(f) => f.name.as_ref(),
-                                    Statement::Class(c) => c.name.as_ref(),
-                                    _ => None,
-                                };
-                                if dname == Some(&this_name) {
-                                    stack.push(Work::ShadowThis);
-                                }
-                            }
-                        } else {
-                            stack.push(Work::Stmt(&statements[i]));
-                        }
-                    }
-                    if breaker.as_ref() == Some(&this_name) {
-                        stack.push(Work::ShadowThis);
-                    }
-                }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(Work::Expr(fin));
-                    }
-                    if let Some(ref h) = t.handler {
-                        let saved = this_shadows;
-                        stack.push(Work::UnshadowThis(saved));
-                        stack.push(Work::Expr(h));
-                        if t.catch_binding
-                            .as_ref()
-                            .is_some_and(|cb| cb.name == this_name)
-                        {
-                            stack.push(Work::ShadowThis);
-                        }
-                    }
-                    stack.push(Work::Expr(&t.body));
-                }
-                other => push_expr_children(other, &mut stack, Work::Expr),
-            },
+            Expr::Try(t) => {
+                stack.push(&t.body);
+                stack.extend(t.handler.as_ref());
+                stack.extend(t.finally_block.as_ref());
+            }
+            other => push_expr_children(other, &mut stack, |e| e),
         }
     }
     false

@@ -330,19 +330,16 @@ enum ScopeBinding {
 struct ScopeMap {
     stacks: HashMap<FlanStringAtom, Vec<ScopeBinding>>,
     undo: Vec<(FlanStringAtom, u8)>,
-    this_shadows: usize,
     class_shadows: usize,
 }
 
-const FLAG_THIS: u8 = 1;
-const FLAG_CLASS: u8 = 2;
+const FLAG_CLASS: u8 = 1;
 
 impl ScopeMap {
     fn new() -> Self {
         Self {
             stacks: HashMap::new(),
             undo: Vec::new(),
-            this_shadows: 0,
             class_shadows: 0,
         }
     }
@@ -355,14 +352,9 @@ impl ScopeMap {
     #[inline]
     fn push(&mut self, name: FlanStringAtom, binding: ScopeBinding) {
         let mut flags = 0u8;
-        if matches!(binding, ScopeBinding::Local) {
-            if name.as_ascii() == Some("this") {
-                self.this_shadows += 1;
-                flags |= FLAG_THIS;
-            } else if name.as_ascii() == Some("class") {
-                self.class_shadows += 1;
-                flags |= FLAG_CLASS;
-            }
+        if matches!(binding, ScopeBinding::Local) && name.as_ascii() == Some("class") {
+            self.class_shadows += 1;
+            flags |= FLAG_CLASS;
         }
         self.stacks.entry(name.clone()).or_default().push(binding);
         self.undo.push((name, flags));
@@ -371,9 +363,6 @@ impl ScopeMap {
     fn restore(&mut self, mark: usize) {
         while self.undo.len() > mark {
             let (name, flags) = self.undo.pop().expect("undo length > mark");
-            if (flags & FLAG_THIS) != 0 {
-                self.this_shadows -= 1;
-            }
             if (flags & FLAG_CLASS) != 0 {
                 self.class_shadows -= 1;
             }
@@ -405,7 +394,6 @@ struct ActiveClass<'a> {
     static_func_names: HashSet<&'a FlanStringAtom>,
     static_getter_names: HashSet<FlanStringAtom>,
     part: ClassPart,
-    entry_this_shadows: usize,
     entry_class_shadows: usize,
     assign_state: AssignState,
     guarded: VarBits,
@@ -906,9 +894,7 @@ impl<'a> Checker<'a> {
                 .active_classes
                 .last()
                 .expect("non-empty active_classes");
-            if self.scope.this_shadows == cur.entry_this_shadows
-                && self.scope.class_shadows == cur.entry_class_shadows
-            {
+            if self.scope.class_shadows == cur.entry_class_shadows {
                 let class_id = cur.class_id;
                 self.record_err(
                     class_id,
@@ -1326,9 +1312,6 @@ impl<'a> Checker<'a> {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if self.scope.this_shadows > cur.entry_this_shadows {
-            return;
-        }
         let class_id = cur.class_id;
         self.record_err(
             class_id,
@@ -1343,9 +1326,6 @@ impl<'a> Checker<'a> {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if self.scope.this_shadows > cur.entry_this_shadows {
-            return;
-        }
         let class_id = cur.class_id;
         let part = cur.part;
         if part != ClassPart::InstanceCtor {
@@ -1377,9 +1357,7 @@ impl<'a> Checker<'a> {
         let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
             if v.name == self.class_kw {
                 self.active_classes.last().and_then(|cur| {
-                    if self.scope.this_shadows == cur.entry_this_shadows
-                        && self.scope.class_shadows == cur.entry_class_shadows
-                    {
+                    if self.scope.class_shadows == cur.entry_class_shadows {
                         Some((self.active_classes.len() - 1, true))
                     } else {
                         None
@@ -1497,10 +1475,7 @@ impl<'a> Checker<'a> {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if cur.part.is_static()
-            && self.scope.this_shadows == cur.entry_this_shadows
-            && self.scope.class_shadows == cur.entry_class_shadows
-        {
+        if cur.part.is_static() && self.scope.class_shadows == cur.entry_class_shadows {
             let class_id = cur.class_id;
             let shown = match shown_member {
                 Some(m) => {
@@ -2349,6 +2324,10 @@ pub(crate) fn check_core_classes_in_expr(
                 let scope_mark = checker.scope.mark();
                 let class_idx = checker.active_classes.len();
 
+                // `this` is this class's here, whatever has the name around it.
+                checker
+                    .scope
+                    .push(FlanStringAtom::from("this"), ScopeBinding::Local);
                 checker
                     .scope
                     .push(cls.own_name(), ScopeBinding::ClassOwnName { class_idx });
@@ -2402,7 +2381,6 @@ pub(crate) fn check_core_classes_in_expr(
                     static_func_names,
                     static_getter_names,
                     part: ClassPart::None,
-                    entry_this_shadows: checker.scope.this_shadows,
                     entry_class_shadows: checker.scope.class_shadows,
                     assign_state: AssignState {
                         assigned: VarBits::new(ivar_count + 1),
@@ -3176,9 +3154,7 @@ pub(crate) fn check_core_classes_in_expr(
                         }
                     }
                     CoreExpr::SuperConstruct(sc)
-                        if checker.active_classes[class_idx].part == ClassPart::InstanceCtor
-                            && checker.scope.this_shadows
-                                == checker.active_classes[class_idx].entry_this_shadows =>
+                        if checker.active_classes[class_idx].part == ClassPart::InstanceCtor =>
                     {
                         stack.push(Frame::CtorSuperAfterArgs {
                             class_idx,

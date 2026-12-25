@@ -509,8 +509,8 @@ export class Class extends FabricPickle {
    * reaches the superclass's side of the object (or of the class): the
    * target of `super(<args>)`, the call of the superclass's construction
    * (the method `op new`, see {@link #SUPER_CONSTRUCT_METHOD}), and of
-   * `super.<name>`, a call of the superclass's method. The name the
-   * superclass is bound under in that code.
+   * `super.<name>`, a call of the superclass's method. It is the name of no
+   * binding there.
    */
   static SUPER_NAME = 'super';
 

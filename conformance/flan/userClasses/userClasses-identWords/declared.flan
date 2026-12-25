@@ -1,0 +1,54 @@
+class Base {
+  const v
+
+  constructor(v) {}
+
+  static public greet() => @baseClass
+
+  public "get v"() => v
+  public greet() => @base
+}
+
+class Derived extends Base {
+  constructor(#ident("super"), #ident("this"), #ident("class")) {
+    super([#ident("super"), #ident("this"), #ident("class")])
+  }
+
+  static public asSuper(#ident("super")) => [super.greet(), #ident("super")]
+  static public asThis(#ident("this")) => [super.greet(), #ident("this")]
+  static public asClass(#ident("class")) => [super.greet(), #ident("class")]
+
+  public asSuper(#ident("super")) => [super.greet(), #ident("super")]
+  public asThis(#ident("this")) => [super.greet(), #ident("this")]
+  public asClass(#ident("class")) => [super.greet(), #ident("class")]
+
+  public asLocal() {
+    const #ident("this") = 4
+    const #ident("class") = 5
+    const greet = fn #ident("super")() => super.greet()
+
+    return [greet(), #ident("this"), #ident("class")]
+  }
+}
+
+class Members extends Base {
+  const #ident("super") = 6
+
+  constructor() { super(0) }
+
+  fn #ident("this")() => 7
+  fn #ident("class")() => 8
+
+  public all() => [
+    super.greet(), #ident("super"), #ident("this")(), #ident("class")()
+  ]
+}
+
+const it = new Derived(1, 2, 3)
+
+=> [
+  it.v,
+  [Derived.asSuper(1), Derived.asThis(2), Derived.asClass(3)],
+  [it.asSuper(1), it.asThis(2), it.asClass(3), it.asLocal()],
+  new Members().all()
+]

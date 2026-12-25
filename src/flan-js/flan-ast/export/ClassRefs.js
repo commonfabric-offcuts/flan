@@ -196,12 +196,12 @@ export class ClassRefs {
    * declared around it within the part of the class's code it is in (see
    * {@link #resolverOf}), it gives whether the target is `class` (rather
    * than the class's name), or `null` if the target is no reference to this
-   * class: neither `class` (where no class inside this one, around whose
-   * code `this` is declared, makes it that class's) nor the class's name
+   * class: neither `class` (where no class inside this one makes it that
+   * class's; see {@link AstWalk.IN_CLASS}) nor the class's name
    * (where nothing declared hides it).
    *
    * @param {Class} node The class statement.
-   * @returns {(target: *, shadow: Readonly<Set<string>>) =>
+   * @returns {(target: *, shadow: Readonly<Set<string|symbol>>) =>
    *   ?{ viaKeyword: boolean }} The resolver.
    */
   static targetResolverOf(node) {
@@ -220,7 +220,7 @@ export class ClassRefs {
       const targetName = target.name;
 
       if (targetName === Class.KEYWORD) {
-        return (shadow.has(Class.THIS_NAME) || shadow.has(targetName))
+        return (shadow.has(AstWalk.IN_CLASS) || shadow.has(targetName))
           ? null
           : { viaKeyword: true };
       } else if ((targetName === name) && !nameHidden
@@ -242,7 +242,7 @@ export class ClassRefs {
    * class's, so no reference to this one.
    *
    * @param {Class} node The class statement.
-   * @returns {(n: *, shadow: Readonly<Set<string>>) => ?ClassRef} The
+   * @returns {(n: *, shadow: Readonly<Set<string|symbol>>) => ?ClassRef} The
    *   resolver.
    */
   static resolverOf(node) {
@@ -324,7 +324,7 @@ export class ClassRefs {
 
     for (const { part } of ClassRefs.partsOf(node, null)) {
       AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
-        const ref = resolve(n, /** @type {Set<string>} */ (shadow));
+        const ref = resolve(n, /** @type {Set<string|symbol>} */ (shadow));
 
         if ((ref !== null) && (ref.kind !== 'method')) {
           result.set(n, ref);
@@ -357,15 +357,13 @@ export class ClassRefs {
 
     for (const { part, isStatic } of ClassRefs.partsOf(node, null)) {
       AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
-        const names = /** @type {Set<string>} */ (shadow);
+        const names = /** @type {Set<string|symbol>} */ (shadow);
 
         if ((n.kind === 'staticRef') && (targetOf(n.target, names) !== null)) {
-          // Within a class inside this one, `this` is declared around its
-          // code.
           /** @type {'static'|'instance'|'nested'} */
           let standsIn = isStatic ? 'static' : 'instance';
 
-          if (names.has(Class.THIS_NAME)) {
+          if (names.has(AstWalk.IN_CLASS)) {
             standsIn = 'nested';
           }
 

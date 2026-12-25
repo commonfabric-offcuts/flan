@@ -71,8 +71,8 @@ export class LexicalScope {
   #sharesParentCaptures;
 
   /**
-   * @type {Array<Map<string, SlotRef>>} Stack of block scopes inside this
-   * closure boundary, from outermost to innermost.
+   * @type {Array<Map<string|symbol, SlotRef>>} Stack of block scopes inside
+   * this closure boundary, from outermost to innermost.
    */
   #blocks = [new Map()];
 
@@ -85,7 +85,10 @@ export class LexicalScope {
   /** @type {Array<CaptureSpec>} Flat capture descriptors, in slot order. */
   #captures = [];
 
-  /** @type {Map<string, SlotRef>} Already-captured names in this boundary. */
+  /**
+   * @type {Map<string|symbol, SlotRef>} Already-captured names in this
+   * boundary.
+   */
   #captureMap = new Map();
 
   /**
@@ -220,7 +223,7 @@ export class LexicalScope {
    * Declares a local binding in the current block, allocating the next local
    * slot index and updating the high-water mark.
    *
-   * @param {string} name The name.
+   * @param {string|symbol} name The name, or {@link LexicalScope.SUPERCLASS}.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
    *   opt?: boolean, guarded?: boolean, mayBePending?: boolean }} [options]
    *   Storage and mutability properties.
@@ -238,7 +241,7 @@ export class LexicalScope {
    * so they are promoted to `Cell`s if a nested closure later
    * captures the binding.
    *
-   * @param {string} name The name.
+   * @param {string|symbol} name The name, or {@link LexicalScope.SUPERCLASS}.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
    *   opt?: boolean, guarded?: boolean, mayBePending?: boolean }} [options]
    *   Storage and mutability properties.
@@ -273,6 +276,21 @@ export class LexicalScope {
   }
 
   /**
+   * Declares, as {@link #declareLocal} does, what the code of a class is
+   * running for, both by name and as {@link LexicalScope.SELF}.
+   *
+   * @param {string} name The name.
+   * @returns {number} The allocated local slot index.
+   */
+  declareSelf(name) {
+    const ref = this.declareLocalRef(name);
+
+    this.#currentBlock().set(LexicalScope.SELF, ref);
+
+    return ref.slot;
+  }
+
+  /**
    * Enters a nested lexical block within this closure boundary, returning the
    * saved slot watermark to pass to {@link #leaveBlock}.
    *
@@ -300,7 +318,8 @@ export class LexicalScope {
    * boundaries), or (at root) as an external binding from the host
    * environment.
    *
-   * @param {string} name The name.
+   * @param {string|symbol} name The name, or {@link LexicalScope.SELF} or
+   *   {@link LexicalScope.SUPERCLASS}.
    * @returns {SlotRef} How to access the binding at run time.
    */
   resolve(name) {
@@ -340,7 +359,7 @@ export class LexicalScope {
    * `Cell` when resolved across a closure boundary
    * (`fromChildBoundary` is `true`).
    *
-   * @param {string} name The name.
+   * @param {string|symbol} name The name, as for {@link #resolve}.
    * @param {boolean} fromChildBoundary Whether a nested closure boundary is
    *   capturing this binding.
    * @returns {SlotRef} How to access the binding at run time.
@@ -412,7 +431,7 @@ export class LexicalScope {
     }
 
     if (this.#parent === null) {
-      return this.#resolveExternal(name);
+      return this.#resolveExternal(/** @type {string} */ (name));
     }
 
     return this.#captureFromParent(name);
@@ -422,7 +441,7 @@ export class LexicalScope {
    * Captures `name` from {@link #parent} into this boundary's flat capture
    * list, or returns a compile-time constant directly.
    *
-   * @param {string} name The name.
+   * @param {string|symbol} name The name, as for {@link #resolve}.
    * @returns {SlotRef} The captured or constant binding descriptor.
    */
   #captureFromParent(name) {
@@ -513,7 +532,7 @@ export class LexicalScope {
     });
   }
 
-  /** @returns {Map<string, SlotRef>} The innermost block map. */
+  /** @returns {Map<string|symbol, SlotRef>} The innermost block map. */
   #currentBlock() {
     return this.#blocks[this.#blocks.length - 1];
   }
@@ -521,6 +540,21 @@ export class LexicalScope {
   //
   // Static members
   //
+
+  /**
+   * @type {symbol} What binds, in a class's code, the object (or, in its static
+   * code, the class) which the code is running for: what `this` is, for a form
+   * of the language which needs it without naming it. It is no name, so no
+   * declaration of one hides it, not even one written `#ident("this")`.
+   */
+  static SELF = Symbol('LexicalScope.SELF');
+
+  /**
+   * @type {symbol} What binds, in a class's code which uses `super`, the
+   * class's superclass. It is no name, as {@link LexicalScope.SELF} is none,
+   * and so no `#ident(...)` refers to it.
+   */
+  static SUPERCLASS = Symbol('LexicalScope.SUPERCLASS');
 
   /** @type {ReadonlyArray<never>} Shared empty capture list. */
   static #NO_CAPTURES = Object.freeze([]);

@@ -548,9 +548,12 @@ their `captures` array without copying it:
   capture only what they use.
 * **Implicit `this` and `super` references.** `SuperTargetExec`,
   `SuperConstructExec`, and `ClassStateExec` (when standing in the referenced
-  class's own static or instance code) resolve `this` (and `super`, for the
-  first two) through `LexicalScope` at translation time, so nested closures
-  inside methods automatically capture them in their flat capture arrays.
+  class's own static or instance code) resolve what `this` is (and the
+  superclass, for the first two) through `LexicalScope` at translation time, so
+  nested closures inside methods automatically capture them in their flat
+  capture arrays. They resolve `LexicalScope.SELF` and `LexicalScope.SUPERCLASS`,
+  which are no names, since a program may declare a variable of any name,
+  `#ident("this")` included, and none hides what those forms are about.
 * **Class expressions.** A class expression evaluates its `superclass` in the
   outer scope, then reserves a self-capture slot in `classCaptures` if its body
   refers to its own name, filling it with the new `FabricUserClass` before

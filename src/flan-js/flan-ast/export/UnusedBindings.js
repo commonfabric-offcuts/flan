@@ -516,8 +516,8 @@ export class UnusedBindings {
 
   /**
    * Walks a class: its superclass expression in the scope around it, and
-   * its code in a scope which binds `this`, `class`, `super`, its own name,
-   * and its private members.
+   * its code in a scope which binds `this`, `class`, its own name, and its
+   * private members.
    *
    * @param {*} node The class.
    * @param {ReadonlyArray<string|number>} path Its path.
@@ -528,8 +528,7 @@ export class UnusedBindings {
 
     this.#scopes.push(new Map());
 
-    for (const name of [Class.THIS_NAME, Class.KEYWORD, Class.SUPER_NAME,
-      node.ownName]) {
+    for (const name of [Class.THIS_NAME, Class.KEYWORD, node.ownName]) {
       this.#declare(name, null, false, path, span);
     }
 

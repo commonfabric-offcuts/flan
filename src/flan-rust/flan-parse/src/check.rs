@@ -670,7 +670,6 @@ fn check_core_loop_breaks_impl(
                 stack.push(LoopBreakWork::Declare(cls.own_name()));
                 stack.push(LoopBreakWork::Declare(FlanStringAtom::from("this")));
                 stack.push(LoopBreakWork::Declare(FlanStringAtom::from("class")));
-                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("super")));
                 stack.push(LoopBreakWork::PushScope);
                 stack.push(LoopBreakWork::Expr(&cls.superclass, here));
             }
@@ -1033,10 +1032,6 @@ fn check_core_ignored_results_impl(
                 stack.push(IgnoredWork::BindBreaker(FlanStringAtom::from("this"), None));
                 stack.push(IgnoredWork::BindBreaker(
                     FlanStringAtom::from("class"),
-                    None,
-                ));
-                stack.push(IgnoredWork::BindBreaker(
-                    FlanStringAtom::from("super"),
                     None,
                 ));
                 stack.push(IgnoredWork::BindBreaker(cls.own_name(), None));
@@ -1830,7 +1825,6 @@ fn check_core_unused_bindings_impl(
                 }
                 for name in [
                     cls.own_name(),
-                    FlanStringAtom::from("super"),
                     FlanStringAtom::from("class"),
                     FlanStringAtom::from("this"),
                 ] {
