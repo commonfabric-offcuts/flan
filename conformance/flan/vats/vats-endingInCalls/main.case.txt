@@ -188,3 +188,12 @@ $ flan --eval "$(cat deep.flan)"
   true
 ]
 --
+
+# So does a vat which the engine fails, though it run out of stack again as it
+# ends that one. Here, the deepest of a vat's calls into a sibling are where the
+# stack runs out. The result is how many of the siblings had a call cut off, and
+# yet hadn't ended.
+
+$ flan --eval "$(cat overflowing.flan)"
+0
+--
