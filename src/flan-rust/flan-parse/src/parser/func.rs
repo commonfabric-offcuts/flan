@@ -332,7 +332,7 @@ impl<'a> Parser<'a> {
             });
             Ok(Step::Call(Task::BlockBody {
                 closer: Some("}"),
-                no_result: is_void_result,
+                result_kind,
             }))
         } else if body_tok.is_punct("=>") {
             if is_void_result {
@@ -356,7 +356,10 @@ impl<'a> Parser<'a> {
                 doc_text,
                 doc_section,
                 arg_docs,
-                state: FnBodyState::Arrow { result_opt },
+                state: FnBodyState::Arrow {
+                    arrow_pos: body_tok.pos,
+                    result_opt,
+                },
             });
             if result_opt {
                 self.skip_to_operand(in_list)?;
@@ -417,10 +420,15 @@ impl<'a> Parser<'a> {
                 };
                 (blk, true, Some(open_brace_pos))
             }
-            FnBodyState::Arrow { result_opt } => {
+            FnBodyState::Arrow {
+                arrow_pos,
+                result_opt,
+            } => {
                 let Ret::Expr(expr_pe) = ret else {
                     unreachable!();
                 };
+                let result_kind = self.return_uses.last().and_then(|ctx| ctx.result_kind);
+                self.check_result_value(result_kind, &expr_pe.expr, arrow_pos)?;
                 (expr_pe.expr, result_opt, None)
             }
         };

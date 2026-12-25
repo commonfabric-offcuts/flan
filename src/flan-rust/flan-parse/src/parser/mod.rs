@@ -478,7 +478,7 @@ enum ValueItem {
 enum Task {
     BlockBody {
         closer: Option<&'static str>,
-        no_result: bool,
+        result_kind: Option<ResultGuardKind>,
     },
     Expr {
         in_list: bool,
@@ -625,6 +625,7 @@ enum FnBodyState {
         saved_line_mode: LineModeState,
     },
     Arrow {
+        arrow_pos: usize,
         result_opt: bool,
     },
 }
@@ -771,7 +772,7 @@ struct BinaryOpInfo {
 enum ParseFrame {
     BlockBody {
         closer: Option<&'static str>,
-        no_result: bool,
+        result_kind: Option<ResultGuardKind>,
         at_top: bool,
         statements: Vec<Statement>,
         separated: bool,
@@ -1720,7 +1721,7 @@ impl<'a> Parser<'a> {
         let mut step = self.start_task(
             Task::BlockBody {
                 closer: None,
-                no_result: false,
+                result_kind: None,
             },
             &mut stack,
         )?;
@@ -1745,7 +1746,10 @@ impl<'a> Parser<'a> {
 
     fn start_task(&mut self, task: Task, stack: &mut Vec<ParseFrame>) -> Result<Step, ParseError> {
         match task {
-            Task::BlockBody { closer, no_result } => {
+            Task::BlockBody {
+                closer,
+                result_kind,
+            } => {
                 self.decl_scopes.push_scope();
                 self.run_starts.push(None);
                 self.nesting += 1;
@@ -1756,7 +1760,7 @@ impl<'a> Parser<'a> {
                         self.decl_scopes.insert(name.clone(), *kind);
                     }
                 }
-                self.advance_block_body(closer, no_result, at_top, Vec::new(), false, stack)
+                self.advance_block_body(closer, result_kind, at_top, Vec::new(), false, stack)
             }
             Task::Expr {
                 in_list,
@@ -1856,13 +1860,20 @@ impl<'a> Parser<'a> {
         match frame {
             ParseFrame::BlockBody {
                 closer,
-                no_result,
+                result_kind,
                 at_top,
                 statements,
                 separated,
                 pending,
             } => self.resume_block_body(
-                closer, no_result, at_top, statements, separated, pending, ret, stack,
+                closer,
+                result_kind,
+                at_top,
+                statements,
+                separated,
+                pending,
+                ret,
+                stack,
             ),
 
             ParseFrame::Paren => {
@@ -2787,6 +2798,18 @@ mod tests {
             (
                 "fn f() :: Int { return }",
                 "Cannot use `return` without a value in this function.",
+            ),
+            (
+                "fn f() :: Int { return ?void }",
+                "Cannot use `return` without a value in this function.",
+            ),
+            (
+                "fn f() :: Int { => ?void }",
+                "Cannot use `=>` without a value in this function.",
+            ),
+            (
+                "fn f() :: Int => (void)",
+                "Cannot use `=>` without a value in this function.",
             ),
             (
                 "fn f() :: Int { 1 }",

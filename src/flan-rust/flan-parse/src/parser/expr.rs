@@ -92,7 +92,7 @@ impl<'a> Parser<'a> {
                 });
                 Ok(Step::Call(Task::BlockBody {
                     closer: Some("}"),
-                    no_result: false,
+                    result_kind: None,
                 }))
             }
             IfState::Then {
@@ -153,7 +153,7 @@ impl<'a> Parser<'a> {
                     });
                     Ok(Step::Call(Task::BlockBody {
                         closer: Some("}"),
-                        no_result: false,
+                        result_kind: None,
                     }))
                 } else {
                     Err(self.mismatch(&after_else, "`{` or `if`"))
@@ -1713,7 +1713,7 @@ impl<'a> Parser<'a> {
                     });
                     return Ok(Step::Call(Task::BlockBody {
                         closer: Some("}"),
-                        no_result: false,
+                        result_kind: None,
                     }));
                 }
                 "[" | "{" | "#" => {}

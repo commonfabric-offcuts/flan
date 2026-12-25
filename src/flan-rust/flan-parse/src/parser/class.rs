@@ -759,7 +759,7 @@ impl<'a> Parser<'a> {
                             stack.push(ParseFrame::ClassBody(Box::new(state)));
                             return Ok(Step::Call(Task::BlockBody {
                                 closer: Some("}"),
-                                no_result: false,
+                                result_kind: None,
                             }));
                         }
                         Some("public") => {

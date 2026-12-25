@@ -1,0 +1,47 @@
+// Each of these functions ends by a `return` with no value. So each call gives
+// `void`, whatever the `return` leaves on its way: a result which must be a
+// value, too, and a `try`, whose `catch` has nothing to catch.
+//
+// Style departure: these say `(return)` in places where nobody would.
+
+const functions = {
+  "body":                 fn (-) { return },
+  "before a result":      fn (x) { if (x) { return }; => @late },
+  "before a `return`":    fn (x) { if (x) { return }; return @late },
+  "each branch":          fn (x) { if (x) { return } else { return @late } },
+  "arrow":                fn (-) => (return),
+  "arrow, conditional":   fn (x) => x ? (return) : @late,
+  "arrow, `??`":          fn (x) => [x][1] ?? (return),
+  "arrow, argument":      fn (-) => [1].concat((return)),
+  "arrow, block":         fn (-) => { => (return) },
+  "arrow, marked":        fn (-) => ?(return),
+  "result":               fn (-) { => (return) },
+  "result, marked":       fn (-) { => ?(return) },
+  "result, element":      fn (x) { => [x, (return)] },
+  "result, `if`":         fn (x) { => if (x) { => (return) } else { => @late } },
+  "result, block":        fn (-) { => { => (return) } },
+  "result, named block":  fn (-) { => block k { => (return) } },
+  "result, `while`":      fn (x) { => while (x) { return } },
+  "result, `try`":        fn (-) { => try { => (return) } catch { => @caught } },
+  "result, `catch`":      fn (-) { => try { throw #a@1 {} } catch { => (return) } },
+  "result, `finally`":    fn (-) { => try { => @late } finally { return } },
+  "value of a `return`":  fn (-) { return (return) },
+  "value of a `const`":   fn (-) { const v = (return); return v },
+  "hole of a template":   fn (-) => `${(return)}`,
+  "optional guard":       fn (x) :: ?Int { if (x) { return }; => 1 },
+  "optional guard, `=>`": fn (x) :: ?Int => x ? (return) : 1
+}
+
+let count = 0
+
+functions.forEach(fn (name, f) {
+  const ?result = f(true)
+
+  if (result?) {
+    stdout.printStr(`${name.string}: ${result}\n`)
+  } else {
+    count += 1
+  }
+})
+
+stdout.printStr(`${count} of ${functions.size} give nothing\n`)

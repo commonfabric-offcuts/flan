@@ -1,7 +1,7 @@
 import { SystemIotas } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  BreakPaths, Call, Class, ClassRefs, FlanAst, FreeVariables,
+  Block, BreakPaths, Call, Class, ClassRefs, FlanAst, FreeVariables,
   Function as FunctionNode, Intrinsics, TailBreaks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
@@ -46,7 +46,6 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /** @typedef {import('@this/flan-ast').Message} Message */
-/** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').ClassVar} ClassVar */
 /** @typedef {import('@this/flan-ast').StaticRef} StaticRef */
 /** @typedef {import('@this/flan-ast').Super} Super */
@@ -469,8 +468,7 @@ export class Translator {
     switch (node.kind) {
       case 'block': {
         if (node.breakerName !== null) {
-          return this.#resultChecked(node,
-            this.#translateBreaker(node, span, inner, scope), inner);
+          return this.#translateBreaker(node, span, inner, scope);
         }
 
         const saved  = scope.enterBlock();
@@ -822,10 +820,23 @@ export class Translator {
       resultDeferStatic = resolved.deferStatic;
     }
 
-    const expr = (memberInit === null)
-      ? this.#translateExpression(node.expr, inner, fnScope)
-      : this.#translateMemberConstructorBody(
+    // Where the result must be a value, that's asked of what the body gives,
+    // and not of a `return`, which leaves the block around the body.
+    const isLeft = !node.resultOpt && (resultGuard === null)
+      && Translator.#isReturnBlock(node.expr);
+    let   expr;
+
+    if (memberInit !== null) {
+      expr = this.#translateMemberConstructorBody(
         node.expr, inner, fnScope, memberInit);
+    } else if (isLeft) {
+      const exprSpan = Translator.#spanOf(node.expr, inner);
+
+      expr = this.#translateBreaker(/** @type {Block} */ (node.expr), exprSpan,
+        exprSpan?.path ?? inner, fnScope, true);
+    } else {
+      expr = this.#translateExpression(node.expr, inner, fnScope);
+    }
 
     return new FunctionExec(
       node.name,
@@ -845,7 +856,7 @@ export class Translator {
       expr,
       span ?? this.#nearestSpanOf(node),
       fnScope.selfCaptureSlot,
-      node.resultOpt,
+      node.resultOpt || isLeft,
       (argChecks.length === 0) ? null : argChecks,
       resultGuard,
       resultDeferStatic,
@@ -2098,17 +2109,23 @@ export class Translator {
   }
 
   /**
-   * Translates a block with a breaker.
+   * Translates a block with a breaker. Where the block's result must produce a
+   * value, that is checked inside of the breaker: a `break` out of the block
+   * with no value is no result.
    *
    * @param {Block} node The block.
    * @param {?FlanSpan} span Its span.
    * @param {?string} inner The path its contents inherit.
    * @param {LexicalScope} scope The current lexical scope.
+   * @param {boolean} [isFunctionResult] Whether the block's result is that of
+   *   the function whose body the block is around, and must produce a value.
    * @returns {ExpressionExec} Its translation.
    */
-  #translateBreaker(node, span, inner, scope) {
+  #translateBreaker(node, span, inner, scope, isFunctionResult = false) {
     const breakerName = /** @type {string} */ (node.breakerName);
-    const tail        = TailBreaks.of(node);
+    const mayBeVoid   = !isFunctionResult
+      && ((node.result === null) || node.resultOpt);
+    const tail        = TailBreaks.of(node, mayBeVoid);
     const paths       = /** @type {BreakPaths} */ (
       BreakPaths.of(node, tail?.calls ?? new Set()));
     let   target      = null;
@@ -2150,6 +2167,12 @@ export class Translator {
     }
 
     scope.leaveBlock(saved);
+
+    if (!mayBeVoid) {
+      body = this.#checkedResult(node, body, inner, isFunctionResult
+        ? BlockResultExec.FUNCTION_USE
+        : BlockResultExec.BLOCK_USE);
+    }
 
     return new BreakerExec(breakerName, body, span, breakerSlot, target,
       !paths.isReachable);
@@ -2318,8 +2341,8 @@ export class Translator {
   /**
    * Gets a block's translation as it is evaluated: as it is, or, where the
    * block's result must produce a value (a result not marked `=> ?`), checked
-   * that the block produces one (see `BlockResultExec`). An error of that is
-   * located at the result, or at the block if the result has no span.
+   * that the block produces one (see `BlockResultExec`). (For a block with a
+   * breaker, see {@link #translateBreaker}.)
    *
    * @param {Block} node The block.
    * @param {ExpressionExec} exec Its translation.
@@ -2329,9 +2352,24 @@ export class Translator {
   #resultChecked(node, exec, path) {
     return ((node.result === null) || node.resultOpt)
       ? exec
-      : new BlockResultExec(exec,
-        Translator.#spanOf(Translator.#statedResultOf(node), path)
-          ?? Translator.#spanOf(node, path));
+      : this.#checkedResult(node, exec, path, BlockResultExec.BLOCK_USE);
+  }
+
+  /**
+   * Makes the check that a block produces a value. An error of that is located
+   * at the block's result, or at the block if the result has no span.
+   *
+   * @param {Block} node The block.
+   * @param {ExpressionExec} exec What is evaluated.
+   * @param {?string} path The path its spans inherit, or `null` for none.
+   * @param {string} use What the result is for, in the error.
+   * @returns {BlockResultExec} The translation, checked.
+   */
+  #checkedResult(node, exec, path, use) {
+    return new BlockResultExec(exec,
+      Translator.#spanOf(Translator.#statedResultOf(node), path)
+        ?? Translator.#spanOf(node, path),
+      use);
   }
 
   /**
@@ -2773,6 +2811,23 @@ export class Translator {
     return ((span === null) || (path === null) || (span.path !== undefined))
       ? span
       : Object.freeze({ ...span, path });
+  }
+
+  /**
+   * Indicates whether an expression is the block which a function's body is in
+   * where it uses `return`: one which binds `break return`, with nothing but
+   * the body, as its result.
+   *
+   * @param {FlanExpression} node The expression.
+   * @returns {boolean} Whether it is.
+   */
+  static #isReturnBlock(node) {
+    return (node.kind === 'block')
+      && (node.breakerName
+        === Block.breakerNameOf(FunctionNode.RETURN_KEYWORD))
+      && (node.vars.length === 0) && (node.funcs.length === 0)
+      && (node.statements.length === 0)
+      && (node.result !== null) && node.resultOpt;
   }
 
   /**

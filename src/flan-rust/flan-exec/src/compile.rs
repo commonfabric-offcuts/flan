@@ -833,9 +833,6 @@ pub(crate) struct CompiledReturn {
     pub(crate) optional: bool,
     pub(crate) expr_span: Option<Span>,
     pub(crate) span: Span,
-    /// Whether it has no value, and is the last of what it leaves: see
-    /// [`Compiler::mark_tail_escapes`].
-    pub(crate) is_tail: bool,
 }
 
 /// A `break` out of a block of the same function.
@@ -846,9 +843,6 @@ pub(crate) struct CompiledLocalBreak {
     pub(crate) optional: bool,
     pub(crate) expr_span: Option<Span>,
     pub(crate) span: Span,
-    /// Whether it has no value, and is the last of what it leaves: see
-    /// [`Compiler::mark_tail_escapes`].
-    pub(crate) is_tail: bool,
 }
 
 impl CompiledExpr {
@@ -944,7 +938,7 @@ fn locating_span_against(sp: Option<&Span>, around: &Span) -> Span {
 
 fn resolve_exec_span_against(expr: &CoreExpr, around: &Span) -> Span {
     match expr {
-        CoreExpr::Block(b) if !b.result_opt && b.result.is_some() => {
+        CoreExpr::Block(b) if !b.result_opt && b.result.is_some() && b.breaker_name.is_none() => {
             let b_loc = locating_span_against(b.span.as_ref(), around);
             let res = resolve_span_against(stated_result_of(b).and_then(CoreExpr::span), &b_loc);
             if span_non_empty(&res) {
@@ -1640,51 +1634,7 @@ impl<'a> Compiler<'a> {
         }
     }
 
-    /// Marks each `break` and `return` with no value which ends what it leaves: such a one
-    /// gives `void` where it stands, so the innermost thing which needs a value refuses it.
-    fn mark_tail_escapes(&mut self) {
-        let mut pending: Vec<(Option<ExprId>, ExprId)> =
-            self.funcs.iter().map(|func| (None, func.body)).collect();
-        for (idx, expr) in self.exprs.iter().enumerate() {
-            if let CompiledExpr::Block(block) = expr
-                && block.is_break_target
-                && let Some(result) = &block.result
-            {
-                pending.push((Some(ExprId(idx as u32)), result.expr));
-            }
-        }
-        while let Some((target, id)) = pending.pop() {
-            match &mut self.exprs[id.0 as usize] {
-                CompiledExpr::Return(e) if target.is_none() => e.is_tail = e.expr.is_none(),
-                CompiledExpr::LocalBreak(e) if target == Some(e.target_block) => {
-                    e.is_tail = e.expr.is_none();
-                }
-                CompiledExpr::If(e) => {
-                    pending.push((target, e.then_branch));
-                    pending.extend(e.else_branch.map(|branch| (target, branch)));
-                }
-                CompiledExpr::Try(e) => {
-                    pending.push((target, e.body));
-                    pending.extend(e.handler.map(|handler| (target, handler)));
-                }
-                CompiledExpr::Block(e) if e.breaker.is_none() && !e.is_break_target => {
-                    let last = match (&e.result, e.stmts.last()) {
-                        (Some(result), _) => Some(result.expr),
-                        (None, Some(stmt)) => match self.stmts[stmt.0 as usize] {
-                            CompiledStmt::Expr(expr) => Some(expr),
-                            _ => None,
-                        },
-                        (None, None) => None,
-                    };
-                    pending.extend(last.map(|last| (target, last)));
-                }
-                _ => {}
-            }
-        }
-    }
-
     fn finish(mut self) -> Rc<CodeUnit> {
-        self.mark_tail_escapes();
         let root_boundary = self.boundaries.pop().expect("root boundary present");
         for (fid, id) in self.func_iota_overrides {
             self.funcs[fid.0 as usize].iota_override = Some(id);
@@ -4159,7 +4109,6 @@ impl<'a> Compiler<'a> {
                     optional,
                     expr_span,
                     span: call_span,
-                    is_tail: false,
                 });
             }
             LocalEscapeKind::Block(target_block) => {
@@ -4175,7 +4124,6 @@ impl<'a> Compiler<'a> {
                     optional,
                     expr_span,
                     span: call_span,
-                    is_tail: false,
                 });
             }
         }
