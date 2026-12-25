@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{
-    FabricRecord, MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_STRING_LENGTH,
-    MAX_SYMBOL_LENGTH, Problem, Value,
+    FabricRecord, MAX_ARRAY_LENGTH, MAX_BLOB_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS,
+    MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, Value,
 };
 use flan_fval1::{Layout, MAX_DEPTH};
 use flan_tty::{ColorMode, DepthColor, default_palette_record};
@@ -177,6 +177,7 @@ fn core_implementation_record() -> RuntimeValue {
         Wtf8String::from("arrayLength"),
         Value::int(MAX_ARRAY_LENGTH),
     );
+    limits.insert(Wtf8String::from("blobLength"), Value::int(MAX_BLOB_LENGTH));
     limits.insert(
         Wtf8String::from("comparisonDepth"),
         Value::int(MAX_COMPARE_DEPTH),

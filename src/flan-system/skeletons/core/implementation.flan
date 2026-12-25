@@ -105,7 +105,10 @@ covers them all, and [what the limits are](#what-the-limits-are) has which of
 them are checked.
 
 * `arrayLength :: Int`: The most elements an array holds, with holes counted
-  (see [arrays and integers](../../../../docs/limits.md#arrays-and-integers)).
+  (see [arrays, `blob`s, and
+  integers](../../../../docs/limits.md#arrays-blobs-and-integers)).
+* `blobLength :: Int`: The most bytes a `blob` holds (see [arrays, `blob`s, and
+  integers](../../../../docs/limits.md#arrays-blobs-and-integers)).
 * `comparisonDepth :: Int`: The most levels of nesting a comparison of two
   values goes through (see [nesting
   depth](../../../../docs/limits.md#nesting-depth)).
@@ -122,8 +125,8 @@ them are checked.
     state of a value of another type.
   * `stringLength :: Int`: The length of a string, in code points.
   * `symbolLength :: Int`: The length of a symbol, in code points.
-* `intBits :: Int`: The most bits in the magnitude of an `int` (see [arrays and
-  integers](../../../../docs/limits.md#arrays-and-integers)).
+* `intBits :: Int`: The most bits in the magnitude of an `int` (see [arrays,
+  `blob`s, and integers](../../../../docs/limits.md#arrays-blobs-and-integers)).
 * `nestingDepth :: Int`: The most levels of nesting in FVAL1, FVJ1, JSON, or
   JSONC text, both as it is read and as it is written, and in a program's
   literals (see [nesting depth](../../../../docs/limits.md#nesting-depth)).

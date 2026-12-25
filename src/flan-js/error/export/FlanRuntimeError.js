@@ -326,6 +326,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A `blob` longer than one may be: a limit of the language, as an array's is.
+   *
+   * @param {number} max The most bytes a `blob` can hold.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static blobTooLong(max) {
+    return FlanRuntimeError.ofProblem('BlobTooLong', { max });
+  }
+
+  /**
    * A `symbol` (a record key included) whose string is longer than a symbol
    * may be: a rule of the data model, not an implementation limit (see
    * `FlanSyntaxError.symbolTooLong()`, whose text this is).

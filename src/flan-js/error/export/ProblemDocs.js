@@ -243,8 +243,8 @@ export class ProblemDocs {
 
       ['ArrayTooLong', {
         doc:
-          'An array past the [limit](../limits.md#arrays-and-integers) on '
-          + 'array length. _max_ is the limit.'
+          'An array past the [limit](../limits.md#arrays-blobs-and-integers) '
+          + 'on array length. _max_ is the limit.'
       }],
 
       ['AsTargetNotClass', {
@@ -258,6 +258,12 @@ export class ProblemDocs {
           'A coercion whose converting method (a value\'s `op as`, a '
           + 'class\'s `op as from`) answered with a value not an instance of '
           + 'the target.'
+      }],
+
+      ['BlobTooLong', {
+        doc:
+          'A `blob` past the [limit](../limits.md#arrays-blobs-and-integers) '
+          + 'on `blob` length. _max_ is the limit.'
       }],
 
       ['BorderWithoutWidth', {
@@ -627,7 +633,7 @@ export class ProblemDocs {
         doc:
           'An arithmetic operator, or its method, whose result\'s magnitude '
           + 'has more bits than an `int` can (see '
-          + '[limits](../limits.md#arrays-and-integers)), as a literal too '
+          + '[limits](../limits.md#arrays-blobs-and-integers)), as a literal too '
           + 'large is a syntax error with the same text.'
       }],
 

@@ -113,10 +113,10 @@ export class ProblemCatalog {
    * not completed (see {@link #endsRun}).
    */
   static #ENDS_RUN = new Set([
-    'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'ObjectNotReady',
-    'TextTooLong', 'ThrowCauseNotError', 'ThrowKeywordUnknown',
-    'ThrowStackNotArray', 'ThrowStackNotWellFormed', 'ThrowWrongValue',
-    'WrittenTooDeep', 'WrittenTooLong'
+    'ArrayTooLong', 'BlobTooLong', 'ComparedTooDeep', 'IntTooLarge',
+    'ObjectNotReady', 'TextTooLong', 'ThrowCauseNotError',
+    'ThrowKeywordUnknown', 'ThrowStackNotArray', 'ThrowStackNotWellFormed',
+    'ThrowWrongValue', 'WrittenTooDeep', 'WrittenTooLong'
   ]);
 
   /**
@@ -470,6 +470,9 @@ export class ProblemCatalog {
         'methodName:symbol toClassName:symbol className:symbol',
         (f) => `The method \`${method(f.methodName)}\` converting to class`
           + ` \`${text(f.toClassName)}\` produced ${value(f)}.`],
+
+      ['BlobTooLong', 'max:int',
+        (f) => `Blob too long: more than ${f.max} bytes.`],
 
       ['BorderWithoutWidth', '',
         () => 'Cannot use a `border` palette entry without a print option'
