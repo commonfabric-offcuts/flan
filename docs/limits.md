@@ -56,8 +56,8 @@ within a symbol's limit of 1024 code points (below).
 ### Numbers
 
 * An `int` has no fixed width and no overflow: its magnitude may have any
-  number of bits up to the [limit on integers](#arrays-and-integers). Defined
-  in:
+  number of bits up to the [limit on
+  integers](#arrays-blobs-and-integers). Defined in:
   [`int`](../src/flan-system/skeletons/core/base/Int.flan#overview-and-semantics).
 * A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to
   `1.7976931348623157e+308`, plus `-0.0`, the infinities, and `nan`. Defined in:
@@ -67,7 +67,7 @@ within a symbol's limit of 1024 code points (below).
   [`float`](../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).
 * A hole run <code>hole &#42; <i>N</i></code> has _N_ of at least 1, with no
   maximum of its own: the array it is in is held to the [limit on
-  arrays](#arrays-and-integers). Defined in:
+  arrays](#arrays-blobs-and-integers). Defined in:
   [`array`](../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax).
 * A JSON number too large in magnitude for a double is a syntax error, and one
   too small rounds to zero. Defined in: [JSON
@@ -269,7 +269,7 @@ would write some of them otherwise.
 | `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 570 calls |
 | `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 360 calls |
 
-### Arrays and integers
+### Arrays, blobs, and integers
 
 * **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements, holes
   included, the most a JavaScript array holds. A longer array is a syntax error,
@@ -277,6 +277,12 @@ would write some of them otherwise.
   literal with an expression in it, the intrinsics object's `emptyArray()`, or
   an array's `.append()` or `.concat()`) a runtime error: `Array too long: more
   than 4294967295 elements.`
+* **Blobs.** A `blob` holds at most 2^32 - 1 (4,294,967,295) bytes, as many as
+  an array holds elements. One which a `.append()` or a `.concat()` would make
+  longer is a runtime error, raised before it is made, and so is one of a longer
+  input which a stream's `.readAll()` or `.readBytes()` would give, raised once
+  that much has been read: `Blob too long: more than 4294967295 bytes.` No
+  literal can be as long, by the bound on [digits](#sizes).
 * **Integers.** Every integer's magnitude is held to at most 2^19 bits
   (524,288), about 157,826 decimal digits: half the least of the major
   JavaScript engines' bounds on a `bigint` (2^20 bits in SpiderMonkey and in
@@ -508,7 +514,7 @@ carry its state from one time round to the next.
   state, which is converted through hex digits). A 64 MB token of any of these
   kinds reads in at most a few seconds and under 1 GiB. Every token is bounded
   by the engine's strings, and an `int` literal also by the [limit on
-  integers](#arrays-and-integers).
+  integers](#arrays-blobs-and-integers).
   An unterminated multi-line string that runs on through a large input is
   reported as `Unterminated string.` at the end of the input if the input
   ends before the literal passes the bound on strings, and otherwise is a
@@ -578,11 +584,11 @@ carry its state from one time round to the next.
   Plane, in about 3 seconds and 0.7 GiB; a longer one is a syntax error after about 700
   MiB.
 * **Arrays.** A run of holes does not cost in proportion to its length, so an
-  array of 2^32 - 1 holes, the most an array holds (see [arrays and
-  integers](#arrays-and-integers)), reads, writes, and hashes in a fraction of
-  a second; what an array costs is in proportion to its elements and its runs
-  of holes, though how long a run is still matters, as the figures that follow
-  show. A million integers (`0` through `999999`), read and written compact,
+  array of 2^32 - 1 holes, the most an array holds (see [arrays, `blob`s, and
+  integers](#arrays-blobs-and-integers)), reads, writes, and hashes in a
+  fraction of a second; what an array costs is in proportion to its elements and
+  its runs of holes, though how long a run is still matters, as the figures that
+  follow show. A million integers (`0` through `999999`), read and written compact,
   take about half a second and 245 MiB; the same after one run of 2^30 holes,
   about 1.1 seconds and 360 MiB (the engine stores an array with a run that long
   as a dictionary, which takes more time and memory per element); and each after
@@ -591,10 +597,17 @@ carry its state from one time round to the next.
   the engine's `Map` holds. One with more, however it is made (read from text,
   say, or by a program), is past that bound of the engine's: the run ends with
   the problem [`EngineFailure`](./flan/errors.md#enginefailure).
+* **Blobs.** V8 makes one of 2^32 - 1 bytes, the most there may be (see
+  [arrays, `blob`s, and integers](#arrays-blobs-and-integers)), so what bounds a
+  shorter one is the host's memory. On a host as above, joining two `blob`s of
+  half that length takes about two seconds, and reading as many bytes from
+  `stdin` about 35, since the bytes are held twice as they are read. Where the
+  memory cannot be had, the run ends with the problem
+  [`EngineFailure`](./flan/errors.md#enginefailure).
 * **Integers.** A hex, binary, or decimal literal or an FVJ1 state too large
-  for an `int` (see [arrays and integers](#arrays-and-integers)) is that error
-  before it is converted where its count of digits or bytes shows it to be too
-  large, as a hex literal of more than 2^17 significant digits does, or a
+  for an `int` (see [arrays, `blob`s, and
+  integers](#arrays-blobs-and-integers)) is that error before it is converted
+  where its count of digits or bytes shows it to be too large, as a hex literal of more than 2^17 significant digits does, or a
   decimal literal of more than about 157,826 digits. An integer at the limit
   reads, writes, and reads back in a fraction of a second, in hex or decimal,
   and in no more memory than `fvi` starts with.

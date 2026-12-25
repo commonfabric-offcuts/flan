@@ -2627,6 +2627,25 @@ fn string_map_enforces_max_string_length_utf16_bound() {
 }
 
 #[test]
+fn a_blob_is_held_to_its_longest_before_it_is_made() {
+    // Zeros which nothing has looked at take no memory.
+    let zeros = vec![0; 1 << 31];
+    let max = flan_data_model::MAX_BLOB_LENGTH;
+    for rest in [
+        &[&zeros[..]][..],
+        &[&zeros[1..], &[1, 2]],
+        &[&zeros, &zeros, &zeros],
+    ] {
+        let err = crate::methods::blob_joined(&zeros, rest).unwrap_err();
+        assert!(err.ends_run());
+        assert_eq!(
+            err.message().unwrap().to_utf8().unwrap(),
+            format!("Blob too long: more than {max} bytes.")
+        );
+    }
+}
+
+#[test]
 fn templates_enforce_max_string_length_utf16_bound() {
     let max = flan_data_model::MAX_STRING_LENGTH;
 

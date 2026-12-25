@@ -444,7 +444,7 @@ export class RewindableState {
     const pieces = [];
     let   total  = 0;
 
-    for (;;) {
+    while (total <= FabricBlob.MAX_LENGTH) {
       const view = this.#viewAt(
         this.#cursor + total, RewindableState.#BLOCK_SIZE, path);
 
@@ -455,6 +455,8 @@ export class RewindableState {
       pieces.push(view);
       total += view.length;
     }
+
+    FabricBlob.checkLength(total);
 
     const out = new Uint8Array(total);
     let   at  = 0;
@@ -549,7 +551,7 @@ export class RewindableState {
     const pieces = [first];
     let   total  = first.length;
 
-    while (total < limit) {
+    while ((total < limit) && (total <= FabricBlob.MAX_LENGTH)) {
       const view = this.#viewAt(this.#cursor + total, limit - total, path);
 
       if (view === null) {
@@ -559,6 +561,8 @@ export class RewindableState {
       pieces.push(view);
       total += view.length;
     }
+
+    FabricBlob.checkLength(total);
 
     const out = new Uint8Array(total);
     let   at  = 0;

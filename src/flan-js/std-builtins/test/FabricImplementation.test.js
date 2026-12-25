@@ -1,7 +1,7 @@
 import { Fvj1Guarantees } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricArray, FabricBlob, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabricImplementation } from '@this/std-builtins';
 import { FormatLimits, StringUtil } from '@this/util';
@@ -42,6 +42,7 @@ describe('.RECORD', () => {
   test.each`
     key                     | figure
     ${'arrayLength'}        | ${FabricArray.MAX_LENGTH}
+    ${'blobLength'}         | ${FabricBlob.MAX_LENGTH}
     ${'comparisonDepth'}    | ${BaseFabricValue.MAX_EQUALS_DEPTH}
     ${'intBits'}            | ${FabricInt.MAX_BITS}
     ${'nestingDepth'}       | ${FormatLimits.MAX_DEPTH}
@@ -59,8 +60,9 @@ describe('.RECORD', () => {
     const limits = fieldOf(record, 'limits');
 
     expect([...limits.keys()]).toStrictEqual([
-      'arrayLength', 'comparisonDepth', 'fvj1', 'intBits', 'nestingDepth',
-      'recursionDepth', 'sourceNestingDepth', 'stringLength', 'symbolLength'
+      'arrayLength', 'blobLength', 'comparisonDepth', 'fvj1', 'intBits',
+      'nestingDepth', 'recursionDepth', 'sourceNestingDepth', 'stringLength',
+      'symbolLength'
     ]);
   });
 

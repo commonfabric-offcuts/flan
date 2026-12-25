@@ -10,8 +10,8 @@ use std::hash::Hash;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_BLOB_LENGTH,
+    MAX_INT_BITS, MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, locate_last_seq, locate_seq};
 use num_bigint::{BigInt, Sign};
@@ -2014,7 +2014,7 @@ pub(crate) fn eval_method_call(
                 .enumerate()
                 .map(|(i, arg)| expect_byte_arg(name, i + 1, arg))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(blob_joined(bytes, &[&items])))
+            Ok(Some(blob_joined(bytes, &[&items])?))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("concat")) => {
             check_no_keywords(name, keywords)?;
@@ -2023,7 +2023,7 @@ pub(crate) fn eval_method_call(
                 .enumerate()
                 .map(|(i, arg)| expect_blob_search_arg(name, i + 1, arg))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(blob_joined(bytes, &blobs)))
+            Ok(Some(blob_joined(bytes, &blobs)?))
         }
 
         // Array methods.
@@ -2863,15 +2863,19 @@ fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, R
     Ok(RuntimeValue::Data(Value::string(buf.into_string())))
 }
 
-/// Returns the `blob` of `first` followed by `rest`.
-fn blob_joined(first: &[u8], rest: &[&[u8]]) -> RuntimeValue {
-    let len = first.len() + rest.iter().map(|part| part.len()).sum::<usize>();
-    let mut bytes = Vec::with_capacity(len);
+/// Returns the `blob` of `first` followed by `rest`, or an error if it would be longer
+/// than a `blob` may be.
+pub(crate) fn blob_joined(first: &[u8], rest: &[&[u8]]) -> Result<RuntimeValue, RuntimeError> {
+    let len = first.len() as u64 + rest.iter().map(|part| part.len() as u64).sum::<u64>();
+    if len > MAX_BLOB_LENGTH as u64 {
+        return Err(RuntimeError::blob_too_long());
+    }
+    let mut bytes = Vec::with_capacity(len as usize);
     bytes.extend_from_slice(first);
     for part in rest {
         bytes.extend_from_slice(part);
     }
-    RuntimeValue::Data(Value::blob(bytes))
+    Ok(RuntimeValue::Data(Value::blob(bytes)))
 }
 
 fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {

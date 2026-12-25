@@ -1293,8 +1293,8 @@ keeps the vat in which one happens from observing that divergence (see
 [determinism](./vats.md#determinism)). The runtime errors past
 the limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
-[`ComparedTooDeep`](#comparedtoodeep), [`WrittenTooDeep`](#writtentoodeep), and
-[`WrittenTooLong`](#writtentoolong), each with the field `max`, the limit, an
+[`BlobTooLong`](#blobtoolong), [`ComparedTooDeep`](#comparedtoodeep),
+[`WrittenTooDeep`](#writtentoodeep), and [`WrittenTooLong`](#writtentoolong), each with the field `max`, the limit, an
 `int`.
 
 An object which is not ready may outlive the construction which failed to

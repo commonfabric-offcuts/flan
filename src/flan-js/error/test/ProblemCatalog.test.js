@@ -502,6 +502,8 @@ describe('the errors past the limits', () => {
   test.each([
     [() => FlanRuntimeError.arrayTooLong(4294967295), 'ArrayTooLong',
       'Array too long: more than 4294967295 elements.'],
+    [() => FlanRuntimeError.blobTooLong(4294967295), 'BlobTooLong',
+      'Blob too long: more than 4294967295 bytes.'],
     [() => FlanRuntimeError.cannotCompareTooDeep(512), 'ComparedTooDeep',
       'Cannot compare the values: nesting too deep: more than 512 levels.'],
     [() => FlanRuntimeError.cannotWriteTooDeep(512), 'WrittenTooDeep',
