@@ -7,14 +7,16 @@
 //! rule for what has to be held where the garbage collector could run.
 
 use std::collections::{BTreeMap, HashMap};
+use std::ops::RangeInclusive;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{FabricBlob, Problem, RuntimeError, Value};
 use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text};
-use num_bigint::{BigInt, Sign};
+use num_bigint::BigInt;
 
+use crate::builtins::call_builtin_fn;
 use crate::compile::{
     AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
     CompiledApplyMessage, CompiledApplyParts, CompiledAssign, CompiledBinary, CompiledBlock,
@@ -31,15 +33,16 @@ use crate::formats::forwarder_stream::{
     is_lack_of_location_problem, read_format_reader, read_to_end,
 };
 use crate::formats::reader::FormatReaderHandle;
+use crate::guards::call_guard_constructor;
 use crate::heap::{
-    BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards, DeferredFnGuards,
-    FuncEntry, FuncHandle, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel, ResolvedFnGuards,
-    SessionHeap, StaticLevel, UserClassEntry, UserClassHandle, UserClassHandleInfo, UserClassId,
-    UserObjectHandle, UserObjectId,
+    BreakerHandle, BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards,
+    DeferredFnGuards, FuncEntry, FuncHandle, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel,
+    ResolvedFnGuards, SessionHeap, StaticLevel, UserClassEntry, UserClassHandle,
+    UserClassHandleInfo, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{
-    check_string_map_utf16_bound, expect_filter_bool, expect_map_byte, expect_map_code_point,
-    visiting_method,
+    Visiting, check_string_map_utf16_bound, expect_filter_bool, expect_map_byte,
+    expect_map_code_point,
 };
 use crate::methods::{
     arg_wrong_class, array_get, array_len, array_present_at, array_size, check_allowed_keywords,
@@ -49,8 +52,9 @@ use crate::methods::{
 };
 use crate::problem_err;
 use crate::runtime_value::{
-    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, RawStackFrame,
-    RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue, validate_stack_array,
+    BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, HostFnContext,
+    HostFnHandle, RawStackFrame, RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue,
+    validate_stack_array,
 };
 use crate::session::{EvalError, InterruptSource};
 use crate::site::Site;
@@ -565,6 +569,20 @@ impl From<EvalError> for Stop {
     }
 }
 
+/// A function of the program's which is to be called: a function by itself, a method, or a
+/// constructor.
+struct Callee {
+    code: Rc<CodeUnit>,
+    func_code_id: FuncCodeId,
+    /// The function itself, if it's a value, which has what it captures.
+    func_id: Option<FuncId>,
+    /// The object or class which it's of, if it's of one, and at which level.
+    class_env: Option<ClassEnv>,
+    /// What stack traces call it, if it's a method.
+    method_name: Option<Wtf8String>,
+    guards: Rc<ResolvedFnGuards>,
+}
+
 /// A call into another vat which is running.
 struct VatCall {
     callee_vat: VatId,
@@ -869,6 +887,40 @@ impl<'a> Vm<'a> {
                 self.error_in(err, name.clone(), source)
             }
             _ => Stop::raised(err, built_ins.for_call.clone()),
+        }
+    }
+
+    /// Places an error returned by a built-in method: see [`Self::error_of_builtin_call`].
+    fn error_of_method(
+        &self,
+        err: EvalError,
+        call_site: Site,
+        name: &Wtf8String,
+        built_ins: &CallBuiltIns,
+    ) -> Stop {
+        self.error_of_builtin_call(err, call_site, name, "core:base", false, built_ins)
+    }
+
+    /// Places an error returned by a built-in function, or one of the host's. One which says for
+    /// itself where it is keeps to that.
+    fn error_of_function(
+        &self,
+        err: EvalError,
+        call_site: Site,
+        name: &Wtf8String,
+        source: &'static str,
+        built_ins: &CallBuiltIns,
+    ) -> Stop {
+        match err {
+            EvalError::Runtime(re) => {
+                let err = if re.is_self_located() {
+                    EvalError::Runtime(re)
+                } else {
+                    self.error_at(re, call_site)
+                };
+                self.error_of_builtin_call(err, call_site, name, source, false, built_ins)
+            }
+            other => other.into(),
         }
     }
 
@@ -1438,14 +1490,14 @@ impl<'a> Vm<'a> {
         let use_desc = || arg_use_desc(Some(&e.name));
         let (pos_args, keywords) =
             self.eval_args(code, &e.pos_args, &e.kw_args, &e.span, use_desc)?;
-        self.dispatch_super_method(this, class, e.name.clone(), pos_args, keywords, site)
+        self.call_super_method(this, class, e.name.clone(), pos_args, keywords, site)
     }
 
     #[inline(never)]
     fn eval_super_get(&mut self, e: &CompiledSuperGet, site: Site) -> Evaluated {
         let (this, class) = self.read_super_locs(e.this_loc, e.class_loc, &e.span)?;
         let name = e.method_name.clone();
-        self.dispatch_super_method(this, class, name, Vec::new(), BTreeMap::new(), site)
+        self.call_super_method(this, class, name, Vec::new(), BTreeMap::new(), site)
     }
 
     #[inline(never)]
@@ -2460,22 +2512,10 @@ impl<'a> Vm<'a> {
                     );
                 }
                 RuntimeValue::UserObject(oh) => {
-                    return self.dispatch_user_object_binary_op(
-                        oh.clone(),
-                        infix_name,
-                        op_name,
-                        right,
-                        site,
-                    );
+                    return self.call_object_operator(oh.clone(), infix_name, op_name, right, site);
                 }
                 RuntimeValue::Class(ClassObject::UserClass(uh)) => {
-                    return self.dispatch_user_class_binary_op(
-                        uh.clone(),
-                        infix_name,
-                        op_name,
-                        right,
-                        site,
-                    );
+                    return self.call_class_operator(uh.clone(), infix_name, op_name, right, site);
                 }
                 _ => {}
             }
@@ -2506,7 +2546,7 @@ impl<'a> Vm<'a> {
             ),
             RuntimeValue::Vat(vh) => {
                 if matches!(name.as_ascii(), Some("children" | "ended" | "endReason")) {
-                    return Ok(self.eval_vat_getter(vh, name));
+                    return Ok(self.vat_getter(vh, name));
                 }
                 true
             }
@@ -2544,31 +2584,19 @@ impl<'a> Vm<'a> {
         match recv {
             RuntimeValue::Function(fh) if is_function_call => {
                 let f = self.heap.func(fh.id);
-                let (code, func_idx, guards) =
-                    (Rc::clone(&f.code), f.func_idx, Rc::clone(&f.guards));
-                self.call_func_code(
-                    code,
-                    func_idx,
-                    Some(fh.id),
-                    None,
-                    None,
-                    guards,
-                    pos_args,
-                    keywords,
-                    call_site,
-                    built_ins,
-                )
+                let callee = Callee {
+                    code: Rc::clone(&f.code),
+                    func_code_id: f.func_idx,
+                    func_id: Some(fh.id),
+                    class_env: None,
+                    method_name: None,
+                    guards: Rc::clone(&f.guards),
+                };
+                self.call_function(callee, pos_args, keywords, call_site, built_ins)
             }
             RuntimeValue::UserObject(ref oh) if self.is_own_method(&oh.class, &method_name) => {
                 let name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
-                self.dispatch_user_object_method_with_built_ins(
-                    oh.clone(),
-                    name,
-                    pos_args,
-                    keywords,
-                    call_site,
-                    built_ins,
-                )
+                self.call_object_method(oh.clone(), name, pos_args, keywords, call_site, built_ins)
             }
             recv => self.call_built_in(recv, method_name, pos_args, keywords, call_site, built_ins),
         }
@@ -2580,78 +2608,51 @@ impl<'a> Vm<'a> {
         let Some(name) = method_name else {
             return true;
         };
-        let is_universal = matches!(
-            name.as_ascii(),
-            Some(
-                "get class"
-                    | "class"
-                    | "get iota"
-                    | "iota"
-                    | "hash"
-                    | "op :==:"
-                    | "op :<=>:"
-                    | "op =="
-                    | "op <=>"
-            )
-        );
         let has = || {
             self.heap
                 .user_class(class.id)
                 .method_table
                 .contains_key(name)
         };
-        !is_universal && (name.as_ascii() != Some("op as") || has())
+        !is_universal_object_method(name) && (name.as_ascii() != Some("op as") || has())
     }
 
-    /// Calls a function's code: checks and binds the arguments, evaluates the body in a frame
-    /// of its own, and checks the result.
+    /// Calls a function of the program's: checks and binds the arguments, evaluates the body in
+    /// a frame of its own, and checks the result.
     #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
-    fn call_func_code(
+    fn call_function(
         &mut self,
-        code: Rc<CodeUnit>,
-        func_code_id: FuncCodeId,
-        func_id: Option<FuncId>,
-        class_env: Option<ClassEnv>,
-        method_name: Option<Wtf8String>,
-        guards: Rc<ResolvedFnGuards>,
+        callee: Callee,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
-        let (guards, return_breaker) = self.enter_function(
-            code,
-            func_code_id,
-            func_id,
-            class_env,
-            method_name,
-            guards,
-            pos_args,
-            keywords,
-            call_site,
-            built_ins,
-        )?;
+        let func_code_id = callee.func_code_id;
+        let (guards, return_breaker) =
+            self.enter_function(callee, pos_args, keywords, call_site, built_ins)?;
         self.run_function(func_code_id, &guards, return_breaker)
     }
 
     /// Checks a call's arguments, and pushes the function's frame with them. Returns its
     /// guards, and its breaker, if it needs one.
     #[inline(never)]
-    #[allow(clippy::too_many_arguments)]
     fn enter_function(
         &mut self,
-        code: Rc<CodeUnit>,
-        func_code_id: FuncCodeId,
-        func_id: Option<FuncId>,
-        class_env: Option<ClassEnv>,
-        method_name: Option<Wtf8String>,
-        guards: Rc<ResolvedFnGuards>,
+        callee: Callee,
         pos_args: Vec<RuntimeValue>,
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Result<(Rc<ResolvedFnGuards>, Option<BreakerId>), Stop> {
+        let Callee {
+            code,
+            func_code_id,
+            func_id,
+            class_env,
+            method_name,
+            guards,
+        } = callee;
         let fc = &code.funcs[func_code_id.0 as usize];
         check_args(fc, &pos_args, &keywords)
             .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
@@ -2981,7 +2982,7 @@ impl<'a> Vm<'a> {
     fn visit(
         &mut self,
         recv: &RuntimeValue,
-        method: &'static str,
+        method: Visiting,
         callback: &RuntimeValue,
         site: Site,
     ) -> Evaluated {
@@ -2994,13 +2995,13 @@ impl<'a> Vm<'a> {
                     vec![RuntimeValue::Data(key), val],
                     BTreeMap::new(),
                     site,
-                    CallBuiltIns::single(method, "core:base"),
+                    CallBuiltIns::single(method.name(), "core:base"),
                 )
             };
-            match (recv, method) {
-                (RuntimeValue::Data(Value::String(s)), _) => vm.visit_string(s, method, &mut call),
-                (RuntimeValue::Data(Value::Blob(b)), _) => vm.visit_blob(b, method, &mut call),
-                (RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_), _) => {
+            match recv {
+                RuntimeValue::Data(Value::String(s)) => vm.visit_string(s, method, &mut call),
+                RuntimeValue::Data(Value::Blob(b)) => vm.visit_blob(b, method, &mut call),
+                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_) => {
                     vm.visit_record(recv, method, &mut call)
                 }
                 _ => vm.visit_array(recv, method, &mut call),
@@ -3009,7 +3010,7 @@ impl<'a> Vm<'a> {
         .map_err(|stop| match stop {
             Stop::Raised(raised) if raised.err_has_no_place() => {
                 let err = attach_span(raised.err, || self.span_at(site));
-                self.error_in(err, method, "core:base")
+                self.error_in(err, method.name(), "core:base")
             }
             other => other,
         })
@@ -3018,17 +3019,17 @@ impl<'a> Vm<'a> {
     fn visit_array(
         &mut self,
         source: &RuntimeValue,
-        method: &'static str,
+        method: Visiting,
         call: Visitor<'_, Self>,
     ) -> Evaluated {
         let mut out = RuntimeArrayBuilder::new();
-        let mut changed = array_len(source) != array_size(source) && method == "filter";
+        let mut changed = array_len(source) != array_size(source) && method == Visiting::Filter;
         let mut pos = 0;
         while let Some((idx, elem)) = array_present_at(source, pos) {
             pos += 1;
             let result = call(self, Value::int(idx), elem.clone())?;
             match method {
-                "map" => {
+                Visiting::Map => {
                     out.push_holes(idx - out.len())
                         .map_err(EvalError::Runtime)?;
                     changed |= !result.as_ref().is_some_and(|val| val.same_identity(&elem));
@@ -3040,23 +3041,23 @@ impl<'a> Vm<'a> {
                         None => out.push_holes(1).map_err(EvalError::Runtime)?,
                     }
                 }
-                "filter" => {
+                Visiting::Filter => {
                     if expect_filter_bool(result)? {
                         out.push(elem).map_err(EvalError::Runtime)?;
                     } else {
                         changed = true;
                     }
                 }
-                _ => {}
+                Visiting::ForEach => {}
             }
         }
-        if method == "forEach" {
+        if method == Visiting::ForEach {
             return Ok(None);
         }
         if !changed {
             return Ok(Some(source.clone()));
         }
-        if method == "map" {
+        if method == Visiting::Map {
             out.push_holes(array_len(source) - out.len())
                 .map_err(EvalError::Runtime)?;
         }
@@ -3066,7 +3067,7 @@ impl<'a> Vm<'a> {
     fn visit_record(
         &mut self,
         source: &RuntimeValue,
-        method: &'static str,
+        method: Visiting,
         call: Visitor<'_, Self>,
     ) -> Evaluated {
         let mut out = BTreeMap::new();
@@ -3075,24 +3076,24 @@ impl<'a> Vm<'a> {
             let symbol = Value::symbol(key.clone()).map_err(EvalError::Runtime)?;
             let result = call(self, symbol, val.clone())?;
             match method {
-                "map" => {
+                Visiting::Map => {
                     changed |= !result.as_ref().is_some_and(|new| new.same_identity(&val));
                     if let Some(new) = result {
                         self.hold(new.clone());
                         out.insert(key, new);
                     }
                 }
-                "filter" => {
+                Visiting::Filter => {
                     if expect_filter_bool(result)? {
                         out.insert(key, val);
                     } else {
                         changed = true;
                     }
                 }
-                _ => {}
+                Visiting::ForEach => {}
             }
         }
-        if method == "forEach" {
+        if method == Visiting::ForEach {
             return Ok(None);
         }
         if !changed {
@@ -3106,7 +3107,7 @@ impl<'a> Vm<'a> {
     fn visit_string(
         &mut self,
         source: &Wtf8Text,
-        method: &'static str,
+        method: Visiting,
         call: Visitor<'_, Self>,
     ) -> Evaluated {
         let mut out = Wtf8Buf::with_capacity(source.code_point_len());
@@ -3114,35 +3115,36 @@ impl<'a> Vm<'a> {
         let mut pos = 0;
         while let Some(ch) = source.code_point_string_at(pos) {
             let result = call(self, Value::int(pos), RuntimeValue::Data(Value::string(ch)))?;
-            if method == "map" {
+            if method == Visiting::Map {
                 let new = expect_map_code_point(result)?;
                 out_u16_len = check_string_map_utf16_bound(out_u16_len, new)?;
                 out.push_code_point(new).expect("valid code point");
             }
             pos += 1;
         }
-        Ok((method == "map").then(|| RuntimeValue::Data(Value::string(out.into_string()))))
+        Ok((method == Visiting::Map).then(|| RuntimeValue::Data(Value::string(out.into_string()))))
     }
 
     fn visit_blob(
         &mut self,
         source: &FabricBlob,
-        method: &'static str,
+        method: Visiting,
         call: Visitor<'_, Self>,
     ) -> Evaluated {
         let mut out = Vec::with_capacity(source.len());
         for (i, byte) in source.iter().enumerate() {
             let byte = RuntimeValue::Data(Value::int(usize::from(*byte)));
             let result = call(self, Value::int(i), byte)?;
-            if method == "map" {
+            if method == Visiting::Map {
                 out.push(expect_map_byte(result)?);
             }
         }
-        Ok((method == "map").then(|| RuntimeValue::Data(Value::blob(out))))
+        Ok((method == Visiting::Map).then(|| RuntimeValue::Data(Value::blob(out))))
     }
 
-    /// Calls what isn't a function of the program's, nor a method of one of its objects: a
-    /// built-in, a class's static method, or another vat's.
+    /// Calls a method which isn't written in Flan, or a built-in function, or what a class or a
+    /// forwarder stands for. There is a method here for each kind of receiver whose methods can
+    /// evaluate Flan code, or need more than the values; the rest are in `methods.rs`.
     #[inline(never)]
     fn call_built_in(
         &mut self,
@@ -3153,554 +3155,400 @@ impl<'a> Vm<'a> {
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
-        let is_function_call = match &method_name {
-            None => true,
-            Some(m) => m.as_ascii() == Some("op ()"),
-        };
-        if is_function_call && let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
-            return self.dispatch_user_class_method_with_built_ins(
-                uh.clone(),
-                Wtf8String::from("op ()"),
-                pos_args,
-                keywords,
-                call_site,
-                built_ins,
-            );
-        }
-        if is_function_call && let RuntimeValue::HostFn(ref hf) = recv {
-            let fn_name = hf.name().clone();
-            let arity = hf.arity();
-            check_positional_count(&fn_name, arity, Some(arity), pos_args.len())
-                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-            check_no_keywords(&fn_name, &keywords)
-                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-            let mut ctx = crate::runtime_value::HostFnContext::new(self.vats);
-            return match hf.invoke(&pos_args, &mut ctx) {
-                Ok(val) => Ok(val),
-                Err(EvalError::Runtime(re)) => {
-                    let err = if re.is_self_located() {
-                        EvalError::Runtime(re)
-                    } else {
-                        self.error_at(re, call_site)
-                    };
-                    Err(self.error_of_builtin_call(
-                        err,
-                        call_site,
-                        &fn_name,
-                        "core:base",
-                        false,
-                        &built_ins,
-                    ))
-                }
-                Err(other) => Err(other.into()),
-            };
-        }
-        if is_function_call && let RuntimeValue::BuiltinFn(bf) = recv {
-            let res = if matches!(
-                bf,
-                BuiltinFn::GuardsArrayOf
-                    | BuiltinFn::GuardsExact
-                    | BuiltinFn::GuardsFrom
-                    | BuiltinFn::GuardsOneOf
-                    | BuiltinFn::GuardsUnion
-            ) {
-                let is_internal = self.is_internal_frame();
-                let current_vat = self.current_vat;
-                let vat = self.vats.get_mut(current_vat).expect("active vat present");
-                crate::guards::call_guard_constructor(
-                    bf,
-                    &pos_args,
-                    &keywords,
-                    self.heap,
-                    current_vat,
-                    &mut || {
-                        if is_internal {
-                            system_iotas::INTERNAL_ID
-                        } else {
-                            vat.alloc_iota_id()
-                        }
-                    },
-                )
-                .map(Some)
-            } else {
-                crate::builtins::call_builtin_fn(bf, &pos_args, &keywords)
-            };
-            return match res {
-                Ok(val) => Ok(val),
-                Err(EvalError::Runtime(re)) => {
-                    let err = if re.is_self_located() {
-                        EvalError::Runtime(re)
-                    } else {
-                        self.error_at(re, call_site)
-                    };
-                    let fn_name = Wtf8String::from(bf.name());
-                    Err(self.error_of_builtin_call(
-                        err,
-                        call_site,
-                        &fn_name,
-                        bf.source(),
-                        false,
-                        &built_ins,
-                    ))
-                }
-                Err(other) => Err(other.into()),
-            };
+        let name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
+        let visiting = Visiting::of_call(&recv, &name, &pos_args, &keywords, self.heap)
+            .map_err(|e| self.error_of_method(e, call_site, &name, &built_ins))?;
+        if let Some(method) = visiting {
+            return self.visit(&recv, method, &pos_args[0], call_site);
         }
 
-        if let RuntimeValue::Forwarder(ref fwd) = recv {
-            let call_name = method_name.unwrap_or_else(|| Wtf8String::from("op ()"));
-            let is_universal = matches!(
-                call_name.as_ascii(),
-                Some(
-                    "get class" | "get iota" | "hash" | "op :==:" | "op :<=>:" | "op ==" | "op <=>"
-                )
-            );
-            if !is_universal {
+        match (&recv, name.as_ascii()) {
+            (RuntimeValue::Class(ClassObject::UserClass(uh)), _) => {
+                self.call_class(uh, name, pos_args, keywords, call_site, built_ins)
+            }
+            (RuntimeValue::HostFn(function), Some("op ()")) => {
+                self.call_host_function(function, &pos_args, &keywords, call_site, &built_ins)
+            }
+            (RuntimeValue::BuiltinFn(function), Some("op ()")) => {
+                self.call_built_in_function(*function, &pos_args, &keywords, call_site, &built_ins)
+            }
+            (RuntimeValue::Forwarder(fwd), method) if !method.is_some_and(is_forwarders_own) => {
+                self.call_forwarder(fwd.clone(), name, pos_args, keywords, call_site, built_ins)
+            }
+            (RuntimeValue::Vats(vats), Some("make")) => {
+                self.check_arg_count(&name, 1..=1, &pos_args, call_site, &built_ins)?;
+                check_allowed_keywords(&name, &keywords, &["grant"])
+                    .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
+                let grant = keywords.get(&Wtf8String::from("grant"));
+                self.make_vat(vats.clone(), &pos_args[0], grant, call_site, &built_ins)
+            }
+            (RuntimeValue::Vat(vat), Some("init")) => {
+                self.init_vat(vat, pos_args, keywords, call_site, built_ins)
+            }
+            (
+                RuntimeValue::Vat(vat),
+                Some("end" | "reap" | "get children" | "get ended" | "get endReason"),
+            ) => self.control_vat(vat, &name, &pos_args, &keywords, call_site, &built_ins),
+            (RuntimeValue::Breaker(breaker), Some("break")) => {
+                self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
+                self.check_no_keywords(&name, &keywords, call_site, &built_ins)?;
+                let value = pos_args.into_iter().next();
+                Err(self.call_break(breaker, &name, value, call_site, &built_ins))
+            }
+            (RuntimeValue::Guard(guard), Some("accepts" | "assertAccepts")) => {
+                self.check_arg_count(&name, 1..=1, &pos_args, call_site, &built_ins)?;
+                self.check_no_keywords(&name, &keywords, call_site, &built_ins)?;
+                self.call_guard(guard, name, &pos_args[0], call_site)
+            }
+            (RuntimeValue::Class(ClassObject::Class(BuiltinClass::Error)), Some("op new")) => {
+                let error = self
+                    .construct_error(pos_args, &keywords, call_site, &built_ins.for_call)
+                    .map_err(|e| self.error_of_method(e, call_site, &name, &built_ins))?;
+                Ok(Some(RuntimeValue::Error(error)))
+            }
+            (RuntimeValue::Intrinsics { .. }, Some("interpolate")) => {
+                self.interpolate(&name, pos_args, &keywords, call_site, &built_ins)
+            }
+            (RuntimeValue::Intrinsics { .. }, Some(method))
+                if pos_args.len() == 2
+                    && keywords.is_empty()
+                    && is_users_infix(method, &pos_args) =>
+            {
+                self.call_users_infix(method, &pos_args[0], &pos_args[1], call_site)
+            }
+            (RuntimeValue::DataFormat(format), Some("readToEnd"))
+                if *format != DataFormatKind::Debug
+                    && pos_args.len() == 1
+                    && keywords.is_empty()
+                    && let RuntimeValue::Forwarder(fwd) = &pos_args[0] =>
+            {
+                self.read_forwarder(None, fwd.clone(), &name, call_site, &built_ins, |host| {
+                    read_to_end(*format, fwd.clone(), host)
+                })
+            }
+            (RuntimeValue::FormatReader(reader), Some("read"))
+                if pos_args.is_empty()
+                    && keywords.is_empty()
+                    && let Some(fwd) = reader.forwarder_stream() =>
+            {
+                let (of, fwd) = (Some(reader.clone()), fwd.clone());
+                self.read_forwarder(of, fwd, &name, call_site, &built_ins, |host| {
+                    read_format_reader(reader.clone(), host)
+                })
+            }
+            _ => self.call_data_method(&recv, &name, &pos_args, &keywords, call_site, &built_ins),
+        }
+    }
+
+    /// Calls a method which needs no more than its receiver and arguments, and evaluates nothing.
+    #[inline(never)]
+    fn call_data_method(
+        &mut self,
+        recv: &RuntimeValue,
+        name: &Wtf8String,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let current_vat = self.current_vat;
+        let vat = self.vats.get_mut(current_vat).expect("active vat present");
+        let result = eval_method_call(
+            recv,
+            name,
+            pos_args,
+            keywords,
+            current_vat,
+            &mut vat.next_iota_id,
+            self.heap,
+            self.interrupt,
+        );
+        result.map_err(|e| {
+            let is_intrinsics = matches!(recv, RuntimeValue::Intrinsics { .. });
+            self.error_of_builtin_call(e, call_site, name, "core:base", is_intrinsics, built_ins)
+        })
+    }
+
+    /// Fails if a call of a built-in method has a number of arguments which it doesn't take.
+    fn check_arg_count(
+        &self,
+        name: &Wtf8String,
+        allowed: RangeInclusive<usize>,
+        pos_args: &[RuntimeValue],
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Result<(), Stop> {
+        check_positional_count(name, *allowed.start(), Some(*allowed.end()), pos_args.len())
+            .map_err(|e| self.error_of_call(e, call_site, built_ins))
+    }
+
+    /// Fails if a call of a built-in method which takes no keywords has one.
+    fn check_no_keywords(
+        &self,
+        name: &Wtf8String,
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Result<(), Stop> {
+        check_no_keywords(name, keywords).map_err(|e| self.error_of_call(e, call_site, built_ins))
+    }
+
+    /// Calls a method of a class which is written in Flan.
+    #[inline(never)]
+    fn call_class(
+        &mut self,
+        uh: &UserClassHandle,
+        name: Wtf8String,
+        pos_args: Vec<RuntimeValue>,
+        keywords: BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: CallBuiltIns,
+    ) -> Evaluated {
+        if name.as_ascii() == Some("op new") {
+            return self.construct_user_object(uh.clone(), pos_args, keywords, call_site);
+        }
+        // Every class has these, also before it's ready.
+        let is_universal = is_universal_class_method(&name);
+        let class = self.heap.user_class(uh.id);
+        let is_missing_conversion = class.ready
+            && !class.static_method_table.contains_key(&name)
+            && matches!(name.as_ascii(), Some("op as" | "op as from"));
+        if is_universal || is_missing_conversion {
+            let recv = RuntimeValue::Class(ClassObject::UserClass(uh.clone()));
+            return self
+                .call_data_method(&recv, &name, &pos_args, &keywords, call_site, &built_ins);
+        }
+        self.call_class_method(uh.clone(), name, pos_args, keywords, call_site, built_ins)
+    }
+
+    /// Calls a function of the host's.
+    #[inline(never)]
+    fn call_host_function(
+        &mut self,
+        function: &HostFnHandle,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let (name, arity) = (function.name(), function.arity());
+        self.check_arg_count(name, arity..=arity, pos_args, call_site, built_ins)?;
+        self.check_no_keywords(name, keywords, call_site, built_ins)?;
+        let result = function.invoke(pos_args, &mut HostFnContext::new(self.vats));
+        result.map_err(|e| self.error_of_function(e, call_site, name, "core:base", built_ins))
+    }
+
+    /// Calls a built-in function.
+    #[inline(never)]
+    fn call_built_in_function(
+        &mut self,
+        function: BuiltinFn,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let makes_guard = matches!(
+            function,
+            BuiltinFn::GuardsArrayOf
+                | BuiltinFn::GuardsExact
+                | BuiltinFn::GuardsFrom
+                | BuiltinFn::GuardsOneOf
+                | BuiltinFn::GuardsUnion
+        );
+        let result = if makes_guard {
+            let is_internal = self.is_internal_frame();
+            let vat_id = self.current_vat;
+            let vat = self.vats.get_mut(vat_id).expect("active vat present");
+            let mut alloc_iota = || {
+                if is_internal {
+                    system_iotas::INTERNAL_ID
+                } else {
+                    vat.alloc_iota_id()
+                }
+            };
+            let heap = &mut *self.heap;
+            call_guard_constructor(function, pos_args, keywords, heap, vat_id, &mut alloc_iota)
+                .map(Some)
+        } else {
+            call_builtin_fn(function, pos_args, keywords)
+        };
+        result.map_err(|e| {
+            let name = Wtf8String::from(function.name());
+            self.error_of_function(e, call_site, &name, function.source(), built_ins)
+        })
+    }
+
+    /// Calls a method by which its maker controls a vat, but for `init()`.
+    #[inline(never)]
+    fn control_vat(
+        &mut self,
+        vat: &VatObjHandle,
+        name: &Wtf8String,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let arity = usize::from(name.as_ascii() == Some("reap"));
+        self.check_arg_count(name, arity..=arity, pos_args, call_site, built_ins)?;
+        self.check_no_keywords(name, keywords, call_site, built_ins)?;
+        match name.as_ascii() {
+            Some("end") => {
+                let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
+                self.end_vat(vat.target_vat(), ending);
+                if self.vats.is_ended(self.current_vat) {
+                    return Err(Stop::EndedVat(Box::new(None)));
+                }
+                Ok(None)
+            }
+            Some("reap") => {
+                self.reap_vat(vat, &pos_args[0])
+                    .map_err(|e| self.error_of_method(e, call_site, name, built_ins))?;
+                Ok(None)
+            }
+            getter => {
+                let getter = getter.and_then(|name| name.strip_prefix("get "));
+                Ok(self.vat_getter(vat, &Wtf8String::from(getter.expect("a getter"))))
+            }
+        }
+    }
+
+    /// Returns what a call of a breaker's `break()` stops the evaluation with.
+    #[inline(never)]
+    fn call_break(
+        &self,
+        breaker: &BreakerHandle,
+        name: &Wtf8String,
+        value: Option<RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Stop {
+        let fail = |problem| {
+            let err = self.error_at(problem_err(problem), call_site);
+            self.error_of_method(err, call_site, name, built_ins)
+        };
+        let entry = self.heap.breaker(breaker.id);
+        if !entry.active {
+            return fail(Problem::BreakerFinished {
+                breaker_name: entry.binding_name.clone(),
+            });
+        }
+        if !entry.is_exit {
+            return Stop::Breaker {
+                id: breaker.id,
+                val: value,
+            };
+        }
+        let status = match &value {
+            None => 0,
+            Some(RuntimeValue::Data(Value::Int(n))) => match u8::try_from(n.as_bigint()) {
+                Ok(status) => status,
+                Err(_) => {
+                    return fail(Problem::ArgOutOfRange {
+                        callee: Wtf8String::from("method"),
+                        name: name.clone(),
+                        index: BigInt::from(1),
+                        min: BigInt::from(0),
+                        max: BigInt::from(255),
+                        value: n.as_bigint().clone(),
+                    });
+                }
+            },
+            Some(other) => {
+                return fail(Problem::ArgWrongClass {
+                    callee: Wtf8String::from("method"),
+                    name: name.clone(),
+                    index: BigInt::from(1),
+                    expected: vec![Wtf8String::from("Int")],
+                    class_name: Wtf8String::from(other.class_name().as_ref()),
+                });
+            }
+        };
+        EvalError::Exit(status).into()
+    }
+
+    /// Calls `.accepts()` or `.assertAccepts()` of a built-in guard.
+    #[inline(never)]
+    fn call_guard(
+        &mut self,
+        guard: &GuardHandle,
+        method_name: Wtf8String,
+        item: &RuntimeValue,
+        call_site: Site,
+    ) -> Evaluated {
+        let is_assertion = method_name.as_ascii() == Some("assertAccepts");
+        let mode = GuardCallMode::Direct {
+            method_name,
+            at_vat_boundary: call_site == Site::Nowhere,
+        };
+        if is_assertion {
+            self.assert_accepts(guard, item, call_site, &mode)?;
+            return Ok(None);
+        }
+        let guard = RuntimeValue::Guard(guard.clone());
+        let accepts = self.keeping([guard.clone(), item.clone()], |vm| {
+            vm.guard_accepts(&guard, item, call_site, &mode)
+        })?;
+        Ok(Some(boolean(accepts)))
+    }
+
+    /// Calls an `infix ...` method of the intrinsics object which is for an object, a class, or a
+    /// forwarder to do: see [`is_users_infix`].
+    #[inline(never)]
+    fn call_users_infix(
+        &mut self,
+        method: &str,
+        left: &RuntimeValue,
+        right: &RuntimeValue,
+        call_site: Site,
+    ) -> Evaluated {
+        match (method, right) {
+            ("infix as", RuntimeValue::Class(class)) => {
+                return self.coerce(
+                    left.clone(),
+                    CoercionTarget::Class(class.clone()),
+                    call_site,
+                );
+            }
+            ("infix as", RuntimeValue::Forwarder(fwd)) => {
+                return self.coerce(
+                    left.clone(),
+                    CoercionTarget::Forwarder(fwd.clone()),
+                    call_site,
+                );
+            }
+            ("infix instanceof", RuntimeValue::Forwarder(fwd)) => {
+                let name = Wtf8String::from("op instanceof from");
+                let (args, keywords) = (vec![left.clone()], BTreeMap::new());
+                let built_ins = CallBuiltIns::single("infix instanceof", "core:base");
                 return self.call_forwarder(
                     fwd.clone(),
-                    call_name,
-                    pos_args,
+                    name,
+                    args,
                     keywords,
                     call_site,
                     built_ins,
                 );
             }
-            let current_vat = self.current_vat;
-            let next_iota_id = &mut self
-                .vats
-                .get_mut(current_vat)
-                .expect("active vat present")
-                .next_iota_id;
-            let out = eval_method_call(
-                &recv,
-                &call_name,
-                &pos_args,
-                &keywords,
-                current_vat,
-                next_iota_id,
-                self.heap,
-                self.interrupt,
-            )
-            .map_err(|e| {
-                self.error_of_builtin_call(e, call_site, &call_name, "core:base", false, &built_ins)
-            })?;
-            return Ok(out);
+            _ => {}
         }
-
-        if let RuntimeValue::Vats(ref vh) = recv
-            && let Some(ref mname) = method_name
-            && mname.as_ascii() == Some("make")
-        {
-            check_positional_count(mname, 1, Some(1), pos_args.len())
-                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-            check_allowed_keywords(mname, &keywords, &["grant"])
-                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-            let grant_val = keywords.get(&Wtf8String::from("grant"));
-            return self.make_vat(vh.clone(), &pos_args[0], grant_val, call_site, &built_ins);
-        }
-
-        if let RuntimeValue::Vat(ref vh) = recv
-            && let Some(ref mname) = method_name
-        {
-            match mname.as_ascii() {
-                Some("init") => {
-                    return self.init_vat(vh, pos_args, keywords, call_site, built_ins);
-                }
-                Some("end") => {
-                    check_positional_count(mname, 0, Some(0), pos_args.len())
-                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                    check_no_keywords(mname, &keywords)
-                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                    end_vat_tree(
-                        self.vats,
-                        self.heap,
-                        vh.target_vat(),
-                        VatEnding::new(Problem::EndedByController {}, Vec::new()),
-                    );
-                    if self.vats.is_ended(self.current_vat) {
-                        return Err(Stop::EndedVat(Box::new(None)));
-                    }
-                    return Ok(None);
-                }
-                Some("reap") => {
-                    check_positional_count(mname, 1, Some(1), pos_args.len())
-                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                    check_no_keywords(mname, &keywords)
-                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                    self.eval_vat_reap(vh, &pos_args[0]).map_err(|e| {
-                        self.error_of_builtin_call(
-                            e,
-                            call_site,
-                            mname,
-                            "core:base",
-                            false,
-                            &built_ins,
-                        )
-                    })?;
-                    return Ok(None);
-                }
-                Some("get children" | "get ended" | "get endReason") => {
-                    check_positional_count(mname, 0, Some(0), pos_args.len())
-                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                    check_no_keywords(mname, &keywords)
-                        .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                    let getter = Wtf8String::from(
-                        mname
-                            .as_ascii()
-                            .expect("checked")
-                            .strip_prefix("get ")
-                            .expect("checked"),
-                    );
-                    let out = self.eval_vat_getter(vh, &getter);
-                    return Ok(out);
-                }
-                _ => {}
+        let (infix_name, op_name) = users_operator(method).expect("one which objects can have");
+        let right = right.clone();
+        match left {
+            RuntimeValue::UserObject(oh) => {
+                self.call_object_operator(oh.clone(), infix_name, op_name, right, call_site)
             }
-        }
-
-        if let RuntimeValue::Breaker(ref bh) = recv
-            && let Some(ref mname) = method_name
-            && mname.as_ascii() == Some("break")
-        {
-            check_positional_count(mname, 0, Some(1), pos_args.len())
-                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-            check_no_keywords(mname, &keywords)
-                .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-            let entry = self.heap.breaker(bh.id);
-            if !entry.active {
-                let err = self.error_at(
-                    problem_err(Problem::BreakerFinished {
-                        breaker_name: entry.binding_name.clone(),
-                    }),
-                    call_site,
-                );
-                return Err(self.error_of_builtin_call(
-                    err,
-                    call_site,
-                    mname,
-                    "core:base",
-                    false,
-                    &built_ins,
-                ));
+            RuntimeValue::Class(ClassObject::UserClass(uh)) => {
+                self.call_class_operator(uh.clone(), infix_name, op_name, right, call_site)
             }
-            if entry.is_exit {
-                let code: u8 = if let Some(arg) = pos_args.first() {
-                    match arg {
-                        RuntimeValue::Data(Value::Int(n)) => {
-                            let v = n.as_bigint();
-                            if v.sign() == Sign::Minus || v > &BigInt::from(255u8) {
-                                let err = self.error_at(
-                                    problem_err(Problem::ArgOutOfRange {
-                                        callee: Wtf8String::from("method"),
-                                        name: mname.clone(),
-                                        index: BigInt::from(1),
-                                        min: BigInt::from(0),
-                                        max: BigInt::from(255),
-                                        value: v.clone(),
-                                    }),
-                                    call_site,
-                                );
-                                return Err(self.error_of_builtin_call(
-                                    err,
-                                    call_site,
-                                    mname,
-                                    "core:base",
-                                    false,
-                                    &built_ins,
-                                ));
-                            }
-                            u8::try_from(v).expect("exit status 0..=255 fits in u8")
-                        }
-                        other => {
-                            let err = self.error_at(
-                                problem_err(Problem::ArgWrongClass {
-                                    callee: Wtf8String::from("method"),
-                                    name: mname.clone(),
-                                    index: BigInt::from(1),
-                                    expected: vec![Wtf8String::from("Int")],
-                                    class_name: Wtf8String::from(other.class_name().as_ref()),
-                                }),
-                                call_site,
-                            );
-                            return Err(self.error_of_builtin_call(
-                                err,
-                                call_site,
-                                mname,
-                                "core:base",
-                                false,
-                                &built_ins,
-                            ));
-                        }
-                    }
-                } else {
-                    0
-                };
-                return Err(EvalError::Exit(code).into());
+            RuntimeValue::Forwarder(fwd) => {
+                let (args, keywords) = (vec![right], BTreeMap::new());
+                let built_ins = CallBuiltIns::single(infix_name, "core:base");
+                let name = Wtf8String::from(op_name);
+                self.call_forwarder(fwd.clone(), name, args, keywords, call_site, built_ins)
             }
-            let val = pos_args.into_iter().next();
-            return Err(Stop::Breaker { id: bh.id, val });
-        }
-
-        if let Some(name) = method_name {
-            let visiting = visiting_method(&recv, &name, &pos_args, &keywords, self.heap);
-            if let Some(method) = visiting.map_err(|e| {
-                self.error_of_builtin_call(e, call_site, &name, "core:base", false, &built_ins)
-            })? {
-                return self.visit(&recv, method, &pos_args[0], call_site);
-            }
-
-            // User-defined class static method dispatch (universal `Class`
-            // methods fall through to `eval_method_call` even before the class
-            // is ready).
-            if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = recv {
-                if name.as_ascii() == Some("op new") {
-                    return self.construct_user_object(uh.clone(), pos_args, keywords, call_site);
-                }
-                if !is_universal_class_method(&name) {
-                    let cls = self.heap.user_class(uh.id);
-                    if !cls.ready {
-                        return Err(self.error_of_call(
-                            problem_err(Problem::ObjectNotReady {
-                                class_name: uh.name.clone(),
-                                is_static: Some(true),
-                            })
-                            .ending_run(),
-                            call_site,
-                            &built_ins,
-                        ));
-                    }
-                    if cls.static_method_table.contains_key(&name) {
-                        return self.dispatch_user_class_method_with_built_ins(
-                            uh.clone(),
-                            name,
-                            pos_args,
-                            keywords,
-                            call_site,
-                            built_ins,
-                        );
-                    }
-                    if !matches!(name.as_ascii(), Some("op as" | "op as from")) {
-                        return Err(self.error_of_call(
-                            missing_method_error(&recv, &name),
-                            call_site,
-                            &built_ins,
-                        ));
-                    }
-                }
-            }
-
-            // Built-in `Guard` protocol methods (`.accepts()` and `.assertAccepts()`).
-            if let RuntimeValue::Guard(ref gh) = recv
-                && matches!(name.as_ascii(), Some("accepts" | "assertAccepts"))
-            {
-                check_positional_count(&name, 1, Some(1), pos_args.len())
-                    .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                check_no_keywords(&name, &keywords)
-                    .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                let item = pos_args.into_iter().next().expect("checked len == 1");
-                let at_vat_boundary = call_site == Site::Nowhere;
-                let mode = GuardCallMode::Direct {
-                    method_name: name.clone(),
-                    at_vat_boundary,
-                };
-                if name.as_ascii() == Some("assertAccepts") {
-                    self.assert_accepts(gh, &item, call_site, &mode)?;
-                    return Ok(None);
-                }
-                let accepts = self.keeping([recv.clone(), item.clone()], |vm| {
-                    vm.guard_accepts(&recv, &item, call_site, &mode)
-                })?;
-                return Ok(Some(boolean(accepts)));
-            }
-
-            // Built-in `Error."op new"(problem, cause: ?, stack: ?)`.
-            if matches!(
-                recv,
-                RuntimeValue::Class(ClassObject::Class(BuiltinClass::Error))
-            ) && name.as_ascii() == Some("op new")
-            {
-                let err_obj = self
-                    .construct_error(pos_args, &keywords, call_site, &built_ins.for_call)
-                    .map_err(|e| {
-                        self.error_of_builtin_call(
-                            e,
-                            call_site,
-                            &name,
-                            "core:base",
-                            false,
-                            &built_ins,
-                        )
-                    })?;
-                return Ok(Some(RuntimeValue::Error(err_obj)));
-            }
-
-            // Built-in `intrinsics."infix ..."(a, b)` for user objects:
-            // binary operators dispatch to the receiver's `op <sym>` method
-            // (and report `ClassLacksMethod` if missing); `infix as` runs
-            // user `op as` coercion.
-            if matches!(recv, RuntimeValue::Intrinsics { .. })
-                && let Some(op_str) = name.as_ascii()
-                && let Some(rest) = op_str.strip_prefix("infix ")
-                && pos_args.len() == 2
-                && keywords.is_empty()
-            {
-                if rest == "as" {
-                    match &pos_args[1] {
-                        RuntimeValue::Class(target_cls) => {
-                            return self.coerce(
-                                pos_args[0].clone(),
-                                CoercionTarget::Class(target_cls.clone()),
-                                call_site,
-                            );
-                        }
-                        RuntimeValue::Forwarder(target_fwd) => {
-                            return self.coerce(
-                                pos_args[0].clone(),
-                                CoercionTarget::Forwarder(target_fwd.clone()),
-                                call_site,
-                            );
-                        }
-                        _ => {}
-                    }
-                }
-                if rest == "instanceof"
-                    && let RuntimeValue::Forwarder(ref target_fwd) = pos_args[1]
-                {
-                    return self.call_forwarder(
-                        target_fwd.clone(),
-                        Wtf8String::from("op instanceof from"),
-                        vec![pos_args[0].clone()],
-                        BTreeMap::new(),
-                        call_site,
-                        CallBuiltIns::single("infix instanceof", "core:base"),
-                    );
-                }
-                if let Some((infix_name, op_name)) = match rest {
-                    "+" => Some(("infix +", "op +")),
-                    "-" => Some(("infix -", "op -")),
-                    "*" => Some(("infix *", "op *")),
-                    "/" => Some(("infix /", "op /")),
-                    "%" => Some(("infix %", "op %")),
-                    "**" => Some(("infix **", "op **")),
-                    "&" => Some(("infix &", "op &")),
-                    "|" => Some(("infix |", "op |")),
-                    "^" => Some(("infix ^", "op ^")),
-                    "<<" => Some(("infix <<", "op <<")),
-                    ">>" => Some(("infix >>", "op >>")),
-                    _ => None,
-                } {
-                    if let RuntimeValue::UserObject(ref oh) = pos_args[0] {
-                        return self.dispatch_user_object_binary_op(
-                            oh.clone(),
-                            infix_name,
-                            op_name,
-                            pos_args[1].clone(),
-                            call_site,
-                        );
-                    }
-                    if let RuntimeValue::Class(ClassObject::UserClass(ref uh)) = pos_args[0] {
-                        return self.dispatch_user_class_binary_op(
-                            uh.clone(),
-                            infix_name,
-                            op_name,
-                            pos_args[1].clone(),
-                            call_site,
-                        );
-                    }
-                    if let RuntimeValue::Forwarder(ref fwd) = pos_args[0] {
-                        return self.call_forwarder(
-                            fwd.clone(),
-                            Wtf8String::from(op_name),
-                            vec![pos_args[1].clone()],
-                            BTreeMap::new(),
-                            call_site,
-                            CallBuiltIns::single(infix_name, "core:base"),
-                        );
-                    }
-                }
-            }
-
-            // Built-in `intrinsics.interpolate(pieces, ...holes)`.
-            if matches!(recv, RuntimeValue::Intrinsics { .. })
-                && name.as_ascii() == Some("interpolate")
-            {
-                return self.interpolate(&name, pos_args, &keywords, call_site, &built_ins);
-            }
-
-            // Built-in `DataFormat.readToEnd(fwd)` over a `Forwarder` stream.
-            if let RuntimeValue::DataFormat(df) = recv
-                && name.as_ascii() == Some("readToEnd")
-                && matches!(
-                    df,
-                    DataFormatKind::FlanCode
-                        | DataFormatKind::Fval1
-                        | DataFormatKind::Fvj1
-                        | DataFormatKind::Json
-                        | DataFormatKind::Jsonc
-                        | DataFormatKind::String
-                )
-                && pos_args.len() == 1
-                && keywords.is_empty()
-                && let RuntimeValue::Forwarder(ref fwd) = pos_args[0]
-            {
-                return self.read_forwarder(
-                    None,
-                    fwd.clone(),
-                    &name,
-                    call_site,
-                    &built_ins,
-                    |host| read_to_end(df, fwd.clone(), host),
-                );
-            }
-
-            // Built-in `FormatReader.read()` over a `Forwarder` stream.
-            if let RuntimeValue::FormatReader(ref reader) = recv
-                && name.as_ascii() == Some("read")
-                && pos_args.is_empty()
-                && keywords.is_empty()
-                && reader.is_forwarder()
-            {
-                let fwd = reader
-                    .forwarder_stream()
-                    .expect("a forwarder's reader")
-                    .clone();
-                let of = Some(reader.clone());
-                return self.read_forwarder(of, fwd, &name, call_site, &built_ins, |host| {
-                    read_format_reader(reader.clone(), host)
-                });
-            }
-
-            let is_intrinsics = matches!(recv, RuntimeValue::Intrinsics { .. });
-            let current_vat = self.current_vat;
-            let next_iota_id = &mut self
-                .vats
-                .get_mut(current_vat)
-                .expect("active vat present")
-                .next_iota_id;
-            let out = eval_method_call(
-                &recv,
-                &name,
-                &pos_args,
-                &keywords,
-                current_vat,
-                next_iota_id,
-                self.heap,
-                self.interrupt,
-            )
-            .map_err(|e| {
-                self.error_of_builtin_call(
-                    e,
-                    call_site,
-                    &name,
-                    "core:base",
-                    is_intrinsics,
-                    &built_ins,
-                )
-            })?;
-            Ok(out)
-        } else {
-            let err = missing_method_error(&recv, &Wtf8String::from("op ()"));
-            Err(self.error_of_call(err, call_site, &built_ins))
+            _ => unreachable!("checked by `is_users_infix()`"),
         }
     }
 
@@ -3754,7 +3602,7 @@ impl<'a> Vm<'a> {
                 self.call(recv, Some(name), pos_args, keywords, site, built_ins)
             }
             ApplyTarget::Super(this, class) => {
-                self.dispatch_super_method(this, class, name, pos_args, keywords, site)
+                self.call_super_method(this, class, name, pos_args, keywords, site)
             }
             ApplyTarget::SuperConstruct => self.eval_super_construct(pos_args, keywords, site),
         }
@@ -4671,19 +4519,16 @@ impl<'a> Vm<'a> {
                 receiver_cls_id: class_id,
                 level_idx,
             };
-            let guards = Rc::default();
-            let (args, keywords) = (Vec::new(), BTreeMap::new());
-            self.invoke_func_code(
+            let callee = Callee {
                 code,
                 func_code_id,
-                None,
-                Some(env),
-                None,
-                guards,
-                args,
-                keywords,
-                site,
-            )?;
+                func_id: None,
+                class_env: Some(env),
+                method_name: None,
+                guards: Rc::default(),
+            };
+            let (args, keywords) = (Vec::new(), BTreeMap::new());
+            self.call_function(callee, args, keywords, site, CallBuiltIns::none())?;
         }
         self.heap.user_class_mut(class_id).ready = true;
         Ok(())
@@ -4950,34 +4795,7 @@ impl<'a> Vm<'a> {
         Ok(self.make_error_object(problem, cause, error_stack))
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn invoke_func_code(
-        &mut self,
-        callee_code: Rc<CodeUnit>,
-        fc_idx: FuncCodeId,
-        func_id: Option<FuncId>,
-        class_env: Option<ClassEnv>,
-        method_name: Option<Wtf8String>,
-        guards: Rc<ResolvedFnGuards>,
-        pos_args: Vec<RuntimeValue>,
-        keywords: BTreeMap<Wtf8String, RuntimeValue>,
-        call_site: Site,
-    ) -> Evaluated {
-        self.call_func_code(
-            callee_code,
-            fc_idx,
-            func_id,
-            class_env,
-            method_name,
-            guards,
-            pos_args,
-            keywords,
-            call_site,
-            CallBuiltIns::none(),
-        )
-    }
-
-    fn eval_vat_getter(&mut self, vh: &VatObjHandle, name: &Wtf8String) -> Option<RuntimeValue> {
+    fn vat_getter(&mut self, vh: &VatObjHandle, name: &Wtf8String) -> Option<RuntimeValue> {
         let target = vh.target_vat();
         match name.as_ascii() {
             Some("ended") => Some(RuntimeValue::Data(Value::Boolean(
@@ -5013,7 +4831,7 @@ impl<'a> Vm<'a> {
         }
     }
 
-    fn eval_vat_reap(
+    fn reap_vat(
         &mut self,
         parent_vh: &VatObjHandle,
         child_arg: &RuntimeValue,
@@ -5520,18 +5338,16 @@ impl<'a> Vm<'a> {
         }
         chain.reverse();
 
-        let (own_code, own_class_idx, ctor_id, ctor_is_simple_zero_arg, obj_iota_override) = {
+        let (own_code, ctor_id, ctor_is_simple_zero_arg, obj_iota_override) = {
             let entry = self.heap.user_class(cls_handle.id);
             let cc = &entry.code.classes[entry.class_idx.0 as usize];
             (
                 Rc::clone(&entry.code),
-                entry.class_idx,
                 cc.ctor,
                 cc.ctor_is_simple_zero_arg,
                 cc.object_iota_override,
             )
         };
-        let _ = own_class_idx;
 
         let obj_iota = obj_iota_override.unwrap_or_else(|| self.alloc_iota_id());
 
@@ -5618,27 +5434,23 @@ impl<'a> Vm<'a> {
         }
 
         let own_lvl_idx = (chain.len() - 1) as u16;
-        let ctor_guards = Rc::clone(&self.heap.user_class(cls_handle.id).guards.ctor);
+        let ctor = Callee {
+            code: own_code,
+            func_code_id: ctor_id,
+            func_id: None,
+            class_env: Some(ClassEnv::Instance {
+                definer_cls_id: cls_handle.id,
+                obj_id: obj_handle.id,
+                level_idx: own_lvl_idx,
+            }),
+            method_name: None,
+            guards: Rc::clone(&self.heap.user_class(cls_handle.id).guards.ctor),
+        };
 
         // The frame holds the object while its constructor runs, but not as that returns.
         let obj = RuntimeValue::UserObject(obj_handle.clone());
-        let env = ClassEnv::Instance {
-            definer_cls_id: cls_handle.id,
-            obj_id: obj_handle.id,
-            level_idx: own_lvl_idx,
-        };
         self.keeping([obj.clone()], |vm| {
-            vm.invoke_func_code(
-                own_code,
-                ctor_id,
-                None,
-                Some(env),
-                None,
-                ctor_guards,
-                pos_args,
-                keywords,
-                call_site,
-            )
+            vm.call_function(ctor, pos_args, keywords, call_site, CallBuiltIns::none())
         })?;
         self.heap.user_object_mut(obj_handle.id).ready = true;
         Ok(Some(obj))
@@ -5682,44 +5494,31 @@ impl<'a> Vm<'a> {
             }
             ClassObject::UserClass(super_uh) => {
                 self.resolve_class_guards(super_uh.id)?;
-                let (super_code, ctor_id, ctor_is_simple_zero_arg, ctor_guards) = {
-                    let entry = self.heap.user_class(super_uh.id);
-                    let cc = &entry.code.classes[entry.class_idx.0 as usize];
-                    (
-                        Rc::clone(&entry.code),
-                        cc.ctor,
-                        cc.ctor_is_simple_zero_arg,
-                        Rc::clone(&entry.guards.ctor),
-                    )
-                };
-                if ctor_is_simple_zero_arg {
-                    self.check_new_without_args(&pos_args, &keywords, call_site)?;
-                }
-                self.invoke_func_code(
-                    super_code,
-                    ctor_id,
-                    None,
-                    Some(ClassEnv::Instance {
+                let entry = self.heap.user_class(super_uh.id);
+                let cc = &entry.code.classes[entry.class_idx.0 as usize];
+                let ctor = Callee {
+                    code: Rc::clone(&entry.code),
+                    func_code_id: cc.ctor,
+                    func_id: None,
+                    class_env: Some(ClassEnv::Instance {
                         definer_cls_id: super_uh.id,
                         obj_id,
                         level_idx: lvl_idx - 1,
                     }),
-                    None,
-                    ctor_guards,
-                    pos_args,
-                    keywords,
-                    call_site,
-                )
+                    method_name: None,
+                    guards: Rc::clone(&entry.guards.ctor),
+                };
+                if cc.ctor_is_simple_zero_arg {
+                    self.check_new_without_args(&pos_args, &keywords, call_site)?;
+                }
+                self.call_function(ctor, pos_args, keywords, call_site, CallBuiltIns::none())
             }
             _ => unreachable!("validated superclass is Object or UserClass"),
         }
     }
 
-    /// Dispatches a binary operator (`+`, `-`, `*`, `/`, `%`, `**`, `<<`, `>>`,
-    /// `&`, `^`, `|`) on a user-defined object, matching JS
-    /// `FabricIntrinsics.#callBinary`: checks readiness, invokes the class's
-    /// `op <sym>` method if defined, and otherwise reports `ClassLacksMethod`.
-    fn dispatch_user_object_binary_op(
+    /// Does a binary operator whose left operand is an object, by its method for that.
+    fn call_object_operator(
         &mut self,
         oh: UserObjectHandle,
         infix_name: &'static str,
@@ -5727,51 +5526,24 @@ impl<'a> Vm<'a> {
         rhs: RuntimeValue,
         call_site: Site,
     ) -> Evaluated {
-        let obj = self.heap.user_object(oh.id);
-        if !obj.ready {
-            return Err(self.error_in(
-                self.error_at(
-                    problem_err(Problem::ObjectNotReady {
-                        class_name: oh.class.name.clone(),
-                        is_static: None,
-                    })
-                    .ending_run(),
-                    call_site,
-                ),
-                infix_name,
-                "core:base",
-            ));
+        if !self.heap.user_object(oh.id).ready {
+            let err = self.error_at(object_not_ready(&oh), call_site);
+            return Err(self.error_in(err, infix_name, "core:base"));
         }
-        let method_name = Wtf8String::from(op_name);
-        if !self
-            .heap
-            .user_class(oh.class.id)
-            .method_table
-            .contains_key(&method_name)
-        {
-            return Err(self.error_in(
-                self.error_at(
-                    problem_err(Problem::ClassLacksMethod {
-                        name: method_name,
-                        class_name: oh.class.name.clone(),
-                    }),
-                    call_site,
-                ),
-                infix_name,
-                "core:base",
-            ));
+        let name = Wtf8String::from(op_name);
+        let class = self.heap.user_class(oh.class.id);
+        if !class.method_table.contains_key(&name) {
+            let class_name = oh.class.name.clone();
+            let err = problem_err(Problem::ClassLacksMethod { class_name, name });
+            return Err(self.error_in(self.error_at(err, call_site), infix_name, "core:base"));
         }
-        self.dispatch_user_object_method_with_built_ins(
-            oh,
-            method_name,
-            vec![rhs],
-            BTreeMap::new(),
-            call_site,
-            CallBuiltIns::single(infix_name, "core:base"),
-        )
+        let (args, keywords) = (vec![rhs], BTreeMap::new());
+        let built_ins = CallBuiltIns::single(infix_name, "core:base");
+        self.call_object_method(oh, name, args, keywords, call_site, built_ins)
     }
 
-    fn dispatch_user_object_method_with_built_ins(
+    /// Calls a method which an object's class has written.
+    fn call_object_method(
         &mut self,
         oh: UserObjectHandle,
         method_name: Wtf8String,
@@ -5780,66 +5552,50 @@ impl<'a> Vm<'a> {
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
-        let obj = self.heap.user_object(oh.id);
-        if !obj.ready {
-            return Err(self.error_of_call(
-                problem_err(Problem::ObjectNotReady {
-                    class_name: oh.class.name.clone(),
-                    is_static: None,
-                })
-                .ending_run(),
-                call_site,
-                &built_ins,
-            ));
+        if !self.heap.user_object(oh.id).ready {
+            let err = object_not_ready(&oh);
+            return Err(self.error_of_call(err, call_site, &built_ins));
         }
-        let Some(&(def_cls_id, method_idx)) = self
-            .heap
-            .user_class(oh.class.id)
-            .method_table
-            .get(&method_name)
-        else {
-            return Err(self.error_of_call(
-                missing_method_error(&RuntimeValue::UserObject(oh), &method_name),
-                call_site,
-                &built_ins,
-            ));
+        let class = self.heap.user_class(oh.class.id);
+        let Some(&method) = class.method_table.get(&method_name) else {
+            let err = missing_method_error(&RuntimeValue::UserObject(oh), &method_name);
+            return Err(self.error_of_call(err, call_site, &built_ins));
         };
-        self.resolve_class_guards(def_cls_id)?;
-        let lvl_idx = self
-            .heap
-            .user_object(oh.id)
-            .levels
-            .iter()
-            .position(|l| l.class_id == def_cls_id)
+        let callee = self.object_method(&oh, method, method_name)?;
+        self.call_function(callee, pos_args, keywords, call_site, built_ins)
+    }
+
+    /// Returns a method for a call of it on an object, where it's the one at an index in the class
+    /// which defines it, which the object's own class may extend.
+    fn object_method(
+        &mut self,
+        oh: &UserObjectHandle,
+        (definer_cls_id, method_idx): (UserClassId, u32),
+        name: Wtf8String,
+    ) -> Result<Callee, EvalError> {
+        self.resolve_class_guards(definer_cls_id)?;
+        let mut levels = self.heap.user_object(oh.id).levels.iter();
+        let level_idx = levels
+            .position(|l| l.class_id == definer_cls_id)
             .expect("definer class level present on object") as u16;
-        let (code, func_code_id, guards) = {
-            let def_entry = self.heap.user_class(def_cls_id);
-            let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
-            (
-                Rc::clone(&def_entry.code),
-                cc.methods[method_idx as usize].1,
-                Rc::clone(&def_entry.guards.methods[method_idx as usize]),
-            )
-        };
-        self.call_func_code(
-            code,
-            func_code_id,
-            None,
-            Some(ClassEnv::Instance {
-                definer_cls_id: def_cls_id,
+        let definer = self.heap.user_class(definer_cls_id);
+        let cc = &definer.code.classes[definer.class_idx.0 as usize];
+        Ok(Callee {
+            code: Rc::clone(&definer.code),
+            func_code_id: cc.methods[method_idx as usize].1,
+            func_id: None,
+            class_env: Some(ClassEnv::Instance {
+                definer_cls_id,
                 obj_id: oh.id,
-                level_idx: lvl_idx,
+                level_idx,
             }),
-            Some(method_name),
-            guards,
-            pos_args,
-            keywords,
-            call_site,
-            built_ins,
-        )
+            method_name: Some(name),
+            guards: Rc::clone(&definer.guards.methods[method_idx as usize]),
+        })
     }
 
-    fn dispatch_user_class_binary_op(
+    /// Does a binary operator whose left operand is a class, by its static method for that.
+    fn call_class_operator(
         &mut self,
         uh: UserClassHandle,
         infix_name: &'static str,
@@ -5847,46 +5603,24 @@ impl<'a> Vm<'a> {
         rhs: RuntimeValue,
         call_site: Site,
     ) -> Evaluated {
-        let cls = self.heap.user_class(uh.id);
-        if !cls.ready {
-            return Err(self.error_in(
-                self.error_at(
-                    problem_err(Problem::ObjectNotReady {
-                        class_name: uh.name.clone(),
-                        is_static: Some(true),
-                    })
-                    .ending_run(),
-                    call_site,
-                ),
-                infix_name,
-                "core:base",
-            ));
+        let class = self.heap.user_class(uh.id);
+        if !class.ready {
+            let err = self.error_at(class_not_ready(&uh), call_site);
+            return Err(self.error_in(err, infix_name, "core:base"));
         }
-        let method_name = Wtf8String::from(op_name);
-        if !cls.static_method_table.contains_key(&method_name) {
-            return Err(self.error_in(
-                self.error_at(
-                    problem_err(Problem::ClassLacksMethod {
-                        class_name: uh.meta_name.clone(),
-                        name: method_name,
-                    }),
-                    call_site,
-                ),
-                infix_name,
-                "core:base",
-            ));
+        let name = Wtf8String::from(op_name);
+        if !class.static_method_table.contains_key(&name) {
+            let class_name = uh.meta_name.clone();
+            let err = problem_err(Problem::ClassLacksMethod { class_name, name });
+            return Err(self.error_in(self.error_at(err, call_site), infix_name, "core:base"));
         }
-        self.dispatch_user_class_method_with_built_ins(
-            uh,
-            method_name,
-            vec![rhs],
-            BTreeMap::new(),
-            call_site,
-            CallBuiltIns::single(infix_name, "core:base"),
-        )
+        let (args, keywords) = (vec![rhs], BTreeMap::new());
+        let built_ins = CallBuiltIns::single(infix_name, "core:base");
+        self.call_class_method(uh, name, args, keywords, call_site, built_ins)
     }
 
-    fn dispatch_user_class_method_with_built_ins(
+    /// Calls a static method which a class has written.
+    fn call_class_method(
         &mut self,
         uh: UserClassHandle,
         method_name: Wtf8String,
@@ -5895,62 +5629,53 @@ impl<'a> Vm<'a> {
         call_site: Site,
         built_ins: CallBuiltIns,
     ) -> Evaluated {
-        let cls = self.heap.user_class(uh.id);
-        if !cls.ready {
-            return Err(self.error_of_call(
-                problem_err(Problem::ObjectNotReady {
-                    class_name: uh.name.clone(),
-                    is_static: Some(true),
-                })
-                .ending_run(),
-                call_site,
-                &built_ins,
-            ));
+        let class = self.heap.user_class(uh.id);
+        if !class.ready {
+            let err = class_not_ready(&uh);
+            return Err(self.error_of_call(err, call_site, &built_ins));
         }
-        let Some(&(def_cls_id, method_idx)) = cls.static_method_table.get(&method_name) else {
-            return Err(self.error_of_call(
-                missing_method_error(
-                    &RuntimeValue::Class(ClassObject::UserClass(uh)),
-                    &method_name,
-                ),
-                call_site,
-                &built_ins,
-            ));
+        let Some(&method) = class.static_method_table.get(&method_name) else {
+            let recv = RuntimeValue::Class(ClassObject::UserClass(uh));
+            let err = missing_method_error(&recv, &method_name);
+            return Err(self.error_of_call(err, call_site, &built_ins));
         };
-        let lvl_idx = cls
-            .static_levels
-            .iter()
-            .position(|l| l.class_id == def_cls_id)
-            .expect("definer static level present on class") as u16;
-        let guards =
-            cls.static_levels[lvl_idx as usize].static_method_guards[method_idx as usize].clone();
-        let (code, func_code_id) = {
-            let def_entry = self.heap.user_class(def_cls_id);
-            let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
-            (
-                Rc::clone(&def_entry.code),
-                cc.static_methods[method_idx as usize].1,
-            )
-        };
-        self.call_func_code(
-            code,
-            func_code_id,
-            None,
-            Some(ClassEnv::Static {
-                definer_cls_id: def_cls_id,
-                receiver_cls_id: uh.id,
-                level_idx: lvl_idx,
-            }),
-            Some(method_name),
-            guards,
-            pos_args,
-            keywords,
-            call_site,
-            built_ins,
-        )
+        let callee = self.class_method(&uh, method, method_name);
+        self.call_function(callee, pos_args, keywords, call_site, built_ins)
     }
 
-    fn dispatch_super_method(
+    /// Returns a static method for a call of it on a class, where it's the one at an index in the
+    /// class which defines it, which the one called may extend.
+    fn class_method(
+        &self,
+        uh: &UserClassHandle,
+        (definer_cls_id, method_idx): (UserClassId, u32),
+        name: Wtf8String,
+    ) -> Callee {
+        let levels = &self.heap.user_class(uh.id).static_levels;
+        let level_idx = levels
+            .iter()
+            .position(|l| l.class_id == definer_cls_id)
+            .expect("definer static level present on class");
+        let guards = levels[level_idx].static_method_guards[method_idx as usize].clone();
+        let definer = self.heap.user_class(definer_cls_id);
+        let cc = &definer.code.classes[definer.class_idx.0 as usize];
+        Callee {
+            code: Rc::clone(&definer.code),
+            func_code_id: cc.static_methods[method_idx as usize].1,
+            func_id: None,
+            class_env: Some(ClassEnv::Static {
+                definer_cls_id,
+                receiver_cls_id: uh.id,
+                level_idx: level_idx as u16,
+            }),
+            method_name: Some(name),
+            guards,
+        }
+    }
+
+    /// Calls the method which `super.name()` is, in the code of `definer_cls`: the one of its
+    /// superclass, on the object or class `recv`.
+    fn call_super_method(
         &mut self,
         recv: RuntimeValue,
         definer_cls: UserClassHandle,
@@ -5959,221 +5684,61 @@ impl<'a> Vm<'a> {
         keywords: BTreeMap<Wtf8String, RuntimeValue>,
         call_site: Site,
     ) -> Evaluated {
-        match &recv {
+        let super_cls = match definer_cls.superclass.as_ref() {
+            ClassObject::UserClass(uh) => Some(uh.id),
+            _ => None,
+        };
+        let is_built_in = match &recv {
             RuntimeValue::UserObject(oh) => {
-                let oh = oh.clone();
-                let obj = self.heap.user_object(oh.id);
-                if !obj.ready {
-                    return Err(Stop::from(
-                        self.error_at(
-                            problem_err(Problem::ObjectNotReady {
-                                class_name: oh.class.name.clone(),
-                                is_static: None,
-                            })
-                            .ending_run(),
-                            call_site,
-                        ),
-                    ));
+                if !self.heap.user_object(oh.id).ready {
+                    return Err(self.error_at(object_not_ready(oh), call_site).into());
                 }
-
-                if let ClassObject::UserClass(ref super_uh) = *definer_cls.superclass
-                    && let Some(&(method_def_cls_id, method_idx)) = self
-                        .heap
-                        .user_class(super_uh.id)
-                        .method_table
-                        .get(&method_name)
-                {
-                    self.resolve_class_guards(method_def_cls_id)?;
-                    let lvl_idx = self
-                        .heap
-                        .user_object(oh.id)
-                        .levels
-                        .iter()
-                        .position(|l| l.class_id == method_def_cls_id)
-                        .expect("superclass definer level present on object")
-                        as u16;
-                    let (code, func_code_id, guards) = {
-                        let def_entry = self.heap.user_class(method_def_cls_id);
-                        let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
-                        (
-                            Rc::clone(&def_entry.code),
-                            cc.methods[method_idx as usize].1,
-                            Rc::clone(&def_entry.guards.methods[method_idx as usize]),
-                        )
-                    };
-                    return self.invoke_func_code(
-                        code,
-                        func_code_id,
-                        None,
-                        Some(ClassEnv::Instance {
-                            definer_cls_id: method_def_cls_id,
-                            obj_id: oh.id,
-                            level_idx: lvl_idx,
-                        }),
-                        Some(method_name),
-                        guards,
-                        pos_args,
-                        keywords,
-                        call_site,
-                    );
+                let method = super_cls
+                    .and_then(|id| self.heap.user_class(id).method_table.get(&method_name));
+                if let Some(&method) = method {
+                    let callee = self.object_method(oh, method, method_name)?;
+                    let built_ins = CallBuiltIns::none();
+                    return self.call_function(callee, pos_args, keywords, call_site, built_ins);
                 }
-
-                if matches!(
-                    method_name.as_ascii(),
-                    Some(
-                        "get class"
-                            | "class"
-                            | "get iota"
-                            | "iota"
-                            | "hash"
-                            | "op :==:"
-                            | "op :<=>:"
-                            | "op =="
-                            | "op <=>"
-                            | "op as"
-                    )
-                ) {
-                    let recv = RuntimeValue::UserObject(oh);
-                    let current_vat = self.current_vat;
-                    let next_iota_id = &mut self
-                        .vats
-                        .get_mut(current_vat)
-                        .expect("active vat present")
-                        .next_iota_id;
-                    let out = eval_method_call(
-                        &recv,
-                        &method_name,
-                        &pos_args,
-                        &keywords,
-                        current_vat,
-                        next_iota_id,
-                        self.heap,
-                        self.interrupt,
-                    )
-                    .map_err(|e| {
-                        self.error_of_builtin_call(
-                            e,
-                            call_site,
-                            &method_name,
-                            "core:base",
-                            false,
-                            &CallBuiltIns::none(),
-                        )
-                    })?;
-                    return Ok(out);
-                }
-
-                Err(Stop::from(self.error_at(
-                    problem_err(Problem::SuperLacksMethod {
-                        class_name: definer_cls.superclass.name_wtf8(),
-                        name: method_name,
-                    }),
-                    call_site,
-                )))
+                is_universal_object_method(&method_name) || method_name.as_ascii() == Some("op as")
             }
-            RuntimeValue::Class(ClassObject::UserClass(receiver_uh)) => {
-                let receiver_uh = receiver_uh.clone();
-                let recv_entry = self.heap.user_class(receiver_uh.id);
-                if !recv_entry.ready {
-                    return Err(Stop::from(
-                        self.error_at(
-                            problem_err(Problem::ObjectNotReady {
-                                class_name: receiver_uh.name.clone(),
-                                is_static: Some(true),
-                            })
-                            .ending_run(),
-                            call_site,
-                        ),
-                    ));
+            RuntimeValue::Class(ClassObject::UserClass(uh)) => {
+                if !self.heap.user_class(uh.id).ready {
+                    return Err(self.error_at(class_not_ready(uh), call_site).into());
                 }
-
-                if let ClassObject::UserClass(ref super_uh) = *definer_cls.superclass
-                    && let Some(&(method_def_cls_id, method_idx)) = self
-                        .heap
-                        .user_class(super_uh.id)
-                        .static_method_table
-                        .get(&method_name)
-                {
-                    let lvl_idx = recv_entry
-                        .static_levels
-                        .iter()
-                        .position(|l| l.class_id == method_def_cls_id)
-                        .expect("superclass definer static level present on class")
-                        as u16;
-                    let guards = recv_entry.static_levels[lvl_idx as usize].static_method_guards
-                        [method_idx as usize]
-                        .clone();
-                    let (code, func_code_id) = {
-                        let def_entry = self.heap.user_class(method_def_cls_id);
-                        let cc = &def_entry.code.classes[def_entry.class_idx.0 as usize];
-                        (
-                            Rc::clone(&def_entry.code),
-                            cc.static_methods[method_idx as usize].1,
-                        )
-                    };
-                    return self.invoke_func_code(
-                        code,
-                        func_code_id,
-                        None,
-                        Some(ClassEnv::Static {
-                            definer_cls_id: method_def_cls_id,
-                            receiver_cls_id: receiver_uh.id,
-                            level_idx: lvl_idx,
-                        }),
-                        Some(method_name),
-                        guards,
-                        pos_args,
-                        keywords,
-                        call_site,
-                    );
+                let method = super_cls.and_then(|id| {
+                    let class = self.heap.user_class(id);
+                    class.static_method_table.get(&method_name)
+                });
+                if let Some(&method) = method {
+                    let callee = self.class_method(uh, method, method_name);
+                    let built_ins = CallBuiltIns::none();
+                    return self.call_function(callee, pos_args, keywords, call_site, built_ins);
                 }
-
                 if method_name.as_ascii() == Some("op new") {
-                    return self.construct_user_object(receiver_uh, pos_args, keywords, call_site);
+                    return self.construct_user_object(uh.clone(), pos_args, keywords, call_site);
                 }
-                if is_universal_class_method(&method_name)
+                is_universal_class_method(&method_name)
                     || matches!(method_name.as_ascii(), Some("op as" | "op as from"))
-                {
-                    let recv = RuntimeValue::Class(ClassObject::UserClass(receiver_uh));
-                    let current_vat = self.current_vat;
-                    let next_iota_id = &mut self
-                        .vats
-                        .get_mut(current_vat)
-                        .expect("active vat present")
-                        .next_iota_id;
-                    let out = eval_method_call(
-                        &recv,
-                        &method_name,
-                        &pos_args,
-                        &keywords,
-                        current_vat,
-                        next_iota_id,
-                        self.heap,
-                        self.interrupt,
-                    )
-                    .map_err(|e| {
-                        self.error_of_builtin_call(
-                            e,
-                            call_site,
-                            &method_name,
-                            "core:base",
-                            false,
-                            &CallBuiltIns::none(),
-                        )
-                    })?;
-                    return Ok(out);
-                }
-
-                Err(Stop::from(self.error_at(
-                    problem_err(Problem::SuperLacksMethod {
-                        class_name: definer_cls.superclass.name_wtf8(),
-                        name: method_name,
-                    }),
-                    call_site,
-                )))
             }
-            _ => unreachable!("SuperMethod receiver is a UserObject or UserClass"),
+            _ => unreachable!("`super` is in a method of an object or a class"),
+        };
+        if is_built_in {
+            let built_ins = CallBuiltIns::none();
+            return self.call_data_method(
+                &recv,
+                &method_name,
+                &pos_args,
+                &keywords,
+                call_site,
+                &built_ins,
+            );
         }
+        let err = problem_err(Problem::SuperLacksMethod {
+            class_name: definer_cls.superclass.name_wtf8(),
+            name: method_name,
+        });
+        Err(self.error_at(err, call_site).into())
     }
 
     /// Reads a stream of another vat, by `read`, for the method `method_name`.
@@ -6476,6 +6041,70 @@ fn binary_op_infix_name(op: BinaryOp) -> &'static str {
         BinaryOp::And => "infix &&",
         BinaryOp::Or => "infix ||",
     }
+}
+
+/// Returns the names of an operator's method of the intrinsics object, and of the method by which an
+/// object does it, for the ones which an object can.
+fn users_operator(method: &str) -> Option<(&'static str, &'static str)> {
+    Some(match method {
+        "infix +" => ("infix +", "op +"),
+        "infix -" => ("infix -", "op -"),
+        "infix *" => ("infix *", "op *"),
+        "infix /" => ("infix /", "op /"),
+        "infix %" => ("infix %", "op %"),
+        "infix **" => ("infix **", "op **"),
+        "infix &" => ("infix &", "op &"),
+        "infix |" => ("infix |", "op |"),
+        "infix ^" => ("infix ^", "op ^"),
+        "infix <<" => ("infix <<", "op <<"),
+        "infix >>" => ("infix >>", "op >>"),
+        _ => return None,
+    })
+}
+
+/// Returns whether a method of the intrinsics object, with two arguments, does its work by a
+/// method of one of them: a conversion, a question to a forwarder, or an operator whose left
+/// operand is an object, a class, or a forwarder.
+fn is_users_infix(method: &str, args: &[RuntimeValue]) -> bool {
+    match method {
+        "infix as" => matches!(args[1], RuntimeValue::Class(_) | RuntimeValue::Forwarder(_)),
+        "infix instanceof" => matches!(args[1], RuntimeValue::Forwarder(_)),
+        _ => is_user_defined(&args[0]) && users_operator(method).is_some(),
+    }
+}
+
+/// Returns whether a forwarder has a method of its own, rather than passing the call on.
+fn is_forwarders_own(method: &str) -> bool {
+    matches!(
+        method,
+        "get class" | "get iota" | "hash" | "op :==:" | "op :<=>:" | "op ==" | "op <=>"
+    )
+}
+
+/// Returns whether every object has a method of the name, which its class can't write.
+fn is_universal_object_method(name: &Wtf8String) -> bool {
+    name.as_ascii()
+        .is_some_and(|name| is_forwarders_own(name) || matches!(name, "class" | "iota"))
+}
+
+/// Returns the error of using an object before its constructor is done.
+fn object_not_ready(oh: &UserObjectHandle) -> RuntimeError {
+    let class_name = oh.class.name.clone();
+    problem_err(Problem::ObjectNotReady {
+        class_name,
+        is_static: None,
+    })
+    .ending_run()
+}
+
+/// Returns the error of using a class before its static constructor is done.
+fn class_not_ready(uh: &UserClassHandle) -> RuntimeError {
+    let class_name = uh.name.clone();
+    problem_err(Problem::ObjectNotReady {
+        class_name,
+        is_static: Some(true),
+    })
+    .ending_run()
 }
 
 /// Returns whether `re` is a missing-method / non-class-`new` lookup failure

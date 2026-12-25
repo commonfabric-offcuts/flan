@@ -15,33 +15,67 @@ use crate::runtime_value::RuntimeValue;
 use crate::session::EvalError;
 use crate::templates::MAX_STRING_UTF16_LEN;
 
-/// Returns the name of the visiting method which a call is of, once its arguments are
-/// checked, or `None` if it's of another.
-pub(crate) fn visiting_method(
-    recv: &RuntimeValue,
+/// A method which visits the elements of its receiver, by calling a function with each.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Visiting {
+    ForEach,
+    Map,
+    Filter,
+}
+
+impl Visiting {
+    /// Returns the method, for its name.
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "forEach" => Some(Self::ForEach),
+            "map" => Some(Self::Map),
+            "filter" => Some(Self::Filter),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::ForEach => "forEach",
+            Self::Map => "map",
+            Self::Filter => "filter",
+        }
+    }
+
+    /// Returns which one a call is of, once its arguments are checked, or `None` if it's of
+    /// another method.
+    pub(crate) fn of_call(
+        recv: &RuntimeValue,
+        name: &Wtf8String,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+        heap: &SessionHeap,
+    ) -> Result<Option<Self>, EvalError> {
+        let Some(method) = name.as_ascii().and_then(Self::named) else {
+            return Ok(None);
+        };
+        let has_it = match recv {
+            RuntimeValue::Data(Value::Array(_) | Value::Record(_))
+            | RuntimeValue::RuntimeArray(_)
+            | RuntimeValue::RuntimeRecord(_) => true,
+            RuntimeValue::Data(Value::String(_) | Value::Blob(_)) => method != Self::Filter,
+            _ => false,
+        };
+        if !has_it {
+            return Ok(None);
+        }
+        check_visitor(name, pos_args, keywords, heap)?;
+        Ok(Some(method))
+    }
+}
+
+/// Checks the arguments of a visiting method: one, which can be called.
+fn check_visitor(
     name: &Wtf8String,
     pos_args: &[RuntimeValue],
     keywords: &BTreeMap<Wtf8String, RuntimeValue>,
     heap: &SessionHeap,
-) -> Result<Option<&'static str>, EvalError> {
-    let m = name.as_ascii();
-    let is_hof = matches!(
-        (recv, m),
-        (
-            RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-            Some("forEach" | "map" | "filter"),
-        ) | (
-            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-            Some("forEach" | "map" | "filter"),
-        ) | (
-            RuntimeValue::Data(Value::String(_)),
-            Some("forEach" | "map")
-        ) | (RuntimeValue::Data(Value::Blob(_)), Some("forEach" | "map"))
-    );
-    if !is_hof {
-        return Ok(None);
-    }
-
+) -> Result<(), EvalError> {
     check_positional_count(name, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
     check_no_keywords(name, keywords).map_err(EvalError::Runtime)?;
 
@@ -105,7 +139,7 @@ pub(crate) fn visiting_method(
         }
     }
 
-    Ok(m.and_then(|m| ["forEach", "map", "filter"].into_iter().find(|n| *n == m)))
+    Ok(())
 }
 
 pub(crate) fn check_string_map_utf16_bound(
