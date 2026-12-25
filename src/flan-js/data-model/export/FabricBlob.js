@@ -922,12 +922,16 @@ export class FabricBlob extends BaseFabricValue {
    * @returns {number} The difference of the first two which differ, or `0`.
    */
   static #compare(bytes, from, other, otherFrom, count) {
-    for (let i = 0; i < count; i++) {
-      const byte      = bytes[from + i];
-      const otherByte = other[otherFrom + i];
+    const mine   = (count === bytes.length)
+      ? bytes
+      : bytes.subarray(from, from + count);
+    const theirs = (count === other.length)
+      ? other
+      : other.subarray(otherFrom, otherFrom + count);
 
-      if (byte !== otherByte) {
-        return byte - otherByte;
+    for (let i = 0; i < mine.length; i++) {
+      if (mine[i] !== theirs[i]) {
+        return mine[i] - theirs[i];
       }
     }
 
