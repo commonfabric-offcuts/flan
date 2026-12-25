@@ -5,9 +5,9 @@
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
-#         [--xfail-update] [--flan-only] [--js-fvi] [--shell-only] \
-#         [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] \
-#         [--update]
+#         [--xfail-update] [--flan-only] [--js-fvi] [--gc-stress] \
+#         [--shell-only] [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] \
+#         [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against the
 # three implementations a default build makes: the JS CLI
@@ -29,10 +29,12 @@
 # file with conflicts in it, as `git merge` leaves one, and so resolves them.
 # Review the result with `git diff`. With `--js-fvi`, that run has the JS `fvi`
 # beside the Rust `flan`, for the command lines which use both, and the commands
-# listed for want of the Rust `fvi` must pass. `--build` runs
-# `scripts/dev-build` first, building what the selected implementations need:
-# always `--js` (the runner is part of it), `--rust` for the Rust CLIs, and
-# `--sea` for the standalone binary. `--only`, `--only-file`, `--flan-only`,
+# listed for want of the Rust `fvi` must pass. With `--gc-stress`, that run is
+# of the Rust `flan` which collects garbage at every chance,
+# `out/flan-rust/flan-gc-stress`. `--build` runs `scripts/dev-build` first,
+# building what the selected implementations need: always `--js` (the runner is
+# part of it), `--rust` for the Rust CLIs, `--rust-gc-stress` for `--gc-stress`,
+# and `--sea` for the standalone binary. `--only`, `--only-file`, `--flan-only`,
 # `--shell-only`, `--jobs`, and `--timeout` pass through to the runner,
 # `src/tester/conformance/run-cli.js`, which runs each case's command line
 # through a real shell with the chosen implementation as `fvi` (or `flan` alone
@@ -66,6 +68,7 @@ doSea=0
 doUpdate=0
 doFlanOnly=0
 doJsFvi=0
+doGcStress=0
 hasXfailFile=0
 doXfailUpdate=0
 fviPath=''
@@ -90,6 +93,7 @@ for arg in "$@"; do
             runnerArgs+=("${arg}")
             ;;
         --js-fvi)       doJsFvi=1 ;;
+        --gc-stress)    doGcStress=1 ;;
         --xfail-update) doXfailUpdate=1 ;;
         --xfail-file=*)
             hasXfailFile=1
@@ -111,6 +115,11 @@ done
 
 if (( doJsFvi && (!doRust || !doFlanOnly || doXfailUpdate) )); then
     echo '`--js-fvi` is for use with `--rust --flan-only`, without `--xfail-update`.' 1>&2
+    exit 2
+fi
+
+if (( doGcStress && (!doRust || !doFlanOnly || doXfailUpdate) )); then
+    echo '`--gc-stress` is for use with `--rust --flan-only`, without `--xfail-update`.' 1>&2
     exit 2
 fi
 
@@ -166,6 +175,9 @@ buildArgs=(--js)
 if (( doRust || doWasm )); then
     buildArgs+=(--rust)
 fi
+if (( doGcStress )); then
+    buildArgs+=(--rust-gc-stress)
+fi
 if (( doSea )); then
     buildArgs+=(--sea)
 fi
@@ -178,6 +190,10 @@ runner="${outDir}/tester/conformance/run-cli.js"
 
 if ! js-is-built; then
     note-not-built "scripts/dev-build ${buildArgs[*]}" 'or pass `--build`'
+fi
+
+if (( doGcStress )) && [[ ! -x ${outDir}/flan-rust/flan-gc-stress ]]; then
+    note-not-built 'scripts/dev-build --rust-gc-stress' 'or pass `--build`'
 fi
 
 # The runner runs under Node, and its `session` command under Python.
@@ -231,8 +247,13 @@ fi
 
 if (( doRust )); then
     rustFlan=''
+    rustName='Rust (native)'
     if (( doFlanOnly )); then
         rustFlan="${outDir}/flan-rust/flan"
+        if (( doGcStress )); then
+            rustFlan+='-gc-stress'
+            rustName='Rust (native, collecting garbage at every chance)'
+        fi
 
         if (( !hasXfailFile && !doUpdate )); then
             implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
@@ -243,11 +264,11 @@ if (( doRust )); then
     fi
     if (( doJsFvi )); then
         implArgs+=('--xfail-without=fvi: Not yet implemented')
-        run-against 'Rust (native), with the JS `fvi`' "${rustFlan}" \
+        run-against "${rustName}"', with the JS `fvi`' "${rustFlan}" \
             node "${outDir}/flan-js/bin/fvi.js" \
         || (( errors++ ))
     else
-        run-against 'Rust (native)' "${rustFlan}" "${outDir}/flan-rust/fvi" \
+        run-against "${rustName}" "${rustFlan}" "${outDir}/flan-rust/fvi" \
         || (( errors++ ))
     fi
     implArgs=()

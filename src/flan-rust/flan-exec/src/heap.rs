@@ -446,6 +446,8 @@ pub(crate) struct SessionHeap {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum TestGcMode {
     Normal,
+    /// As a build with the `gc-stress` feature always does: see
+    /// [`SessionHeap::is_stressed`].
     ForceEveryAlloc,
     Disabled,
 }
@@ -502,6 +504,19 @@ impl SessionHeap {
         self.gc_mode = mode;
     }
 
+    /// Whether to collect at each safe point which follows an allocation, and never to use
+    /// a freed slot again. This is for finding what is still to be used and was not marked:
+    /// it is collected at once, and what refers to it finds an empty slot, and panics, where
+    /// it could otherwise find something else which had taken the slot.
+    #[inline]
+    fn is_stressed(&self) -> bool {
+        #[cfg(test)]
+        if self.gc_mode == TestGcMode::ForceEveryAlloc {
+            return true;
+        }
+        cfg!(feature = "gc-stress")
+    }
+
     /// Advances the allocation epoch at the start of a new REPL entry.
     pub(crate) fn advance_epoch(&mut self) -> u64 {
         self.current_epoch = self.current_epoch.wrapping_add(1);
@@ -536,12 +551,10 @@ impl SessionHeap {
             .allocs_since_gc
             .saturating_add(vats.weak_allocs_since_gc());
         #[cfg(test)]
-        match self.gc_mode {
-            TestGcMode::ForceEveryAlloc => return total_allocs > 0,
-            TestGcMode::Disabled => return false,
-            TestGcMode::Normal => {}
+        if self.gc_mode == TestGcMode::Disabled {
+            return false;
         }
-        total_allocs >= self.gc_threshold
+        total_allocs >= self.gc_threshold || (self.is_stressed() && total_allocs > 0)
     }
 
     #[cfg(test)]
@@ -1291,6 +1304,18 @@ impl SessionHeap {
             &mut self.live_guards,
             &mut self.free_guards,
         );
+        if self.is_stressed() {
+            for free in [
+                &mut self.free_cells,
+                &mut self.free_funcs,
+                &mut self.free_breakers,
+                &mut self.free_user_classes,
+                &mut self.free_user_objects,
+                &mut self.free_guards,
+            ] {
+                free.clear();
+            }
+        }
 
         // Sweep unmarked weak crossing entries (releasing `key_holder` handles
         // only after marking has completed) using the arena mark arrays directly.
