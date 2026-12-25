@@ -11,7 +11,10 @@ use std::collections::BTreeMap;
 
 use flan_data_model::{ArrayItem, Problem, Value};
 use flan_text_width::{display_width_wtf8, truncate_wtf8_to_width};
-use flan_util::{EscapeError, Wtf8Buf, Wtf8String, content_of_wtf8, cook_string_escapes, list_of};
+use flan_util::{
+    EscapeError, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf, content_of_wtf8, cook_string_escapes,
+    list_of,
+};
 use num_bigint::{BigInt, Sign};
 
 use crate::formats::render_value_in_format;
@@ -571,16 +574,16 @@ pub(crate) fn render_value_by_directive(
     directive: Option<&Wtf8String>,
     format_options: &BTreeMap<Wtf8String, RuntimeValue>,
     hole_number: usize,
-) -> Result<Wtf8String, EvalError> {
+) -> Result<Wtf8Text, EvalError> {
     let Some(val) = value else {
-        return Ok(Wtf8String::empty());
+        return Ok(Wtf8Text::default());
     };
     let Some(dir) = directive else {
         return match val {
-            RuntimeValue::Data(Value::String(s)) => Ok(s.clone().into()),
+            RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
             other => {
                 let empty = BTreeMap::new();
-                render_value_in_format(DataFormatKind::Debug, other, &empty)
+                Ok(render_value_in_format(DataFormatKind::Debug, other, &empty)?.into())
             }
         };
     };
@@ -594,10 +597,10 @@ pub(crate) fn render_value_by_directive(
             )));
         }
         let empty = BTreeMap::new();
-        return render_value_in_format(DataFormatKind::Fval1, val, &empty);
+        return Ok(render_value_in_format(DataFormatKind::Fval1, val, &empty)?.into());
     }
     let df = directive_format(dir).expect("directive already validated");
-    render_value_in_format(df, val, format_options)
+    Ok(render_value_in_format(df, val, format_options)?.into())
 }
 
 /// Returns the separator before element `at` of `count` elements in an `array`
@@ -619,14 +622,14 @@ pub(crate) fn sep_before(at: usize, count: usize, spec: &ArraySpec) -> &Wtf8Stri
 /// [`truncate_wtf8_to_width`]) and `minWidth` right-padding, checking
 /// `TextTooLong`.
 pub(crate) fn apply_widths(
-    mut text: Wtf8String,
+    mut text: Wtf8Text,
     min_width: Option<&BigInt>,
     max_width: Option<&BigInt>,
-) -> Result<Wtf8String, EvalError> {
+) -> Result<Wtf8Text, EvalError> {
     if let Some(max) = max_width
         && let Ok(max_cols) = usize::try_from(max)
     {
-        text = truncate_wtf8_to_width(&text, max_cols);
+        text = truncate_wtf8_to_width(&text.to_one_form(), max_cols).into();
     }
 
     if let Some(min) = min_width {
@@ -648,30 +651,23 @@ pub(crate) fn apply_widths(
             for _ in 0..pad_count {
                 buf.push_char(' ');
             }
-            text = buf.into_string();
+            text = buf.into_string().into();
         }
     }
 
     Ok(text)
 }
 
-/// Appends `piece` to `buf`, tracking cumulative UTF-16 length and raising
-/// `TextTooLong` if it would exceed [`MAX_STRING_UTF16_LEN`].
-pub(crate) fn push_checked_utf16(
-    buf: &mut Wtf8Buf,
-    cur_u16_len: &mut usize,
-    piece: &Wtf8String,
-) -> Result<(), EvalError> {
-    let add = piece.utf16_len();
-    if cur_u16_len.saturating_add(add) > MAX_STRING_UTF16_LEN {
-        return Err(EvalError::Runtime(
-            problem_err(Problem::TextTooLong {
-                max: BigInt::from(MAX_STRING_UTF16_LEN),
-            })
-            .ending_run(),
-        ));
+/// Appends `piece` to `buf`, raising `TextTooLong` if that would exceed
+/// [`MAX_STRING_UTF16_LEN`].
+pub(crate) fn push_checked_utf16(buf: &mut Wtf8TextBuf, piece: &Wtf8Text) -> Result<(), EvalError> {
+    if buf.push_within(piece, MAX_STRING_UTF16_LEN) {
+        return Ok(());
     }
-    buf.push_wtf8(piece);
-    *cur_u16_len += add;
-    Ok(())
+    Err(EvalError::Runtime(
+        problem_err(Problem::TextTooLong {
+            max: BigInt::from(MAX_STRING_UTF16_LEN),
+        })
+        .ending_run(),
+    ))
 }

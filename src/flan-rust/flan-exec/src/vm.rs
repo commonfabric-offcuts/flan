@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{FabricBlob, Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text};
+use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf};
 use num_bigint::BigInt;
 
 use crate::builtins::call_builtin_fn;
@@ -3837,9 +3837,8 @@ impl<'a> Vm<'a> {
             }))
             .into());
         }
-        let mut out = Wtf8Buf::new();
-        let mut out_u16_len = 0;
-        push_checked_utf16(&mut out, &mut out_u16_len, &pieces[0])?;
+        let mut out = Wtf8TextBuf::default();
+        push_checked_utf16(&mut out, &pieces[0])?;
         for (i, hole) in holes.iter().enumerate() {
             let hole = parse_hole(hole, i + 1, self.heap)?;
             let text = match &hole.array_spec {
@@ -3852,10 +3851,10 @@ impl<'a> Vm<'a> {
                 )?,
             };
             let text = apply_widths(text, hole.min_width.as_ref(), hole.max_width.as_ref())?;
-            push_checked_utf16(&mut out, &mut out_u16_len, &text)?;
-            push_checked_utf16(&mut out, &mut out_u16_len, &pieces[i + 1])?;
+            push_checked_utf16(&mut out, &text)?;
+            push_checked_utf16(&mut out, &pieces[i + 1])?;
         }
-        Ok(Some(RuntimeValue::Data(Value::string(out.into_string()))))
+        Ok(Some(RuntimeValue::Data(Value::string(out.into_text()))))
     }
 
     fn text_of_array_hole(
@@ -3864,17 +3863,16 @@ impl<'a> Vm<'a> {
         spec: &ArraySpec,
         hole_number: usize,
         call_site: Site,
-    ) -> Result<Wtf8String, Stop> {
+    ) -> Result<Wtf8Text, Stop> {
         let Some(val) = &hole.value else {
-            return Ok(Wtf8String::empty());
+            return Ok(Wtf8Text::default());
         };
         let elements = extract_template_array_elements(val, hole_number)?;
         if elements.is_empty() {
-            return Ok(spec.empty.clone());
+            return Ok(spec.empty.clone().into());
         }
-        let mut out = Wtf8Buf::new();
-        let mut out_u16_len = 0;
-        push_checked_utf16(&mut out, &mut out_u16_len, &spec.open)?;
+        let mut out = Wtf8TextBuf::default();
+        push_checked_utf16(&mut out, &spec.open)?;
         let count = elements.len();
         for (i, element) in elements.into_iter().enumerate() {
             let element = match &spec.map {
@@ -3904,11 +3902,11 @@ impl<'a> Vm<'a> {
                 &hole.format_options,
                 hole_number,
             )?;
-            push_checked_utf16(&mut out, &mut out_u16_len, sep_before(i, count, spec))?;
-            push_checked_utf16(&mut out, &mut out_u16_len, &text)?;
+            push_checked_utf16(&mut out, sep_before(i, count, spec))?;
+            push_checked_utf16(&mut out, &text)?;
         }
-        push_checked_utf16(&mut out, &mut out_u16_len, &spec.close)?;
-        Ok(out.into_string())
+        push_checked_utf16(&mut out, &spec.close)?;
+        Ok(out.into_text())
     }
 
     // -----------------------------------------------------------------------

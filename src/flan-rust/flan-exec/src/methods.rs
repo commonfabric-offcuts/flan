@@ -11,9 +11,9 @@ use std::hash::Hash;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_BLOB_LENGTH,
-    MAX_INT_BITS, MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, locate_last_seq, locate_seq};
+use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf, locate_last_seq, locate_seq};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -355,6 +355,10 @@ pub(crate) fn builtin_op_as(
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Symbol) => {
+            // Before a long one is copied into one piece.
+            if s.code_point_len() > MAX_SYMBOL_LENGTH {
+                return Err(RuntimeError::symbol_too_long());
+            }
             Ok(Some(RuntimeValue::Data(Value::symbol(s.clone())?)))
         }
         (RuntimeValue::Data(Value::Symbol(sym)), BuiltinClass::String) => Ok(Some(
@@ -423,8 +427,7 @@ pub(crate) fn builtin_op_as(
             BuiltinClass::String,
         ) => {
             let (len, map) = array_sparse_map(val);
-            let mut buf = Wtf8Buf::new();
-            let mut utf16_len = 0usize;
+            let mut buf = Wtf8TextBuf::default();
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("String", format!("element {i} is a hole")));
@@ -441,16 +444,13 @@ pub(crate) fn builtin_op_as(
                         format!("element {i} is not a one-code-point `string`"),
                     ));
                 }
-                let add = s.utf16_len();
-                if utf16_len + add > MAX_STRING_LENGTH {
+                if !buf.push_within(s, MAX_STRING_LENGTH) {
                     return Err(problem_err(Problem::TextTooLong {
                         max: BigInt::from(MAX_STRING_LENGTH),
                     }));
                 }
-                utf16_len += add;
-                buf.push_wtf8(s);
             }
-            Ok(Some(RuntimeValue::Data(Value::string(buf.into_string()))))
+            Ok(Some(RuntimeValue::Data(Value::string(buf.into_text()))))
         }
         (
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
@@ -2862,18 +2862,15 @@ fn expect_dense_array_seq_arg(
 /// Returns the string of `first`'s code points followed by those of `rest`, or an error if
 /// it would be longer than a string may be.
 fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, RuntimeError> {
-    let parts = || std::iter::once(first).chain(rest.iter().copied());
-    let len = parts().map(|part| part.utf16_len() as u64).sum::<u64>();
-    if len > MAX_STRING_LENGTH as u64 {
-        return Err(problem_err(Problem::TextTooLong {
-            max: BigInt::from(MAX_STRING_LENGTH),
-        }));
+    let mut buf = Wtf8TextBuf::default();
+    for part in std::iter::once(first).chain(rest.iter().copied()) {
+        if !buf.push_within(part, MAX_STRING_LENGTH) {
+            return Err(problem_err(Problem::TextTooLong {
+                max: BigInt::from(MAX_STRING_LENGTH),
+            }));
+        }
     }
-    let mut buf = Wtf8Buf::new();
-    for part in parts() {
-        buf.push_wtf8(part);
-    }
-    Ok(RuntimeValue::Data(Value::string(buf.into_string())))
+    Ok(RuntimeValue::Data(Value::string(buf.into_text())))
 }
 
 /// Returns the `blob` of `first` followed by `rest`, or an error if it would be longer

@@ -5,16 +5,17 @@
 //! is, to the logarithm of the length, and what it makes shares all but a few
 //! pieces with what it was given. So it doesn't matter how a sequence is taken apart
 //! or put together: from either end, in the middle, or from one base again and
-//! again. A slice also keeps nothing in memory which it doesn't show, since it has
-//! a copy of its own of any piece which it shows just a part of.
+//! again. A slice also keeps none of the pieces in memory which it doesn't show. One
+//! which it shows just a part of is for the type of the leaves to see to, by
+//! [`Leaf::part`]: a slice may have a copy of that part, or a view of the whole.
 //!
 //! The pieces are the leaves. Two which are next to each other are always too large
-//! to be one, by [`Leaf::joined`]. So where the largest leaf has `n` items, all are
-//! more than half full on average, and a sequence of up to `n` is one leaf. The tree
-//! above them is an AVL tree: the heights of the two parts of a node differ by at
-//! most one. The deepest there can be, of [`MAX_LEN`] items, is under 50, so
-//! recursion over a tree takes little stack. (That is of the tree itself. An item may
-//! hold another sequence, and so on, without a limit.)
+//! to be one, by [`Leaf::joined`]. So where that makes leaves of up to `n` items, there
+//! are more than half of `n` in each on average, and a sequence of up to `n` is one
+//! leaf. The tree above them is an AVL tree: the heights of the two parts of a node
+//! differ by at most one. The deepest there can be, of [`MAX_LEN`] items, is under 50,
+//! so recursion over a tree takes little stack. (That is of the tree itself. An item
+//! may hold another sequence, and so on, without a limit.)
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -27,8 +28,11 @@ pub trait Leaf: Sized {
     /// Returns the number of items in it.
     fn len(&self) -> usize;
 
-    /// Returns the number of its items which count for [`Tree::size`].
-    fn size(&self) -> usize;
+    /// Returns the number of its items which count for [`Tree::size`]. None do, if a
+    /// type doesn't say otherwise.
+    fn size(&self) -> usize {
+        0
+    }
 
     /// Returns `true` if it has no items.
     fn is_empty(&self) -> bool {
@@ -40,8 +44,9 @@ pub trait Leaf: Sized {
     /// either.
     fn joined(&self, after: &Self) -> Option<Self>;
 
-    /// Copies part of it.
-    fn part(&self, range: Range<usize>) -> Self;
+    /// Makes a leaf of part of it, which is a copy, or is a view of it. For a view to
+    /// hold on to, `this` is the tree which is just this leaf.
+    fn part(&self, this: &Tree<Self>, range: Range<usize>) -> Self;
 }
 
 /// An immutable sequence of up to [`MAX_LEN`] items, in leaves of the type `L`.
@@ -131,6 +136,14 @@ impl<L: Leaf> Tree<L> {
         match &*self.0 {
             Node::Leaf(_) => 0,
             Node::Pair { height, .. } => *height,
+        }
+    }
+
+    /// Returns the leaf which this is, or `None` if it is more than one.
+    pub fn as_leaf(&self) -> Option<&L> {
+        match &*self.0 {
+            Node::Leaf(leaf) => Some(leaf),
+            Node::Pair { .. } => None,
         }
     }
 
@@ -274,7 +287,7 @@ impl<L: Leaf> Tree<L> {
             return self.clone();
         }
         match &*self.0 {
-            Node::Leaf(leaf) => Self::leaf(leaf.part(from..to)),
+            Node::Leaf(leaf) => Self::leaf(leaf.part(self, from..to)),
             Node::Pair { left, right, .. } => {
                 let mid = left.len();
                 if to <= mid {
@@ -302,7 +315,7 @@ impl<L: Leaf> Tree<L> {
             return self;
         }
         match &*self.0 {
-            Node::Leaf(leaf) => Self::leaf(leaf.part(0..leaf.len())),
+            Node::Leaf(leaf) => Self::leaf(leaf.part(&self, 0..leaf.len())),
             Node::Pair { left, right, .. } => pair(left.clone(), right.clone()),
         }
     }
@@ -403,7 +416,7 @@ mod tests {
             (self.len() + after.len() <= MAX_LEAF).then(|| [&self[..], after].concat())
         }
 
-        fn part(&self, range: Range<usize>) -> Self {
+        fn part(&self, _: &Tree<Self>, range: Range<usize>) -> Self {
             self[range].to_vec()
         }
     }
@@ -555,7 +568,7 @@ mod tests {
             (self.len() + after.len() <= MAX_LEAF).then(|| [&self[..], after].concat())
         }
 
-        fn part(&self, range: Range<usize>) -> Self {
+        fn part(&self, _: &Tree<Self>, range: Range<usize>) -> Self {
             self[range].to_vec()
         }
     }
@@ -659,7 +672,7 @@ mod tests {
             None
         }
 
-        fn part(&self, range: Range<usize>) -> Self {
+        fn part(&self, _: &Tree<Self>, range: Range<usize>) -> Self {
             Self(range.len())
         }
     }

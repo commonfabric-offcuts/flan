@@ -2852,15 +2852,25 @@ fn templates_enforce_max_string_length_utf16_bound() {
         pairs
     }];
 
+    // Text of ASCII which is as long as may be, but for one code unit or none.
+    let mut long = flan_util::Wtf8Text::from("a".repeat(max / 16));
+    for _ in 0..4 {
+        long = long.join(&long);
+    }
+
     for cps in pieces {
         let piece = flan_util::Wtf8String::from_code_points(cps.iter().copied()).unwrap();
-        let push = |mut units: usize| {
-            let mut buf = flan_util::Wtf8Buf::new();
-            crate::templates::push_checked_utf16(&mut buf, &mut units, &piece)
-                .map(|()| (units, buf.into_string()))
+        let push = |units: usize| {
+            let before = long.slice_code_points(0, units);
+            let mut buf = flan_util::Wtf8TextBuf::default();
+            crate::templates::push_checked_utf16(&mut buf, &before)
+                .and_then(|()| crate::templates::push_checked_utf16(&mut buf, &piece))
+                .map(|()| buf.into_text())
         };
 
-        assert_eq!(push(max - 40).unwrap(), (max, piece.clone()));
+        let text = push(max - 40).unwrap();
+        assert_eq!(text.utf16_len(), max);
+        assert!(text.has_at(&piece, max - 40));
         let err = push(max - 39).unwrap_err();
         assert!(err.ends_run());
         assert_eq!(
