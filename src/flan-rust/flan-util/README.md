@@ -4,11 +4,12 @@ flan-util
 Shared foundational utilities for the Rust Flan implementation, with no OS I/O
 so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
-* `wtf8`: `Wtf8Text`, `Wtf8String`, and their builder `Wtf8Buf`, which hold the
-  text of Flan strings (the first) and names (the second) as arrays of Unicode
-  code points (surrogates included), of bytes for text which is all ASCII and of
-  `u32`s for any other; and _generalized UTF-8_, which they are read from and
-  written as.
+* `wtf8`: `Wtf8Text` and `Wtf8String`, which hold the text of Flan strings (the
+  first) and names (the second) as Unicode code points (surrogates included);
+  `Wtf8TextBuf` and `Wtf8Buf`, which build the one out of other texts, and either
+  out of parts of any kind; and _generalized UTF-8_, which they are read from and
+  written as. A `Wtf8Text` is a tree of pieces, each an array of bytes if it is
+  all ASCII and otherwise of `u32`s.
 * `identifier`: predicates and limits for identifiers, minimal whole numbers,
   tags, type tags, unquoted tags, and unquoted record keys.
 * `location`: source spans (`Span`), 1-based line and column positions
@@ -17,8 +18,9 @@ so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 * `message_text`: error-message quoting rules (`visible_of`, `content_of`,
   `name_text_of_wtf8`, and `is_non_graphic`) for strings, syntax tokens, and
   Flan member names.
-* `sharing`: when a slice of a string, of a `blob`, or of an array which holds
-  objects shares the storage of what it is a slice of (`shares_storage`), and
+* `sharing`: when a slice of a `blob`, of an array which holds objects, or of one
+  piece of a string shares the storage of what it is a slice of (`shares_storage`),
+  and
   finding the last item of a kind without a look at the whole slice (`last_in`).
 * `string_escapes`: backslash escape cooking (`cook_str_escapes`,
   `cook_string_escapes`) for string literals and template pieces.

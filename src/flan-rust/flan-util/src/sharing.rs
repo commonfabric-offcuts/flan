@@ -25,8 +25,10 @@
 //! An array which is all data is held in a form of its own, so a slice of any
 //! other has to find out whether it has anything else in it. It mustn't look at
 //! all of itself for that each time, either. So such a slice records where the
-//! last such thing in it is, for [`last_in`] to go by. (An array of data doesn't go
-//! by this rule, but is a [tree](crate::tree).)
+//! last such thing in it is, for [`last_in`] to go by.
+//!
+//! An array of data doesn't go by this rule, but is a [tree](crate::tree) of small
+//! pieces. A string is a tree too, whose pieces may be long, and each goes by it.
 
 use std::ops::Range;
 

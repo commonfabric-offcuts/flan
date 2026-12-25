@@ -186,6 +186,18 @@ export class TimeCase {
       (n) => TimeCase.#rests(`"${'a'.repeat(n)}\u{732b}"`)),
     new TimeCase('all of a string but its last, again and again', 20000,
       (n) => TimeCase.#rests(`"\u{732b}${'a'.repeat(n)}"`, '0..!x.length - 1')),
+    new TimeCase('a string grown at its end', 40000,
+      (n) => TimeCase.#steps(n, '"\u{732b}"', '`${x}\u{732b}`')),
+    new TimeCase('a string grown at its start', 40000,
+      (n) => TimeCase.#steps(n, '"\u{732b}"', '`\u{732b}${x}`')),
+    new TimeCase('a string grown and indexed, by turns', 40000,
+      (n) => TimeCase.#steps(n, '"\u{732b}"', '`${x}${x[i]}`')),
+    new TimeCase('a stack, held as a string', 20000,
+      (n) => TimeCase.#steps(n, `"${'\u{732b}'.repeat(n)}"`, '`${x}ab`[0..!x.length + 1][0..!x.length]')),
+    new TimeCase('a string added to again and again, from one base', 20000, (n) =>
+      `const s = "${'\u{732b}'.repeat(n)}"; let i = 0; let c = 0; while (i < ${n}) { c += \`${'${s}'}a\`.length; i += 1 }; => c`),
+    new TimeCase('a string with each character changed', 20000, (n) =>
+      TimeCase.#steps(n, `"${'\u{732b}'.repeat(n)}"`, '`${x[0..!i]}a${x[i + 1..]}`')),
     new TimeCase('the rest of a `blob`, again and again', 40000,
       (n) => TimeCase.#rests(`#0x[${'00'.repeat(n)}]`)),
     new TimeCase('`locate` with `from:`, in turn', 4000, (n) =>
@@ -198,8 +210,6 @@ export class TimeCase {
       (n) => `"${'a'.repeat(n)}b".locateSeq("aaaaaaaab")`),
     new TimeCase('a string as an array', 60000,
       (n) => `("${'a\u{1f600}'.repeat(n)}" as Array).length`),
-    new TimeCase('a string grown by a template', 6000,
-      (n) => `let s = ""; let i = 0; while (i < ${n}) { s = \`${'${s}c'}\`; i += 1 }; => s.length`),
     new TimeCase('indexing a string', 15000,
       (n) => `const s = "${'a\u{1f600}'.repeat(n)}"; let i = 0; let c = 0; while (i < s.length) { if (s[i] == "a") { c += 1 }; i += 1 }; => c`),
 
