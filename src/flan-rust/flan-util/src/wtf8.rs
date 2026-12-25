@@ -1313,6 +1313,21 @@ mod tests {
     }
 
     #[test]
+    fn text_of_up_to_a_piece_is_one_piece_however_made() {
+        for one in ["a", "é"].map(Wtf8Text::from) {
+            let (mut by_end, mut by_start) = (Wtf8Text::default(), Wtf8Text::default());
+            for len in 1..=MAX_PIECE + 1 {
+                (by_end, by_start) = (by_end.join(&one), one.join(&by_start));
+                assert_eq!(by_end, by_start);
+                for made in [&by_end, &by_start] {
+                    assert_eq!(made.code_point_len(), len);
+                    assert_eq!(made.tree.as_leaf().is_some(), len <= MAX_PIECE);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn builds_text_within_a_limit() {
         // 3 code points which take 4 units, in one piece or as many as there are.
         let three = text(&[0x61, 0x1f600, 0xe9]);
@@ -1585,6 +1600,12 @@ mod tests {
                 .unwrap()
                 .has_split_surrogate_pair()
         );
+
+        // The halves at the ends of two pieces, and with one of ASCII between them.
+        let ascii = Wtf8Text::from("a".repeat(MAX_PIECE));
+        let (lead, trail) = (ascii.join(&text(&[0xd83d])), text(&[0xde00]).join(&ascii));
+        assert!(lead.join(&trail).has_split_surrogate_pair());
+        assert!(!lead.join(&ascii).join(&trail).has_split_surrogate_pair());
     }
 
     #[test]
