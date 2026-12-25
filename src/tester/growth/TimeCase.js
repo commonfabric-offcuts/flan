@@ -202,6 +202,14 @@ export class TimeCase {
       TimeCase.#steps(n, `"${'\u{732b}'.repeat(n)}"`, '`${x[0..!i]}a${x[i + 1..]}`')),
     new TimeCase('the rest of a `blob`, again and again', 40000,
       (n) => TimeCase.#rests(`#0x[${'00'.repeat(n)}]`)),
+    new TimeCase('a `blob` grown at its end', 40000,
+      (n) => TimeCase.#steps(n, '#0x[]', 'x.append(1)')),
+    new TimeCase('a `blob` grown at its start', 40000,
+      (n) => TimeCase.#steps(n, '#0x[]', '#0x[01].concat(x)')),
+    new TimeCase('a stack, held as a `blob`', 100000,
+      (n) => TimeCase.#steps(n, `#0x[${'00'.repeat(n)}]`, 'x.append(1, 2)[0..!x.length + 1][0..!x.length]')),
+    new TimeCase('a `blob` with each byte changed', 40000, (n) =>
+      TimeCase.#steps(n, `#0x[${'00'.repeat(n)}]`, 'x[0..!i].append(1).concat(x[i + 1..])')),
     new TimeCase('`locate` with `from:`, in turn', 4000, (n) =>
       `const a = [${TimeCase.#list(n, String)}]; let i = 0; let c = 0; while (i < ${n}) { c += a.locate(i, from: i); i += 1 }; => c`),
     new TimeCase('`split`', 150000,

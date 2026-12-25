@@ -50,7 +50,9 @@ fn hash_sha256(
         })));
     };
     let mut hasher = Sha256::new();
-    update_checked(&mut hasher, bytes, interrupt)?;
+    for piece in bytes.pieces() {
+        update_checked(&mut hasher, piece, interrupt)?;
+    }
     Value::hash("sha256", hasher.finalize().as_slice()).map_err(EvalError::Runtime)
 }
 
@@ -173,7 +175,9 @@ fn hash_fid1_or_flan(
                     Value::Blob(bytes) => {
                         writer.write_byte(hash_tags::BLOB);
                         writer.write_leb128(bytes.len() as u64);
-                        write_bytes_checked(&mut writer, bytes, interrupt)?;
+                        for piece in bytes.pieces() {
+                            write_bytes_checked(&mut writer, piece, interrupt)?;
+                        }
                     }
                     Value::Hash { tag, payload } => {
                         writer.write_byte(hash_tags::HASH);

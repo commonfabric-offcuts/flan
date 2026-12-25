@@ -27,7 +27,6 @@ use std::borrow::{Borrow, Cow};
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::iter;
 use std::mem;
 use std::ops::Deref;
 use std::sync::LazyLock;
@@ -380,14 +379,7 @@ impl Wtf8Text {
 
     /// Returns an iterator over the code points of each piece.
     fn runs(&self) -> impl Iterator<Item = TextRun<'_>> {
-        let mut index = 0;
-        iter::from_fn(move || {
-            (index < self.code_point_len()).then(|| {
-                let run = self.run_from(index);
-                index += run.len();
-                run
-            })
-        })
+        self.tree.leaves().map(TextPiece::run)
     }
 
     /// Returns an iterator over runs of the same lengths in this text, from `index`
@@ -396,17 +388,9 @@ impl Wtf8Text {
         &'a self,
         index: usize,
         other: &'a Self,
-    ) -> impl Iterator<Item = (TextRun<'a>, TextRun<'a>)> {
-        let len = other.code_point_len().min(self.code_point_len() - index);
-        let mut at = 0;
-        iter::from_fn(move || {
-            (at < len).then(|| {
-                let (a, b) = (self.run_from(index + at), other.run_from(at));
-                let count = a.len().min(b.len());
-                at += count;
-                (a.part(0..count), b.part(0..count))
-            })
-        })
+    ) -> impl Iterator<Item = [TextRun<'a>; 2]> {
+        let beside = self.tree.leaves_beside(index, &other.tree);
+        beside.map(|both| both.map(|(piece, range)| piece.run().part(range)))
     }
 
     /// Returns the text as a `str` if it is one piece which is held as ASCII, or `None`
@@ -573,61 +557,31 @@ impl Wtf8Text {
         let len = self.code_point_len();
         at <= len
             && part.code_point_len() <= len - at
-            && self.runs_beside(at, part).all(|(a, b)| a == b)
+            && self.runs_beside(at, part).all(|[a, b]| a == b)
     }
 
     /// Finds the first place at or after code-point index `from` where `needle`
     /// is. (An empty one is at `from`.)
     pub fn locate(&self, needle: &Self, from: usize) -> Option<usize> {
-        let count = needle.code_point_len();
-        if count == 0 {
-            return Some(from);
-        }
-        let last = self.code_point_len().checked_sub(count)?;
         let needle = needle.to_one_form();
-        let mut start = from;
-        while start <= last {
-            let run = self.run_from(start);
-            if let Some(found) = run.locate(needle.run_from(0)) {
-                return Some(start + found);
-            }
-            // It may begin in this piece and go on past its end.
-            let end = start + run.len();
-            let first = start.max((end + 1).saturating_sub(count));
-            if let Some(found) = (first..end.min(last + 1)).find(|&at| self.has_at(&needle, at)) {
-                return Some(found);
-            }
-            start = end;
-        }
-        None
+        self.tree.locate(
+            needle.code_point_len(),
+            from,
+            |piece, range| piece.run().part(range).locate(needle.run_from(0)),
+            |at| self.has_at(&needle, at),
+        )
     }
 
     /// Finds the last place at or before code-point index `from` where `needle`
     /// is. (An empty one is at `from`.)
     pub fn locate_last(&self, needle: &Self, from: usize) -> Option<usize> {
-        let count = needle.code_point_len();
-        if count == 0 {
-            return Some(from);
-        }
-        let last = self.code_point_len().checked_sub(count)?;
         let needle = needle.to_one_form();
-        // It begins before this.
-        let mut end = from.min(last) + 1;
-        while end > 0 {
-            let (piece, start) = self.tree.leaf_at(end - 1);
-            let run = piece.run();
-            // It may begin in this piece and go on past its end.
-            let first = start.max((start + run.len() + 1).saturating_sub(count));
-            if let Some(found) = (first..end).rev().find(|&at| self.has_at(&needle, at)) {
-                return Some(found);
-            }
-            let run = run.part(0..run.len().min(end - start + count - 1));
-            if let Some(found) = run.locate_last(needle.run_from(0)) {
-                return Some(start + found);
-            }
-            end = start;
-        }
-        None
+        self.tree.locate_last(
+            needle.code_point_len(),
+            from,
+            |piece, range| piece.run().part(range).locate_last(needle.run_from(0)),
+            |at| self.has_at(&needle, at),
+        )
     }
 
     /// Returns `true` if the string contains a lead surrogate
@@ -851,7 +805,7 @@ impl Ord for Wtf8Text {
             (Some(TextPiece::Short(a)), Some(TextPiece::Short(b))) => a.cmp(b),
             _ => self
                 .runs_beside(0, other)
-                .map(|(a, b)| a.cmp(&b))
+                .map(|[a, b]| a.cmp(&b))
                 .find(|order| order.is_ne())
                 .unwrap_or_else(|| self.code_point_len().cmp(&other.code_point_len())),
         }
@@ -964,26 +918,27 @@ impl Iterator for Wtf8CodePoints<'_> {
 /// Finds the first place at or after index `from` of `items` where `needle` is.
 /// (An empty one is at `from`.)
 pub fn locate_seq<T: PartialEq>(items: &[T], needle: &[T], from: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from);
-    }
-    items
-        .get(from..)?
-        .windows(needle.len())
-        .position(|w| w == needle)
-        .map(|i| from + i)
+    let items = items.get(from..)?;
+    let found = match needle {
+        [] => Some(0),
+        // Of its own since it takes a fraction of the time.
+        [one] => items.iter().position(|item| item == one),
+        _ => items.windows(needle.len()).position(|w| w == needle),
+    };
+    found.map(|i| from + i)
 }
 
 /// Finds the last place at or before index `from` of `items` where `needle` is.
 /// (An empty one is at `from`.)
 pub fn locate_last_seq<T: PartialEq>(items: &[T], needle: &[T], from: usize) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(from);
-    }
     let end = from.saturating_add(needle.len()).min(items.len());
-    items[..end]
-        .windows(needle.len())
-        .rposition(|w| w == needle)
+    match needle {
+        [] => Some(from),
+        [one] => items[..end].iter().rposition(|item| item == one),
+        _ => items[..end]
+            .windows(needle.len())
+            .rposition(|w| w == needle),
+    }
 }
 
 /// Returns `true` if `cp` is any UTF-16 surrogate (`0xd800..=0xdfff`).

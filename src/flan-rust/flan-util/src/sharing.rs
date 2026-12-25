@@ -28,7 +28,8 @@
 //! last such thing in it is, for [`last_in`] to go by.
 //!
 //! An array of data doesn't go by this rule, but is a [tree](crate::tree) of small
-//! pieces. A string is a tree too, whose pieces may be long, and each goes by it.
+//! pieces. A string is a tree too, and so is a `blob`, whose pieces may be long, and
+//! each piece goes by it.
 
 use std::ops::Range;
 

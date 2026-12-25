@@ -715,9 +715,14 @@ fn write_one<'a>(
         Value::Symbol(s) => {
             sink.emit(SpanKind::Symbol, &format_symbol(s, indented));
         }
-        Value::Blob(bytes) => {
-            write_blob(bytes, indent_level, indent_step, indented, max_length, sink)
-        }
+        Value::Blob(bytes) => write_blob(
+            &bytes.to_bytes(),
+            indent_level,
+            indent_step,
+            indented,
+            max_length,
+            sink,
+        ),
         Value::Hash { tag, payload } => {
             let tag_text = format_tag(tag, TagKind::Hash, indented, mode)?;
             write_hash(

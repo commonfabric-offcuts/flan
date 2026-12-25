@@ -129,6 +129,8 @@ The pieces are not of one size, as an array's are:
   So a change in the middle of a long text makes three pieces: a view, or a copy,
   of what is on each side, and what is new between them.
 
+A `blob` is held in the same way (`FabricBlob`), its pieces being arrays of bytes.
+
 Nothing about the pieces is to show in what a program does. A text of up to 1,024
 code points is always one piece, so there is little to find by trying short ones.
 A view is not looked at, so it may be all ASCII and still be held as wide.
@@ -203,11 +205,11 @@ is one function in each implementation: `shares_storage()` in the Rust (in
 `flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
 the JS (in `@this/data-model`).
 
-In the Rust implementation, a `blob` goes by the rule, and so does an array which
-has an object among its elements. In a string, each piece goes by it (see "[The
-text of strings](#the-text-of-strings)"), so the storage is the piece's. An array
-of data needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what
-holds the items:
+In the Rust implementation, an array which has an object among its elements goes
+by the rule. In a string and a `blob`, each piece goes by it (see "[The text of
+strings](#the-text-of-strings)"), so the storage is the piece's. An array of data
+needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what holds
+the items:
 
 * A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is
   always a copy, since that takes less time than to get the length of the

@@ -471,11 +471,9 @@ impl CollectionIterState {
                 }
             }
             CollectionIterKind::BlobForEach { source, pos } => {
-                if *pos < source.len() {
-                    let idx = *pos;
-                    let b = source[idx];
+                if let Some(b) = source.get(*pos) {
                     Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
+                        RuntimeValue::Data(Value::int(*pos)),
                         RuntimeValue::Data(Value::int(b as usize)),
                     ])
                 } else {
@@ -488,11 +486,9 @@ impl CollectionIterState {
                 out,
                 changed,
             } => {
-                if *pos < source.len() {
-                    let idx = *pos;
-                    let b = source[idx];
+                if let Some(b) = source.get(*pos) {
                     Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
+                        RuntimeValue::Data(Value::int(*pos)),
                         RuntimeValue::Data(Value::int(b as usize)),
                     ])
                 } else {
@@ -634,7 +630,7 @@ impl CollectionIterState {
                 changed,
             } => {
                 let byte = expect_map_byte(val)?;
-                if byte != source[*pos] {
+                if source.get(*pos) != Some(byte) {
                     *changed = true;
                 }
                 out.push(byte);

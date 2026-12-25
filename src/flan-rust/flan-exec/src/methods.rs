@@ -10,10 +10,10 @@ use std::hash::Hash;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    ArrayItem, FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH,
+    MAX_INT_BITS, MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf, locate_last_seq, locate_seq};
+use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -362,7 +362,7 @@ pub(crate) fn eval_op_as(
         )),
         (RuntimeValue::Data(Value::Blob(bytes)), BuiltinClass::Array) => {
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(bytes.iter().map(|&b| Value::int(b)))?,
+                FabricArray::from_values(bytes.pieces().flatten().map(|&b| Value::int(b)))?,
             ))))
         }
         (RuntimeValue::Data(Value::Record(rec)), BuiltinClass::Array) => {
@@ -854,7 +854,7 @@ pub(crate) fn eval_index(
             let idx = expect_index_int(key)?;
             Ok(idx
                 .and_then(|i| bytes.get(i))
-                .map(|&b| RuntimeValue::Data(Value::int(b))))
+                .map(|b| RuntimeValue::Data(Value::int(b))))
         }
         RuntimeValue::Data(Value::Record(rec)) => {
             let k = expect_record_key(key)?;
@@ -1381,7 +1381,7 @@ pub(crate) fn eval_method_call(
             };
             Ok(Some(RuntimeValue::Data(Value::hash(
                 tag.as_wtf8().clone(),
-                payload.to_arc(),
+                payload.to_bytes(),
             )?)))
         }
         (RuntimeValue::Intrinsics { .. }, Some("message")) => {
@@ -1492,7 +1492,7 @@ pub(crate) fn eval_method_call(
             check_arg_count(name, 1, Some(1), args.len())?;
             match &args[0] {
                 RuntimeValue::Data(Value::Blob(bytes)) => {
-                    stream.write_bytes(bytes)?;
+                    stream.write_bytes(&bytes.to_bytes())?;
                     Ok(None)
                 }
                 other => Err(EvalError::Runtime(arg_wrong_class(
@@ -1935,37 +1935,39 @@ pub(crate) fn eval_method_call(
             check_arg_count(name, 1, Some(1), args.len())?;
             let b = expect_byte_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
-                bytes.first() == Some(&b),
+                bytes.get(0) == Some(b),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let b = expect_byte_arg(name, 1, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(
-                bytes.last() == Some(&b),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Boolean(blob_ends_with(
+                bytes,
+                &FabricBlob::new([b]),
+            )))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_blob_search_arg(name, 1, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Boolean(
-                bytes.starts_with(seq),
+                bytes.has_at(seq, 0),
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("endsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let seq = expect_blob_search_arg(name, 1, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(
-                bytes.ends_with(seq),
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Boolean(blob_ends_with(
+                bytes, seq,
+            )))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
             let b = expect_byte_arg(name, 1, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
-            let found = bytes[from..].iter().position(|&x| x == b).map(|i| from + i);
-            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(bytes
+                .locate(&FabricBlob::new([b]), from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -1973,20 +1975,18 @@ pub(crate) fn eval_method_call(
             let b = expect_byte_arg(name, 1, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
-            let found = if len == 0 {
-                None
-            } else {
-                let end = from.min(len - 1);
-                bytes[..=end].iter().rposition(|&x| x == b)
-            };
-            Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(bytes
+                .locate_last(&FabricBlob::new([b]), from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
             let seq = expect_blob_search_arg(name, 1, &args[0])?;
             let from = parse_search_from(keywords, bytes.len(), 0)?;
-            Ok(locate_seq(bytes, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(bytes
+                .locate(seq, from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("locateLastSeq")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
@@ -1994,7 +1994,9 @@ pub(crate) fn eval_method_call(
             let seq = expect_blob_search_arg(name, 1, &args[0])?;
             let len = bytes.len();
             let from = parse_search_from(keywords, len, len)?;
-            Ok(locate_last_seq(bytes, seq, from).map(|i| RuntimeValue::Data(Value::int(i))))
+            Ok(bytes
+                .locate_last(seq, from)
+                .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("append")) => {
             check_no_keywords(name, keywords)?;
@@ -2003,7 +2005,7 @@ pub(crate) fn eval_method_call(
                 .enumerate()
                 .map(|(i, arg)| expect_byte_arg(name, i + 1, arg))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(blob_joined(bytes, &[&items])))
+            Ok(Some(blob_joined(bytes, &[&FabricBlob::new(items)])))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("concat")) => {
             check_no_keywords(name, keywords)?;
@@ -2785,7 +2787,7 @@ fn expect_blob_search_arg<'a>(
     name: &Wtf8String,
     index: usize,
     arg: &'a RuntimeValue,
-) -> Result<&'a [u8], RuntimeError> {
+) -> Result<&'a FabricBlob, RuntimeError> {
     let RuntimeValue::Data(Value::Blob(b)) = arg else {
         return Err(arg_wrong_class(
             name,
@@ -2794,7 +2796,7 @@ fn expect_blob_search_arg<'a>(
             arg.class_name().as_ref(),
         ));
     };
-    Ok(b.as_ref())
+    Ok(b)
 }
 
 fn expect_dense_array_seq_arg(
@@ -2858,29 +2860,29 @@ fn expect_dense_array_seq_arg(
 /// Returns the string of `first`'s code points followed by those of `rest`, or an error if
 /// it would be longer than a string may be.
 fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, RuntimeError> {
-    let parts = || std::iter::once(first).chain(rest.iter().copied());
-    let len = parts().map(|part| part.utf16_len() as u64).sum::<u64>();
-    if len > MAX_STRING_LENGTH as u64 {
-        return Err(problem_err(Problem::TextTooLong {
-            max: BigInt::from(MAX_STRING_LENGTH),
-        }));
+    let mut buf = Wtf8TextBuf::default();
+    for part in std::iter::once(first).chain(rest.iter().copied()) {
+        if !buf.push_within(part, MAX_STRING_LENGTH) {
+            return Err(problem_err(Problem::TextTooLong {
+                max: BigInt::from(MAX_STRING_LENGTH),
+            }));
+        }
     }
-    let mut buf = Wtf8Buf::new();
-    for part in parts() {
-        buf.push_wtf8(part);
-    }
-    Ok(RuntimeValue::Data(Value::string(buf.into_string())))
+    Ok(RuntimeValue::Data(Value::string(buf.into_text())))
 }
 
 /// Returns the `blob` of `first` followed by `rest`.
-fn blob_joined(first: &[u8], rest: &[&[u8]]) -> RuntimeValue {
-    let len = first.len() + rest.iter().map(|part| part.len()).sum::<usize>();
-    let mut bytes = Vec::with_capacity(len);
-    bytes.extend_from_slice(first);
-    for part in rest {
-        bytes.extend_from_slice(part);
-    }
-    RuntimeValue::Data(Value::blob(bytes))
+fn blob_joined(first: &FabricBlob, rest: &[&FabricBlob]) -> RuntimeValue {
+    let joined = rest
+        .iter()
+        .try_fold(first.clone(), |before, part| before.join(part));
+    RuntimeValue::Data(Value::Blob(joined.expect("a `blob` of at most 4 GiB")))
+}
+
+fn blob_ends_with(blob: &FabricBlob, end: &FabricBlob) -> bool {
+    blob.len()
+        .checked_sub(end.len())
+        .is_some_and(|at| blob.has_at(end, at))
 }
 
 fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {

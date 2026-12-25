@@ -10,7 +10,7 @@ and canonical ECMA-262 `float` formatting.
   `message`.
 * `FabricArray`: immutable array, as a tree of runs of elements and runs of
   holes, which arrays made out of one another share.
-* `FabricBlob`: immutable bytes, which a slice may share.
+* `FabricBlob`: immutable bytes, as a tree of pieces.
 * `FabricRecord`: `BTreeMap<Wtf8String, Value>` keeping keys in canonical
   code-point order.
 * `FabricPickle`: pickle tag and payload value.

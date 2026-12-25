@@ -613,7 +613,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Delimiter, "}");
                     }
                     ValRef::Data(Value::Blob(b)) => {
-                        let encoded = encode_base64url(b.as_ref());
+                        let encoded = encode_base64url(&b.to_bytes());
                         emit_open_tagged(sink, "Bytes@1");
                         sink.emit(SpanKind::Blob, &format!("\"{encoded}\""));
                         sink.emit(SpanKind::Delimiter, "}");
