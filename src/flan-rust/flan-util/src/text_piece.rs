@@ -105,12 +105,16 @@ impl TextPiece {
             Self::Short(text) => TextRun::Ascii(text.as_bytes()),
             Self::Ascii(text) => TextRun::Ascii(text.as_bytes()),
             Self::Wide(cps) => TextRun::Wide(cps),
-            Self::View { whole, start, end } => whole
-                .leaf_at(0)
-                .0
-                .run()
-                .part(*start as usize..*end as usize),
+            Self::View { whole, start, end } => Self::run_in(whole, *start as usize..*end as usize),
         }
+    }
+
+    /// Returns part of the code points of a piece. It is a function of its own since
+    /// [`Self::run`] would otherwise call itself, and so not be inlined, which is felt in
+    /// all text though little of it is a view.
+    #[inline(never)]
+    fn run_in(whole: &Tree<Self>, range: Range<usize>) -> TextRun<'_> {
+        whole.leaf_at(0).0.run().part(range)
     }
 
     /// Returns the text as a `str` if it is held as ASCII, or `None` if it is held as
@@ -122,10 +126,16 @@ impl TextPiece {
             Self::Ascii(text) => Some(text),
             Self::Wide(_) => None,
             Self::View { whole, start, end } => {
-                let whole = whole.leaf_at(0).0.held_as_ascii()?;
-                Some(&whole[*start as usize..*end as usize])
+                Self::held_as_ascii_in(whole, *start as usize..*end as usize)
             }
         }
+    }
+
+    /// Returns part of a piece as a `str` if it is held as ASCII. It is a function of its
+    /// own for the same reason.
+    #[inline(never)]
+    fn held_as_ascii_in(whole: &Tree<Self>, range: Range<usize>) -> Option<&str> {
+        Some(&whole.leaf_at(0).0.held_as_ascii()?[range])
     }
 
     /// Returns `true` if the text is held in the form which its code points call for.
@@ -138,8 +148,14 @@ impl TextPiece {
 }
 
 impl Leaf for TextPiece {
+    #[inline]
     fn len(&self) -> usize {
-        self.run().len()
+        match self {
+            Self::Short(text) => usize::from(text.len),
+            Self::Ascii(text) => text.len(),
+            Self::Wide(cps) => cps.len(),
+            Self::View { start, end, .. } => (end - start) as usize,
+        }
     }
 
     fn joined(&self, after: &Self) -> Option<Self> {

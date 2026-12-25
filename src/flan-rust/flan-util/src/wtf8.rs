@@ -211,6 +211,10 @@ impl Wtf8Buf {
 
     /// Appends other text.
     pub fn push_wtf8(&mut self, other: &Wtf8Text) {
+        if let (BufForm::Ascii(text), Some(more)) = (&mut self.form, other.held_as_ascii()) {
+            text.push_str(more);
+            return;
+        }
         for run in other.runs() {
             match (&mut self.form, run) {
                 (BufForm::Ascii(text), TextRun::Ascii(more)) => text.push_str(as_str(more)),
@@ -336,7 +340,11 @@ impl Wtf8TextBuf {
     /// Puts what is copied at the end of the text.
     fn join_rest(&mut self) {
         let rest = mem::take(&mut self.rest).into_string();
-        self.text = self.text.join(&rest);
+        self.text = if self.text.is_empty() {
+            rest.into()
+        } else {
+            self.text.join(&rest)
+        };
     }
 }
 
@@ -433,8 +441,15 @@ impl Wtf8Text {
             return Some(Cow::Borrowed(text));
         }
         let mut out = String::with_capacity(self.utf8_len());
-        for cp in self.code_points() {
-            out.push(char::from_u32(cp)?);
+        for run in self.runs() {
+            match run {
+                TextRun::Ascii(text) => out.push_str(as_str(text)),
+                TextRun::Wide(cps) => {
+                    for &cp in cps {
+                        out.push(char::from_u32(cp)?);
+                    }
+                }
+            }
         }
         Some(Cow::Owned(out))
     }
@@ -446,10 +461,15 @@ impl Wtf8Text {
             return Cow::Borrowed(text);
         }
         let mut out = String::with_capacity(self.utf8_len());
-        out.extend(
-            self.code_points()
-                .map(|cp| char::from_u32(cp).unwrap_or('\u{fffd}')),
-        );
+        for run in self.runs() {
+            match run {
+                TextRun::Ascii(text) => out.push_str(as_str(text)),
+                TextRun::Wide(cps) => out.extend(
+                    cps.iter()
+                        .map(|&cp| char::from_u32(cp).unwrap_or('\u{fffd}')),
+                ),
+            }
+        }
         Cow::Owned(out)
     }
 
@@ -585,6 +605,7 @@ impl Wtf8Text {
         }
         let last = self.code_point_len().checked_sub(count)?;
         let needle = needle.to_one_form();
+        let head = needle.code_point_at(0);
         let mut start = from;
         while start <= last {
             let run = self.run_from(start);
@@ -594,7 +615,8 @@ impl Wtf8Text {
             // It may begin in this piece and go on past its end.
             let end = start + run.len();
             let first = start.max((end + 1).saturating_sub(count));
-            if let Some(found) = (first..end.min(last + 1)).find(|&at| self.has_at(&needle, at)) {
+            let is_at = |at: &usize| run.get(at - start) == head && self.has_at(&needle, *at);
+            if let Some(found) = (first..end.min(last + 1)).find(is_at) {
                 return Some(found);
             }
             start = end;
@@ -611,6 +633,7 @@ impl Wtf8Text {
         }
         let last = self.code_point_len().checked_sub(count)?;
         let needle = needle.to_one_form();
+        let head = needle.code_point_at(0);
         // It begins before this.
         let mut end = from.min(last) + 1;
         while end > 0 {
@@ -618,7 +641,8 @@ impl Wtf8Text {
             let run = piece.run();
             // It may begin in this piece and go on past its end.
             let first = start.max((start + run.len() + 1).saturating_sub(count));
-            if let Some(found) = (first..end).rev().find(|&at| self.has_at(&needle, at)) {
+            let is_at = |at: &usize| run.get(at - start) == head && self.has_at(&needle, *at);
+            if let Some(found) = (first..end).rev().find(is_at) {
                 return Some(found);
             }
             let run = run.part(0..run.len().min(end - start + count - 1));
@@ -1445,6 +1469,37 @@ mod tests {
                     let b = whole.slice_code_points(start, end);
                     assert_eq!(a == b, cps_of(&a) == cps_of(&b));
                     assert_eq!(a.cmp(&b), cps_of(&a).cmp(&cps_of(&b)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn parts_of_wide_text_which_are_ascii_are_a_name_in_ascii_when_joined() {
+        let whole = Wtf8String::from(format!("é{}", "a".repeat(40)));
+        let part = whole.slice_code_points(1, 41);
+        assert!(is_shared(&part) && matches!(part.run_from(0), TextRun::Wide(_)));
+        let joined = part.join(&part);
+        assert_eq!(joined.to_one_form().as_ascii(), Some(&*"a".repeat(80)));
+    }
+
+    #[test]
+    fn long_texts_with_one_code_point_changed_are_not_equal() {
+        let cps: Vec<u32> = (0..5 * MAX_PIECE as u32).map(|i| 0x61 + i % 3).collect();
+        let whole = text(&cps);
+        for at in (0..cps.len()).step_by(MAX_PIECE / 3) {
+            let changed = [0x60, 0x7a, 0xe9].map(|cp| {
+                let mut cps = cps.clone();
+                cps[at] = cp;
+                let before = whole.slice_code_points(0, at);
+                let after = whole.slice_code_points(at + 1, cps.len());
+                (before.join(&text(&[cp])).join(&after), cps)
+            });
+            for (a, a_cps) in &changed {
+                assert_eq!(a.cmp(&whole), a_cps.cmp(&cps));
+                for (b, b_cps) in &changed {
+                    assert_eq!(a == b, a_cps == b_cps);
+                    assert_eq!(a.cmp(b), a_cps.cmp(b_cps));
                 }
             }
         }

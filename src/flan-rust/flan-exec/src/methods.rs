@@ -11,7 +11,7 @@ use std::hash::Hash;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf, locate_last_seq, locate_seq};
 use num_bigint::{BigInt, Sign};
@@ -355,6 +355,10 @@ pub(crate) fn builtin_op_as(
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Symbol) => {
+            // Before a long one is copied into one piece.
+            if s.code_point_len() > MAX_SYMBOL_LENGTH {
+                return Err(RuntimeError::symbol_too_long());
+            }
             Ok(Some(RuntimeValue::Data(Value::symbol(s.clone())?)))
         }
         (RuntimeValue::Data(Value::Symbol(sym)), BuiltinClass::String) => Ok(Some(
