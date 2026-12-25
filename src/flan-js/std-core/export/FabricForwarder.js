@@ -30,7 +30,9 @@ import { FlanArgError } from '@this/error';
  * coercion and instance-test operators send those methods to it as they do
  * to any value, and so does its {@link #callerElseNull}, for `op ()`, so
  * that a built-in method calls one it is given (as `map` calls its
- * function) as it calls any value.
+ * function) as it calls any value. Those members are defaults (see
+ * `BaseFabricValue.isDefaultMethod()`), whose place the object's own method
+ * takes in a call by name, so that it is what checks the arguments.
  *
  * The object it stands for is held not here but by crossing (`VatSides`, in
  * `@this/flan-exec`), which lets go of it once that object's vat has ended,
@@ -120,59 +122,36 @@ export class FabricForwarder extends FabricObject {
   }
 
   /**
-   * The model method `op as`, by a cross-vat call (see the class comment). As
-   * for any other such call, the object's own method checks the arguments, so
-   * this takes any (see `BaseFabricValue._prot_variadic()` and
-   * `BaseFabricValue._prot_keywordArgs()`).
+   * The model method `op as`, by a cross-vat call (see the class comment).
    *
-   * @param {...*} args The positional arguments (the class to convert to), then
-   *   the keyword arguments if the call gives any.
+   * @param {BaseFabricValue} cls The class to convert to.
    * @returns {?BaseFabricValue} The answer, or `null` for `void`.
    */
-  ['_model_op as'](...args) {
-    return this.#forwardAll('op as', args);
+  ['_model_op as'](cls) {
+    return this.#forward('op as', [cls], FabricForwarder.#NO_KEYWORDS);
   }
 
   /**
-   * The model method `op as from`, by a cross-vat call, which takes any
-   * arguments, as `op as` does.
+   * The model method `op as from`, by a cross-vat call (see the class
+   * comment).
    *
-   * @param {...*} args The positional arguments (the value to convert), then
-   *   the keyword arguments if the call gives any.
+   * @param {BaseFabricValue} value The value to convert.
    * @returns {?BaseFabricValue} The answer, or `null` for `void`.
    */
-  ['_model_op as from'](...args) {
-    return this.#forwardAll('op as from', args);
+  ['_model_op as from'](value) {
+    return this.#forward('op as from', [value], FabricForwarder.#NO_KEYWORDS);
   }
 
   /**
-   * The model method `op instanceof from`, by a cross-vat call, which takes any
-   * arguments, as `op as` does.
+   * The model method `op instanceof from`, by a cross-vat call (see the
+   * class comment).
    *
-   * @param {...*} args The positional arguments (the value to test), then the
-   *   keyword arguments if the call gives any.
+   * @param {BaseFabricValue} value The value to test.
    * @returns {?BaseFabricValue} The answer.
    */
-  ['_model_op instanceof from'](...args) {
-    return this.#forwardAll('op instanceof from', args);
-  }
-
-  /**
-   * Makes a cross-vat call from what a variadic member is given.
-   *
-   * @param {string} name The method's name.
-   * @param {Array<*>} args The positional arguments, then the keyword arguments
-   *   if the call gives any.
-   * @returns {?BaseFabricValue} The result, or `null` for `void`.
-   */
-  #forwardAll(name, args) {
-    // The keyword arguments are a `Map`, which no positional argument (a value)
-    // is.
-    const keywords = (args.at(-1) instanceof Map)
-      ? args.pop()
-      : FabricForwarder.#NO_KEYWORDS;
-
-    return this.#forward(name, args, keywords);
+  ['_model_op instanceof from'](value) {
+    return this.#forward('op instanceof from', [value],
+      FabricForwarder.#NO_KEYWORDS);
   }
 
   //
@@ -189,11 +168,9 @@ export class FabricForwarder extends FabricObject {
   static CLASS = FabricClass.define('Forwarder');
 
   static {
-    for (const name of ['op as', 'op as from', 'op instanceof from']) {
-      this._prot_variadic(name);
-      this._prot_keywordArgs(name, null);
-    }
-
+    this._prot_defaultMethod('op as');
+    this._prot_defaultMethod('op as from');
+    this._prot_defaultMethod('op instanceof from');
     Object.freeze(this);
   }
 }
