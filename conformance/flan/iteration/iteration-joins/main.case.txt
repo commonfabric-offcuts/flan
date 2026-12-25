@@ -22,6 +22,33 @@ $ flan --eval 'stdout.printStr(`${[#0x[01].concat(#0x[0203], #0x[], #0x[04]), #0
 --
 
 #
+# `append` always takes elements, and `concat` always what is made of them, so
+# one function can work on any of the types.
+#
+
+$ flan generic.flan
+[[[3],"two",1],[],["two",[3],1]]
+[1,"two",[3],0,4,5,0,0,1,"two",[3]]
+true
+lawful
+lawful
+lawful
+["🎉ña","","ñ🎉a"]
+añ🎉-de--añ🎉
+true
+lawful
+lawful
+lawful
+[#0x[030201],#0x[],#0x[020301]]
+#0x[0102030004050000010203]
+true
+lawful
+lawful
+lawful
+[[hole,3,1],[1,hole,3,hole,1,hole,3]]
+--
+
+#
 # What they are called on, and what they are given, stay as they are.
 #
 
