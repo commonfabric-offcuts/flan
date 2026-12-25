@@ -1461,13 +1461,16 @@ impl<'a> Parser<'a> {
         Ok(Some(format!("{}:", token.text(self.src()))))
     }
 
+    /// Makes the reference for a name, which goes on with a `.<name>` if it is a
+    /// namespace's, unless it is a shorthand's, which takes a name alone.
     fn reference_of(
         &mut self,
         name: FlanStringAtom,
         start: usize,
+        is_shorthand: bool,
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
-            if !self.lexer.peek_token().is_punct(".") {
+            if is_shorthand || !self.lexer.peek_token().is_punct(".") {
                 let ns = reference_text_of(&name);
                 return Err(self.syn_msg(
                     start,

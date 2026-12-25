@@ -9947,7 +9947,7 @@ class Parser {
     const kind  = token[@kind]
     const text  = token[@text]
 
-    if (token[@isAfterBreak] && place[@isLine]) {
+    if ((token[@isAfterBreak] && place[@isLine]) || (kind == @malformed)) {
       return true
     } else if (kind == @punctuation) {
       return !(PREFIX_OPERATORS[text]?

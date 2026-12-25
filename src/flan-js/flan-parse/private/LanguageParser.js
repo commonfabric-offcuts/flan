@@ -1296,7 +1296,8 @@ export class LanguageParser extends LanguageValueParser {
     const mark      = this._prot_consumePunctuation('?');
     const nameToken = this._prot_next();
     const name      = this.#nameFrom(nameToken, false);
-    const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
+    const varRef    = this.#referenceOf(name, nameToken.position, nameToken,
+      true);
     const value     = (mark === null)
       ? new NodeBox(varRef)
       : new OptItem(varRef, this.#spanOf(mark.position));
@@ -1757,22 +1758,24 @@ export class LanguageParser extends LanguageValueParser {
    * name of a namespace import in scope (one no declaration nearer hides),
    * the binding its `.<name>`, which must come next, names (see {@link
    * #namespaceRefOf}). A namespace's name anywhere else is no value, and so
-   * a syntax error.
+   * a syntax error, in a shorthand always, since that takes a name alone.
    *
    * @param {string} name The name.
    * @param {number} position Where its text starts.
    * @param {Token} token The token it starts with, whose location an error
    *   gives (found only then, since finding it costs).
+   * @param {boolean} [isShorthand] Whether it is a shorthand's (`false` by
+   *   default).
    * @returns {VarRef} The reference.
    */
-  #referenceOf(name, position, token) {
+  #referenceOf(name, position, token, isShorthand = false) {
     // Most names are no namespace's, which one lookup tells, before the
     // walk of the scopes which tells whether a nearer declaration hides one.
     if (!this.#namespaces.has(name)
         || (this.#declarationOf(name)
           !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
-    } else if (!this._prot_peek().isPunctuation('.')) {
+    } else if (isShorthand || !this._prot_peek().isPunctuation('.')) {
       throw FlanSyntaxError.namespaceAsValue(
         VarRef.referenceTextOf(name), token.location);
     }
@@ -4321,7 +4324,11 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_stream.advance(1); // The `.`.
 
-    if (this._prot_peek().position !== (start + 2)) {
+    const next = this._prot_peek();
+
+    // An `end` token before the end of the text is a line break's.
+    if ((next.position !== (start + 2))
+        || ((next.kind === 'end') && !this._prot_stream.atEnd)) {
       throw FlanSyntaxError.expected(
         'a message name', this._prot_stream.locationAt(start + 2));
     }
@@ -6376,7 +6383,7 @@ export class LanguageParser extends LanguageValueParser {
 
       const keyEnd    = this._prot_stream.position;
       const varRef    =
-        this.#referenceOf(name, nameToken.position, nameToken);
+        this.#referenceOf(name, nameToken.position, nameToken, true);
       const value     = (mark === null)
         ? varRef
         : new OptItem(varRef, this.#spanOf(mark.position));

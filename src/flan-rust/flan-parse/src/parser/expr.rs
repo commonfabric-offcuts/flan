@@ -936,7 +936,7 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, false)?;
             let key_span = self.span_from(arg_start);
             self.keyword_arg_at(&mut rules, KeywordForm::Named(&name), arg_start)?;
-            let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
+            let var_ref = self.reference_of(name.clone(), name_tok.pos, true)?.expr;
             let value = if let Some(q) = opt_mark {
                 KeywordArgValue::Optional {
                     expr: Box::new(var_ref),
@@ -1725,7 +1725,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         let name = self.name_from(&token, false)?;
                         return Ok(Step::Done(Ret::Primary(
-                            self.reference_of(name, token.pos)?,
+                            self.reference_of(name, token.pos, false)?,
                         )));
                     }
                 }
@@ -1743,7 +1743,7 @@ impl<'a> Parser<'a> {
                 "#" if word_form_ahead(self.lexer.inner(), "ident") => {
                     let name = self.parse_ident_form_rest()?;
                     return Ok(Step::Done(Ret::Primary(
-                        self.reference_of(name, token.pos)?,
+                        self.reference_of(name, token.pos, false)?,
                     )));
                 }
                 "#" if self.lexer.inner().peek_byte() == Some(b'.')
@@ -1825,7 +1825,7 @@ impl<'a> Parser<'a> {
                 && self.consume_format_prefix(&token)?.is_none()
             {
                 let name = self.name_from(&token, false)?;
-                self.reference_of(name, token.pos)?.expr
+                self.reference_of(name, token.pos, false)?.expr
             } else {
                 return Err(self.syn_msg(
                     kw_pos,
@@ -1834,7 +1834,7 @@ impl<'a> Parser<'a> {
             }
         } else if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
             let name = self.parse_ident_form_rest()?;
-            self.reference_of(name, token.pos)?.expr
+            self.reference_of(name, token.pos, false)?.expr
         } else if token.is_punct("(") {
             stack.push(ParseFrame::NewTarget {
                 kw_pos,
