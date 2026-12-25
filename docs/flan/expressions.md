@@ -8,13 +8,13 @@ forms](./blocks.md#keyword-forms) (a block, an `if`, a named block, a
 it is an expression followed by a getter call, a method call, a bracket
 form, or a call, which applies to the value of the expression before it, its
 **receiver**; or it is a [prefix operator](./operators.md#prefix-operators) and
-the
-expression after it, its operand; or it is two or more of those with binary
+the expression after it, its operand; or it is two or more of those with binary
 operators between each and the next, as the
 [operator clusters](./operators.md#operator-clusters) allow; or it is a
 [conditional](./operators.md#the-conditional-operator), `c ? a : b`; or it is an
 expression and the guard which checks its value, a [guard
-check](./guards.md#guard-checks), `x :: Int`. The names in backticks below are those of the [grammar](./grammar.md#grammar).
+check](./guards.md#guard-checks), `x :: Int`. The names in backticks below are
+those of the [grammar](./grammar.md#grammar).
 
 * A `variable` is an [identifier](./values.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,

@@ -562,7 +562,8 @@ export class ProblemDocs {
           + '`core:guards`\' `from()`), which is not what it needs of it. For '
           + 'a method, located at the method\'s call; for `from()`, located '
           + 'where the guard is used (at `.accepts()`, `.assertAccepts()`, or '
-          + 'the guarded call, result guard, declaration, or assignment). '
+          + 'the guarded call, result guard, declaration, assignment, or guard '
+          + 'check). '
           + '_what_ is `` `void` ``, ``a value of class `<class>` ``, a '
           + 'string\'s length, or an out-of-range `int` in plain decimal. A '
           + 'string\'s and a `blob`\'s `.map()` need an element of their own: '
@@ -715,7 +716,7 @@ export class ProblemDocs {
           + 'which is not what the protocol requires. _actual_ is `` `void` `` '
           + 'or ``a value of class `<class>` ``. Located where the guard is '
           + 'used (at `.accepts()`, `.assertAccepts()`, or the guarded call, '
-          + 'result guard, declaration, or assignment).'
+          + 'result guard, declaration, assignment, or guard check).'
       }],
 
       ['MutableGuard', {

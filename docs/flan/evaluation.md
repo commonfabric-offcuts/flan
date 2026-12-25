@@ -180,12 +180,12 @@ the bracket form, saying that it produced `void` where a value is required.
 
 An `if`'s or a conditional's branches, the last operand of `??`, a guard check
 whose guard has a `?`, and parentheses pass a `void` through to the position of
-the form around them. An unmarked result, of a block, a program, or a function, must produce a value,
-and one which produces `void` is a runtime error. One which may produce `void`
-says so with `=> ?`, or, for a function, by an [optional result
-guard](./functions.md#optional-result-guards). It is the same for the value of a
-`return` or a `break`, which says so with `?`. A function with a block, and a
-program with no `=>`, produce what their blocks do.
+the form around them. An unmarked result, of a block, a program, or a function,
+must produce a value, and one which produces `void` is a runtime error. One
+which may produce `void` says so with `=> ?`, or, for a function, by an
+[optional result guard](./functions.md#optional-result-guards). It is the same
+for the value of a `return` or a `break`, which says so with `?`. A function
+with a block, and a program with no `=>`, produce what their blocks do.
 
 Each of these is held to what it says itself, and to nothing else. So a `return`
 or a `break` with no value, which says that there is none, ends what it ends with

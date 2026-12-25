@@ -285,7 +285,8 @@ message is never a value, but a computed value, whatever its arguments. Which
 
 A `guard` gives what it follows, a name, a function's result, or an expression,
 its [guard](./guards.md), a `name`, never `void`. Its `?`, which applies to the
-whole of the guard after it, [allows `void`](./guards.md#guards-which-allow-void); so does the `?` of a `boundName`
+whole of the guard after it, [allows
+`void`](./guards.md#guards-which-allow-void); so does the `?` of a `boundName`
 or a `boundNothing` which has no `guard`. A `boundName` is what an
 [argument](./functions.md#argument-guards), a
 [`const`](./declarations.md#const-declarations) or
