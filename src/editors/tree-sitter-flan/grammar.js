@@ -493,6 +493,7 @@ module.exports = grammar({
     _expression: $ => choice(
       $._operand,
       $.binary_expression,
+      $.guard_check_expression,
       $.conditional_expression,
       $.if_expression,
       $.named_block_expression,
@@ -672,6 +673,12 @@ module.exports = grammar({
         field('operator', '**'),
         field('right', $._expression),
       )),
+    ),
+
+    // The checked expression has no operator, but a number's sign is one here.
+    guard_check_expression: $ => seq(
+      field('value', choice($._postfixed, $.unary_expression)),
+      field('guard', $.guard_annotation),
     ),
 
     _operand: $ => choice(
