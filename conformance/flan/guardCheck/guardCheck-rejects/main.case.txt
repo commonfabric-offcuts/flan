@@ -430,3 +430,29 @@ stderr:
 (program):1:8: Cannot use a `=>` statement in a block whose value is not used.
 --
 exit 1
+
+#
+# A name which the constructor declares is none for the guard of a check in an
+# instance variable's initializer, or in what runs as a member class is made.
+#
+
+$ flan --eval 'class C { const x = 1 :: a; constructor(a) { a }; public m() => x }; => new C(1)'
+--
+stderr:
+(program):1:26: Cannot use `a` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'const a = Int; class C { const x = fn (y) => y :: ?a; constructor(a) { a }; public m() => x }; => new C(1)'
+--
+stderr:
+(program):1:52: Cannot use `a` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'class C { const x; class D extends (Object :: x) {}; constructor(x) { new D() } }; => new C(1)'
+--
+stderr:
+(program):1:47: Cannot use instance variable `x` as member class `D` is made: only the constructor assigns it.
+--
+exit 1

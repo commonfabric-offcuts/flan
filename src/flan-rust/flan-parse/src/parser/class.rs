@@ -1844,6 +1844,10 @@ fn first_free_occurrence_in(
                     }
                     stack.push(Work::Expr(&t.body));
                 }
+                Expr::GuardCheck { expr, guard, .. } => {
+                    stack.push(Work::Guard(&guard.guard));
+                    stack.push(Work::Expr(expr));
+                }
                 other => push_expr_children(other, &mut stack, Work::Expr),
             },
         }
@@ -2789,6 +2793,11 @@ fn push_call_args_children<'a, T>(
     }
 }
 
+/// Pushes the child expressions of `expr` onto `stack` in reverse order, so that
+/// popping visits them left to right. An expression which binds names (a block,
+/// `try`, function, or class) gives none, and nor does the guard of a
+/// `GuardCheck`, which is a name and no [`Expr`]: a walk which has to do with
+/// names sees to all of these first.
 fn push_expr_children<'a, T>(
     expr: &'a Expr,
     stack: &mut Vec<T>,
