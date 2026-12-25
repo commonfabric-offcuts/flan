@@ -66,13 +66,27 @@ prefers this wherever it costs little.
 A Flan string is a sequence of code points, and may have a [split surrogate
 pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
 which no JS string can: the two halves side by side are the pair there. The JS
-implementation holds all text as JS strings nonetheless, a string's and a name's
+implementation makes all text as JS strings nonetheless, a string's and a name's
 alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
 mark, `U+FFFF`, between the halves, and is one to one, so that names go on
 serving as `Map` keys and as the names of JS properties, and equal texts are
-`===`. Nearly all text is its own form, and code which works by code point, or
-encodes, asks whether a text has a mark, and takes a slower way with one that
-has.
+`===`. Nearly all text is its own form, and code which encodes asks whether a
+text has a mark, and takes a slower way with one that has.
+
+A `string` value (`FabricString`) is made with a JS string in that form. In
+nearly every one, each code unit is a code point, so that the JS string can be
+indexed as it is. One with a surrogate in it, as text with an emoji has, cannot
+be. The first time that such a string is indexed, sliced, or searched, the JS
+string gives way to a `Uint32Array` of the code points, for good. That takes
+time in proportion to the length, once, and each index after it takes the same
+time wherever it is. Text which is only joined, compared, written, or asked for
+its length stays as it was made.
+
+The two are not kept side by side, since either is derived from the other, and
+that would be a [cache](coding-guidelines/README.md#caching). A string is held
+in one way at a time, and how it is held changes at most once. So what needs the
+text of an indexed string, to join or to write it, makes it of the code points
+each time. "[Slices](#slices)" says when a slice shares the array.
 
 What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
 or a template literal, which makes the pair, where `FlanText.join()` and
@@ -109,14 +123,26 @@ for no text, which goes wrong unnoticed.
 ### Slices
 
 In Flan, going through a string, an array, or a `blob` by taking the rest of it
-at each step (`x = x[1..]`) is an ordinary way to work, so it must not copy all
-the rest each time. In the Rust implementation, a slice of more than 16 items
+at each step (`x = x[1..]`) is an ordinary way to work, so it is best not to
+copy all the rest each time. By the rule for this, a slice of more than 16 items
 which is at least half as long as the storage of what it is a slice of shares
 that storage, and has a start and an end of its own; any other slice is a copy.
 So a slice keeps at most twice as many items in memory as it shows, and going
 through the whole of a value copies little more than its length in all. The rule
-is one function, `shares_storage()` (in `flan-util`, whose module `sharing` says
-more), which every type goes by.
+is one function in each implementation: `shares_storage()` in the Rust (in
+`flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
+the JS (in `@this/data-model`).
+
+In the Rust implementation, all three types go by the rule. In the JS one, it
+depends on what holds the items:
+
+* A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is
+  always a copy, since that takes less time than to get the length of the
+  storage.
+* A string goes by it if it is held as an array of its code points (see "[The
+  text of strings](#the-text-of-strings)"). If it is held as a JS string, then
+  whether a slice shares is up to the JS engine.
+* An array does not share. Each slice is a copy.
 
 The bound is on the number of items, and not on their size. A slice of an array
 of 17 elements or more may hide one which is large, and keep it in memory. In
@@ -125,11 +151,11 @@ and a few results beside it, and the program keeps the results, so those are
 always copied.
 
 What a slice shares is not to be observable. Each slice of an array is an array
-of its own, never "the same" as another by identity. The collector marks only
-the elements which a slice shows, since nothing can get at the others through
-it. An array which is all data is always held as data, a slice too. So that
-finding this out takes no look at the whole slice each time, a slice of any
-other array records where the last thing in it is which isn't data.
+of its own, never "the same" as another by identity. In the Rust, the collector
+marks only the elements which a slice shows, since nothing can get at the others
+through it. An array which is all data is always held as data there, a slice
+too. So that finding this out takes no look at the whole slice each time, a
+slice of any other array records where the last thing in it is which isn't data.
 
 ## Flan's parsed form and its evaluation
 
