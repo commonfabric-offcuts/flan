@@ -828,11 +828,6 @@ impl FormatReaderHandle {
         &self.inner.stream_ref
     }
 
-    /// Returns `true` if this reader reads through a `Forwarder` stream.
-    pub(crate) fn is_forwarder(&self) -> bool {
-        matches!(self.inner.stream_ref, ReaderStream::Forwarder(_))
-    }
-
     /// Returns the forwarder stream if this reader wraps a `Forwarder`.
     pub(crate) fn forwarder_stream(&self) -> Option<&ForwarderHandle> {
         match &self.inner.stream_ref {

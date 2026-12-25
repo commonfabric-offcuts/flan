@@ -515,6 +515,8 @@ pub(crate) struct VatState {
     /// Whether what this is the state of is a host, rather than a vat. A host is
     /// never blocked.
     pub(crate) is_host: bool,
+    /// Whether it waits on a call which it made into another vat.
+    pub(crate) is_blocked: bool,
     pub(crate) module_records: HashMap<String, RuntimeValue>,
     pub(crate) file_system: Option<FileSystemHandle>,
     pub(crate) extra_file_systems: Vec<FileSystemHandle>,
@@ -970,6 +972,7 @@ impl VatTable {
                 exit_breaker_id,
                 is_system: false,
                 is_host: false,
+                is_blocked: false,
                 module_records: HashMap::new(),
                 file_system: Some(file_system),
                 extra_file_systems: Vec::new(),
@@ -1083,6 +1086,7 @@ impl VatTable {
                 exit_breaker_id,
                 is_system,
                 is_host: false,
+                is_blocked: false,
                 module_records: HashMap::new(),
                 file_system: None,
                 extra_file_systems: Vec::new(),
@@ -1140,9 +1144,18 @@ impl VatTable {
         self.vats.get(&id).is_none_or(VatState::is_ended)
     }
 
-    /// Returns whether `id` is a host's, rather than a vat.
-    pub(crate) fn is_host(&self, id: VatId) -> bool {
-        self.vats.get(&id).is_some_and(|v| v.is_host)
+    /// Notes whether a vat waits on a call which it made into another.
+    pub(crate) fn set_blocked(&mut self, id: VatId, is_blocked: bool) {
+        if let Some(vat) = self.vats.get_mut(&id) {
+            vat.is_blocked = is_blocked;
+        }
+    }
+
+    /// Returns whether a vat is blocked, and so takes no call. A host never is.
+    pub(crate) fn is_blocked(&self, id: VatId) -> bool {
+        self.vats
+            .get(&id)
+            .is_some_and(|v| v.is_blocked && !v.is_host)
     }
 
     /// Marks `id` as ended by interrupt without releasing children yet (Pass 1
@@ -1507,6 +1520,7 @@ mod tests {
         IotaObject, OutputStreamHandle, RuntimeValue,
     };
     use crate::source::SourceEntry;
+    use crate::stack::{on_evaluator_stack, spawn_evaluator};
     use crate::streams::{FileSystemHandle, NoFileOpener};
     use crate::vm::Vm;
 
@@ -2366,7 +2380,7 @@ const vatH = vatG.children[0]
             .eval(setup, Some("entry1"), ParseMode::Repl)
             .expect("setup");
 
-        // Trigger interrupt shortly after entering `faceG[@call](faceM[@spin])`, so `vatM` (the parent) is innermost on `cont_stack` above its child `vatG`.
+        // Trigger interrupt shortly after entering `faceG[@call](faceM[@spin])`, so `vatM` (the parent) is the innermost call, inside that of its child `vatG`.
         // Without Pass 1 (`mark_interrupted`), ending `vatM` first would overwrite
         // `vatG` with `EndedByController` instead of `EndedByInterrupt`.
         let flag_thread = Arc::clone(&flag);
@@ -2404,10 +2418,8 @@ const vatH = vatG.children[0]
     }
 
     #[test]
-    fn vat_depth_caps_on_1mib_stack() {
-        let handle = std::thread::Builder::new()
-            .stack_size(1024 * 1024)
-            .spawn(|| {
+    fn vat_depth_caps() {
+        let handle = spawn_evaluator(|| {
                 let mut session = crate::Session::with_streams(
                     Box::new(Vec::new()),
                     false,
@@ -2436,7 +2448,7 @@ const soloOverflow = try { solo(600) } catch (e) { => [e.problem.tag, e.cause.pr
                     "[450,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
                 );
             })
-            .expect("spawn 1 MiB thread");
+            .expect("the thread starts");
         handle
             .join()
             .expect("thread succeeded without stack overflow");
@@ -2444,15 +2456,16 @@ const soloOverflow = try { solo(600) } catch (e) { => [e.problem.tag, e.cause.pr
 
     #[test]
     fn outermost_desugaring_call_ends_stack_for_main_and_top_level() {
-        let mut session = crate::Session::with_streams(
-            Box::new(Vec::new()),
-            false,
-            None,
-            Box::new(Vec::new()),
-            false,
-            None,
-        );
-        let src = r#"
+        on_evaluator_stack(|| {
+            let mut session = crate::Session::with_streams(
+                Box::new(Vec::new()),
+                false,
+                None,
+                Box::new(Vec::new()),
+                false,
+                None,
+            );
+            let src = r#"
 const mainProg = dataFormats.flanCode.parse("fn helper() { throw #a.b {} }; fn main() => helper()")
 const vMain = vats.make(mainProg)
 const mainNames = try { vMain.init() } catch (e) { => e.stack.map(fn (unused i, f) => f[@name] ?? "<none>") }
@@ -2485,19 +2498,20 @@ const constMainNames = try { vConstMain.init() } catch (e) { => e.stack.map(fn (
 
 => [mainNames, guardNames, topNames, constMainNames]
 "#;
-        let val = session
-            .eval(src, None, ParseMode::Eval)
-            .expect("eval")
-            .expect("non-void");
-        let rendered = session
-            .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
-            .expect("stringify");
-        // Each desugared outermost call (`main`, `check`, top-level body) ends
-        // the stack; the spanless plain `const main` keeps its outer frame.
-        assert_eq!(
-            rendered,
-            r#"[[@helper,@main],[@check],[@helper,"<none>"],["<none>","<none>"]]"#
-        );
+            let val = session
+                .eval(src, None, ParseMode::Eval)
+                .expect("eval")
+                .expect("non-void");
+            let rendered = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            // Each desugared outermost call (`main`, `check`, top-level body) ends
+            // the stack; the spanless plain `const main` keeps its outer frame.
+            assert_eq!(
+                rendered,
+                r#"[[@helper,@main],[@check],[@helper,"<none>"],["<none>","<none>"]]"#
+            );
+        });
     }
 
     #[test]
@@ -3414,7 +3428,7 @@ fn head(r) {
     }
 
     #[test]
-    fn forwarder_stream_nested_reads_bounded_on_1mib_stack() {
+    fn forwarder_stream_nested_reads_bounded() {
         let run = || {
             // Each stream's `readSome` reads the next one, of another vat, before it
             // yields any bytes, or after a first chunk (`isLate`). Both must hit
@@ -3488,11 +3502,7 @@ fn readThrough(count, isLate) {
         run();
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let handle = std::thread::Builder::new()
-                .name("fwd-stream-1mib".to_string())
-                .stack_size(1024 * 1024)
-                .spawn(run)
-                .expect("spawn 1MiB thread");
+            let handle = crate::stack::spawn_evaluator(run).expect("spawn 1MiB thread");
             handle
                 .join()
                 .expect("1MiB thread completed without stack overflow");
@@ -3579,8 +3589,8 @@ while (i < 20) {
     #[test]
     fn ended_vat_kept_in_table_while_call_into_it_is_in_progress() {
         // Both a Flan-function call into `c` and a built-in `Guard.accepts`
-        // call on a forwarder to `c` (which has `Cont::VatCall` frames for `c`
-        // without any `CallFrame` of `c`) must keep `c` in `VatTable` across
+        // call on a forwarder to `c` (which has no
+        // `CallFrame` of `c`) must keep `c` in `VatTable` across
         // GC after `c` is ended by its controller and reaped, while the call is
         // still active, waiting on one into that controller.
         let src = r#"
@@ -3661,7 +3671,8 @@ fn told(f) => try { f(); => @unexpected } catch (e) {
 
     #[test]
     fn call_depth_limits_fall_at_the_same_call_however_calls_come_and_go() {
-        const SRC: &str = r##"
+        on_evaluator_stack(|| {
+            const SRC: &str = r##"
 import { flanCode, string } from core:dataFormats
 
 const text = flanCode.parse("""
@@ -3720,36 +3731,77 @@ const go = fn (what, n) => ({
   read:      fn () => string.readToEnd(kid[@streamOf](n))
 })[what]()
 "##;
-        // How deep each may go: with the vat's 512 frames, less those of what's around it
-        // (for `down`, the program, `go`, and the function in it), and one for `n` of 0.
-        for (what, most) in [
-            ("down", 508),
-            ("kidDown", 511),
-            ("downAfter", 507),
-            ("read", 510),
-            // This one ends at the 4096 frames which all vats have.
-            ("through", 475),
-        ] {
-            for (n, fits) in [(most, true), (most + 1, false)] {
-                let mut session = crate::Session::with_streams(
-                    Box::new(Vec::new()),
-                    false,
-                    None,
-                    Box::new(Vec::new()),
-                    false,
-                    None,
-                );
-                let src = format!("{SRC}\ngo(@{what}, {n})");
-                let res = session.eval(&src, None, ParseMode::Program);
-                match res {
-                    Ok(_) => assert!(fits, "{what} to {n} goes past the limit"),
-                    Err(err) => {
-                        assert!(!fits, "{what} to {n}: {err}");
-                        assert!(err.to_string().contains("the stack overflowed"), "{err}");
+            // How deep each may go: with the vat's 512 frames, less those of what's around it
+            // (for `down`, the program, `go`, and the function in it), and one for `n` of 0.
+            for (what, most) in [
+                ("down", 508),
+                ("kidDown", 511),
+                ("downAfter", 507),
+                ("read", 510),
+                // This one ends at the 4096 frames which all vats have.
+                ("through", 475),
+            ] {
+                for (n, fits) in [(most, true), (most + 1, false)] {
+                    let mut session = crate::Session::with_streams(
+                        Box::new(Vec::new()),
+                        false,
+                        None,
+                        Box::new(Vec::new()),
+                        false,
+                        None,
+                    );
+                    let src = format!("{SRC}\ngo(@{what}, {n})");
+                    let res = session.eval(&src, None, ParseMode::Program);
+                    match res {
+                        Ok(_) => assert!(fits, "{what} to {n} goes past the limit"),
+                        Err(err) => {
+                            assert!(!fits, "{what} to {n}: {err}");
+                            assert!(err.to_string().contains("the stack overflowed"), "{err}");
+                        }
                     }
                 }
             }
-        }
+        });
+    }
+
+    #[test]
+    fn stack_which_a_system_module_overflows_as_a_vat_is_made_is_its_makers() {
+        on_evaluator_stack(|| {
+            let sink = || Box::new(std::io::sink());
+            let mut session =
+                crate::Session::with_streams(sink(), false, None, sink(), false, None);
+            session.set_module_overrides(HashMap::from([(
+                ("core".to_string(), "tty".to_string()),
+                "fn endless(n) => endless(n + 1) + 1\nexport const deep = endless(0)\n".to_string(),
+            )]));
+            let src = r#"
+import { flanCode } from core:dataFormats
+
+const maker = vats.make(flanCode.parse("""
+  fn main() => fn () {
+    try {
+      vats.make(flanCode.parse("import { deep } from core:tty; => deep"))
+    } catch (unused e) {
+      return @caught
+    }
+  }
+"""), grant: { :flanCode, :vats })
+const make = maker.init()
+const failed = try { => make() } catch (e) { => e.problem }
+=> [failed, maker.ended, maker.endReason]
+"#;
+            let val = session.eval(src, None, ParseMode::Program);
+            let val = val.expect("a value").expect("non-void");
+            let text = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .unwrap();
+            // The maker can't catch it. It ends, and that's what its caller finds.
+            assert_eq!(
+                text,
+                "[#core.problem.VatEnded@1{reason:\"The engine failed: the stack overflowed.\"},\
+                 true,#core.problem.EngineFailure@1{kind:@stackOverflow}]"
+            );
+        });
     }
 
     #[test]
@@ -3761,10 +3813,7 @@ const go = fn (what, n) => ({
         // 1. A call through a forwarder.
         // 2. Its own recursion (`invoke_user_function`).
         // 3. A call of `v.init()` (`start_vat_init`).
-        let handle = std::thread::Builder::new()
-            .name("total-depth-4096".to_string())
-            .stack_size(1024 * 1024)
-            .spawn(|| {
+        let handle = spawn_evaluator(|| {
                 let src = r#"
 import { flanCode } from core:dataFormats
 
