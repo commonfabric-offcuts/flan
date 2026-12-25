@@ -2053,7 +2053,9 @@ fn non_empty_span_ref(sp: Option<&Span>) -> Option<&Span> {
     sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())
 }
 
-fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
+/// Gives the span which locates a node: its `own`, with the path it inherits, if
+/// it has one, and otherwise that of what is `around` it.
+pub fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
     let Some(sp) = non_empty_span_ref(own) else {
         return around.cloned();
     };
@@ -2118,6 +2120,26 @@ pub fn check_core_bindings(
         }
     }
 
+    check_bindings_in(program, scopes, |_| true)
+}
+
+/// Gives the span which locates the first reference in a program's body to a
+/// name which one of its imports binds, or `None` if there is no such span,
+/// matching JS `Translator.#useSpanOf`.
+pub fn first_use_span(program: &CoreProgram, name: &FlanStringAtom) -> Option<Span> {
+    match check_bindings_in(program, UndoScopeMap::new(), |n| n == name) {
+        Err(BindingError::UnboundVariable { span, .. }) => span,
+        _ => None,
+    }
+}
+
+/// Finds the first [`BindingError`] in a program's body, which is in `scopes`,
+/// where only a name which `is_checked` gives `true` of counts as unbound.
+fn check_bindings_in(
+    program: &CoreProgram,
+    mut scopes: UndoScopeMap<bool>,
+    is_checked: impl Fn(&FlanStringAtom) -> bool,
+) -> Result<(), BindingError> {
     let mut span_stack: Vec<Option<Span>> = vec![locating_span(program.span.as_ref(), None)];
     let mut stack: Vec<UnboundWork<'_>> = match program.body.as_ref() {
         CoreExpr::Function(f) => vec![UnboundWork::FnDef(f, false, false)],
@@ -2153,7 +2175,7 @@ pub fn check_core_bindings(
                 };
                 let sp = locating_span(g.span.as_ref(), around.as_ref());
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
-                    None => {
+                    None if is_checked(&g.name) => {
                         return Err(BindingError::UnboundVariable {
                             name: g.name.clone(),
                             span: sp,
@@ -2167,7 +2189,7 @@ pub fn check_core_bindings(
                             });
                         }
                     }
-                    Some(false) => {}
+                    None | Some(false) => {}
                 }
             }
             UnboundWork::BlockDef(def) => match def {
@@ -2294,7 +2316,7 @@ pub fn check_core_bindings(
                 }
             }
             UnboundWork::VarSetName(vs) => {
-                if scopes.get(&vs.name).is_none() {
+                if scopes.get(&vs.name).is_none() && is_checked(&vs.name) {
                     let sp =
                         locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
                     return Err(BindingError::UnboundVariable {
@@ -2314,7 +2336,7 @@ pub fn check_core_bindings(
             UnboundWork::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => {
-                    if scopes.get(&v.name).is_none() {
+                    if scopes.get(&v.name).is_none() && is_checked(&v.name) {
                         let sp = locating_span(
                             v.span.as_ref(),
                             span_stack.last().and_then(Option::as_ref),

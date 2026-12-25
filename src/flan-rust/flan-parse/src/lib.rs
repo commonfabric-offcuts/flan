@@ -18,7 +18,7 @@ pub use ast_from_value::{
 pub use check::{
     BindingError, BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,
     check_core_bindings, check_core_program, check_core_syntax, check_core_syntax_with_origin,
-    check_core_unbound,
+    check_core_unbound, first_use_span, locating_span,
 };
 pub use lower::{
     COMMAND_LINE_PRELUDE_NAMESPACES, LoweredRepl, UNIVERSAL_PRELUDE_CLASS_NAMES,

@@ -1,0 +1,52 @@
+// Where `vats.make()` locates an import of what is not there, for programs
+// whose ASTs have spans on some of their parts.
+
+fn spanOf(program) => try {
+  vats.make(program)
+  => @made
+} catch (e) {
+  => e.problem.payload[@span] ?? @none
+}
+
+fn program(imported, body, :?span) => #core.flan.ast.Program@1 {
+  :body, imports: [imported], :?span
+}
+
+fn blockOf(...statements) => #core.flan.ast.Block@1 { :statements }
+fn ref(:?span)        => #core.flan.ast.VarRef@1 { name: @x, :?span }
+
+// A use of the name in a function which declares it, and so not of the import.
+fn hidden() => #core.flan.ast.Function@1 {
+  args: [#core.flan.ast.Arg@1 { kind: @required, name: @x }],
+  expr: ref(span: { start: 50, length: 1 })
+}
+
+const bindings = [{ key: @Nope, name: @x }]
+const noSource = #core.flan.ast.Import@1 { :bindings, source: "core:nope" }
+const noName   = #core.flan.ast.Import@1 { :bindings, source: "core:base" }
+const spanned  = #core.flan.ast.Import@1 {
+  :bindings, source: "core:base", span: { start: 2, length: 9 }
+}
+const inSpace  = #core.flan.ast.Import@1 {
+  :bindings, namespace: @base, source: "core:base"
+}
+
+const whole = { path: "nowhere", start: 0, length: 90 }
+const use   = { start: 40, length: 1 }
+const outer = #core.flan.ast.IsVoid@1 {
+  expr: ref(), span: { start: 38, length: 5 }
+}
+
+=> {
+  source:          spanOf(program(noSource, ref(span: use))),
+  sourceInProgram: spanOf(program(noSource, ref(span: use), span: whole)),
+  name:            spanOf(program(noName, ref(span: use))),
+  nameInProgram:   spanOf(program(noName, ref(span: use), span: whole)),
+  nameSpanned:     spanOf(program(spanned, ref(span: use), span: whole)),
+  use:             spanOf(program(inSpace, ref(span: use), span: whole)),
+  useInPart:       spanOf(program(inSpace, outer, span: whole)),
+  firstUse:        spanOf(program(inSpace, blockOf(ref(), ref(span: use)))),
+  firstInProgram:  spanOf(
+    program(inSpace, blockOf(ref(), ref(span: use)), span: whole)),
+  afterHidden:     spanOf(program(inSpace, blockOf(hidden(), ref(span: use))))
+}
