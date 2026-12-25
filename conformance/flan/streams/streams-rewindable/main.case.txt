@@ -443,6 +443,45 @@ $ flan misbehavingForwarder.flan < empty.txt
 --
 
 #
+# What fails a read of another vat's stream comes out of it whole, whatever the
+# release of a mark does on the way: what's in the problem, and in its cause's,
+# can still be called.
+#
+
+$ flan failingForwarder.flan < empty.txt
+{
+  "first read": [
+    "read",
+    "cause of read"
+  ],
+  "later read": [
+    "read",
+    "cause of read"
+  ],
+  "line, read": [
+    "read",
+    "cause of read"
+  ],
+  "line, rewind": [
+    "rewind",
+    "cause of rewind"
+  ],
+  rewind: [
+    "rewind",
+    "cause of rewind"
+  ],
+  "separated, read": [
+    "read",
+    "cause of read"
+  ],
+  "separated, rewind": [
+    "rewind",
+    "cause of rewind"
+  ]
+}
+--
+
+#
 # A reader gives a value as soon as it has all of it: it asks for no more, and so
 # waits for none, unless only what comes next can show that the value is over, as
 # for a number, or for a string whose closing quotes could be more of them. The
