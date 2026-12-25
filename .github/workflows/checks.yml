@@ -21,10 +21,11 @@
 # * `rust` (everyday, main, full): `scripts/dev-lint --rust`,
 #   `scripts/dev-test --rust`, and `scripts/dev-conformance --rust
 #   --flan-only`, which fails if what the Rust `flan` fails on is not exactly
-#   what `src/flan-rust/conformance-xfail.txt` lists; after `scripts/dev-build
-#   --js` with `--rust-native` in the everyday set, and otherwise with
-#   `--rust`, which builds for WASM too. They are together so that they share
-#   one Cargo build.
+#   what `src/flan-rust/conformance-xfail.txt` lists, and then the same with
+#   the `flan` which collects garbage at every chance; after `scripts/dev-build
+#   --js --rust-gc-stress` with `--rust-native` in the everyday set, and
+#   otherwise with `--rust`, which builds for WASM too. They are together so
+#   that they share one Cargo build.
 # * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
 #   tooling's grammars checked against the repository, so that a change to
 #   the syntax which leaves them behind fails.
@@ -192,7 +193,7 @@ jobs:
           wasm-build: ${{ inputs.set != 'everyday' }}
       - name: Build
         run: >-
-          scripts/dev-build --js
+          scripts/dev-build --js --rust-gc-stress
           ${{ inputs.set == 'everyday' && '--rust-native' || '--rust' }}
       - name: Lint
         run: scripts/dev-lint --rust
@@ -200,6 +201,8 @@ jobs:
         run: scripts/dev-test --rust
       - name: Conformance (the Rust `flan`)
         run: scripts/dev-conformance --rust --flan-only
+      - name: Conformance (the Rust `flan`, collecting garbage at every chance)
+        run: scripts/dev-conformance --rust --flan-only --gc-stress
 
   editors:
     name: Editor grammars
