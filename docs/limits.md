@@ -20,7 +20,8 @@ The limits are of two kinds:
   JavaScript implementation's own: the bounds of `flan` and `fvi` as built
   here where the conformance suite pins none, which the host engine and the
   implementation's structure impose, and what happens when an input is too
-  large. Another implementation sets its own there.
+  large. Another implementation sets its own there. The [Rust one's
+  stack](#the-rust-implementations-stack) has a section of its own.
 
 ## Limits of the data model and formats
 
@@ -629,6 +630,29 @@ carry its state from one time round to the next.
   `queryBackground()`, and by `fvi` and `flan` where the color mode is detected:
   see [asking the
   terminal](../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal).
+
+## The Rust implementation's stack
+
+The Rust implementation, `src/flan-rust`, evaluates on a stack of 256 MiB, which
+the native `flan` and `fvi` see to themselves, whatever limit on the stack they
+are run with. Past any of these bounds, the run ends with the problem
+[`EngineFailure`](./flan/errors.md#enginefailure), as in the JavaScript
+implementation.
+
+* **Calls.** 512 calls of Flan functions can be in progress in one vat, and
+  4,096 in all vats together. This is so for each shape of function.
+* **Expressions.** An expression can nest as deeply as the stack allows, which is
+  far past what a person would write. An operator can have about 250,000
+  operands one after the other, for example, and a chain can have about as many
+  method calls.
+* **On WASM,** the stack is what the WASM host gives, which the program can't
+  find out. With 2 MiB, which this project asks for, the 256 calls guaranteed
+  [above](#recursion-depth) work in each shape. The host has to say that it
+  gives as much. If it says nothing, 512 KiB is what is assumed, and some shapes
+  reach only about 100 calls. If it gives less than it says, a program which goes
+  too deep is stopped by the host, with no error of Flan's. See "The Rust
+  evaluator's stack" in the [implementation
+  notes](./development/implementation-notes.md#the-rust-evaluators-stack).
 
 ## References
 

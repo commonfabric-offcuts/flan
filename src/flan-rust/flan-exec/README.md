@@ -2,13 +2,12 @@ flan-exec
 =========
 
 Core Flan runtime values, universal prelude, host grants, built-in methods,
-lexical compiler, cycle-collecting session heap, and iterative continuation-stack
-VM. Its value classes, method dispatch, lexical addressing, and evaluation rules
-follow the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
+lexical compiler, cycle-collecting session heap, and recursive evaluator. Its
+value classes, method dispatch, lexical addressing, and evaluation rules follow
+the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 `FabricIota`, `FabricFunction`, `FabricIntrinsics`, `FabricOutputStream`,
-`MethodCaller`, `Evaluation`, `FlanRuntime`, `LexicalScope`, `Translator`,
-the `*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and
-`CommandLinePrelude`.
+`MethodCaller`, `Evaluation`, `FlanRuntime`, `LexicalScope`, `Translator`, the
+`*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and `CommandLinePrelude`.
 
 `flan-parse` lowers parsed source to the canonical `flan_ast::core_ast`
 (`CoreProgram` / `CoreExpr`), and `flan-exec` checks and compiles that
@@ -30,8 +29,12 @@ supported.
   record-chain fusion (`RecordChain`).
 * `site`: `Site`, which names a place in compiled code, so that the span of a
   call or an error is looked up only when it's needed.
-* `vm`: unified iterative continuation-stack VM (`Vec<Cont>` + `Vec<CallFrame>`,
-  `MAX_CALL_DEPTH = 512`), safe-point GC, and spans found through a frame's code.
+* `vm`: the evaluator, which is recursive, with a method for each kind of
+  expression and statement. The calls in progress are a `Vec<CallFrame>`
+  (`MAX_CALL_DEPTH = 512`), and `Vm::held` has the values which the garbage
+  collector couldn't see otherwise.
+* `stack`: how much of the machine's stack evaluation has, and the thread which
+  has enough of it.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
   and rollback.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with

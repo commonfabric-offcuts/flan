@@ -669,13 +669,75 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
 `Vat` uses both.
 
+### The Rust evaluator
+
+The Rust evaluator (`vm.rs` in `flan-exec`) is plain recursion over the compiled
+code, as the JS's is over its objects: `Vm::eval()` evaluates an expression by
+calling itself for the parts. There is a method for each kind of expression and
+of statement, which reads from its top to its end.
+
+* **What stops an evaluation short** is an `Err` of `Stop`: a `return`, a
+  `break`, an error, or the end of the vat. Rust's `?` passes it on to what takes
+  it, which is a call, a block, a `try`, or a call into a vat.
+* **An error gets its place on the way out.** Each expression gives one that has
+  none its own span, so the innermost with a span is the one which counts. The
+  stack that an `Error` shows is made only where something is there to catch it,
+  before the frame which it shows is gone.
+* **The frames of Flan's functions** are in a vector of their own. They have the
+  functions' variables, and what a stack trace shows.
+
+#### What the collector sees
+
+The evaluator collects garbage at certain places: between statements, on each
+time round a loop, and as a function returns. The collector can look at the
+frames, but not at the variables of the Rust code. So there is one rule:
+
+**A value which is still to be used after something else is evaluated is held
+meanwhile.** Holding it puts it in `Vm::held`, a stack of values which the
+collector goes over.
+
+* `hold()` puts one there, and `unhold()` takes back the last one. This is for
+  values which gather as others are evaluated, such as the left operand of an
+  operator, or a call's arguments.
+* `keeping(values, work)` holds some values while it does `work`. This is for
+  what a method goes on to use once something else is done, such as the array
+  which `.map()` walks.
+* Nothing has to be put back when an evaluation stops short. What takes a `Stop`
+  cuts the stack to what it was.
+
+A value needs no holding if a variable of a function in progress has it, or if
+nothing is evaluated before its last use. A method which takes `&self`, and not
+`&mut self`, can't evaluate anything, which is a quick way to tell.
+
+A value which is forgotten is rarely missed, as a collection has to come at just
+the wrong time. The build of `flan` with the `gc-stress` feature has one at every
+chance, and never uses the place of a collected value again, so that a use of
+one is a panic. See [collecting garbage at every
+chance](./building.md#collecting-garbage-at-every-chance). A new way for a value
+to wait belongs in the unit test named there.
+
 ### The Rust evaluator's stack
 
-The Rust evaluator is given a stack of 256 MiB, which is far more than the
-system gives a program by itself. The system sets aside only addresses for it,
-and memory as it is reached. (So far the evaluator keeps what it has left to do
-in memory of its own, and takes little of the stack. It is to become plain
-recursion, whose limits on the depth of calls this is enough for.)
+How deeply calls and expressions can nest is bounded by the machine's stack, and
+Rust can't recover from running out of that. So the evaluator is given a large
+one, 256 MiB, and stops well before its end, with Flan's own error,
+[`EngineFailure`](../flan/errors.md#enginefailure).
+
+* **The memory costs little.** The system sets aside only addresses for the
+  stack, and memory as it is reached.
+* **What a call takes** is 2 to 9 KB, by the shape of the function, and in a debug
+  build about four times as much. The limits on calls, 512 in one vat and 4,096
+  in all, are reached first in either build. What runs out of stack is an
+  expression which nests more deeply than any person would write: an operator
+  with some 250,000 operands, say.
+* **The check** is at each expression that has parts. It compares the address of
+  a variable with the limit for the thread, which is at three quarters of what
+  the thread is known to have. The last quarter is for what the evaluator calls,
+  which doesn't check.
+* **A unit test holds the bytes** which each shape of call takes
+  (`calls_take_no_more_of_the_stack_than_they_should`), since a small change can
+  have the compiler merge two methods, and each call then takes the stack of
+  both. What keeps them apart is `#[inline(never)]`.
 
 `flan` and `fvi` do all their work on such a stack, by `run_cli()` in
 `flan-host`, in a way that depends on the system:
@@ -692,13 +754,39 @@ Another program which evaluates Flan, as a library, has the same choices:
   `Session` on the new thread, does all its work with that there, and passes
   only its results out, because a `Session` cannot go from one thread to
   another.
-* **On a thread of its own making**, where it needs that. The host then sees to
-  it that the thread has as much stack.
-* **On WASM**, which has no threads, the host of the WASM is what decides.
-  `wasmtime` gives 512 KiB if it is not told, which is too little. 2 MiB is
-  enough: <code>wasmtime run -W max-wasm-stack=2097152</code>, or in a program
-  which embeds it, `Config::max_wasm_stack()`, with `Config::async_stack_size()`
-  larger than that by what the host's own functions need.
+* **On a thread of its own making**, where it needs that. The host then says how
+  much stack the thread has, by `declare_stack()`.
+
+If nothing has said, a thread is taken to have 512 KiB. That is enough only for
+programs which don't nest deeply, and less than what the manual
+[guarantees](../limits.md#recursion-depth).
+
+**On WASM**, there are no threads, and two stacks: one in the program's own
+memory, and one which the WASM host keeps, whose size only that host can set.
+
+* **The program can't see how much of the host's is left.** But the two grow at
+  nearly the same rate: measured in `wasmtime`, evaluation takes 0.85 to 1.2
+  bytes of the host's for each of its own. So the evaluator goes by its own, and
+  the last quarter makes up for the difference. In the same measurements, no
+  program ran past the end of a host's stack that had four fifths of what was
+  declared, or more.
+* **The host has to give 2 MiB, and to say so.** `wasmtime` gives 512 KiB if it
+  isn't told, and that is what's assumed if nothing is said. For `fvi.wasm`:
+
+  <pre>
+  wasmtime run -W max-wasm-stack=2097152,async-stack-size=4194304 \
+      --env FLAN_WASM_STACK=2097152 fvi.wasm <i>arguments</i>
+  </pre>
+
+  A program which embeds `wasmtime` sets `Config::max_wasm_stack()`, with
+  `Config::async_stack_size()` larger than that by what the host's own functions
+  need.
+* **A host which says more than it gives** is the one case which can't be
+  helped: a program that nests deeply enough then stops the whole instance, by a
+  trap, with no Flan error.
+* **The other stack is the build's to set.** `fvi`'s build script makes it twice
+  as large as what the host is asked for, so it is never the first to run out. A
+  debug build takes much more of both, and wants 16 MiB from the host.
 
 A host which handles signals has one more thing to see to. They have to go to
 the thread which evaluates, since that is the one whose reads and writes they
