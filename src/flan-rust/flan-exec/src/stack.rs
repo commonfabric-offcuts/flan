@@ -77,7 +77,8 @@ pub(crate) fn on_evaluator_stack(work: impl FnOnce() + Send + 'static) {
 
 /// Tells the evaluator that this thread has `bytes` of stack left, or close to it. A host calls
 /// this near the start of a thread which it evaluates on and which [`spawn_evaluator`] didn't
-/// start. If it's more than there is, a program which nests deeply enough ends the process.
+/// start, and has to if the thread has less than 512 KiB. If it's more than there is, a program
+/// which nests deeply enough ends the process.
 ///
 /// On WASM, this is of the stack which the WASM host keeps, and not of the one in the program's
 /// own memory. The program can't see how much of the host's it has taken. But it can see that of

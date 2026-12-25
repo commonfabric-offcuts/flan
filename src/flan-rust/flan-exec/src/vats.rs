@@ -2380,7 +2380,7 @@ const vatH = vatG.children[0]
             .eval(setup, Some("entry1"), ParseMode::Repl)
             .expect("setup");
 
-        // Trigger interrupt shortly after entering `faceG[@call](faceM[@spin])`, so `vatM` (the parent) is innermost on `cont_stack` above its child `vatG`.
+        // Trigger interrupt shortly after entering `faceG[@call](faceM[@spin])`, so `vatM` (the parent) is the innermost call, inside that of its child `vatG`.
         // Without Pass 1 (`mark_interrupted`), ending `vatM` first would overwrite
         // `vatG` with `EndedByController` instead of `EndedByInterrupt`.
         let flag_thread = Arc::clone(&flag);
@@ -3589,8 +3589,8 @@ while (i < 20) {
     #[test]
     fn ended_vat_kept_in_table_while_call_into_it_is_in_progress() {
         // Both a Flan-function call into `c` and a built-in `Guard.accepts`
-        // call on a forwarder to `c` (which has `Cont::VatCall` frames for `c`
-        // without any `CallFrame` of `c`) must keep `c` in `VatTable` across
+        // call on a forwarder to `c` (which has no
+        // `CallFrame` of `c`) must keep `c` in `VatTable` across
         // GC after `c` is ended by its controller and reaped, while the call is
         // still active, waiting on one into that controller.
         let src = r#"

@@ -639,9 +639,9 @@ pub(crate) enum CompiledExpr {
         base: ConstIdx,
         steps: Vec<RecordChainStep>,
     },
-    /// Evaluates `expr` with `span` on the continuation stack so errors inside
-    /// a fused AST wrapper (`Message`, `Call(@message)`, `Call(@array)`) fall
-    /// back to that wrapper's span.
+    /// Evaluates `expr`, and gives an error of it which has no span its own. It
+    /// stands for a part of the AST which is fused with the one around it
+    /// (`Message`, `Call(@message)`, `Call(@array)`).
     SpanWrap {
         expr: ExprId,
         span: Span,
@@ -2955,7 +2955,7 @@ impl<'a> Compiler<'a> {
                     }
 
                     // Unwrap synthetic `"break return"` block wrapper so
-                    // `return` executes directly against `Cont::FnReturn` with
+                    // `return` leaves the function directly, with
                     // no wasted breaker iota unless `#ident("break return")`
                     // is observed as a value. Preserve any span on that wrapper
                     // block so spanless errors inside it locate there.

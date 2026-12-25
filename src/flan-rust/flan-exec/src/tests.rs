@@ -1313,43 +1313,43 @@ fn calls_take_no_more_of_the_stack_than_they_should() {
     let shapes = [
         (
             "fn f(n) => (n == 0) ? 0 : f(n - 1)",
-            [2400, 7552, 2368, 6944],
+            [2320, 7520, 2368, 6944],
         ),
         (
             "fn f(n) { => (n == 0) ? 0 : f(n - 1) }",
-            [3200, 10512, 3104, 9616],
+            [3120, 10480, 3104, 9616],
         ),
         (
             "fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }",
-            [4000, 13472, 3840, 12288],
+            [3920, 13440, 3840, 12288],
         ),
         (
             "fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }",
-            [3968, 11968, 3824, 10928],
+            [3888, 11936, 3824, 10928],
         ),
         (
             "fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }",
-            [5008, 15200, 4800, 13856],
+            [4928, 15168, 4800, 13856],
         ),
         (
             "fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }",
-            [5552, 17232, 5296, 15680],
+            [5472, 17200, 5296, 15680],
         ),
         (
             "fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }",
-            [8640, 26976, 8208, 24448],
+            [8560, 26944, 8208, 24448],
         ),
         (
             "class C { public f(n) { if (n == 0) { return 0 }; return this.f(n - 1) } }; const c = new C(); fn f(n) => c.f(n)",
-            [4400, 13264, 4288, 12208],
+            [4320, 12928, 4288, 12208],
         ),
         (
             "fn f(n) => (n == 0) ? 0 : [0].map(fn (-, -) => f(n - 1))[0]",
-            [7808, 38832, 7536, 36256],
+            [7088, 27088, 7536, 36256],
         ),
         (
             "fn f(n) { if (n == 0) { return 0 }; try { return f(n - 1) } finally { void } }",
-            [6096, 17856, 5792, 16320],
+            [6016, 17824, 5792, 16320],
         ),
     ];
     let column =
@@ -3126,8 +3126,8 @@ fn runs_nested_higher_order_and_template_map_callbacks() {
     let handle = spawn_evaluator(|| {
         let (mut s, _) = new_session();
         // Nested `Array.map` inside template `array: { map }` inside `while`
-        // loop across thousands of iterations: exercises O(1) native stack
-        // continuation dispatch and bounded GC heap collection.
+        // loop across thousands of iterations: exercises calls from built-ins,
+        // and bounded GC heap collection.
         let src = r#"
                 let total = 0
                 let i = 0

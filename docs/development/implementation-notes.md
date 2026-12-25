@@ -689,12 +689,17 @@ of statement, which reads from its top to its end.
 #### What the collector sees
 
 The evaluator collects garbage at certain places: between statements, on each
-time round a loop, and as a function returns. The collector can look at the
-frames, but not at the variables of the Rust code. So there is one rule:
+time round a loop, and as a function returns. The collector can't look at the
+variables of the Rust code. It goes over these, besides what the session and the
+vats hold:
 
-**A value which is still to be used after something else is evaluated is held
-meanwhile.** Holding it puts it in `Vm::held`, a stack of values which the
-collector goes over.
+* the frames of the functions in progress, with their variables;
+* `Vm::entering`, the frames of functions whose arguments are being checked,
+  which aren't called until that's done; and
+* `Vm::held`, a stack of values which the evaluator puts there itself.
+
+So there is one rule: **a value which is still to be used after something else
+is evaluated is held meanwhile.**
 
 * `hold()` puts one there, and `unhold()` takes back the last one. This is for
   values which gather as others are evaluated, such as the left operand of an
@@ -702,8 +707,9 @@ collector goes over.
 * `keeping(values, work)` holds some values while it does `work`. This is for
   what a method goes on to use once something else is done, such as the array
   which `.map()` walks.
-* Nothing has to be put back when an evaluation stops short. What takes a `Stop`
-  cuts the stack to what it was.
+* An evaluation which stops short leaves what it held. So whatever takes a
+  `Stop`, and goes on, cuts `held` back to what it was. A miss there is no
+  panic: what is around takes a value which isn't its own.
 
 A value needs no holding if a variable of a function in progress has it, or if
 nothing is evaluated before its last use. A method which takes `&self`, and not
@@ -726,14 +732,16 @@ one, 256 MiB, and stops well before its end, with Flan's own error,
 * **The memory costs little.** The system sets aside only addresses for the
   stack, and memory as it is reached.
 * **What a call takes** is 2 to 9 KB, by the shape of the function, and in a debug
-  build about four times as much. The limits on calls, 512 in one vat and 4,096
-  in all, are reached first in either build. What runs out of stack is an
-  expression which nests more deeply than any person would write: an operator
-  with some 250,000 operands, say.
-* **The check** is at each expression that has parts. It compares the address of
-  a variable with the limit for the thread, which is at three quarters of what
-  the thread is known to have. The last quarter is for what the evaluator calls,
-  which doesn't check.
+  build about four times as much. So for the shapes in the table of the [limits
+  page](../limits.md#recursion-depth), the limits on calls, 512 in one vat and
+  4,096 in all, are reached first in either build. What runs out of stack is an
+  expression which nests far more deeply than a person would write, or the most
+  calls that there can be with each one nested some 40 levels deep in its
+  function's body.
+* **The check** is at every expression, and at each guard which is made of
+  others. It compares the address of a variable with the limit for the thread,
+  which is at three quarters of what the thread is known to have. The last
+  quarter is for what the evaluator calls, which doesn't check.
 * **A unit test holds the bytes** which each shape of call takes
   (`calls_take_no_more_of_the_stack_than_they_should`), since a small change can
   have the compiler merge two methods, and each call then takes the stack of
@@ -759,7 +767,11 @@ Another program which evaluates Flan, as a library, has the same choices:
 
 If nothing has said, a thread is taken to have 512 KiB. That is enough only for
 programs which don't nest deeply, and less than what the manual
-[guarantees](../limits.md#recursion-depth).
+[guarantees](../limits.md#recursion-depth). A thread with less than that has to
+say so. In a debug build, 512 KiB is itself too little: what `flanCode.parse()`
+and `vats.make()` take there is more than the last quarter of it, so a program
+which gets near the limit and then calls one ends the process. 768 KiB is
+enough.
 
 **On WASM**, there are no threads, and two stacks: one in the program's own
 memory, and one which the WASM host keeps, whose size only that host can set.
@@ -785,7 +797,9 @@ memory, and one which the WASM host keeps, whose size only that host can set.
   helped: a program that nests deeply enough then stops the whole instance, by a
   trap, with no Flan error.
 * **The other stack is the build's to set.** `fvi`'s build script makes it twice
-  as large as what the host is asked for, so it is never the first to run out. A
+  as large as what the host is asked for, 4 MiB, so that it isn't what runs out
+  first. A host may give more, though, and then it would be. So the evaluator
+  goes by whichever is less, what the host says or what is left of this one. A
   debug build takes much more of both, and wants 16 MiB from the host.
 
 A host which handles signals has one more thing to see to. They have to go to

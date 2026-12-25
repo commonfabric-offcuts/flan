@@ -639,20 +639,31 @@ are run with. Past any of these bounds, the run ends with the problem
 [`EngineFailure`](./flan/errors.md#enginefailure), as in the JavaScript
 implementation.
 
-* **Calls.** 512 calls of Flan functions can be in progress in one vat, and
-  4,096 in all vats together. This is so for each shape of function.
+* **Calls.** 512 calls of Flan functions can be in progress in one vat, with the
+  vat's top level counted as one, and 4,096 in all vats together.
 * **Expressions.** An expression can nest as deeply as the stack allows, which is
   far past what a person would write. An operator can have about 250,000
   operands one after the other, for example, and a chain can have about as many
   method calls.
+* **Both together.** The stack is shared by all the calls in progress and all
+  that each is nested in. It is enough for about 4,000 calls in 8 vats where
+  each is nested 30 levels deep in its function's body, but not where it is 40
+  levels. One vat's 512 calls are always reached first, unless each is nested
+  some hundreds of levels deep.
 * **On WASM,** the stack is what the WASM host gives, which the program can't
-  find out. With 2 MiB, which this project asks for, the 256 calls guaranteed
-  [above](#recursion-depth) work in each shape. The host has to say that it
-  gives as much. If it says nothing, 512 KiB is what is assumed, and some shapes
-  reach only about 100 calls. If it gives less than it says, a program which goes
-  too deep is stopped by the host, with no error of Flan's. See "The Rust
-  evaluator's stack" in the [implementation
-  notes](./development/implementation-notes.md#the-rust-evaluators-stack).
+  find out. This project asks for 2 MiB. With that, the 256 calls guaranteed
+  [above](#recursion-depth) work for each shape in the table there. A function
+  whose call is nested in more than those have can fall short: the least of some
+  which were tried reached 204 calls, from the callback of a `forEach()` in an
+  `if` in a `while`.
+  * The host has to say how much it gives. If it says nothing, 512 KiB is what
+    is assumed, and that is enough for only 50 to 100 calls of some shapes.
+  * If it gives less than it says, a program which goes too deep is stopped by
+    the host, with no error of Flan's.
+
+"The Rust evaluator's stack" in the [implementation
+notes](./development/implementation-notes.md#the-rust-evaluators-stack) has
+more.
 
 ## References
 

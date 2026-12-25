@@ -596,11 +596,9 @@ struct VatCall {
 /// Evaluates compiled code by recursion: each kind of expression by a call of
 /// [`Vm::eval`] for each of its parts.
 ///
-/// **What the collector sees.** Whatever evaluates Flan code may collect, and the
-/// collector doesn't see what's in a Rust variable. So a value which is needed after
-/// something else is evaluated is on [`Self::held`] meanwhile: by [`Self::hold`], as for a
-/// call's arguments, or by [`Self::keeping`]. The variables of functions are seen, as
-/// they're in the call frames.
+/// **Whatever evaluates Flan code may collect garbage, and the collector doesn't see what's in a
+/// Rust variable.** "What the collector sees" in `docs/development/implementation-notes.md` has
+/// the rule for what has to be held meanwhile, and how.
 pub(crate) struct Vm<'a> {
     heap: &'a mut SessionHeap,
     vats: &'a mut VatTable,

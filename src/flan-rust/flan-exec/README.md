@@ -62,16 +62,15 @@ supported.
   `endsWith`, `startsWithSeq`, `endsWithSeq`, `locate`, `locateLast`,
   `locateSeq`, `locateLastSeq`, `split`), and identity-preserving changed copies
   on arrays and records.
-* `higher_order`: iterative state machine (`CollectionIterState`) for visiting
-  methods (`forEach`, `map`, `filter` on `Array` and `Record`; `forEach` and
-  `map` on `String` and `Blob`), preserving container identity on unchanged
-  results and running callbacks on the VM continuation stack with zero native
-  recursion.
+* `higher_order`: which methods visit the elements of their receiver (`forEach`,
+  `map`, `filter` on `Array` and `Record`; `forEach` and `map` on `String` and
+  `Blob`), and the checks on what they're given and on what the functions given
+  to them return. The visits themselves are in `vm`.
 * `templates`: `intrinsics.interpolate` and template literal rendering (piece
   backslash-escape cooking, directives `quote`/`fval1`/`fvj1`/`json`/`jsonc`/
   `debug`, `minWidth`/`maxWidth` with WTF-8 grapheme/control-string-safe
-  truncation, `array` formatting specs, iterative `array: { map }` callbacks on
-  the VM stack, and `TextTooLong` enforcement).
+  truncation, `array` formatting specs, and `TextTooLong` enforcement). `vm` calls
+  the functions of `array: { map }`.
 
 ## Supported subset
 
