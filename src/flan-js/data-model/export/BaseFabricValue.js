@@ -826,7 +826,7 @@ export class BaseFabricValue {
 
   /**
    * @type {WeakSet<Function>} The members of the model protocol which are a
-   * default, which a class a program defines may override.
+   * default (see {@link BaseFabricValue.isDefaultMethod}).
    */
   static #defaultMethods = new WeakSet();
 
@@ -1029,9 +1029,10 @@ export class BaseFabricValue {
    * Indicates whether a member of the model protocol is a default, as its
    * class said with {@link BaseFabricValue._prot_defaultMethod}: one which
    * every value (or every class) has, and which a class a program defines
-   * may override, for its objects (`op as`) or for itself (`op as from`).
-   * The language runtime calls this, and calls such a class's own method in
-   * its place.
+   * may override, for its objects (`op as`) or for itself (`op as from`); or
+   * one of a forwarder's, which the method of the object it stands for
+   * overrides. The language runtime calls this, and calls the overriding
+   * method in its place.
    *
    * @param {Function} method The member, a function.
    * @returns {boolean} `true` iff it is a default.
@@ -1157,8 +1158,7 @@ export class BaseFabricValue {
   }
 
   /**
-   * Declares that a method of the calling class (`this`) is a default,
-   * which a class a program defines may override (see
+   * Declares that a method of the calling class (`this`) is a default (see
    * {@link BaseFabricValue.isDefaultMethod}). Each class with such a method
    * calls this from its static block.
    *

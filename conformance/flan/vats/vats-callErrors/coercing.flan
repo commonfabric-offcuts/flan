@@ -1,0 +1,38 @@
+import { flanCode } from core:dataFormats
+
+const face = vats.make(flanCode.parse("""
+  class Plain {}
+
+  class Own {
+    public "op as"(-) => 1
+    static public "op as from"(-) => new Own()
+  }
+
+  => {
+    "class":              Plain,
+    "class with its own": Own,
+    "object":             new Plain(),
+    "object with its own": new Own()
+  }
+  """)).init()
+
+const asks = {
+  "op as()":                     fn (f) { f."op as"() },
+  "op as(Int, k: 1)":            fn (f) { f."op as"(Int, k: 1) },
+  "op as from()":                fn (f) { f."op as from"() },
+  "op as from(1, 2)":            fn (f) { f."op as from"(1, 2) },
+  "op as from(1, k: 1)":         fn (f) { f."op as from"(1, k: 1) },
+  "op instanceof from()":        fn (f) { f."op instanceof from"() },
+  "op instanceof from(1, k: 1)": fn (f) { f."op instanceof from"(1, k: 1) }
+}
+
+face.forEach(fn (what, f) {
+  stdout.printStr(`${what.string}:\n`)
+
+  asks.forEach(fn (call, ask) {
+    const problem = try { ask(f); => #none@1 {} } catch (e) { => e.problem }
+    const callee  = problem.payload[@callee]? ? ` of a ${problem.payload[@callee]}` : ""
+
+    stdout.printStr(`  ${call.string}: ${problem.tag}${callee}\n`)
+  })
+})
