@@ -351,8 +351,10 @@ fn hash_fid1_or_flan(
                     writer.write_byte(hash_tags::HOLE);
                     writer.write_leb128((index - *cursor) as u64);
                 }
-                *cursor = index + 1;
-                next = element.map(|(_, value)| value);
+                next = element.map(|(index, value)| {
+                    *cursor = index + 1;
+                    value
+                });
                 if next.is_none() {
                     writer.write_byte(hash_tags::END);
                     stack.pop();
