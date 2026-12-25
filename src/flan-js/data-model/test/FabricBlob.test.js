@@ -385,6 +385,46 @@ describe('the model method `map`', () => {
   });
 });
 
+describe('FabricBlob `append` and `concat`', () => {
+  const blob = (...bytes) => new FabricBlob(new Uint8Array(bytes));
+  const int  = (n) => FabricInt.from(n);
+
+  test('join what they are given, in order', () => {
+    expect(blob(1)._model_append(int(2), int(255))).toStrictEqual(
+      blob(1, 2, 255));
+    expect(blob(1)._model_concat(blob(2, 3), blob(), blob(4))).toStrictEqual(
+      blob(1, 2, 3, 4));
+  });
+
+  test('with no arguments, are the blob', () => {
+    expect(blob(1, 2)._model_append()).toStrictEqual(blob(1, 2));
+    expect(blob(1, 2)._model_concat()).toStrictEqual(blob(1, 2));
+  });
+
+  test('leave the blobs which they join as they were', () => {
+    const a = blob(1, 2);
+    const b = blob(3);
+
+    a._model_concat(b, b);
+    a._model_append(int(4));
+
+    expect(a).toStrictEqual(blob(1, 2));
+    expect(b).toStrictEqual(blob(3));
+  });
+
+  test('say which argument is wrong', () => {
+    expect(() => blob()._model_append(int(1), int(256))).toThrow(
+      new FlanRuntimeError(
+        'Argument 2 of `.append()` must be from 0 to 255; got `256`.'));
+    expect(() => blob()._model_append(int(1), new FabricString('a'))).toThrow(
+      new FlanRuntimeError('Argument 2 of `.append()` must be an `Int`; '
+        + 'got a value of class `String`.'));
+    expect(() => blob()._model_concat(blob(), int(1))).toThrow(
+      new FlanRuntimeError('Argument 2 of `.concat()` must be a `Blob`; '
+        + 'got a value of class `Int`.'));
+  });
+});
+
 describe('FabricBlob search methods', () => {
   const blob  = new FabricBlob(new Uint8Array([1, 2, 1, 2]));
   const asInt = (r) => ((r === null) ? null : Number(r.value));

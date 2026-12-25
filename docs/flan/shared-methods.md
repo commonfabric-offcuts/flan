@@ -20,8 +20,8 @@ lookup, which is `op []` or one of the `locate` methods, may [produce
 The **array-like types** are arrays, strings, and `blob`s, each indexed by
 `int`, from zero (a string by code point). They share the methods that read or
 visit elements: the index operator, `.length`, `.size`, `.keys()`,
-`.forEach()`, `.map()`, the [search methods](#the-search-methods), and
-[slices](#slices). A record has the index operator, by key, and `.size`,
+`.forEach()`, `.map()`, the [search methods](#the-search-methods), the [joining
+methods](#the-joining-methods), and [slices](#slices). A record has the index operator, by key, and `.size`,
 `.keys()`, `.forEach()`, and `.map()`. The methods that make a [changed
 copy](#changed-copies), and `.filter()`, are records' and arrays' only.
 
@@ -137,6 +137,24 @@ They share these rules:
 * **An empty run** occurs at every index from `0` through the length, so it is
   found at `from` (or `0` forward, or the length backward), and every value
   starts and ends with it.
+
+## The joining methods
+
+`.append(...items)` and `.concat(...others)`, on the array-like types, make a
+value of the receiver's type, of its elements and then more. They share these
+rules:
+
+* Each takes any number of arguments, none included, and joins them on in order.
+* `.append()` adds each argument as one element. An item is as for the [search
+  methods](#the-search-methods): any value for an array, so that an array is
+  itself an element, a one-code-point string for a string, and an `int` from 0
+  to 255 for a `blob`. Anything else is an error for the last two.
+* `.concat()` adds the elements of each argument, which is a value of the
+  receiver's type. Anything else is an error: nothing is converted. An array's
+  holes are taken as its elements are, each staying a hole.
+* A result longer than a value of its type may be is an error (see
+  [limits](../limits.md#arrays-and-integers) for arrays, and [this
+  implementation's](../limits.md#sizes) for strings).
 
 ## Slices
 

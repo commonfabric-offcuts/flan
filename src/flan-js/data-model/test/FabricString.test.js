@@ -354,6 +354,61 @@ describe('FabricString with surrogates side by side', () => {
   });
 });
 
+describe('FabricString `append` and `concat`', () => {
+  const str = (s) => new FabricString(s);
+
+  test('join what they are given, in order', () => {
+    expect(str('a')._model_append(str('\u{1f389}'), str('b')).value)
+      .toBe('a\u{1f389}b');
+    expect(str('a')._model_concat(str('bc'), str(''), str('d')).value)
+      .toBe('abcd');
+  });
+
+  test('with no arguments, are the string', () => {
+    expect(str('ab')._model_append().value).toBe('ab');
+    expect(str('ab')._model_concat().value).toBe('ab');
+  });
+
+  test('join a string which has been indexed', () => {
+    const string = str('\u{1f389}a');
+
+    string['_model_op []'](FabricInt.from(0));
+
+    expect(string._model_append(str('b')).value).toBe('\u{1f389}ab');
+    expect(str('b')._model_concat(string).value).toBe('b\u{1f389}a');
+  });
+
+  test('keep both halves of a split surrogate pair', () => {
+    const joined = str('\ud83d')._model_append(str('\udc00'));
+
+    expect(joined.length).toBe(2);
+    expect(joined.equals(str('\ud83d\udc00'))).toBe(false);
+    expect(str('\ud83d')._model_concat(str('\udc00')).equals(joined))
+      .toBe(true);
+  });
+
+  test('say which argument is wrong', () => {
+    expect(() => str('')._model_append(str('a'), str('bc'))).toThrow(
+      new FlanRuntimeError('Argument 2 of `.append()` must be '
+        + 'a one-code-point `string`; got a `string` of 2 code points.'));
+    expect(() => str('')._model_concat(str('a'), FabricInt.from(1))).toThrow(
+      new FlanRuntimeError('Argument 2 of `.concat()` must be a `String`; '
+        + 'got a value of class `Int`.'));
+  });
+
+  test('are held to the bound on strings, counted in UTF-16 code units', () => {
+    const error =
+      new FlanRuntimeError('Text too long: more than 4 UTF-16 code units.');
+
+    StringUtil._testing_withMaxLength(4, () => {
+      expect(str('ab')._model_append(str('\u{1f389}')).value)
+        .toBe('ab\u{1f389}');
+      expect(() => str('abc')._model_append(str('\u{1f389}'))).toThrow(error);
+      expect(() => str('abc')._model_concat(str('de'))).toThrow(error);
+    });
+  });
+});
+
 describe('FabricString `split`', () => {
   test.each`
     label                            | value                     | sep           | pieces
