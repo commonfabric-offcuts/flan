@@ -113,11 +113,6 @@ export class FabricBreaker extends FabricObject {
   // Instance members
   //
 
-  /** @returns {boolean} Whether the block which made this is unfinished. */
-  get active() {
-    return this.#active;
-  }
-
   /**
    * @returns {boolean} Whether this is a vat's exit breaker (see
    * {@link FabricBreaker.makeExit}).

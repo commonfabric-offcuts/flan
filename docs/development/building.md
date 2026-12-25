@@ -730,10 +730,11 @@ is in place (see "Scopes"), so that one message lists anything missing.
   manual as a site" below), and runs part of the conformance suite against the
   standalone binary: the `cli/` area, and the command lines that only a shell
   can run (`--shell-only`; see "Conformance" below); and its `flan` commands
-  against the Rust `flan` (`--rust --flan-only`; likewise). The unit tests run
-  the rest of the suite in-process, in Node and in the browser, through the
-  library's `Fvi.run()`, in a few seconds; through a binary, the suite starts a
-  process for each of its commands, and takes about three minutes.
+  against the Rust `flan` (`--rust --flan-only`; likewise), and against one
+  which collects garbage at every chance (likewise). The unit tests run the rest
+  of the suite in-process, in Node and in the browser, through the library's
+  `Fvi.run()`, in a few seconds; through a binary, the suite starts a process
+  for each of its commands, and takes about three minutes.
 * With `--full`, it runs the whole set, which takes about twenty minutes: it
   builds everything, the Rust WASM builds included, and besides the steps of the
   everyday set it runs the whole conformance suite against the standalone binary
@@ -819,8 +820,10 @@ steps, with networking denied as it is locally:
 * Unit tests (JS): `scripts/dev-test --node --browser`.
 * Rust: `scripts/dev-lint --rust`, `scripts/dev-test --rust`, and
   `scripts/dev-conformance --rust --flan-only` (see "The Rust `flan`" below),
-  after `scripts/dev-build --js` with `--rust-native`, or outside the
-  everyday set with `--rust`; they share one Cargo build.
+  and that again with the `flan` which collects garbage at every chance (see
+  "Collecting garbage at every chance" below), after `scripts/dev-build --js
+  --rust-gc-stress` with `--rust-native`, or outside the everyday set with
+  `--rust`; they share one Cargo build.
 * Editor grammars: `scripts/dev-check-editors`, with the runner's own C
   compiler.
 * Site: `scripts/dev-build-site`, with the runner's own C compiler. The job
@@ -1131,8 +1134,8 @@ line of the first entry whose output differs.
 ## Building
 
 ```
-scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--release] \
-    [--sea]
+scripts/dev-build [--clean] [--js] [--rust | --rust-native] \
+    [--rust-gc-stress] [--release] [--sea]
 ```
 
 JavaScript: assembles `src/flan-js` as a Node-resolvable tree under
@@ -1229,16 +1232,18 @@ built last:
   `Cargo.toml` says (`[profile.release]`). This is the one to use, and the one to
   time: a debug build's speed says nothing about that of the Rust.
 
-`--release` goes with `--rust`, with `--rust-native`, or with neither side
-named, and is an error where the options leave the Rust out (`--js` or `--sea`
-alone). The scripts which run what is in `out/flan-rust/`, such as
-`scripts/dev-conformance` and `scripts/dev-check-rust`, take either build, and
-their own `--build` makes a debug one.
+`--release` goes with `--rust`, `--rust-native`, or `--rust-gc-stress` (see
+"Collecting garbage at every chance" below), or with neither side named, and is
+an error where the options leave the Rust out (`--js` or `--sea` alone). The
+scripts which run what is in `out/flan-rust/`, such as `scripts/dev-conformance`
+and `scripts/dev-check-rust`, take either build, and their own `--build` makes a
+debug one.
 
-`--js`, `--rust`, or `--rust-native` builds just that side. `--clean` first
-removes everything in `out/` except what `scripts/dev-install-deps` installed
-there, so a clean build needs no network either. `scripts/dev-clean` removes all
-of `out/`, installed dependencies included; run the install step again after it.
+`--js`, `--rust`, `--rust-native`, or `--rust-gc-stress` builds just that.
+`--clean` first removes everything in `out/` except what
+`scripts/dev-install-deps` installed there, so a clean build needs no network
+either. `scripts/dev-clean` removes all of `out/`, installed dependencies
+included; run the install step again after it.
 
 ### Standalone binary
 
@@ -1381,8 +1386,9 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
     [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
-    [--xfail-update] [--flan-only] [--js-fvi] [--shell-only] [--jobs=<i>n</i>] \
-    [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
+    [--xfail-update] [--flan-only] [--js-fvi] [--gc-stress] [--shell-only] \
+    [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] \
+    [--flan=<i>path</i>] [--update]
 </pre>
 
 Runs the conformance cases in `conformance/` against the built `fvi`
@@ -1415,7 +1421,7 @@ command's process group is killed and reported as timed out (default `60`; `0`
 disables the timeout; positive values must round to at least `1` ms and fit in a
 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
 `--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
-JS build), and `--rust` and `--sea` as the chosen implementations need.
+JS build), and `--rust`, `--rust-gc-stress`, and `--sea` as the run needs.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
@@ -1487,6 +1493,31 @@ entries of both sides, and keeps those which still hold.
 A few commands pipe what `flan` writes through the suite's `quote`, which is an
 `fvi`, and so are listed for want of the Rust `fvi`. With `--js-fvi` as well,
 the JS `fvi` stands in for it, and those commands must pass.
+
+### Collecting garbage at every chance
+
+```
+scripts/dev-build --js --rust-native --rust-gc-stress
+scripts/dev-conformance --rust --flan-only --gc-stress
+```
+
+The Rust `flan` collects its own garbage, and has to tell its collector of each
+value which is still to be used. A value it forgets to tell of is lost only if a
+collection happens to come just then, so a run rarely shows the mistake. The
+`flan` which this builds, with the Cargo feature `gc-stress`, collects at every
+chance it has, and never uses again the place of what it collected. So a
+forgotten value is gone at once, and a program which goes on to use it ends with
+a panic. A forgotten vat ends before its time instead, which shows as an error
+in what the program writes.
+
+It's a build of its own, rather than something which an environment variable
+turns on, so that no other build can be made to do this, and because the suite
+gives its commands an environment without the variables that it was run with.
+
+The suite has only some of the ways that a value can be waiting. The unit test
+`collection_keeps_what_is_still_to_be_used` of `flan-exec` goes through them on
+purpose: add to it whatever comes to hold a value while something else is
+evaluated.
 
 ### Tidying the cases' files
 

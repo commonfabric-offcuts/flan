@@ -370,7 +370,7 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
             3,
             Box::new(move |args, ctx| {
                 let path = match &args[0] {
-                    RuntimeValue::Data(Value::String(s)) => s.clone(),
+                    RuntimeValue::Data(Value::String(s)) => s.to_one_form(),
                     _ => Wtf8String::from("-"),
                 };
                 let append = matches!(&args[1], RuntimeValue::Data(Value::Boolean(true)));
@@ -530,7 +530,7 @@ mod tests {
 
     use flan::exec::{ByteSource, FileOpenError, FileOpener, StreamReadError, StreamWriteError};
     use flan::tty::{Rgb, StreamFacts};
-    use flan::util::Wtf8String;
+    use flan::util::Wtf8Text;
 
     use crate::streams::{RawFdIo, RawFileIo, StandardStreams};
 
@@ -560,13 +560,13 @@ mod tests {
     struct DenyOpener;
 
     impl FileOpener for DenyOpener {
-        fn open_read(&self, _path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError> {
+        fn open_read(&self, _path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError> {
             Err(FileOpenError::new(Some("ENOENT".to_string())))
         }
 
         fn open_write(
             &self,
-            _path: &Wtf8String,
+            _path: &Wtf8Text,
             _append: bool,
         ) -> Result<Box<dyn flan::exec::StreamWriter>, FileOpenError> {
             Err(FileOpenError::new(Some("ENOENT".to_string())))

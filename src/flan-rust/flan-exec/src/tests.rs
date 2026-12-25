@@ -3440,6 +3440,121 @@ fn array_walks_keep_what_they_hold_through_a_collection_at_every_allocation() {
 }
 
 #[test]
+fn a_string_cut_from_wide_text_does_as_any_other() {
+    // Each use takes the string `s`, which is all ASCII, and long enough for a
+    // slice to share the storage of what it's cut from.
+    let uses = [
+        ("a_name_of_thirty_characters_xx", "s as Symbol"),
+        (
+            "a_name_of_thirty_characters_xx",
+            "(s as Symbol) == @a_name_of_thirty_characters_xx",
+        ),
+        ("a_name_of_thirty_characters_xx", "{ (s): 1 }"),
+        (
+            "a_name_of_thirty_characters_xx",
+            "{ a_name_of_thirty_characters_xx: 1 }[s]",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "{ a: 1 }.with(s, 2).without(s)",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "[s, s.length, s == \"a_name_of_thirty_characters_xx\"]",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "[\"a_name_of_thirty_characters_xx\"].locate(s)",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "[s.hash(@fid1), s.hash(@flan)]",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "`${s}${s}` == \"a_name_of_thirty_characters_xxa_name_of_thirty_characters_xx\"",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "messageOf(new Error(#core.problem.UnboundVariable@1 { reference: s }))",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "fval1.parse(\"[1\", path: s)",
+        ),
+        (
+            "[1, 2, { a_name: 3, b_name: 4 }]",
+            "[fval1.parse(s), flanCode.parse(s)]",
+        ),
+        ("[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]", "json.parse(s)"),
+        (
+            "import { json } from core:dataFormats",
+            "flanCode.parse(\"json\", prelude: s)",
+        ),
+        (
+            "core:aNameOfMoreThanTwentyTwoCharacters",
+            "vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, imports: [#core.flan.ast.Import@1 { source: s, namespace: @x }] })",
+        ),
+        ("  a line\\n  and another line  \\n", "`${s, trim: true}`"),
+        (
+            "#112233 is not a color, being too long",
+            "resolvePalette({ int: { color: s } }, @ansi16)",
+        ),
+    ];
+
+    for (text, body) in uses {
+        let run = |s: &str| {
+            let src = format!(
+                "import {{ messageOf }} from core:errors\n\
+                 import {{ flanCode, fval1, json }} from core:dataFormats\n\
+                 import {{ resolvePalette }} from core:tty\n\
+                 const cut = fn (s) => `猫${{s}}`[1..]\n\
+                 const use = fn (s) => {body}\n\
+                 unused const all = [cut, flanCode, fval1, json, resolvePalette]\n\
+                 => try {{ => `${{use({s})}}` }} catch (e) {{ => messageOf(e) }}"
+            );
+            eval_debug(&src, ParseMode::Program).0
+        };
+        let plain = run(&format!("\"{text}\""));
+        assert_eq!(run(&format!("cut(\"{text}\")")), plain, "{body}");
+    }
+}
+
+#[test]
+fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
+    // Each slice is all that refers to the functions in it, and calling one
+    // allocates. What a slice shares but doesn't show may be collected.
+    let src = r#"
+        const make = fn (n) => fn () => (fn () => n)()
+        const call = fn (unused i, f) => f()
+        let rest = [
+          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+        ].map(fn (unused i, n) => make(n))
+        const inner = rest[1..][0..!18]
+        let sums = []
+        while (rest.length > 0) {
+          let sum = 0
+          rest.forEach(fn (unused i, f) { sum += f() })
+          sums = [...sums, sum]
+          rest = rest[1..]
+        }
+        => [sums, inner.map(call), inner[1..].map(call)]
+    "#;
+    let (mut session, _) = new_session();
+    session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+    let res = session
+        .eval(src, Some("program"), ParseMode::Program)
+        .unwrap_or_else(|e| panic!("{}", session.format_error(&e, Some(src), None)))
+        .expect("non-void");
+    assert_eq!(
+        stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+        "[[210,209,207,204,200,195,189,182,174,165,155,144,132,119,105,90,74,57,39,20],\
+         [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],\
+         [3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]]"
+    );
+}
+
+#[test]
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique
@@ -5565,7 +5680,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     impl crate::FileOpener for MockOpener {
         fn open_read(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
         ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
             let key = path.to_string_lossy().into_owned();
             let data = self
@@ -5586,7 +5701,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
 
         fn open_write(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
             append: bool,
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             let key = path.to_string_lossy().into_owned();
@@ -5686,14 +5801,14 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
     impl crate::FileOpener for PanickingOpener {
         fn open_read(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
         ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
             panic!("opener should not be asked to read: {:?}", path);
         }
 
         fn open_write(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
             _append: bool,
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             panic!("opener should not be asked to write: {:?}", path);
@@ -7055,10 +7170,11 @@ fn stdin_source_name_vs_stream_name_across_rewindable_and_child_vat() {
 }
 
 #[test]
-fn collection_marks_the_values_which_continuations_hold() {
-    // Collects at every allocation. In each row, a function which `make()` makes is held by
+fn collection_keeps_what_is_still_to_be_used() {
+    // Collects at every chance. In each row, a function which `make()` makes is held by
     // nothing but what the row names while something else is evaluated, and is called afterward.
     const PRELUDE: &str = r##"
+import { flanCode, fval1 } from core:dataFormats
 import { arrayOf, from, union } from core:guards
 
 // Returns a function which returns `n`.
@@ -7107,8 +7223,36 @@ class Variable {
   public "get f"() => f()
 }
 
+// Returns what a vat gives out, of the given program and arguments.
+fn vatOf(program, ...args) => vats.make(flanCode.parse(program)).init(...args)
+
+// Reads a value of a stream of another vat's, which has the blobs `given` and then fails, and
+// whose marks fail to rewind. Returns what the function in the problem does. The `release()` of
+// a mark makes things and drops them.
+fn failOf(...given) {
+  const stream = vatOf("""
+    fn work() { let i = 0; while (i < 3) { i = [fn () => i].length + i } }
+    fn make(n) => fn () => n
+    class Mark { public release() { work() }; public rewind() { throw #a@1(make(1)) } }
+    class Stream {
+      let given
+      constructor(given) {}
+      public "get location"() => { byte: 0, column: 1, line: 1 }
+      public mark() => new Mark()
+      public readSome(-) {
+        if (given.length == 0) { throw #a@1(make(1)) }
+        const next = given[0]
+        given = given[1..]
+        return next
+      }
+    }
+    => fn (given) => new Stream(given)
+    """)(given)
+  return try { fval1.reader(stream).read(); => @none } catch (e) { => (e.problem.payload)() }
+}
+
 // Uses everything, as each row uses a few.
-unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable]
+unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable, flanCode, fval1, vatOf, failOf]
 "##;
     let rows = [
         // What a call or an operator has, as the rest of it is evaluated.
@@ -7222,6 +7366,155 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
             r#"`${[1, 2], array: { map: fn (-, x) => work(x), sep: "," }}${[make(3)], array: { map: fn (-, f) => f(), sep: "," }}`"#,
             r#""1,23""#,
         ),
+        // What's on its way out, as a `finally` runs.
+        (
+            "result, kept by `finally`",
+            "(fn () { try { return make(1) } finally { work(0) } })()()",
+            "1",
+        ),
+        (
+            "value of a `break`, kept by `finally`",
+            "(block k { try { break k (make(1)) } finally { work(0) } })()",
+            "1",
+        ),
+        (
+            "value of another function's `break`, kept by `finally`",
+            "(block k { [0].forEach(fn (-, -) { try { break k (make(1)) } finally { work(0) } }) })()",
+            "1",
+        ),
+        (
+            "value of a `try`, kept by `finally`",
+            "(try { => make(1) } finally { work(0) })()",
+            "1",
+        ),
+        (
+            "error, kept by `finally`",
+            "try { try { throw { #a@1(make(1)) } } finally { work(0) } } catch (e) { => (e.problem.payload)() }",
+            "1",
+        ),
+        // Classes.
+        (
+            "receiver of a call through `super`",
+            r#"(new (class extends Held { constructor(f) { super(f) }; public both(n) => super."op +"(n) })(make(1))).both(work(0))"#,
+            "1",
+        ),
+        (
+            "object of a call through `super`",
+            "(new (class extends Held { constructor(f) { super(f) }; public with(g) => super.with(work(g)) })(make(1))).with(make(2))",
+            "[1,2]",
+        ),
+        (
+            "class, as its static constructor runs",
+            r#"(class { static const f = make(1); static { work(0) }; static public "get f"() => f() }).f"#,
+            "1",
+        ),
+        (
+            "class extended, as its subclass is made",
+            r#"(new (class extends (work(class { public "get f"() => 1 })) { static { work(0) } })()).f"#,
+            "1",
+        ),
+        // What a built-in method which calls back has.
+        (
+            "function called back",
+            "[1, 2].map((fn (m) => fn (-, n) => work(m() + n))(make(1)))",
+            "[2,3]",
+        ),
+        (
+            "array walked by `forEach()`",
+            "(fn () { let sum = 0; [make(1), make(2)].forEach(fn (-, f) { work(0); sum += f() }); return sum })()",
+            "3",
+        ),
+        (
+            "array walked by `filter()`",
+            "[make(1), make(2)].filter(fn (-, f) => work(f() == 2))[0]()",
+            "2",
+        ),
+        (
+            "array walked by `map()`",
+            "[make(1), make(2)].map(fn (-, f) => work(f()))",
+            "[1,2]",
+        ),
+        (
+            "array made by `map()`",
+            "[1, 2].map(fn (-, n) => make(work(n))).map(fn (-, f) => f())",
+            "[1,2]",
+        ),
+        (
+            "record walked by `forEach()`",
+            "(fn () { let sum = 0; { a: make(1), b: make(2) }.forEach(fn (-, f) { work(0); sum += f() }); return sum })()",
+            "3",
+        ),
+        (
+            "record walked by `filter()`",
+            "{ a: make(1), b: make(2) }.filter(fn (-, f) => work(f() == 2))[@b]()",
+            "2",
+        ),
+        (
+            "record walked by `map()`",
+            "{ a: make(1), b: make(2) }.map(fn (-, f) => work(f()))",
+            "{a:1,b:2}",
+        ),
+        (
+            "record made by `map()`",
+            "{ a: 1, b: 2 }.map(fn (-, n) => make(work(n))).map(fn (-, f) => f())",
+            "{a:1,b:2}",
+        ),
+        (
+            "array of a hole of a template",
+            r#"`${[make(1), make(2)], array: { map: fn (-, f) => work(f()), sep: "," }}`"#,
+            r#""1,2""#,
+        ),
+        (
+            "separator's function of a hole of a template",
+            r#"`${[1, 2], array: { map: (fn (m) => fn (-, n) => work(m() + n))(make(1)), sep: "," }}`"#,
+            r#""2,3""#,
+        ),
+        // More of guards and coercions.
+        (
+            "item of `.assertAccepts()`",
+            "(fn (f) { from(fn (g) => work(g() == 1)).assertAccepts(f); return f() })(make(1))",
+            "1",
+        ),
+        (
+            "guard of `.assertAccepts()`",
+            "(fn () { from((fn (m) => fn (g) => work(g() == m()))(make(1))).assertAccepts(make(1)); return 1 })()",
+            "1",
+        ),
+        (
+            "object coerced to a class of a vat",
+            r#"(make(1) as vatOf(`class C { const f; constructor(f) {}; public give() => f; static public "op as from"(f) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return new C(f) } }; => C`)).give()()"#,
+            "1",
+        ),
+        (
+            "class of a vat which an object coerces to",
+            r#"(new (class { public "op as"(cls) => new (work(cls))(make(1)) })() as vatOf(`class C { const f; constructor(f) {}; public give() => f }; => C`)).give()()"#,
+            "1",
+        ),
+        // Definitions, and vats.
+        (
+            "functions and classes which refer to each other",
+            r#"(fn () { fn one() => new Two().f; class Two extends (work(Object)) { public "get f"() => three() }; fn three() => 1; return one() })()"#,
+            "1",
+        ),
+        (
+            "vat, as it is made",
+            "vatOf(`const f = (fn (n) => fn () => n)(1); let i = 0; while (i < 3) { i = [i + 1].length + i }; => fn () => f()`)()",
+            "1",
+        ),
+        (
+            "argument of a vat's making",
+            r#"vatOf("fn main(f) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return f }", make(1))()"#,
+            "1",
+        ),
+        (
+            "vat which calls another",
+            r#"vats.make(flanCode.parse(`fn main() => fn (n) { const f = fn () => n; const inner = vats.make(flanCode.parse("fn main(n) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return n }")).init(n); return f() + inner }`), grant: { :flanCode, :vats }).init()(1)"#,
+            "2",
+        ),
+        // What fails a read of another vat's stream, as the marks are released.
+        ("error of a first read", "failOf()", "1"),
+        ("error of a later read", "failOf(#0x[5b], #0x[31])", "1"),
+        ("error of a rewind", "failOf(#0x[31 20 31])", "1"),
     ];
     for (what, expr, expected) in rows {
         let src = format!("{PRELUDE}\n=> {expr}");

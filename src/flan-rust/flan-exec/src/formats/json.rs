@@ -14,7 +14,7 @@ use flan_fval1::{
     ByteChunkSource, FIRST_PIECE_SIZE, Layout, MAX_DEPTH, OutputSink, STREAM_BLOCK_SIZE, SpanKind,
     StreamOrigin, StreamParseError, StreamUtf8Buf, SyntaxError, SyntaxLocation,
 };
-use flan_util::{Wtf8Buf, Wtf8String, decode_wtf8_next, visible_of_wtf8_bytes};
+use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, decode_wtf8_next, visible_of_wtf8_bytes};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -46,7 +46,7 @@ pub(super) fn json_float_text(x: f64) -> String {
 /// surrogate pair, because JSON would read the adjacent `\u` escapes back as
 /// a single supplementary code point.
 pub(super) fn json_string_text(
-    s: &Wtf8String,
+    s: &Wtf8Text,
     format_name: &'static str,
 ) -> Result<String, RuntimeError> {
     if s.has_split_surrogate_pair() {
@@ -234,13 +234,13 @@ pub(super) fn write_json_value(
                             continue;
                         }
                         let len = arr.len();
-                        let entries = arr.entries();
+                        let entries: Vec<_> = arr.entries().collect();
                         let has_hole = arr.size() != len;
                         let prefix_len = if has_hole {
                             entries
                                 .iter()
                                 .enumerate()
-                                .take_while(|(i, (idx, _))| *idx == *i)
+                                .take_while(|(i, (idx, _))| idx == i)
                                 .count()
                         } else {
                             entries.len()
@@ -278,7 +278,7 @@ pub(super) fn write_json_value(
                                 ));
                             }
                             stack.push(JsonWriteTask::Val {
-                                val: ValRef::Runtime(&entries[i].1),
+                                val: ValRef::Runtime(entries[i].1),
                                 indent_level: indent_level + 1,
                                 depth: next_depth,
                             });
@@ -1279,7 +1279,7 @@ fn decode_plain_json_node(root: JsonNode) -> Result<Value, SyntaxError> {
             JsonNode::Null => Some(Value::Null),
             JsonNode::Bool(b) => Some(Value::Boolean(*b)),
             JsonNode::Number { value, .. } => Some(Value::Float(*value)),
-            JsonNode::String(s) => Some(Value::String(std::mem::take(s))),
+            JsonNode::String(s) => Some(Value::string(std::mem::take(s))),
             JsonNode::Array(items) => {
                 stack.push(PlainDecodeFrame::Array {
                     items: std::mem::take(items).into_iter(),

@@ -744,7 +744,7 @@ impl Reader {
         let v = rec_get(rec, field).expect("checked field present");
         self.push_static(field);
         let res = match v {
-            Value::String(s) => Ok(s.clone()),
+            Value::String(s) => Ok(s.to_one_form()),
             _ => Err(err_field_form(self.cur_path(), "a `string`", &got_value(v))),
         };
         self.pop_steps(1);
@@ -1329,7 +1329,11 @@ impl Reader {
             NodeKind::Import => {
                 let source_val = rec_get(rec, "source").expect("required");
                 let source = match source_val {
-                    Value::String(s) if s.as_ascii().is_some_and(is_import_source) => s.clone(),
+                    Value::String(s) => Some(s.to_one_form()),
+                    _ => None,
+                };
+                let source = match source {
+                    Some(s) if s.as_ascii().is_some_and(is_import_source) => s,
                     _ => {
                         self.push_static("source");
                         let err = err_field_form(

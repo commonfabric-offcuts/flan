@@ -23,7 +23,7 @@ use flan::exec::{
     io_error_to_stream_error,
 };
 use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
-use flan::util::Wtf8String;
+use flan::util::Wtf8Text;
 
 use crate::errno::{errno_code_of, path_to_os};
 
@@ -1109,10 +1109,7 @@ pub struct OpenedOutputFile {
 
 /// Opens a host file for writing (creating if absent, truncating unless
 /// `append` is `true`) and detects whether it targets a terminal.
-pub fn open_output_file(
-    path: &Wtf8String,
-    append: bool,
-) -> Result<OpenedOutputFile, FileOpenError> {
+pub fn open_output_file(path: &Wtf8Text, append: bool) -> Result<OpenedOutputFile, FileOpenError> {
     let os_path = path_to_os(path);
     let file = OpenOptions::new()
         .write(true)
@@ -1138,7 +1135,7 @@ impl OsFileOpener {
 }
 
 impl FileOpener for OsFileOpener {
-    fn open_read(&self, path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError> {
+    fn open_read(&self, path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError> {
         let os_path = path_to_os(path);
         let file = File::open(os_path).map_err(|e| FileOpenError::new(Some(errno_code_of(&e))))?;
         Ok(Box::new(OsFileReader {
@@ -1151,7 +1148,7 @@ impl FileOpener for OsFileOpener {
 
     fn open_write(
         &self,
-        path: &Wtf8String,
+        path: &Wtf8Text,
         append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
         let opened = open_output_file(path, append)?;

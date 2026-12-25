@@ -17,6 +17,7 @@ mod runtime_value;
 mod session;
 mod site;
 mod source;
+mod stack;
 mod streams;
 mod system_iotas;
 mod system_modules;
@@ -32,14 +33,15 @@ pub use heap::{BreakerHandle, FuncHandle};
 pub use runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, DebuggerFormatHandle, DebuggerHandle,
     HostFnCallback, HostFnContext, HostFnHandle, IoStreamWriter, IotaObject, NoTerminalFacility,
-    OutputStreamHandle, RuntimeMessageObject, RuntimePickleObject, RuntimeRecordObject,
-    RuntimeValue, SparseRuntimeArray, StreamWriteError, StreamWriter, TerminalFacility,
-    TerminalHandle, io_error_to_stream_error, stringify_runtime_debug, stringify_runtime_fval1,
-    write_runtime_debug,
+    OutputStreamHandle, RuntimeEntries, RuntimeMessageObject, RuntimePickleObject,
+    RuntimeRecordObject, RuntimeValue, SparseRuntimeArray, StreamWriteError, StreamWriter,
+    TerminalFacility, TerminalHandle, io_error_to_stream_error, stringify_runtime_debug,
+    stringify_runtime_fval1, write_runtime_debug,
 };
 pub use session::{
     EvalError, HostGrants, InterruptSource, Session, SystemProgramOutcome, is_fval1_ast_source,
 };
+pub use stack::spawn_evaluator;
 pub use streams::{
     ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
     IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,

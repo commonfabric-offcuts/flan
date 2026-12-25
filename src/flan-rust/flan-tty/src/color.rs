@@ -229,7 +229,8 @@ impl Color {
                 value.value_type().class_name()
             ));
         };
-        let Some(text) = s.as_ascii() else {
+        let text = s.to_one_form();
+        let Some(text) = text.as_ascii() else {
             return Err(format!(
                 "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
                 content_of_wtf8(s)
@@ -255,7 +256,7 @@ impl Color {
 
     /// Converts this color to a [`Value::String`].
     pub fn to_value(self) -> Value {
-        Value::String(Wtf8String::from(self.to_text()))
+        Value::string(self.to_text())
     }
 
     /// Appends SGR parameters for this color (foreground if `foreground`, else
@@ -348,7 +349,7 @@ impl DepthColor {
     pub fn from_value(value: &Value) -> Result<Self, String> {
         match value {
             Value::String(s) => {
-                let color = s.as_ascii().and_then(Color::parse).ok_or_else(|| {
+                let color = s.to_one_form().as_ascii().and_then(Color::parse).ok_or_else(|| {
                     format!(
                         "Invalid color: `\"{}\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).",
                         content_of_wtf8(s)
@@ -380,7 +381,7 @@ impl DepthColor {
 
                 for (key, member) in rec.iter() {
                     let parsed = match member {
-                        Value::String(s) => s.as_ascii().and_then(Color::parse),
+                        Value::String(s) => s.to_one_form().as_ascii().and_then(Color::parse),
                         _ => None,
                     };
                     match key.as_ascii() {

@@ -1261,7 +1261,7 @@ impl<'b, 'a> Parser<'b, 'a> {
 
     fn leaf_from(&self, token: &Token) -> Result<Option<Value>, SyntaxError> {
         match &token.kind {
-            TokenKind::String(s) => Ok(Some(Value::String(s.clone()))),
+            TokenKind::String(s) => Ok(Some(Value::string(s.clone()))),
             TokenKind::Symbol(s) => Value::symbol(s.clone()).map(Some).map_err(|_| {
                 SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.location_at(token.pos))
             }),

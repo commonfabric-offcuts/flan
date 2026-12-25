@@ -6,21 +6,8 @@
  * ended vat, which gives its caller what the caller is to have.
  */
 export class VatUnwind {
-  /**
-   * @type {*} What is on its way past the ended vat, to something further out:
-   * a breaker's escape, or what ends a vat which a host made itself; or `null`
-   * for nothing.
-   */
-  passing;
-
-  /**
-   * Constructs an instance.
-   *
-   * @param {*} passing What is on its way past the ended vat, or `null` for
-   *   nothing.
-   */
-  constructor(passing) {
-    this.passing = passing;
+  /** Constructs an instance. */
+  constructor() {
     Object.freeze(this);
   }
 

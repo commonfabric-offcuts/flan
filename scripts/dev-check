@@ -17,7 +17,7 @@
 # area and those command lines (`dev-conformance --shell-only`), and runs the
 # suite's `flan` commands through the Rust `flan`, which must fail on exactly
 # those listed as not supported yet (`dev-conformance --rust --flan-only`, a
-# few seconds).
+# few seconds), and again through one which collects garbage at every chance.
 #
 # `--full` runs the whole set, which takes about twenty minutes: it builds
 # everything (the Rust WASM builds included), runs the whole conformance suite
@@ -152,9 +152,9 @@ echo ''
 run-step dev-check-network
 
 if (( doFull )); then
-    run-step dev-build --js --sea --rust
+    run-step dev-build --js --sea --rust --rust-gc-stress
 else
-    run-step dev-build --js --sea --rust-native
+    run-step dev-build --js --sea --rust-native --rust-gc-stress
 fi
 run-step dev-lint
 run-step dev-typecheck
@@ -172,6 +172,7 @@ else
     run-step dev-conformance --sea --shell-only
 fi
 run-step dev-conformance --rust --flan-only
+run-step dev-conformance --rust --flan-only --gc-stress
 
 if (( doFull )); then
     run-update-step dev-conformance --update --js

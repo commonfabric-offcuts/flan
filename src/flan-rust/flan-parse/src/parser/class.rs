@@ -2269,7 +2269,9 @@ pub(super) fn rewrite_all_state_refs(
                             if is_class_meth {
                                 None
                             } else if name.starts_with("get ") && args.is_empty() {
-                                let member = name.slice_code_points(4, name.code_point_len());
+                                let member = name
+                                    .slice_code_points(4, name.code_point_len())
+                                    .to_one_form();
                                 if info.cvars.contains(&member)
                                     || info.static_funcs.contains(&member)
                                 {
@@ -2306,7 +2308,9 @@ pub(super) fn rewrite_all_state_refs(
                             if is_class_meth {
                                 None
                             } else if name.starts_with("get ") && args.is_empty() {
-                                let member = name.slice_code_points(4, name.code_point_len());
+                                let member = name
+                                    .slice_code_points(4, name.code_point_len())
+                                    .to_one_form();
                                 if info.cvars.contains(&member)
                                     || info.static_funcs.contains(&member)
                                 {
@@ -2358,7 +2362,9 @@ pub(super) fn rewrite_all_state_refs(
                                 target, name, span, ..
                             },
                         ) => {
-                            let member = name.slice_code_points(4, name.code_point_len());
+                            let member = name
+                                .slice_code_points(4, name.code_point_len())
+                                .to_one_form();
                             Expr::StaticRef {
                                 target: take_box(target),
                                 name: member,
@@ -2403,7 +2409,9 @@ pub(super) fn rewrite_all_state_refs(
                             else {
                                 unreachable!();
                             };
-                            let member = name.slice_code_points(4, name.code_point_len());
+                            let member = name
+                                .slice_code_points(4, name.code_point_len())
+                                .to_one_form();
                             Expr::StaticRef {
                                 target: take_box(target),
                                 name: member,

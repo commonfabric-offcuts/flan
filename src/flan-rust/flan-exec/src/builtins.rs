@@ -13,7 +13,7 @@ use flan_data_model::{
 };
 use flan_fval1::{Layout, MAX_DEPTH};
 use flan_tty::{ColorMode, DepthColor, default_palette_record};
-use flan_util::{Wtf8String, list_of, visible_of, visible_of_wtf8};
+use flan_util::{Wtf8String, Wtf8Text, list_of, visible_of, visible_of_wtf8};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -369,10 +369,10 @@ fn call_errors_message_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, Ev
         other => other,
     };
     let msg = problem_message_of(target)?;
-    Ok(Some(RuntimeValue::Data(Value::String(msg))))
+    Ok(Some(RuntimeValue::Data(Value::string(msg))))
 }
 
-fn position_of_wtf8(text: &Wtf8String, index: usize) -> (usize, usize) {
+fn position_of_wtf8(text: &Wtf8Text, index: usize) -> (usize, usize) {
     let mut line = 1usize;
     let mut column = 1usize;
     let mut prev = 0u32;
@@ -468,7 +468,7 @@ fn call_errors_location_of(
         let length = parse_span_int("length")?;
         let path = match lookup_field("path") {
             None => None,
-            Some(RuntimeValue::Data(Value::String(s))) => Some(s),
+            Some(RuntimeValue::Data(Value::String(s))) => Some(s.into()),
             Some(_) => {
                 return Err(fn_arg_not_well_formed(
                     name,
@@ -481,7 +481,7 @@ fn call_errors_location_of(
         (path, start, length)
     };
 
-    let where_str = path.as_ref().map(visible_of_wtf8);
+    let where_str = path.as_ref().map(|path| visible_of_wtf8(path));
     let prefix = where_str.as_deref().unwrap_or("");
     let len = length.unwrap_or(0);
 
@@ -515,7 +515,7 @@ fn call_errors_location_of(
         }
     };
 
-    Ok(formatted.map(|s| RuntimeValue::Data(Value::String(Wtf8String::from(s)))))
+    Ok(formatted.map(|s| RuntimeValue::Data(Value::string(s))))
 }
 
 fn call_tty_mode_of(arg: &RuntimeValue) -> Result<Option<RuntimeValue>, EvalError> {
@@ -567,7 +567,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.as_ascii().and_then(flan_tty::Color::parse)
+                        if s.to_one_form().as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Ansi16(_)))
                 ) {
                     return "Invalid color: `ansi16` must be a standard color name.".to_string();
@@ -577,7 +577,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.as_ascii().and_then(flan_tty::Color::parse)
+                        if s.to_one_form().as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Xterm256(_)))
                 ) {
                     return "Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.".to_string();
@@ -587,7 +587,7 @@ fn check_runtime_depth_color_error(m: &BTreeMap<Wtf8String, RuntimeValue>) -> St
                 if !matches!(
                     member_val,
                     Some(Value::String(s))
-                        if s.as_ascii().and_then(flan_tty::Color::parse)
+                        if s.to_one_form().as_ascii().and_then(flan_tty::Color::parse)
                             .is_some_and(|c| matches!(c, flan_tty::Color::Rgb(_)))
                 ) {
                     return "Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).".to_string();

@@ -268,6 +268,84 @@ describe('FabricString with surrogates side by side', () => {
     }
   });
 
+  test('is the same string once it is indexed', () => {
+    const some = sequences.filter((points) => (points.length <= 3));
+
+    /**
+     * Makes a string, and indexes it.
+     *
+     * @param {Array<string>} points The code points.
+     * @returns {FabricString} The string.
+     */
+    const indexedOf = (points) => {
+      const result = stringOf(points);
+
+      result['_model_op []'](FabricInt.from(0));
+
+      return result;
+    };
+
+    const asIs = new FabricFunction(new FabricIota(-5n, 'asIs'), 2,
+      (index_unused, point) => point);
+
+    for (const a of some) {
+      const text = stringOf(a).text;
+
+      expect(indexedOf(a).text).toBe(text);
+      expect(indexedOf(a)._model_map(asIs).text).toBe(text);
+
+      for (const b of some) {
+        const same = (a === b);
+
+        expect(indexedOf(a).equals(indexedOf(b))).toBe(same);
+        expect(indexedOf(a).equals(stringOf(b))).toBe(same);
+        expect(stringOf(a).equals(indexedOf(b))).toBe(same);
+        expect(Math.sign(indexedOf(a).compare(indexedOf(b))))
+          .toBe(Math.sign(stringOf(a).compare(stringOf(b))));
+      }
+    }
+  });
+
+  test('slices a long string, and slices of it, by code point', () => {
+    const points = Array.from({ length: 70 }, (_unused, i) =>
+      ((i % 7) < POINTS.length) ? POINTS[i % 7] : String(i % 10));
+    const whole  = stringOf(points);
+
+    /**
+     * Checks a string, and slices of it, down to a small one.
+     *
+     * @param {FabricString} s The string.
+     * @param {number} from Where it starts in `points`.
+     * @param {number} to Where it ends there.
+     */
+    const check = (s, from, to) => {
+      const length = to - from;
+
+      expect(s.length).toBe(length);
+      expect(s.text).toBe(stringOf(points.slice(from, to)).text);
+
+      if (length > 5) {
+        for (const [start, end] of [[1, length], [0, length - 9], [3, 30]]) {
+          const last = Math.max(start, Math.min(end, length));
+
+          check(
+            /** @type {FabricString} */ (s['_model_op [..!]'](
+              FabricInt.from(start), FabricInt.from(last))),
+            from + start, from + last);
+        }
+      }
+    };
+
+    // Each slice of one is shorter by one at least, so what is left of the
+    // string is what bounds this.
+    check(/** @type {FabricString} */ (whole['_model_op [..!]'](
+      FabricInt.from(30), FabricInt.from(52))), 30, 52);
+    check(/** @type {FabricString} */ (whole['_model_op [..]'](
+      FabricInt.from(60))), 60, 70);
+    expect(whole['_model_op [..]'](FabricInt.from(1)).text)
+      .toBe(stringOf(points.slice(1)).text);
+  });
+
   test('has a JS string unless it has a split pair', () => {
     expect(stringOf(['\ud83d', '\uffff', '\ude00']).value)
       .toBe('\ud83d\uffff\ude00');

@@ -4,9 +4,8 @@ import {
 } from '@this/error';
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
-  FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
-  FabricInputStream, FabricOutputStream, FabricRewindableInputStream,
-  FabricTerminal, FabricVats
+  FabricError, FabricFileSystem, FabricForwarder, FabricInputStream,
+  FabricOutputStream, FabricRewindableInputStream, FabricTerminal, FabricVats
 } from '@this/std-core';
 
 import { CallSite } from '#p/CallSite';
@@ -332,7 +331,7 @@ export class VatSides {
 
     if (callerSide.ended) {
       // A built-in's cleanup, on the way out of the ended vat, calls nothing.
-      throw new VatUnwind(null);
+      throw new VatUnwind();
     } else if (handle?.ended) {
       throw handle.endedError();
     } else if (originSide.isBlocked) {
@@ -475,8 +474,7 @@ export class VatSides {
    * if the calling vat has ended (being beneath the called one, or having been
    * ended during the call), that is a {@link VatUnwind}, which its code cannot
    * catch. So the first code to observe an ending is that of the nearest caller
-   * which has not itself ended, as `VatEnded`; and for a vat which a host made
-   * itself, that is the host, which gets what was thrown as it is.
+   * which has not itself ended, as `VatEnded`.
    *
    * @param {*} thrown What was thrown, which `Frames.state.unsettled` has too.
    * @param {VatSide} originSide The called vat.
@@ -484,11 +482,26 @@ export class VatSides {
    * @returns {*} What to throw.
    */
   static errorFor(thrown, originSide, callerSide) {
-    const result = VatSides.#settledErrorFor(thrown, originSide, callerSide);
+    VatSides.settle();
 
-    Frames.state.unsettled = null;
+    if (callerSide.ended) {
+      return new VatUnwind();
+    } else if (originSide.ended) {
+      return /** @type {VatHandle} */ (originSide.handle).endedError();
+    } else if (VatSides.#isOfCaller(thrown)) {
+      return thrown;
+    }
 
-    return result;
+    // An error which ends the call: as an `Error` of the called vat, then made
+    // again in the calling one.
+    const carrier = ErrorValues.carrierOf(thrown, originSide.iotaFactory);
+    const error   = (carrier instanceof FlanRuntimeError)
+      ? carrier.value
+      : null;
+
+    return (error instanceof FabricError)
+      ? VatSides.remade(error, originSide, callerSide).carrier
+      : thrown;
   }
 
   /**
@@ -535,7 +548,7 @@ export class VatSides {
    */
   static resultFor(result, originSide, callerSide) {
     if (callerSide.ended) {
-      throw new VatUnwind(null);
+      throw new VatUnwind();
     }
 
     return (result === null)
@@ -549,34 +562,21 @@ export class VatSides {
    * in settling one, deep in calls, and threw in its turn, which the next call
    * out, or the host, then settles with it. So each is noted, by means which
    * take no stack, before anything is done about it, until all is done.
-   *
-   * @returns {*} The one among them which ends a vat which a host made itself,
-   *   or `null` for none.
    */
   static settle() {
-    let result = null;
-
     for (let at = Frames.state.unsettled; at !== null; at = at.outer) {
-      const { side: { handle }, thrown } = at;
-      const ending = (thrown instanceof VatUnwind) ? thrown.passing : thrown;
-
-      handle?.endFor(thrown);
-
-      if ((ending !== null) && ErrorValues.endsVat(ending)
-          && ((handle === null) || (ending !== thrown))) {
-        result = ending;
-      }
+      at.side.handle?.endFor(at.thrown);
     }
 
-    return result;
+    Frames.state.unsettled = null;
   }
 
   /**
    * Does what {@link #errorOfCall} does, for an error which is an `Error`
-   * already, as one is which the system makes: `VatEnded`, where the object is
-   * itself a forwarder for one of a vat which has ended (or is a `Vat`), and
-   * what a `core:` function written in Flan raises. It has the frames of that
-   * function's code, if any, before those of the call.
+   * already, as one is which the system makes: that of a call which a built-in
+   * object of the vat (a `Vat`, say) made into another which has ended or is
+   * blocked, and what a `core:` function written in Flan raises. It has the
+   * frames of that function's code, if any, before those of the call.
    *
    * @param {FabricError} error The error.
    * @param {VatSide} from The object's vat.
@@ -853,58 +853,6 @@ export class VatSides {
     }
 
     return to.setLocal(object, local);
-  }
-
-  /**
-   * Does what {@link #errorFor} does, but for noting that all is settled.
-   *
-   * @param {*} thrown What was thrown.
-   * @param {VatSide} originSide The called vat.
-   * @param {VatSide} callerSide The calling vat.
-   * @returns {*} What to throw.
-   */
-  static #settledErrorFor(thrown, originSide, callerSide) {
-    const { handle } = originSide;
-    let   passing    = VatSides.settle();
-
-    if (passing !== null) {
-      // It is on its way to the host, and nothing takes the place of it.
-    } else if (thrown instanceof VatUnwind) {
-      passing = thrown.passing;
-    } else if (FabricBreaker.escapeBreakerElseNull(thrown) !== null) {
-      passing = thrown;
-    }
-
-    const breaker = FabricBreaker.escapeBreakerElseNull(passing);
-
-    if ((passing !== null) && (breaker === null)) {
-      // What ends a vat which a host made itself, on its way to the host. Every
-      // vat is beneath that one, so each on the way ends.
-      callerSide.handle?.end();
-    }
-
-    if (callerSide.ended) {
-      return new VatUnwind(passing);
-    } else if ((passing !== null) && (breaker?.active ?? true)) {
-      return passing;
-    } else if (handle?.ended) {
-      return handle.endedError();
-    }
-
-    if (VatSides.#isOfCaller(thrown)) {
-      return thrown;
-    }
-
-    // An error which ends the call: as an `Error` of the called vat, then made
-    // again in the calling one.
-    const carrier = ErrorValues.carrierOf(thrown, originSide.iotaFactory);
-    const error   = (carrier instanceof FlanRuntimeError)
-      ? carrier.value
-      : null;
-
-    return (error instanceof FabricError)
-      ? VatSides.remade(error, originSide, callerSide).carrier
-      : thrown;
   }
 
   static {

@@ -5,8 +5,8 @@ use std::process::ExitCode;
 
 use flan_host::fvi::run_process;
 use flan_host::grants::ProcessFacts;
+use flan_host::run::run_cli;
 
 fn main() -> ExitCode {
-    let facts = ProcessFacts::detect();
-    ExitCode::from(run_process(facts))
+    run_cli(|| run_process(ProcessFacts::detect()))
 }

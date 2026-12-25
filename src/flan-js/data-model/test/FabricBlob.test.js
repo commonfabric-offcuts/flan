@@ -53,6 +53,57 @@ describe('FabricBlob.copyInto()', () => {
   });
 });
 
+describe('slices', () => {
+  const LENGTH = 4096;
+  const int    = (n) => new FabricInt(BigInt(n));
+  const whole  = new FabricBlob(
+    Uint8Array.from({ length: LENGTH }, (_unused, i) => (i * 7) & 0xff));
+  const slice  = (blob, start, end) =>
+    blob['_model_op [..!]'](int(start), int(end));
+  const isShared = (blob) => {
+    const bytes = blob._unsafe_borrowBuffer();
+
+    return bytes.length !== bytes.buffer.byteLength;
+  };
+
+  test('slices of slices are as blobs made otherwise', () => {
+    const places = [0, 1, 1023, 1024, 2047, 2048, 2049, 4000, LENGTH];
+    let   shared = 0;
+
+    for (const start of places) {
+      for (const end of places.filter((n) => n >= start)) {
+        const one = slice(whole, start, end);
+
+        for (const from of places.filter((n) => n <= one.length)) {
+          for (const to of [from, one.length - 1, one.length]) {
+            if (to >= from) {
+              const two      = slice(one, from, to);
+              const expected = new FabricBlob(
+                whole.value.slice(start + from, start + to));
+
+              expect(two.length).toBe(expected.length);
+              expect(two.equals(expected)).toBe(true);
+              expect(two.compare(expected)).toBe(0);
+              expect([...two.value]).toStrictEqual([...expected.value]);
+              shared += isShared(two) ? 1 : 0;
+            }
+          }
+        }
+      }
+    }
+
+    expect(shared).toBeGreaterThan(20);
+  });
+
+  test('shares at least half of the storage, and copies less', () => {
+    const half = slice(whole, 100, 100 + (LENGTH / 2));
+
+    expect(isShared(half)).toBe(true);
+    expect(isShared(slice(half, 0, half.length - 1))).toBe(false);
+    expect(isShared(slice(whole, 0, (LENGTH / 2) - 1))).toBe(false);
+  });
+});
+
 describe('FabricBlob._unsafe_borrowBuffer()', () => {
   test('returns the same array on every call, holding the value\'s bytes', () => {
     const given = new Uint8Array([1, 2, 3]);

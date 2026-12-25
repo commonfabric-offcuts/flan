@@ -12,7 +12,7 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::GeneralCategory;
 
 use crate::identifier::is_identifier;
-use crate::wtf8::{Wtf8String, decode_wtf8_next};
+use crate::wtf8::{Wtf8String, Wtf8Text, decode_wtf8_next};
 
 /// Returns `true` if `cp` is not a graphic character for message quoting:
 /// Unicode general category `C` (`Cc`, `Cf`, `Cs`, `Co`, `Cn`), `Zl`, `Zp`,
@@ -46,8 +46,8 @@ pub fn content_of(text: &str) -> String {
     format_code_points(text.chars().map(|ch| ch as u32), true)
 }
 
-/// Like [`content_of`], for a [`Wtf8String`] (including unpaired surrogates).
-pub fn content_of_wtf8(text: &Wtf8String) -> String {
+/// Like [`content_of`], for a [`Wtf8Text`] (including unpaired surrogates).
+pub fn content_of_wtf8(text: &Wtf8Text) -> String {
     format_code_points(text.code_points(), true)
 }
 
@@ -98,8 +98,8 @@ pub fn visible_of(text: &str) -> String {
     format_code_points(text.chars().map(|ch| ch as u32), false)
 }
 
-/// Like [`visible_of`], for a [`Wtf8String`] (including unpaired surrogates).
-pub fn visible_of_wtf8(text: &Wtf8String) -> String {
+/// Like [`visible_of`], for a [`Wtf8Text`] (including unpaired surrogates).
+pub fn visible_of_wtf8(text: &Wtf8Text) -> String {
     format_code_points(text.code_points(), false)
 }
 

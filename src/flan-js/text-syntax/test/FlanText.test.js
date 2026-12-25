@@ -74,6 +74,29 @@ describe('FlanText', () => {
     }
   });
 
+  test('`.pointsOf()` and `.ofPoints()` are each other\'s inverse', () => {
+    for (const points of SEQUENCES) {
+      const text = textOf(points);
+
+      expect(Array.from(FlanText.pointsOf(text))).toStrictEqual(points);
+      expect(FlanText.ofPoints(Uint32Array.from(points))).toBe(text);
+    }
+  });
+
+  test('`.ofPoints()` takes any number of code points', () => {
+    // Around the lengths at which it could go wrong to take them in pieces,
+    // with a split pair at each place near the end of one.
+    for (const length of [4094, 4095, 4096, 4097, 8192, 300000]) {
+      for (const end of [[], [0xd83d, 0xde00], [0xd83d, 0xffff, 0xde00]]) {
+        const points = [...new Array(length).fill(0x1f600), ...end, 0x61];
+        const text   = textOf(points);
+
+        expect(FlanText.ofPoints(Uint32Array.from(points)) === text).toBe(true);
+        expect(FlanText.pointsOf(text).length).toBe(points.length);
+      }
+    }
+  });
+
   test('`.compare()` orders by code point', () => {
     const some = SEQUENCES.filter((points) => (points.length <= 3));
 
@@ -143,6 +166,23 @@ describe('FlanText', () => {
     `('is $expected for the text $#', ({ text, expected }) => {
       expect(FlanText.isWellFormed(text)).toBe(expected);
     });
+  });
+
+  test('`.join()` does not look at a long text beside a short one', () => {
+    // See the test like this one of `TextBuilder`.
+    const text = 'x'.repeat(1000);
+    const long = /** @type {*} */ ({
+      length:     text.length,
+      charCodeAt: () => {
+        throw new Error('Looked at!');
+      },
+      toString:   () => text
+    });
+
+    for (const short of ['a', '\u6f22', '\u{1f600}', '\uffff', '\uffffa']) {
+      expect(FlanText.join(long, short)).toBe(`${text}${short}`);
+      expect(FlanText.join(short, long)).toBe(`${short}${text}`);
+    }
   });
 
   test('`.join()` makes the text of the code points of both, wherever a text is cut', () => {

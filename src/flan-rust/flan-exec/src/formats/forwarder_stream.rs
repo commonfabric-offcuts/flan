@@ -87,6 +87,15 @@ impl PendingFailure {
         )
     }
 
+    /// Returns what the garbage collector has to be told of while this failure waits.
+    fn held_value(&self) -> Option<RuntimeValue> {
+        match self {
+            Self::Error(e) => Some(RuntimeValue::Error(e.clone())),
+            Self::Break { val, .. } => val.clone(),
+            Self::Runtime(_) | Self::EndedVat(_) | Self::RootFatal(_) => None,
+        }
+    }
+
     fn from_subcall_err(outcome: SubcallOutcome) -> Self {
         match outcome {
             SubcallOutcome::Value(_) | SubcallOutcome::LackOfLocation => {
@@ -153,7 +162,13 @@ impl PublicMark {
         if host.is_caller_ended() {
             return Ok(());
         }
-        match self.call_release(host) {
+        let saved_roots = host.roots_len();
+        if let Some(held) = failure.and_then(PendingFailure::held_value) {
+            host.push_root(held);
+        }
+        let released = self.call_release(host);
+        host.truncate_roots(saved_roots);
+        match released {
             Ok(()) => Ok(()),
             Err(e) => {
                 if failure.is_none()
@@ -561,7 +576,7 @@ fn read_to_end_inner(
 ) -> Result<Option<RuntimeValue>, PendingFailure> {
     match df {
         DataFormatKind::String => read_whole_text(&fwd, DataFormatKind::String.name(), host)
-            .map(|(text, _)| Some(RuntimeValue::Data(Value::String(Wtf8String::from(text))))),
+            .map(|(text, _)| Some(RuntimeValue::Data(Value::string(text)))),
         DataFormatKind::FlanCode => {
             let (text, origin) = read_whole_text(&fwd, DataFormatKind::FlanCode.name(), host)?;
             parse_flan_code_text(&text, fwd.source_name(), origin)
@@ -1075,10 +1090,10 @@ pub(crate) fn read_format_reader(
         }
         ReaderKind::StringSeparated { newline } => {
             read_separated_string(&reader, &fwd, newline, host)
-                .map(|opt| opt.map(|s| RuntimeValue::Data(Value::String(Wtf8String::from(s)))))
+                .map(|opt| opt.map(|s| RuntimeValue::Data(Value::string(s))))
         }
         ReaderKind::StringTerminated { newline } => read_terminated_string(&fwd, newline, host)
-            .map(|opt| opt.map(|s| RuntimeValue::Data(Value::String(Wtf8String::from(s))))),
+            .map(|opt| opt.map(|s| RuntimeValue::Data(Value::string(s)))),
     };
     host.truncate_roots(saved_roots);
     res

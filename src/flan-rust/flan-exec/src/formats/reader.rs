@@ -335,7 +335,7 @@ pub(super) fn parse_flan_code_text(
         ParseError::Unsupported(u) => EvalError::Unsupported(u),
     };
 
-    let path_lossy = path.map(Wtf8String::to_string_lossy);
+    let path_lossy = path.map(|path| path.to_string_lossy());
     let prelude_scope = prelude_scope_bindings(&[]);
     let empty_top = HashMap::new();
     let opts = ParseOptions {
@@ -486,10 +486,10 @@ impl FormatReaderState {
             ReaderKind::Value(df) => self.read_value(df),
             ReaderKind::StringSeparated { newline } => self
                 .read_separated(newline)
-                .map(|opt| opt.map(|s| Value::String(Wtf8String::from(s)))),
+                .map(|opt| opt.map(Value::string)),
             ReaderKind::StringTerminated { newline } => self
                 .read_terminated(newline)
-                .map(|opt| opt.map(|s| Value::String(Wtf8String::from(s)))),
+                .map(|opt| opt.map(Value::string)),
         };
         if matches!(res, Err(EvalError::Interrupted)) {
             self.aborted = true;

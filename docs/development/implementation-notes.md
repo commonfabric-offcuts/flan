@@ -66,13 +66,27 @@ prefers this wherever it costs little.
 A Flan string is a sequence of code points, and may have a [split surrogate
 pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
 which no JS string can: the two halves side by side are the pair there. The JS
-implementation holds all text as JS strings nonetheless, a string's and a name's
+implementation makes all text as JS strings nonetheless, a string's and a name's
 alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
 mark, `U+FFFF`, between the halves, and is one to one, so that names go on
 serving as `Map` keys and as the names of JS properties, and equal texts are
-`===`. Nearly all text is its own form, and code which works by code point, or
-encodes, asks whether a text has a mark, and takes a slower way with one that
-has.
+`===`. Nearly all text is its own form, and code which encodes asks whether a
+text has a mark, and takes a slower way with one that has.
+
+A `string` value (`FabricString`) is made with a JS string in that form. In
+nearly every one, each code unit is a code point, so that the JS string can be
+indexed as it is. One with a surrogate in it, as text with an emoji has, cannot
+be. The first time that such a string is indexed, sliced, or searched, the JS
+string gives way to a `Uint32Array` of the code points, for good. That takes
+time in proportion to the length, once, and each index after it takes the same
+time wherever it is. Text which is only joined, compared, written, or asked for
+its length stays as it was made.
+
+The two are not kept side by side, since either is derived from the other, and
+that would be a [cache](coding-guidelines/README.md#caching). A string is held
+in one way at a time, and how it is held changes at most once. So what needs the
+text of an indexed string, to join or to write it, makes it of the code points
+each time. "[Slices](#slices)" says when a slice shares the array.
 
 What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
 or a template literal, which makes the pair, where `FlanText.join()` and
@@ -83,22 +97,72 @@ text. It runs programs which make text of text, from the generator `texts` of
 lead surrogate takes the place of the trail one, which nothing could take for a
 pair. A new way for a program to make text belongs in that generator.
 
-The Rust implementation holds all text as an array of its code points, in a
-type of its own (`Wtf8String`, in `flan-util`), so that a split pair is just two
-code points, and an index into a string is one into the array. The array has one
-of two widths, which the text decides: a byte for each code point where all of
-them are ASCII, and otherwise a `u32` for each. So text of ASCII, which is
-nearly all of it, takes no more room than in UTF-8, and is a Rust `str` as it
-stands; one other code point in a text makes the whole take 4 times that. Each
-text has only the one form, so that equality and hashing need not look past it.
-Whatever makes a string therefore goes through the type or its builder, which
-see to the form. Going to UTF-8 and back is for the edges: input, output, source
-text, and hashing.
+A join has to know whether the first text ends with one half and the second
+starts with the other, but not to look at both. In V8, a text which was just
+joined is a tree of its parts until something looks at it, and then all of it is
+copied. So a join looks at the shorter text first, and at the longer only if the
+shorter could have a half. Otherwise a program which builds a long text by
+adding to it in a loop would copy all of it at each step.
 
-`Wtf8String::as_ascii()` gives a text as a `str` only if it is ASCII. That suits
+The Rust implementation holds all text as an array of its code points, in types
+of its own (`Wtf8Text` and `Wtf8String`, in `flan-util`), so that a split pair
+is just two code points, and an index into a string is one into the array. The
+array has one of two widths, which the text decides: a byte for each code point
+where all of them are ASCII, and otherwise a `u32` for each. So text of ASCII,
+which is nearly all of it, takes no more room than in UTF-8, and is a Rust `str`
+as it stands; one other code point in a text makes the whole take 4 times that.
+What makes a string goes through the types or their builder, which see to the
+form. Going to UTF-8 and back is for the edges: input, output, source text, and
+hashing.
+
+A program's strings are of the type `Wtf8Text`. One which is a [slice](#slices)
+of wide text, and shares its storage, may be all ASCII and still be held as
+wide, since it is not looked at. So equality, order, and hashing go by the code
+points, whichever the form. Names are of the type `Wtf8String`, which is always
+of the one form. The compiler sees to the difference: only a `Wtf8String` has
+`as_ascii()`, and a string has to be made one first (`to_one_form()`).
+
+`as_ascii()` gives a text as a `str` only if it is ASCII. That suits
 a comparison with a name of the system's own. For text which may be anything,
 `to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily taken
 for no text, which goes wrong unnoticed.
+
+### Slices
+
+In Flan, going through a string, an array, or a `blob` by taking the rest of it
+at each step (`x = x[1..]`) is an ordinary way to work, so it is best not to
+copy all the rest each time. By the rule for this, a slice of more than 16 items
+which is at least half as long as the storage of what it is a slice of shares
+that storage, and has a start and an end of its own; any other slice is a copy.
+So a slice keeps at most twice as many items in memory as it shows, and going
+through the whole of a value copies little more than its length in all. The rule
+is one function in each implementation: `shares_storage()` in the Rust (in
+`flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
+the JS (in `@this/data-model`).
+
+In the Rust implementation, all three types go by the rule. In the JS one, it
+depends on what holds the items:
+
+* A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is
+  always a copy, since that takes less time than to get the length of the
+  storage.
+* A string goes by it if it is held as an array of its code points (see "[The
+  text of strings](#the-text-of-strings)"). If it is held as a JS string, then
+  whether a slice shares is up to the JS engine.
+* An array does not share. Each slice is a copy.
+
+The bound is on the number of items, and not on their size. A slice of an array
+of 17 elements or more may hide one which is large, and keep it in memory. In
+small arrays that is likely, as when each step of a program gives a large state
+and a few results beside it, and the program keeps the results, so those are
+always copied.
+
+What a slice shares is not to be observable. Each slice of an array is an array
+of its own, never "the same" as another by identity. In the Rust, the collector
+marks only the elements which a slice shows, since nothing can get at the others
+through it. An array which is all data is always held as data there, a slice
+too. So that finding this out takes no look at the whole slice each time, a
+slice of any other array records where the last thing in it is which isn't data.
 
 ## Flan's parsed form and its evaluation
 
@@ -637,6 +701,49 @@ classes (streams, the intrinsics, and so on); `@this/std-builtins`, above
 the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
 `Vat` uses both.
+
+### The Rust evaluator's stack
+
+The Rust evaluator is given a stack of 256 MiB, which is far more than the
+system gives a program by itself. The system sets aside only addresses for it,
+and memory as it is reached. (So far the evaluator keeps what it has left to do
+in memory of its own, and takes little of the stack. It is to become plain
+recursion, whose limits on the depth of calls this is enough for.)
+
+`flan` and `fvi` do all their work on such a stack, by `run_cli()` in
+`flan-host`, in a way that depends on the system:
+
+* **On macOS**, it is the main thread's. The CLIs' build scripts have the linker
+  give it that much.
+* **On Linux and others**, it is that of a thread which `spawn_evaluator()` in
+  `flan-exec` starts. The main thread waits for it, and does nothing else.
+* **On WASM**, it is whatever the WASM host gives.
+
+Another program which evaluates Flan, as a library, has the same choices:
+
+* **By `spawn_evaluator()`**, which is the usual one. The host makes its
+  `Session` on the new thread, does all its work with that there, and passes
+  only its results out, because a `Session` cannot go from one thread to
+  another.
+* **On a thread of its own making**, where it needs that. The host then sees to
+  it that the thread has as much stack.
+* **On WASM**, which has no threads, the host of the WASM is what decides.
+  `wasmtime` gives 512 KiB if it is not told, which is too little. 2 MiB is
+  enough: <code>wasmtime run -W max-wasm-stack=2097152</code>, or in a program
+  which embeds it, `Config::max_wasm_stack()`, with `Config::async_stack_size()`
+  larger than that by what the host's own functions need.
+
+A host which handles signals has one more thing to see to. They have to go to
+the thread which evaluates, since that is the one whose reads and writes they
+are to interrupt, and which blocks them while the terminal's settings change:
+
+* On Linux, the thread which waits blocks every signal, before it starts the
+  other, and the other puts back what was blocked. The system keeps a signal
+  which comes while every thread has it blocked, for the first to take it.
+* On macOS, that would lose signals: one which comes at such a time is kept for
+  the process's first thread alone. That is why the CLIs evaluate on the main
+  thread there. (`sigprocmask()` is no help. On macOS, it sets the mask of every
+  thread at once.)
 
 ## User-defined classes and their metaclasses
 

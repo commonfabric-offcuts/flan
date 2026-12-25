@@ -157,6 +157,20 @@ export class TimeCase {
       `const a = [${TimeCase.#list(n, String)}]; const b = [${TimeCase.#list(n, String)}]; => a == b`),
     new TimeCase('slices of an array, in turn', 4000, (n) =>
       `const a = [${TimeCase.#list(n, String)}]; let i = 0; let c = 0; while (i < ${n}) { c += a[i..i].length; i += 1 }; => c`),
+    new TimeCase('the rest of an array, again and again', 10000,
+      (n) => TimeCase.#rests(`[${TimeCase.#list(n, String)}]`)),
+    new TimeCase('the rest of an array with an object at its end', 10000,
+      (n) => TimeCase.#rests(`[${TimeCase.#list(n, String)}, Int]`)),
+    new TimeCase('all of an array but its last, again and again', 10000,
+      (n) => TimeCase.#rests(`[Int, ${TimeCase.#list(n, String)}]`, '0..!x.length - 1')),
+    new TimeCase('the rest of a string of ASCII, again and again', 60000,
+      (n) => TimeCase.#rests(`"${'a'.repeat(n)}"`)),
+    new TimeCase('the rest of a string with one other character', 20000,
+      (n) => TimeCase.#rests(`"${'a'.repeat(n)}\u{732b}"`)),
+    new TimeCase('all of a string but its last, again and again', 20000,
+      (n) => TimeCase.#rests(`"\u{732b}${'a'.repeat(n)}"`, '0..!x.length - 1')),
+    new TimeCase('the rest of a `blob`, again and again', 40000,
+      (n) => TimeCase.#rests(`#0x[${'00'.repeat(n)}]`)),
     new TimeCase('`locate` with `from:`, in turn', 4000, (n) =>
       `const a = [${TimeCase.#list(n, String)}]; let i = 0; let c = 0; while (i < ${n}) { c += a.locate(i, from: i); i += 1 }; => c`),
     new TimeCase('`split`', 150000,
@@ -193,6 +207,18 @@ export class TimeCase {
   static #list(count, itemOf, separator = ', ') {
     return Array.from({ length: count }, (_unused, i) => itemOf(i))
       .join(separator);
+  }
+
+  /**
+   * Makes a program which goes through a value by slicing it until nothing is
+   * left.
+   *
+   * @param {string} value The value, as Flan.
+   * @param {string} [range] What to take of `x` at each step.
+   * @returns {string} The program.
+   */
+  static #rests(value, range = '1..') {
+    return `let x = ${value}; let c = 0; while (x.length > 0) { x = x[${range}]; c += 1 }; => c`;
   }
 
   static {
