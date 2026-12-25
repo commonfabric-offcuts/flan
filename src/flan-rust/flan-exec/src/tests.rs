@@ -7344,7 +7344,7 @@ fn collection_keeps_what_is_still_to_be_used() {
     // Collects at every chance. In each row, a function which `make()` makes is held by
     // nothing but what the row names while something else is evaluated, and is called afterward.
     const PRELUDE: &str = r##"
-import { flanCode } from core:dataFormats
+import { flanCode, fval1 } from core:dataFormats
 import { arrayOf, from, union } from core:guards
 
 // Returns a function which returns `n`.
@@ -7396,8 +7396,33 @@ class Variable {
 // Returns what a vat gives out, of the given program and arguments.
 fn vatOf(program, ...args) => vats.make(flanCode.parse(program)).init(...args)
 
+// Reads a value of a stream of another vat's, which has the blobs `given` and then fails, and
+// whose marks fail to rewind. Returns what the function in the problem does. The `release()` of
+// a mark makes things and drops them.
+fn failOf(...given) {
+  const stream = vatOf("""
+    fn work() { let i = 0; while (i < 3) { i = [fn () => i].length + i } }
+    fn make(n) => fn () => n
+    class Mark { public release() { work() }; public rewind() { throw #a@1(make(1)) } }
+    class Stream {
+      let given
+      constructor(given) {}
+      public "get location"() => { byte: 0, column: 1, line: 1 }
+      public mark() => new Mark()
+      public readSome(-) {
+        if (given.length == 0) { throw #a@1(make(1)) }
+        const next = given[0]
+        given = given[1..]
+        return next
+      }
+    }
+    => fn (given) => new Stream(given)
+    """)(given)
+  return try { fval1.reader(stream).read(); => @none } catch (e) { => (e.problem.payload)() }
+}
+
 // Uses everything, as each row uses a few.
-unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable, flanCode, vatOf]
+unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable, flanCode, fval1, vatOf, failOf]
 "##;
     let rows = [
         // What a call or an operator has, as the rest of it is evaluated.
@@ -7671,6 +7696,10 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
             r#"vats.make(flanCode.parse(`fn main() => fn (n) { const f = fn () => n; const inner = vats.make(flanCode.parse("fn main(n) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return n }")).init(n); return f() + inner }`), grant: { :flanCode, :vats }).init()(1)"#,
             "2",
         ),
+        // What fails a read of another vat's stream, as the marks are released.
+        ("error of a first read", "failOf()", "1"),
+        ("error of a later read", "failOf(#0x[5b], #0x[31])", "1"),
+        ("error of a rewind", "failOf(#0x[31 20 31])", "1"),
     ];
     for (what, expr, expected) in rows {
         let src = format!("{PRELUDE}\n=> {expr}");

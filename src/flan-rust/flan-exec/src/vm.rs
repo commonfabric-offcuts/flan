@@ -4113,6 +4113,9 @@ impl<'a> Vm<'a> {
         let caller_vat = self.current_vat;
         let key = IdentityKey::Forwarder(fwd.uid());
         let origin = self.vats.lookup_origin(fwd.origin_vat(), key).cloned();
+        // Otherwise, the collector has taken what the forwarder stands for, as if nothing held the
+        // forwarder.
+        debug_assert!(origin.is_some() || self.vats.is_ended(fwd.origin_vat()));
         // A forwarder for an object of a vat which has ended crosses as an object of the vat
         // which has it. Yet a call by way of that vat is one into the ended vat, even while
         // the one between is blocked.
@@ -4125,12 +4128,6 @@ impl<'a> Vm<'a> {
         let name = BuiltInName::from(method_name.clone());
         self.check_vat_call(callee_vat, &name, call_site, &built_ins)?;
         let Some(origin) = origin else {
-            // Otherwise, the collector has taken what the forwarder stands for, as if nothing held
-            // the forwarder.
-            debug_assert!(
-                self.vats.is_ended(callee_vat),
-                "a forwarder has lost its object, though its vat lives"
-            );
             return Err(self.error_of_refused_call(callee_vat, &name, call_site, &built_ins));
         };
         let (pos_args, keywords) = cross_args(

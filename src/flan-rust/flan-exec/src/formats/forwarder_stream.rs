@@ -75,6 +75,14 @@ impl PendingFailure {
         matches!(self, Self::EndedVat(_) | Self::RootFatal(_))
     }
 
+    /// Returns what the garbage collector has to be told of while this failure waits.
+    fn held_value(&self) -> Option<RuntimeValue> {
+        match self {
+            Self::Error(e) => Some(RuntimeValue::Error(e.clone())),
+            Self::Runtime(_) | Self::EndedVat(_) | Self::RootFatal(_) => None,
+        }
+    }
+
     fn from_subcall_err(outcome: SubcallOutcome) -> Self {
         match outcome {
             SubcallOutcome::Value(_) | SubcallOutcome::LackOfLocation => {
@@ -140,7 +148,13 @@ impl PublicMark {
         if host.is_caller_ended() {
             return Ok(());
         }
-        match self.call_release(host) {
+        let saved_roots = host.roots_len();
+        if let Some(held) = failure.and_then(PendingFailure::held_value) {
+            host.push_root(held);
+        }
+        let released = self.call_release(host);
+        host.truncate_roots(saved_roots);
+        match released {
             Ok(()) => Ok(()),
             Err(e) => {
                 if failure.is_none()
