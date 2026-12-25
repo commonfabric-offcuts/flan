@@ -13,6 +13,7 @@ use flan_util::{Wtf8String, Wtf8Text};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayItem, ArrayItems};
+use crate::blob::FabricBlob;
 use crate::problem::{Problem, RuntimeError};
 use crate::record::FabricRecord;
 use crate::sha256::Sha256;
@@ -270,10 +271,12 @@ impl<T: ByteTarget> Fid1Writer<T> {
 
     /// Appends a complete tagged `blob`.
     #[inline]
-    pub fn write_blob(&mut self, bytes: &[u8]) {
+    pub fn write_blob(&mut self, blob: &FabricBlob) {
         self.write_byte(tags::BLOB);
-        self.write_leb128(bytes.len() as u64);
-        self.write_bytes(bytes);
+        self.write_leb128(blob.len() as u64);
+        for piece in blob.pieces() {
+            self.write_bytes(piece);
+        }
     }
 
     /// Appends a complete tagged `hash`.
@@ -527,7 +530,7 @@ pub fn hash_value(value: &Value, algorithm: &Wtf8String) -> Result<Value, Runtim
         }
         Some("sha256") => match value {
             Value::Blob(bytes) => {
-                let digest = Sha256::digest(bytes);
+                let digest = Sha256::digest(&bytes.to_bytes());
                 Value::hash("sha256", digest.as_slice())
             }
             _ => Err(RuntimeError::try_new(Problem::NotHashable {

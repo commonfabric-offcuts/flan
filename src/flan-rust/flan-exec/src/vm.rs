@@ -3163,7 +3163,7 @@ impl<'a> Vm<'a> {
         call: Visitor<'_, Self>,
     ) -> Evaluated {
         let mut out = Vec::with_capacity(source.len());
-        for (i, byte) in source.iter().enumerate() {
+        for (i, byte) in source.pieces().flatten().enumerate() {
             let byte = RuntimeValue::Data(Value::int(usize::from(*byte)));
             let result = call(self, Value::int(i), byte)?;
             if method == Visiting::Map {

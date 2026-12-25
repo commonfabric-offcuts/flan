@@ -110,39 +110,45 @@ code points. What makes a string goes through the types or their builders. Going
 to UTF-8 and back is for the edges: input, output, source text, and hashing.
 
 A program's strings are of the type `Wtf8Text`, which is a balanced tree of
-pieces, by the same `Tree` as an [array](#arrays). Each piece is an array of code
-points, of one of two widths: a byte for each where all of them are ASCII, and
-otherwise a `u32` for each. So text of ASCII, which is nearly all of it, takes no
-more room than in UTF-8, and one other character in a long text needn't make the
-rest of it take 4 times that.
+pieces, by the same `Tree` as an [array](#arrays). Each piece is an array of
+code points, of one of two widths: a byte for each where all of them are ASCII,
+and otherwise a `u32` for each. So text of ASCII, which is nearly all of it,
+takes no more room than in UTF-8, and one other character in a long text needn't
+make the rest of it take 4 times that.
 
 The pieces are not of one size, as an array's are:
 
 * Text which is made at once, as by reading a file, is one piece, however long.
-  So what reads, writes, or indexes it goes over one array, which takes no longer
-  than if there were no tree.
+  So what reads, writes, or indexes it goes over one array, which takes no
+  longer than if there were no tree.
 * Text which a program makes of other texts, as a template does, has their
   pieces. Where two next to each other have at most 1,024 code points between
-  them, they are copied into one. So adding to a text in a loop doesn't copy all of
-  it each time.
-* A part of a piece is a view of it, or a copy, by the rule on [slices](#slices).
-  So a change in the middle of a long text makes three pieces: a view, or a copy,
-  of what is on each side, and what is new between them.
+  them, they are copied into one. So adding to a text in a loop doesn't copy all
+  of it each time.
+* A part of a piece is a view of it, or a copy, by the rule on
+  [slices](#slices). So a change in the middle of a long text makes three
+  pieces: a view, or a copy, of what is on each side, and what is new between
+  them.
 
-Nothing about the pieces is to show in what a program does. A text of up to 1,024
-code points is always one piece, so there is little to find by trying short ones.
-A view is not looked at, so it may be all ASCII and still be held as wide.
-Equality, order, and hashing go by the code points, however they are held.
+A `blob` is held in the same way (`FabricBlob`), its pieces being arrays of
+bytes.
+
+Nothing about the pieces is to show in what a program does. A text of up to
+1,024 code points is always one piece, so there is little to find by trying
+short ones. A view is not looked at, so it may be all ASCII and still be held as
+wide. Equality, order, and hashing go by the code points, however they are held.
 
 Names are of the type `Wtf8String`, which is always one piece, in the form which
-its code points call for. The compiler sees to the difference: only a `Wtf8String`
-has `as_ascii()`, and a string has to be made one first (`to_one_form()`).
+its code points call for. The compiler sees to the difference: only a
+`Wtf8String` has `as_ascii()`, and a string has to be made one first
+(`to_one_form()`).
 
 We tried pieces of at most 1,024 for all text too, and of at most 64 Ki for what
 is made at once. Then finding a character by its index, and taking the rest of a
 long text again and again, both take longer. What is quicker is to make many
-texts out of one long one, each by a change in its middle, which with long pieces
-copies up to half of it. That takes well under a millisecond for 10 MB of ASCII.
+texts out of one long one, each by a change in its middle, which with long
+pieces copies up to half of it. That takes well under a millisecond for 10 MB of
+ASCII.
 
 `as_ascii()` gives a text as a `str` only if it is ASCII. That suits
 a comparison with a name of the system's own. For text which may be anything,
@@ -203,10 +209,10 @@ is one function in each implementation: `shares_storage()` in the Rust (in
 `flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
 the JS (in `@this/data-model`).
 
-In the Rust implementation, a `blob` goes by the rule, and so does an array which
-has an object among its elements. In a string, each piece goes by it (see "[The
-text of strings](#the-text-of-strings)"), so the storage is the piece's. An array
-of data needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what
+In the Rust implementation, an array which has an object among its elements goes
+by the rule. In a string and a `blob`, each piece goes by it (see "[The text of
+strings](#the-text-of-strings)"), so the storage is the piece's. An array of
+data needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what
 holds the items:
 
 * A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is

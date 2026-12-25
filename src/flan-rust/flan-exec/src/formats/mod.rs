@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use flan_ast::core_ast::core_program_to_value_with_path;
-use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
+use flan_data_model::{FabricBlob, MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     DebugLimits, FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation,
     parse_value_wtf8,
@@ -398,9 +398,7 @@ fn eval_parse(
 
     let text: Cow<'_, [u8]> = match &args[0] {
         RuntimeValue::Data(Value::String(s)) => s.to_utf8_bytes(),
-        RuntimeValue::Data(Value::Blob(b)) => {
-            Cow::Borrowed(decode_utf8_blob(b, df.name(), &raw_path)?.as_bytes())
-        }
+        RuntimeValue::Data(Value::Blob(b)) => utf8_bytes_of_blob(b, df.name(), &raw_path)?,
         other => {
             return Err(EvalError::Runtime(method_arg_class(
                 method_name,
@@ -556,8 +554,8 @@ fn eval_flan_code_parse(
     let text: Cow<'_, Wtf8Text> = match &args[0] {
         RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
         RuntimeValue::Data(Value::Blob(b)) => {
-            let decoded = decode_utf8_blob(b.as_ref(), DataFormatKind::FlanCode.name(), &raw_path)?;
-            Cow::Owned(Wtf8Text::from(decoded))
+            let bytes = utf8_bytes_of_blob(b, DataFormatKind::FlanCode.name(), &raw_path)?;
+            Cow::Owned(Wtf8String::from_utf8_bytes(&bytes).into())
         }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
@@ -635,16 +633,17 @@ fn eval_flan_code_parse(
     Ok(Some(RuntimeValue::Data(val)))
 }
 
-/// Strictly decodes raw bytes as UTF-8, reporting `NotWellFormed` with exact
+/// Returns the bytes of a `blob` which is to be UTF-8, or reports `NotWellFormed` with exact
 /// byte offset and 1-based line/column across `\r`, `\n`, and `\r\n` on the
 /// first invalid byte sequence (matching `Utf8.decode`).
-fn decode_utf8_blob<'a>(
-    bytes: &'a [u8],
+fn utf8_bytes_of_blob<'a>(
+    blob: &'a FabricBlob,
     format_name: &'static str,
     raw_path: &Wtf8String,
-) -> Result<&'a str, EvalError> {
-    match std::str::from_utf8(bytes) {
-        Ok(s) => Ok(s),
+) -> Result<Cow<'a, [u8]>, EvalError> {
+    let bytes = blob.to_bytes();
+    match std::str::from_utf8(&bytes) {
+        Ok(_) => Ok(bytes),
         Err(err) => {
             let offset = err.valid_up_to();
             let valid_prefix = std::str::from_utf8(&bytes[..offset]).expect("valid UTF-8 prefix");

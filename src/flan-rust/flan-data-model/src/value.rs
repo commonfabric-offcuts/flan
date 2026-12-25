@@ -976,7 +976,7 @@ fn data_equals_iter(
                     }
                 }
                 (Value::Blob(x), Value::Blob(y)) => {
-                    if **x != **y {
+                    if x != y {
                         return Ok(false);
                     }
                 }
@@ -1228,7 +1228,7 @@ fn data_compare_iter(
                     }
                 }
                 (Value::Blob(x), Value::Blob(y)) => {
-                    let ord = (**x).cmp(&**y);
+                    let ord = x.cmp(y);
                     if ord != Ordering::Equal {
                         return Ok(ord);
                     }

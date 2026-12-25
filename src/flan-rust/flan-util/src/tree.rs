@@ -17,6 +17,7 @@
 //! so recursion over a tree takes little stack. (That is of the tree itself. An item
 //! may hold another sequence, and so on, without a limit.)
 
+use std::iter;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -227,6 +228,106 @@ impl<L: Leaf> Tree<L> {
             Node::Leaf(_) => None,
             Node::Pair { left, .. } => Some(left),
         }
+    }
+
+    /// Returns an iterator over the leaves.
+    pub fn leaves(&self) -> impl Iterator<Item = &L> {
+        let mut index = 0;
+        iter::from_fn(move || {
+            (index < self.len()).then(|| {
+                let (leaf, start) = self.leaf_at(index);
+                index = start + leaf.len();
+                leaf
+            })
+        })
+    }
+
+    /// Goes through this sequence, from `index` on, and `other`, side by side, up to
+    /// where either ends. Each step gives a part of a leaf of this one, and a part of
+    /// one of the other which is as long.
+    pub fn leaves_beside<'a>(
+        &'a self,
+        index: usize,
+        other: &'a Self,
+    ) -> impl Iterator<Item = [(&'a L, Range<usize>); 2]> {
+        let len = other.len().min(self.len() - index);
+        let mut at = 0;
+        iter::from_fn(move || {
+            (at < len).then(|| {
+                let (a, a_start) = self.leaf_at(index + at);
+                let (b, b_start) = other.leaf_at(at);
+                let (a_from, b_from) = (index + at - a_start, at - b_start);
+                let count = (a.len() - a_from).min(b.len() - b_from);
+                at += count;
+                [(a, a_from..a_from + count), (b, b_from..b_from + count)]
+            })
+        })
+    }
+
+    /// Finds the first place at or after index `from` where some `count` items are,
+    /// which the caller knows. (If there are none of them, it is `from`.) `in_part`
+    /// finds the first place in a part of a leaf where they are, as an index in that
+    /// part. `is_at` tells whether they are at a place, which it's given as a leaf and an
+    /// index in that, for a look at the first of them, and then as an index in this
+    /// sequence.
+    pub fn locate(
+        &self,
+        count: usize,
+        from: usize,
+        in_part: impl Fn(&L, Range<usize>) -> Option<usize>,
+        is_at: impl Fn(&L, usize, usize) -> bool,
+    ) -> Option<usize> {
+        if count == 0 {
+            return Some(from);
+        }
+        let last = self.len().checked_sub(count)?;
+        let mut from = from;
+        while from <= last {
+            let (leaf, start) = self.leaf_at(from);
+            let end = start + leaf.len();
+            if let Some(found) = in_part(leaf, from - start..leaf.len()) {
+                return Some(from + found);
+            }
+            // They may begin in this leaf and go on past its end.
+            let first = from.max((end + 1).saturating_sub(count));
+            if let Some(found) = (first..end.min(last + 1)).find(|&at| is_at(leaf, at - start, at))
+            {
+                return Some(found);
+            }
+            from = end;
+        }
+        None
+    }
+
+    /// Like [`Self::locate`], but finds the last place at or before index `from`, and
+    /// so does `in_part`.
+    pub fn locate_last(
+        &self,
+        count: usize,
+        from: usize,
+        in_part: impl Fn(&L, Range<usize>) -> Option<usize>,
+        is_at: impl Fn(&L, usize, usize) -> bool,
+    ) -> Option<usize> {
+        if count == 0 {
+            return Some(from);
+        }
+        let last = self.len().checked_sub(count)?;
+        // They begin before this.
+        let mut end = from.min(last) + 1;
+        while end > 0 {
+            let (leaf, start) = self.leaf_at(end - 1);
+            // They may begin in this leaf and go on past its end.
+            let first = start.max((start + leaf.len() + 1).saturating_sub(count));
+            if let Some(found) = (first..end).rev().find(|&at| is_at(leaf, at - start, at)) {
+                return Some(found);
+            }
+            let part = 0..leaf.len().min(end - start + count - 1);
+            if let Some(found) = in_part(leaf, part) {
+                return Some(start + found);
+            }
+            end = start;
+        }
+        None
     }
 
     /// Makes a sequence with `leaf` in place of the one which holds the item at

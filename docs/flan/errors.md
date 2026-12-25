@@ -1298,8 +1298,8 @@ keeps the vat in which one happens from observing that divergence (see
 the limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
 [`BlobTooLong`](#blobtoolong), [`ComparedTooDeep`](#comparedtoodeep),
-[`WrittenTooDeep`](#writtentoodeep), and [`WrittenTooLong`](#writtentoolong), each with the field `max`, the limit, an
-`int`.
+[`WrittenTooDeep`](#writtentoodeep), and [`WrittenTooLong`](#writtentoolong),
+each with the field `max`, the limit, an `int`.
 
 An object which is not ready may outlive the construction which failed to
 finish it, and no code which is handed an object should have to defend

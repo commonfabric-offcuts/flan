@@ -11,8 +11,8 @@
 use std::collections::btree_map;
 
 use flan_data_model::{
-    ArrayItem, ArrayItems, FabricArray, FabricMessage, FabricPickle, FabricRecord, Problem,
-    QuantNumber, RuntimeError, Value, format_float, render_problem_message,
+    ArrayItem, ArrayItems, FabricArray, FabricBlob, FabricMessage, FabricPickle, FabricRecord,
+    Problem, QuantNumber, RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
     Wtf8String, Wtf8Text, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag,
@@ -942,7 +942,7 @@ fn write_holes(count: usize, indented: bool, sink: &mut dyn OutputSink) {
 }
 
 fn write_blob(
-    bytes: &[u8],
+    blob: &FabricBlob,
     indent_level: usize,
     indent_step: usize,
     indented: bool,
@@ -950,15 +950,17 @@ fn write_blob(
     sink: &mut dyn OutputSink,
 ) {
     let shown_len = match max_length {
-        Some(m) => bytes.len().min(m),
-        None => bytes.len(),
+        Some(m) => blob.len().min(m),
+        None => blob.len(),
     };
-    let is_cut = shown_len < bytes.len();
-    let shown = &bytes[..shown_len];
+    let is_cut = shown_len < blob.len();
+    // Before a long one is copied to have its bytes side by side.
+    let shown = blob.slice(0, shown_len);
+    let shown = &*shown.to_bytes();
 
     sink.emit(SpanKind::Keyword, "#0x");
     sink.emit(SpanKind::Delimiter, "[");
-    if bytes.is_empty() {
+    if blob.is_empty() {
         sink.emit(SpanKind::Delimiter, "]");
         return;
     }
@@ -968,7 +970,7 @@ fn write_blob(
             sink.emit(SpanKind::Blob, &encode_hex(shown));
         }
         if is_cut {
-            write_cut(bytes.len(), false, sink);
+            write_cut(blob.len(), false, sink);
         }
         sink.emit(SpanKind::Delimiter, "]");
         return;
@@ -990,7 +992,7 @@ fn write_blob(
         }
         if is_cut {
             sink.emit(SpanKind::Whitespace, " ");
-            write_cut(bytes.len(), true, sink);
+            write_cut(blob.len(), true, sink);
         }
         sink.emit(SpanKind::Delimiter, "]");
         return;
@@ -1018,7 +1020,7 @@ fn write_blob(
     }
     if is_cut {
         sink.newline(&inner);
-        write_cut(bytes.len(), true, sink);
+        write_cut(blob.len(), true, sink);
     }
     sink.newline(&indent_str_step(indent_level, indent_step));
     sink.emit(SpanKind::Delimiter, "]");

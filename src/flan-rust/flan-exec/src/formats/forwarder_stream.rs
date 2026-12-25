@@ -359,7 +359,7 @@ fn validate_read_some(
             format!("a `Blob` of {} bytes", bytes.len()),
         ));
     }
-    Ok(Some(bytes.to_vec()))
+    Ok(Some(bytes.to_bytes().into_owned()))
 }
 
 fn validate_read_bytes_exact(raw: Option<RuntimeValue>, count: usize) -> Result<(), RuntimeError> {

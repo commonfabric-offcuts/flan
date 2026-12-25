@@ -490,7 +490,7 @@ impl<'a> Parser<'a> {
                             return Ok(Step::Done(Ret::Value(ValueItem::Lit(q))));
                         }
                         (PairFormKind::Hash, Value::Blob(bytes)) => {
-                            let h = Value::hash(tag_s.clone(), bytes.to_arc()).map_err(|_| {
+                            let h = Value::hash(tag_s.clone(), bytes.to_bytes()).map_err(|_| {
                                 SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(open_pos))
                             })?;
                             return Ok(Step::Done(Ret::Value(ValueItem::Lit(h))));
