@@ -236,6 +236,24 @@ export class FlanText {
   }
 
   /**
+   * Counts a text's code points.
+   *
+   * @param {string} text The text.
+   * @returns {number} The count.
+   */
+  static lengthOf(text) {
+    let result = 0;
+
+    for (const segment of FlanText.segmentsOf(text)) {
+      for (let i = 0; i < segment.length; result++) {
+        i += (/** @type {number} */ (segment.codePointAt(i)) > 0xffff) ? 2 : 1;
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Gets the text which has the given code points: what {@link #pointsOf} takes
    * apart.
    *
@@ -269,9 +287,7 @@ export class FlanText {
    * @returns {Uint32Array} The code points.
    */
   static pointsOf(text) {
-    // There are at most as many code points as code units, and making room for
-    // that many takes less time than counting them first.
-    const result = new Uint32Array(text.length);
+    const result = new Uint32Array(FlanText.lengthOf(text));
     let   at     = 0;
 
     for (const segment of FlanText.segmentsOf(text)) {
@@ -283,7 +299,7 @@ export class FlanText {
       }
     }
 
-    return result.slice(0, at);
+    return result;
   }
 
   /**

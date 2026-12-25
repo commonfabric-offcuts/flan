@@ -68,9 +68,23 @@ export class FabricString extends BaseFabricValue {
     return TextWidth.of(this.text);
   }
 
-  /** @returns {number} The length, in code points. */
+  /**
+   * @returns {number} The length, in code points. This alone counts them in the
+   * JS string, since an array of them takes several times the room, and what
+   * asks for a length may well index nothing.
+   */
   get length() {
-    return this.#units.length;
+    if (!this.#isSettled) {
+      const held = /** @type {string} */ (this.#held);
+
+      if (FabricString.#SURROGATE_REGEX.test(held)) {
+        return FlanText.lengthOf(held);
+      }
+
+      this.#isSettled = true;
+    }
+
+    return this.#held.length;
   }
 
   /** @returns {number} The length, in code points (same as `length`). */
@@ -114,8 +128,11 @@ export class FabricString extends BaseFabricValue {
       return held === theirs;
     }
 
-    return (this.length === that.length)
-      && FabricString.#hasAt(this.#units, that.#units, 0);
+    const units  = this.#units;
+    const wanted = that.#units;
+
+    return (units.length === wanted.length)
+      && FabricString.#hasAt(units, wanted, 0);
   }
 
   /**
@@ -484,8 +501,11 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricBoolean} The answer.
    */
   #endsWith(seq) {
+    const units  = this.#units;
+    const wanted = seq.#units;
+
     return FabricBoolean.from(
-      FabricString.#hasAt(this.#units, seq.#units, this.length - seq.length));
+      FabricString.#hasAt(units, wanted, units.length - wanted.length));
   }
 
   /**
@@ -548,7 +568,7 @@ export class FabricString extends BaseFabricValue {
    * @returns {?FabricInt} The index, or `null` for `void`.
    */
   #locate(seq, keywords) {
-    const from = this._prot_searchFrom(keywords, this.length, 0);
+    const from = this._prot_searchFrom(keywords, this.#units.length, 0);
     const at   = this.#indexOf(seq, from);
 
     return (at === -1) ? null : FabricInt.from(at);
@@ -564,7 +584,7 @@ export class FabricString extends BaseFabricValue {
    * @returns {?FabricInt} The index, or `null` for `void`.
    */
   #locateLast(seq, keywords) {
-    const length = this.length;
+    const length = this.#units.length;
     const from   = this._prot_searchFrom(keywords, length, length);
     const at     = this.#lastIndexOf(seq, from);
 
@@ -606,7 +626,7 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricString} The slice.
    */
   #sliced(name, start, end) {
-    const length       = this.length;
+    const length       = this.#units.length;
     const { from, to } = this._prot_sliceRange(name, start, end, length);
 
     return ((from === 0) && (to === length)) ? this : this.#part(from, to);
