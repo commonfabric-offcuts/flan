@@ -2,8 +2,8 @@
 #
 # Builds everything into `out/`. See `docs/development/building.md`.
 #
-#     scripts/dev-build [--clean] [--js] [--rust | --rust-native] [--release] \
-#         [--sea]
+#     scripts/dev-build [--clean] [--js] [--rust | --rust-native] \
+#         [--rust-gc-stress] [--release] [--sea]
 #
 # JavaScript: assembles `src/flan-js`'s packages under
 # `out/flan-js/node_modules/@this/` (beside a generated top-level
@@ -30,14 +30,16 @@
 # builds, which are quick to make, aren't optimized, and stop on an integer
 # overflow or a failed `debug_assert!`. `--release` makes release builds instead,
 # in the same place: they are the ones to use, and to time. It is an error where
-# the options leave the Rust out.
+# the options leave the Rust out. `--rust-gc-stress` builds
+# `out/flan-rust/flan-gc-stress`, a `flan` which collects garbage at every chance:
+# see "Collecting garbage at every chance" in `docs/development/building.md`.
 #
 # Standalone binaries (`--sea`, which implies `--js`): bundles each CLI with
 # esbuild and builds a Node single-executable application from each,
 # `out/node-sea/fvi` and `out/node-sea/flan`, which run without a Node
 # installation. Opt-in, since it copies the whole Node binary.
 #
-# `--js`, `--rust`, or `--rust-native` builds just that side. `--clean` first
+# `--js`, `--rust`, `--rust-native`, or `--rust-gc-stress` builds just that. `--clean` first
 # removes everything in `out/` except what `scripts/dev-install-deps` installed
 # there.
 #
@@ -64,6 +66,7 @@ doClean=0
 doJs=0
 doRelease=0
 doRust=0
+doRustGcStress=0
 doRustWasm=0
 doSea=0
 
@@ -74,6 +77,7 @@ for arg in "$@"; do
         --release)     doRelease=1 ;;
         --rust)        doRust=1; doRustWasm=1 ;;
         --rust-native) doRust=1 ;;
+        --rust-gc-stress) doRustGcStress=1 ;;
         --sea)         doSea=1; doJs=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
@@ -91,13 +95,13 @@ done
 # Main script
 #
 
-if (( !doJs && !doRust && !doSea )); then
+if (( !doJs && !doRust && !doRustGcStress && !doSea )); then
     doJs=1
     doRust=1
     doRustWasm=1
 fi
 
-if (( doRelease && !doRust )); then
+if (( doRelease && !doRust && !doRustGcStress )); then
     echo '`--release` is for a build of the Rust: use it with `--rust` or `--rust-native`.' 1>&2
     exit 2
 fi
@@ -120,7 +124,7 @@ if (( doSea )); then
     require-sea-node
 fi
 
-if (( doRust )); then
+if (( doRust || doRustGcStress )); then
     require-cargo-crates
 fi
 
@@ -203,19 +207,30 @@ if (( doSea )); then
     || exit "$?"
 fi
 
-if (( doRust )); then
-    # The name is that of the directory which Cargo puts the build in.
-    rustProfile='debug'
-    rustProfileArgs=()
-    if (( doRelease )); then
-        rustProfile='release'
-        rustProfileArgs=(--release)
-    fi
+# The name is that of the directory which Cargo puts the build in.
+rustProfile='debug'
+rustProfileArgs=()
+if (( doRelease )); then
+    rustProfile='release'
+    rustProfileArgs=(--release)
+fi
+rustOut="${outDir}/flan-rust"
 
+# This is before the usual build, which then puts its own `flan` back where Cargo
+# puts both.
+if (( doRustGcStress )); then
+    echo "=== Rust (${rustProfile}, collecting garbage at every chance)"
+    cargo-in-workspace build "${rustProfileArgs[@]}" \
+        -p flan-cmd --features=gc-stress \
+    && mkdir -p "${rustOut}" \
+    && cp "${rustTargetDir}/${rustProfile}/flan" "${rustOut}/flan-gc-stress" \
+    || exit "$?"
+fi
+
+if (( doRust )); then
     echo "=== Rust (${rustProfile})"
     cargo-in-workspace build "${rustProfileArgs[@]}" || exit "$?"
 
-    rustOut="${outDir}/flan-rust"
     mkdir -p "${rustOut}" \
     && cp "${rustTargetDir}/${rustProfile}/flan" "${rustOut}/flan" \
     && cp "${rustTargetDir}/${rustProfile}/fvi" "${rustOut}/fvi" \

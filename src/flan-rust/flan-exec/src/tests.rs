@@ -7055,10 +7055,11 @@ fn stdin_source_name_vs_stream_name_across_rewindable_and_child_vat() {
 }
 
 #[test]
-fn collection_marks_the_values_which_continuations_hold() {
-    // Collects at every allocation. In each row, a function which `make()` makes is held by
+fn collection_keeps_what_is_still_to_be_used() {
+    // Collects at every chance. In each row, a function which `make()` makes is held by
     // nothing but what the row names while something else is evaluated, and is called afterward.
     const PRELUDE: &str = r##"
+import { flanCode } from core:dataFormats
 import { arrayOf, from, union } from core:guards
 
 // Returns a function which returns `n`.
@@ -7107,8 +7108,11 @@ class Variable {
   public "get f"() => f()
 }
 
+// Returns what a vat gives out, of the given program and arguments.
+fn vatOf(program, ...args) => vats.make(flanCode.parse(program)).init(...args)
+
 // Uses everything, as each row uses a few.
-unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable]
+unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Variable, flanCode, vatOf]
 "##;
     let rows = [
         // What a call or an operator has, as the rest of it is evaluated.
@@ -7221,6 +7225,151 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
             "later hole of a template",
             r#"`${[1, 2], array: { map: fn (-, x) => work(x), sep: "," }}${[make(3)], array: { map: fn (-, f) => f(), sep: "," }}`"#,
             r#""1,23""#,
+        ),
+        // What's on its way out, as a `finally` runs.
+        (
+            "result, kept by `finally`",
+            "(fn () { try { return make(1) } finally { work(0) } })()()",
+            "1",
+        ),
+        (
+            "value of a `break`, kept by `finally`",
+            "(block k { try { break k (make(1)) } finally { work(0) } })()",
+            "1",
+        ),
+        (
+            "value of another function's `break`, kept by `finally`",
+            "(block k { [0].forEach(fn (-, -) { try { break k (make(1)) } finally { work(0) } }) })()",
+            "1",
+        ),
+        (
+            "value of a `try`, kept by `finally`",
+            "(try { => make(1) } finally { work(0) })()",
+            "1",
+        ),
+        (
+            "error, kept by `finally`",
+            "try { try { throw { #a@1(make(1)) } } finally { work(0) } } catch (e) { => (e.problem.payload)() }",
+            "1",
+        ),
+        // Classes.
+        (
+            "receiver of a call through `super`",
+            r#"(new (class extends Held { constructor(f) { super(f) }; public both(n) => super."op +"(n) })(make(1))).both(work(0))"#,
+            "1",
+        ),
+        (
+            "object of a call through `super`",
+            "(new (class extends Held { constructor(f) { super(f) }; public with(g) => super.with(work(g)) })(make(1))).with(make(2))",
+            "[1,2]",
+        ),
+        (
+            "class, as its static constructor runs",
+            r#"(class { static const f = make(1); static { work(0) }; static public "get f"() => f() }).f"#,
+            "1",
+        ),
+        (
+            "class extended, as its subclass is made",
+            r#"(new (class extends (work(class { public "get f"() => 1 })) { static { work(0) } })()).f"#,
+            "1",
+        ),
+        // What a built-in method which calls back has.
+        (
+            "function called back",
+            "[1, 2].map((fn (m) => fn (-, n) => work(m() + n))(make(1)))",
+            "[2,3]",
+        ),
+        (
+            "array walked by `forEach()`",
+            "(fn () { let sum = 0; [make(1), make(2)].forEach(fn (-, f) { work(0); sum += f() }); return sum })()",
+            "3",
+        ),
+        (
+            "array walked by `filter()`",
+            "[make(1), make(2)].filter(fn (-, f) => work(f() == 2))[0]()",
+            "2",
+        ),
+        (
+            "array walked by `map()`",
+            "[make(1), make(2)].map(fn (-, f) => work(f()))",
+            "[1,2]",
+        ),
+        (
+            "array made by `map()`",
+            "[1, 2].map(fn (-, n) => make(work(n))).map(fn (-, f) => f())",
+            "[1,2]",
+        ),
+        (
+            "record walked by `forEach()`",
+            "(fn () { let sum = 0; { a: make(1), b: make(2) }.forEach(fn (-, f) { work(0); sum += f() }); return sum })()",
+            "3",
+        ),
+        (
+            "record walked by `filter()`",
+            "{ a: make(1), b: make(2) }.filter(fn (-, f) => work(f() == 2))[@b]()",
+            "2",
+        ),
+        (
+            "record walked by `map()`",
+            "{ a: make(1), b: make(2) }.map(fn (-, f) => work(f()))",
+            "{a:1,b:2}",
+        ),
+        (
+            "record made by `map()`",
+            "{ a: 1, b: 2 }.map(fn (-, n) => make(work(n))).map(fn (-, f) => f())",
+            "{a:1,b:2}",
+        ),
+        (
+            "array of a hole of a template",
+            r#"`${[make(1), make(2)], array: { map: fn (-, f) => work(f()), sep: "," }}`"#,
+            r#""1,2""#,
+        ),
+        (
+            "separator's function of a hole of a template",
+            r#"`${[1, 2], array: { map: (fn (m) => fn (-, n) => work(m() + n))(make(1)), sep: "," }}`"#,
+            r#""2,3""#,
+        ),
+        // More of guards and coercions.
+        (
+            "item of `.assertAccepts()`",
+            "(fn (f) { from(fn (g) => work(g() == 1)).assertAccepts(f); return f() })(make(1))",
+            "1",
+        ),
+        (
+            "guard of `.assertAccepts()`",
+            "(fn () { from((fn (m) => fn (g) => work(g() == m()))(make(1))).assertAccepts(make(1)); return 1 })()",
+            "1",
+        ),
+        (
+            "object coerced to a class of a vat",
+            r#"(make(1) as vatOf(`class C { const f; constructor(f) {}; public give() => f; static public "op as from"(f) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return new C(f) } }; => C`)).give()()"#,
+            "1",
+        ),
+        (
+            "class of a vat which an object coerces to",
+            r#"(new (class { public "op as"(cls) => new (work(cls))(make(1)) })() as vatOf(`class C { const f; constructor(f) {}; public give() => f }; => C`)).give()()"#,
+            "1",
+        ),
+        // Definitions, and vats.
+        (
+            "functions and classes which refer to each other",
+            r#"(fn () { fn one() => new Two().f; class Two extends (work(Object)) { public "get f"() => three() }; fn three() => 1; return one() })()"#,
+            "1",
+        ),
+        (
+            "vat, as it is made",
+            "vatOf(`const f = (fn (n) => fn () => n)(1); let i = 0; while (i < 3) { i = [i + 1].length + i }; => fn () => f()`)()",
+            "1",
+        ),
+        (
+            "argument of a vat's making",
+            r#"vatOf("fn main(f) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return f }", make(1))()"#,
+            "1",
+        ),
+        (
+            "vat which calls another",
+            r#"vats.make(flanCode.parse(`fn main() => fn (n) { const f = fn () => n; const inner = vats.make(flanCode.parse("fn main(n) { let i = 0; while (i < 3) { i = [fn () => i].length + i }; return n }")).init(n); return f() + inner }`), grant: { :flanCode, :vats }).init()(1)"#,
+            "2",
         ),
     ];
     for (what, expr, expected) in rows {
