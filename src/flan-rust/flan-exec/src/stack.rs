@@ -111,7 +111,14 @@ impl StackLimit {
 /// Returns the address at which to stop, with `bytes` left from here. A quarter of them stays, for
 /// what the evaluator calls, which doesn't look.
 fn limit_for(bytes: usize) -> usize {
-    position().saturating_sub(bytes / 4 * 3)
+    let here = position();
+    // On WASM, the program's own stack is at the start of its memory, so this is what's left of it.
+    let bytes = if cfg!(target_family = "wasm") {
+        bytes.min(here)
+    } else {
+        bytes
+    };
+    here.saturating_sub(bytes / 4 * 3)
 }
 
 /// Returns where the stack is now, as near as the address of a variable tells.

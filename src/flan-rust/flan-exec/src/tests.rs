@@ -1209,6 +1209,44 @@ fn cycle_collecting_gc_bounds_heap_while_keeping_escaped_mutual_closures_live() 
     );
 }
 
+/// What is cut short leaves values held which were to be used, and whatever takes the `Stop` has to
+/// let go of those. If it doesn't, what's around takes one of them for its own.
+#[test]
+fn what_is_cut_short_leaves_no_value_held() {
+    const PRELUDE: &str = "unused fn fail(...-) { throw #a@1{} }";
+    for expr in [
+        "(fn () { return [20, 30, { return 3 }] })()",
+        "(block b { => [20, 30, { break b 3 }][0] })",
+        "(block b { => [20, 30, breaker b.break(3)][0] })",
+        "(try { => [20, 30, fail()][0] } catch (unused e) { => 3 })",
+        "(block b { try { fail([20, 30, fail()]) } finally { break b 3 } })",
+    ] {
+        let prelude = PRELUDE.replace(if expr.contains("fail") { "unused " } else { "" }, "");
+        let src = format!("{prelude}\n=> 1 + {expr}");
+        let value = eval_debug(&src, ParseMode::Program).0;
+        assert_eq!(value.as_deref(), Some("4"), "{expr}");
+    }
+}
+
+/// A guard can be made of guards, and so on, with no call of a function in between.
+#[test]
+fn guards_of_guards_stop_before_the_end_of_the_stack() {
+    let src = r#"
+import { arrayOf, exact } from core:guards
+let guard = exact(1)
+let value = 1
+let i = 0
+while (i < 100000) { guard = arrayOf(guard); value = [value]; i += 1 }
+=> guard.accepts(value)
+"#;
+    let thread = std::thread::Builder::new().stack_size(2 << 20).spawn(|| {
+        crate::declare_stack(2 << 20);
+        eval_err_msg(src, ParseMode::Program)
+    });
+    let message = thread.expect("the thread starts").join().expect("it ends");
+    assert_eq!(message, "The engine failed: the stack overflowed.");
+}
+
 /// A program can run out of calls, or out of the machine's stack, which only a very long or deep
 /// expression does. What it and others see of that is the same.
 #[test]
