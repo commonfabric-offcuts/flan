@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{Problem, RuntimeError, Value};
-use flan_util::{Span, Wtf8Buf, Wtf8String};
+use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf};
 use num_bigint::{BigInt, Sign};
 
 use crate::compile::{
@@ -1109,16 +1109,14 @@ struct ActiveArrayMap {
     parsed: ParsedHole,
     elements: Vec<RuntimeValue>,
     elem_idx: usize,
-    buf: Wtf8Buf,
-    buf_u16_len: usize,
+    buf: Wtf8TextBuf,
 }
 
 struct InterpolateState {
     cooked_pieces: Vec<Wtf8String>,
     holes: Vec<RuntimeValue>,
     hole_idx: usize,
-    result: Wtf8Buf,
-    result_u16_len: usize,
+    result: Wtf8TextBuf,
     call_site: Site,
     active_array: Option<ActiveArrayMap>,
 }
@@ -6064,10 +6062,9 @@ impl<'a> Vm<'a> {
         holes: Vec<RuntimeValue>,
         call_site: Site,
     ) -> Result<VmAction, EvalError> {
-        let mut result = Wtf8Buf::new();
-        let mut result_u16_len = 0usize;
+        let mut result = Wtf8TextBuf::default();
         if let Some(first) = cooked_pieces.first() {
-            push_checked_utf16(&mut result, &mut result_u16_len, first)
+            push_checked_utf16(&mut result, first)
                 .map_err(|e| self.interpolate_error(e, call_site))?;
         }
         let state = Box::new(InterpolateState {
@@ -6075,7 +6072,6 @@ impl<'a> Vm<'a> {
             holes,
             hole_idx: 0,
             result,
-            result_u16_len,
             call_site,
             active_array: None,
         });
@@ -6121,19 +6117,18 @@ impl<'a> Vm<'a> {
                     .expect("active_array has array_spec");
                 let call_site = state.call_site;
                 let mut buf = arr.buf;
-                let mut buf_u16_len = arr.buf_u16_len;
-                push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close)
+                push_checked_utf16(&mut buf, &spec.close)
                     .map_err(|e| self.interpolate_error(e, call_site))?;
                 let rendered = apply_widths(
-                    buf.into_string(),
+                    buf.into_text(),
                     arr.parsed.min_width.as_ref(),
                     arr.parsed.max_width.as_ref(),
                 )
                 .map_err(|e| self.interpolate_error(e, call_site))?;
-                push_checked_utf16(&mut state.result, &mut state.result_u16_len, &rendered)
+                push_checked_utf16(&mut state.result, &rendered)
                     .map_err(|e| self.interpolate_error(e, call_site))?;
                 let next_piece = &state.cooked_pieces[state.hole_idx + 1];
-                push_checked_utf16(&mut state.result, &mut state.result_u16_len, next_piece)
+                push_checked_utf16(&mut state.result, next_piece)
                     .map_err(|e| self.interpolate_error(e, call_site))?;
                 state.hole_idx += 1;
                 continue;
@@ -6141,7 +6136,7 @@ impl<'a> Vm<'a> {
 
             if state.hole_idx >= state.holes.len() {
                 return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::string(
-                    state.result.into_string(),
+                    state.result.into_text(),
                 )))));
             }
 
@@ -6153,29 +6148,26 @@ impl<'a> Vm<'a> {
 
             let raw_text = if let Some(ref spec) = parsed.array_spec {
                 match &parsed.value {
-                    None => Wtf8String::empty(),
+                    None => Wtf8Text::default(),
                     Some(val) => {
                         let elements = extract_template_array_elements(val, hole_number)
                             .map_err(|e| self.interpolate_error(e, call_site))?;
                         if elements.is_empty() {
-                            spec.empty.clone()
+                            spec.empty.clone().into()
                         } else if spec.map.is_some() {
-                            let mut buf = Wtf8Buf::new();
-                            let mut buf_u16_len = 0usize;
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open)
+                            let mut buf = Wtf8TextBuf::default();
+                            push_checked_utf16(&mut buf, &spec.open)
                                 .map_err(|e| self.interpolate_error(e, call_site))?;
                             state.active_array = Some(ActiveArrayMap {
                                 parsed,
                                 elements,
                                 elem_idx: 0,
                                 buf,
-                                buf_u16_len,
                             });
                             continue;
                         } else {
-                            let mut buf = Wtf8Buf::new();
-                            let mut buf_u16_len = 0usize;
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.open)
+                            let mut buf = Wtf8TextBuf::default();
+                            push_checked_utf16(&mut buf, &spec.open)
                                 .map_err(|e| self.interpolate_error(e, call_site))?;
                             let count = elements.len();
                             for (i, elem) in elements.iter().enumerate() {
@@ -6187,14 +6179,14 @@ impl<'a> Vm<'a> {
                                     hole_number,
                                 )
                                 .map_err(|e| self.interpolate_error(e, call_site))?;
-                                push_checked_utf16(&mut buf, &mut buf_u16_len, sep)
+                                push_checked_utf16(&mut buf, sep)
                                     .map_err(|e| self.interpolate_error(e, call_site))?;
-                                push_checked_utf16(&mut buf, &mut buf_u16_len, &item_text)
+                                push_checked_utf16(&mut buf, &item_text)
                                     .map_err(|e| self.interpolate_error(e, call_site))?;
                             }
-                            push_checked_utf16(&mut buf, &mut buf_u16_len, &spec.close)
+                            push_checked_utf16(&mut buf, &spec.close)
                                 .map_err(|e| self.interpolate_error(e, call_site))?;
-                            buf.into_string()
+                            buf.into_text()
                         }
                     }
                 }
@@ -6214,10 +6206,10 @@ impl<'a> Vm<'a> {
                 parsed.max_width.as_ref(),
             )
             .map_err(|e| self.interpolate_error(e, call_site))?;
-            push_checked_utf16(&mut state.result, &mut state.result_u16_len, &rendered)
+            push_checked_utf16(&mut state.result, &rendered)
                 .map_err(|e| self.interpolate_error(e, call_site))?;
             let next_piece = &state.cooked_pieces[state.hole_idx + 1];
-            push_checked_utf16(&mut state.result, &mut state.result_u16_len, next_piece)
+            push_checked_utf16(&mut state.result, next_piece)
                 .map_err(|e| self.interpolate_error(e, call_site))?;
             state.hole_idx += 1;
         }
@@ -6258,9 +6250,8 @@ impl<'a> Vm<'a> {
             hole_number,
         )
         .map_err(|e| self.interpolate_error(e, call_site))?;
-        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, sep)
-            .map_err(|e| self.interpolate_error(e, call_site))?;
-        push_checked_utf16(&mut arr.buf, &mut arr.buf_u16_len, &item_text)
+        push_checked_utf16(&mut arr.buf, sep).map_err(|e| self.interpolate_error(e, call_site))?;
+        push_checked_utf16(&mut arr.buf, &item_text)
             .map_err(|e| self.interpolate_error(e, call_site))?;
         arr.elem_idx += 1;
         self.advance_interpolate(state)

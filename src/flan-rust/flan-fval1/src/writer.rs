@@ -1090,7 +1090,8 @@ fn write_multiline_string(
 
     sink.emit(SpanKind::String, &quotes);
 
-    let ends_with_newline = s.code_points().next_back() == Some(NEWLINE);
+    let last = s.code_point_len().checked_sub(1);
+    let ends_with_newline = last.and_then(|at| s.code_point_at(at)) == Some(NEWLINE);
 
     let mut line = String::new();
     let mut in_u_run = false;

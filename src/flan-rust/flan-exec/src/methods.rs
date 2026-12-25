@@ -13,7 +13,7 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
     MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, locate_last_seq, locate_seq};
+use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, Wtf8TextBuf, locate_last_seq, locate_seq};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -427,8 +427,7 @@ pub(crate) fn eval_op_as(
             BuiltinClass::String,
         ) => {
             let (len, map) = array_sparse_map(val);
-            let mut buf = Wtf8Buf::new();
-            let mut utf16_len = 0usize;
+            let mut buf = Wtf8TextBuf::default();
             for i in 0..len {
                 let Some(elem) = map.get(&i) else {
                     return Err(array_as_err("String", format!("element {i} is a hole")));
@@ -445,16 +444,13 @@ pub(crate) fn eval_op_as(
                         format!("element {i} is not a one-code-point `string`"),
                     ));
                 }
-                let add = s.utf16_len();
-                if utf16_len + add > MAX_STRING_LENGTH {
+                if !buf.push_within(s, MAX_STRING_LENGTH) {
                     return Err(problem_err(Problem::TextTooLong {
                         max: BigInt::from(MAX_STRING_LENGTH),
                     }));
                 }
-                utf16_len += add;
-                buf.push_wtf8(s);
             }
-            Ok(Some(RuntimeValue::Data(Value::string(buf.into_string()))))
+            Ok(Some(RuntimeValue::Data(Value::string(buf.into_text()))))
         }
         (
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),

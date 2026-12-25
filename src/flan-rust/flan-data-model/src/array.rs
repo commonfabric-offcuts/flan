@@ -61,7 +61,7 @@ impl Leaf for ArrayPiece {
         }
     }
 
-    fn part(&self, range: Range<usize>) -> Self {
+    fn part(&self, _: &Tree<Self>, range: Range<usize>) -> Self {
         match self {
             Self::Elements(values) => Self::Elements(values[range].into()),
             Self::Holes(_) => Self::Holes(range.len()),

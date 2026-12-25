@@ -26,6 +26,7 @@ pub mod message_text;
 pub mod sharing;
 pub mod source_name;
 pub mod string_escapes;
+mod text_piece;
 pub mod tree;
 pub mod wtf8;
 
@@ -47,6 +48,6 @@ pub use sharing::{last_in, shares_storage};
 pub use source_name::{SOURCE_PRELUDE, SOURCE_PROGRAM, SOURCE_STDIN, SOURCE_TEXT, source_entry};
 pub use string_escapes::{EscapeError, cook_str_escapes, cook_string_escapes};
 pub use wtf8::{
-    InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, Wtf8Text, decode_wtf8_next,
+    InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String, Wtf8Text, Wtf8TextBuf, decode_wtf8_next,
     exceeds_utf16_len, is_wtf8_boundary, locate_last_seq, locate_seq, wtf8_utf16_len,
 };
