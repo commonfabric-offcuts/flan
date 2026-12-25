@@ -32,6 +32,25 @@ const IMPLEMENTATIONS = [
   { name: 'noble', Hasher: NobleHasher }
 ].filter(({ name }) => (name !== 'node') || NodeHasher.isAvailable);
 
+describe('NodeHasher', () => {
+  test('takes more bytes at once than its library does', () => {
+    if (!NodeHasher.isAvailable) {
+      return;
+    }
+
+    for (const size of [9, 10, 11, 20, 25]) {
+      const bytes = Uint8Array.from({ length: size }, (_unused, i) => i);
+      const node  = new NodeHasher();
+      const noble = new NobleHasher();
+
+      NodeHasher._testing_withMaxUpdate(10, () => node.update(bytes));
+      noble.update(bytes);
+
+      expect(hex(node.digest())).toBe(hex(noble.digest()));
+    }
+  });
+});
+
 describe('Sha256', () => {
   const isNode = Boolean(globalThis.process?.versions?.node);
 
