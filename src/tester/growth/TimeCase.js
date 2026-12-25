@@ -178,6 +178,8 @@ export class TimeCase {
       TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, `x[0..!${n} / 2].concat(x[${n} / 2..])`)),
     new TimeCase('an array with each element changed', 10000, (n) =>
       TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, 'x.with(i, "a")')),
+    new TimeCase('an array in a record, with each element changed', 10000,
+      (n) => `let r = { a: [${TimeCase.#list(n, String)}] }; let i = 0; while (i < ${n}) { r = r.with(@a, r[@a].with(i, "a")); i += 1 }; => r.size`),
     new TimeCase('an array with each element taken out', 10000, (n) =>
       TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, 'x.without(i)')),
     new TimeCase('the rest of a string of ASCII, again and again', 60000,

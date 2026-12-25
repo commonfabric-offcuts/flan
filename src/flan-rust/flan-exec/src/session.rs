@@ -374,11 +374,11 @@ impl Session {
         );
 
         let args_val = Value::Array(
-            FabricArray::from_values(host.args.into_iter().map(Value::string).collect())
+            FabricArray::from_values(host.args.into_iter().map(Value::string))
                 .expect("process args fit within array limit"),
         );
         let argv_val = Value::Array(
-            FabricArray::from_values(host.argv.into_iter().map(Value::string).collect())
+            FabricArray::from_values(host.argv.into_iter().map(Value::string))
                 .expect("process argv fits within array limit"),
         );
         let mut env_map = BTreeMap::new();
