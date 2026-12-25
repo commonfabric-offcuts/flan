@@ -70,9 +70,22 @@ implementation holds all text as JS strings nonetheless, a string's and a name's
 alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
 mark, `U+FFFF`, between the halves, and is one to one, so that names go on
 serving as `Map` keys and as the names of JS properties, and equal texts are
-`===`. Nearly all text is its own form, and code which works by code point, or
-encodes, asks whether a text has a mark, and takes a slower way with one that
-has.
+`===`. Nearly all text is its own form, and code which encodes asks whether a
+text has a mark, and takes a slower way with one that has.
+
+A `string` value (`FabricString`) is made with a JS string in that form. In
+nearly every one, each code unit is a code point, so that the JS string can be
+indexed as it is. One with a surrogate in it, as text with an emoji has, cannot
+be. The first time that something needs its length or an index into it, the JS
+string gives way to a `Uint32Array` of the code points, for good. That takes
+time in proportion to the length, once, and each index after it takes the same
+time wherever it is. Text which is only joined, compared, or written stays as it
+was made. What needs the text of an indexed string makes it of the code points
+each time. The two are not kept side by side, which would be a
+[cache](coding-guidelines/README.md#caching): a string is held in one way at a time,
+and how it is held changes at most once. A slice of the array shares it, or is a
+copy, by the rule in `SliceSharing` (`@this/data-model`). Whether a slice of a
+JS string shares is up to the JS engine.
 
 What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
 or a template literal, which makes the pair, where `FlanText.join()` and
