@@ -523,6 +523,51 @@ describe('arrays made of others', () => {
     }
   });
 
+  test('compare as others do where they share storage at other places', () => {
+    // Each piece of the one is in the other too, one index further on.
+    const ones    = new FabricArray(new Array(100).fill(int(1)));
+    const shifted =
+      build(int(1))._model_concat(ones)['_model_op [..!]'](int(0), int(100));
+    const mixed   = arrayOf(Array.from({ length: 100 }, (_unused, i) => i));
+    const other   =
+      build(int(0))._model_concat(mixed)['_model_op [..!]'](int(0), int(100));
+
+    expect(ones.equals(shifted)).toBe(true);
+    expect(ones.compare(shifted)).toBe(0);
+    expect(mixed.equals(other)).toBe(false);
+    expect(mixed.compare(other)).toBe(1);
+  });
+
+  test('are compared by the elements of the first, whatever holes differ', () => {
+    /** An element which cannot be compared, as one nested too deep cannot. */
+    class Deep extends FabricInt {
+      /**
+       * @override
+       * @returns {boolean} Never.
+       */
+      equals(other_unused) {
+        throw new Error('Compared!');
+      }
+    }
+
+    // The rule is that each element of the first is compared in turn with what
+    // is at its index in the other, up to one which differs. So a hole in the
+    // first decides nothing, though the two cannot be equal.
+    const deep = new Deep(5n);
+
+    for (const count of [1, 40]) {
+      const holes = { holes: count };
+      const ints  = new Array(count).fill(int(1));
+      const first = build(holes, deep, ...ints);
+      const other = build(...ints, int(6), holes);
+
+      expect([other.length, other.size]).toStrictEqual(
+        [first.length, first.size]);
+      expect(() => first.equals(other)).toThrow('Compared!');
+      expect(other.equals(first)).toBe(false);
+    }
+  });
+
   test('of many holes take no time for each', () => {
     const run   = MAX - 100;
     const array = build(int(1), { holes: run }, int(2), int(3));

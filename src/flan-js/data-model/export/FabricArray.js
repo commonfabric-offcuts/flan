@@ -110,71 +110,28 @@ export class FabricArray extends BaseFabricValue {
     }
 
     // Same length and size, so the holes match if each element of this one
-    // has an equal element at its index in the other.
-    const mine   = this.items();
-    const theirs = that.items();
+    // has an equal element at its index in the other. So a hole in this one
+    // decides nothing.
+    const difference = this.#firstDifference(that, 0,
+      (mine, theirs) => mine.equals(theirs) ? 0 : 1);
 
-    while (mine.nextUnshared(theirs)) {
-      const element = mine.element;
-
-      if (element !== null) {
-        theirs.nextTo(mine.index);
-
-        const theirElement = theirs.element;
-
-        if ((theirElement === null) || !element.equals(theirElement)) {
-          return false;
-        }
-      }
-    }
-
-    return true;
+    return difference === 0;
   }
 
   /**
    * Order index by index: the first index at which the two differ decides,
    * a hole being before any element and two elements being in their own
-   * order, and an array which begins another is before it. This visits the
-   * two arrays' items in step, so a run of holes costs one step however long
-   * it is, and passes over storage which they share.
+   * order, and an array which begins another is before it.
    *
    * @override
    */
   _impl_compare(other) {
-    const that   = /** @type {FabricArray} */ (other);
-    const mine   = this.items();
-    const theirs = that.items();
-    const length = Math.min(this.length, that.length);
-    let   at     = 0;
+    const that = /** @type {FabricArray} */ (other);
 
-    while ((at += mine.passShared(theirs)) < length) {
-      // Move each cursor to the item which covers the index `at`.
-      mine.nextTo(at);
-      theirs.nextTo(at);
+    const difference = this.#firstDifference(that, -1,
+      (mine, theirs) => mine.compare(theirs));
 
-      const element      = mine.element;
-      const theirElement = theirs.element;
-
-      if ((element === null) && (theirElement === null)) {
-        // Holes in both, to the end of the shorter run.
-        at = Math.min(
-          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
-      } else if (element === null) {
-        return -1;
-      } else if (theirElement === null) {
-        return 1;
-      } else {
-        const result = element.compare(theirElement);
-
-        if (result !== 0) {
-          return result;
-        }
-
-        at++;
-      }
-    }
-
-    return this.length - that.length;
+    return (difference === 0) ? (this.length - that.length) : difference;
   }
 
   /**
@@ -842,6 +799,66 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Finds how this array and another first differ, up to the end of the
+   * shorter. This goes through the two a piece at a time, so a run of holes
+   * costs one step however long it is, and passes over what they share.
+   *
+   * @param {FabricArray} other The other.
+   * @param {number} atHole What to give where this array has a hole and the
+   *   other an element, or `0` if that is no difference.
+   * @param {(mine: BaseFabricValue, theirs: BaseFabricValue) => number} compare
+   *   Function which gives `0` for two elements which are equal, or else how
+   *   the first stands to the second.
+   * @returns {number} What `compare` gives for the first two elements which
+   *   differ, or `atHole`, or `1` where just the other has a hole; or `0` if
+   *   there is no difference.
+   */
+  #firstDifference(other, atHole, compare) {
+    const length = Math.min(this.length, other.length);
+
+    for (let at = 0; at < length;) {
+      const { piece: mine, start: myStart } =
+        FabricArray.#pieceAt(this.#tree, at);
+      const { piece: theirs, start: theirStart } =
+        FabricArray.#pieceAt(other.#tree, at);
+
+      if ((mine === theirs) && (myStart === theirStart)) {
+        // They share this piece, and maybe more which it is a part of. Pieces
+        // end together before one which is shared, so `at` is where it starts.
+        at += Trees.sharedAt(this.#tree, other.#tree, at);
+        continue;
+      }
+
+      const end = Math.min(myStart + mine.length, theirStart + theirs.length);
+
+      if (mine instanceof HoleRun) {
+        if ((atHole !== 0) && !(theirs instanceof HoleRun)) {
+          return atHole;
+        }
+      } else if (theirs instanceof HoleRun) {
+        return 1;
+      } else {
+        for (let i = at; i < end; i++) {
+          const element      = mine[i - myStart];
+          const theirElement = theirs[i - theirStart];
+
+          if (element !== theirElement) {
+            const result = compare(element, theirElement);
+
+            if (result !== 0) {
+              return result;
+            }
+          }
+        }
+      }
+
+      at = end;
+    }
+
+    return 0;
+  }
+
+  /**
    * Converts this array to a `blob`, for `op as`.
    *
    * @returns {BaseFabricValue} The `blob`.
@@ -1078,21 +1095,22 @@ export class FabricArray extends BaseFabricValue {
   static MAX_LENGTH = 2 ** 32 - 1;
 
   /**
-   * @type {number} How many slots per element, at most, we visit the storage
-   * by index rather than through `Object.keys()`: at this ratio or under,
-   * visiting by index is the cheaper, or close to it. The ratio is based on
-   * a measurement of V8 14.6 (Node 26, 2026), not on anything the language
-   * guarantees. On that engine, visiting a slot by index cost about half a
-   * nanosecond while V8 stored the array densely and 25 to 40 once it stored
-   * it as a dictionary, and enumerating a present index cost 25 to 160.
-   * Measure again before relying on these figures or changing the ratio.
+   * @type {number} How many slots per element, at most, we visit a JS array
+   * which we are given by index rather than through `Object.keys()` (see {@link
+   * #treeOf}): at this ratio or under, visiting by index is the cheaper, or
+   * close to it. The ratio is based on a measurement of V8 14.6 (Node 26,
+   * 2026), not on anything the language guarantees. On that engine, visiting a
+   * slot by index cost about half a nanosecond while V8 stored the array
+   * densely and 25 to 40 once it stored it as a dictionary, and enumerating a
+   * present index cost 25 to 160. Measure again before relying on these figures
+   * or changing the ratio.
    */
   static #SLOTS_PER_ELEMENT = 4;
 
   /**
    * @type {number} How many slots, beyond {@link #SLOTS_PER_ELEMENT} per
-   * element, we visit the storage by index regardless, so that a short array
-   * is never enumerated.
+   * element, we visit a JS array by index regardless, so that a short one is
+   * never enumerated.
    */
   static #SLOTS_SLACK = 64;
 
@@ -1769,67 +1787,6 @@ export class FabricArray extends BaseFabricValue {
       this.#end = at + 1;
 
       return true;
-    }
-
-    /**
-     * Moves as {@link #next} does, but first passes over what comes next in
-     * both this cursor's array and another's, as {@link #passShared} does.
-     *
-     * @param {ItemCursor} other The cursor over the other.
-     * @returns {boolean} `true` if there is a next item, `false` if the items
-     *   are used up.
-     */
-    nextUnshared(other) {
-      this.passShared(other);
-      return this.next();
-    }
-
-    /**
-     * Passes over what comes next in both this cursor's array and another's, if
-     * it is the same storage at the same place, as most of an array made out of
-     * another is. What it passes over is equal in the two.
-     *
-     * @param {ItemCursor} other The cursor over the other. It is moved too.
-     * @returns {number} How many slots were passed over.
-     */
-    passShared(other) {
-      const from = this.#end;
-
-      // What is shared starts with a piece.
-      if ((this.#place !== this.#piece.length) || (from !== other.#end)) {
-        return 0;
-      }
-
-      const length = Math.min(this.#source.length, other.#source.length);
-      let   at     = from;
-
-      while (at < length) {
-        const count = Trees.sharedAt(this.#source, other.#source, at);
-
-        if (count === 0) {
-          break;
-        }
-
-        at += count;
-      }
-
-      this.#end  = at;
-      other.#end = at;
-
-      return at - from;
-    }
-
-    /**
-     * Moves to the item which covers an index, if the current one does not.
-     * This is one step after another.
-     *
-     * @param {number} index The index, which is less than the array's length
-     *   and not before the current item.
-     */
-    nextTo(index) {
-      while (this.#end <= index) {
-        this.next();
-      }
     }
 
     static {

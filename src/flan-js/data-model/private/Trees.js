@@ -28,24 +28,13 @@ import { TreePair } from '#p/TreePair';
  * It is up to the caller that a sequence is not made longer than it may be.
  */
 export class Trees {
-  /**
-   * @type {(piece: *, after: *) => *} Function which makes one piece of two, or
-   * gives `null` if that would be too large. Where it is, so is what any longer
-   * piece would make in place of either.
-   */
+  /** @type {(piece: *, after: *) => *} See the constructor. */
   #joinedElseNull;
 
-  /**
-   * @type {(piece: *, from: number, to: number) => *} Function which makes a
-   * piece of some items of one: those from one index up to but not including
-   * another.
-   */
+  /** @type {(piece: *, from: number, to: number) => *} See the constructor. */
   #partOf;
 
-  /**
-   * @type {(piece: *) => number} Function which gets the number of a piece's
-   * items which count for {@link #sizeOf}.
-   */
+  /** @type {(piece: *) => number} See the constructor. */
   #countOf;
 
   /**

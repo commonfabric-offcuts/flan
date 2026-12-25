@@ -142,8 +142,8 @@ end or in which place the change is, nor whether an array is used again, as when
 each of many is made by adding to one long array. The tree has two basic
 operations, `join()` and `slice()`, and the others are made of them. In both
 implementations the class is `FabricArray`. Its tree is the module `tree` of
-`flan-util` in the Rust, and the class `Trees` of `@this/data-model` in the JS.
-Neither knows anything of arrays.
+`flan-util` in the Rust, where a piece is a _leaf_, and the class `Trees` of
+`@this/data-model` in the JS. Neither knows anything of arrays.
 
 Nothing about the pieces shows in what an array is or does:
 
