@@ -1,0 +1,73 @@
+import { fval1, flanCode, string } from core:dataFormats
+
+---
+Says what a function raises: its problem, and the names of its stack's frames,
+but for those of this function and of what calls it, with a `*` for a built-in.
+What a built-in calls of its own, which may change, is left out.
+---
+fn told(f :: Function) :: String {
+  try { return `${f() ?? @void}` } catch (e) {
+    const names = e.stack.map(fn (-, frame) => frame[@name] ?? @"-")
+    const stack = e.stack[..!(names.locate(@told) ?? names.length)]
+    let shown   = `${e.problem.tag}`
+
+    stack.forEach(fn (i, frame) {
+      if (!frame[@builtIn]?) {
+        shown = `${shown} ${names[i]}`
+      } else if (!stack[i + 1][@builtIn]?) {
+        shown = `${shown} *${names[i]}`
+      }
+    })
+
+    return shown
+  }
+}
+
+fn show(what :: String, f :: Function) {
+  stdout.printStr(`${what}: ${told(f)}\n`)
+}
+
+---
+Does to things of the vat which calls this all which would call into that vat.
+---
+fn main() => fn (given) {
+  const f     = given[@call]
+  const thing = given[@thing]
+  const Class = given[@Class]
+  const Guard = given[@guard]
+  const r     = given[@stream]
+
+  show("call",                fn () => f(1))
+  show("getter",              fn () => thing.size)
+  show("method",              fn () => thing.move())
+  show("method it lacks",     fn () => thing.nope())
+  show("bracket form",        fn () => thing[1])
+  show("slice",               fn () => thing[1..2])
+  show("operator",            fn () => thing + 1)
+  show("prefix operator",     fn () => -thing)
+  show("`new`",               fn () => new Class())
+  show("static method",       fn () => Class.make())
+  show("`instanceof`",        fn () => 1 instanceof Class)
+  show("`as`, the value's",   fn () => thing as Int)
+  show("`as`, the class's",   fn () => 1 as Class)
+  show("guard",               fn () { unused const x :: Guard = 1 })
+  show("argument's guard",    fn () => (fn (x :: Guard) => x)(1))
+  show("guard's method",     fn () => Guard.accepts([1]))
+  show("`map`",               fn () => [1].map(f))
+  show("template's `map`",    fn () => `${[1], array: { map: f, sep: "" }}`)
+  show("breaker",             fn () => given[@breaker].break(1))
+  show("exit breaker",        fn () => given[@exit].break(1))
+  show("`Vat`, `init`",       fn () => given[@vat].init())
+  show("`Vat`, `end`",        fn () => given[@vat].end())
+  show("stream's method",     fn () => r.readByte())
+  show("reader",              fn () => fval1.reader(r).read())
+  show("reader, of strings",  fn () => string.reader(r).read())
+  show("`readToEnd`",         fn () => fval1.readToEnd(r))
+  show("`readToEnd`, whole",  fn () => flanCode.readToEnd(given[@source]))
+
+  // What a forwarder answers itself.
+  show("class",               fn () => thing.class.name)
+  show("`iota`",              fn () => f.iota.name)
+  show("the same",            fn () => thing == given[@thing])
+  show("compared",            fn () => (thing :<: f) || (f :<: thing))
+}

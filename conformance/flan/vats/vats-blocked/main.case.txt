@@ -1,0 +1,171 @@
+#
+# A vat which is waiting on a call which it made into another takes no call
+# itself. A call into it is the error `VatBlocked`, which is of the vat which
+# makes the call, and located there. None of the waiting vat's code runs, and
+# nothing in it changes.
+#
+
+# That goes for every call which goes across, by whatever makes it. What a
+# forwarder answers itself still works.
+
+$ printf 'abc\n' | flan forms.flan
+call: @core.problem.VatBlocked@1 *@"op ()" @"-"
+getter: @core.problem.VatBlocked@1 *@"get size" @"-"
+method: @core.problem.VatBlocked@1 *@move @"-"
+method it lacks: @core.problem.VatBlocked@1 *@nope @"-"
+bracket form: @core.problem.VatBlocked@1 *@"op []" @"-"
+slice: @core.problem.VatBlocked@1 *@"op [..]" @"-"
+operator: @core.problem.VatBlocked@1 *@"infix +" @"-"
+prefix operator: @core.problem.VatBlocked@1 *@"op -" @"-"
+`new`: @core.problem.VatBlocked@1 *@"op new" @"-"
+static method: @core.problem.VatBlocked@1 *@make @"-"
+`instanceof`: @core.problem.VatBlocked@1 *@"infix instanceof" @"-"
+`as`, the value's: @core.problem.VatBlocked@1 *@"infix as" @"-"
+`as`, the class's: @core.problem.VatBlocked@1 *@"infix as" @"-"
+guard: @core.problem.VatBlocked@1 *@assertAccepts @"-"
+argument's guard: @core.problem.VatBlocked@1 @"-"
+guard's method: @core.problem.VatBlocked@1 *@accepts @"-"
+`map`: @core.problem.VatBlocked@1 *@map @"-"
+template's `map`: @core.problem.VatBlocked@1 *@interpolate @"-"
+breaker: @core.problem.VatBlocked@1 *@break @"-"
+exit breaker: @core.problem.VatBlocked@1 *@break @"-"
+`Vat`, `init`: @core.problem.VatBlocked@1 *@init @"-"
+`Vat`, `end`: @core.problem.VatBlocked@1 *@end @"-"
+stream's method: @core.problem.VatBlocked@1 *@readByte @"-"
+reader: @core.problem.VatBlocked@1 *@read @"-"
+reader, of strings: @core.problem.VatBlocked@1 *@read @"-"
+`readToEnd`: @core.problem.VatBlocked@1 *@readToEnd @"-"
+`readToEnd`, whole: @core.problem.VatBlocked@1 *@readToEnd @"-"
+class: @Forwarder
+`iota`: call
+the same: true
+compared: true
+@returned, false, false, {byte:0,column:1,line:1}
+97, 1
+--
+
+# Uncaught, it is reported where the call is.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> fn (g) => g()", path: "kid")).init()(fn () => 1)'
+--
+stderr:
+kid@13+3: Cannot call into a vat which is waiting on a call of its own.
+--
+exit 1
+
+# A breaker's block is running, so its vat is waiting wherever another is running:
+# a break out of it by way of another vat is no more than a call of the breaker.
+# The error ends no vat, and the vat can be called again.
+
+$ flan --eval "$(cat breaker.flan)"
+[
+  [
+    "Cannot call into a vat which is waiting on a call of its own.",
+    [
+      @"op ()",
+      @call
+    ]
+  ],
+  false,
+  1
+]
+--
+
+# So it is for `vat.init()`: for a function which its arguments give it, and for a
+# call of the `init()` of a vat which is waiting.
+
+$ flan --eval "$(cat init.flan)"
+[
+  @core.problem.VatBlocked@1,
+  @core.problem.VatInitFailed@1,
+  @core.problem.VatBlocked@1
+]
+--
+
+# A vat which has ended has ended, whether or not it was waiting.
+
+$ flan --eval "$(cat ended.flan)"
+@core.problem.VatBlocked@1, @core.problem.VatEnded@1
+@core.problem.VatEnded@1
+--
+
+# So has one whose object is reached by way of a vat which is waiting: here, by a
+# forwarder which that vat passes on once the object's vat has ended.
+
+$ flan --eval "$(cat passedEnded.flan)"
+1, @core.problem.VatEnded@1, @core.problem.VatEnded@1
+--
+
+# A refused call takes no number of the waiting vat's, whatever its arguments are:
+# each count here is that of the `iota` which ends it.
+
+$ flan --eval "$(cat iotas.flan)"
+[
+  [
+    0,
+    1
+  ],
+  [
+    5,
+    1
+  ]
+]
+--
+
+# However a call ends, the vat which made it takes calls again, unless it has
+# ended. After each way, each of three vats, of which the first made the call, is
+# called from here and from another vat.
+
+$ flan afterwards.flan
+breaks its block: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+calls it: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+ends as it does: @core.problem.VatEnded@1
+  1 2; 1 2; 1 2
+exits: @core.problem.VatEnded@1
+  1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1; 1 2
+fails to initialize: @core.problem.IndexNotInt@1
+  1 2; 1 2; 1 2
+has another call it: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+initializes: 1
+  1 2; 1 2; 1 2
+initializes, calls it: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+initializes, wrongly: @core.problem.ArgCount@1
+  1 2; 1 2; 1 2
+is of no guard: @core.problem.ObjectLacksMethod@1
+  1 2; 1 2; 1 2
+is wrongly made: @core.problem.ArgCount@1
+  1 2; 1 2; 1 2
+is wrongly made twice: @core.problem.ArgCount@1
+  1 2; 1 2; 1 2
+overflows: @core.problem.VatEnded@1
+  1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1; 1 2
+passes a limit: @core.problem.VatEnded@1
+  1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1; 1 2
+returns: 1
+  1 2; 2 3; 1 2
+throws: @my.Thrown@1
+  1 2; 1 2; 1 2
+throws, in `map`: @my.Thrown@1
+  1 2; 1 2; 1 2
+throws, in a read: @my.Failed@1
+  1 2; 1 2; 1 2
+throws, then another: @core.problem.VatEnded@1
+  1 2; 1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1
+--
+
+# An object of the vat which runs a top-level program is no use as the format of
+# its results, as it would be called while its vat waits.
+
+$ flan format.flan
+@core.problem.VatBlocked@1
+--
+
+# A wrapper for a capability works in a vat of its own.
+
+$ flan --eval "$(cat wrapper.flan)"
+[wrapped] hello
+--

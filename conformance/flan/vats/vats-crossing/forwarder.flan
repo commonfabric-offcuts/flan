@@ -1,2 +1,2 @@
-fn twice(x) => x * 2
+const twice = child("=> fn twice(x) => x * 2")
 => child(read("forwarderChild.flan"), { f: twice })

@@ -285,13 +285,16 @@ export class VatHandle {
    *   identities, whose errors the initialization's errors become, and
    *   into which the face crosses.
    * @returns {?BaseFabricValue} The face, or `null` for `void`.
-   * @throws {*} Thrown if the vat has ended (`VatEnded`), has been
-   *   initialized (`VatAlreadyInitialized`), or its initialization fails,
-   *   in which case the vat ends too (`VatInitFailed`).
+   * @throws {*} Thrown if the vat has ended (`VatEnded`), is blocked
+   *   (`VatBlocked`), has been initialized (`VatAlreadyInitialized`), or its
+   *   initialization fails, in which case the vat ends too
+   *   (`VatInitFailed`).
    */
   init(args, keywords, callerIotas = this.#callerIotas) {
     if (this.#ending !== null) {
       throw this.#endedError();
+    } else if (this.#side.isBlocked) {
+      throw this.#side.blockedError();
     } else if (this.#init === null) {
       throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
     }
@@ -373,6 +376,7 @@ export class VatHandle {
     state.callSite    = null;
     state.iotaFactory = null;
     state.vatCall     = { side, outer: vatCall };
+    callerSide.block();
 
     // Only now has its initialization begun: a `Ctrl-C` while the arguments
     // crossed leaves it still to be done.
@@ -391,6 +395,7 @@ export class VatHandle {
 
       throw VatSides.errorFor(e, side, callerSide);
     } finally {
+      callerSide.unblock();
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;

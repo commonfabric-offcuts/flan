@@ -1,3 +1,8 @@
-stdout.printStr("before\n")
-child("x.break(7)", { x: intrinsics.exit })
-stdout.printStr("never\n")
+const v = vats.make(dataFormats.flanCode.parse("=> intrinsics.exit"))
+const exit = v.init()
+
+const caught = try { => child("=> x.break(7)", { x: exit }) } catch (e) {
+  => errors.messageOf(e)
+}
+
+=> [caught, v.endReason]

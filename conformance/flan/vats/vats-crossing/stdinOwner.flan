@@ -1,0 +1,11 @@
+import { RewindableInputStream } from core:base
+import { fval1 } from core:dataFormats
+
+const r = new RewindableInputStream(stdin)
+const f = fval1.reader(r)
+
+=> {
+  close: fn () :: void { r.close() },
+  read:  fn () => f.read(),
+  r:     r
+}

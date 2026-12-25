@@ -1,0 +1,13 @@
+const vat = vats.make(dataFormats.flanCode.parse(
+  "fn main() => fn call(f) => block b { f(breaker b); => 1 }"))
+const call = vat.init()
+
+const caught = try {
+  => call(fn (b) { call(fn (-) { b.break() }) })
+} catch (e) {
+  => [errors.messageOf(e), e.stack.map(fn (-, frame) => frame[@name] ?? @"-")]
+}
+
+// The error ends no vat, and a function of a vat which is not waiting works.
+const other = vats.make(dataFormats.flanCode.parse("=> fn (b) => b")).init()
+=> [caught, vat.ended, call(other)]

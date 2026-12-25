@@ -1,8 +1,37 @@
-import { RewindableInputStream, StreamMark } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
-const r = new RewindableInputStream(stdin)
-const m = r.mark(maxBytes: 6)
+const ownerCode = flanCode.parse("""
+  import { RewindableInputStream, StreamMark } from core:base
+  import { fval1 } from core:dataFormats
+
+  const r = new RewindableInputStream(stdin)
+  const m = r.mark(maxBytes: 6)
+
+  ---
+  Goes on with the stream, given a mark which another vat made on it.
+  ---
+  fn goOn(cm) {
+    const cmLive = cm.isLive
+    const p1     = r.readByte()
+
+    m.rewind()
+    const p2 = fval1.reader(r).read()
+
+    m.release()
+    cm.release()
+
+    return [
+      cm instanceof StreamMark,
+      cmLive,
+      m instanceof StreamMark,
+      p1,
+      p2,
+      r.readAll()
+    ]
+  }
+
+  fn main() => { :goOn, :m, other: fn () => 1, :r }
+  """)
 
 const childCode = flanCode.parse("""
   import { Forwarder, InputStream, RewindableInputStream } from core:base
@@ -43,33 +72,9 @@ const childCode = flanCode.parse("""
   ]
 """, form: @program)
 
-const v = vats.make(childCode, grant: {
-  :m,
-  other: fn () => 1,
-  :r,
-  r2: r
-})
-const res = v.init()
-const cm = res[11]
+const owner = vats.make(ownerCode, grant: { :stdin }).init()
+const v     = vats.make(childCode, grant: { ...owner, r2: owner[@r] })
+const res   = v.init()
 
 v.end()
-const cmLive = cm.isLive
-const p1 = r.readByte()
-
-m.rewind()
-const p2 = fval1.reader(r).read()
-
-m.release()
-cm.release()
-const rest = r.readAll()
-
-fval1.write(stdout, [
-  res[0], res[1], res[2], res[3], res[4], res[5], res[6], res[7],
-  res[8], res[9], res[10],
-  cm instanceof StreamMark,
-  cmLive,
-  m instanceof StreamMark,
-  p1,
-  p2,
-  rest
-])
+fval1.write(stdout, [...res[..!11], ...owner[@goOn](res[11])])

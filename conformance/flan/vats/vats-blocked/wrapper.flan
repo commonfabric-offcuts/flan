@@ -1,0 +1,11 @@
+const wrap = vats.make(dataFormats.flanCode.parse("""
+  => fn say(text) {
+    stdout.printStr("[wrapped] ")
+    stdout.printStr(text)
+  }
+  """), grant: { :stdout })
+const user = vats.make(
+  dataFormats.flanCode.parse("fn main() { say(\"hello\\n\") }"),
+  grant: { say: wrap.init() })
+
+user.init()

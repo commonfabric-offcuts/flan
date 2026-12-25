@@ -718,8 +718,8 @@ In JS:
   (`PreparedTopLevelProgram`) takes the vat's next number, since a host may run
   any number of them in one vat.
 * An `Error` with an internal `iota`, thrown by a system Flan module's code (or
-  made for a call into a vat which has ended), is made again with the vat's next
-  number where one would be made of a built-in's error
+  made for a call into a vat which has ended, or is blocked), is made again with
+  the vat's next number where one would be made of a built-in's error
   (`ErrorValues.carrierOf()`), so that nothing tells the two apart.
 
 A built-in capability object made again in another vat, as values cross
@@ -734,6 +734,13 @@ of its own which that stands for (a forwarder holds none itself), and lets go
 of them when the vat ends, so that what stands for an ended vat's objects
 elsewhere keeps none of them alive. Each map is weak in the object it is keyed
 by.
+
+A vat's side also holds whether the vat is blocked, waiting on a call which it
+made, so that a call into it is refused. A host has a side as well, for the
+objects which it grants and the forwarders which it is given, and is no vat: the
+functions which it grants work while it waits. A host says that it is one as it
+has a vat made (`VatMaker#make()`'s `forHost`), as `FviHost` does for `fviMain`,
+and its side is never blocked. The Rust does the same, by `VatState`'s `is_host`.
 
 The `core:` sources are records, data, and have no numbers.
 

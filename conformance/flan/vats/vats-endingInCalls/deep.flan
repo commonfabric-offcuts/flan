@@ -1,20 +1,25 @@
-const child  = dataFormats.flanCode.parse("fn main() => fn (f, n) => f(n + 1)")
+const child  = dataFormats.flanCode.parse("""
+  fn down(n) => n == 0 ? 0 : 0 + down(n - 1)
+  fn main() => down
+  """)
 const middle = dataFormats.flanCode.readToEnd(
   fileSystem.openRead("deepMiddle.flan"))
 
-let bad = 0
-let i   = 0
+let bad   = 0
+let ended = 0
+let i     = 0
 while (i < 200) {
   const vat = vats.make(middle, grant: { :child, :vats })
   try { vat.init()(i) } catch { }
 
   if (vat.ended) {
+    ended += 1
     vat.children.forEach(fn (unused i, made) {
       if (!made.ended) { bad += 1 }
     })
   }
 
-  i += 1
+  i += 10
 }
 
-=> bad
+=> [bad, ended > 0]

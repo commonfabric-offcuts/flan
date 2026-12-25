@@ -1,2 +1,0 @@
-const f = child("fn main() => fn (cb) => cb(fn (y) => y * 10)")
-=> f(fn (g) => g(4) + 1)

@@ -14,7 +14,9 @@ implementation which complies, of the release which the vat ran on (see
 crosses the vat's boundary, each call in and out and each result, is enough to
 run the vat again on that release, by the implementation which made the log or
 by any other which complies: each call out gets its result from the log, and the
-world is not touched.
+world is not touched. The log is a plain sequence: a vat [takes no
+call](../flan/vats.md#runs-are-synchronous) while it is waiting on one of its own,
+so between a call out and its result there is nothing.
 
 It is of interest for:
 

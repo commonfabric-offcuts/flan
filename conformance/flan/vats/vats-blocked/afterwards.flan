@@ -1,0 +1,77 @@
+import { flanCode } from core:dataFormats
+
+const program = flanCode.parse("""
+  import { flanCode, string } from core:dataFormats
+
+  let count = 0
+
+  class Failing {
+    public readSome(-) { throw #my.Failed@1 {} }
+  }
+
+  fn initOf(text, ...args) => vats.make(flanCode.parse(text)).init(...args)
+
+  => {
+    break:    fn (b) { b.break(1) },
+    call:     fn (f, ...args) => ?f(...args),
+    count:    fn () { count += 1; return count },
+    exit:     fn () { intrinsics.exit.break(3) },
+    finally:  fn (f, g) { try { return ?f() } finally { g() } },
+    gives:    fn (f) => block b { f(breaker b); => 2 },
+    guards:   fn (guard) => (fn (x :: guard) => x)("a"),
+    init:     initOf,
+    limit:    fn () => 1 << 600_000,
+    maps:     fn (f) => [1, 2].map(f),
+    misuses:  fn (f) { try { f(1) } catch { }; f(1) },
+    overflow: fn over() => 1 + over(),
+    reads:    fn (stream) => string.readToEnd(stream),
+    source:   new Failing(),
+    throws:   fn (...-) { throw #my.Thrown@1 {} }
+  }
+  """)
+
+fn faceOf(-, -) => vats.make(program, grant: { :vats }).init()
+
+fn tagOf(f) {
+  try { return `${f() ?? @void}` } catch (e) { return `${e.problem.tag}` }
+}
+
+// The ways for a call which the vat `a` makes into another to end.
+const ways = {
+  "returns":               fn (a, b, -) => a[@call](b[@count]),
+  "throws":                fn (a, b, -) => a[@call](b[@throws]),
+  "throws, in `map`":      fn (a, b, -) => a[@maps](b[@throws]),
+  "throws, in a read":     fn (a, b, -) => a[@reads](b[@source]),
+  "is wrongly made":       fn (a, b, -) => a[@call](b[@count], 1),
+  "is wrongly made twice": fn (a, b, -) => a[@misuses](b[@count]),
+  "is of no guard":        fn (a, b, -) => a[@guards](b[@count]),
+  "exits":                 fn (a, b, -) => a[@call](b[@exit]),
+  "passes a limit":        fn (a, b, -) => a[@call](b[@limit]),
+  "overflows":             fn (a, b, -) => a[@call](b[@overflow]),
+  "calls it":              fn (a, b, -) => a[@call](b[@call], a[@count]),
+  "has another call it":   fn (a, b, c) => a[@call](b[@call], c[@call], a[@count]),
+  "breaks its block":      fn (a, b, -) => a[@gives](b[@break]),
+  "throws, then another":  fn (a, b, c) => a[@finally](b[@throws], c[@limit]),
+  "initializes":           fn (a, -, -) => a[@init]("fn main() => 1"),
+  "fails to initialize":   fn (a, -, -) => a[@init]("[][@x]"),
+  "ends as it does":       fn (a, -, -) => a[@init]("1 << 600_000"),
+  "initializes, wrongly":  fn (a, -, -) => a[@init]("fn main() => 1", 1),
+  "initializes, calls it": fn (a, -, -) => a[@init]("fn main(f) => f()", a[@count])
+}
+
+ways.forEach(fn (name, way) {
+  const faces  = [1, 2, 3].map(faceOf)
+  const result = tagOf(fn () => way(faces[0], faces[1], faces[2]))
+
+  // Whether each vat takes calls again: from here, and from another vat.
+  const other = faceOf(0, 0)
+  const after = faces.map(fn (-, face) {
+    const here = tagOf(face[@count])
+    const from = tagOf(fn () => other[@call](face[@count]))
+
+    => `${here} ${from}`
+  })
+
+  stdout.printStr(`${name as String}: ${result}\n`)
+  stdout.printStr(`  ${after, array: { sep: "; " }}\n`)
+})
