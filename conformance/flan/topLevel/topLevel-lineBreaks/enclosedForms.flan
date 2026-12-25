@@ -1,0 +1,12 @@
+(class A
+{ }).name
+[final
+class
+B
+extends ({ o: Object })
+[@o]
+{ }].length
+(class extends #ident("Object")
+{ static public "get two"() => 2 }).two
+(fn (x)
+=> x)(3)

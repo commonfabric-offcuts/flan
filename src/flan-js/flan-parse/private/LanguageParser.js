@@ -3754,16 +3754,20 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} doc The text of the doc comment before it, or `null`:
    *   only a class beginning a statement has one (see {@link
    *   #parseExpressionStatement}).
+   * @param {boolean} [inList] Whether the class is in a list (`true` by
+   *   default), where a line break ends it before its `{`.
    * @returns {Class} The class.
    */
-  #parseClassRest(first, doc) {
-    // The class's own parts are read in line mode, whatever is around it.
+  #parseClassRest(first, doc, inList = true) {
     const lineMode = this._prot_saveLineMode();
     let   isFinal  = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
       isFinal = true;
-      this._prot_endAtLineBreaks();
+
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
 
       const keyword = this._prot_next();
 
@@ -3772,7 +3776,9 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    this._prot_endAtLineBreaks();
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
 
     const peeked = this._prot_peek();
     /** @type {?string} */
@@ -3796,11 +3802,13 @@ export class LanguageParser extends LanguageValueParser {
       this.#checkStatementName(first, name, nameToken);
     }
 
-    this._prot_endAtLineBreaks();
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
 
     // With no `extends`, the superclass is a reference to `Object`, bound
     // as any name is.
-    const superclass = this.#parseExtendsElseNull()
+    const superclass = this.#parseExtendsElseNull(inList)
       ?? VarRef.of(LanguageParser.#OBJECT_NAME, null);
 
     const open = this._prot_expectPunctuation('{');
@@ -4264,13 +4272,14 @@ export class LanguageParser extends LanguageValueParser {
    * Parses a class statement's superclass, if it has one: `extends` and an
    * operand (a name, a getter or method call, a call, or an expression in
    * parentheses, as a binary operator's operand is), which the class's
-   * `{` follows, on the same line. Evaluating it is part of evaluating the
-   * class statement.
+   * `{` follows. Evaluating it is part of evaluating the class statement.
    *
+   * @param {boolean} inList Whether the class is in a list, where a line break
+   *   ends it before its `{`.
    * @returns {?FlanExpression} The superclass expression, or `null` if the
    *   class has none.
    */
-  #parseExtendsElseNull() {
+  #parseExtendsElseNull(inList) {
     const next = this._prot_peek();
 
     if ((next.kind !== 'word') || (next.text !== Class.EXTENDS_KEYWORD)) {
@@ -4278,15 +4287,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_next();
-    this._prot_endAtLineBreaks();
 
-    const operand = this.#parseOperand(true, '{', false);
+    const operand = this.#parseOperand(inList, '{', false);
 
     if (operand.operator !== null) {
       throw this._prot_mismatch(this._prot_next(), '`{`');
     }
-
-    this._prot_endAtLineBreaks();
 
     return this.expressionOf(operand);
   }
@@ -5908,7 +5914,7 @@ export class LanguageParser extends LanguageValueParser {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {
-          return this.#parseClassRest(token, null);
+          return this.#parseClassRest(token, null, inList);
         } else if ((token.text === Class.PUBLIC_KEYWORD)
             || (token.text === Class.STATIC_KEYWORD)
             || (token.text === Class.EXTENDS_KEYWORD)) {

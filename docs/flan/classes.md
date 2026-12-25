@@ -125,6 +125,9 @@ final class <i>name</i>? ... { ... }
   references](#class-side-references)).
 * As a `fn` does, a bare class expression ends the expression it begins:
   `(class {}).name`, not `class {}.name`.
+* Where a line break ends a statement, it ends a class too before its `{`, as it
+  does the [keyword forms](./blocks.md#keyword-forms). Inside a delimiter, what
+  comes before the `{` may be on several lines.
 * A statement which is a named class expression and nothing else (not in
   parentheses) is a class statement, as one which is a named `fn` and
   nothing else is a function statement. So `class C {}.name` and `class C

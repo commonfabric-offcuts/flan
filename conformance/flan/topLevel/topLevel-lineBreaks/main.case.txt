@@ -79,6 +79,18 @@ $ fvi --write-format=compact --load-from=delimiters.flan < value.fval
 --
 
 #
+# So the parts of a form which begins with a word may be on lines of their own
+# there, a class's among them.
+#
+
+$ fvi --no-read --write-format=compact --load-from=enclosedForms.flan
+@A
+1
+2
+3
+--
+
+#
 # Blank lines and comments may come before, between, and after the
 # expressions. A line break inside a block comment is not one that ends the
 # expression; the one that ends a `//` comment is.

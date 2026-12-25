@@ -1002,9 +1002,11 @@ const IN_BRACKETS = {
 }
 
 ---
-Where a class's superclass stands.
+Where a class's superclass stands: that of one which a line break ends, and that
+of one in a delimiter.
 ---
 const IN_SUPERCLASS = { ...IN_BLOCK, ends: "`{`", stops: { "{": true } }
+const IN_ENCLOSED_SUPERCLASS = { ...IN_SUPERCLASS, isLine: false }
 
 ---
 A reader of the tokens of a text. A token is a record of:
@@ -7988,7 +7990,7 @@ class Parser {
     } else if (word == "throw") {
       parseThrow(inner, finish)
     } else if ((word == "class") || (word == "final")) {
-      parseClass(finish)
+      parseClass(inner, finish)
     } else {
       parseNamedBlock(inner, finish)
     }
@@ -8974,9 +8976,10 @@ class Parser {
   Parses a class, whose `class` or `final` is next.
 
   * args:
+    * place: Where it stands.
     * then: What to do with its node.
   ---
-  fn parseClass(then :: Function) :: void {
+  fn parseClass(place :: Record, then :: Function) :: void {
     const isDefining = at == defining[@at]
     const start      = tokens[at][@start]
     const isFinal    = tokens[at][@text] == "final"
@@ -8984,10 +8987,10 @@ class Parser {
     at += 1
 
     if (isFinal) {
-      expect("class", place: line)
+      expect("class", :place)
     }
 
-    const next      = peek(line)
+    const next      = peek(place)
     const kind      = next[@kind]
     const isNamed   = (next[@text] != "{") && (next[@text] != "extends")
     const nameStart = next[@start]
@@ -8997,15 +9000,15 @@ class Parser {
       fail(next, "a class's name, `extends`, or `{`")
     }
 
-    const ?name = isNamed ? readBoundName(line) : void
+    const ?name = isNamed ? readBoundName(place) : void
 
     if (isDefining && isNamed) {
       checkNew(name, nameStart, ?defining[@memberStart])
     }
 
     fn parseBody(superclass :: Pickle) :: void {
-      if (peek(line)[@text] != "{") {
-        fail(peek(line), "`{`")
+      if (peek(place)[@text] != "{") {
+        fail(peek(place), "`{`")
       }
 
       parseMembers(fn (sides) {
@@ -9028,10 +9031,14 @@ class Parser {
       }, name ?? ANONYMOUS_NAME)
     }
 
-    if (peek(line)[@text] == "extends") {
+    if (peek(place)[@text] == "extends") {
       at += 1
       go(fn (-) {
-        parseOperand(IN_SUPERCLASS, fn (operand) {
+        const inner = (place[@isLine]
+          ? IN_SUPERCLASS
+          : IN_ENCLOSED_SUPERCLASS)
+
+        parseOperand(inner, fn (operand) {
           parseBody(operand[@node])
         })
       }, null)
@@ -9214,7 +9221,7 @@ class Parser {
       }
 
       defining = { :at, memberStart: own }
-      parseClass(fn (node) {
+      parseClass(line, fn (node) {
         if (!node.payload[@name]?) {
           stop("Cannot declare a member class without a name.", own)
         }

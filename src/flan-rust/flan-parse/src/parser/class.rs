@@ -92,9 +92,9 @@ impl<'a> Parser<'a> {
         &mut self,
         first: &FlanToken,
         doc: Option<FlanStringAtom>,
+        in_list: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        // The class's own parts are read in line mode, whatever is around it.
         let saved_line_mode = self.lexer.save_line_mode();
         let first_pos = first.pos;
         let first_word_str = first.text(self.src());
@@ -102,14 +102,18 @@ impl<'a> Parser<'a> {
         let first_word: &'static str = if is_final { "final" } else { "class" };
 
         if is_final {
-            self.lexer.end_at_line_breaks();
+            if in_list {
+                self.lexer.end_at_line_breaks();
+            }
             let kw = self.lexer.next_token()?;
             if !kw.is_word(self.src(), "class") {
                 return Err(self.mismatch(&kw, "`class`"));
             }
         }
 
-        self.lexer.end_at_line_breaks();
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
         let peeked = self.lexer.peek_token();
         let (name, name_span) = if peeked.is_punct("{") || peeked.is_word(self.src(), "extends") {
             (None, None)
@@ -127,10 +131,11 @@ impl<'a> Parser<'a> {
             (Some(n), Some(sp))
         };
 
-        self.lexer.end_at_line_breaks();
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
         if self.lexer.peek_token().is_word(self.src(), "extends") {
             self.lexer.next_token()?;
-            self.lexer.end_at_line_breaks();
             stack.push(ParseFrame::ClassExtends {
                 first_pos,
                 first_word,
@@ -141,7 +146,7 @@ impl<'a> Parser<'a> {
                 saved_line_mode,
             });
             return Ok(Step::Call(Task::Operand {
-                in_list: true,
+                in_list,
                 closer: Some("{"),
                 comma_ends: false,
                 given: None,
@@ -190,7 +195,6 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&next, "`{`"));
         }
         self.check_not_bare(operand.bare_form)?;
-        self.lexer.end_at_line_breaks();
         self.open_class_body(
             first_pos,
             first_word,
@@ -835,6 +839,7 @@ impl<'a> Parser<'a> {
                             return Ok(Step::Call(Task::Class {
                                 first: next,
                                 doc: member_doc,
+                                in_list: true,
                             }));
                         }
                         Some("final") => {
@@ -862,6 +867,7 @@ impl<'a> Parser<'a> {
                                 return Ok(Step::Call(Task::Class {
                                     first: next,
                                     doc: member_doc,
+                                    in_list: true,
                                 }));
                             } else if after_fin.is_word(self.src(), "public") {
                                 let pub_tok = self.lexer.next_token()?;
@@ -989,7 +995,7 @@ impl<'a> Parser<'a> {
                             is_static: false,
                         };
                         stack.push(ParseFrame::ClassBody(Box::new(state)));
-                        return self.start_class(&token, member_doc, stack);
+                        return self.start_class(&token, member_doc, true, stack);
                     } else if next.is_word(self.src(), "public") {
                         let pub_tok = self.lexer.next_token()?;
                         self.lexer.end_at_line_breaks();
@@ -1041,6 +1047,7 @@ impl<'a> Parser<'a> {
                     return Ok(Step::Call(Task::Class {
                         first: token,
                         doc: member_doc,
+                        in_list: true,
                     }));
                 }
                 _ => {

@@ -1687,12 +1687,14 @@ impl<'a> Parser<'a> {
                         return Ok(Step::Call(Task::Class {
                             first: token,
                             doc: None,
+                            in_list,
                         }));
                     }
                     "final" => {
                         return Ok(Step::Call(Task::Class {
                             first: token,
                             doc: None,
+                            in_list,
                         }));
                     }
                     "public" => {

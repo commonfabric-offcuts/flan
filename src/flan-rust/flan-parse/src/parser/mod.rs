@@ -514,6 +514,8 @@ enum Task {
     Class {
         first: FlanToken,
         doc: Option<FlanStringAtom>,
+        /// Whether it is in a list, where a line break ends it before its `{`.
+        in_list: bool,
     },
 }
 
@@ -1860,7 +1862,11 @@ impl<'a> Parser<'a> {
                 }
                 self.start_next_arg(closer, Vec::new(), ArgRules::new(kind), stack)
             }
-            Task::Class { first, doc } => self.start_class(&first, doc, stack),
+            Task::Class {
+                first,
+                doc,
+                in_list,
+            } => self.start_class(&first, doc, in_list, stack),
         }
     }
 
