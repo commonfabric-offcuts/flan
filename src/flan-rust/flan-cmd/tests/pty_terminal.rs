@@ -108,9 +108,19 @@ impl PtySession {
         // SAFETY: `pre_exec` runs async-signal-safe signal reset, `setsid`, and
         // `ioctl(TIOCSCTTY)` in the forked child so `/dev/tty` opens the PTY
         // slave and signals are delivered even if the test runner inherited
-        // them ignored or blocked.
+        // them ignored or blocked. `setrlimit` keeps a child which `SIGQUIT`
+        // ends from dumping core: that can take Linux most of a second, since
+        // the evaluator's whole stack is in the dump, and tests here check how
+        // soon the child ends.
         unsafe {
             cmd.pre_exec(|| {
+                let no_core = libc::rlimit {
+                    rlim_cur: 0,
+                    rlim_max: 0,
+                };
+                if libc::setrlimit(libc::RLIMIT_CORE, &no_core) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
                 let mut set: libc::sigset_t = std::mem::zeroed();
                 libc::sigemptyset(&mut set);
                 for sig in [
