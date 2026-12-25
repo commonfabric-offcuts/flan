@@ -384,6 +384,21 @@ impl Wtf8Text {
         }
     }
 
+    /// Returns the text as a `str` if it is held as ASCII, or `None` if it is held
+    /// as wide.
+    #[inline]
+    fn held_as_ascii(&self) -> Option<&str> {
+        match &*self.storage {
+            Storage::Short(text) => Some(as_str(text.as_bytes())),
+            Storage::Ascii(text) => Some(text),
+            Storage::Wide(_) => None,
+            Storage::Slice { whole, start, end } => match &**whole {
+                Storage::Ascii(text) => Some(&text[*start as usize..*end as usize]),
+                _ => None,
+            },
+        }
+    }
+
     /// Returns this text as a [`Wtf8String`], which is a copy only if this is a
     /// slice of wide text and is all ASCII.
     pub fn to_one_form(&self) -> Wtf8String {
@@ -397,8 +412,8 @@ impl Wtf8Text {
 
     /// Returns the text in UTF-8, or `None` if it has a surrogate in it.
     pub fn to_utf8(&self) -> Option<Cow<'_, str>> {
-        if let TextForm::Ascii(text) = self.form() {
-            return Some(Cow::Borrowed(as_str(text)));
+        if let Some(text) = self.held_as_ascii() {
+            return Some(Cow::Borrowed(text));
         }
         let mut out = String::with_capacity(self.utf8_len());
         for cp in self.code_points() {
@@ -410,8 +425,8 @@ impl Wtf8Text {
     /// Returns the text in UTF-8, with `U+FFFD` (replacement character) for each
     /// surrogate.
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        if let TextForm::Ascii(text) = self.form() {
-            return Cow::Borrowed(as_str(text));
+        if let Some(text) = self.held_as_ascii() {
+            return Cow::Borrowed(text);
         }
         let mut out = String::with_capacity(self.utf8_len());
         out.extend(
@@ -507,11 +522,11 @@ impl Wtf8Text {
         if let Some(slice) = self.shared_slice(start, end) {
             return slice;
         }
-        match self.form() {
-            TextForm::Ascii(text) => Wtf8String::from_ascii(as_str(&text[start..end])),
-            TextForm::Wide(cps) => Wtf8String::from_wide_or_ascii(&cps[start..end]),
+        if let Some(text) = self.held_as_ascii() {
+            Wtf8String::from_ascii(&text[start..end]).into()
+        } else {
+            Wtf8String::from_wide_or_ascii(&self.to_wide()[start..end]).into()
         }
-        .into()
     }
 
     /// Makes a slice which shares this text's storage, or returns `None` if it is
@@ -710,14 +725,8 @@ impl Wtf8String {
     /// none.
     #[inline]
     pub fn as_ascii(&self) -> Option<&str> {
-        match &*self.storage {
-            Storage::Ascii(text) => Some(text),
-            Storage::Wide(_) => None,
-            _ => match self.form() {
-                TextForm::Ascii(text) => Some(as_str(text)),
-                TextForm::Wide(_) => None,
-            },
-        }
+        // Of text in the one form, what is held as wide isn't all ASCII.
+        self.0.held_as_ascii()
     }
 
     /// Returns what follows `prefix`, or `None` if the text does not start with
