@@ -1132,8 +1132,8 @@ mod tests {
     use flan_util::Span;
 
     use super::{
-        AST_SCHEMA, CoreBlock, CoreCall, CoreExpr, CoreLiteral, CoreMessage, CoreProgram, NodeKind,
-        core_program_to_value,
+        AST_SCHEMA, CoreBlock, CoreCall, CoreCheckGuard, CoreExpr, CoreGuardCheck, CoreLiteral,
+        CoreMessage, CoreProgram, CoreVarRef, NodeKind, core_program_to_value,
     };
 
     #[test]
@@ -1216,6 +1216,31 @@ mod tests {
                 assert!(matches!(val, Value::Pickle(_)));
                 drop(val);
                 drop(prog);
+            })
+            .expect("spawn 1 MiB stack thread");
+        handle.join().expect("1 MiB stack thread succeeded");
+    }
+
+    #[test]
+    fn drops_deep_guard_checks_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut expr = CoreExpr::Literal(Box::new(CoreLiteral {
+                    value: Value::int(1i64),
+                    span: None,
+                }));
+                for _ in 0..200_000 {
+                    expr = CoreExpr::GuardCheck(Box::new(CoreGuardCheck {
+                        expr: Box::new(expr),
+                        guard: CoreCheckGuard::VarRef(CoreVarRef {
+                            name: "Int".into(),
+                            span: None,
+                        }),
+                        span: None,
+                    }));
+                }
+                drop(expr);
             })
             .expect("spawn 1 MiB stack thread");
         handle.join().expect("1 MiB stack thread succeeded");

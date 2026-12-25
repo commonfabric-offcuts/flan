@@ -1,0 +1,22 @@
+// The program of a vat, whose guard is a name which its namespace doesn't have.
+const program = #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:base",
+      namespace: @base,
+      bindings: [{ key: @NoSuch, name: @"base NoSuch" }]
+    }
+  ],
+  body: #core.flan.ast.GuardCheck@1 {
+    expr: #core.flan.ast.Literal@1 { value: 1 },
+    guard: #core.flan.ast.OptionalGuard@1 {
+      span: { path: "nowhere", start: 10, length: 5 },
+      guard: #core.flan.ast.VarRef@1 {
+        span: { path: "nowhere", start: 11, length: 4 },
+        name: @"base NoSuch"
+      }
+    }
+  }
+}
+
+=> try { => vats.make(program) } catch (e) { => e.problem }

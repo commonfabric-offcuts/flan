@@ -1621,7 +1621,9 @@ mod tests {
 
     use flan_util::Span;
 
-    use super::{BinaryOp, BlockResult, CallArg, Expr, FnDef, RecordKey, Statement};
+    use super::{
+        BinaryOp, BlockResult, CallArg, CheckGuard, Expr, FnDef, GuardRef, RecordKey, Statement,
+    };
 
     #[test]
     fn ast_enums_stay_compact() {
@@ -1694,6 +1696,25 @@ mod tests {
                     }));
                 }
                 drop(nested);
+
+                // 200,000-deep guard checks.
+                let mut checked = Expr::Void {
+                    span: Span::default(),
+                };
+                for _ in 0..200_000 {
+                    checked = Expr::GuardCheck {
+                        expr: Box::new(checked),
+                        guard: CheckGuard {
+                            guard: GuardRef {
+                                name: "Int".into(),
+                                span: Span::default(),
+                            },
+                            opt_span: None,
+                        },
+                        span: Span::default(),
+                    };
+                }
+                drop(checked);
             })
             .expect("spawn 1 MiB thread");
         handle

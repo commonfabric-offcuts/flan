@@ -1,0 +1,16 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [],
+    resultGuard: #core.flan.ast.VoidGuard@1 {},
+    resultOpt: true,
+    expr: #core.flan.ast.Block@1 {
+      breakerName: @"break return",
+      statements: [
+        #core.flan.ast.GuardCheck@1 {
+          expr: #core.flan.ast.VarRef@1 { name: @"break return" },
+          guard: #core.flan.ast.VarRef@1 { name: @x }
+        }
+      ]
+    }
+  }
+}

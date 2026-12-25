@@ -251,3 +251,84 @@ stderr:
 nowhere@7+20: Unbound variable: `Nope`.
 --
 exit 1
+
+$ flan voidFunction.fval1
+--
+stderr:
+voidFunction.fval1: At `body.expr.statements[0].guard.guard`: Cannot return a value from this function.
+--
+exit 1
+
+$ flan voidFunctionExpr.fval1
+--
+stderr:
+voidFunctionExpr.fval1: At `body.expr.statements[0].expr`: Cannot return a value from this function.
+--
+exit 1
+
+$ flan classWord.fval1
+--
+stderr:
+classWord.fval1: At `body`: Cannot use `class.<name>` outside a class's body.
+--
+exit 1
+
+$ flan unboundOptional.fval1
+--
+stderr:
+elsewhere@10+4: Unbound variable: `Nope`.
+--
+exit 1
+
+$ flan classWordExpr.fval1
+--
+stderr:
+classWordExpr.fval1: At `body`: Cannot use `class.<name>` outside a class's body.
+--
+exit 1
+
+$ flan spanInherited.fval1
+--
+stderr:
+elsewhere@11+4: Unbound variable: `Nope`.
+--
+exit 1
+
+$ flan spanInheritedValue.fval1
+--
+stderr:
+elsewhere@11+1: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# A name which its namespace doesn't have is located where it is first used,
+# in the expression or in the guard.
+#
+
+$ flan noSuchGuard.fval1
+--
+stderr:
+elsewhere@10+4: Cannot import `base.NoSuch`: `core:base` has no `NoSuch`.
+--
+exit 1
+
+$ flan noSuchBoth.fval1
+--
+stderr:
+nowhere@5+3: Cannot import `base.NoSuch`: `core:base` has no `NoSuch`.
+--
+exit 1
+
+$ flan --eval "$(cat noSuchVat.flan)"
+#core.problem.ImportNoNamespaceName@1 {
+  name: @NoSuch,
+  reference: "base.NoSuch",
+  source: "core:base",
+  span: {
+    length: 4,
+    path: "nowhere",
+    start: 11
+  }
+}
+--

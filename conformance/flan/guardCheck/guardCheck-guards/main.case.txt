@@ -247,3 +247,81 @@ $ flan --eval 'fn f(x) => x :: Int; => try { => f("a") } catch (e) { => e.stack 
   }
 ]
 --
+
+#
+# A guard may have a name of any text, and what is checked may be a class's
+# member, or a name from a namespace.
+#
+
+$ flan --eval "$(cat quoted-name.flan)"
+2
+--
+
+$ flan --eval 'class C { static const p = 3; public m() => class.p :: Int }; => new C().m()'
+3
+--
+
+$ flan --eval 'import base2 from core:base; => base2.NoSuch :: Int'
+--
+stderr:
+(program):1:33-44: Cannot import `base2.NoSuch`: `core:base` has no `NoSuch`.
+--
+exit 1
+
+$ flan --eval '=> try { => vats.make(dataFormats.flanCode.parse("import b from core:base\n=> b.NoSuch :: Int")) } catch (e) { => e.problem }'
+#core.problem.ImportNoNamespaceName@1 {
+  name: @NoSuch,
+  reference: "b.NoSuch",
+  source: "core:base",
+  span: {
+    length: 8,
+    path: "(text)",
+    start: 27
+  }
+}
+--
+
+#
+# The names in it are among those which the names that making a vat adds keep
+# clear of, on either side.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() { \"s\" :: #ident(\"vat args\") }"), grant: { "vat args": Int }).init().run()'
+--
+stderr:
+(text)@12+25: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("(vatPrint) :: String", form: @topLevel), grant: { vatPrint: 5 }).init(resultFile: stdout, format: dataFormats.fval1).run()'
+--
+stderr:
+(text)@0+20: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+#
+# What is checked is a use of a class which is imported for being used, and a
+# guard which is a block's or a function's own exit is a use of that.
+#
+
+$ flan --eval '=> dataFormats.flanCode.parse("=> String :: Object").payload[@imports][0].payload[@bindings]'
+[
+  {
+    key: @Object,
+    name: @Object
+  },
+  {
+    key: @String,
+    name: @String
+  }
+]
+--
+
+$ flan --eval '=> block k { try { 1 :: #ident("break k") } catch (unused e) {}; => intrinsics.iota() }'
+#Iota(12)
+--
+
+$ flan --eval 'class C { static let p = 3; static public q() { p = p + 1 }; public m() => C.p :: Int }; => new C().m()'
+3
+--

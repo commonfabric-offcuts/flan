@@ -1474,6 +1474,14 @@ mod tests {
             Some("test.flan")
         );
 
+        let checked = parse_core("(b :: g) + (a :: ?b)", ParseMode::Program, None);
+        let checked_occs = free_variable_occurrences(&checked);
+        let checked_names: Vec<&str> = checked_occs
+            .iter()
+            .filter_map(|(n, _)| n.as_ascii())
+            .collect();
+        assert_eq!(checked_names, vec!["b", "g", "a"]);
+
         let top = parse_core("it + rate; it * tax", ParseMode::TopLevel, Some("it"));
         let top_occs = free_variable_occurrences(&top);
         let top_names: Vec<&str> = top_occs.iter().filter_map(|(n, _)| n.as_ascii()).collect();
