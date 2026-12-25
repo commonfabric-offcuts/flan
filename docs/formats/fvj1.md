@@ -298,7 +298,7 @@ only if its payload is one the [tag takes](../flan/standard-pickle-tags.md).
 Writing any other pickle, hash, or `quant` (or a value containing one) is a
 [runtime error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`, a
 pickle, is an error to write, since FVJ1's `EpochDay@1` is the form of
-`#quant[epochDay: 7]`, and FVJ1 never reads a pickle under that tag. A pickle
+`#quant(epochDay: 7)`, and FVJ1 never reads a pickle under that tag. A pickle
 FVAL1 can write, FVJ1 can too if it can write the payload, but for those cases:
 `#com.example.Widget@2(1.0)` is written as `fvj1:{"/com.example.Widget@2":1}`,
 and `#quote@1(1.0)` as `fvj1:{"/quote@1":1}`, a type tag rather than the escape.

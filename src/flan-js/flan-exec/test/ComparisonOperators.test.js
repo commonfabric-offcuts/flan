@@ -397,8 +397,8 @@ describe('the intra-type equality operators', () => {
     ${'@a != @b'}                       | ${true}
     ${'null == null'}                   | ${true}
     ${'true != false'}                  | ${true}
-    ${'#quant[m: 1.0] == #quant[m: 1.0]'} | ${true}
-    ${'#quant[m: nan] != #quant[m: nan]'} | ${true}
+    ${'#quant(m: 1.0) == #quant(m: 1.0)'} | ${true}
+    ${'#quant(m: nan) != #quant(m: nan)'} | ${true}
     ${'[1, 2] == [1, 2, 3]'}            | ${false}
     ${'[1, 2] == []'}                   | ${false}
     ${'[] == []'}                       | ${true}
@@ -510,7 +510,7 @@ describe('the intra-type equality operators', () => {
     ${'1 == 1.0'}                       | ${'`1 == 1.0`: Cannot compare a value of class `Int` with one of class `Float`.'}
     ${'1.0 != 1'}                       | ${'`1.0 != 1`: Cannot compare a value of class `Float` with one of class `Int`.'}
     ${'[1] == { a: 1 }'}               | ${'`[1] == { a: 1 }`: Cannot compare a value of class `Array` with one of class `Record`.'}
-    ${'#quant[m: 1.0] == #quant[s: 1.0]'} | ${'`#quant[m: 1.0] == #quant[s: 1.0]`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'#quant(m: 1.0) == #quant(s: 1.0)'} | ${'`#quant(m: 1.0) == #quant(s: 1.0)`: Cannot compare quants of different units: `m`, `s`.'}
     ${'1 == intrinsics.iota().name'}              | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'intrinsics.iota().name != 1'}              | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][@x] == 1'}                   | ${'`[1][@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
@@ -548,7 +548,7 @@ describe('the intra-type ordering operators', () => {
     ${'{ a: 9 } < { b: 0 }'}            | ${true}
     ${'#T@1(9) < #U@1(0)'}              | ${true}
     ${'(fn () => 1) < (fn () => 2)'}    | ${true}
-    ${'#quant[m: 1.0] < #quant[m: 2.0]'}  | ${true}
+    ${'#quant(m: 1.0) < #quant(m: 2.0)'}  | ${true}
     ${'x > 6'}                          | ${true}
     ${'1<2'}                            | ${true}
     ${'x>=x'}                           | ${true}
@@ -577,7 +577,7 @@ describe('the intra-type ordering operators', () => {
 
   test('the quaternary compare of an unordered pair produces `void`', () => {
     expect(run('nan <=> 1.0')).toBeNull();
-    expect(run('#quant[m: nan] <=> #quant[m: 1.0]')).toBeNull();
+    expect(run('#quant(m: nan) <=> #quant(m: 1.0)')).toBeNull();
     expect(run('[nan, 1] <=> [nan, 2]')?.string).toBe('<');
     expect(run('(nan <=> 1.0) ?? @unordered')?.string).toBe('unordered');
     expect(run('(1.0 <=> 2.0) ?? @unordered')?.string).toBe('<');
@@ -667,8 +667,8 @@ describe('the intra-type ordering operators', () => {
     ${'1 < 1.0'}                        | ${'`1 < 1.0`: Cannot compare a value of class `Int` with one of class `Float`.'}
     ${'1.0 <=> 1'}                      | ${'`1.0 <=> 1`: Cannot compare a value of class `Float` with one of class `Int`.'}
     ${'{ a: 1 } >= [1]'}               | ${'`{ a: 1 } >= [1]`: Cannot compare a value of class `Record` with one of class `Array`.'}
-    ${'#quant[m: 1.0] < #quant[s: 1.0]'} | ${'`#quant[m: 1.0] < #quant[s: 1.0]`: Cannot compare quants of different units: `m`, `s`.'}
-    ${'#quant[m: 1] < #quant[m: 1.0]'}  | ${'`#quant[m: 1] < #quant[m: 1.0]`: Cannot compare a value of class `Int` with one of class `Float`.'}
+    ${'#quant(m: 1.0) < #quant(s: 1.0)'} | ${'`#quant(m: 1.0) < #quant(s: 1.0)`: Cannot compare quants of different units: `m`, `s`.'}
+    ${'#quant(m: 1) < #quant(m: 1.0)'}  | ${'`#quant(m: 1) < #quant(m: 1.0)`: Cannot compare a value of class `Int` with one of class `Float`.'}
     ${'1 < intrinsics.iota().name'}               | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'intrinsics.iota().name <=> 1'}             | ${'`intrinsics.iota().name`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[1][@x] > 1'}                    | ${'`[1][@x]`: Index must be an `Int`; got a value of class `Symbol`.'}

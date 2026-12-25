@@ -739,7 +739,7 @@ pub struct TemplateExpr {
 }
 
 /// Tag of a computed pickle, quant, or hash literal (`#tag(...)`,
-/// `#quant[unit: expr]`, `#hash[tag: expr]`).
+/// `#quant(unit: expr)`, `#hash[tag: expr]`).
 pub enum PickleTag {
     /// Static tag symbol, already validated at parse time.
     Static {
@@ -748,16 +748,16 @@ pub enum PickleTag {
         /// Span of the tag token.
         span: Span,
     },
-    /// Computed parenthesized tag `#(expr)(...)` / `#quant[(expr): ...]` /
+    /// Computed parenthesized tag `#(expr)(...)` / `#quant((expr): ...)` /
     /// `#hash[(expr): ...]`.
     Computed(Box<Expr>),
 }
 
-/// Which computed pair form (`#quant[...]` or `#hash[...]`) an
+/// Which computed pair form (`#quant(...)` or `#hash[...]`) an
 /// [`Expr::PairForm`] represents.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PairFormKind {
-    /// `#quant[unit: expr]` -> `intrinsics.quantFrom(unit, expr)`.
+    /// `#quant(unit: expr)` -> `intrinsics.quantFrom(unit, expr)`.
     Quant,
     /// `#hash[tag: expr]` -> `intrinsics.hashFrom(tag, expr)`.
     Hash,
@@ -955,9 +955,9 @@ pub enum Expr {
         /// Span in source.
         span: Span,
     },
-    /// A computed `#quant[unit: expr]` or `#hash[tag: expr]` form.
+    /// A computed `#quant(unit: expr)` or `#hash[tag: expr]` form.
     PairForm {
-        /// Whether `#quant[...]` or `#hash[...]`.
+        /// Whether `#quant(...)` or `#hash[...]`.
         kind: PairFormKind,
         /// Unit or hash tag (static or computed).
         tag: PickleTag,

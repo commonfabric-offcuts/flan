@@ -1356,6 +1356,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `quant` whose unit and value are in brackets.
+   *
+   * @param {object} location Where the `[` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static quantInBrackets(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.',
+      location);
+  }
+
+  /**
    * A quant unit which FVAL1 does not admit: quoted, or unquoted but outside
    * the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version required
    * when there is a prefix). Flan admits it.

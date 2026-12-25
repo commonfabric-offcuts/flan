@@ -44,7 +44,7 @@ describe('FabricQuant', () => {
     ${null}
     ${new FabricString('1')}
     ${parse('[1]')}
-    ${parse('#quant[y: 1]')}
+    ${parse('#quant(y: 1)')}
   `('throws an argument error for a value that is not an `int` or a `float`: $value', ({ value }) => {
     expect(() => new FabricQuant(sym('x'), value))
       .toThrow(FlanArgError);
@@ -65,17 +65,17 @@ describe('FabricQuant', () => {
 
   test.each`
     a                           | b                           | equal
-    ${'#quant[x: 7]'}           | ${'#quant[x: 7]'}           | ${true}
-    ${'#quant[x: 7]'}           | ${'#quant [ x : 0x7 ]'}     | ${true}
-    ${'#quant[x: 7.0]'}          | ${'#quant[x: 7.0]'}         | ${true}
-    ${'#quant[x: nan]'}         | ${'#quant[x: nan]'}         | ${true}
-    ${'#quant[x: 7]'}           | ${'#quant[x: 7.0]'}          | ${false}
-    ${'#quant[x: 0.0]'}          | ${'#quant[x: -0.0]'}         | ${false}
-    ${'#quant[x: 7]'}           | ${'#quant[y: 7]'}           | ${false}
-    ${'#quant[x: 7]'}           | ${'#quant[x: 8]'}           | ${false}
-    ${'#quant[epochDay: 7]'}    | ${'#EpochDay@1(7)'}         | ${false}
-    ${'#quant[x: 7]'}           | ${'7'}                      | ${false}
-    ${'#quant[x: 7]'}           | ${'#base64[x: AA]'}         | ${false}
+    ${'#quant(x: 7)'}           | ${'#quant(x: 7)'}           | ${true}
+    ${'#quant(x: 7)'}           | ${'#quant ( x : 0x7 )'}     | ${true}
+    ${'#quant(x: 7.0)'}          | ${'#quant(x: 7.0)'}         | ${true}
+    ${'#quant(x: nan)'}         | ${'#quant(x: nan)'}         | ${true}
+    ${'#quant(x: 7)'}           | ${'#quant(x: 7.0)'}          | ${false}
+    ${'#quant(x: 0.0)'}          | ${'#quant(x: -0.0)'}         | ${false}
+    ${'#quant(x: 7)'}           | ${'#quant(y: 7)'}           | ${false}
+    ${'#quant(x: 7)'}           | ${'#quant(x: 8)'}           | ${false}
+    ${'#quant(epochDay: 7)'}    | ${'#EpochDay@1(7)'}         | ${false}
+    ${'#quant(x: 7)'}           | ${'7'}                      | ${false}
+    ${'#quant(x: 7)'}           | ${'#base64[x: AA]'}         | ${false}
   `('`$a` equals `$b`: $equal', ({ a, b, equal }) => {
     expect(parse(a).equals(parse(b))).toBe(equal);
     expect(parse(b).equals(parse(a))).toBe(equal);

@@ -205,11 +205,11 @@ $ fvi --write-format=compact 'it.hash(/* a comment */ @fid1)' < \
 --
 
 #
-# On a `quant`: #quant[epochNsec: 5]
+# On a `quant`: #quant(epochNsec: 5)
 #
 
 value-6.fval:
-#quant[epochNsec: 5]
+#quant(epochNsec: 5)
 --
 
 $ fvi --write-format=compact \

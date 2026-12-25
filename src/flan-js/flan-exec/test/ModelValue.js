@@ -209,7 +209,7 @@ export class ModelValue {
       /** @type {FabricInt|FabricFloat} */ (value.fabric));
 
     return new ModelValue('Quant', parts, fabric,
-      `#quant[${unit}: ${value.label}]`);
+      `#quant(${unit}: ${value.label})`);
   }
 
   /**

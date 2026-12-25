@@ -12,7 +12,7 @@
 #base64[]
 #base64[AA]
 #base64[fid1:AA]
-#quant[m: 1]
+#quant(m: 1)
 #a@1(1)
 #a@1[]
 #a@1{}

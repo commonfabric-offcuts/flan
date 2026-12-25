@@ -10174,7 +10174,15 @@ class Parser {
     const isQuant = tokens[at][@text] == "quant"
 
     at += 1
-    expect("[", :place)
+
+    const opener = peek(place)
+
+    if (isQuant && (opener[@text] == "[")) {
+      stop("Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.",
+        opener[@start])
+    }
+
+    expect(isQuant ? "(" : "[", :place)
 
     const firstStart = tokens[at][@start]
     const isPart     = tokens[at][@text] == "("
@@ -10182,8 +10190,8 @@ class Parser {
     // Parses the rest, given the node of the unit or the tag.
     fn parseRest(first :: Pickle) :: void {
       expect(":")
-      parseExpression(IN_BRACKETS, fn (second) {
-        expect("]")
+      parseExpression(isQuant ? IN_PARENTHESES : IN_BRACKETS, fn (second) {
+        expect(isQuant ? ")" : "]")
 
         const span   = spanFrom(start)
         const make   = isQuant ? @quantFrom : @hashFrom

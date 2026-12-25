@@ -168,14 +168,14 @@ module.exports = grammar({
 
     quant_literal: $ => seq(
       alias(token('#quant'), $.quant_prefix),
-      '[',
+      '(',
       field('unit', choice(
         alias($.unquoted_tag, $.quant_unit),
         $._quoted_tag,
       )),
       ':',
       field('value', choice($.int_literal, $.float_literal)),
-      ']',
+      ')',
     ),
 
     unquoted_tag: _ => /[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*(@[1-9][0-9]*)?/,

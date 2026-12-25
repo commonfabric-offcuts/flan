@@ -421,14 +421,14 @@ describe('stringify()', () => {
 
   test('lays out a `quant` on one line in both forms, spaced after the `:` when indented', () => {
     const value = Fval1Parser.parseOne(
-      '[#quant [ epochDay : +0x2a ], #quant[x.y@2: -1_000.5e3], #quant[q: -infinity]]');
+      '[#quant ( epochDay : +0x2a ), #quant(x.y@2: -1_000.5e3), #quant(q: -infinity)]');
 
     expect(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT))
-      .toBe('[#quant[epochDay:42],#quant[x.y@2:-1000500.0],#quant[q:-infinity]]');
+      .toBe('[#quant(epochDay:42),#quant(x.y@2:-1000500.0),#quant(q:-infinity)]');
     expect(Fval1Stringifier.stringify(value))
-      .toBe('[\n  #quant[epochDay: 42],\n  #quant[x.y@2: -1000500.0],\n  #quant[q: -infinity]\n]');
-    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('#quant[x: 1]')))
-      .toBe('#quant[x: 1]');
+      .toBe('[\n  #quant(epochDay: 42),\n  #quant(x.y@2: -1000500.0),\n  #quant(q: -infinity)\n]');
+    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('#quant(x: 1)')))
+      .toBe('#quant(x: 1)');
   });
 
   test('lays out 32 bytes or fewer on one line, spaced every 4', () => {
@@ -526,8 +526,8 @@ describe('stringify()', () => {
     expect(compact('#base64[a.b@1: AQ]')).toBe('#base64[a.b@1:AQ]');
     expect(compact('#base64["sha256": AQ]')).toBe('#base64[sha256:AQ]');
     expect(compact('#base64[widget: AQ]')).toBe('#base64[widget:AQ]');
-    expect(compact('#quant["epochDay": 1]')).toBe('#quant[epochDay:1]');
-    expect(compact('#quant[a.b@1: 1]')).toBe('#quant[a.b@1:1]');
+    expect(compact('#quant("epochDay": 1)')).toBe('#quant(epochDay:1)');
+    expect(compact('#quant(a.b@1: 1)')).toBe('#quant(a.b@1:1)');
   });
 
   test.each`
@@ -543,9 +543,9 @@ describe('stringify()', () => {
     ${'#base64["x-y": AQ]'}       | ${'Cannot write the hash tag `x-y` as FVAL1.'}
     ${'#base64[a.b: AQ]'}         | ${'Cannot write the hash tag `a.b` as FVAL1.'}
     ${'#0x["": ]'}               | ${'Cannot write the hash tag `` as FVAL1.'}
-    ${'#quant["x-y": 1]'}        | ${'Cannot write the quant unit `x-y` as FVAL1.'}
-    ${'#quant[a.b: 1]'}          | ${'Cannot write the quant unit `a.b` as FVAL1.'}
-    ${'[#quant["": 1.5]]'}       | ${'Cannot write the quant unit `` as FVAL1.'}
+    ${'#quant("x-y": 1)'}        | ${'Cannot write the quant unit `x-y` as FVAL1.'}
+    ${'#quant(a.b: 1)'}          | ${'Cannot write the quant unit `a.b` as FVAL1.'}
+    ${'[#quant("": 1.5)]'}       | ${'Cannot write the quant unit `` as FVAL1.'}
   `('throws a runtime error writing $text', ({ text, message }) => {
     const value = program(text);
 
@@ -687,11 +687,11 @@ describe('spans()', () => {
       'int:7', 'delimiter:)', 'punctuation:,', 'keyword:#0x',
       'delimiter:[', 'delimiter:]', 'delimiter:]'
     ]);
-    expect(kindsOf('[#quant[epochDay: 7], #quant[x: -1.5]]', 'compact')).toStrictEqual([
-      'delimiter:[', 'keyword:#quant', 'delimiter:[', 'type:epochDay',
-      'punctuation::', 'int:7', 'delimiter:]', 'punctuation:,',
-      'keyword:#quant', 'delimiter:[', 'type:x', 'punctuation::',
-      'float:-1.5', 'delimiter:]', 'delimiter:]'
+    expect(kindsOf('[#quant(epochDay: 7), #quant(x: -1.5)]', 'compact')).toStrictEqual([
+      'delimiter:[', 'keyword:#quant', 'delimiter:(', 'type:epochDay',
+      'punctuation::', 'int:7', 'delimiter:)', 'punctuation:,',
+      'keyword:#quant', 'delimiter:(', 'type:x', 'punctuation::',
+      'float:-1.5', 'delimiter:)', 'delimiter:]'
     ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
       .toStrictEqual(['delimiter:{', 'key:"a b"', 'punctuation::', 'int:1', 'delimiter:}']);
@@ -737,14 +737,14 @@ describe('spans()', () => {
         'indent:  ', 'key:reason', 'punctuation::', 'whitespace: ',
         'string:"pending"', 'whitespace:\n', 'delimiter:}'
       ]);
-    expect(kindsOf('#quant[a.b@1: nan]', 'indented')).toStrictEqual([
-      'keyword:#quant', 'delimiter:[', 'type:a.b@1', 'punctuation::',
-      'whitespace: ', 'float:nan', 'delimiter:]'
+    expect(kindsOf('#quant(a.b@1: nan)', 'indented')).toStrictEqual([
+      'keyword:#quant', 'delimiter:(', 'type:a.b@1', 'punctuation::',
+      'whitespace: ', 'float:nan', 'delimiter:)'
     ]);
-    expect(kindsOf('{ q: #quant[x: -0.0] }', 'indented')).toStrictEqual([
+    expect(kindsOf('{ q: #quant(x: -0.0) }', 'indented')).toStrictEqual([
       'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:q', 'punctuation::',
-      'whitespace: ', 'keyword:#quant', 'delimiter:[', 'type:x',
-      'punctuation::', 'whitespace: ', 'float:-0.0', 'delimiter:]',
+      'whitespace: ', 'keyword:#quant', 'delimiter:(', 'type:x',
+      'punctuation::', 'whitespace: ', 'float:-0.0', 'delimiter:)',
       'whitespace:\n', 'delimiter:}'
     ]);
     expect(kindsOf('#T@1(1)', 'indented')).toStrictEqual([

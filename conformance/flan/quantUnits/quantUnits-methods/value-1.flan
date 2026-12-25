@@ -1,1 +1,1 @@
-#quant ["abc def": -5]
+#quant ("abc def": -5)

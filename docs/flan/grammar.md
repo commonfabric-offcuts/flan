@@ -207,7 +207,7 @@ formPayload    ::= "(" expression ")" | array | record
 message        ::= "#." (memberName | part) "(" args? ")"
 hash           ::= "#" base "[" tag ":" byteDigits "]"
                  | "#" "hash" "[" (tag | part) ":" expression "]"
-quant          ::= "#" "quant" "[" (tag | part) ":" expression "]"
+quant          ::= "#" "quant" "(" (tag | part) ":" expression ")"
 tag            ::= (component ".")* component ("@" version)? | string
 ```
 

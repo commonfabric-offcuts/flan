@@ -398,7 +398,7 @@ impl<'a> StatementLexer<'a> {
 
     /// Notes that an operand ended at the current cursor position (for forms
     /// delegated to `flan_fval1::parser` such as `#0x[...]`, `#base64[...]`,
-    /// and `#quant[...]`), matching `StatementTokenizer.markOperandEnd`.
+    /// and `#quant(...)`), matching `StatementTokenizer.markOperandEnd`.
     #[inline]
     pub fn mark_operand_end(&mut self) {
         self.last_ends_operand = true;

@@ -132,7 +132,7 @@ describe('DebugStringifier', () => {
     expect(parsed('#"1_"(1)')).toBe('#"1_"(1)');
     expect(parsed('#base64 [my_hash: AQ]')).toBe('#base64[my_hash:AQ]');
     expect(parsed('#base64 ["_x.y_": AQ]')).toBe('#base64[_x.y_:AQ]');
-    expect(parsed('#quant [_: 1]')).toBe('#quant[_:1]');
+    expect(parsed('#quant (_: 1)')).toBe('#quant(_:1)');
     expect(parsed('{ a_b: @_x, "_": @"1_" }')).toBe('{_:@"1_",a_b:@_x}');
   });
 

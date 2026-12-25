@@ -158,7 +158,7 @@ stderr:
 --
 exit 2
 
-$ flan --eval '#quant[-m: 1]'
+$ flan --eval '#quant(-m: 1)'
 --
 stderr:
 (program):1:8: Unexpected token `-`; expected a unit.
@@ -259,14 +259,14 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read -- '-#quant[m: 1]'
+$ fvi --no-read -- '-#quant(m: 1)'
 --
 stderr:
 (program):1:1-13: Cannot call `."op -"()` on a value of class `Quant`.
 --
 exit 1
 
-$ fvi --no-read '+#quant[m: 1.5]'
+$ fvi --no-read '+#quant(m: 1.5)'
 --
 stderr:
 (program):1:1-15: Cannot call `."op +"()` on a value of class `Quant`.

@@ -315,7 +315,7 @@ const IO_FORMATS_AND_OPTIONS = [
   [() => FlanRuntimeError.fvj1TagIsQuantForm('EpochDay@1', 'epochDay'),
     'Fvj1TagIsQuantForm',
     'Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1\'s'
-      + ' form of a `quant`, written `#quant[epochDay: <int>]`.'],
+      + ' form of a `quant`, written `#quant(epochDay: <int>)`.'],
   [() => FlanRuntimeError.fvj1QuantUnitNotEncodable('m', ['a', 'b', 'c']),
     'Fvj1QuantUnitUnsupported',
     'Cannot write a `quant` with the unit `m` as FVJ1: FVJ1 has a form only'

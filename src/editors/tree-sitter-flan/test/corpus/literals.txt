@@ -79,7 +79,7 @@ Symbols, blobs, hashes, and quants
 [@sym, @a.b@1, @"two words", @""]
 [#0x[], #0x[01ab 9927], #base64[AQID]]
 [#0x[fid1: 0102], #base64[sha256: n4bQg-q_A], #base64[com.example.digest@2: AQ], #base64["Odd Tag": AQ]]
-[#quant[epochDay: 20000], #quant[si.meter@1: -1_000.5], #quant["square meter": nan]]
+[#quant(epochDay: 20000), #quant(si.meter@1: -1_000.5), #quant("square meter": nan)]
 
 ---
 
@@ -144,7 +144,7 @@ Symbols, blobs, hashes, and quants
 Quants and hashes with expressions in them
 ==================
 
-#quant[(unit): n * 2]
+#quant((unit): n * 2)
 #hash[fid1: #0x[0102]]
 #hash["Odd Tag": b[..!32]]
 #hash[(h.tag): h.blob]

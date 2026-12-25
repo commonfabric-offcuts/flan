@@ -194,14 +194,14 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read '#quant[m: 1.0] == #quant[s: 1.0]'
+$ fvi --no-read '#quant(m: 1.0) == #quant(s: 1.0)'
 --
 stderr:
 (program):1:1-32: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read '#quant[m: 1] != #quant[m: 1.0]'
+$ fvi --no-read '#quant(m: 1) != #quant(m: 1.0)'
 --
 stderr:
 (program):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
@@ -306,7 +306,7 @@ $ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs
 [false,false,true,false,true,false,false,true,false,false]
 --
 
-$ fvi --no-read '#quant[m: 1] == #quant[m: 1.0]'
+$ fvi --no-read '#quant(m: 1) == #quant(m: 1.0)'
 --
 stderr:
 (program):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.

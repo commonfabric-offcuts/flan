@@ -132,8 +132,8 @@ describe('the edge cases', () => {
       ['epochNsec', 'EpochNsec@1'], ['epochDay', 'EpochDay@1'],
       ['durationNsec', 'DurationNsec@1'], ['durationDay', 'DurationDay@1']
     ]) {
-      expect(texts).toContain(`#quant[${unit}: 0]`);
-      expect(texts).toContain(`#quant[${unit}: 7.0]`);
+      expect(texts).toContain(`#quant(${unit}: 0)`);
+      expect(texts).toContain(`#quant(${unit}: 7.0)`);
       expect(texts).toContain(`#${tag}(0)`);
     }
   });

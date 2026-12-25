@@ -9,9 +9,9 @@ const IntOrFloat = union(Int, Float)
 A `quant` ("quantity"), a number with a unit, which names what the number counts
 or measures.
 
-A program writes one as a literal, such as `#quant[epochDay: 20000]` or
-`#quant[si.meter@1: 1.5]`, or with an expression for either part, as in
-`#quant[(u): n * 2]` (see [Flan syntax](#flan-syntax)).
+A program writes one as a literal, such as `#quant(epochDay: 20000)` or
+`#quant(si.meter@1: 1.5)`, or with an expression for either part, as in
+`#quant((u): n * 2)` (see [Flan syntax](#flan-syntax)).
 
 ## Overview and semantics
 
@@ -58,10 +58,10 @@ units, exactly as written here, are standard: another case (`EpochDay`), a
 version (`epochDay@1`), or a prefix is a unit like any other.
 
 ```console
-$ fvi --write-format=fvj1 <<<'[#quant[epochNsec: 1700000000000000000], #quant[durationDay: -1]]'
+$ fvi --write-format=fvj1 <<<'[#quant(epochNsec: 1700000000000000000), #quant(durationDay: -1)]'
 fvj1:[{"/EpochNsec@1":"F5ec_jYqAAA"},{"/DurationDay@1":"_w"}]
 
-$ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.0]'
+$ fvi --write-format=fvj1 <<<'#quant(epochDay: 7.0)'
 (stdin): Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
 ```
 
@@ -69,7 +69,7 @@ Two `quant`s are
 [equal](../../../../../docs/flan/comparing.md#equality) when their
 units are equal and their values are equal, by the rules for those types: a
 `quant` with an `int` value is never equal to one with a `float` value, so
-`#quant[epochDay: 7]` and `#quant[epochDay: 7.0]` are different values, as `7`
+`#quant(epochDay: 7)` and `#quant(epochDay: 7.0)` are different values, as `7`
 and `7.0` are; and the values `nan` are equal to each other, and `-0.0` is not
 equal to `0.0`, as for any `float`. A `quant` is not equal to a value of any
 other type, the pickle `#EpochDay@1(7)` included. A `quant` contains no other
@@ -81,9 +81,9 @@ comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two `quant`s of one unit as they compare the two values, and a `quant`
 is the one type with parts which they compare otherwise than the inter-type
 comparisons do. For `int` values that is as the values are equal and ordered.
-For `float` values it is as IEEE 754 compares them: `#quant[m: nan]` is equal to
+For `float` values it is as IEEE 754 compares them: `#quant(m: nan)` is equal to
 no `quant`, itself included, and unordered with every one of its unit, and
-`#quant[m: -0.0]` is equal to `#quant[m: 0.0]`. Comparing two `quant`s whose
+`#quant(m: -0.0)` is equal to `#quant(m: 0.0)`. Comparing two `quant`s whose
 units differ that way is an error, and so is comparing two of one unit of which
 one has an `int` value and the other a `float`.
 
@@ -95,18 +95,18 @@ an `int` value, as any `float` is before any `int`.
 ## FVAL1 syntax
 
 ```
-quant  ::= "#" "quant" "[" tag ":" number "]"
+quant  ::= "#" "quant" "(" tag ":" number ")"
 number ::= int | float
 ```
 
 A `quant` is written as a `#`, the word `quant`, and the unit and the value in
-brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
+parentheses, separated by a `:`: `#quant(durationNsec: 123123456)`.
 
 * The word `quant` is in lowercase, and immediately follows the `#`, with no
   whitespace or comment between, as a pickle's tag follows its `#`.
-  `#quant` followed by anything other than a `[` (after any whitespace and
-  comments) is a syntax error: `#quant(1)` is
-  ``Unexpected token `(`; expected `[`.``. Any other word after a `#`
+  `#quant` followed by anything other than a `(` (after any whitespace and
+  comments) is a syntax error: `#quant {}` is
+  ``Unexpected token `{`; expected `(`.``. Any other word after a `#`
   (`#Quant`, `#quants`, `#quant_`) is a pickle's tag, except `base64`, which
   begins a
   [`blob`](./Blob.flan#fval1-syntax) or [`hash`](./Hash.flan) value in base64.
@@ -121,21 +121,21 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   any of the forms those types have: `0x2a`, `-1_000`, `0.5`, `-0.0`, `nan`, and
   `-infinity` are all values. A `quant` with no value, or with more than one, is
   a syntax error, and so is one whose value is not a number
-  (`#quant[si.meter@1: "1"]`).
-* Whitespace and comments may come between the `quant` and the `[`, and
-  anywhere among the brackets, the unit, the `:`, and the value, but not
+  (`#quant(si.meter@1: "1")`).
+* Whitespace and comments may come between the `quant` and the `(`, and
+  anywhere among the parentheses, the unit, the `:`, and the value, but not
   inside the unit or the number, each of which is a token:
-  `#quant[epochDay:7]` and `#quant [ epochDay : 7 ]` are the same.
+  `#quant(epochDay:7)` and `#quant ( epochDay : 7 )` are the same.
 
 Examples:
 
 ```json5
-#quant[durationNsec: 123123456]
-#quant[epochDay: 20000]
-#quant[epochNsec: -1]
-#quant[si.meter@1: 1.5]
-#quant[com.example.Furlong@2: 3]
-#quant [ si.meter@1 : nan ]
+#quant(durationNsec: 123123456)
+#quant(epochDay: 20000)
+#quant(epochNsec: -1)
+#quant(si.meter@1: 1.5)
+#quant(com.example.Furlong@2: 3)
+#quant ( si.meter@1 : nan )
 ```
 
 The units `si.meter@1` and `com.example.Furlong@2`, like every unit in this
@@ -146,10 +146,10 @@ unit with no prefix is
 for the data model and for implementation-specific use.
 
 ```console
-$ fvi <<<'#quant(1)'
-(stdin):1:7: Unexpected token `(`; expected `[`.
+$ fvi <<<'#quant[epochDay: 7]'
+(stdin):1:7: Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.
 
-$ fvi <<<'#quant["a b": 1]'
+$ fvi <<<'#quant("a b": 1)'
 (stdin):1:8: Cannot use the quant unit `"a b"` in FVAL1: it is not a valid tag.
 ```
 
@@ -162,17 +162,17 @@ $ fvi <<<'#quant["a b": 1]'
   (``Cannot write the quant unit `<unit>` as FVAL1.``), and the
   [`debug` form](../../../../../docs/formats/debug.md) writes it, quoted
   where the unquoted syntax does not fit.
-* In compact form there is no whitespace: `#quant[epochDay:7]`.
-* In indented form, nothing comes between the `quant` and the `[`, and
+* In compact form there is no whitespace: `#quant(epochDay:7)`.
+* In indented form, nothing comes between the `quant` and the `(`, and
   a space separates the `:` from the value, as a record's `:` from its value:
-  `#quant[epochDay: 7]`.
+  `#quant(epochDay: 7)`.
 
 ```console
-$ fvi <<<'#quant [ durationNsec : 0x10 ]'
-#quant[durationNsec: 16]
+$ fvi <<<'#quant ( durationNsec : 0x10 )'
+#quant(durationNsec: 16)
 
-$ fvi --write-format=compact <<<'[#quant[epochDay: 7], #quant[si.meter@1: -1_000.5]]'
-[#quant[epochDay:7],#quant[si.meter@1:-1000.5]]
+$ fvi --write-format=compact <<<'[#quant(epochDay: 7), #quant(si.meter@1: -1_000.5)]'
+[#quant(epochDay:7),#quant(si.meter@1:-1000.5)]
 ```
 
 ## Flan syntax
@@ -181,7 +181,7 @@ Flan extends the FVAL1 syntax of a `quant` in its unit, as it does a hash's
 tag, and in its value:
 
 ```
-quant ::= "#" "quant" "[" (tag | part) ":" expression "]"
+quant ::= "#" "quant" "(" (tag | part) ":" expression ")"
 tag   ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -191,32 +191,32 @@ tag   ::= (component ".")* component ("@" version)? | string
   a `quant` is a value like any other, but FVAL1 cannot write it.
 * The unit may be a
   [part](../../../../../docs/flan/expressions.md#expressions), an expression in
-  parentheses, as a pickle's tag may: `#quant[(u): 1]`. The parentheses are
+  parentheses, as a pickle's tag may: `#quant((u): 1)`. The parentheses are
   required, since a word there is the unit itself. It takes a
   [`symbol`](./Symbol.flan), whose string is the unit, and any symbol will do.
 * The value is an expression, with no need of parentheses, which must give a
-  number, of either type: `#quant[epochDay: day + 1]`. One which is a number
+  number, of either type: `#quant(epochDay: day + 1)`. One which is a number
   literal by itself, in parentheses or not, is just that number, so
-  `#quant[epochDay: 7]` and `#quant[epochDay: (7)]` are values, as in FVAL1. A
-  number literal is a single token, so `#quant[si.meter@1: -5]` is the number
+  `#quant(epochDay: 7)` and `#quant(epochDay: (7))` are values, as in FVAL1. A
+  number literal is a single token, so `#quant(si.meter@1: -5)` is the number
   `-5`, not an operation on `5`.
 * Any other `quant` is a call of the [intrinsics object](./Intrinsics.flan)'s
   method [`.quantFrom()`](./Intrinsics.flan#quantfrom) with its unit and its
-  value: `#quant[m: n * 2]` means `intrinsics.quantFrom(@m, n * 2)`, but with
+  value: `#quant(m: n * 2)` means `intrinsics.quantFrom(@m, n * 2)`, but with
   the intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax).
   So its unit is evaluated before its value, and a runtime error in either is
   located as a call's: at the whole `quant`.
 
 ```console
 $ flan
-> #quant["abc def": -5]
-#quant["abc def": -5]
+> #quant("abc def": -5)
+#quant("abc def": -5)
 > const day = 20_000
-> #quant[epochDay: day + 1]
-#quant[epochDay: 20001]
-> #quant[(@com.example.furlong): 3.0 / 2.0]
-#quant[com.example.furlong: 1.5]
-> #quant[epochDay: "7"]
+> #quant(epochDay: day + 1)
+#quant(epochDay: 20001)
+> #quant((@com.example.furlong): 3.0 / 2.0)
+#quant(com.example.furlong: 1.5)
+> #quant(epochDay: "7")
 (entry #5):1:1-21: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 ```
 
@@ -276,9 +276,9 @@ export final class Quant extends Value {
 
   ```console
   $ flan
-  > #quant[durationNsec: 123123456].unit
+  > #quant(durationNsec: 123123456).unit
   @durationNsec
-  > #quant[durationNsec: 123123456].unit.string
+  > #quant(durationNsec: 123123456).unit.string
   "durationNsec"
   ```
   ---
@@ -291,9 +291,9 @@ export final class Quant extends Value {
 
   ```console
   $ flan
-  > #quant[epochDay: 7].value + 1
+  > #quant(epochDay: 7).value + 1
   8
-  > #quant[epochDay: 7.0].value
+  > #quant(epochDay: 7.0).value
   7.0
   ```
   ---

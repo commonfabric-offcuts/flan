@@ -81,11 +81,11 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'#Error@1 { message: "m", type: "TypeError" }'}
     ${'  fvj1:  [ 1 ]  '}                             | ${'[1.0]'}
     ${'fvj1:{"/EpochNsec@2":"AA"}'}                   | ${'#EpochNsec@2("AA")'}
-    ${'fvj1:{"/EpochNsec@1":"_w"}'}                   | ${'#quant[epochNsec: -1]'}
-    ${'fvj1:{"/EpochDay@1":"TiA"}'}                   | ${'#quant[epochDay: 20000]'}
-    ${'fvj1:{"/DurationNsec@1":"AA"}'}                | ${'#quant[durationNsec: 0]'}
-    ${'fvj1:{"/DurationDay@1":"AP8"}'}                | ${'#quant[durationDay: 255]'}
-    ${'fvj1:[{"/EpochDay@1":"Bw"}]'}                  | ${'[#quant[epochDay: 7]]'}
+    ${'fvj1:{"/EpochNsec@1":"_w"}'}                   | ${'#quant(epochNsec: -1)'}
+    ${'fvj1:{"/EpochDay@1":"TiA"}'}                   | ${'#quant(epochDay: 20000)'}
+    ${'fvj1:{"/DurationNsec@1":"AA"}'}                | ${'#quant(durationNsec: 0)'}
+    ${'fvj1:{"/DurationDay@1":"AP8"}'}                | ${'#quant(durationDay: 255)'}
+    ${'fvj1:[{"/EpochDay@1":"Bw"}]'}                  | ${'[#quant(epochDay: 7)]'}
     ${'fvj1:{"/widget@1":1}'}                         | ${'#widget@1(1.0)'}
     ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1.0 }'}
     ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.0)'}

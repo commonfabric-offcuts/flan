@@ -712,7 +712,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a `quant` value, always on one line: `#quant[<unit>:<value>]`,
+   * Writes a `quant` value, always on one line: `#quant(<unit>:<value>)`,
    * with a space after the `:` in indented form, as a record's `:`
    * has.
    *
@@ -725,14 +725,14 @@ export class Fval1Writer {
     const unit = this.#tagText(quant.unit.string, 'quantUnit', spaced);
 
     out.emit(SpanKind.KEYWORD, Fval1Writer.#QUANT_MARKER);
-    out.emit(SpanKind.DELIMITER, '[');
+    out.emit(SpanKind.DELIMITER, '(');
     out.emit(SpanKind.TYPE, unit);
     out.emit(SpanKind.PUNCTUATION, ':');
     if (spaced) {
       out.emit(SpanKind.WHITESPACE, ' ');
     }
     this.#atom(quant.value, spaced);
-    out.emit(SpanKind.DELIMITER, ']');
+    out.emit(SpanKind.DELIMITER, ')');
   }
 
   /**

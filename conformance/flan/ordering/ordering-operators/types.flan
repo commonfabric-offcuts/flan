@@ -8,4 +8,4 @@
 [[1] :<: [1, 0], [hole, 1] :<: [0, 1], [1, "a"] :<=>: [1, 2], intrinsics."infix :<:"([1], [1, 0]), intrinsics."infix :<:"([hole, 1], [0, 1]), intrinsics."infix :<=>:"([1, "a"], [1, 2])]
 [{ a: 1, b: 2 } :<: { a: 1, c: 0 }, { b: 2, a: 1 } :<=>: { a: 1, b: 2 }, intrinsics."infix :<:"({ a: 1, b: 2 }, { a: 1, c: 0 }), intrinsics."infix :<=>:"({ b: 2, a: 1 }, { a: 1, b: 2 })]
 [#T@1[1] :<: #T@2[0], #T@1[1] :>: #T@1[0], intrinsics."infix :<:"(#T@1[1], #T@2[0]), intrinsics."infix :>:"(#T@1[1], #T@1[0])]
-[#quant[m: 1] :<: #quant[m: 2], #quant[m: 1.0] :<: #quant[m: 1], #quant[m: 9] :<: #quant[s: 1], intrinsics."infix :<:"(#quant[m: 1], #quant[m: 2]), intrinsics."infix :<:"(#quant[m: 1.0], #quant[m: 1]), intrinsics."infix :<:"(#quant[m: 9], #quant[s: 1])]
+[#quant(m: 1) :<: #quant(m: 2), #quant(m: 1.0) :<: #quant(m: 1), #quant(m: 9) :<: #quant(s: 1), intrinsics."infix :<:"(#quant(m: 1), #quant(m: 2)), intrinsics."infix :<:"(#quant(m: 1.0), #quant(m: 1)), intrinsics."infix :<:"(#quant(m: 9), #quant(s: 1))]

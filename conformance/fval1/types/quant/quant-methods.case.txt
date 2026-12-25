@@ -3,11 +3,11 @@
 #
 
 #
-# Value: #quant [durationNsec: 123123456]
+# Value: #quant (durationNsec: 123123456)
 #
 
 value-1.fval:
-#quant [durationNsec: 123123456]
+#quant (durationNsec: 123123456)
 --
 
 $ fvi --write-format=compact \
@@ -78,11 +78,11 @@ stderr:
 exit 1
 
 #
-# Value: #quant [a.b@2: -0.]
+# Value: #quant (a.b@2: -0.)
 #
 
 value-2.fval:
-#quant [a.b@2: -0.0]
+#quant (a.b@2: -0.0)
 --
 
 $ fvi --write-format=compact 'it.unit; it.value; it.value.class.name' \
@@ -93,11 +93,11 @@ $ fvi --write-format=compact 'it.unit; it.value; it.value.class.name' \
 --
 
 #
-# Value: #quant [x: nan]
+# Value: #quant (x: nan)
 #
 
 value-3.fval:
-#quant [x: nan]
+#quant (x: nan)
 --
 
 $ fvi --write-format=compact 'it.unit; it.value; it.value.class.name' \

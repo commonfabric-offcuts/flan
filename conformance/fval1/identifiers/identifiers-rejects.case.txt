@@ -306,7 +306,7 @@ stderr:
 exit 1
 
 reject-28.fval:
-#quant_[si: 1]
+#quant_(si: 1)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-28.fval

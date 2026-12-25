@@ -276,7 +276,7 @@ describe('Fid1', () => {
   });
 
   test('feeds a `float` value exactly as a `float` standing alone: one NaN, and a signed zero', () => {
-    // The stream of `#quant[x: <v>]` after its `30 24 01 78`.
+    // The stream of `#quant(x: <v>)` after its `30 24 01 78`.
     const valueStream = (v) => hex(Fid1.streamOf(quant('x', v))).slice(8);
     const otherNaN    =
       new Float64Array(new BigUint64Array([0xfff8_0000_0000_0001n]).buffer)[0];
