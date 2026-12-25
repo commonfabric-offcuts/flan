@@ -70,8 +70,8 @@ $ fvi --no-read --write-format=compact --load-from=class-results.flan
 --
 
 #
-# `void` results at runtime: falling off the end, `=> ?x`, `return ?x`, and
-# `=> void` all fail with a runtime error located at the result guard.
+# `void` results at runtime: falling off the end, `=> ?x`, and `return ?x` all
+# fail with a runtime error located at the result guard.
 #
 
 $ fvi --no-read 'fn f(x) :: Int { if (x) { return 1 } }; f(false)'
@@ -95,17 +95,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'fn f() :: Int => void; f()'
+$ flan --eval 'fn f(xs) :: Int { => ?xs[1] }; f([])'
 --
 stderr:
-(program):1:11-13: Cannot return `void` from this function.
---
-exit 1
-
-$ fvi --no-read 'fn f() :: Int { => ?void }; f()'
---
-stderr:
-(program):1:11-13: Cannot return `void` from this function.
+(program):1:13-15: Cannot return `void` from this function.
 --
 exit 1
 
@@ -114,9 +107,10 @@ $ fvi --no-read --write-format=compact 'fn f(?x) :: Int => ?x; try { => f() } ca
 --
 
 #
-# `void` results at parse time: bare `return` and a block body with no result
-# and no `return` (unless it plainly throws) are syntax errors. A named block
-# or `while` loop is not exempt.
+# `void` results at parse time: a bare `return`, a `return` or a `=>` of `void`
+# itself, marked or not, and a block body with no result and no `return` (unless
+# it plainly throws) are syntax errors. A named block or `while` loop is not
+# exempt.
 #
 
 $ fvi --no-read 'fn f() :: Int {}'
@@ -181,6 +175,61 @@ stderr:
 (program):1:27: Cannot use `return` without a value in this function.
 --
 exit 2
+
+$ flan --eval 'fn f(x) :: Int { if (x) { return ?void }; return 1 }'
+--
+stderr:
+(program):1:27: Cannot use `return` without a value in this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: Int { return void }'
+--
+stderr:
+(program):1:17: Cannot use `return` without a value in this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: Int => void'
+--
+stderr:
+(program):1:15: Cannot use `=>` without a value in this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: Int => ?(void)'
+--
+stderr:
+(program):1:15: Cannot use `=>` without a value in this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: Int { => ?void }'
+--
+stderr:
+(program):1:17: Cannot use `=>` without a value in this function.
+--
+exit 1
+
+$ flan --eval 'class C { public m() :: Int { => void } }'
+--
+stderr:
+(program):1:31: Cannot use `=>` without a value in this function.
+--
+exit 1
+
+#
+# Only the function's own results are its guard's, and one of `:: ?Int` may be
+# `void`.
+#
+
+$ flan --eval 'fn f(x) :: Int { const ?y = { => ?void }; => y ?? x }; fn g() :: ?Int => void; fn h() :: ?Int { => ?void }; => [f(1), g() ?? 2, h() ?? 3]'
+[
+  1,
+  2,
+  3
+]
+--
 
 $ fvi --no-read --write-format=compact 'fn stub() :: Int { throw #test.Unimplemented@1 {} }; try { => stub() } catch (e) { => e.problem }'
 #test.Unimplemented@1{}

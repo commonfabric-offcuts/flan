@@ -3647,6 +3647,21 @@ fn classNode(
 }
 
 ---
+Tells whether an expression is `void`, which is a block with nothing in it.
+
+* args:
+  * node: The expression's node.
+* returns: Whether it is.
+---
+fn isVoidNode(node :: Pickle) :: Boolean {
+  const payload = node.payload
+
+  return ((node.tag == @core.flan.ast.Block@1)
+    && (payload[@statements].length == 0) && !payload[@result]?
+    && !payload[@vars]? && !payload[@funcs]? && !payload[@breakerName]?)
+}
+
+---
 Tells whether a function's body never comes to its end, as a `throw` which
 always runs is in it.
 
@@ -7043,14 +7058,15 @@ class Parser {
       `parseStatement()` gives it; the nodes of the `imports` before them; the
       node of the `result`, if there is one, and whether it is marked with a
       `?`, `isOpt`; and whether there is a `;` among them, `hasSeparator`.
-    * isVoid: Whether they are of a function which may have no result. By
-      default, they are not.
+    * guard: What the result guard of the function whose body they are holds
+      its result to, one of the kinds which `returning` has. By default, there
+      is none.
   ---
   fn parseStatements(
     closer     :: String,
     isTopLevel :: Boolean,
     then       :: Function,
-    isVoid     :: ?Boolean
+    guard      :: ?Symbol
   ) :: void {
     const isNested   = closer != ""
     const imports    = new ListBuilder()
@@ -7074,8 +7090,12 @@ class Parser {
     }
 
     fn parseLast() :: void {
+      const start = tokens[at][@start]
+
       at += 1
       parseResult(line, fn (result) {
+        checkResult(result[@node], guard ?? @none, start)
+
         if (peek(line)[@text] == ";") {
           at          += 1
           hasSeparator = true
@@ -7126,7 +7146,7 @@ class Parser {
             tokens[at][@start])
         } else if (isUnused) {
           stop(UNUSED_MISPLACED, start)
-        } else if (isVoid ?? false) {
+        } else if ((guard ?? @none) == @void) {
           stop("Cannot give a result in this function.", start)
         }
 
@@ -7268,6 +7288,22 @@ class Parser {
       parseMarkedResult(place, fn (node) { go(then, { isOpt: true, :node }) })
     } else {
       parseExpression(place, fn (node) { go(then, { isOpt: false, :node }) })
+    }
+  }
+
+  ---
+  Stops if a function's result is `void`, and its result guard says that each
+  call gives a value.
+
+  * args:
+    * node: The result's node.
+    * guard: What the result guard holds it to, one of the kinds which
+      `returning` has.
+    * start: Where the result's `=>` is.
+  ---
+  fn checkResult(node :: Pickle, guard :: Symbol, start :: Int) :: void {
+    if ((guard == @always) && isVoidNode(node)) {
+      stop("Cannot use `=>` without a value in this function.", start)
     }
   }
 
@@ -7877,15 +7913,15 @@ class Parser {
     * then: What to do with its node.
     * start: Where the block starts, if it is not at its `{`.
     * breakerName: The name its breaker is bound to, if it has one.
-    * isVoid: Whether it is the body of a function which may have no result. By
-      default, it is not.
+    * guard: What the result guard of the function whose body it is holds its
+      result to, as for `parseStatements()`. By default, there is none.
   ---
   fn parseBlock(
     place        :: Record,
     then         :: Function,
     :start       :: ?Int,
     :breakerName :: ?Symbol,
-    :isVoid      :: ?Boolean
+    :guard       :: ?Symbol
   ) :: void {
     const from = start ?? tokens[at][@start]
 
@@ -7893,7 +7929,7 @@ class Parser {
     parseStatements("}", false, fn (parsed) {
       at += 1
       go(then, blockNode(parsed, spanFrom(from), ?breakerName))
-    }, ?isVoid)
+    }, ?guard)
   }
 
   ---
@@ -8052,15 +8088,19 @@ class Parser {
       go(then, callNode(target(), @break, args, spanFrom(start)))
     }
 
+    // Stops if there is no value, or it is `void`, where there must be one.
+    fn checkValue(?node) :: void {
+      if ((guard == @always) && (!node? || isVoidNode(node))) {
+        stop("Cannot use `return` without a value in this function.", start)
+      }
+    }
+
     if ((word != "continue") && (text == "=>")) {
       stop(
         `Cannot use a $`=>$` after $`${shown}$`: write $`${shown} <value>$`.`,
         token[@start])
     } else if (isEscapeEnd(token)) {
-      if (guard == @always) {
-        stop("Cannot use `return` without a value in this function.", start)
-      }
-
+      checkValue()
       finish([])
     } else if (word == "continue") {
       stop("Cannot give a value to `continue`.", token[@start])
@@ -8069,13 +8109,18 @@ class Parser {
     } else if (text == "?") {
       at += 1
       parseMarkedResult(place, fn (node) {
+        checkValue(node)
+
         const item = optItem(node, spanFrom(token[@start]), optName())
 
         go(then,
           madeCallNode(target(), @break, item[@args], spanFrom(start)))
       })
     } else {
-      parseExpression(place, fn (node) { finish([node]) })
+      parseExpression(place, fn (node) {
+        checkValue(node)
+        finish([node])
+      })
     }
   }
 
@@ -8379,7 +8424,7 @@ class Parser {
     hasReturn = false
 
     if (isBlock) {
-      parseBlock(place, fn (body) { finish(body, true) }, isVoid: kind == @void)
+      parseBlock(place, fn (body) { finish(body, true) }, guard: kind)
     } else if (token[@text] != "=>") {
       fail(token, "`{` or `=>`")
     } else if (kind == @void) {
@@ -8387,6 +8432,7 @@ class Parser {
     } else {
       at += 1
       parseResult(place, fn (result) {
+        checkResult(result[@node], kind, token[@start])
         finish(result[@node], result[@isOpt])
       })
     }

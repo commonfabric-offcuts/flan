@@ -7,9 +7,9 @@ import { FlanRuntimeError } from '@this/error';
 /**
  * The executable form of a block whose result must produce a value (one
  * written `=> <expression>`, not `=> ?<operand>`): what evaluating one does,
- * which is to evaluate the block, and fail where it produces `void`, by its
- * result or by its breaker given none. One of the internal objects that
- * `Translator` makes from a parsed expression.
+ * which is to evaluate the block, and fail where its result produces `void`. An
+ * escape which leaves the block is not its result, whatever it gives. One of
+ * the internal objects that `Translator` makes from a parsed expression.
  */
 export class BlockResultExec {
   /** @type {ExpressionExec} The block, translated. */
@@ -21,6 +21,9 @@ export class BlockResultExec {
    */
   #span;
 
+  /** @type {string} What the result is for, in the error. */
+  #use;
+
   /**
    * Constructs an instance.
    *
@@ -28,10 +31,13 @@ export class BlockResultExec {
    * @param {?FlanSpan} span The span of the block's result, or the block's if
    *   that has none, with any path it inherits filled in; or `null` if neither
    *   has one.
+   * @param {string} use What the result is for, in the error:
+   *   {@link #BLOCK_USE} or {@link #FUNCTION_USE}.
    */
-  constructor(block, span) {
+  constructor(block, span, use) {
     this.#block = block;
     this.#span  = span;
+    this.#use   = use;
     Object.freeze(this);
   }
 
@@ -59,7 +65,7 @@ export class BlockResultExec {
 
     if (result === null) {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.voidFor(BlockResultExec.#USE), this.#span);
+        FlanRuntimeError.voidFor(this.#use), this.#span);
     }
 
     return result;
@@ -69,11 +75,11 @@ export class BlockResultExec {
   // Static members
   //
 
-  /**
-   * @type {string} What a block's result is for, in the error for one which
-   * produces `void` where it may not.
-   */
-  static #USE = 'the result of this block';
+  /** @type {string} What a block's result is for. */
+  static BLOCK_USE = 'the result of this block';
+
+  /** @type {string} What the result of a function's body is for. */
+  static FUNCTION_USE = 'the result of this function';
 
   static {
     Object.freeze(this);

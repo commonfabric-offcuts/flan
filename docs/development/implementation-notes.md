@@ -200,7 +200,9 @@ A call of a block's breaker in tail position in the block (`return v` at the end
 of a function's body, or at the end of each branch of an `if` or of a `try`'s
 body or handler there; `break k v` at the end of `block k`) is translated as
 the block's result rather than as an escape (`TailBreaks` in `@this/flan-ast`
-finds them, from the tree's structure alone). A call of it elsewhere in the
+finds them, from the tree's structure alone). One with no value is not, where a
+result which it leaves must be a value: as that result, its `void` would be an
+error, and an escape's is none. A call of it elsewhere in the
 block, on a path through blocks' statements and results, `if`s' branches,
 loops, and `try`s' parts only (`BreakPaths` finds them; nothing in a function
 or an argument is on one), gives a breaking value instead (`BreakSignal`): an
@@ -757,7 +759,7 @@ one, 256 MiB, and stops well before its end, with Flan's own error,
 
 * **The memory costs little.** The system sets aside only addresses for the
   stack, and memory as it is reached.
-* **What a call takes** is 2 to 9 KB, by the shape of the function, and in a debug
+* **What a call takes** is 2 to 8 KB, by the shape of the function, and in a debug
   build about four times as much. So for the shapes in the table of the [limits
   page](../limits.md#recursion-depth), the limits on calls, 512 in one vat and
   4,096 in all, are reached first in either build. What runs out of stack is an

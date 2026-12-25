@@ -1313,43 +1313,43 @@ fn calls_take_no_more_of_the_stack_than_they_should() {
     let shapes = [
         (
             "fn f(n) => (n == 0) ? 0 : f(n - 1)",
-            [2320, 7520, 2256, 6896],
+            [2064, 6640, 2256, 6896],
         ),
         (
             "fn f(n) { => (n == 0) ? 0 : f(n - 1) }",
-            [3120, 10480, 2992, 9568],
+            [2752, 9200, 2992, 9568],
         ),
         (
             "fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }",
-            [3920, 13440, 3728, 12240],
+            [3440, 11760, 3728, 12240],
         ),
         (
             "fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }",
-            [3888, 11936, 3712, 10880],
+            [3392, 10576, 3712, 10880],
         ),
         (
             "fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }",
-            [4928, 15168, 4688, 13808],
+            [4432, 13808, 4688, 13808],
         ),
         (
             "fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }",
-            [5472, 17200, 5184, 15632],
+            [4736, 15440, 5184, 15632],
         ),
         (
             "fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }",
-            [8560, 26944, 8096, 24400],
+            [7344, 24368, 8096, 24400],
         ),
         (
             "class C { public f(n) { if (n == 0) { return 0 }; return this.f(n - 1) } }; const c = new C(); fn f(n) => c.f(n)",
-            [4320, 12928, 4160, 11824],
+            [3824, 11568, 4160, 11824],
         ),
         (
             "fn f(n) => (n == 0) ? 0 : [0].map(fn (-, -) => f(n - 1))[0]",
-            [7088, 27088, 6784, 24976],
+            [6480, 25328, 6784, 24976],
         ),
         (
             "fn f(n) { if (n == 0) { return 0 }; try { return f(n - 1) } finally { void } }",
-            [6016, 17824, 5680, 16272],
+            [5280, 16064, 5680, 16272],
         ),
     ];
     let column =
@@ -1786,15 +1786,15 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
         ),
         (
             "=> block k { => (break k) }",
-            "program:1:18-24: Cannot use an expression which produces `void` as the result of this block.",
+            "program:1:4-27: Cannot use an expression which produces `void` as the result of this block.",
         ),
         (
             "const x = block k { => (break k) }; => x",
-            "program:1:25-31: Cannot use an expression which produces `void` as the result of this block.",
+            "program:1:11-34: Cannot use an expression which produces `void` as the value of a `const`.",
         ),
         (
             "(fn f(a) => a)(block k { => (break k) })",
-            "program:1:30-36: Cannot use an expression which produces `void` as the result of this block.",
+            "program:1:16-39: Cannot use an expression which produces `void` as a call argument.",
         ),
         (
             "block #ident(\"if\") { break if }",
@@ -3238,63 +3238,21 @@ fn call_spread_arg_errors_locate_at_call_span() {
 }
 
 #[test]
-fn tail_break_void_checked_at_innermost_if_branch_result() {
-    let (mut s, _) = new_session();
-    let src = "=> block k { => if (true) { => (break k) } else { => 1 } }";
-    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
-    assert_eq!(
-        s.format_error(&err, Some(src), Some("program")),
-        "program:1:33-39: Cannot use an expression which produces `void` as the result of this block."
-    );
-}
-
-#[test]
-fn tail_break_and_return_void_caught_inside_try() {
-    assert_eq!(
-        eval_debug(
-            "=> block k { => try { => (break k) } catch (e) { => e.problem.tag } }",
-            ParseMode::Eval,
-        )
-        .0
-        .as_deref(),
-        Some("@core.problem.VoidUsed@1")
-    );
-    assert_eq!(
-        eval_debug(
-            "=> block k { => try { => { break k } } catch (e) { => e.problem.tag } }",
-            ParseMode::Eval,
-        )
-        .0
-        .as_deref(),
-        Some("@core.problem.VoidUsed@1")
-    );
-    assert_eq!(
-        eval_debug(
-            "fn f() { => try { => (return) } catch (e) { => e.problem.tag } }; => f()",
-            ParseMode::Eval,
-        )
-        .0
-        .as_deref(),
-        Some("@core.problem.VoidUsed@1")
-    );
-}
-
-#[test]
-fn non_tail_or_optional_break_void_unwinds_to_outer_block() {
-    let (mut s, _) = new_session();
-    let src = "=> block k { => try { => (break k ?void) } catch (e) { => e.problem.tag } }";
-    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
-    assert_eq!(
-        s.format_error(&err, Some(src), Some("program")),
-        "program:1:17-73: Cannot use an expression which produces `void` as the result of this block."
-    );
-
-    let src2 = "=> block k { => try { (break k); => 1 } catch (e) { => e.problem.tag } }";
-    let err2 = s.eval(src2, Some("program"), ParseMode::Eval).unwrap_err();
-    assert_eq!(
-        s.format_error(&err2, Some(src2), Some("program")),
-        "program:1:17-70: Cannot use an expression which produces `void` as the result of this block."
-    );
+fn escape_with_no_value_leaves_results_which_need_one() {
+    for src in [
+        "=> (block k { => if (true) { => (break k) } else { => 1 } }) ?? @none",
+        "=> (block k { => try { => (break k) } catch { => 1 } }) ?? @none",
+        "=> (block k { => try { => { break k } } catch { => 1 } }) ?? @none",
+        "=> (block k { => try { => (break k ?void) } catch { => 1 } }) ?? @none",
+        "=> (block k { => try { (break k); => 1 } catch { => 1 } }) ?? @none",
+        "=> (while (true) { [1, (break)] }) ?? @none",
+        "fn f() { => try { => (return) } catch { => 1 } }; => f() ?? @none",
+        "fn f() { => { => [1, (return)] } }; => f() ?? @none",
+        "fn f(x) => x ? (return) : 1; => f(true) ?? @none",
+    ] {
+        let (result, _) = eval_debug(src, ParseMode::Eval);
+        assert_eq!(result.as_deref(), Some("@none"), "for source {src:?}");
+    }
 }
 
 #[test]
