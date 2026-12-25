@@ -97,7 +97,8 @@ export final class StringFormat extends DataFormat {
   }
 
   ---
-  Reads all the rest of a stream as one string.
+  Reads all the rest of a stream as one string. The input is [read
+  whole](../dataFormats.flan#reading-the-input-whole), whatever is in it.
 
   ```console
   $ printf 'one\ntwo' | flan --eval '
