@@ -9,7 +9,7 @@
 
 use std::collections::btree_map;
 
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayItem, ArrayItems};
@@ -221,7 +221,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
     /// Appends a complete tagged `string` encoding (direct when `<= 64` WTF-8
     /// bytes, otherwise `tags::STRING_HASH` + SHA-256 of the WTF-8 bytes).
     #[inline]
-    pub fn write_string_wtf8(&mut self, text: &Wtf8String) {
+    pub fn write_string_wtf8(&mut self, text: &Wtf8Text) {
         let len = text.utf8_len();
         if len <= DIRECT_STRING_MAX {
             self.write_byte(tags::STRING);
@@ -329,7 +329,7 @@ impl<T: ByteTarget> Fid1Writer<T> {
 
     fn write_string_for(
         &mut self,
-        text: &Wtf8String,
+        text: &Wtf8Text,
         reject_split_pairs: bool,
     ) -> Result<(), RuntimeError> {
         if reject_split_pairs && text.has_split_surrogate_pair() {
@@ -564,7 +564,7 @@ mod tests {
         let text = "\u{6f22}".repeat(9000);
         let expected = [&[tags::STRING_HASH][..], &Sha256::digest(text.as_bytes())].concat();
         assert_eq!(
-            fid1_stream(&Value::String(text.as_str().into())).unwrap(),
+            fid1_stream(&Value::string(text.as_str())).unwrap(),
             expected
         );
     }
@@ -614,13 +614,13 @@ mod tests {
         let mut lone = Wtf8Buf::new();
         lone.push_code_point(0xd800).unwrap();
         assert_eq!(
-            to_hex(&fid1_stream(&Value::String(lone.into_string())).unwrap()),
+            to_hex(&fid1_stream(&Value::string(lone.into_string())).unwrap()),
             "2403eda080"
         );
 
         // Split surrogate pair is refused by `fid1`, accepted as 6 bytes by `flan`.
         let split = Wtf8String::from_code_points([0xd83d, 0xde00]).unwrap();
-        let split_val = Value::String(split);
+        let split_val = Value::string(split);
         let err = fid1_digest(&split_val).unwrap_err();
         assert_eq!(
             err.problem().tag().as_ascii(),

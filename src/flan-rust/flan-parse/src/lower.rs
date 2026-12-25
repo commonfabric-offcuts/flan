@@ -1321,7 +1321,7 @@ impl Lowerer {
                     let mut builder = FabricArrayBuilder::new();
                     for p in pieces {
                         builder
-                            .push_value(Value::String(p))
+                            .push_value(Value::string(p))
                             .expect("template pieces fit array");
                     }
                     let pieces_lit = CoreExpr::literal(Value::Array(builder.build()), None);

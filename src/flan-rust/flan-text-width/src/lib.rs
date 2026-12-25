@@ -11,7 +11,7 @@
 //! `0`, `1`, or `2` monospace columns. Escape sequences are emitted as
 //! zero-width cells so a renderer can round-trip them intact.
 
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 use icu_properties::props::{
     DefaultIgnorableCodePoint, EastAsianWidth, EmojiModifier, EmojiModifierBase,
     ExtendedPictographic, GeneralCategory, GraphemeClusterBreak, HangulSyllableType,
@@ -68,7 +68,7 @@ pub fn display_width(text: &str) -> usize {
 
 /// Computes the display width of a [`Wtf8String`] (which may contain unpaired
 /// UTF-16 surrogates) in terminal columns.
-pub fn display_width_wtf8(text: &Wtf8String) -> usize {
+pub fn display_width_wtf8(text: &Wtf8Text) -> usize {
     if let Some(s) = text.to_utf8() {
         return display_width(&s);
     }

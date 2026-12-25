@@ -13,7 +13,7 @@ use flan_data_model::{
     ArrayItem, FabricArray, FabricArrayBuilder, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
     MAX_STRING_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
-use flan_util::{Wtf8Buf, Wtf8String, locate_last_seq, locate_seq};
+use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, locate_last_seq, locate_seq};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
@@ -349,7 +349,7 @@ pub(crate) fn eval_op_as(
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Array) => {
             let mut elems = Vec::with_capacity(s.code_point_len());
             for cp in s.code_points() {
-                elems.push(Value::String(
+                elems.push(Value::string(
                     Wtf8String::from_code_point(cp).expect("decoded code point is valid"),
                 ));
             }
@@ -361,7 +361,7 @@ pub(crate) fn eval_op_as(
             Ok(Some(RuntimeValue::Data(Value::symbol(s.clone())?)))
         }
         (RuntimeValue::Data(Value::Symbol(sym)), BuiltinClass::String) => Ok(Some(
-            RuntimeValue::Data(Value::String(sym.as_wtf8().clone())),
+            RuntimeValue::Data(Value::string(sym.as_wtf8().clone())),
         )),
         (RuntimeValue::Data(Value::Blob(bytes)), BuiltinClass::Array) => {
             let elems: Vec<Value> = bytes.iter().map(|&b| Value::int(b)).collect();
@@ -454,7 +454,7 @@ pub(crate) fn eval_op_as(
                 utf16_len += add;
                 buf.push_wtf8(s);
             }
-            Ok(Some(RuntimeValue::Data(Value::String(buf.into_string()))))
+            Ok(Some(RuntimeValue::Data(Value::string(buf.into_string()))))
         }
         (
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
@@ -856,7 +856,7 @@ pub(crate) fn eval_index(
             let idx = expect_index_int(key)?;
             Ok(idx
                 .and_then(|i| s.code_point_string_at(i))
-                .map(|ch| RuntimeValue::Data(Value::String(ch))))
+                .map(|ch| RuntimeValue::Data(Value::string(ch))))
         }
         RuntimeValue::Data(Value::Blob(bytes)) => {
             let idx = expect_index_int(key)?;
@@ -890,7 +890,7 @@ fn expect_index_int(key: &RuntimeValue) -> Result<Option<usize>, RuntimeError> {
     }
 }
 
-fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8String, RuntimeError> {
+fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8Text, RuntimeError> {
     match key {
         RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8()),
         RuntimeValue::Data(Value::String(s)) => Ok(s),
@@ -918,7 +918,7 @@ pub(crate) fn eval_getter(
         (RuntimeValue::Iota(iota), Some("name")) => Ok(iota
             .name
             .clone()
-            .map(|n| RuntimeValue::Data(Value::String(n)))),
+            .map(|n| RuntimeValue::Data(Value::string(n)))),
         (RuntimeValue::Iota(iota), Some("sequence")) => {
             Ok(Some(RuntimeValue::Data(Value::int(iota.id))))
         }
@@ -1058,7 +1058,7 @@ pub(crate) fn eval_getter(
             Ok(Some(RuntimeValue::Data(Value::int(b.len()))))
         }
         (RuntimeValue::Data(Value::Symbol(s)), Some("string")) => {
-            Ok(Some(RuntimeValue::Data(Value::String(s.as_wtf8().clone()))))
+            Ok(Some(RuntimeValue::Data(Value::string(s.as_wtf8().clone()))))
         }
         (RuntimeValue::Data(Value::Pickle(p)), Some("tag")) => {
             Ok(Some(RuntimeValue::Data(Value::symbol(p.tag().clone())?)))
@@ -2546,7 +2546,7 @@ pub(crate) fn expect_key_class(
 ) -> Result<Wtf8String, RuntimeError> {
     match arg {
         RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_wtf8().clone()),
-        RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
+        RuntimeValue::Data(Value::String(s)) => Ok(s.clone().into()),
         other => Err(arg_wrong_class(
             name,
             index,
@@ -2670,7 +2670,7 @@ fn parse_search_from(
 fn expect_string_item_arg<'a>(
     name: &Wtf8String,
     arg: &'a RuntimeValue,
-) -> Result<&'a Wtf8String, RuntimeError> {
+) -> Result<&'a Wtf8Text, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
         return Err(arg_wrong_class(
             name,
@@ -2695,7 +2695,7 @@ fn expect_string_item_arg<'a>(
 fn expect_string_search_arg<'a>(
     name: &Wtf8String,
     arg: &'a RuntimeValue,
-) -> Result<&'a Wtf8String, RuntimeError> {
+) -> Result<&'a Wtf8Text, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
         return Err(arg_wrong_class(
             name,
@@ -2803,17 +2803,17 @@ fn expect_dense_array_seq_arg(
     }
 }
 
-fn string_ends_with(s: &Wtf8String, end: &Wtf8String) -> bool {
+fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {
     s.code_point_len()
         .checked_sub(end.code_point_len())
         .is_some_and(|at| s.has_at(end, at))
 }
 
-fn string_split(s: &Wtf8String, sep: &Wtf8String) -> Result<Vec<Value>, RuntimeError> {
+fn string_split(s: &Wtf8Text, sep: &Wtf8Text) -> Result<Vec<Value>, RuntimeError> {
     if sep.is_empty() {
         return Ok((0..s.code_point_len())
             .filter_map(|i| s.code_point_string_at(i))
-            .map(Value::String)
+            .map(Value::string)
             .collect());
     }
     let mut parts = Vec::new();

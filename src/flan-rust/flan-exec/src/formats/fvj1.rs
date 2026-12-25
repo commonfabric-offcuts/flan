@@ -15,7 +15,7 @@ use flan_fval1::{
     StreamOrigin, StreamParseError, StreamUtf8Buf, SyntaxError, SyntaxLocation,
 };
 use flan_util::{
-    Wtf8String, content_of, content_of_wtf8, decode_base64url, encode_base64url, is_tag,
+    Wtf8String, Wtf8Text, content_of, content_of_wtf8, decode_base64url, encode_base64url, is_tag,
     is_type_tag,
 };
 use num_bigint::BigInt;
@@ -223,7 +223,7 @@ fn val_class_name(val: ValRef<'_>) -> String {
     }
 }
 
-fn val_as_str(val: ValRef<'_>) -> Option<&Wtf8String> {
+fn val_as_str(val: ValRef<'_>) -> Option<&Wtf8Text> {
     match val {
         ValRef::Data(Value::String(s)) | ValRef::Runtime(RuntimeValue::Data(Value::String(s))) => {
             Some(s)
@@ -295,9 +295,7 @@ fn check_standard_pickle_payload(
         if !field.opt {
             required_seen += 1;
         }
-        if field.non_empty
-            && empty_key.is_none()
-            && val_as_str(*val).is_some_and(Wtf8String::is_empty)
+        if field.non_empty && empty_key.is_none() && val_as_str(*val).is_some_and(|s| s.is_empty())
         {
             empty_key = Some(key);
         }
@@ -331,6 +329,7 @@ fn check_standard_pickle_payload(
                 .iter()
                 .find(|(k, _)| k.as_ascii() == Some(name))
                 .and_then(|(_, v)| val_as_str(*v))
+                .map(|text| text.to_one_form())
         };
         let reason = get("reason").expect("required string checked");
         let error_kind = get("errorKind");
@@ -342,13 +341,16 @@ fn check_standard_pickle_payload(
         {
             return Some(StandardPayloadProblem {
                 key: None,
-                detail: format!("Unknown unavailable reason: `{}`.", content_of_wtf8(reason)),
+                detail: format!(
+                    "Unknown unavailable reason: `{}`.",
+                    content_of_wtf8(&reason)
+                ),
                 wrong_field_type: None,
                 not_record: false,
             });
         }
         if reason.as_ascii() == Some("error") {
-            let Some(ek) = error_kind else {
+            let Some(ek) = &error_kind else {
                 return Some(StandardPayloadProblem {
                     key: None,
                     detail: "Unavailable reason `error` requires an error kind.".to_string(),
@@ -372,7 +374,7 @@ fn check_standard_pickle_payload(
                 key: None,
                 detail: format!(
                     "Unavailable reason `{}` does not take an error kind.",
-                    content_of_wtf8(reason)
+                    content_of_wtf8(&reason)
                 ),
                 wrong_field_type: None,
                 not_record: false,
@@ -382,7 +384,7 @@ fn check_standard_pickle_payload(
                 key: None,
                 detail: format!(
                     "Unavailable reason `{}` does not take a message.",
-                    content_of_wtf8(reason)
+                    content_of_wtf8(&reason)
                 ),
                 wrong_field_type: None,
                 not_record: false,
@@ -1213,7 +1215,7 @@ fn decode_fvj1_node(root: JsonNode, root_loc: SyntaxLocation) -> Result<Value, S
                 }
                 Some(Value::Float(*value))
             }
-            JsonNode::String(s) => Some(Value::String(std::mem::take(s))),
+            JsonNode::String(s) => Some(Value::string(std::mem::take(s))),
             JsonNode::Array(items) => {
                 if stack.len() >= MAX_DEPTH {
                     return Err(SyntaxError::nesting_too_deep(MAX_DEPTH, loc));

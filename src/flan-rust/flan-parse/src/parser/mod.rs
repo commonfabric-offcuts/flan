@@ -28,7 +28,7 @@ use flan_ast::{
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{Span, Wtf8Buf, Wtf8String, is_identifier};
+use flan_util::{Span, Wtf8Buf, Wtf8String, Wtf8Text, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
@@ -171,7 +171,7 @@ pub fn parse_program_with_options(
 /// Parses a possibly non-UTF-8 WTF-8 [`Wtf8String`] in `mode` with `prelude`,
 /// `prior_bindings`, and [`ParseOptions`].
 pub fn parse_program_wtf8_with_options(
-    source: &Wtf8String,
+    source: &Wtf8Text,
     path: Option<&str>,
     mode: ParseMode,
     prelude: &ScopeBindings,
@@ -281,7 +281,7 @@ pub fn parse_imports(
 
 /// Parses a possibly non-UTF-8 WTF-8 prelude text containing only `import` statements.
 pub fn parse_imports_wtf8(
-    source: &Wtf8String,
+    source: &Wtf8Text,
     path: Option<&str>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {

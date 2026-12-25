@@ -4,10 +4,11 @@ flan-util
 Shared foundational utilities for the Rust Flan implementation, with no OS I/O
 so that the crate compiles cleanly for both native hosts and `wasm32-wasip2`:
 
-* `wtf8`: `Wtf8String` and its builder `Wtf8Buf`, which hold the text of Flan
-  strings and names as arrays of Unicode code points (surrogates included), of
-  bytes for text which is all ASCII and of `u32`s for any other; and
-  _generalized UTF-8_, which they are read from and written as.
+* `wtf8`: `Wtf8Text`, `Wtf8String`, and their builder `Wtf8Buf`, which hold the
+  text of Flan strings (the first) and names (the second) as arrays of Unicode
+  code points (surrogates included), of bytes for text which is all ASCII and of
+  `u32`s for any other; and _generalized UTF-8_, which they are read from and
+  written as.
 * `identifier`: predicates and limits for identifiers, minimal whole numbers,
   tags, type tags, unquoted tags, and unquoted record keys.
 * `location`: source spans (`Span`), 1-based line and column positions

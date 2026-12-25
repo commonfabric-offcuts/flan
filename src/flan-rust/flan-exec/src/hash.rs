@@ -11,7 +11,7 @@ use flan_data_model::{
     ArrayItem, ArrayItems, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, FabricRecord, Fid1Writer, Problem,
     QuantNumber, Sha256, Value, hash_tags, standard_quant_hash_tag,
 };
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 
 use crate::problem_err;
 use crate::runtime_value::{RuntimeValue, SparseRuntimeArray};
@@ -71,7 +71,7 @@ fn update_checked(
 
 fn write_string_checked(
     writer: &mut Fid1Writer<Sha256>,
-    text: &Wtf8String,
+    text: &Wtf8Text,
     identity: bool,
     interrupt: Option<&InterruptSource>,
 ) -> Result<(), EvalError> {
@@ -447,7 +447,7 @@ mod tests {
                     matches!(
                         u,
                         ArrayItem::Value { value: Value::String(s), .. }
-                            if !s.as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
+                            if !s.to_one_form().as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
                     )
                 });
                 if skips {
@@ -462,8 +462,8 @@ mod tests {
             }
 
             let name = match case_rec.get(&key_name) {
-                Some(Value::String(s)) => s.as_ascii().unwrap_or("<non-utf8>"),
-                _ => "<unnamed>",
+                Some(Value::String(s)) => s.to_string_lossy(),
+                _ => "<unnamed>".into(),
             };
             let Some(Value::String(fvj1_text)) = case_rec.get(&key_text) else {
                 panic!("fixture {name} missing text");
@@ -484,21 +484,21 @@ mod tests {
             let got_stream = to_hex(&fid1_stream(&val).unwrap());
             assert_eq!(
                 got_stream,
-                want_stream.as_ascii().unwrap(),
+                want_stream.to_one_form().as_ascii().unwrap(),
                 "fid1 stream mismatch for fixture `{name}`"
             );
 
             let digest = fid1_digest(&val).unwrap();
             assert_eq!(
                 to_hex(&digest),
-                want_digest.as_ascii().unwrap(),
+                want_digest.to_one_form().as_ascii().unwrap(),
                 "fid1 digest mismatch for fixture `{name}`"
             );
 
             let got_string = format!("fid1:{}", encode_base64url(&digest));
             assert_eq!(
                 got_string,
-                want_string.as_ascii().unwrap(),
+                want_string.to_one_form().as_ascii().unwrap(),
                 "fid1 base64url mismatch for fixture `{name}`"
             );
 

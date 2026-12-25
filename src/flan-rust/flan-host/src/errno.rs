@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::io;
 
-use flan::util::Wtf8String;
+use flan::util::Wtf8Text;
 
 /// Converts an [`io::Error`] into the host's symbolic POSIX errno code (such
 /// as `"ENOENT"`, `"EBADF"`, or `"EPIPE"`), falling back to `"ERRNO_<code>"`
@@ -124,7 +124,7 @@ pub fn errno_code_of(err: &io::Error) -> String {
 
 /// Converts a Flan [`Wtf8String`] filesystem path into an [`OsString`],
 /// preserving raw bytes on Unix and lossy UTF-8 elsewhere.
-pub fn path_to_os(path: &Wtf8String) -> OsString {
+pub fn path_to_os(path: &Wtf8Text) -> OsString {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;

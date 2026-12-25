@@ -1610,7 +1610,7 @@ impl FirstFrameSpan {
         let mut out = self
             .path
             .as_ref()
-            .map(flan_util::visible_of_wtf8)
+            .map(|path| flan_util::visible_of_wtf8(path))
             .unwrap_or_default();
         if let Some(start) = self.start {
             out.push('@');
@@ -1675,7 +1675,7 @@ impl ErrorObject {
                         return None;
                     };
                     let path = match span_rec.get(&Wtf8String::from("path")) {
-                        Some(Value::String(s)) => Some(s.clone()),
+                        Some(Value::String(s)) => Some(s.to_one_form()),
                         _ => None,
                     };
                     let start = match span_rec.get(&Wtf8String::from("start")) {

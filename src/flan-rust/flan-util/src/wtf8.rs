@@ -4,8 +4,8 @@
 //! surrogates (`0xd800..=0xdfff`) included, with no code point changed by what
 //! is beside it, and it is indexed by them. So a Rust [`String`] cannot hold
 //! one: it has no surrogates, and finding its `n`th code point takes a walk.
-//! [`Wtf8String`] holds one of two forms instead, by the widest code point in
-//! the text, and each is an array of the code points:
+//! [`Wtf8Text`] holds one of two forms instead, and each is an array of the code
+//! points:
 //!
 //! * Text of ASCII alone is a byte for each code point, and so is also a `str`.
 //! * Any other text is a `u32` for each code point.
@@ -13,21 +13,31 @@
 //! The idea is that of Python's strings
 //! ([PEP 393](https://peps.python.org/pep-0393/)), with two widths.
 //!
+//! The one exception is a slice which shares the storage of what it is a slice of
+//! (see [`sharing`](crate::sharing)): it isn't looked at, and so may be held as
+//! `u32`s though it is all ASCII. Otherwise, how long a slice takes would go by
+//! where in the text its wide characters are. There are two types for that:
+//!
+//! * [`Wtf8Text`] is any text. The strings of a program are of it.
+//! * [`Wtf8String`] is always in the form which its code points call for, and is
+//!   what names are. So just it can be had as a `str`, for comparing with a name
+//!   of the system's own.
+//!
 //! Outside the program, text is _generalized UTF-8_: UTF-8, but for each
 //! surrogate taking the 3 bytes which its number would. (Unlike strict WTF-8, it
 //! has a split surrogate pair, as two such sequences.) What reads or writes
 //! text goes between that and the forms here. Source text, which a lexer goes
 //! through byte by byte, stays in it.
 
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::ops::Range;
+use std::ops::{Deref, Range};
 use std::slice;
 use std::sync::{Arc, LazyLock};
 
-use crate::sharing::{last_in, shares_storage};
+use crate::sharing::shares_storage;
 
 /// First surrogate code point (`U+D800`).
 const SURROGATE_START: u32 = 0xd800;
@@ -38,7 +48,7 @@ const SURROGATE_END: u32 = 0xdfff;
 /// Highest valid Unicode code point (`U+10FFFF`).
 pub const MAX_CODE_POINT: u32 = 0x10_ffff;
 
-/// How many code points are in a piece of [`Wtf8String::utf8_pieces`], in the wide
+/// How many code points are in a piece of [`Wtf8Text::utf8_pieces`], in the wide
 /// form.
 const PIECE_LEN: usize = 4096;
 
@@ -203,10 +213,13 @@ impl Wtf8Buf {
         Ok(())
     }
 
-    /// Appends a [`Wtf8String`].
-    pub fn push_wtf8(&mut self, other: &Wtf8String) {
-        match (&mut self.form, other.as_ascii()) {
-            (BufForm::Ascii(text), Some(more)) => text.push_str(more),
+    /// Appends other text.
+    pub fn push_wtf8(&mut self, other: &Wtf8Text) {
+        match (&mut self.form, other.form()) {
+            (BufForm::Ascii(text), TextForm::Ascii(more)) => text.push_str(as_str(more)),
+            (BufForm::Ascii(text), TextForm::Wide(more)) if is_all_ascii(more) => {
+                text.extend(more.iter().map(|&cp| char::from(cp as u8)));
+            }
             _ => self.widen().extend_from_slice(&other.to_wide()),
         }
     }
@@ -271,7 +284,7 @@ impl fmt::Debug for Wtf8Buf {
     }
 }
 
-/// How a [`Wtf8String`] is stored.
+/// How a [`Wtf8Text`] is stored.
 enum Storage {
     /// ASCII of at most [`SHORT_MAX`] characters. Most names are this short, and so
     /// need no allocation but that of the [`Arc`].
@@ -289,9 +302,6 @@ enum Storage {
         start: u32,
         /// The index in `whole` after its last code point.
         end: u32,
-        /// The index in `whole` of its last code point which isn't ASCII, or
-        /// `start` if they all are.
-        last_wide: u32,
     },
 }
 
@@ -314,11 +324,12 @@ impl ShortText {
 /// as fits in the room which the other two take.
 const SHORT_MAX: usize = 22;
 
-/// The code points of a [`Wtf8String`], in the one of its two forms which it has.
+/// The code points of a [`Wtf8Text`], in the one of the two forms which it is
+/// held in.
 enum TextForm<'a> {
     /// ASCII alone.
     Ascii(&'a [u8]),
-    /// Text in which at least one code point isn't ASCII.
+    /// Text in which at least one code point isn't ASCII, or a slice of such.
     Wide(&'a [u32]),
 }
 
@@ -343,89 +354,23 @@ static ASCII_CHARS: LazyLock<[Wtf8String; 128]> = LazyLock::new(|| {
 });
 
 /// Immutable text of zero or more Unicode code points, surrogates (split
-/// surrogate pairs included) among them.
+/// surrogate pairs included) among them. The strings of a program are of this
+/// type.
 ///
 /// See the [module](self) for how it is held. Cloning is O(1), by reference
 /// counting, and so are the length and finding a code point by its index. Order
 /// (`Ord`) is by code point.
+///
+/// A slice may share the storage of what it is a slice of, and then isn't looked
+/// at: so it may be held as `u32`s though it is all ASCII. Equality, order, and
+/// hashing go by the code points, however they are held. What needs the text as a
+/// `str` needs a [`Wtf8String`] (see [`Self::to_one_form`]).
 #[derive(Clone)]
-pub struct Wtf8String {
+pub struct Wtf8Text {
     storage: Arc<Storage>,
 }
 
-impl Wtf8String {
-    /// Creates an empty [`Wtf8String`] without allocating.
-    pub fn empty() -> Self {
-        EMPTY.clone()
-    }
-
-    /// Creates a one-code-point [`Wtf8String`] from `cp` (`0..=0x10ffff`),
-    /// without allocating if it is ASCII.
-    pub fn from_code_point(cp: u32) -> Result<Self, InvalidCodePoint> {
-        if cp > MAX_CODE_POINT {
-            Err(InvalidCodePoint(cp))
-        } else if let Some(ascii) = ASCII_CHARS.get(cp as usize) {
-            Ok(ascii.clone())
-        } else {
-            Ok(Self::from_wide(vec![cp]))
-        }
-    }
-
-    /// Creates a [`Wtf8String`] from a sequence of Unicode code points.
-    ///
-    /// Returns [`InvalidCodePoint`] if any item exceeds `0x10ffff`.
-    pub fn from_code_points(iter: impl IntoIterator<Item = u32>) -> Result<Self, InvalidCodePoint> {
-        let mut buf = Wtf8Buf::new();
-        for cp in iter {
-            buf.push_code_point(cp)?;
-        }
-        Ok(buf.into_string())
-    }
-
-    /// Creates a [`Wtf8String`] from well-formed generalized UTF-8.
-    pub fn from_utf8_bytes(bytes: &[u8]) -> Self {
-        let mut buf = Wtf8Buf::new();
-        buf.push_utf8_bytes(bytes);
-        buf.into_string()
-    }
-
-    /// Makes the ASCII form, always as a new allocation.
-    fn new_ascii<T: AsRef<str> + Into<Box<str>>>(text: T) -> Self {
-        let short = text.as_ref().as_bytes();
-        let storage = if short.len() <= SHORT_MAX {
-            let mut bytes = [0; SHORT_MAX];
-            bytes[..short.len()].copy_from_slice(short);
-            Storage::Short(ShortText {
-                bytes,
-                len: short.len() as u8,
-            })
-        } else {
-            Storage::Ascii(text.into())
-        };
-        Self {
-            storage: Arc::new(storage),
-        }
-    }
-
-    /// Makes the ASCII form, or shares it if the text is short enough.
-    fn from_ascii<T: AsRef<str> + Into<Box<str>>>(text: T) -> Self {
-        debug_assert!(text.as_ref().is_ascii());
-        match text.as_ref().as_bytes() {
-            [] => Self::empty(),
-            [b] => ASCII_CHARS[usize::from(*b)].clone(),
-            _ => Self::new_ascii(text),
-        }
-    }
-
-    /// Makes the wide form, for code points of which at least one isn't ASCII.
-    fn from_wide(cps: impl Into<Box<[u32]>>) -> Self {
-        let cps = cps.into();
-        debug_assert!(!cps.iter().all(|&cp| is_ascii(cp)));
-        Self {
-            storage: Arc::new(Storage::Wide(cps)),
-        }
-    }
-
+impl Wtf8Text {
     /// Returns the code points as they are held.
     #[inline]
     fn form(&self) -> TextForm<'_> {
@@ -433,41 +378,27 @@ impl Wtf8String {
             Storage::Short(text) => TextForm::Ascii(text.as_bytes()),
             Storage::Ascii(text) => TextForm::Ascii(text.as_bytes()),
             Storage::Wide(cps) => TextForm::Wide(cps),
-            Storage::Slice {
-                whole, start, end, ..
-            } => whole.slice_form(*start as usize..*end as usize),
+            Storage::Slice { whole, start, end } => {
+                whole.slice_form(*start as usize..*end as usize)
+            }
         }
     }
 
-    /// Returns the text as a `str` if it is all ASCII, or `None` if any of it
-    /// isn't. This is for comparing with a name, or for taking apart text whose
-    /// syntax is ASCII. For any text which UTF-8 can encode, see
-    /// [`Self::to_utf8`].
-    ///
-    /// `None` is of any other text, and not of no text. So where there may be no
-    /// name, say, `name.and_then(|n| n.as_ascii())` takes one which isn't ASCII for
-    /// none.
-    #[inline]
-    pub fn as_ascii(&self) -> Option<&str> {
-        match &*self.storage {
-            Storage::Short(text) => {
-                Some(str::from_utf8(text.as_bytes()).expect("short text is ASCII"))
+    /// Returns this text as a [`Wtf8String`], which is a copy only if this is a
+    /// slice of wide text and is all ASCII.
+    pub fn to_one_form(&self) -> Wtf8String {
+        match (&*self.storage, self.form()) {
+            (Storage::Slice { .. }, TextForm::Wide(cps)) if is_all_ascii(cps) => {
+                Wtf8String::from_wide_or_ascii(cps)
             }
-            Storage::Ascii(text) => Some(text),
-            Storage::Wide(_) => None,
-            Storage::Slice {
-                whole, start, end, ..
-            } => match &**whole {
-                Storage::Ascii(text) => Some(&text[*start as usize..*end as usize]),
-                _ => None,
-            },
+            _ => Wtf8String(self.clone()),
         }
     }
 
     /// Returns the text in UTF-8, or `None` if it has a surrogate in it.
     pub fn to_utf8(&self) -> Option<Cow<'_, str>> {
-        if let Some(text) = self.as_ascii() {
-            return Some(Cow::Borrowed(text));
+        if let TextForm::Ascii(text) = self.form() {
+            return Some(Cow::Borrowed(as_str(text)));
         }
         let mut out = String::with_capacity(self.utf8_len());
         for cp in self.code_points() {
@@ -479,8 +410,8 @@ impl Wtf8String {
     /// Returns the text in UTF-8, with `U+FFFD` (replacement character) for each
     /// surrogate.
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        if let Some(text) = self.as_ascii() {
-            return Cow::Borrowed(text);
+        if let TextForm::Ascii(text) = self.form() {
+            return Cow::Borrowed(as_str(text));
         }
         let mut out = String::with_capacity(self.utf8_len());
         out.extend(
@@ -561,52 +492,31 @@ impl Wtf8String {
 
     /// Like [`Self::code_point_at`], but returns the code point as a
     /// [`Wtf8String`].
-    pub fn code_point_string_at(&self, index: usize) -> Option<Self> {
+    pub fn code_point_string_at(&self, index: usize) -> Option<Wtf8String> {
         self.code_point_at(index)
-            .map(|cp| Self::from_code_point(cp).expect("text holds valid code points"))
+            .map(|cp| Wtf8String::from_code_point(cp).expect("text holds valid code points"))
     }
 
     /// Returns a slice spanning `[start..end)` in code-point indices, clamped
-    /// to the string's length (returning an empty string if `start >= end`). It
-    /// shares this one's storage where [that is right](crate::sharing), unless
-    /// it is short or is the ASCII part of text which isn't all ASCII.
+    /// to the text's length (returning an empty text if `start >= end`). It shares
+    /// this one's storage where [that is right](crate::sharing), unless it is
+    /// short.
     pub fn slice_code_points(&self, start: usize, end: usize) -> Self {
         let end = end.min(self.code_point_len());
         let start = start.min(end);
-        if let Some(text) = self.as_ascii() {
-            return self
-                .shared_slice(start, end, start)
-                .unwrap_or_else(|| Self::from_ascii(&text[start..end]));
+        if let Some(slice) = self.shared_slice(start, end) {
+            return slice;
         }
-        let part = &self.to_wide()[start..end];
-        if let Some(last_wide) = self.last_wide_in(start, end) {
-            self.shared_slice(start, end, last_wide)
-                .unwrap_or_else(|| Self::from_wide(part))
-        } else {
-            let text: String = part.iter().map(|&cp| char::from(cp as u8)).collect();
-            Self::from_ascii(text)
+        match self.form() {
+            TextForm::Ascii(text) => Wtf8String::from_ascii(as_str(&text[start..end])),
+            TextForm::Wide(cps) => Wtf8String::from_wide_or_ascii(&cps[start..end]),
         }
-    }
-
-    /// Returns the index of the last code point in `start..end` which isn't
-    /// ASCII, if there is one.
-    fn last_wide_in(&self, start: usize, end: usize) -> Option<usize> {
-        let TextForm::Wide(cps) = self.form() else {
-            return None;
-        };
-        let known = match &*self.storage {
-            Storage::Slice {
-                start, last_wide, ..
-            } => (last_wide - start) as usize,
-            _ => usize::MAX,
-        };
-        last_in(cps, start..end, known, |&cp| !is_ascii(cp))
+        .into()
     }
 
     /// Makes a slice which shares this text's storage, or returns `None` if it is
-    /// to be a copy. `last_wide` is the index of its last code point which isn't
-    /// ASCII, or `start` if they all are.
-    fn shared_slice(&self, start: usize, end: usize, last_wide: usize) -> Option<Self> {
+    /// to be a copy.
+    fn shared_slice(&self, start: usize, end: usize) -> Option<Self> {
         let (whole, offset) = match &*self.storage {
             Storage::Slice { whole, start, .. } => (whole, *start as usize),
             _ => (&self.storage, 0),
@@ -622,22 +532,13 @@ impl Wtf8String {
             return None;
         }
 
-        let index = |i: usize| (offset + i) as u32;
         Some(Self {
             storage: Arc::new(Storage::Slice {
                 whole: Arc::clone(whole),
-                start: index(start),
-                end: index(end),
-                last_wide: index(last_wide),
+                start: (offset + start) as u32,
+                end: (offset + end) as u32,
             }),
         })
-    }
-
-    /// Returns what follows `prefix`, or `None` if the string does not start
-    /// with it.
-    pub fn strip_prefix(&self, prefix: &str) -> Option<Self> {
-        self.starts_with(prefix)
-            .then(|| self.slice_code_points(prefix.chars().count(), self.code_point_len()))
     }
 
     /// Returns `true` if the string starts with `prefix`.
@@ -650,7 +551,9 @@ impl Wtf8String {
     pub fn has_at(&self, part: &Self, at: usize) -> bool {
         match (self.form(), part.form()) {
             (TextForm::Ascii(text), TextForm::Ascii(part)) => has_seq_at(text, part, at),
-            (TextForm::Ascii(_), TextForm::Wide(_)) => false,
+            (TextForm::Ascii(text), TextForm::Wide(part)) => {
+                is_all_ascii(part) && has_seq_at(text, &narrowed(part), at)
+            }
             (TextForm::Wide(cps), _) => has_seq_at(cps, &part.to_wide(), at),
         }
     }
@@ -660,7 +563,10 @@ impl Wtf8String {
     pub fn locate(&self, needle: &Self, from: usize) -> Option<usize> {
         match (self.form(), needle.form()) {
             (TextForm::Ascii(text), TextForm::Ascii(needle)) => locate_seq(text, needle, from),
-            (TextForm::Ascii(_), TextForm::Wide(_)) => None,
+            (TextForm::Ascii(_), TextForm::Wide(cps)) if !is_all_ascii(cps) => None,
+            (TextForm::Ascii(text), TextForm::Wide(needle)) => {
+                locate_seq(text, &narrowed(needle), from)
+            }
             (TextForm::Wide(cps), _) => locate_seq(cps, &needle.to_wide(), from),
         }
     }
@@ -670,7 +576,10 @@ impl Wtf8String {
     pub fn locate_last(&self, needle: &Self, from: usize) -> Option<usize> {
         match (self.form(), needle.form()) {
             (TextForm::Ascii(text), TextForm::Ascii(needle)) => locate_last_seq(text, needle, from),
-            (TextForm::Ascii(_), TextForm::Wide(_)) => None,
+            (TextForm::Ascii(_), TextForm::Wide(cps)) if !is_all_ascii(cps) => None,
+            (TextForm::Ascii(text), TextForm::Wide(needle)) => {
+                locate_last_seq(text, &narrowed(needle), from)
+            }
             (TextForm::Wide(cps), _) => locate_last_seq(cps, &needle.to_wide(), from),
         }
     }
@@ -696,9 +605,206 @@ impl Wtf8String {
     }
 }
 
-impl PartialEq for Wtf8String {
-    /// Compares the code points. Equal texts have the same form, so two texts of
-    /// different forms aren't equal.
+/// Immutable text which is always held in the form which its code points call
+/// for: as ASCII, if it all is. Names are of this type, and so is any text which
+/// is made, but for a slice of other text.
+///
+/// It is a [`Wtf8Text`], which it dereferences to, with the one thing more which
+/// that can't do: give its text as a `str`, at no cost.
+#[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct Wtf8String(Wtf8Text);
+
+impl Wtf8String {
+    /// Creates an empty [`Wtf8String`] without allocating.
+    pub fn empty() -> Self {
+        EMPTY.clone()
+    }
+
+    /// Creates a one-code-point [`Wtf8String`] from `cp` (`0..=0x10ffff`),
+    /// without allocating if it is ASCII.
+    pub fn from_code_point(cp: u32) -> Result<Self, InvalidCodePoint> {
+        if cp > MAX_CODE_POINT {
+            Err(InvalidCodePoint(cp))
+        } else if let Some(ascii) = ASCII_CHARS.get(cp as usize) {
+            Ok(ascii.clone())
+        } else {
+            Ok(Self::from_wide(vec![cp]))
+        }
+    }
+
+    /// Creates a [`Wtf8String`] from a sequence of Unicode code points.
+    ///
+    /// Returns [`InvalidCodePoint`] if any item exceeds `0x10ffff`.
+    pub fn from_code_points(iter: impl IntoIterator<Item = u32>) -> Result<Self, InvalidCodePoint> {
+        let mut buf = Wtf8Buf::new();
+        for cp in iter {
+            buf.push_code_point(cp)?;
+        }
+        Ok(buf.into_string())
+    }
+
+    /// Creates a [`Wtf8String`] from well-formed generalized UTF-8.
+    pub fn from_utf8_bytes(bytes: &[u8]) -> Self {
+        let mut buf = Wtf8Buf::new();
+        buf.push_utf8_bytes(bytes);
+        buf.into_string()
+    }
+
+    /// Makes the ASCII form, always as a new allocation.
+    fn new_ascii<T: AsRef<str> + Into<Box<str>>>(text: T) -> Self {
+        let short = text.as_ref().as_bytes();
+        let storage = if short.len() <= SHORT_MAX {
+            let mut bytes = [0; SHORT_MAX];
+            bytes[..short.len()].copy_from_slice(short);
+            Storage::Short(ShortText {
+                bytes,
+                len: short.len() as u8,
+            })
+        } else {
+            Storage::Ascii(text.into())
+        };
+        Self(Wtf8Text {
+            storage: Arc::new(storage),
+        })
+    }
+
+    /// Makes the ASCII form, or shares it if the text is short enough.
+    fn from_ascii<T: AsRef<str> + Into<Box<str>>>(text: T) -> Self {
+        debug_assert!(text.as_ref().is_ascii());
+        match text.as_ref().as_bytes() {
+            [] => Self::empty(),
+            [b] => ASCII_CHARS[usize::from(*b)].clone(),
+            _ => Self::new_ascii(text),
+        }
+    }
+
+    /// Makes the wide form, for code points of which at least one isn't ASCII.
+    fn from_wide(cps: impl Into<Box<[u32]>>) -> Self {
+        let cps = cps.into();
+        debug_assert!(!cps.iter().all(|&cp| is_ascii(cp)));
+        Self(Wtf8Text {
+            storage: Arc::new(Storage::Wide(cps)),
+        })
+    }
+
+    /// Copies code points, in the form which they call for.
+    fn from_wide_or_ascii(cps: &[u32]) -> Self {
+        if is_all_ascii(cps) {
+            Self::from_ascii(
+                cps.iter()
+                    .map(|&cp| char::from(cp as u8))
+                    .collect::<String>(),
+            )
+        } else {
+            Self::from_wide(cps)
+        }
+    }
+
+    /// Returns the text as a `str` if it is all ASCII, or `None` if any of it
+    /// isn't. This is for comparing with a name, or for taking apart text whose
+    /// syntax is ASCII. For any text which UTF-8 can encode, see
+    /// [`Wtf8Text::to_utf8`].
+    ///
+    /// `None` is of any other text, and not of no text. So where there may be no
+    /// name, say, `name.and_then(|n| n.as_ascii())` takes one which isn't ASCII for
+    /// none.
+    #[inline]
+    pub fn as_ascii(&self) -> Option<&str> {
+        match &*self.storage {
+            Storage::Ascii(text) => Some(text),
+            Storage::Wide(_) => None,
+            _ => match self.form() {
+                TextForm::Ascii(text) => Some(as_str(text)),
+                TextForm::Wide(_) => None,
+            },
+        }
+    }
+
+    /// Returns what follows `prefix`, or `None` if the text does not start with
+    /// it.
+    pub fn strip_prefix(&self, prefix: &str) -> Option<Self> {
+        self.starts_with(prefix).then(|| {
+            self.slice_code_points(prefix.chars().count(), self.code_point_len())
+                .to_one_form()
+        })
+    }
+}
+
+impl Deref for Wtf8String {
+    type Target = Wtf8Text;
+
+    #[inline]
+    fn deref(&self) -> &Wtf8Text {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Wtf8String {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl PartialEq<str> for Wtf8String {
+    #[inline]
+    fn eq(&self, other: &str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<&str> for Wtf8String {
+    #[inline]
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == **other
+    }
+}
+
+impl Borrow<Wtf8Text> for Wtf8String {
+    /// A map with keys of this type can be asked for any text, since equality,
+    /// order, and hashing are those of [`Wtf8Text`].
+    fn borrow(&self) -> &Wtf8Text {
+        self
+    }
+}
+
+impl AsRef<Wtf8Text> for Wtf8String {
+    fn as_ref(&self) -> &Wtf8Text {
+        self
+    }
+}
+
+impl AsRef<Wtf8Text> for Wtf8Text {
+    fn as_ref(&self) -> &Wtf8Text {
+        self
+    }
+}
+
+impl From<Wtf8String> for Wtf8Text {
+    fn from(text: Wtf8String) -> Self {
+        text.0
+    }
+}
+
+impl From<Wtf8Text> for Wtf8String {
+    fn from(text: Wtf8Text) -> Self {
+        text.to_one_form()
+    }
+}
+
+impl From<&str> for Wtf8Text {
+    fn from(text: &str) -> Self {
+        Wtf8String::from(text).into()
+    }
+}
+
+impl From<String> for Wtf8Text {
+    fn from(text: String) -> Self {
+        Wtf8String::from(text).into()
+    }
+}
+
+impl PartialEq for Wtf8Text {
+    /// Compares the code points, however each is held.
     #[inline]
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.storage, &other.storage)
@@ -707,33 +813,38 @@ impl PartialEq for Wtf8String {
                 _ => match (self.form(), other.form()) {
                     (TextForm::Ascii(a), TextForm::Ascii(b)) => a == b,
                     (TextForm::Wide(a), TextForm::Wide(b)) => a == b,
-                    _ => false,
+                    (TextForm::Ascii(a), TextForm::Wide(b))
+                    | (TextForm::Wide(b), TextForm::Ascii(a)) => {
+                        a.len() == b.len() && a.iter().zip(b).all(|(&a, &b)| u32::from(a) == b)
+                    }
                 },
             }
     }
 }
 
-impl Eq for Wtf8String {}
+impl Eq for Wtf8Text {}
 
-impl Hash for Wtf8String {
-    /// Hashes the code points alone, and not the rest of how they are stored.
+impl Hash for Wtf8Text {
+    /// Hashes the code points alone, and not how they are held: ASCII is hashed
+    /// alike in both forms.
     #[inline]
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self.form() {
             TextForm::Ascii(text) => text.hash(state),
+            TextForm::Wide(cps) if is_all_ascii(cps) => narrowed(cps).hash(state),
             TextForm::Wide(cps) => cps.hash(state),
         }
     }
 }
 
-impl PartialOrd for Wtf8String {
+impl PartialOrd for Wtf8Text {
     #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl Ord for Wtf8String {
+impl Ord for Wtf8Text {
     #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
         if let (Storage::Short(a), Storage::Short(b)) = (&*self.storage, &*other.storage) {
@@ -750,6 +861,12 @@ impl Ord for Wtf8String {
 impl Default for Wtf8String {
     fn default() -> Self {
         Self::empty()
+    }
+}
+
+impl Default for Wtf8Text {
+    fn default() -> Self {
+        Wtf8String::empty().into()
     }
 }
 
@@ -781,7 +898,7 @@ impl From<Wtf8Buf> for Wtf8String {
     }
 }
 
-impl PartialEq<str> for Wtf8String {
+impl PartialEq<str> for Wtf8Text {
     #[inline]
     fn eq(&self, other: &str) -> bool {
         match self.form() {
@@ -791,14 +908,14 @@ impl PartialEq<str> for Wtf8String {
     }
 }
 
-impl PartialEq<&str> for Wtf8String {
+impl PartialEq<&str> for Wtf8Text {
     #[inline]
     fn eq(&self, other: &&str) -> bool {
         *self == **other
     }
 }
 
-impl fmt::Debug for Wtf8String {
+impl fmt::Debug for Wtf8Text {
     /// Writes the text as a Rust string literal, with surrogates as `\u{xxxx}`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("\"")?;
@@ -892,6 +1009,22 @@ const fn is_ascii(cp: u32) -> bool {
     cp < 0x80
 }
 
+/// Returns `true` if code points are all ASCII.
+fn is_all_ascii(cps: &[u32]) -> bool {
+    cps.iter().all(|&cp| is_ascii(cp))
+}
+
+/// Returns code points which are all ASCII as bytes.
+fn narrowed(cps: &[u32]) -> Vec<u8> {
+    cps.iter().map(|&cp| cp as u8).collect()
+}
+
+/// Returns text which is held as ASCII as a `str`.
+#[inline]
+fn as_str(ascii: &[u8]) -> &str {
+    str::from_utf8(ascii).expect("held as ASCII")
+}
+
 /// Returns how many bytes code points take in generalized UTF-8.
 fn encoded_len(cps: &[u32]) -> usize {
     cps.iter()
@@ -930,7 +1063,8 @@ mod tests {
     use std::hash::{Hash, Hasher};
 
     use super::{
-        InvalidCodePoint, MAX_CODE_POINT, PIECE_LEN, SHORT_MAX, Storage, Wtf8Buf, Wtf8String,
+        InvalidCodePoint, MAX_CODE_POINT, PIECE_LEN, SHORT_MAX, Storage, TextForm, Wtf8Buf,
+        Wtf8String, Wtf8Text,
     };
 
     /// Code points of each length in UTF-8, and surrogates.
@@ -940,11 +1074,11 @@ mod tests {
         Wtf8String::from_code_points(cps.iter().copied()).unwrap()
     }
 
-    fn cps_of(text: &Wtf8String) -> Vec<u32> {
+    fn cps_of(text: &Wtf8Text) -> Vec<u32> {
         text.code_points().collect()
     }
 
-    fn hash_of(text: &Wtf8String) -> u64 {
+    fn hash_of(text: &Wtf8Text) -> u64 {
         let mut hasher = DefaultHasher::new();
         text.hash(&mut hasher);
         hasher.finish()
@@ -1030,8 +1164,10 @@ mod tests {
             let mut made = vec![
                 by_text.into_string(),
                 Wtf8String::from_utf8_bytes(&expected.to_utf8_bytes()),
-                text(&wrapped).slice_code_points(1, 1 + cps.len()),
-                text(&wrapped[..=cps.len()]).slice_code_points(1, usize::MAX),
+                text(&wrapped).slice_code_points(1, 1 + cps.len()).into(),
+                text(&wrapped[..=cps.len()])
+                    .slice_code_points(1, usize::MAX)
+                    .into(),
             ];
             if let Some(utf8) = utf8 {
                 let mut by_char = Wtf8Buf::new();
@@ -1058,63 +1194,93 @@ mod tests {
     }
 
     /// Whether a text is a slice which shares its storage.
-    fn is_shared(text: &Wtf8String) -> bool {
+    fn is_shared(text: &Wtf8Text) -> bool {
         matches!(&*text.storage, Storage::Slice { .. })
     }
 
     #[test]
     fn slices_of_slices_are_as_text_made_otherwise() {
-        const LEN: usize = 60;
-        // Text of ASCII, but for a wide code point at each of these places.
-        let wide_at: [&[usize]; 8] = [
-            &[],
-            &[0],
-            &[LEN - 1],
-            &[30],
-            &[0, LEN - 1],
-            &[3, 31],
-            &[29, 30, 57],
-            &[5, 25, 45],
-        ];
-        let (mut shared, mut copied) = (0, 0);
+        // Each text has a run of ASCII which is long enough to be shared, and two
+        // code points before it and two after, each of every kind. It is cut at
+        // each of those.
+        const KINDS: [u32; 5] = [0, 0x61, 0x7f, 0x80, 0x1f600];
+        const RUN: usize = SHORT_MAX + 1;
+        const LEN: usize = 2 + RUN + 2;
+        let cuts = |from: usize, to: usize| {
+            let places = [0, 1, 2, 2 + RUN, 3 + RUN, LEN];
+            let within = places.into_iter().filter(move |&i| i >= from && i <= to);
+            within
+                .clone()
+                .flat_map(move |i| within.clone().filter(move |&j| j >= i).map(move |j| (i, j)))
+        };
+        let (mut shared, mut copied, mut wide_ascii) = (0, 0, 0);
 
-        for places in wide_at {
-            let cps: Vec<u32> = (0..LEN)
-                .map(|i| match places.iter().position(|&at| at == i) {
-                    Some(n) => SAMPLES[2 + n],
-                    None => 0x61 + (i % 26) as u32,
-                })
-                .collect();
+        for n in 0..KINDS.len().pow(4) {
+            let kind = |i: u32| KINDS[n / KINDS.len().pow(i) % KINDS.len()];
+            let mut cps = vec![0x62; LEN];
+            (cps[0], cps[1], cps[LEN - 2], cps[LEN - 1]) = (kind(0), kind(1), kind(2), kind(3));
             let whole = text(&cps);
-            for start in (0..=LEN).step_by(3) {
-                for end in (start..=LEN).step_by(3) {
-                    let one = whole.slice_code_points(start, end);
-                    for (from, to) in [(0, 0), (1, 0), (0, 1), (2, 3), (7, 0), (0, 9), (13, 13)] {
-                        let to = (end - start).saturating_sub(to);
-                        let from = from.min(to);
-                        let two = one.slice_code_points(from, to);
-                        let part = &cps[start + from..start + to];
-                        let expected = text(part);
 
-                        assert_eq!(two, expected);
-                        assert_eq!(expected, two);
-                        assert_eq!(hash_of(&two), hash_of(&expected));
-                        assert_eq!(two.cmp(&expected), Ordering::Equal);
-                        assert_eq!(two.cmp(&whole), part.cmp(&cps));
-                        assert_eq!(cps_of(&two), part);
-                        assert_eq!(two.as_ascii(), expected.as_ascii());
-                        assert_eq!(two.to_utf8_bytes(), expected.to_utf8_bytes());
-                        if is_shared(&two) {
-                            shared += 1;
-                        } else {
-                            copied += 1;
-                        }
+            for (start, end) in cuts(0, LEN) {
+                let one = whole.slice_code_points(start, end);
+                for (from, to) in cuts(start, end) {
+                    let two = one.slice_code_points(from - start, to - start);
+                    let part = &cps[from..to];
+                    let expected = text(part);
+                    let is_ascii = part.iter().all(|&cp| cp < 0x80);
+
+                    assert!(two == *expected && *expected == two, "{two:?}");
+                    assert_eq!(two == *whole, *part == cps);
+                    assert_eq!(hash_of(&two), hash_of(&expected));
+                    assert_eq!(two.cmp(&expected), Ordering::Equal);
+                    assert_eq!(two.cmp(&whole), part.cmp(&cps));
+                    assert_eq!((*whole).cmp(&two), cps.as_slice().cmp(part));
+                    assert_eq!(cps_of(&two), part);
+                    assert_eq!(two.code_point_len(), part.len());
+                    assert_eq!(two.utf8_len(), expected.utf8_len());
+                    assert_eq!(two.utf16_len(), expected.utf16_len());
+                    assert_eq!(two.to_utf8_bytes(), expected.to_utf8_bytes());
+                    assert_eq!(two.to_utf8(), expected.to_utf8());
+
+                    let name = two.to_one_form();
+                    assert_eq!(name, expected);
+                    assert_eq!(name.as_ascii(), expected.as_ascii());
+                    assert_eq!(name.as_ascii().is_some(), is_ascii);
+
+                    for before in ["a", "é"] {
+                        let mut buf = Wtf8Buf::from(before);
+                        buf.push_wtf8(&two);
+                        let mut other = Wtf8Buf::from(before);
+                        other.push_wtf8(&expected);
+                        let (joined, other) = (buf.into_string(), other.into_string());
+                        assert_eq!(joined, other);
+                        assert_eq!(joined.as_ascii(), other.as_ascii());
+                    }
+
+                    for hay in [&*whole, &one] {
+                        assert_eq!(hay.locate(&two, 0), hay.locate(&expected, 0));
+                        let last = hay.code_point_len();
+                        assert_eq!(
+                            hay.locate_last(&two, last),
+                            hay.locate_last(&expected, last)
+                        );
+                        assert_eq!(hay.has_at(&two, 1), hay.has_at(&expected, 1));
+                    }
+                    let ascii = Wtf8String::from("bbb");
+                    assert_eq!(ascii.locate(&two, 0), ascii.locate(&expected, 0));
+
+                    if is_shared(&two) {
+                        shared += 1;
+                        wide_ascii +=
+                            usize::from(is_ascii && matches!(two.form(), TextForm::Wide(_)));
+                    } else {
+                        copied += 1;
                     }
                 }
             }
         }
 
-        assert!(shared > 500 && copied > 500, "{shared} and {copied}");
+        assert!(shared > 1000 && copied > 1000 && wide_ascii > 1000);
     }
 
     #[test]
@@ -1127,7 +1293,7 @@ mod tests {
                 if !is_shared(&next) && next.code_point_len() > SHORT_MAX {
                     copied += next.code_point_len();
                 }
-                rest = next;
+                rest = next.into();
             }
             assert!((5000..10_000).contains(&copied), "{copied}");
         }
@@ -1176,7 +1342,7 @@ mod tests {
                 _ => rest.code_point_len(),
             };
             assert!(kept <= 2 * rest.code_point_len());
-            rest = rest.slice_code_points(0, rest.code_point_len() - 1);
+            rest = rest.slice_code_points(0, rest.code_point_len() - 1).into();
         }
     }
 
@@ -1374,9 +1540,9 @@ mod tests {
             s.slice_code_points(1, 3).code_points().collect::<Vec<_>>(),
             vec![0x1f600, 0xd800]
         );
-        assert_eq!(s.slice_code_points(0, 10), s);
-        assert_eq!(s.slice_code_points(2, 2), Wtf8String::empty());
-        assert_eq!(s.slice_code_points(3, 1), Wtf8String::empty());
+        assert_eq!(s.slice_code_points(0, 10), *s);
+        assert!(s.slice_code_points(2, 2).is_empty());
+        assert!(s.slice_code_points(3, 1).is_empty());
     }
 
     #[test]
@@ -1427,8 +1593,12 @@ mod tests {
 
             for one in [
                 Wtf8String::from(long[..len].to_owned()),
-                Wtf8String::from(long.as_str()).slice_code_points(0, len),
-                Wtf8String::from(format!("{long}é")).slice_code_points(0, len),
+                Wtf8String::from(long.as_str())
+                    .slice_code_points(0, len)
+                    .into(),
+                Wtf8String::from(format!("{long}é"))
+                    .slice_code_points(0, len)
+                    .into(),
                 buf.into_string(),
             ] {
                 assert_eq!(one, expected);

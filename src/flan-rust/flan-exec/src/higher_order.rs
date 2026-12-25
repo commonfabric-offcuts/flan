@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use flan_data_model::{FabricBlob, Problem, Value};
-use flan_util::{Wtf8Buf, Wtf8String, content_of_wtf8};
+use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8};
 use num_bigint::{BigInt, Sign};
 
 use crate::heap::{GcMarker, SessionHeap};
@@ -55,11 +55,11 @@ enum CollectionIterKind {
         dropped_any: bool,
     },
     StringForEach {
-        source: Wtf8String,
+        source: Wtf8Text,
         pos: usize,
     },
     StringMap {
-        source: Wtf8String,
+        source: Wtf8Text,
         pos: usize,
         out: Wtf8Buf,
         out_u16_len: usize,
@@ -443,7 +443,7 @@ impl CollectionIterState {
                 if let Some(cp) = source.code_point_string_at(*pos) {
                     Some(vec![
                         RuntimeValue::Data(Value::int(*pos)),
-                        RuntimeValue::Data(Value::String(cp)),
+                        RuntimeValue::Data(Value::string(cp)),
                     ])
                 } else {
                     return Ok(IterStep::Done(None));
@@ -459,11 +459,11 @@ impl CollectionIterState {
                 if let Some(cp) = source.code_point_string_at(*pos) {
                     Some(vec![
                         RuntimeValue::Data(Value::int(*pos)),
-                        RuntimeValue::Data(Value::String(cp)),
+                        RuntimeValue::Data(Value::string(cp)),
                     ])
                 } else {
                     let s = if *changed {
-                        std::mem::take(out).into_string()
+                        std::mem::take(out).into_string().into()
                     } else {
                         source.clone()
                     };

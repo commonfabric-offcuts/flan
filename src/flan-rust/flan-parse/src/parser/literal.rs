@@ -141,7 +141,7 @@ impl<'a> Parser<'a> {
                 let ft = token.to_fval_token().expect("number converts");
                 Ok(Some(value_from_number_token(self.lexer.inner_mut(), &ft)?))
             }
-            FlanTokenKind::String(s) => Ok(Some(Value::String(s.clone()))),
+            FlanTokenKind::String(s) => Ok(Some(Value::string(s.clone()))),
             FlanTokenKind::Symbol(s) => Ok(Some(Value::symbol(s.clone()).map_err(|_| {
                 SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(token.pos))
             })?)),

@@ -8,7 +8,7 @@ use std::fmt;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 use num_bigint::BigInt;
 
 use crate::array::{ArrayStorage, FabricArray};
@@ -249,7 +249,7 @@ pub enum Value {
     /// IEEE 754 binary64 `float`
     Float(f64),
     /// `string` (code point sequence)
-    String(Wtf8String),
+    String(Wtf8Text),
     /// Validated `symbol` (at most [`MAX_SYMBOL_LENGTH`] code points)
     Symbol(FabricSymbol),
     /// `blob` (immutable byte sequence)
@@ -291,8 +291,8 @@ impl Value {
         Ok(Self::Int(FabricInt::new(n)?))
     }
 
-    /// Creates a `Value::String` from a [`Wtf8String`] or `&str`.
-    pub fn string(s: impl Into<Wtf8String>) -> Self {
+    /// Creates a `Value::String` from text of any type.
+    pub fn string(s: impl Into<Wtf8Text>) -> Self {
         Self::String(s.into())
     }
 

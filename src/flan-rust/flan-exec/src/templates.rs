@@ -407,12 +407,12 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                     )));
                 };
                 match ks {
-                    "sep" => sep = Some(s.clone()),
-                    "lastSep" => last_sep = Some(s.clone()),
-                    "pairSep" => pair_sep = Some(s.clone()),
-                    "open" => open = Some(s.clone()),
-                    "close" => close = Some(s.clone()),
-                    "empty" => empty = Some(s.clone()),
+                    "sep" => sep = Some(s.clone().into()),
+                    "lastSep" => last_sep = Some(s.clone().into()),
+                    "pairSep" => pair_sep = Some(s.clone().into()),
+                    "open" => open = Some(s.clone().into()),
+                    "close" => close = Some(s.clone().into()),
+                    "empty" => empty = Some(s.clone().into()),
                     _ => unreachable!(),
                 }
             }
@@ -577,7 +577,7 @@ pub(crate) fn render_value_by_directive(
     };
     let Some(dir) = directive else {
         return match val {
-            RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
+            RuntimeValue::Data(Value::String(s)) => Ok(s.clone().into()),
             other => {
                 let empty = BTreeMap::new();
                 render_value_in_format(DataFormatKind::Debug, other, &empty)

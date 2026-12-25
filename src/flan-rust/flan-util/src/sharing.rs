@@ -22,10 +22,10 @@
 //! say, before some results), or build a new array out of the last one's end at
 //! each step, which would keep every one there had been.
 //!
-//! Text which is all ASCII, and an array which is all data, are held in a form of
-//! their own, so a slice has to find out whether it has anything else in it. It
-//! mustn't look at all of itself for that each time, either. So a slice records
-//! where the last such thing in it is, for [`last_in`] to go by.
+//! An array which is all data is held in a form of its own, so a slice of any
+//! other has to find out whether it has anything else in it. It mustn't look at
+//! all of itself for that each time, either. So such a slice records where the
+//! last such thing in it is, for [`last_in`] to go by.
 
 use std::ops::Range;
 

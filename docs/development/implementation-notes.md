@@ -83,19 +83,25 @@ text. It runs programs which make text of text, from the generator `texts` of
 lead surrogate takes the place of the trail one, which nothing could take for a
 pair. A new way for a program to make text belongs in that generator.
 
-The Rust implementation holds all text as an array of its code points, in a
-type of its own (`Wtf8String`, in `flan-util`), so that a split pair is just two
+The Rust implementation holds all text as an array of its code points, in
+types of its own (`Wtf8Text` and `Wtf8String`, in `flan-util`), so that a split pair is just two
 code points, and an index into a string is one into the array. The array has one
 of two widths, which the text decides: a byte for each code point where all of
 them are ASCII, and otherwise a `u32` for each. So text of ASCII, which is
 nearly all of it, takes no more room than in UTF-8, and is a Rust `str` as it
-stands; one other code point in a text makes the whole take 4 times that. Each
-text has only the one form, so that equality and hashing need not look past it.
-Whatever makes a string therefore goes through the type or its builder, which
-see to the form. Going to UTF-8 and back is for the edges: input, output, source
-text, and hashing.
+stands; one other code point in a text makes the whole take 4 times that. What
+makes a string goes through the types or their builder, which see to the form.
+Going to UTF-8 and back is for the edges: input, output, source text, and
+hashing.
 
-`Wtf8String::as_ascii()` gives a text as a `str` only if it is ASCII. That suits
+A program's strings are of the type `Wtf8Text`. One which is a
+[slice](#slices) of wide text, and shares its storage, may be all ASCII and still
+be held as wide, since it is not looked at. So equality, order, and hashing go by
+the code points, whichever the form. Names are of the type `Wtf8String`, which is
+always of the one form. The compiler sees to the difference: only a `Wtf8String`
+has `as_ascii()`, and a string has to be made one first (`to_one_form()`).
+
+`as_ascii()` gives a text as a `str` only if it is ASCII. That suits
 a comparison with a name of the system's own. For text which may be anything,
 `to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily taken
 for no text, which goes wrong unnoticed.
@@ -120,11 +126,9 @@ always copied.
 What a slice shares is not to be observable. Each slice of an array is an array
 of its own, never "the same" as another by identity. The collector marks only
 the elements which a slice shows, since nothing can get at the others through
-it. And the forms which text and arrays have by what is in them hold for slices
-too: text which is all ASCII is always held as ASCII, and an array which is all
-data as data. So that finding this out takes no look at the whole slice each
-time, a slice records where the last thing in it is which isn't ASCII, or isn't
-data.
+it. An array which is all data is always held as data, a slice too. So that
+finding this out takes no look at the whole slice each time, a slice of any other
+array records where the last thing in it is which isn't data.
 
 ## Flan's parsed form and its evaluation
 
