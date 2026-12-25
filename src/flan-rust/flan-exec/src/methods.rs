@@ -347,12 +347,9 @@ pub(crate) fn builtin_op_as(
             Ok(Some(RuntimeValue::Data(Value::checked_int(n)?)))
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Array) => {
-            let mut elems = Vec::with_capacity(s.code_point_len());
-            for cp in s.code_points() {
-                elems.push(Value::string(
-                    Wtf8String::from_code_point(cp).expect("decoded code point is valid"),
-                ));
-            }
+            let elems = s.code_points().map(|cp| {
+                Value::string(Wtf8String::from_code_point(cp).expect("decoded code point is valid"))
+            });
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(elems)?,
             ))))
@@ -364,9 +361,8 @@ pub(crate) fn builtin_op_as(
             RuntimeValue::Data(Value::string(sym.as_wtf8().clone())),
         )),
         (RuntimeValue::Data(Value::Blob(bytes)), BuiltinClass::Array) => {
-            let elems: Vec<Value> = bytes.iter().map(|&b| Value::int(b)).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(elems)?,
+                FabricArray::from_values(bytes.iter().map(|&b| Value::int(b)))?,
             ))))
         }
         (RuntimeValue::Data(Value::Record(rec)), BuiltinClass::Array) => {
@@ -1824,9 +1820,8 @@ pub(crate) fn builtin_method(
         // String methods.
         (RuntimeValue::Data(Value::String(s)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = (0..s.code_point_len()).map(Value::int).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(keys)?,
+                FabricArray::from_values((0..s.code_point_len()).map(Value::int))?,
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("op [..]" | "op [..!]")) => {
@@ -1902,10 +1897,9 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let sep = expect_string_search_arg(name, 1, &args[0])?;
-            let parts = string_split(s, sep)?;
-            Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(parts)?,
-            ))))
+            Ok(Some(RuntimeValue::Data(Value::Array(string_split(
+                s, sep,
+            )?))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("append")) => {
             check_no_keywords(name, keywords)?;
@@ -1929,9 +1923,8 @@ pub(crate) fn builtin_method(
         // Blob methods.
         (RuntimeValue::Data(Value::Blob(bytes)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = (0..bytes.len()).map(Value::int).collect();
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(keys)?,
+                FabricArray::from_values((0..bytes.len()).map(Value::int))?,
             ))))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("op [..]" | "op [..!]")) => {
@@ -2127,19 +2120,17 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::Data(Value::Array(arr)), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let mut keys = Vec::with_capacity(arr.size());
-            for item in arr.items() {
-                if let ArrayItem::Value { index, .. } = item {
-                    keys.push(Value::int(index));
-                }
-            }
+            let keys = arr.items().filter_map(|item| match item {
+                ArrayItem::Value { index, .. } => Some(Value::int(index)),
+                ArrayItem::Holes { .. } => None,
+            });
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys)?,
             ))))
         }
         (RuntimeValue::RuntimeArray(arr), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys: Vec<Value> = arr.entries().map(|(i, _)| Value::int(i)).collect();
+            let keys = arr.entries().map(|(i, _)| Value::int(i));
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys)?,
             ))))
@@ -2151,6 +2142,16 @@ pub(crate) fn builtin_method(
             }
             if (array_len(target) as u64) + (args.len() as u64) > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
+            }
+            if let RuntimeValue::Data(Value::Array(array)) = target
+                && args.iter().all(|arg| as_data(arg).is_some())
+            {
+                let mut more = FabricArrayBuilder::with_capacity(args.len());
+                for value in args.iter().filter_map(as_data) {
+                    more.push_value(value.clone())?;
+                }
+                let more = more.build();
+                return Ok(Some(RuntimeValue::Data(Value::Array(array.join(&more)?))));
             }
             let mut builder = RuntimeArrayBuilder::with_capacity(array_size(target) + args.len());
             builder.extend_from_runtime(target)?;
@@ -2188,6 +2189,18 @@ pub(crate) fn builtin_method(
             }
             if total_len > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
+            }
+            if let Some(Value::Array(first)) = as_data(target)
+                && let Some(others) = args.iter().map(as_data).collect::<Option<Vec<_>>>()
+            {
+                let mut array = first.clone();
+                for other in others {
+                    let Value::Array(other) = other else {
+                        unreachable!("checked above");
+                    };
+                    array = array.join(other)?;
+                }
+                return Ok(Some(RuntimeValue::Data(Value::Array(array))));
             }
             let size = array_size(target) + args.iter().map(array_size).sum::<usize>();
             let mut builder = RuntimeArrayBuilder::with_capacity(size);
@@ -2880,31 +2893,26 @@ fn string_ends_with(s: &Wtf8Text, end: &Wtf8Text) -> bool {
         .is_some_and(|at| s.has_at(end, at))
 }
 
-fn string_split(s: &Wtf8Text, sep: &Wtf8Text) -> Result<Vec<Value>, RuntimeError> {
+fn string_split(s: &Wtf8Text, sep: &Wtf8Text) -> Result<FabricArray, RuntimeError> {
     if sep.is_empty() {
-        return Ok((0..s.code_point_len())
-            .filter_map(|i| s.code_point_string_at(i))
-            .map(Value::string)
-            .collect());
+        return FabricArray::from_values(
+            (0..s.code_point_len())
+                .filter_map(|i| s.code_point_string_at(i))
+                .map(Value::string),
+        );
     }
-    let mut parts = Vec::new();
+    let mut parts = FabricArrayBuilder::new();
     let mut start = 0usize;
-    loop {
-        if parts.len() >= MAX_ARRAY_LENGTH {
-            return Err(RuntimeError::array_too_long());
-        }
-        let Some(at) = s.locate(sep, start) else {
-            break;
-        };
-        parts.push(Value::String(s.slice_code_points(start, at)));
+    while let Some(at) = s.locate(sep, start) {
+        parts.push_value(Value::String(s.slice_code_points(start, at)))?;
         start = at + sep.code_point_len();
     }
-    parts.push(if start == 0 {
+    parts.push_value(if start == 0 {
         Value::String(s.clone())
     } else {
         Value::String(s.slice_code_points(start, s.code_point_len()))
-    });
-    Ok(parts)
+    })?;
+    Ok(parts.build())
 }
 
 /// Makes a slice of an array: its elements and holes in `from..to`.
@@ -3171,6 +3179,14 @@ pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize,
     }
 }
 
+/// Returns the plain data which a value is, or `None` if it isn't.
+fn as_data(value: &RuntimeValue) -> Option<&Value> {
+    match value {
+        RuntimeValue::Data(value) => Some(value),
+        _ => None,
+    }
+}
+
 fn array_with_changes(
     target: &RuntimeValue,
     changes: OrderedChanges<usize, Option<RuntimeValue>>,
@@ -3194,6 +3210,16 @@ fn array_with_changes(
     if !changed {
         return Ok(target.clone());
     }
+    if let RuntimeValue::Data(Value::Array(array)) = target
+        && changes
+            .entries()
+            .iter()
+            .all(|(_, value)| value.as_ref().is_none_or(|value| as_data(value).is_some()))
+    {
+        return Ok(RuntimeValue::Data(Value::Array(data_array_with_changes(
+            array, changes, new_len,
+        )?)));
+    }
     let (_, mut map) = array_sparse_map(target);
     for (index, new_val) in changes.into_entries() {
         match new_val {
@@ -3206,6 +3232,37 @@ fn array_with_changes(
         }
     }
     RuntimeArrayBuilder::from_sparse_map(new_len, map)
+}
+
+/// Makes the array which [`array_with_changes`] does, of data alone. It sorts the
+/// changes, which come in the order that a program gave them in, so that it can put
+/// in each run of slots which are next to each other at once.
+fn data_array_with_changes(
+    target: &FabricArray,
+    changes: OrderedChanges<usize, Option<RuntimeValue>>,
+    new_len: usize,
+) -> Result<FabricArray, RuntimeError> {
+    let mut changes = changes.into_entries();
+    changes.sort_unstable_by_key(|(index, _)| *index);
+
+    let mut array = target.clone();
+    for run in changes.chunk_by(|(a, _), (b, _)| a + 1 == *b) {
+        let mut slots = FabricArrayBuilder::with_capacity(run.len());
+        for (_, value) in run {
+            match value {
+                Some(value) => {
+                    slots.push_value(as_data(value).expect("data alone").clone())?;
+                }
+                None => slots.push_holes(1)?,
+            }
+        }
+        array = array.with_slots(run[0].0, &slots.build())?;
+    }
+    if array.len() < new_len {
+        // What makes it longer is only holes.
+        array = array.with_slots(new_len, &FabricArray::empty())?;
+    }
+    Ok(array)
 }
 
 pub(crate) fn is_record(val: &RuntimeValue) -> bool {

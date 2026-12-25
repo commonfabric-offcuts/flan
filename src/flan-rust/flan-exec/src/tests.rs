@@ -2512,6 +2512,30 @@ fn string_search_and_split_code_point_semantics() {
 }
 
 #[test]
+fn arrays_changed_at_several_places_at_once() {
+    for (src, expected) in [
+        // Slots with others between them, in no order, and past the end.
+        ("[0, 1, 2, 3, 4].with(3, @c, 1, @a)", "[0,@a,2,@c,4]"),
+        ("[0, 1, 2, 3, 4].without(4, 2)", "[0,1,hole,3,hole]"),
+        ("[0].with(4, @e, 2, @c)", "[0,hole,@c,hole,@e]"),
+        ("[0, 1, 2, 3].overlay([hole, @b, hole, @d])", "[0,@b,2,@d]"),
+        // Only longer, by holes.
+        ("[0, 1].overlay([hole * 4])", "[0,1,hole*2]"),
+        ("[0, 1].overlay([@a, hole * 3])", "[@a,1,hole*2]"),
+        ("[0, 1].without(3)", "[0,1,hole*2]"),
+        // Holes in each of what is put together.
+        (
+            "[hole, 1].concat([hole, 2, hole], [hole])",
+            "[hole,1,hole,2,hole*2]",
+        ),
+        ("[hole * 3].concat([hole], [0])", "[hole*4,0]"),
+    ] {
+        let value = eval_debug(&format!("=> {src}"), ParseMode::Program).0;
+        assert_eq!(value.as_deref(), Some(expected), "{src}");
+    }
+}
+
+#[test]
 fn array_slices_and_searches_from_every_index() {
     // `items` has the slots which the array should have. A function makes an
     // array one of objects as well as of data.

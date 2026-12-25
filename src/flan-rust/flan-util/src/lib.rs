@@ -26,6 +26,7 @@ pub mod message_text;
 pub mod sharing;
 pub mod source_name;
 pub mod string_escapes;
+pub mod tree;
 pub mod wtf8;
 
 pub use byte_codec::{

@@ -8,10 +8,11 @@ use std::fmt;
 use std::ops::Deref;
 use std::sync::Arc;
 
+use flan_util::tree::{Parts, Tree};
 use flan_util::{Wtf8String, Wtf8Text};
 use num_bigint::BigInt;
 
-use crate::array::{ArrayStorage, FabricArray};
+use crate::array::{ArrayElements, ArrayPiece, FabricArray};
 use crate::blob::FabricBlob;
 use crate::message::{FabricMessage, MessageInner};
 use crate::pickle::{FabricPickle, PickleInner};
@@ -752,14 +753,10 @@ pub(crate) fn fmt_message_debug(m: &FabricMessage, f: &mut fmt::Formatter<'_>) -
 // ---------------------------------------------------------------------------
 
 enum DropFrame {
-    DenseArray {
-        values: Box<[Value]>,
-        index: usize,
-    },
-    SparseArray {
-        entries: Box<[(usize, Value)]>,
-        index: usize,
-    },
+    /// A run of an array's elements, of which those from `index` on are left.
+    Elements { values: Box<[Value]>, index: usize },
+    /// Parts of an array which are left, the first of them last.
+    ArrayParts(Vec<Tree<ArrayPiece>>),
     Record {
         iter: btree_map::IntoIter<Wtf8String, Value>,
     },
@@ -769,16 +766,31 @@ enum DropFrame {
     },
 }
 
-fn storage_to_drop_frame(storage: ArrayStorage) -> DropFrame {
-    match storage {
-        ArrayStorage::Dense(values) => DropFrame::DenseArray { values, index: 0 },
-        ArrayStorage::Sparse { entries, .. } => DropFrame::SparseArray { entries, index: 0 },
-        ArrayStorage::Slice { .. } => unreachable!("a slice is dropped as what it shares"),
+/// Returns whether a value holds others, and so has to be dropped by a frame.
+fn is_container(value: &Value) -> bool {
+    matches!(
+        value,
+        Value::Array(_) | Value::Record(_) | Value::Pickle(_) | Value::Message(_)
+    )
+}
+
+/// Returns the frame which drops what an array is made of, or drops it and returns
+/// `None` if there is no container in it.
+fn array_drop_frame(parts: Parts<ArrayPiece>) -> Option<DropFrame> {
+    match parts {
+        Parts::Leaf(ArrayPiece::Elements(values)) => values
+            .iter()
+            .any(is_container)
+            .then_some(DropFrame::Elements { values, index: 0 }),
+        Parts::Leaf(ArrayPiece::Holes(_)) => None,
+        Parts::Pair(left, right) => Some(DropFrame::ArrayParts(vec![right, left])),
     }
 }
 
-pub(crate) fn drop_array_storage(storage: ArrayStorage) {
-    drain_drop_stack(vec![storage_to_drop_frame(storage)]);
+pub(crate) fn drop_array_parts(parts: Parts<ArrayPiece>) {
+    if let Some(frame) = array_drop_frame(parts) {
+        drain_drop_stack(vec![frame]);
+    }
 }
 
 pub(crate) fn drop_record_map(map: BTreeMap<Wtf8String, Value>) {
@@ -807,7 +819,7 @@ fn take_unique_frame(mut val: Value) -> Option<DropFrame> {
     loop {
         match val {
             Value::Array(a) => {
-                return a.into_unique_inner().map(storage_to_drop_frame);
+                return a.into_unique_inner().and_then(array_drop_frame);
             }
             Value::Record(r) => {
                 return r.into_unique_inner().map(|map| DropFrame::Record {
@@ -835,28 +847,26 @@ fn take_unique_frame(mut val: Value) -> Option<DropFrame> {
 fn drain_drop_stack(mut stack: Vec<DropFrame>) {
     while let Some(frame) = stack.last_mut() {
         let next_frame = match frame {
-            DropFrame::DenseArray { values, index } => {
+            DropFrame::Elements { values, index } => {
                 let mut child = None;
-                while *index < values.len() {
-                    let i = *index;
-                    *index += 1;
-                    let val = std::mem::replace(&mut values[i], Value::Null);
-                    if let Some(next) = take_unique_frame(val) {
-                        child = Some(next);
-                        break;
-                    }
+                while child.is_none()
+                    && let Some(at) = values[*index..].iter().position(is_container)
+                {
+                    let val = std::mem::replace(&mut values[*index + at], Value::Null);
+                    *index += at + 1;
+                    child = take_unique_frame(val);
                 }
                 child
             }
-            DropFrame::SparseArray { entries, index } => {
+            DropFrame::ArrayParts(trees) => {
                 let mut child = None;
-                while *index < entries.len() {
-                    let i = *index;
-                    *index += 1;
-                    let val = std::mem::replace(&mut entries[i].1, Value::Null);
-                    if let Some(next) = take_unique_frame(val) {
-                        child = Some(next);
-                        break;
+                while child.is_none()
+                    && let Some(tree) = trees.pop()
+                {
+                    match tree.into_unique() {
+                        Some(Parts::Pair(left, right)) => trees.extend([right, left]),
+                        Some(leaf) => child = array_drop_frame(leaf),
+                        None => {}
                     }
                 }
                 child
@@ -873,8 +883,8 @@ fn drain_drop_stack(mut stack: Vec<DropFrame>) {
             }
             DropFrame::Message { args, keywords } => {
                 if let Some(a) = args.take() {
-                    if let Some(storage) = a.into_unique_inner() {
-                        Some(storage_to_drop_frame(storage))
+                    if let Some(frame) = a.into_unique_inner().and_then(array_drop_frame) {
+                        Some(frame)
                     } else {
                         continue;
                     }
@@ -906,9 +916,12 @@ fn drain_drop_stack(mut stack: Vec<DropFrame>) {
 
 enum EqFrame<'a> {
     Array {
-        a: &'a FabricArray,
-        b: &'a FabricArray,
-        entry_pos: usize,
+        /// The elements which are left of each.
+        a: ArrayElements<'a>,
+        b: ArrayElements<'a>,
+        /// All of the second, to look in where its next element isn't at the index of
+        /// the first's.
+        whole_b: &'a FabricArray,
         depth: usize,
     },
     Record {
@@ -1003,9 +1016,9 @@ fn data_equals_iter(
                             return Ok(false);
                         }
                         frames.push(EqFrame::Array {
-                            a: x,
-                            b: y,
-                            entry_pos: 0,
+                            a: x.elements(),
+                            b: y.elements(),
+                            whole_b: y,
                             depth: next,
                         });
                     }
@@ -1056,9 +1069,9 @@ fn data_equals_iter(
                                 return Ok(false);
                             }
                             frames.push(EqFrame::Array {
-                                a: x.args(),
-                                b: y.args(),
-                                entry_pos: 0,
+                                a: x.args().elements(),
+                                b: y.args().elements(),
+                                whole_b: y.args(),
                                 depth: args_depth,
                             });
                         }
@@ -1073,18 +1086,21 @@ fn data_equals_iter(
         while let Some(frame) = frames.last_mut() {
             match frame {
                 EqFrame::Array {
-                    a: arr_a,
-                    b: arr_b,
-                    entry_pos,
+                    a: left_a,
+                    b: left_b,
+                    whole_b,
                     depth: d,
                 } => {
-                    // Walk `arr_a`'s present elements only, skipping runs of
-                    // holes in O(1). Equal `len` and `size` guarantee that
-                    // every hole matches if every present element of `arr_a`
-                    // has an equal element at the same index in `arr_b`.
-                    if let Some((idx, v1)) = arr_a.present_at(*entry_pos) {
-                        *entry_pos += 1;
-                        match arr_b.get(idx) {
+                    // Walk the present elements only. Equal `len` and `size`
+                    // guarantee that every hole matches if every present element
+                    // of one has an equal element at the same index in the other.
+                    left_a.skip_shared(left_b);
+                    if let Some((idx, v1)) = left_a.next() {
+                        let v2 = match left_b.next() {
+                            Some((i, v2)) if i == idx => Some(v2),
+                            _ => whole_b.get(idx),
+                        };
+                        match v2 {
                             Some(v2) => {
                                 next_pair = Some((v1, v2, *d));
                                 break;
@@ -1145,10 +1161,9 @@ fn data_equals_iter(
 
 enum CmpFrame<'a> {
     Array {
-        a: &'a FabricArray,
-        b: &'a FabricArray,
-        pos_a: usize,
-        pos_b: usize,
+        /// The elements which are left of each, and its length.
+        a: (ArrayElements<'a>, usize),
+        b: (ArrayElements<'a>, usize),
         depth: usize,
     },
     Record {
@@ -1253,10 +1268,8 @@ fn data_compare_iter(
                         let next = depth + 1;
                         check_compare_depth(next)?;
                         frames.push(CmpFrame::Array {
-                            a: x,
-                            b: y,
-                            pos_a: 0,
-                            pos_b: 0,
+                            a: (x.elements(), x.len()),
+                            b: (y.elements(), y.len()),
                             depth: next,
                         });
                     }
@@ -1303,10 +1316,8 @@ fn data_compare_iter(
                             let args_depth = msg_depth + 1;
                             check_compare_depth(args_depth)?;
                             frames.push(CmpFrame::Array {
-                                a: x.args(),
-                                b: y.args(),
-                                pos_a: 0,
-                                pos_b: 0,
+                                a: (x.args().elements(), x.args().len()),
+                                b: (y.args().elements(), y.args().len()),
                                 depth: args_depth,
                             });
                         }
@@ -1321,24 +1332,21 @@ fn data_compare_iter(
         while let Some(frame) = frames.last_mut() {
             match frame {
                 CmpFrame::Array {
-                    a: arr_a,
-                    b: arr_b,
-                    pos_a,
-                    pos_b,
+                    a: (left_a, a_len),
+                    b: (left_b, b_len),
                     depth: d,
                 } => {
-                    let min_len = arr_a.len().min(arr_b.len());
-                    let next_a = arr_a.present_at(*pos_a).filter(|(i, _)| *i < min_len);
-                    let next_b = arr_b.present_at(*pos_b).filter(|(i, _)| *i < min_len);
+                    let min_len = *a_len.min(b_len);
+                    left_a.skip_shared(left_b);
+                    let next_a = left_a.next().filter(|(i, _)| *i < min_len);
+                    let next_b = left_b.next().filter(|(i, _)| *i < min_len);
                     match (next_a, next_b) {
                         (Some((ia, va)), Some((ib, vb))) => match ia.cmp(&ib) {
                             Ordering::Equal => {
-                                *pos_a += 1;
-                                *pos_b += 1;
                                 next_pair = Some((va, vb, *d));
                                 break;
                             }
-                            // `ia < ib` means `arr_a` has an element where `arr_b`
+                            // `ia < ib` means that one has an element where the other
                             // has a hole, and a hole orders before any value.
                             Ordering::Less => return Ok(Ordering::Greater),
                             Ordering::Greater => return Ok(Ordering::Less),
@@ -1346,7 +1354,7 @@ fn data_compare_iter(
                         (Some(_), None) => return Ok(Ordering::Greater),
                         (None, Some(_)) => return Ok(Ordering::Less),
                         (None, None) => {
-                            let len_ord = arr_a.len().cmp(&arr_b.len());
+                            let len_ord = a_len.cmp(&b_len);
                             if len_ord != Ordering::Equal {
                                 return Ok(len_ord);
                             }
@@ -1430,6 +1438,54 @@ mod tests {
     #[test]
     fn a_value_is_at_most_40_bytes() {
         assert!(size_of::<Value>() <= 40, "{}", size_of::<Value>());
+    }
+
+    #[test]
+    fn arrays_with_holes_in_other_places_are_not_equal() {
+        let one = Some(Value::int(1));
+        let slots = [
+            vec![one.clone(), None],
+            vec![None, one.clone()],
+            vec![one.clone(), None, one.clone(), None],
+            vec![one.clone(), None, None, one.clone()],
+            vec![None, one.clone(), one, None],
+        ];
+        let arrays = slots.map(|slots| Value::Array(FabricArray::from_slots(slots).unwrap()));
+        for (i, a) in arrays.iter().enumerate() {
+            for (j, b) in arrays.iter().enumerate() {
+                assert_eq!(a.data_equals(b).unwrap(), i == j, "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn compares_arrays_which_share_storage() {
+        // Each is as another but for one slot, or for its end.
+        let whole = FabricArray::from_values((0..200).map(Value::int)).unwrap();
+        let slot = |n: Option<i32>| FabricArray::from_slots(vec![n.map(Value::int)]).unwrap();
+        let mut arrays = vec![whole.clone(), whole.slice(0, 199), whole.slice(0, 64)];
+        for i in [0, 1, 31, 32, 100, 199] {
+            for n in [None, Some(-1), Some(1000)] {
+                arrays.push(whole.with_slots(i, &slot(n)).unwrap());
+            }
+        }
+
+        // The same, with nothing shared.
+        let slots_of = |array: &FabricArray| -> Vec<Option<Value>> {
+            (0..array.len()).map(|i| array.get(i).cloned()).collect()
+        };
+        for (i, a) in arrays.iter().enumerate() {
+            for (j, b) in arrays.iter().enumerate() {
+                let apart = Value::Array(FabricArray::from_slots(slots_of(b)).unwrap());
+                let (a, b) = (Value::Array(a.clone()), Value::Array(b.clone()));
+                assert_eq!(a.data_equals(&b).unwrap(), i == j);
+                assert_eq!(a.data_equals(&apart).unwrap(), i == j);
+                let order = a.data_compare(&b).unwrap();
+                assert_eq!(order, a.data_compare(&apart).unwrap());
+                assert_eq!(order, b.data_compare(&a).unwrap().reverse());
+                assert_eq!(order == Ordering::Equal, i == j);
+            }
+        }
     }
 
     #[test]

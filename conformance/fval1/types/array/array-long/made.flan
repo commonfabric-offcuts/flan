@@ -1,0 +1,87 @@
+---
+Arrays of a few hundred slots, each made by one method out of others, with what
+changes at the ends, in the middle, and next to and among holes. An implementation may
+hold a long array in some other way than a short one, or share parts between arrays, and
+nothing is to show of that.
+---
+
+---
+Says what is in an array: its length and size, and then each run of holes, and each
+run of numbers which go up by one, by its index, its length, and its first number. Any
+other element is a run by itself.
+---
+fn runs(xs) {
+  fn goesOn(i) {
+    const x = xs[i] ?? @hole
+    const y = xs[i + 1] ?? @hole
+
+    return if ((x instanceof Int) && (y instanceof Int)) {
+      => y == (x + 1)
+    } else {
+      => (x :==: @hole) && (y :==: @hole)
+    }
+  }
+
+  let result = [xs.length, xs.size]
+  let from = 0
+
+  while (from < xs.length) {
+    let to = from + 1
+
+    while ((to < xs.length) && goesOn(to - 1)) { to += 1 }
+
+    result = result.append([from, to - from, xs[from] ?? @hole])
+    from = to
+  }
+
+  return result
+}
+
+fn upTo(n) {
+  let xs = []
+
+  while (xs.length < n) { xs = xs.append(xs.length) }
+
+  return xs
+}
+
+const a = upTo(300)
+const b = [...a[0..!100], hole * 100, ...a[200..]]
+
+// Put together, and taken apart.
+runs(a)
+runs(b)
+runs(a.concat(b))
+runs([-1, ...b, -2])
+runs([...b[150..], ...b[..!150]])
+runs(a[1..])
+runs(a[..!299])
+runs(a[64..95])
+runs(b[50..250])
+runs(b[120..180])
+runs(b[99..100])
+
+// With elements put in, past the end too, and taken out.
+runs(a.with(0, @x, 150, @y, 299, @z))
+runs(a.with(300, @x))
+runs(a.with(400, @x))
+runs(b.with(99, @x, 100, @y, 199, @z))
+runs(b.with(150, @x))
+runs(b.with(150, @x).without(150))
+runs(a.without(0, 31, 32, 33, 299))
+runs(a.without(300))
+runs(a.without(400))
+runs(a.without(100).with(100, @x))
+runs(a.without(...a[10..290]))
+
+// Laid over one another.
+runs(a.overlay(b))
+runs(b.overlay(a))
+runs([hole * 250, @x].overlay(a))
+runs(a.overlay([hole * 350]))
+runs(b.overlay([hole * 90, ...a[..!20]]))
+runs(b.overlay([hole * 299, @x, @y]))
+
+// By a function.
+runs(b.map(fn (-, x) => x + 1000))
+runs(b.filter(fn (i, -) => (i % 50) < 40))
