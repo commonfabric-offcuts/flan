@@ -8,7 +8,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
-import { FormatLimits } from '@this/util';
+import { FormatLimits, StringUtil } from '@this/util';
 
 /** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
 
@@ -214,6 +214,27 @@ describe('Fvj1Stringifier.stringify()', () => {
       expect(error).toBeInstanceOf(FlanRuntimeError);
       expect(error.message)
         .toBe(`Cannot write a pickle tagged \`${tag}\` as FVJ1: ${detail}`);
+    }
+  });
+
+  test('refuses a `blob` too long to write, before it gathers the bytes', () => {
+    const blob  = new FabricBlob(new Uint8Array(100));
+    const saved = FabricBlob.prototype._unsafe_borrowBuffer;
+
+    FabricBlob.prototype._unsafe_borrowBuffer = () => {
+      throw new Error('The bytes were asked for.');
+    };
+
+    try {
+      StringUtil._testing_withMaxLength(100, () => {
+        const error = FlanRuntimeError.cannotWriteTooLong(100);
+
+        expect(() => Fvj1Stringifier.stringify(blob)).toThrow(error);
+        expect(() => Fvj1Stringifier.stringify(
+          new FabricHash(new FabricSymbol('fid1'), blob))).toThrow(error);
+      });
+    } finally {
+      FabricBlob.prototype._unsafe_borrowBuffer = saved;
     }
   });
 

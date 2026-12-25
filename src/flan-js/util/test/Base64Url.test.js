@@ -303,6 +303,14 @@ describe('Base64Url', () => {
     });
   });
 
+  test('`checkEncodable()` is of how many bytes there are', () => {
+    StringUtil._testing_withMaxLength(12, () => {
+      Base64Url.checkEncodable(9);
+      expect(() => Base64Url.checkEncodable(10)).toThrow(
+        FlanRuntimeError.cannotWriteTooLong(12));
+    });
+  });
+
   describe('.encode()', () => {
     test('throws a runtime error for bytes whose text would be longer than a string can be', () => {
       StringUtil._testing_withMaxLength(12, () => {

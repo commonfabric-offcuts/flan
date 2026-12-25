@@ -8,6 +8,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { SpanSink, TextSink } from '@this/output';
+import { StringUtil } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -258,6 +259,31 @@ describe('`Fval1Writer`, cutting a value short', () => {
     for (const maxLength of [10, 3000, 3001, 3010, 6000, 6001, Infinity]) {
       expect(write(made, { maxLength }))
         .toStrictEqual(write(whole, { maxLength }));
+    }
+  });
+
+  test('refuses a `blob` too long to write, before it gathers the bytes', () => {
+    const blob  = new FabricBlob(new Uint8Array(100));
+    const hash  = new FabricHash(new FabricSymbol('fid1'), blob);
+    const saved = FabricBlob.prototype._unsafe_borrowBuffer;
+
+    FabricBlob.prototype._unsafe_borrowBuffer = () => {
+      throw new Error('The bytes were asked for.');
+    };
+
+    try {
+      StringUtil._testing_withMaxLength(100, () => {
+        const error = FlanRuntimeError.cannotWriteTooLong(100);
+
+        expect(() => new Fval1Writer(new TextSink()).writeCompact(blob))
+          .toThrow(error);
+        expect(() => new Fval1Writer(new TextSink()).writeCompact(hash))
+          .toThrow(error);
+        expect(() => new Fval1Writer(new TextSink()).writeIndented(hash))
+          .toThrow(error);
+      });
+    } finally {
+      FabricBlob.prototype._unsafe_borrowBuffer = saved;
     }
   });
 

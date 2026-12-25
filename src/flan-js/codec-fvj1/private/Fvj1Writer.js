@@ -11,6 +11,7 @@ import {
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
+/** @typedef {import('@this/data-model').FabricBlob} FabricBlob */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
@@ -143,9 +144,9 @@ export class Fvj1Writer {
 
       case 'blob': {
         this.#openTagged('Bytes@1');
-        // The encoder only reads the buffer, and does not keep it.
+        // No base64url digit needs escaping in JSON.
         out.emit(SpanKind.BLOB,
-          Fvj1Writer.#base64urlText(value._unsafe_borrowBuffer()));
+          StringUtil.quoted(Fvj1Writer.#base64urlOf(value)));
         out.emit(SpanKind.DELIMITER, '}');
         return;
       }
@@ -155,10 +156,8 @@ export class Fvj1Writer {
         if (!TagSyntax.isTag(tag)) {
           throw FlanRuntimeError.fvj1HashTagNotEncodable(tag);
         }
-        // The encoder only reads the buffer, and does not keep it.
         this.#stringsTagged('Hash@1', [
-          ['hash', SpanKind.BLOB,
-            Base64Url.encode(value.blob._unsafe_borrowBuffer())],
+          ['hash', SpanKind.BLOB, Fvj1Writer.#base64urlOf(value.blob)],
           ['tag', SpanKind.TYPE, tag]
         ]);
         return;
@@ -281,7 +280,7 @@ export class Fvj1Writer {
 
     this.#openTagged(tag);
     out.emit(SpanKind.BLOB,
-      Fvj1Writer.#base64urlText(TwosComplement.fromBigint(value)));
+      StringUtil.quoted(Base64Url.encode(TwosComplement.fromBigint(value))));
     out.emit(SpanKind.DELIMITER, '}');
   }
 
@@ -496,14 +495,16 @@ export class Fvj1Writer {
   //
 
   /**
-   * Encodes a base64url state as a JSON string.
+   * Encodes a blob's bytes as base64url.
    *
-   * @param {Uint8Array} bytes The bytes.
-   * @returns {string} The JSON string.
+   * @param {FabricBlob} blob The blob.
+   * @returns {string} The digits.
    */
-  static #base64urlText(bytes) {
-    // No base64url digit needs escaping in JSON.
-    return StringUtil.quoted(Base64Url.encode(bytes));
+  static #base64urlOf(blob) {
+    Base64Url.checkEncodable(blob.length);
+
+    // The encoder only reads the buffer, and does not keep it.
+    return Base64Url.encode(blob._unsafe_borrowBuffer());
   }
 
   /**

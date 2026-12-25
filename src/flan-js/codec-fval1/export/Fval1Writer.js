@@ -248,8 +248,7 @@ export class Fval1Writer {
 
       case 'hash': {
         const tag = this.#tagText(value.tag.string, 'hash', false);
-        // The encoder only reads the buffer, and does not keep it.
-        const payload = Base64Url.encode(value.blob._unsafe_borrowBuffer());
+        const payload = Fval1Writer.#base64urlOf(value.blob);
         out.emit(SpanKind.KEYWORD, Fval1Writer.#BASE64_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
         out.emit(SpanKind.TYPE, tag);
@@ -624,8 +623,7 @@ export class Fval1Writer {
     const out = this.#out;
 
     const tag     = this.#tagText(hash.tag.string, 'hash', true);
-    // The encoder only reads the buffer, and does not keep it.
-    const payload = Base64Url.encode(hash.blob._unsafe_borrowBuffer());
+    const payload = Fval1Writer.#base64urlOf(hash.blob);
     const perLine = Fval1Writer.#HASH_CHARS_PER_LINE;
     const inner   = indent + this.#indentUnit;
 
@@ -1106,6 +1104,19 @@ export class Fval1Writer {
   static #HASH_CHARS_PER_LINE = 48;
 
   /**
+   * Encodes a blob's bytes as base64url, as a hash's payload is written.
+   *
+   * @param {FabricBlob} blob The blob.
+   * @returns {string} The digits.
+   */
+  static #base64urlOf(blob) {
+    Base64Url.checkEncodable(blob.length);
+
+    // The encoder only reads the buffer, and does not keep it.
+    return Base64Url.encode(blob._unsafe_borrowBuffer());
+  }
+
+  /**
    * Makes FVAL1's output text of a tag: the tag itself, if it fits the type
    * tag syntax (a pickle tag) or the tag syntax (a hash tag or a unit).
    *
@@ -1177,6 +1188,8 @@ export class Fval1Writer {
    * @returns {string} The hex.
    */
   static #hexOf(blob, start, end) {
+    Hex.checkEncodable(end - start);
+
     // The encoder only reads the bytes, and does not keep them.
     return Hex.encode(blob._unsafe_borrowBuffer(start, end));
   }
