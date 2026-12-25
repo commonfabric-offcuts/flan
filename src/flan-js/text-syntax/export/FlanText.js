@@ -53,6 +53,12 @@ export class FlanText {
       ? (text) => (/** @type {*} */ (text)).isWellFormed()
       : (text) => !/[\ud800-\udfff]/u.test(text);
 
+  /**
+   * @type {number} The most code points which {@link #ofPoints} takes at a
+   * time, since a call can have only so many arguments.
+   */
+  static #PIECE_LENGTH = 4096;
+
   /** @type {RegExp} Matcher for a split pair. */
   static #SPLIT_PAIR = /[\ud800-\udbff]\uffff[\udc00-\udfff]/;
 
@@ -227,6 +233,73 @@ export class FlanText {
     return (FlanText.startsClosing(second) && FlanText.endsOpen(first))
       ? `${first}${FlanText.MARK}${second}`
       : (first + second);
+  }
+
+  /**
+   * Counts a text's code points.
+   *
+   * @param {string} text The text.
+   * @returns {number} The count.
+   */
+  static lengthOf(text) {
+    let result = 0;
+
+    for (const segment of FlanText.segmentsOf(text)) {
+      for (let i = 0; i < segment.length; result++) {
+        i += (/** @type {number} */ (segment.codePointAt(i)) > 0xffff) ? 2 : 1;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the text which has the given code points: what {@link #pointsOf} takes
+   * apart.
+   *
+   * @param {Uint32Array} points The code points.
+   * @returns {string} The text.
+   */
+  static ofPoints(points) {
+    let result = '';
+    let start  = 0;
+
+    // A trail surrogate starts a piece, since what is before it could be the
+    // first part of a split pair, for which a join looks.
+    for (let i = 1; i <= points.length; i++) {
+      if ((i === points.length) || ((points[i] & ~0x3ff) === 0xdc00)
+          || ((i - start) === FlanText.#PIECE_LENGTH)) {
+        const piece = /** @type {*} */ (points.subarray(start, i));
+
+        result = FlanText.join(
+          result, String.fromCodePoint.apply(null, piece));
+        start = i;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets a text's code points, as numbers.
+   *
+   * @param {string} text The text.
+   * @returns {Uint32Array} The code points.
+   */
+  static pointsOf(text) {
+    const result = new Uint32Array(FlanText.lengthOf(text));
+    let   at     = 0;
+
+    for (const segment of FlanText.segmentsOf(text)) {
+      for (let i = 0; i < segment.length; at++) {
+        const point = /** @type {number} */ (segment.codePointAt(i));
+
+        result[at]  = point;
+        i          += (point > 0xffff) ? 2 : 1;
+      }
+    }
+
+    return result;
   }
 
   /**
