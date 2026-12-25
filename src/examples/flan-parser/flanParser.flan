@@ -5932,8 +5932,8 @@ class AssignmentChecker {
     const maker = payload[@staticConstructor]
 
     checkUses(
-      maker.payload[@expr], withVars, startOf(maker, here), isNested: true,
-      making: name, :words)
+      maker.payload[@expr], { ...withVars, this: true }, startOf(maker, here),
+      isNested: true, making: name, :words)
   }
 
   ---

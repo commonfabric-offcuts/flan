@@ -179,6 +179,10 @@ $ flan --eval 'class C { static fn #ident("this")() => 1; class D { public m() =
 ]
 --
 
+$ flan --eval 'class C { static class #ident("this") { static public m() => k; static const k = this }; static const z = 1; static public m() => [#ident("this"), z].length }; => C.m()'
+2
+--
+
 #
 # A constructor which declares the name `this` calls `super(...)` as any does.
 #
