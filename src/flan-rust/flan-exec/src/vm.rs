@@ -44,11 +44,10 @@ use crate::higher_order::{
     expect_map_code_point,
 };
 use crate::methods::{
-    arg_wrong_class, array_get, array_len, array_present_at, array_size, builtin_as,
-    builtin_binary, builtin_getter, builtin_index, builtin_method, builtin_unary,
-    check_allowed_keywords, check_no_keywords, check_positional_count, expect_key_class,
-    extract_dense_array_args, is_record, missing_method_error, record_contains_key, record_len,
-    record_map,
+    ArrayElements, arg_wrong_class, array_get, array_len, array_size, builtin_as, builtin_binary,
+    builtin_getter, builtin_index, builtin_method, builtin_unary, check_allowed_keywords,
+    check_no_keywords, check_positional_count, expect_key_class, extract_dense_array_args,
+    is_record, missing_method_error, record_contains_key, record_len, record_map,
 };
 use crate::problem_err;
 use crate::runtime_value::{
@@ -3055,9 +3054,7 @@ impl<'a> Vm<'a> {
     ) -> Evaluated {
         let mut out = RuntimeArrayBuilder::new();
         let mut changed = array_len(source) != array_size(source) && method == Visiting::Filter;
-        let mut pos = 0;
-        while let Some((idx, elem)) = array_present_at(source, pos) {
-            pos += 1;
+        for (idx, elem) in ArrayElements::of(source) {
             let result = call(self, Value::int(idx), elem.clone())?;
             match method {
                 Visiting::Map => {
