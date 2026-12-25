@@ -589,11 +589,11 @@ carry its state from one time round to the next.
   integers](#arrays-blobs-and-integers)), reads, writes, and hashes in a
   fraction of a second; what an array costs is in proportion to its elements and
   its runs of holes, though how long a run is still matters, as the figures that
-  follow show. A million integers (`0` through `999999`), read and written compact,
-  take about half a second and 245 MiB; the same after one run of 2^30 holes,
-  about 1.1 seconds and 360 MiB (the engine stores an array with a run that long
-  as a dictionary, which takes more time and memory per element); and each after
-  a run of three holes, about 1.2 seconds and 335 MiB.
+  follow show. A million integers (`0` through `999999`), read and written
+  compact, take about half a second and 245 MiB; the same after one run of 2^30
+  holes, about 1.1 seconds and 360 MiB (the engine stores an array with a run
+  that long as a dictionary, which takes more time and memory per element); and
+  each after a run of three holes, about 1.2 seconds and 335 MiB.
 * **Records.** A record holds at most 2^24 (16,777,216) properties, the most
   the engine's `Map` holds. One with more, however it is made (read from text,
   say, or by a program), is past that bound of the engine's: the run ends with
