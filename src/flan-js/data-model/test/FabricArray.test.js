@@ -541,12 +541,13 @@ describe('arrays made of others', () => {
   test('are compared by the elements of the first, whatever holes differ', () => {
     /** An element which cannot be compared, as one nested too deep cannot. */
     class Deep extends FabricInt {
-      /**
-       * @override
-       * @returns {boolean} Never.
-       */
-      equals(other_unused) {
-        throw new Error('Compared!');
+      /** @override */
+      equals(other) {
+        if (other !== this) {
+          throw new Error('Compared!');
+        }
+
+        return true;
       }
     }
 
