@@ -50,9 +50,9 @@ block is not caught. A block with no breaker makes none.
   block has none.
 * `resultOpt`: `true` where the result may produce `void`, as a result
   written <code>=> ?<i>operand</i></code> may. Only present with a `result`.
-  Without it, a block with a result which would produce `void`, by its
-  result or by its breaker given no value, is a runtime error, ``Cannot use
+  Without it, a result which produces `void` is a runtime error, ``Cannot use
   an expression which produces `void` as the result of this block.``,
   located at the result: where that is the nested `Block` which a definition
   after a statement [begins](./from-text.md), at the nested one's result, which
-  is the text's `=>` statement's expression.
+  is the text's `=>` statement's expression. What the block's breaker is given
+  is not its result, and may be no value either way.

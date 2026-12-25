@@ -712,8 +712,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A bare `return` (with no value) inside a function whose result guard does
-   * not let it produce `void`.
+   * A `return` with no value, or with `void` for one, inside a function whose
+   * result guard does not let it produce `void`.
    *
    * @param {object} location Where the `return` is.
    * @returns {FlanSyntaxError} The error.
@@ -747,6 +747,18 @@ export class FlanSyntaxError extends FlanError {
   static resultInVoidFunction(location) {
     return new FlanSyntaxError(
       'Cannot give a result in this function.', location);
+  }
+
+  /**
+   * A result (of an arrow body, or a body block's final `=>`) which is `void`,
+   * in a function whose result guard does not let it produce that.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static voidResultWithResultGuard(location) {
+    return new FlanSyntaxError(
+      'Cannot use `=>` without a value in this function.', location);
   }
 
   /**

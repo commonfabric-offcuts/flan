@@ -187,7 +187,7 @@ impl<'a> Parser<'a> {
                         });
                         return Ok(Step::Call(Task::BlockBody {
                             closer: Some("}"),
-                            no_result: false,
+                            result_kind: None,
                         }));
                     }
                     return self.begin_record(token, parent_depth, stack);

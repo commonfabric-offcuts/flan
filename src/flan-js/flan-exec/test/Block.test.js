@@ -229,18 +229,26 @@ describe('Block', () => {
   });
 
   describe('a result which must produce a value', () => {
-    test('is a runtime error where the block produces `void`', () => {
+    test('is a runtime error where it produces `void`', () => {
       expect(() => run('{ => void }')).toThrow(
         'Cannot use an expression which produces `void` as the result of this block.');
-      expect(() => run('block k { break k; => 1 }')).toThrow(
+      expect(() => run('block k { => void }')).toThrow(
         /as the result of this block/);
     });
 
+    test('is no error where a `break` with no value leaves it', () => {
+      expect(run('block k { break k; => 1 }')).toBeNull();
+      expect(run('block k { => (break k) }')).toBeNull();
+      expect(run('block k { => { => [1, (break k)] } }')).toBeNull();
+      expect(run('block k { => try { => (break k) } catch { => 1 } }'))
+        .toBeNull();
+    });
+
     test('is located at the result, past a nested definition', () => {
-      expect(() => run('block k { void; const a = 1; => [a, break k] }'))
-        .toThrow(/^@32\+12: /);
-      expect(() => run('block k { void; => { => [break k] } }'))
-        .toThrow(/^@19\+16: /);
+      expect(() => run('block k { void; const a = 1; => [a][1] }'))
+        .toThrow(/^@32\+6: /);
+      expect(() => run('block k { void; => { => ?[1][1] } }'))
+        .toThrow(/^@19\+14: /);
     });
 
     test('is located at the block where the result has no span', () => {

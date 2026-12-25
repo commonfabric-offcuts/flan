@@ -887,12 +887,13 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {?string} closer The closing delimiter, `}`, or `null` for a
    *   block without braces, which the end of the text ends.
-   * @param {boolean} [noResult] Whether a `=>` result statement at the top of
-   *   this block is forbidden (as in a `:: void` function's body block).
+   * @param {?string} [resultKind] For a function's body block, the kind of the
+   *   function's result guard, which may forbid a `=>` statement at the top of
+   *   the block, or one of `void`; or `null` (the default) for no such guard.
    * @returns {ParsedBody} The statements, the result, and whether a `;`
    *   ended any statement.
    */
-  parseBlockBody(closer, noResult = false) {
+  parseBlockBody(closer, resultKind = null) {
     const outerRunStart = this.#runStart;
 
     this.#outerScopes.push(this.#declared);
@@ -999,7 +1000,7 @@ export class LanguageParser extends LanguageValueParser {
             throw FlanSyntaxError.unusedNotDefinition(marked.location);
           } else if (atTop && this.#isModule) {
             throw FlanSyntaxError.moduleResult(first.location);
-          } else if (noResult) {
+          } else if (resultKind === 'voidGuard') {
             throw FlanSyntaxError.resultInVoidFunction(first.location);
           }
 
@@ -1009,6 +1010,7 @@ export class LanguageParser extends LanguageValueParser {
           result    = resultOpt
             ? this.#parseMarkedResult(true, closer, false)
             : this.expressionOf(this.parseExpression(true, closer));
+          LanguageParser.#checkResultValue(resultKind, result, first);
           separated =
             (this._prot_consumePunctuation(';') !== null) || separated;
           this._prot_skipWhitespace();
@@ -1213,14 +1215,14 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @override
    * @param {Token} open The `{`.
-   * @param {boolean} [noResult] Whether a `=>` result statement at the top of
-   *   this block is forbidden (as in a `:: void` function's body block).
+   * @param {?string} [resultKind] The kind of the result guard of the function
+   *   whose body this is, if any (see {@link #parseBlockBody}).
    * @returns {Block} The block.
    */
-  _impl_parseBlockRest(open, noResult = false) {
+  _impl_parseBlockRest(open, resultKind = null) {
     const lineMode = this._prot_saveLineMode();
     const { statements, result, resultOpt } = this.parseBlockBody('}',
-      noResult);
+      resultKind);
 
     this._prot_restoreLineMode(lineMode, open.position);
 
@@ -3523,7 +3525,7 @@ export class LanguageParser extends LanguageValueParser {
 
     try {
       if (token.isPunctuation('{')) {
-        expr = this._impl_parseBlockRest(token, isVoidResult);
+        expr = this._impl_parseBlockRest(token, resultKind);
       } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
         if (isVoidResult) {
           throw FlanSyntaxError.resultInVoidFunction(token.location);
@@ -3537,6 +3539,7 @@ export class LanguageParser extends LanguageValueParser {
         expr      = resultOpt
           ? this.#parseMarkedResult(inList, closer, commaEnds)
           : this.expressionOf(this.parseExpression(inList, closer, commaEnds));
+        LanguageParser.#checkResultValue(resultKind, expr, token);
       } else {
         throw this._prot_mismatch(token, '`{` or `=>`');
       }
@@ -5286,8 +5289,13 @@ export class LanguageParser extends LanguageValueParser {
     const value      = this.#breakValueAfter(word, inList, closer, commaEnds,
       (entry.resultKind === 'voidGuard') ? keyword : null);
 
-    if ((value === null) && (entry.resultKind === 'varRef')) {
-      throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
+    if (entry.resultKind === 'varRef') {
+      const expr = /** @type {?FlanExpression} */ (
+        (value instanceof OptItem) ? value.expression : value);
+
+      if ((expr === null) || LanguageParser.#isVoid(expr)) {
+        throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
+      }
     }
 
     const node = this.#breakerInvocation(
@@ -7075,6 +7083,22 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Checks a function's `=>` result, of its body or at the top of its body
+   * block, given the function's result guard: one which states that every call
+   * gives a value is not met by `void`.
+   *
+   * @param {?string} resultKind The guard's kind, or `null` for none.
+   * @param {FlanExpression} result The result.
+   * @param {Token} arrow The `=>`.
+   * @throws {FlanSyntaxError} Thrown if the result cannot meet the guard.
+   */
+  static #checkResultValue(resultKind, result, arrow) {
+    if ((resultKind === 'varRef') && LanguageParser.#isVoid(result)) {
+      throw FlanSyntaxError.voidResultWithResultGuard(arrow.location);
+    }
+  }
+
+  /**
    * Checks that a doc comment is attached to what follows it, the thing it
    * documents: nothing between them but whitespace, with no blank line, and
    * something after it.
@@ -7312,6 +7336,19 @@ export class LanguageParser extends LanguageValueParser {
     return (token.kind === 'word')
       && ((token.text === VarDef.KEYWORD)
         || (token.text === VarDef.LET_KEYWORD));
+  }
+
+  /**
+   * Indicates whether an expression is `void`, in parentheses or not, which
+   * plainly gives no value.
+   *
+   * @param {FlanExpression} node The expression.
+   * @returns {boolean} Whether it is.
+   */
+  static #isVoid(node) {
+    return (node.kind === 'block') && (node.breakerName === null)
+      && (node.vars.length === 0) && (node.funcs.length === 0)
+      && (node.statements.length === 0) && (node.result === null);
   }
 
   /**

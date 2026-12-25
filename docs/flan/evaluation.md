@@ -175,13 +175,18 @@ the bracket form, saying that it produced `void` where a value is required.
 
 An `if`'s or a conditional's branches, the last operand of `??`, and
 parentheses pass a `void` through to the position of the form around them.
-A block, a program, or a function whose result is unmarked must produce a
-value, whether its result gives none or an escape out of it gives none (a
-`break` or `return` with no value); one which produces `void` is a runtime
-error, as a `return` of `void` without `?` is. A function or a program
-which may produce `void` says so with `=> ?`, or, for a function, with an
-[optional result guard](./functions.md#optional-result-guards); a function with
-a block, and a program with no `=>`, produce what their blocks do.
+An unmarked result, of a block, a program, or a function, must produce a value,
+and one which produces `void` is a runtime error. One which may produce `void`
+says so with `=> ?`, or, for a function, by an [optional result
+guard](./functions.md#optional-result-guards). It is the same for the value of a
+`return` or a `break`, which says so with `?`. A function with a block, and a
+program with no `=>`, produce what their blocks do.
+
+Each of these is held to what it says itself, and to nothing else. So a `return`
+or a `break` with no value, which says that there is none, ends what it ends with
+`void`, whatever results it leaves on its way, marked or not. Only a function's
+[result guard](./functions.md#result-guards) says something of every way in
+which it gives a result.
 
 A top-level statement passes a `void` on to the context which runs the
 program, which decides what it means there: `fvi` writes no result for

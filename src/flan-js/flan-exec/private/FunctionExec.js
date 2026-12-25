@@ -4,6 +4,7 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricForwarder, FabricGuard } from '@this/std-core';
 
+import { BlockResultExec } from '#p/BlockResultExec';
 import { CallSite } from '#p/CallSite';
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
@@ -570,7 +571,7 @@ export class FunctionExec {
 
           if ((result === null) && !this.#resultOpt) {
             throw FlanRuntimeError.withSpan(
-              FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
+              FlanRuntimeError.voidFor(BlockResultExec.FUNCTION_USE),
               this.#expr.span);
           }
 
@@ -660,7 +661,7 @@ export class FunctionExec {
           if ((result === null) && !this.#resultOpt) {
             // A function whose result is not marked `=> ?` must give a value.
             throw FlanRuntimeError.withSpan(
-              FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
+              FlanRuntimeError.voidFor(BlockResultExec.FUNCTION_USE),
               this.#expr.span);
           }
 
@@ -737,7 +738,7 @@ export class FunctionExec {
 
           if ((result === null) && !this.#resultOpt) {
             throw FlanRuntimeError.withSpan(
-              FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
+              FlanRuntimeError.voidFor(BlockResultExec.FUNCTION_USE),
               this.#expr.span);
           }
 
@@ -946,12 +947,6 @@ export class FunctionExec {
    * produces `void`.
    */
   static #GUARD_USE = 'the receiver of a method call';
-
-  /**
-   * @type {string} What a function's result is for, in the error for one
-   * which produces `void` where it may not.
-   */
-  static #RESULT_USE = 'the result of this function';
 
   /**
    * Checks one argument's value against its guard, as part of a call.

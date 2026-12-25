@@ -42,8 +42,8 @@ import { AstPayload } from '#p/AstPayload';
  * <name>` refer to); the node itself binds whatever name it holds.
  *
  * A result written `=> ?<operand>` may produce `void` (`resultOpt`); any other
- * must produce a value, and is a runtime error where the block would produce
- * `void`, by its result or by its breaker given none.
+ * must produce a value, and is a runtime error where it produces `void`. What
+ * the block's breaker is given is not its result, and may be no value.
  *
  * As a value, it is the pickle
  * `core.flan.ast.Block@1 { breakerName, vars, funcs, statements, result,
