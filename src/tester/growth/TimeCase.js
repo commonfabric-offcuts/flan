@@ -190,6 +190,8 @@ export class TimeCase {
       (n) => TimeCase.#rests(`"\u{732b}${'a'.repeat(n)}"`, '0..!x.length - 1')),
     new TimeCase('a string grown at its end', 40000,
       (n) => TimeCase.#steps(n, '"\u{732b}"', '`${x}\u{732b}`')),
+    new TimeCase('a string grown by `append` and `concat`', 40000,
+      (n) => TimeCase.#steps(n, '"\u{732b}"', 'x.append("\u{732b}").concat("ab")')),
     new TimeCase('a string grown at its start', 40000,
       (n) => TimeCase.#steps(n, '"\u{732b}"', '`\u{732b}${x}`')),
     new TimeCase('a string grown and indexed, by turns', 40000,
