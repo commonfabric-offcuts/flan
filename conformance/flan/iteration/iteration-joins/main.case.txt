@@ -66,6 +66,41 @@ $ flan --eval 'const lead = "\u{d83d}"; const trail = "\u{de00}"; stdout.printSt
 --
 
 #
+# Given what `concat` takes, `append` doesn't do what `concat` does. To an array,
+# any value is an element, another array too, so it adds that array as one. A
+# string or a `blob` has no such element, so there it is an error. (A string of
+# one code point is an element of a string, but a `blob` of one byte is no byte.)
+#
+
+$ flan --eval 'const a = [1].append([2, 3]); const c = [1].concat([2, 3]); stdout.printStr(`${[a, a.length, c, c.length]}\n`)'
+[[1,[2,3]],2,[1,2,3],3]
+--
+
+$ flan --eval 'stdout.printStr(`${"ab".concat("cd")}\n`); "ab".append("cd")'
+abcd
+--
+stderr:
+(program):1:44-60: Argument 1 of `.append()` must be a one-code-point `string`; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr(`${#0x[01].concat(#0x[0203])}\n`); #0x[01].append(#0x[0203])'
+#0x[010203]
+--
+stderr:
+(program):1:52-76: Argument 1 of `.append()` must be an `Int`; got a value of class `Blob`.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr(`${[#0x[01].concat(#0x[02]), "a".append("b")]}\n`); #0x[01].append(#0x[02])'
+[#0x[0102],"ab"]
+--
+stderr:
+(program):1:69-91: Argument 1 of `.append()` must be an `Int`; got a value of class `Blob`.
+--
+exit 1
+
+#
 # An item is what the search methods take for one, and `concat` converts
 # nothing. The error is of the first argument which is wrong.
 #
