@@ -19,9 +19,9 @@ const g = #base64[x.Y@1: AQID];
 //                ^ type
 const h = #0x["a b": 0102];
 //             ^ type
-const i = #quant["a b": 1];
+const i = #quant("a b": 1);
 //                ^ type
-const j = #quant[m: 1];
+const j = #quant(m: 1);
 //               ^ type
 const k = #"a\tb"(1);
 //            ^ type

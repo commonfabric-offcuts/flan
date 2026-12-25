@@ -5,7 +5,7 @@
 #
 
 #
-# Value: #quant ["abc def": -5]
+# Value: #quant ("abc def": -5)
 #
 
 $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
@@ -27,11 +27,11 @@ stderr:
 exit 1
 
 #
-# Value: #quant ["": 1.5]
+# Value: #quant ("": 1.5)
 #
 
 $ fvi --no-read --write-format=compact \
-  '#quant ["": 1.5].unit; #quant ["": 1.5].unit.string.length; #quant ["": 1.5].value'
+  '#quant ("": 1.5).unit; #quant ("": 1.5).unit.string.length; #quant ("": 1.5).value'
 @""
 0
 1.5
@@ -45,11 +45,11 @@ stderr:
 exit 1
 
 #
-# Value: #quant [a.b: nan], a unit with a prefix and no version
+# Value: #quant (a.b: nan), a unit with a prefix and no version
 #
 
 $ fvi --no-read --write-format=compact \
-  '#quant [a.b: nan].unit; #quant [a.b: nan].value.class.name'
+  '#quant (a.b: nan).unit; #quant (a.b: nan).value.class.name'
 @a.b
 @Float
 --
@@ -67,7 +67,7 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  '#quant[epochDay: 7].value; #quant[epochDay: 7].unit.string; (#quant[x: 1]).class.name'
+  '#quant(epochDay: 7).value; #quant(epochDay: 7).unit.string; (#quant(x: 1)).class.name'
 7
 "epochDay"
 @Quant

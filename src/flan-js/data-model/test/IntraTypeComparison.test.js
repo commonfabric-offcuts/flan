@@ -61,9 +61,9 @@ describe('compareIntraType()', () => {
     ${'#0x[01]'}            | ${'#0x[01 00]'}         | ${-1}
     ${'#0x[h: 02]'}         | ${'#0x[h: 01 ff]'}      | ${1}
     ${'#0x[g: 02]'}         | ${'#0x[h: 01]'}         | ${-1}
-    ${'#quant[m: 1]'}       | ${'#quant[m: 2]'}       | ${-1}
-    ${'#quant[m: -0.0]'}     | ${'#quant[m: 0.0]'}      | ${0}
-    ${'#quant[m: nan]'}     | ${'#quant[m: nan]'}     | ${NaN}
+    ${'#quant(m: 1)'}       | ${'#quant(m: 2)'}       | ${-1}
+    ${'#quant(m: -0.0)'}     | ${'#quant(m: 0.0)'}      | ${0}
+    ${'#quant(m: nan)'}     | ${'#quant(m: nan)'}     | ${NaN}
     ${'[]'}                 | ${'[]'}                 | ${0}
     ${'[1, 2, 3]'}          | ${'[1, 2, 3]'}          | ${0}
     ${'[1, 2, 3]'}          | ${'[1, 3, 0]'}          | ${-1}
@@ -110,8 +110,8 @@ describe('compareIntraType()', () => {
     ${'#T@1(1)'}            | ${'#T@1(1.0)'}           | ${1}
     ${'#T@1[nan]'}          | ${'#T@1[nan]'}          | ${0}
     ${'#T@1{ a: [2] }'}     | ${'#T@1{ a: [1] }'}     | ${1}
-    ${'[#quant[m: 1.0]]'}    | ${'[#quant[s: 2.0]]'}    | ${-1}
-    ${'[#quant[m: 1]]'}     | ${'[#quant[m: 1.0]]'}    | ${1}
+    ${'[#quant(m: 1.0)]'}    | ${'[#quant(s: 2.0)]'}    | ${-1}
+    ${'[#quant(m: 1)]'}     | ${'[#quant(m: 1.0)]'}    | ${1}
   `('of $one and $two is $expected', ({ one, two, expected }) => {
     const a = parse(one);
     const b = parse(two);
@@ -149,8 +149,8 @@ describe('compareIntraType()', () => {
     ${'null'}               | ${'undefined'}          | ${'Cannot compare a value of class `Null` with one of class `Undefined`.'}
     ${'[1]'}                | ${'{ a: 1 }'}           | ${'Cannot compare a value of class `Array` with one of class `Record`.'}
     ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare a value of class `Pickle` with one of class `Array`.'}
-    ${'#quant[m: 1]'}       | ${'#quant[s: 1]'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
-    ${'#quant[m: 1]'}       | ${'#quant[m: 1.0]'}      | ${'Cannot compare a value of class `Int` with one of class `Float`.'}
+    ${'#quant(m: 1)'}       | ${'#quant(s: 1)'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
+    ${'#quant(m: 1)'}       | ${'#quant(m: 1.0)'}      | ${'Cannot compare a value of class `Int` with one of class `Float`.'}
   `('of $one and $two is the error $message', ({ one, two, message }) => {
     const a = parse(one);
     const b = parse(two);
@@ -202,7 +202,7 @@ describe('compareIntraType()', () => {
   });
 
   test('does not take a `float` or `quant` with a `nan` as equal to itself, but does a value which holds one', () => {
-    for (const text of ['nan', '#quant[m: nan]']) {
+    for (const text of ['nan', '#quant(m: nan)']) {
       const value = parse(text);
 
       expect(value.compareIntraType(value)).toBeNaN();
@@ -210,7 +210,7 @@ describe('compareIntraType()', () => {
       expect(value.equals(value)).toBe(true);
     }
 
-    for (const text of ['[nan]', '{ a: [1, nan] }', '#T@1(nan)', '[#quant[m: nan]]']) {
+    for (const text of ['[nan]', '{ a: [1, nan] }', '#T@1(nan)', '[#quant(m: nan)]']) {
       const value = parse(text);
       const same  = parse(text);
 
@@ -296,8 +296,8 @@ describe('compareIntraType()', () => {
       'null', 'undefined', 'false', 'true', '-1', '0', '1', '-infinity',
       '-1.5', '-0.0', '0.0', '1.5', 'infinity', 'nan', '""', '"a"', '"b"',
       '@a', '@b', '#0x[]', '#0x[01]', '#0x[g: 01]', '#0x[h: 01]',
-      '#quant[m: 1]', '#quant[m: 2]', '#quant[m: 1.0]', '#quant[m: nan]',
-      '#quant[s: 1]', '[]', '[1]', '[2]', '[1.0]', '[nan]', '[hole]',
+      '#quant(m: 1)', '#quant(m: 2)', '#quant(m: 1.0)', '#quant(m: nan)',
+      '#quant(s: 1)', '[]', '[1]', '[2]', '[1.0]', '[nan]', '[hole]',
       '[1, 2]', '[1, 3]', '[2, 1]', '[hole, 1]', '[1, nan]', '[2.0, nan]',
       '[[1], [2]]', '[[1], [3]]', '[[1], [2.0]]', '{}', '{ a: 1 }',
       '{ a: 2 }', '{ b: 1 }', '{ a: 1, b: 2 }', '{ a: 1, b: nan }',

@@ -20,7 +20,7 @@ files, and `.fval1` files, which hold a Flan AST).
 * `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
   in particular that a name written as a string (`#."op +"(1)`,
   `{ "a b": 1 }`) or a tag written as one (`#"Odd Tag"(1)`,
-  `#quant["a b": 1]`) is colored as the name or tag written plainly would be in
+  `#quant("a b": 1)`) is colored as the name or tag written plainly would be in
   its place, not as a string.
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-fval1/`
   and runs `tree-sitter generate --abi=14` there.

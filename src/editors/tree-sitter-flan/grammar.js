@@ -1008,7 +1008,7 @@ module.exports = grammar({
 
     quant_literal: $ => seq(
       alias(token('#quant'), $.quant_prefix),
-      '[',
+      '(',
       field('unit', choice(
         alias($.unquoted_tag, $.quant_unit),
         $._quoted_tag,
@@ -1016,7 +1016,7 @@ module.exports = grammar({
       )),
       ':',
       field('value', $._expression),
-      ']',
+      ')',
     ),
 
     hash_literal: $ => seq(

@@ -184,7 +184,7 @@
 (template_escape) @string.escape
 
 ; A tag. One written as a string (a `quoted_tag`: `#"Odd Tag"(1)`,
-; `#quant["a b": 1]`) is colored as the tag it is, rather than as a string, and
+; `#quant("a b": 1)`) is colored as the tag it is, rather than as a string, and
 ; the `#` of a quoted pickle tag is colored with it, as an unquoted one's is
 ; (the `#` of a computed one, `#(...)`, is punctuation).
 (pickle_tag) @type

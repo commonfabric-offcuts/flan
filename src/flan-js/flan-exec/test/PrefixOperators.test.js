@@ -324,8 +324,8 @@ describe('the prefix operators', () => {
     ${'+@a'}                   | ${'`+@a`: Cannot call `."op +"()` on a value of class `Symbol`.'}
     ${'-null'}                 | ${'`-null`: Cannot call `."op -"()` on a value of class `Null`.'}
     ${'- [1]'}                 | ${'`- [1]`: Cannot call `."op -"()` on a value of class `Array`.'}
-    ${'-#quant[m: 1]'}         | ${'`-#quant[m: 1]`: Cannot call `."op -"()` on a value of class `Quant`.'}
-    ${'+#quant[m: 1.5]'}       | ${'`+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of class `Quant`.'}
+    ${'-#quant(m: 1)'}         | ${'`-#quant(m: 1)`: Cannot call `."op -"()` on a value of class `Quant`.'}
+    ${'+#quant(m: 1.5)'}       | ${'`+#quant(m: 1.5)`: Cannot call `."op +"()` on a value of class `Quant`.'}
     ${'-stdout'}               | ${'`-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
     ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of class `Int`.'}
     ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of class `Boolean`.'}

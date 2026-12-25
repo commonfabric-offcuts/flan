@@ -44,11 +44,11 @@ placeholder included) may be followed by an [argument guard](#argument-guards),
 and its block, or its `=>`, must be on the line of its `)` where a line break
 ends a statement. A body marked with a `?`, <code>=> ?<i>operand</i></code>, is
 in a position which [accepts `void`](./evaluation.md#producing-void), as a
-block's marked result is; a call of a function written with an unmarked `=>`
-must produce a value, and one which produces `void` (as a `return` with no value
-out of it does) is a runtime error, unless the function has an [optional result
-guard](#optional-result-guards). A function with a block produces what its block
-does.
+block's marked result is; the expression after an unmarked `=>` must produce a
+value, and it is a runtime error if it does not, unless the function has an
+[optional result guard](#optional-result-guards). A function with a block
+produces what its block does. Either way, a `return` (see below) is not held to
+what a `=>` is.
 
 Evaluating a function expression makes a new
 [function](../../src/flan-system/skeletons/core/base/Function.flan), an object
@@ -269,12 +269,17 @@ alone with `void`, <code>return <i>expression</i></code> with the expression's
 value, and <code>return ?<i>operand</i></code> with the operand's value, or
 `void` where it produces `void`. A value which produces `void` is an error, as
 for any argument: `return void` is one, like `return f()` where `f` gives no
-value (`return ?void` is legal, and says what `return` alone says). Its value
-follows it as a `break`'s does (see [`while`](./blocks.md#while)), so a `return`
-followed by a line break returns `void`, as in JS. A `return` refers to the
-innermost function written around it, never to one which only calls the function
-it is in; with no function around it, it is a syntax error. A function whose
-body uses `return` makes the
+value (`return ?void` is legal, and says what `return` alone says). What a call
+gives by a `return` is up to that `return`, and to the function's [result
+guard](#result-guards) if it has one. Nothing which the `return` leaves has a
+say in it, a `=>` which must give a value included: a call of the function
+`fn (x) => x ? (return) : 1` produces `void` where `x` is `true`.
+
+A `return`'s value follows it as a `break`'s does (see
+[`while`](./blocks.md#while)), so a `return` followed by a line break returns
+`void`, as in JS. A `return` refers to the innermost function written around it,
+never to one which only calls the function it is in; with no function around it,
+it is a syntax error. A function whose body uses `return` makes the
 [breaker](../../src/flan-system/skeletons/core/base/Breaker.flan) `return`
 invokes on each call; one whose body does not makes none.
 
@@ -295,8 +300,13 @@ $ flan
 @fromLoop
 > (fn () { return })() ?? @none
 @none
+> const half = fn (n) { if ((n % 2) != 0) { return }; => n / 2 }
+> half(6)
+3
+> half(7) ?? @odd
+@odd
 > return 1
-(entry #7):1:1: Cannot use `return` outside a function.
+(entry #10):1:1: Cannot use `return` outside a function.
 ```
 
 A named `break` reaches out of a function: a function made inside a
@@ -468,18 +478,19 @@ bound in the scope around it.) As in every
 Because a named result guard states that the call produces a value, producing
 `void` from such a function is an error:
 
-* Where the parse can see the function has no result -- a bare `return` (with
-  no value) inside a function with a named result guard, or a block body with
-  no `=>` result and no `return` -- it is a syntax error, except for a body
-  that plainly throws: a `throw`, an unnamed block containing one, or an
-  `if`/`else` or `try` each of whose ways throws. Other bodies that never
-  finish normally (such as a `while` loop, a named `block`, a call to a helper
-  that always throws, or a named `break` out of the function) are not exempt.
+* Where one of the things that give the function's result says by itself that it
+  gives none, it is a syntax error: a bare `return` (with no value), a `return`
+  of `void`, or a `=>` of `void`, with a `?` or not (`return ?void`, `=> void`).
+* So it is where the parse can see that the function has no result: a block body
+  with no `=>` result and no `return`, except for a body that plainly throws: a
+  `throw`, an unnamed block containing one, or an `if`/`else` or `try` each of
+  whose ways throws. Other bodies that never finish normally (such as a `while`
+  loop, a named `block`, a call to a helper that always throws, or a named
+  `break` out of the function) are not exempt.
 * Otherwise -- for example, falling off the end of a block that only returns
-  in an `if`, or returning `void` via `=> ?x`, `return ?x`, or `=> void` --
-  producing `void` is a runtime error, ``Cannot return `void` from this
-  function.`` ([`VoidResult`](./errors.md#voidresult)), located at the result
-  guard.
+  in an `if`, or returning `void` via `=> ?x` or `return ?x` -- producing `void`
+  is a runtime error, ``Cannot return `void` from this function.``
+  ([`VoidResult`](./errors.md#voidresult)), located at the result guard.
 
 ```console
 $ flan
@@ -498,6 +509,8 @@ $ flan
 (entry #5):1:19-21: Cannot return `void` from this function.
 > fn f() :: Int { return }
 (entry #8):1:17: Cannot use `return` without a value in this function.
+> fn g() :: Int { => ?void }
+(entry #9):1:17: Cannot use `=>` without a value in this function.
 ```
 
 ### Optional result guards
@@ -718,8 +731,12 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   [function](#functions) around it, in its body. Located at the
   word.
 * ``Cannot use `return` without a value in this function.`` -- A bare
-  `return` inside a function with a [named result guard](#named-result-guards).
-  Located at `return`.
+  `return`, or one of `void` (`return void`, `return ?void`), inside a function
+  with a [named result guard](#named-result-guards). Located at `return`.
+* ``Cannot use `=>` without a value in this function.`` -- A `=>` of `void`
+  (`=> void`, `=> ?void`), as the body of a function with a [named result
+  guard](#named-result-guards) or as the final statement of its body block.
+  Located at `=>`.
 * ``Cannot use `?` before the name of an argument which has a guard: write it
   before the guard, right after the `::`.`` -- A `?` before the name, or the
   placeholder, of a declared argument with a

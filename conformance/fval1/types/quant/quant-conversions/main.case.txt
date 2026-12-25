@@ -5,53 +5,53 @@
 #
 
 $ fvi --write-format=compact < source-1.fval
-#quant[epochDay:7]
+#quant(epochDay:7)
 --
 
 $ fvi --write-format=compact < source-2.fval
-#quant[epochDay:7]
+#quant(epochDay:7)
 --
 
 $ fvi --write-format=compact < source-3.fval
-#quant[epochDay:7]
+#quant(epochDay:7)
 --
 
 $ fvi --write-format=compact < source-4.fval
-#quant[x:7]
+#quant(x:7)
 --
 
 $ fvi --write-format=compact < source-5.fval
-#quant[x:255]
+#quant(x:255)
 --
 
 $ fvi --write-format=compact < source-6.fval
-#quant[x:-10]
+#quant(x:-10)
 --
 
 $ fvi --write-format=compact < source-7.fval
-#quant[x:1000000]
+#quant(x:1000000)
 --
 
 $ fvi --write-format=compact < source-8.fval
-#quant[x:1000.0]
+#quant(x:1000.0)
 --
 
 $ fvi --write-format=compact < source-9.fval
-#quant[x:0.5]
+#quant(x:0.5)
 --
 
 $ fvi --write-format=compact < source-10.fval
-#quant[x:-0.0]
+#quant(x:-0.0)
 --
 
 $ fvi --write-format=compact < source-11.fval
-#quant[x:infinity]
+#quant(x:infinity)
 --
 
 $ fvi --write-format=compact < source-12.fval
-#quant[x:1000.0]
+#quant(x:1000.0)
 --
 
 $ fvi --write-format=indented < source-13.fval
-#quant[epochDay: 7]
+#quant(epochDay: 7)
 --

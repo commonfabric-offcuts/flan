@@ -27,7 +27,7 @@ const bodyOf = (text) =>
  * @returns {?BreakPaths} What it finds.
  */
 const pathsOf = (block) =>
-  BreakPaths.of(block, TailBreaks.of(block)?.calls ?? new Set());
+  BreakPaths.of(block, TailBreaks.of(block, true)?.calls ?? new Set());
 
 // A literal `int`.
 const lit = (/** @type {number} */ n) => Literal.of(new FabricInt(BigInt(n)));

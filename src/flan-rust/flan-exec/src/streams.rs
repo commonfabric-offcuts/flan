@@ -8,7 +8,7 @@ use std::fmt;
 use std::io::{self, Read};
 use std::sync::{Arc, Mutex};
 
-use flan_data_model::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
+use flan_data_model::{MAX_BLOB_LENGTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use flan_fval1::{ByteChunkSource, StreamOrigin};
 use flan_util::{Wtf8String, Wtf8Text};
 use num_bigint::BigInt;
@@ -337,7 +337,7 @@ impl InputStreamState {
         }
         let mut out = Vec::with_capacity(count.min(REWIND_BLOCK_SIZE));
         let mut chunk = [0u8; REWIND_BLOCK_SIZE];
-        while out.len() < count {
+        while out.len() < count && out.len() <= MAX_BLOB_LENGTH {
             let want = (count - out.len()).min(REWIND_BLOCK_SIZE);
             let n = self
                 .source
@@ -349,6 +349,7 @@ impl InputStreamState {
             }
             out.extend_from_slice(&chunk[..n]);
         }
+        check_blob_len(out.len())?;
         if out.is_empty() {
             Ok(None)
         } else {
@@ -384,25 +385,17 @@ impl InputStreamState {
 
     /// Reads all remaining bytes until EOF, returning an empty `Vec` at EOF.
     pub(crate) fn read_all(&mut self, path: &Wtf8String) -> Result<Vec<u8>, EvalError> {
-        self.check_open(path)?;
-        let mut out = Vec::new();
-        if self.eof {
-            return Ok(out);
-        }
-        let mut chunk = [0u8; REWIND_BLOCK_SIZE];
-        loop {
-            let n = self
-                .source
-                .read(&mut chunk)
-                .map_err(|e| Self::map_read_error(path, e))?;
-            if n == 0 {
-                self.eof = true;
-                break;
-            }
-            out.extend_from_slice(&chunk[..n]);
-        }
-        Ok(out)
+        Ok(self.read_bytes(usize::MAX, path)?.unwrap_or_default())
     }
+}
+
+/// Reports `BlobTooLong` if a `blob` may not have `len` bytes. A reader of any number of
+/// them checks once it has read more than may be.
+fn check_blob_len(len: usize) -> Result<(), EvalError> {
+    if len > MAX_BLOB_LENGTH {
+        return Err(EvalError::Runtime(RuntimeError::blob_too_long()));
+    }
+    Ok(())
 }
 
 /// Handle to a Flan `InputStream` (`stdin` or an opened read file).
@@ -1115,13 +1108,14 @@ impl RewindableState {
             return Ok(Some(first));
         }
         let mut out = first;
-        while out.len() < limit {
+        while out.len() < limit && out.len() <= MAX_BLOB_LENGTH {
             let Some(chunk) = self.view_at(self.cursor + out.len(), limit - out.len(), path)?
             else {
                 break;
             };
             out.extend_from_slice(&chunk);
         }
+        check_blob_len(out.len())?;
         self.consume(out.len());
         Ok(Some(out))
     }
@@ -1185,13 +1179,14 @@ impl RewindableState {
             return Ok(bytes);
         }
         let mut out = Vec::new();
-        loop {
+        while out.len() <= MAX_BLOB_LENGTH {
             let Some(chunk) = self.view_at(self.cursor + out.len(), REWIND_BLOCK_SIZE, path)?
             else {
                 break;
             };
             out.extend_from_slice(&chunk);
         }
+        check_blob_len(out.len())?;
         self.consume(out.len());
         Ok(out)
     }

@@ -18,14 +18,14 @@ $ fvi --no-read --write-format=compact 'import { build } from core:implementatio
 --
 
 $ fvi --no-read --write-format=compact 'import { limits } from core:implementation; limits.map(fn (-, v) => v.class.name)'
-{arrayLength:@Int,comparisonDepth:@Int,fvj1:@Record,intBits:@Int,nestingDepth:@Int,recursionDepth:@Int,sourceNestingDepth:@Int,stringLength:@Int,symbolLength:@Int}
+{arrayLength:@Int,blobLength:@Int,comparisonDepth:@Int,fvj1:@Record,intBits:@Int,nestingDepth:@Int,recursionDepth:@Int,sourceNestingDepth:@Int,stringLength:@Int,symbolLength:@Int}
 --
 
 # The limits of the language and of the data model: the figures checked
 # against (past which the run ends, as errors-try.case.txt shows), and the
 # guarantees for recursion and source nesting.
 $ fvi --no-read --write-format=compact 'import { limits } from core:implementation; limits.filter(fn (k, -) => (k != @fvj1) && (k != @stringLength))'
-{arrayLength:4294967295,comparisonDepth:512,intBits:524288,nestingDepth:512,recursionDepth:256,sourceNestingDepth:64,symbolLength:1024}
+{arrayLength:4294967295,blobLength:4294967295,comparisonDepth:512,intBits:524288,nestingDepth:512,recursionDepth:256,sourceNestingDepth:64,symbolLength:1024}
 --
 
 # `fvj1` holds the FVJ1 guarantees (fvj1.md, "Implementation guarantees"),

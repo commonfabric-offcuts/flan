@@ -136,7 +136,7 @@ fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b@1"}}
 --
 
 source-17.fval:
-#quant[epochNsec: 1700000000000000000]
+#quant(epochNsec: 1700000000000000000)
 --
 
 $ fvi --write-format=fvj1 < source-17.fval
@@ -148,11 +148,11 @@ fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-18.fvj1
-#quant[epochNsec:1700000000000000000]
+#quant(epochNsec:1700000000000000000)
 --
 
 source-19.fval:
-#quant[epochDay: 20000]
+#quant(epochDay: 20000)
 --
 
 $ fvi --write-format=fvj1 < source-19.fval
@@ -160,7 +160,7 @@ fvj1:{"/EpochDay@1":"TiA"}
 --
 
 source-20.fval:
-#quant[durationNsec: -1]
+#quant(durationNsec: -1)
 --
 
 $ fvi --write-format=fvj1 < source-20.fval
@@ -168,7 +168,7 @@ fvj1:{"/DurationNsec@1":"_w"}
 --
 
 source-21.fval:
-#quant[durationDay: 0]
+#quant(durationDay: 0)
 --
 
 $ fvi --write-format=fvj1 < source-21.fval

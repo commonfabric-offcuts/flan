@@ -113,10 +113,10 @@ export class ProblemCatalog {
    * not completed (see {@link #endsRun}).
    */
   static #ENDS_RUN = new Set([
-    'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'ObjectNotReady',
-    'TextTooLong', 'ThrowCauseNotError', 'ThrowKeywordUnknown',
-    'ThrowStackNotArray', 'ThrowStackNotWellFormed', 'ThrowWrongValue',
-    'WrittenTooDeep', 'WrittenTooLong'
+    'ArrayTooLong', 'BlobTooLong', 'ComparedTooDeep', 'IntTooLarge',
+    'ObjectNotReady', 'TextTooLong', 'ThrowCauseNotError',
+    'ThrowKeywordUnknown', 'ThrowStackNotArray', 'ThrowStackNotWellFormed',
+    'ThrowWrongValue', 'WrittenTooDeep', 'WrittenTooLong'
   ]);
 
   /**
@@ -471,6 +471,9 @@ export class ProblemCatalog {
         (f) => `The method \`${method(f.methodName)}\` converting to class`
           + ` \`${text(f.toClassName)}\` produced ${value(f)}.`],
 
+      ['BlobTooLong', 'max:int',
+        (f) => `Blob too long: more than ${f.max} bytes.`],
+
       ['BorderWithoutWidth', '',
         () => 'Cannot use a `border` palette entry without a print option'
           + ' `width` of a number of columns.'],
@@ -622,7 +625,7 @@ export class ProblemCatalog {
       ['Fvj1TagIsQuantForm', 'tag:symbol unit:symbol',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1: the`
           + ` tag is FVJ1's form of a \`quant\`, written`
-          + ` \`#quant[${text(f.unit)}: <int>]\`.`],
+          + ` \`#quant(${text(f.unit)}: <int>)\`.`],
 
       ['Fvj1TagIsStandardType', 'tag:symbol',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1: the`

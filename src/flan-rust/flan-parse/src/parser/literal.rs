@@ -187,7 +187,7 @@ impl<'a> Parser<'a> {
                         });
                         return Ok(Step::Call(Task::BlockBody {
                             closer: Some("}"),
-                            no_result: false,
+                            result_kind: None,
                         }));
                     }
                     return self.begin_record(token, parent_depth, stack);
@@ -367,7 +367,16 @@ impl<'a> Parser<'a> {
         open_pos: usize,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        let open_bracket = self.expect_punct("[", None)?;
+        let open_bracket = match kind {
+            PairFormKind::Quant => {
+                let next = self.lexer.peek_token();
+                if next.is_punct("[") {
+                    return Err(SyntaxError::quant_in_brackets(self.loc(next.pos)).into());
+                }
+                self.expect_punct("(", None)?
+            }
+            PairFormKind::Hash => self.expect_punct("[", None)?,
+        };
         let tag_tok = self.lexer.next_in_tag_place()?;
         if tag_tok.is_punct("(") {
             stack.push(ParseFrame::ValuePairForm {
@@ -424,7 +433,7 @@ impl<'a> Parser<'a> {
         });
         Ok(Step::Call(Task::Expr {
             in_list: false,
-            closer: Some("]"),
+            closer: Some(pair_form_closer(kind)),
             comma_ends: false,
             given: None,
         }))
@@ -453,7 +462,7 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(val_pe) = ret else {
                     unreachable!();
                 };
-                self.expect_punct("]", None)?;
+                self.expect_punct(pair_form_closer(kind), None)?;
                 self.lexer.resume_at_line_breaks(open_bracket_pos);
                 let span = self.span_from(open_pos);
                 if let PickleTag::Static { tag: ref tag_s, .. } = tag
@@ -1848,4 +1857,13 @@ fn push_record_entry(
         val_span,
         span: entry_span,
     });
+}
+
+/// Returns what ends a form of the given kind: a `quant`'s two parts are in parentheses, and
+/// a hash's, whose second part is a sequence, are in brackets.
+fn pair_form_closer(kind: PairFormKind) -> &'static str {
+    match kind {
+        PairFormKind::Quant => ")",
+        PairFormKind::Hash => "]",
+    }
 }

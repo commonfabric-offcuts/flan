@@ -71,11 +71,11 @@ $ fvi --no-read --write-format=compact '[+0.0, -0.0, +infinity, -infinity]'
 --
 
 $ fvi --no-read --write-format=compact \
-  '#quant[m: -1]; #quant[m: +1.5]; #quant[m: -infinity]; #quant[m: +infinity]'
-#quant[m:-1]
-#quant[m:1.5]
-#quant[m:-infinity]
-#quant[m:infinity]
+  '#quant(m: -1); #quant(m: +1.5); #quant(m: -infinity); #quant(m: +infinity)'
+#quant(m:-1)
+#quant(m:1.5)
+#quant(m:-infinity)
+#quant(m:infinity)
 --
 
 #

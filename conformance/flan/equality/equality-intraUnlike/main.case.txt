@@ -57,7 +57,7 @@ false
 "after"
 --
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant[m: 1.0], #quant[s: 1.0]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant(m: 1.0), #quant(s: 1.0)); "after"'
 "before"
 --
 stderr:
@@ -65,7 +65,7 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant[m: 1], #quant[m: 1.0]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#quant(m: 1), #quant(m: 1.0)); "after"'
 "before"
 --
 stderr:
@@ -117,28 +117,28 @@ $ fvi --no-read --write-format=compact '(#T@1(1))."op =="(#U@1(1))'
 false
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant[s: 1.0], #quant[m: 1.0])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant(s: 1.0), #quant(m: 1.0))'
 --
 stderr:
 (program):1:1-53: Cannot compare quants of different units: `s`, `m`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '(#quant[m: 1.0])."op =="(#quant[s: 1.0])'
+$ fvi --no-read --write-format=compact '(#quant(m: 1.0))."op =="(#quant(s: 1.0))'
 --
 stderr:
 (program):1:1-40: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant[m: 1.0], #quant[m: 1])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix !="(#quant(m: 1.0), #quant(m: 1))'
 --
 stderr:
 (program):1:1-51: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '(#quant[m: 1])."op =="(#quant[m: 1.0])'
+$ fvi --no-read --write-format=compact '(#quant(m: 1))."op =="(#quant(m: 1.0))'
 --
 stderr:
 (program):1:1-38: Cannot compare a value of class `Int` with one of class `Float`.
@@ -207,7 +207,7 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix =="([#T@1(1)], [#U@1(1
 false
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix =="([#quant[m: 1.0]], [#quant[s: 2.0]])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="([#quant(m: 1.0)], [#quant(s: 2.0)])'
 false
 --
 

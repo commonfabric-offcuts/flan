@@ -183,7 +183,7 @@ describe('parseOne()', () => {
     expect(tagOf('#A.b_c.D_@2 [1]')).toBe('A.b_c.D_@2');
     expect(tagOf('#base64 [my_hash: AA]')).toBe('my_hash');
     expect(tagOf('#0x [_: 00]')).toBe('_');
-    expect(compact('#quant[si.meter_x@1: 1]')).toBe('#quant[si.meter_x@1:1]');
+    expect(compact('#quant(si.meter_x@1: 1)')).toBe('#quant(si.meter_x@1:1)');
     expect(tagOf(`#_${'_'.repeat(99)}@1(1)`)).toBe(`${'_'.repeat(100)}@1`);
   });
 
@@ -212,7 +212,7 @@ describe('parseOne()', () => {
     ${'[#x.y(1)]'}               | ${'1:3: Cannot use the pickle tag `x.y` in FVAL1: it is not a valid type tag.'}
     ${'#_x(1)'}                  | ${'1:2: Cannot use the pickle tag `_x` in FVAL1: it is not a valid type tag.'}
     ${'#base64_x[AA]'}           | ${'1:2: Cannot use the pickle tag `base64_x` in FVAL1: it is not a valid type tag.'}
-    ${'#quant_[x: 1]'}           | ${'1:2: Cannot use the pickle tag `quant_` in FVAL1: it is not a valid type tag.'}
+    ${'#quant_(x: 1)'}           | ${'1:2: Cannot use the pickle tag `quant_` in FVAL1: it is not a valid type tag.'}
     ${'#base64 [_x.y: AA]'}      | ${'1:10: Cannot use the hash tag `_x.y` in FVAL1: it is not a valid tag.'}
   `('throws a syntax error for $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -516,16 +516,16 @@ describe('`quant` values', () => {
 
   test.each`
     text                                  | unit                     | value
-    ${'#quant[epochDay: 7]'}              | ${'epochDay'}            | ${7n}
-    ${'#quant [ epochDay : 0x7 ]'}        | ${'epochDay'}            | ${7n}
-    ${'#quant/*c*/[//c\nx/*c*/:/*c*/-5]'} | ${'x'}                   | ${-5n}
-    ${'#quant[x: 7.0]'}                   | ${'x'}                   | ${7}
-    ${'#quant[x: -0.0]'}                  | ${'x'}                   | ${-0}
-    ${'#quant[x: nan]'}                   | ${'x'}                   | ${NaN}
-    ${'#quant[x: -infinity]'}             | ${'x'}                   | ${-Infinity}
-    ${'#quant[x: +1_000]'}                | ${'x'}                   | ${1000n}
-    ${'#quant[com.example.Furlong@2: 3]'} | ${'com.example.Furlong@2'} | ${3n}
-    ${'#quant[quant: 0]'}                 | ${'quant'}               | ${0n}
+    ${'#quant(epochDay: 7)'}              | ${'epochDay'}            | ${7n}
+    ${'#quant ( epochDay : 0x7 )'}        | ${'epochDay'}            | ${7n}
+    ${'#quant/*c*/(//c\nx/*c*/:/*c*/-5)'} | ${'x'}                   | ${-5n}
+    ${'#quant(x: 7.0)'}                   | ${'x'}                   | ${7}
+    ${'#quant(x: -0.0)'}                  | ${'x'}                   | ${-0}
+    ${'#quant(x: nan)'}                   | ${'x'}                   | ${NaN}
+    ${'#quant(x: -infinity)'}             | ${'x'}                   | ${-Infinity}
+    ${'#quant(x: +1_000)'}                | ${'x'}                   | ${1000n}
+    ${'#quant(com.example.Furlong@2: 3)'} | ${'com.example.Furlong@2'} | ${3n}
+    ${'#quant(quant: 0)'}                 | ${'quant'}               | ${0n}
   `('reads $text', ({ text, unit, value }) => {
     expect(Fval1Parser.parseOne(text).equals(quant(unit, value))).toBe(true);
     expect(Fval1Parser.parseOne(text.split('')[Symbol.iterator]())
@@ -544,30 +544,31 @@ describe('`quant` values', () => {
 
   test('reads a `quant` as no level of nesting', () => {
     const MAX  = FormatLimits.MAX_DEPTH;
-    const text = `${'['.repeat(MAX)}#quant[x: 1]${']'.repeat(MAX)}`;
+    const text = `${'['.repeat(MAX)}#quant(x: 1)${']'.repeat(MAX)}`;
 
-    expect(compact(text)).toBe(text.replace('#quant[x: 1]', '#quant[x:1]'));
+    expect(compact(text)).toBe(text.replace('#quant(x: 1)', '#quant(x:1)'));
   });
 
   test.each`
     text                         | message
-    ${'#quant'}                  | ${'1:7: Expected `[`.'}
-    ${'#quant(1)'}               | ${'1:7: Unexpected token `(`; expected `[`.'}
-    ${'#quant []'}               | ${'1:9: Unexpected token `]`; expected a unit.'}
-    ${'#quant[x]'}               | ${'1:9: Unexpected token `]`; expected `:`.'}
-    ${'#quant[x:]'}              | ${'1:10: Unexpected token `]`; expected a number.'}
-    ${'#quant[x: 1 2]'}          | ${'1:13: Unexpected token `2`; expected `]`.'}
-    ${'#quant[x: "1"]'}          | ${'1:11: Unexpected token `"1"`; expected a number.'}
-    ${'#quant[x: true]'}         | ${'1:11: Unexpected token `true`; expected a number.'}
-    ${'#quant[x: (1)]'}          | ${'1:11: Unexpected token `(`; expected a number.'}
-    ${'#quant[(x): 1]'}          | ${'1:8: Unexpected token `(`; expected a unit.'}
-    ${'#quant["x": 1]'}          | ${'1:8: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.'}
-    ${'#quant[a.b: 1]'}          | ${'1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.'}
-    ${'#quant[x@0: 1]'}          | ${'1:8: Invalid tag version: `x@0`.'}
-    ${'#quant[x: 007]'}          | ${'1:11: Invalid number: `007`.'}
-    ${'#quant[x: 1e400]'}        | ${'1:11: Number out of range: `1e400`.'}
-    ${'# quant[x: 1]'}           | ${'1:2: Expected a tag.'}
-    ${'#Quant[x: 1]'}            | ${'1:2: Cannot use the pickle tag `Quant` in FVAL1: it is not a valid type tag.'}
+    ${'#quant'}                  | ${'1:7: Expected `(`.'}
+    ${'#quant {}'}               | ${'1:8: Unexpected token `{`; expected `(`.'}
+    ${'#quant[x: 1]'}            | ${'1:7: Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.'}
+    ${'#quant ()'}               | ${'1:9: Unexpected token `)`; expected a unit.'}
+    ${'#quant(x)'}               | ${'1:9: Unexpected token `)`; expected `:`.'}
+    ${'#quant(x:)'}              | ${'1:10: Unexpected token `)`; expected a number.'}
+    ${'#quant(x: 1 2)'}          | ${'1:13: Unexpected token `2`; expected `)`.'}
+    ${'#quant(x: "1")'}          | ${'1:11: Unexpected token `"1"`; expected a number.'}
+    ${'#quant(x: true)'}         | ${'1:11: Unexpected token `true`; expected a number.'}
+    ${'#quant(x: (1))'}          | ${'1:11: Unexpected token `(`; expected a number.'}
+    ${'#quant((x): 1)'}          | ${'1:8: Unexpected token `(`; expected a unit.'}
+    ${'#quant("x": 1)'}          | ${'1:8: Cannot use the quant unit `"x"` in FVAL1: it is not a valid tag.'}
+    ${'#quant(a.b: 1)'}          | ${'1:8: Cannot use the quant unit `a.b` in FVAL1: it is not a valid tag.'}
+    ${'#quant(x@0: 1)'}          | ${'1:8: Invalid tag version: `x@0`.'}
+    ${'#quant(x: 007)'}          | ${'1:11: Invalid number: `007`.'}
+    ${'#quant(x: 1e400)'}        | ${'1:11: Number out of range: `1e400`.'}
+    ${'# quant(x: 1)'}           | ${'1:2: Expected a tag.'}
+    ${'#Quant(x: 1)'}            | ${'1:2: Cannot use the pickle tag `Quant` in FVAL1: it is not a valid type tag.'}
   `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FlanSyntaxError);
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -717,7 +718,7 @@ describe('parseNext()', () => {
     ${'#base64[]'}
     ${'#base64[AA ]'}
     ${'#base64[fid1: AA]'}
-    ${'#quant[m: 1]'}
+    ${'#quant(m: 1)'}
     ${'#a@1[]'}
     ${'#a@1{}'}
     ${'#.a()'}

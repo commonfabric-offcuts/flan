@@ -712,8 +712,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A bare `return` (with no value) inside a function whose result guard does
-   * not let it produce `void`.
+   * A `return` with no value, or with `void` for one, inside a function whose
+   * result guard does not let it produce `void`.
    *
    * @param {object} location Where the `return` is.
    * @returns {FlanSyntaxError} The error.
@@ -747,6 +747,18 @@ export class FlanSyntaxError extends FlanError {
   static resultInVoidFunction(location) {
     return new FlanSyntaxError(
       'Cannot give a result in this function.', location);
+  }
+
+  /**
+   * A result (of an arrow body, or a body block's final `=>`) which is `void`,
+   * in a function whose result guard does not let it produce that.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static voidResultWithResultGuard(location) {
+    return new FlanSyntaxError(
+      'Cannot use `=>` without a value in this function.', location);
   }
 
   /**
@@ -1352,6 +1364,18 @@ export class FlanSyntaxError extends FlanError {
   static fval1HashTagOutsideSyntax(text, location) {
     return new FlanSyntaxError(
       `Cannot use the hash tag \`${MessageText.visibleOf(text)}\` in FVAL1: it is not a valid tag.`,
+      location);
+  }
+
+  /**
+   * A `quant` whose unit and value are in brackets.
+   *
+   * @param {object} location Where the `[` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static quantInBrackets(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.',
       location);
   }
 

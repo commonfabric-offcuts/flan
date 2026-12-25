@@ -148,10 +148,12 @@ export class InputStreamState {
    *
    * @param {?string} path The calling stream's name, for errors, or `null`.
    * @returns {FabricBlob} The bytes, possibly none.
+   * @throws {FlanRuntimeError} Thrown if there are more than a `blob` may have,
+   *   as soon as that many are read.
    */
   readAll(path) {
     this.checkOpen(path);
-    this.#fillAll(path);
+    this.#fill(FabricBlob.MAX_LENGTH + 1, path);
 
     return this.#take(this.#available);
   }
@@ -184,9 +186,11 @@ export class InputStreamState {
    * @param {?string} path The calling stream's name, for errors, or `null`.
    * @returns {?FabricBlob} The bytes, or `null` if the input has already
    *   ended.
+   * @throws {FlanRuntimeError} Thrown if there are more than a `blob` may have,
+   *   as soon as that many are read.
    */
   readBytes(limit, path) {
-    this.#fill(limit, path);
+    this.#fill(Math.min(limit, FabricBlob.MAX_LENGTH + 1), path);
 
     if (this.#available === 0) {
       return null;
@@ -314,18 +318,6 @@ export class InputStreamState {
   }
 
   /**
-   * Reads from the source until the input ends.
-   *
-   * @param {?string} path The calling stream's name, for errors, or `null`.
-   * @throws {FlanRuntimeError} Thrown if the source fails to read.
-   */
-  #fillAll(path) {
-    while (this.#fill(this.#available + 1, path)) {
-      // Keep reading.
-    }
-  }
-
-  /**
    * Makes sure the buffer has room for a count of bytes after those it keeps,
    * moving them to its start or growing it as need be.
    *
@@ -392,8 +384,11 @@ export class InputStreamState {
    *
    * @param {number} count The count, at most {@link #available}.
    * @returns {FabricBlob} The bytes.
+   * @throws {FlanRuntimeError} Thrown if that is more than a `blob` may have.
    */
   #take(count) {
+    FabricBlob.checkLength(count);
+
     const bytes = this.#buffer.slice(this.#start, this.#start + count);
     const blob  = new FabricBlob(bytes);
 

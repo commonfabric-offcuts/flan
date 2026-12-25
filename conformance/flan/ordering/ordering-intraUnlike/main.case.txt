@@ -104,7 +104,7 @@ true
 "after"
 --
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(#quant[m: 1.0], #quant[s: 1.0]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(#quant(m: 1.0), #quant(s: 1.0)); "after"'
 "before"
 --
 stderr:
@@ -112,7 +112,7 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(#quant[m: 1], #quant[m: 1.0]); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix <"(#quant(m: 1), #quant(m: 1.0)); "after"'
 "before"
 --
 stderr:
@@ -246,42 +246,42 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#U@1(1), #T@1(1))
 @">"
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <="(#quant[m: 1.0], #quant[s: 1.0])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <="(#quant(m: 1.0), #quant(s: 1.0))'
 --
 stderr:
 (program):1:1-53: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix >"(#quant[m: 1.0], #quant[s: 1.0])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix >"(#quant(m: 1.0), #quant(s: 1.0))'
 --
 stderr:
 (program):1:1-52: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix >="(#quant[m: 1.0], #quant[s: 1.0])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix >="(#quant(m: 1.0), #quant(s: 1.0))'
 --
 stderr:
 (program):1:1-53: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#quant[m: 1.0], #quant[s: 1.0])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#quant(m: 1.0), #quant(s: 1.0))'
 --
 stderr:
 (program):1:1-54: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '(#quant[m: 1.0])."op <=>"(#quant[s: 1.0])'
+$ fvi --no-read --write-format=compact '(#quant(m: 1.0))."op <=>"(#quant(s: 1.0))'
 --
 stderr:
 (program):1:1-41: Cannot compare quants of different units: `m`, `s`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#quant[s: 1.0], #quant[m: 1.0]) ?? @unordered'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <=>"(#quant(s: 1.0), #quant(m: 1.0)) ?? @unordered'
 --
 stderr:
 (program):1:1-54: Cannot compare quants of different units: `s`, `m`.
@@ -358,7 +358,7 @@ $ fvi --no-read --write-format=compact 'intrinsics."infix <"([#T@1(1)], [#U@1(1)
 true
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix <"([#quant[m: 1.0]], [#quant[s: 2.0]])'
+$ fvi --no-read --write-format=compact 'intrinsics."infix <"([#quant(m: 1.0)], [#quant(s: 2.0)])'
 true
 --
 

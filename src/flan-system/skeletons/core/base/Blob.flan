@@ -29,6 +29,9 @@ addressed by zero-based index. It corresponds to JavaScript's `Uint8Array`, and
 to `FabricBytes` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
+A `blob` holds at most 2^32 - 1 bytes (see
+[limits](../../../../../docs/limits.md#arrays-blobs-and-integers)).
+
 Two `blob`s are
 [equal](../../../../../docs/flan/comparing.md#equality) when they have
 the same bytes in the same order.

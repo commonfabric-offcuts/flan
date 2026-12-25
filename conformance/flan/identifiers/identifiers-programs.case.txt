@@ -119,7 +119,7 @@ $ fvi --no-read --write-format=compact '{ _: @_x, a_b: #_x@1 [1] }[@_]'
 @_x
 --
 
-$ fvi --no-read --write-format=compact '#quant[a_b: 1].unit; #base64[_: AQ].tag'
+$ fvi --no-read --write-format=compact '#quant(a_b: 1).unit; #base64[_: AQ].tag'
 @a_b
 @_
 --
@@ -166,7 +166,7 @@ stderr:
 --
 exit 2
 
-$ fvi --no-read '#quant_[si: 1]'
+$ fvi --no-read '#quant_(si: 1)'
 --
 stderr:
 (program):1:2: The pickle tag `quant_` must be quoted: write `#"quant_"`.

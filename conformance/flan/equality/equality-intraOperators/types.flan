@@ -7,4 +7,4 @@
 [true == true, intrinsics."infix =="(true, true), true != false, intrinsics."infix !="(true, false)]
 [#0x[01 02] == #0x[01 02], intrinsics."infix =="(#0x[01 02], #0x[01 02]), #0x[01] != #0x[02], intrinsics."infix !="(#0x[01], #0x[02])]
 [#0x[h: 01] == #0x[h: 01], intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), #0x[h: 01] != #0x[h: 02], intrinsics."infix !="(#0x[h: 01], #0x[h: 02])]
-[#quant[m: 1] == #quant[m: 1], intrinsics."infix =="(#quant[m: 1], #quant[m: 1]), #quant[m: 1.0] != #quant[m: 2.0], intrinsics."infix !="(#quant[m: 1.0], #quant[m: 2.0])]
+[#quant(m: 1) == #quant(m: 1), intrinsics."infix =="(#quant(m: 1), #quant(m: 1)), #quant(m: 1.0) != #quant(m: 2.0), intrinsics."infix !="(#quant(m: 1.0), #quant(m: 2.0))]

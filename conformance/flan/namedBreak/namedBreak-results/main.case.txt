@@ -35,6 +35,37 @@ $ fvi --no-read --write-format=compact 'block k { break k 1; => 2 }; block k { b
 --
 
 #
+# A `break` with no value leaves at once, wherever it is, and the block produces
+# `void`. A result on its way which must be a value has no say in it, the
+# block's own among them. What needs a value of the block refuses it there.
+#
+
+$ flan noValue.flan
+14 of 14 give nothing
+--
+
+$ flan --eval 'fn f(x) => block k { if (x) { break k }; => 1 }; f(false); f(true)'
+--
+stderr:
+(program):1:12-47: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ flan --eval '=> block k { => { => (break k) } }'
+--
+stderr:
+(program):1:4-34: Cannot use an expression which produces `void` as the result of this block.
+--
+exit 1
+
+$ flan --eval 'const x = while (true) { break }; => x'
+--
+stderr:
+(program):1:11-32: Cannot use an expression which produces `void` as the value of a `const`.
+--
+exit 1
+
+#
 # What comes after the `break` is not evaluated.
 #
 

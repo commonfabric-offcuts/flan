@@ -10,9 +10,14 @@ import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
 
 /**
- * The parser, with no expressions but values between brackets.
+ * The parser, with no expressions but values between brackets or parentheses.
  */
 class ValuesParser extends LanguageValueParser {
+  /** @override */
+  _impl_parseExpression() {
+    return this._impl_parseBracketExpression();
+  }
+
   /** @override */
   _impl_parseBracketExpression() {
     return Literal.of(/** @type {*} */ (this.parseValue()), null);
@@ -93,12 +98,14 @@ describe('LanguageValueParser', () => {
   });
 
   test('leaves the expression inside a part to a subclass', () => {
-    expect(() => parse('[(1)]')).toThrow(FlanInternalError);
+    expect(() => new LanguageValueParser('[(1)]').parseValue())
+      .toThrow(FlanInternalError);
     expect(parse('[1]').typeName).toBe('array');
   });
 
   test('leaves the expression in a pickle payload\'s parentheses to a subclass', () => {
-    expect(() => parse('#Abc@1(1)')).toThrow(FlanInternalError);
+    expect(() => new LanguageValueParser('#Abc@1(1)').parseValue())
+      .toThrow(FlanInternalError);
     expect(parse('#Abc@1 [1]').typeName).toBe('pickle');
   });
 
@@ -135,11 +142,11 @@ describe('LanguageValueParser', () => {
 
   test.each`
     text                        | unit
-    ${'#quant [epochDay: 7]'}   | ${'epochDay'}
-    ${'#quant ["x-y": 7]'}      | ${'x-y'}
-    ${'#quant ["": 7]'}         | ${''}
-    ${'#quant [a.b: 7]'}        | ${'a.b'}
-    ${'#quant [a.b // c\n: 7]'} | ${'a.b'}
+    ${'#quant (epochDay: 7)'}   | ${'epochDay'}
+    ${'#quant ("x-y": 7)'}      | ${'x-y'}
+    ${'#quant ("": 7)'}         | ${''}
+    ${'#quant (a.b: 7)'}        | ${'a.b'}
+    ${'#quant (a.b // c\n: 7)'} | ${'a.b'}
   `('reads the `quant` unit of $text, beyond FVAL1 or not', ({ text, unit }) => {
     const expected = new FabricQuant(new FabricSymbol(unit), new FabricInt(7n));
 
@@ -148,12 +155,12 @@ describe('LanguageValueParser', () => {
 
   test.each`
     text                  | message
-    ${'#quant [x 1]'}     | ${'1:11: Unexpected token `1`; expected `:`.'}
+    ${'#quant (x 1)'}     | ${'1:11: Unexpected token `1`; expected `:`.'}
     ${'#hash [x 1]'}      | ${'1:10: Unexpected token `1`; expected `:`.'}
     ${'#hash [[1]: 1]'}   | ${'1:8: Unexpected token `[`; expected a tag.'}
     ${'#hash(1)'}         | ${'1:6: Unexpected token `(`; expected `[`.'}
-    ${'#quant(1)'}        | ${'1:7: Unexpected token `(`; expected `[`.'}
-    ${'#quant'}           | ${'1:7: Expected `[`.'}
+    ${'#quant [x: 1]'}    | ${'1:8: Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.'}
+    ${'#quant'}           | ${'1:7: Expected `(`.'}
   `('refuses a `quant` or a `#hash[...]` which is not whole: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FlanSyntaxError);
@@ -167,7 +174,7 @@ describe('LanguageValueParser', () => {
     ${'#Foo'}                 | ${'Foo'}
     ${'#Foo + 1'}             | ${'Foo'}
     ${'#foo-bar(1)'}          | ${'foo'}
-    ${'#Quant[x: 1]'}         | ${'Quant'}
+    ${'#Quant(x: 1)'}         | ${'Quant'}
     ${'#quants(1)'}           | ${'quants'}
     ${'#Base64[AA]'}          | ${'Base64'}
     ${'#base64s(1)'}          | ${'base64s'}
@@ -176,7 +183,7 @@ describe('LanguageValueParser', () => {
     ${'#a_b(1)'}              | ${'a_b'}
     ${'#base64_x[AQ]'}        | ${'base64_x'}
     ${'#base64_[AQ]'}         | ${'base64_'}
-    ${'#quant_[x: 1]'}        | ${'quant_'}
+    ${'#quant_(x: 1)'}        | ${'quant_'}
     ${`#${'a'.repeat(100)}`}  | ${'a'.repeat(100)}
     ${`#_${'_'.repeat(99)}`}  | ${'_'.repeat(100)}
   `('throws a syntax error for an unquoted pickle tag that is an identifier: $text', ({ text, tag }) => {

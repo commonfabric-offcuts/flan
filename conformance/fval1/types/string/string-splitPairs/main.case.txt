@@ -167,7 +167,7 @@ $ fvi --no-read --write-format=compact 'const h = fn (x) => x.hash(@flan); h("\u
 # or a unit too.
 #
 
-$ fvi --no-read --write-format=compact 'const why = fn (x) { try { x.hash(@fid1); return @hashed } catch (e) { return errors.messageOf(e) } }; why("\u{d83d, de00}"); why([{ a: @"\u{d83d, de00}" }]); why({ "\u{d83d, de00}": 1 }); why(#."\u{d83d, de00}"()); why(#.m("\u{d83d, de00}": 1)); why(#quant["\u{d83d, de00}": 1]); why("\u{d83d, ffff, de00}"); why("\u{de00, d83d}")'
+$ fvi --no-read --write-format=compact 'const why = fn (x) { try { x.hash(@fid1); return @hashed } catch (e) { return errors.messageOf(e) } }; why("\u{d83d, de00}"); why([{ a: @"\u{d83d, de00}" }]); why({ "\u{d83d, de00}": 1 }); why(#."\u{d83d, de00}"()); why(#.m("\u{d83d, de00}": 1)); why(#quant("\u{d83d, de00}": 1)); why("\u{d83d, ffff, de00}"); why("\u{de00, d83d}")'
 "Cannot hash a string with a split surrogate pair with `fid1`."
 "Cannot hash a string with a split surrogate pair with `fid1`."
 "Cannot hash a string with a split surrogate pair with `fid1`."
@@ -275,7 +275,7 @@ $ flan --eval 'const s = "\u{d83d, de00}"; => [s.hash(@flan), s.hash(@flan) == "
 ]
 --
 
-$ flan --eval 'import { messageOf } from core:errors; const why = fn (x) { try { x.hash(@fid1); return @hashed } catch (e) { return messageOf(e) } }; => [why("\u{d83d, de00}"), why(@"\u{d83d, de00}"), why({ "\u{d83d, de00}": 1 }), why(#."\u{d83d, de00}"()), why(#.m("\u{d83d, de00}": 1)), why(#quant["\u{d83d, de00}": 1]), why("\u{d83d, ffff, de00}"), why("\u{de00, d83d}")]'
+$ flan --eval 'import { messageOf } from core:errors; const why = fn (x) { try { x.hash(@fid1); return @hashed } catch (e) { return messageOf(e) } }; => [why("\u{d83d, de00}"), why(@"\u{d83d, de00}"), why({ "\u{d83d, de00}": 1 }), why(#."\u{d83d, de00}"()), why(#.m("\u{d83d, de00}": 1)), why(#quant("\u{d83d, de00}": 1)), why("\u{d83d, ffff, de00}"), why("\u{de00, d83d}")]'
 [
   "Cannot hash a string with a split surrogate pair with `fid1`.",
   "Cannot hash a string with a split surrogate pair with `fid1`.",

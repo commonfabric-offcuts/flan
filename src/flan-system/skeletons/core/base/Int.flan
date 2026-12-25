@@ -14,7 +14,7 @@ converts a `float` with no fractional part to one, as
 
 An `int` is an integer with no fixed bit width and no overflow: its magnitude
 may have any number of bits up to the language's [limit on
-integers](../../../../../docs/limits.md#arrays-and-integers), 2^19
+integers](../../../../../docs/limits.md#arrays-blobs-and-integers), 2^19
 (524,288), and a literal or a result past that is an error, never a value
 which wraps around. It corresponds to JavaScript's `BigInt`, which the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
@@ -135,7 +135,7 @@ call. These rules are shared by several of them:
   one of another class is a runtime error (``Cannot multiply a value of class
   `Int` and one of class `Float`.``).
 * **Size.** A result too large for an `int` is a runtime error (see
-  [limits](../../../../../docs/limits.md#arrays-and-integers)).
+  [limits](../../../../../docs/limits.md#arrays-blobs-and-integers)).
 * **Bits.** The bitwise methods read an `int` as an unbounded two's complement,
   as a JS `bigint` is: a non-negative value has infinitely many leading zero
   bits, and a negative one infinitely many leading one bits.

@@ -640,7 +640,7 @@ describe('spread entries', () => {
     ${'#...a [1]'}          | ${'1:2: Unexpected token `...`; expected a tag.'}
     ${'#0x[...]'}           | ${'1:5: Unexpected token `.`; expected hex digits, a tag, or `]`.'}
     ${'#base64[...]'}       | ${'1:9: Unexpected token `.`; expected base64 digits, a tag, or `]`.'}
-    ${'#quant[...: 1]'}     | ${'1:8: Unexpected token `...`; expected a unit.'}
+    ${'#quant(...: 1)'}     | ${'1:8: Unexpected token `...`; expected a unit.'}
     ${'...a'}               | ${'1:1: Unexpected token `...`; expected an expression.'}
     ${'(...a)'}             | ${'1:2: Unexpected token `...`; expected an expression.'}
     ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected an expression.'}

@@ -32,9 +32,10 @@ import { Arg } from '#x/Arg';
  * The syntax is `fn <name>?(<args>) (:: (<guard>|?<guard>|void))? <block>`, or
  * with `=> <expression>` in place of the block (for a function without
  * `:: void`).
- * A call must produce a value, unless the function may produce `void`
- * (`resultOpt`), as one written `=> ?<expression>`, or with a block (whose
- * own result says), may; a function with a `VarRef` `resultGuard` checks every
+ * A call's expression must produce a value, unless the function may produce
+ * `void` (`resultOpt`), as one written `=> ?<expression>`, or with a block
+ * (whose own result says), may; but a `return`, which leaves it, may give none.
+ * A function with a `VarRef` `resultGuard` checks every
  * result against that guard and rejects `void`, one with an `OptionalGuard`
  * checks every result which is a value against the guard inside it and may
  * produce `void`, and one with a `VoidGuard` always produces `void` (enforced

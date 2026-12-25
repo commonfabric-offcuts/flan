@@ -28,7 +28,7 @@ FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `hole` for an array's holes, `#`-tagged pickles, the
-`#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant[...]`
+`#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant(...)`
 form of a `quant`), the divergence is by design rather than by accident.
 The [differences from JavaScript and
 TypeScript](../../flan/differences-from-javascript.md) page collects the
@@ -121,6 +121,19 @@ and comments.
 Tokens such as numbers, strings, and identifiers are indivisible: no
 whitespace or comments may appear inside them. (Whitespace inside a
 string is, of course, part of the string, not a separator.)
+
+### Brackets, braces, and parentheses
+
+What encloses the parts of a value says what kind of parts they are, in FVAL1
+and in Flan alike:
+
+* **Brackets**, `[` and `]`, are for a sequence of things of one kind, however
+  many: an array's elements, and the bytes of a blob or a hash.
+* **Braces**, `{` and `}`, are for entries which each have a key: a record's.
+* **Parentheses**, `(` and `)`, are for the parts of a thing which each have a
+  place of their own: a message's arguments, the one unit and the one number of
+  a `quant`, and a pickle's payload. A payload which is an array or a record may
+  go without them, since it has its own brackets or braces.
 
 ## Output forms
 
@@ -278,7 +291,7 @@ hexDigit      ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
 base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"
                 | "-" | "_"
 
-quant         ::= "#" "quant" "[" tag ":" number "]"
+quant         ::= "#" "quant" "(" tag ":" number ")"
 number        ::= int | float
 
 array         ::= "[" "]" | "[" element ("," element)* "]"

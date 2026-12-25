@@ -32,6 +32,52 @@ $ fvi --no-read --write-format=compact 'fn f(x) { if (x) { return 1 } else { unu
 --
 
 #
+# A `return` with no value leaves at once, wherever it is, and the call
+# produces `void`. A result on its way which must be a value has no say in it,
+# since that's of what the result gives.
+#
+
+$ flan noValue.flan
+25 of 25 give nothing
+--
+
+$ flan --eval 'fn f(x) => x ? (return) : [1][1]; f(true); f(false)'
+--
+stderr:
+(program):1:12-32: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ flan --eval 'fn f(x) { => x ? (return) : [1][1] }; f(true); f(false)'
+--
+stderr:
+(program):1:14-34: Cannot use an expression which produces `void` as the result of this block.
+--
+exit 1
+
+#
+# So does one of what may be `void`, where it is.
+#
+
+$ flan --eval 'fn f(x) => x ? (return ?[1][1]) : 1; => [f(true) ?? @none, f(false)]'
+[
+  @none,
+  1
+]
+--
+
+#
+# What needs a value of the call refuses it there.
+#
+
+$ flan --eval 'fn f(x) => x ? (return) : 1; const y = f(true); => y'
+--
+stderr:
+(program):1:40-46: Cannot use an expression which produces `void` as the value of a `const`.
+--
+exit 1
+
+#
 # In a loop, beside one at the end; in a `try` whose `finally` runs on the
 # way out; and in a nested function, which ends only that function.
 #

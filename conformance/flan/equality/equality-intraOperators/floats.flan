@@ -1,7 +1,7 @@
 [nan == nan, nan != nan, nan :==: nan, nan :!=: nan]
 [-0.0 == 0.0, -0.0 != 0.0, -0.0 :==: 0.0, -0.0 :!=: 0.0]
 [nan == 1.0, nan != 1.0, infinity == infinity, -infinity != infinity]
-[#quant[m: nan] == #quant[m: nan], #quant[m: nan] != #quant[m: nan], #quant[m: nan] :==: #quant[m: nan]]
-[#quant[m: -0.0] == #quant[m: 0.0], #quant[m: -0.0] != #quant[m: 0.0], #quant[m: -0.0] :==: #quant[m: 0.0]]
+[#quant(m: nan) == #quant(m: nan), #quant(m: nan) != #quant(m: nan), #quant(m: nan) :==: #quant(m: nan)]
+[#quant(m: -0.0) == #quant(m: 0.0), #quant(m: -0.0) != #quant(m: 0.0), #quant(m: -0.0) :==: #quant(m: 0.0)]
 const n = nan
 [n == n, n != n]

@@ -65,6 +65,9 @@ pub const MAX_COMPARE_DEPTH: usize = 512;
 /// Maximum length of an `array`, holes included (`2^32 - 1`).
 pub const MAX_ARRAY_LENGTH: usize = u32::MAX as usize;
 
+/// Maximum number of bytes in a Flan `blob` (`2^32 - 1`).
+pub const MAX_BLOB_LENGTH: usize = u32::MAX as usize;
+
 /// Maximum bit length of an `int`'s magnitude (`2^19` bits).
 pub const MAX_INT_BITS: u64 = 524_288;
 
@@ -2042,6 +2045,20 @@ define_problems! {
         },
     },
 
+    /// A `blob` would exceed [`MAX_BLOB_LENGTH`] bytes.
+    BlobTooLong {
+        ends_run: true,
+        fields: {
+            /// The maximum permitted `blob` length.
+            max: Int = "max",
+        },
+        render: |f, out| {
+            out.push_str("Blob too long: more than ");
+            out.push_str(&f.max.to_string());
+            out.push_str(" bytes.");
+        },
+    },
+
     /// A `border` palette entry was used without a finite column `width`.
     BorderWithoutWidth {
         fields: {},
@@ -2423,9 +2440,9 @@ define_problems! {
         render: |f, out| {
             out.push_str("Cannot write a pickle tagged `");
             out.push_str(&content_of_wtf8(f.tag));
-            out.push_str("` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[");
+            out.push_str("` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant(");
             out.push_str(&content_of_wtf8(f.unit));
-            out.push_str(": <int>]`.");
+            out.push_str(": <int>)`.");
         },
     },
 
@@ -3126,6 +3143,14 @@ impl RuntimeError {
             max: BigInt::from(MAX_ARRAY_LENGTH),
         })
         .expect("MAX_ARRAY_LENGTH fits within MAX_INT_BITS")
+    }
+
+    /// Creates a `BlobTooLong` error for [`MAX_BLOB_LENGTH`].
+    pub fn blob_too_long() -> Self {
+        Self::try_new(Problem::BlobTooLong {
+            max: BigInt::from(MAX_BLOB_LENGTH),
+        })
+        .expect("MAX_BLOB_LENGTH fits within MAX_INT_BITS")
     }
 
     /// Creates an `IntTooLarge` error for [`MAX_INT_BITS`].

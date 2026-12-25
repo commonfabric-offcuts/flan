@@ -7,5 +7,5 @@
 [[1, 2] < [1, 3], [1, 2] <=> [1, 2], [hole, 1] < [0, 1], [[1], [2]] >= [[1], [1]], intrinsics."infix <"([1, 2], [1, 3]), intrinsics."infix <=>"([1, 2], [1, 2]), intrinsics."infix <"([hole, 1], [0, 1]), intrinsics."infix >="([[1], [2]], [[1], [1]])]
 [{ a: 1, b: 2 } < { a: 1, b: 3 }, { b: 1, a: 2 } <=> { a: 1, b: 2 }, intrinsics."infix <"({ a: 1, b: 2 }, { a: 1, b: 3 }), intrinsics."infix <=>"({ b: 1, a: 2 }, { a: 1, b: 2 })]
 [#T@1[1] < #T@1[2], #T@1[1] <=> #T@1[1], intrinsics."infix <"(#T@1[1], #T@1[2]), intrinsics."infix <=>"(#T@1[1], #T@1[1])]
-[#quant[m: 1] < #quant[m: 2], #quant[m: 1.0] <=> #quant[m: 1.0], intrinsics."infix <"(#quant[m: 1], #quant[m: 2]), intrinsics."infix <=>"(#quant[m: 1.0], #quant[m: 1.0])]
+[#quant(m: 1) < #quant(m: 2), #quant(m: 1.0) <=> #quant(m: 1.0), intrinsics."infix <"(#quant(m: 1), #quant(m: 2)), intrinsics."infix <=>"(#quant(m: 1.0), #quant(m: 1.0))]
 [#0x[h: 01] < #0x[h: 02], #0x[h: 01] > #0x[g: 01], #0x[h: 01] <=> #0x[h: 01], intrinsics."infix <"(#0x[h: 01], #0x[h: 02]), intrinsics."infix >"(#0x[h: 01], #0x[g: 01]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01])]
