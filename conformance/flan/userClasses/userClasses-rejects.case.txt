@@ -203,6 +203,20 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'let n = 1; class A { const f = fn () { n = 2 }; constructor(n) {} }'
+--
+stderr:
+(program):1:40: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'let n = 1; class A { const f = fn () { n += 2 }; constructor(n) {} }'
+--
+stderr:
+(program):1:40: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
 $ flan --eval 'class A { const y = h(); fn h() => 1 }'
 --
 stderr:

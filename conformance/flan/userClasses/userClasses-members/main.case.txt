@@ -120,6 +120,20 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'let y = 1; class O { class I { public f() { y = 2 } }; constructor(y) {} }'
+--
+stderr:
+(program):1:45: Cannot use `y` in member class `I`: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'class O { const x; class I { public f() => [x, y] }; constructor(x, y) {} }'
+--
+stderr:
+(program):1:48: Cannot use `y` in member class `I`: the constructor declares an argument of that name.
+--
+exit 1
+
 #
 # Where a member class may not be used: in the constructor before every
 # instance variable is assigned (its code reads them), in the static code

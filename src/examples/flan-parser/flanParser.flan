@@ -508,6 +508,20 @@ const CLASS_MISPLACED = """
   -"""
 
 ---
+The fields of a class's payload which have its members: in the order in which
+the checks of a program look at them, and in that in which the names which they
+use are looked for.
+---
+const CHECK_ORDER = [
+  @instanceVars, @instanceConstructor, @instanceMethods, @instanceFuncs,
+  @staticVars, @staticConstructor, @staticMethods, @staticFuncs
+]
+const USE_ORDER = [
+  @instanceVars, @staticVars, @instanceConstructor, @staticConstructor,
+  @instanceMethods, @instanceFuncs, @staticMethods, @staticFuncs
+]
+
+---
 The names which a `while` binds for the `break` and the `continue` of its block.
 ---
 const LOOP_BREAK = @"break break"
@@ -3806,26 +3820,26 @@ fn declaredIn(item :: Record) :: Record {
 }
 
 ---
-Gets what is in a class but for its superclass, in the order in which the checks
-of a program look at it.
+Gets what is in a class but for its superclass.
 
 * args:
   * payload: The class's node's payload.
+  * fields: The fields which have it, in the order to look at it in.
   * scope: What is bound in its code.
   * shared: The other fields which each item has.
 * returns: The items.
 ---
-fn membersOf(payload :: Record, scope :: Record, shared :: Record) :: Array {
-  const nodes = [
-    ...(payload[@instanceVars] ?? []),
-    payload[@instanceConstructor],
-    ...(payload[@instanceMethods] ?? []),
-    ...(payload[@instanceFuncs] ?? []),
-    ...(payload[@staticVars] ?? []),
-    payload[@staticConstructor],
-    ...(payload[@staticMethods] ?? []),
-    ...(payload[@staticFuncs] ?? [])
-  ]
+fn membersOf(
+  payload :: Record,
+  fields  :: Array,
+  scope   :: Record,
+  shared  :: Record
+) :: Array {
+  const nodes = [].concat(...fields.map(fn (-, field) {
+    const members = payload[field] ?? []
+
+    return (members instanceof Array) ? members : [members]
+  }))
 
   return itemsOf(nodes, scope, { ...shared, isMember: true, isNested: true })
 }
@@ -3850,10 +3864,12 @@ Gets what is in a node, for `walk()` to visit.
 
 * args:
   * item: The node's item.
+  * classFields: The fields of a class which have its members, in the order to
+    look at them in. By default, it is that in which the checks of a program do.
 * returns: The items of the nodes in it, in the order in which the checks of a
   program look at them.
 ---
-fn partsOf(item :: Record) :: Array {
+fn partsOf(item :: Record, :classFields :: ?Array) :: Array {
   const node    = item[@node]
   const tag     = node.tag
   const payload = node.payload
@@ -3894,7 +3910,9 @@ fn partsOf(item :: Record) :: Array {
   } else if (tag == @core.flan.ast.Class@1) {
     return [
       ...itemsOf([payload[@superclass]], scope, shared),
-      ...membersOf(payload, scopeOfClass(payload, scope), shared)
+      ...membersOf(
+        payload, classFields ?? CHECK_ORDER, scopeOfClass(payload, scope),
+        shared)
     ]
   } else if (tag == @core.flan.ast.Try@1) {
     return [
@@ -4769,22 +4787,29 @@ fn argumentProblemOf(side :: Record) :: ?Record {
   fn noteUses(nodes :: Array, scope :: Record, messageOf :: Function) :: void {
     nodes.forEach(fn (-, node) {
       walk({ :node, :scope }, fn (item) {
-        const part  = item[@node]
-        const ?name = ({
-          core.flan.ast.VarRef@1: true, core.flan.ast.VarSet@1: true
-        }[part.tag]?
-          ? part.payload[@name]
-          : void)
+        const part    = item[@node]
+        const payload = part.payload
+        const parts   = partsOf(item, classFields: USE_ORDER)
 
-        if (name? && argNames[name]? && !item[@scope][name]?) {
-          const ?message = messageOf(name, shownName(name.string))
+        if (part.tag == @core.flan.ast.VarSet@1) {
+          // The use of its variable comes after those in its expression.
+          const name = payload[@name].string
+
+          return [
+            ...parts, { ...item, node: varRefNode(name, ?payload[@span]) }
+          ]
+        } else if (part.tag == @core.flan.ast.VarRef@1) {
+          const name     = payload[@name]
+          const ?message = ((argNames[name]? && !item[@scope][name]?)
+            ? messageOf(name, shownName(name.string))
+            : void)
 
           if (message?) {
             note(message, startOf(part))
           }
         }
 
-        return partsOf(item)
+        return parts
       })
     })
   }

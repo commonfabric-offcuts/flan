@@ -1233,6 +1233,8 @@ impl<'a> Parser<'a> {
             .copied()
             .filter(|n| ivar_names.contains(*n))
             .collect();
+        let plain_arg_decls: HashSet<&FlanStringAtom> =
+            arg_decls.difference(&ivar_arg_decls).copied().collect();
 
         for init in inits {
             let is_member = matches!(init.value, Expr::Class(_));
@@ -1240,9 +1242,15 @@ impl<'a> Parser<'a> {
                 (Some(s), Some(l)) => self.any_var_ref_in_cp_range(&arg_decls, s, s + l),
                 _ => true,
             };
+            // A member class's code may use the instance variables, but for what
+            // runs as it is made, which is checked below.
+            let refused = if is_member {
+                &plain_arg_decls
+            } else {
+                &arg_decls
+            };
             if maybe_has_arg_ref
-                && let Some((ref_name, ref_span)) =
-                    first_free_occurrence_in(&init.value, &arg_decls)
+                && let Some((ref_name, ref_span)) = first_free_occurrence_in(&init.value, refused)
             {
                 if !ivar_names.contains(&ref_name) {
                     let shown = reference_text_of(&ref_name);
@@ -1258,7 +1266,7 @@ impl<'a> Parser<'a> {
                             "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
                         ),
                     );
-                } else if !is_member {
+                } else {
                     let shown = reference_text_of(&ref_name);
                     let cp = ref_span.start.or(init.span.start).unwrap_or(0);
                     self.note_class_problem(
@@ -1683,6 +1691,7 @@ fn first_free_occurrence_in(
         Stmt(&'a Statement),
         FnDef(&'a FnDef),
         Guard(&'a GuardRef),
+        Name(&'a FlanStringAtom, &'a Span),
         Shadow(FlanStringAtom),
         PushScope,
         PopScope,
@@ -1706,9 +1715,10 @@ fn first_free_occurrence_in(
                     top.insert(n);
                 }
             }
-            Work::Guard(g) => {
-                if targets.contains(&g.name) && !is_shadowed(&g.name, &scopes) {
-                    return Some((g.name.clone(), g.span.clone()));
+            Work::Guard(g) => stack.push(Work::Name(&g.name, &g.span)),
+            Work::Name(name, span) => {
+                if targets.contains(name) && !is_shadowed(name, &scopes) {
+                    return Some((name.clone(), span.clone()));
                 }
             }
             Work::FnDef(f) => {
@@ -1760,7 +1770,17 @@ fn first_free_occurrence_in(
                     }
                 }
                 Statement::Assign(a) => {
-                    stack.push(Work::Expr(&a.value));
+                    // An assignment refers to its variable, after what is in its
+                    // expression, but for a compound one, which begins by
+                    // reading it.
+                    let target = Work::Name(&a.name, &a.name_span);
+                    if a.op.is_some() {
+                        stack.push(Work::Expr(&a.value));
+                        stack.push(target);
+                    } else {
+                        stack.push(target);
+                        stack.push(Work::Expr(&a.value));
+                    }
                 }
                 Statement::Fn(f) => stack.push(Work::FnDef(f)),
                 Statement::Class(c) => {
@@ -1769,11 +1789,7 @@ fn first_free_occurrence_in(
                 Statement::Expr(e) => stack.push(Work::Expr(e)),
             },
             Work::Expr(expr) => match expr {
-                Expr::Var { name, span } => {
-                    if targets.contains(name) && !is_shadowed(name, &scopes) {
-                        return Some((name.clone(), span.clone()));
-                    }
-                }
+                Expr::Var { name, span } => stack.push(Work::Name(name, span)),
                 Expr::Literal { .. } | Expr::Void { .. } => {}
                 Expr::Block {
                     breaker,
