@@ -25,10 +25,10 @@ export class TextBuilder {
   /**
    * @type {string} The end of the text so far, pending pieces and all, which
    * says whether it could have the first part of a split surrogate pair there
-   * (see `FlanText.endsOpen()`). It is the last piece, but with what was before
-   * it too if it is all `U+FFFF`s, since such a piece leaves the
-   * text as open as it was. It is not looked at until the next piece comes, and
-   * then only if the answer may matter: see {@link #add}.
+   * (see `FlanText.endsOpen()`). It is the last piece, and what was before it
+   * too where that one is all `U+FFFF`s and so may leave the text open. It is
+   * not looked at until the next piece comes, and then only if the answer may
+   * matter: see {@link #add}.
    */
   #last = '';
 
