@@ -1,0 +1,63 @@
+import { flanCode, fval1, string } from core:dataFormats
+
+// Each stream has the blobs it's given, and then fails, as each rewind to a mark
+// does. The release of a mark makes many things, and keeps none.
+const streamOf = vats.make(flanCode.parse("""
+  fn fail(what) {
+    throw {
+      #app.Failed@1(fn () => what),
+      cause: new Error(#app.Cause@1(fn () => `cause of ${what}`))
+    }
+  }
+
+  class Mark {
+    public rewind() { fail("rewind") }
+
+    public release() {
+      let i = 0
+      while (i < 5000) { i = [fn () => i].length + i }
+    }
+  }
+
+  class Stream {
+    let blobs
+    constructor(blobs) {}
+
+    public "get location"() => { byte: 0, line: 1, column: 1 }
+    public mark() => new Mark()
+
+    public readSome(unused max) {
+      if (blobs.length == 0) { fail("read") }
+      const next = blobs[0]
+      blobs = blobs[1..]
+      return next
+    }
+  }
+
+  => fn (blobs) => new Stream(blobs)
+  """)).init()
+
+fn failureOf(f) => try { f(); => @none } catch (e) {
+  => [(e.problem.payload)(), (e.cause.problem.payload)()]
+}
+
+const lines = { split: @newlineTerminated }
+const separated = { split: @newlineSeparated }
+
+fval1.write(stdout, {
+  "first read":        failureOf(fn () => fval1.reader(streamOf([])).read()),
+  "later read":
+    failureOf(fn () => fval1.reader(streamOf([#0x[5b], #0x[31]])).read()),
+  "rewind":
+    failureOf(fn () => fval1.reader(streamOf([#0x[31 20 31]])).read()),
+  "line, read":
+    failureOf(fn () => string.reader(streamOf([]), ...: lines).read()),
+  "line, rewind":
+    failureOf(fn () => string.reader(streamOf([#0x[31 0a 31]]), ...: lines).read()),
+  "separated, read":
+    failureOf(fn () => string.reader(streamOf([]), ...: separated).read()),
+  "separated, rewind":
+    failureOf(
+      fn () => string.reader(streamOf([#0x[31 0a 31]]), ...: separated).read()
+    )
+})
