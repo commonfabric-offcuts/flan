@@ -5859,8 +5859,8 @@ class AssignmentChecker {
     const maker = payload[@staticConstructor]
 
     checkUses(
-      maker.payload[@expr], withVars, startOf(maker, here), making: name,
-      :words)
+      maker.payload[@expr], withVars, startOf(maker, here), isNested: true,
+      making: name, :words)
   }
 
   ---
@@ -5872,16 +5872,19 @@ class AssignmentChecker {
     * node: The part's node.
     * scope: What is bound where it is, but for the variables.
     * around: Where what is around it starts.
+    * isNested: Whether it is in the code of the member class which is being
+      made.
     * making: The name of the member class which is being made, if one is.
     * words: The words for what may be used only once every variable is
       assigned, by name. By default, they are those of the class.
   ---
   fn checkUses(
-    node    :: Pickle,
-    scope   :: Record,
-    around  :: Int,
-    :making :: ?Symbol,
-    :words  :: ?Record
+    node      :: Pickle,
+    scope     :: Record,
+    around    :: Int,
+    :isNested :: ?Boolean,
+    :making   :: ?Symbol,
+    :words    :: ?Record
   ) :: void {
     const helpers = words ?? helperWords
     const side    = isStatic ? "static" : "instance"
@@ -5889,7 +5892,7 @@ class AssignmentChecker {
       only in a statement of its body, or of a block of an `if` there.
       -"""
 
-    walk({ :node, :scope, start: around }, fn (item) {
+    walk({ :?isNested, :node, :scope, start: around }, fn (item) {
       const part    = item[@node]
       const tag     = part.tag
       const payload = part.payload

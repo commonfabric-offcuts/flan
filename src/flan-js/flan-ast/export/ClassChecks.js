@@ -1597,7 +1597,8 @@ export class ClassChecks {
       ...context,
       making:  name,
       helpers: new Map([...context.helpers, ...own]),
-      shadow:  new Set([...context.shadow,
+      // Its static initialization is its own code, though it runs here.
+      shadow:  new Set([...context.shadow, AstWalk.IN_CLASS,
         ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
     };
     for (const [i, v] of cls.staticVars.entries()) {

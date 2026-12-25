@@ -211,6 +211,33 @@ stderr:
 exit 1
 
 #
+# A member class's static code is its own, though it runs as the class around it
+# is made: `class` in it is the member class, and a `super(...)` in it is outside
+# the constructor.
+#
+
+$ flan --eval 'class A { static class d { static const d = class.d } }'
+--
+stderr:
+(program):1:45: Cannot use `class.d` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static { class.n } }; static const n = 1 }'
+--
+stderr:
+(program):1:37: Cannot use `class.n` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static { super() } } }'
+--
+stderr:
+(program):1:30: Cannot call `super(...)` outside the constructor.
+--
+exit 1
+
+#
 # The constructor: its arguments named like instance variables assign
 # them, an optional one only a `const ?` one's, so one named like a variable
 # with an initializer assigns it twice; nothing else in it declares an
