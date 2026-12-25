@@ -76,7 +76,7 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &Wtf8String) -> 
 
 /// Evaluates a unary prefix operator (`!`, `~`, `-`, `+`), matching
 /// `LanguageParser.#parsePrefixRest` (`(operand)."op <op>"()`).
-pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
+pub(crate) fn builtin_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue, RuntimeError> {
     match op {
         UnaryOp::Not => match val {
             RuntimeValue::Data(Value::Boolean(b)) => Ok(RuntimeValue::Data(Value::Boolean(!b))),
@@ -108,7 +108,7 @@ pub(crate) fn eval_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeValue
 /// coercion, instanceof, or comparison), matching `FabricIntrinsics`.
 ///
 /// Returns `Ok(None)` for `<=>` on unordered `nan` values (`void`).
-pub(crate) fn eval_binary(
+pub(crate) fn builtin_binary(
     op: BinaryOp,
     left: &RuntimeValue,
     right: &RuntimeValue,
@@ -143,9 +143,9 @@ pub(crate) fn eval_binary(
         }
         BinaryOp::Shl => eval_int_binary(left, right, "op <<", "shift", int_shl).map(Some),
         BinaryOp::Shr => eval_int_binary(left, right, "op >>", "shift", int_shr).map(Some),
-        BinaryOp::As => eval_as(left, right).map(Some),
+        BinaryOp::As => builtin_as(left, right).map(Some),
         BinaryOp::InstanceOf => {
-            eval_instanceof(left, right).map(|b| Some(RuntimeValue::Data(Value::Boolean(b))))
+            builtin_instanceof(left, right).map(|b| Some(RuntimeValue::Data(Value::Boolean(b))))
         }
         BinaryOp::DataEq => Ok(Some(RuntimeValue::Data(Value::Boolean(
             left.data_equals(right)?,
@@ -272,7 +272,7 @@ fn int_shr(a: &BigInt, b: &BigInt) -> Result<BigInt, RuntimeError> {
 }
 
 /// Evaluates `val instanceof cls` (`FabricIntrinsics."infix instanceof"`).
-pub(crate) fn eval_instanceof(
+pub(crate) fn builtin_instanceof(
     val: &RuntimeValue,
     cls: &RuntimeValue,
 ) -> Result<bool, RuntimeError> {
@@ -286,7 +286,7 @@ pub(crate) fn eval_instanceof(
 }
 
 /// Evaluates `val as cls` (`Coercion.coerce`).
-pub(crate) fn eval_as(
+pub(crate) fn builtin_as(
     val: &RuntimeValue,
     cls: &RuntimeValue,
 ) -> Result<RuntimeValue, RuntimeError> {
@@ -298,7 +298,7 @@ pub(crate) fn eval_as(
     if target.is_instance(val) {
         return Ok(val.clone());
     }
-    if let Some(converted) = eval_op_as(val, target)? {
+    if let Some(converted) = builtin_op_as(val, target)? {
         if !target.is_instance(&converted) {
             return Err(problem_err(Problem::AsWrongResult {
                 method_name: Wtf8String::from("op as"),
@@ -316,7 +316,7 @@ pub(crate) fn eval_as(
 
 /// Evaluates the built-in `val."op as"(target)` method (returning `Ok(None)`
 /// for `void` / no conversion).
-pub(crate) fn eval_op_as(
+pub(crate) fn builtin_op_as(
     val: &RuntimeValue,
     target: &ClassObject,
 ) -> Result<Option<RuntimeValue>, RuntimeError> {
@@ -836,7 +836,7 @@ fn intra_compare_symbol(cmp: IntraCompare) -> Option<RuntimeValue> {
 }
 
 /// Evaluates `target[key]`. Returns `Ok(None)` (`void`) when index/key is absent.
-pub(crate) fn eval_index(
+pub(crate) fn builtin_index(
     target: &RuntimeValue,
     key: &RuntimeValue,
 ) -> Result<Option<RuntimeValue>, RuntimeError> {
@@ -901,7 +901,7 @@ fn expect_record_key(key: &RuntimeValue) -> Result<&Wtf8Text, RuntimeError> {
 }
 
 /// Evaluates a getter access `target.name`.
-pub(crate) fn eval_getter(
+pub(crate) fn builtin_getter(
     target: &RuntimeValue,
     name: &Wtf8String,
 ) -> Result<Option<RuntimeValue>, EvalError> {
@@ -1110,7 +1110,7 @@ pub(crate) fn eval_getter(
 
 /// Evaluates a built-in method call `target.name(args..., keywords...)`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn eval_method_call(
+pub(crate) fn builtin_method(
     target: &RuntimeValue,
     name: &Wtf8String,
     args: &[RuntimeValue],
@@ -1131,7 +1131,7 @@ pub(crate) fn eval_method_call(
 
     // Handle `get <name>` invoked via method syntax `x."get length"()`.
     if let Some(getter_name) = name.strip_prefix("get ") {
-        let res = eval_getter(target, &getter_name)?;
+        let res = builtin_getter(target, &getter_name)?;
         check_arg_count(name, 0, Some(0), args.len())?;
         return Ok(res);
     }
@@ -1180,14 +1180,14 @@ pub(crate) fn eval_method_call(
                 return Err(EvalError::Runtime(missing_method_error(target, name)));
             }
             check_arg_count(name, 1, Some(1), args.len())?;
-            return eval_index(target, &args[0]).map_err(EvalError::Runtime);
+            return builtin_index(target, &args[0]).map_err(EvalError::Runtime);
         }
         Some("op as") => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let RuntimeValue::Class(ref cls) = args[0] else {
                 return Ok(None);
             };
-            return eval_op_as(target, cls).map_err(EvalError::Runtime);
+            return builtin_op_as(target, cls).map_err(EvalError::Runtime);
         }
         Some("hash") => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1462,7 +1462,7 @@ pub(crate) fn eval_method_call(
             };
             if let Some(op) = bin {
                 check_arg_count(name, 2, Some(2), args.len())?;
-                eval_binary(op, &args[0], &args[1]).map_err(EvalError::Runtime)
+                builtin_binary(op, &args[0], &args[1]).map_err(EvalError::Runtime)
             } else {
                 Err(EvalError::Runtime(missing_method_error(target, name)))
             }
@@ -1711,58 +1711,58 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Int(_)), Some("op +")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Pos, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Pos, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Add, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Add, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op -")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Neg, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Neg, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Sub, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Sub, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op *")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Mul, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Mul, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op /")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Div, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Div, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op %")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Rem, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Rem, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op **")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Pow, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Pow, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op ~")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            Ok(Some(eval_unary(UnaryOp::BitNot, target)?))
+            Ok(Some(builtin_unary(UnaryOp::BitNot, target)?))
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op &")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::BitAnd, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::BitAnd, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op |")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::BitOr, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::BitOr, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op ^")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::BitXor, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::BitXor, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op <<")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Shl, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Shl, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Int(_)), Some("op >>")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Shr, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Shr, target, &args[0])?)
         }
 
         // Float methods.
@@ -1785,40 +1785,40 @@ pub(crate) fn eval_method_call(
         (RuntimeValue::Data(Value::Float(_)), Some("op +")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Pos, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Pos, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Add, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Add, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op -")) => {
             check_arg_count(name, 0, Some(1), args.len())?;
             if args.is_empty() {
-                Ok(Some(eval_unary(UnaryOp::Neg, target)?))
+                Ok(Some(builtin_unary(UnaryOp::Neg, target)?))
             } else {
-                Ok(eval_binary(BinaryOp::Sub, target, &args[0])?)
+                Ok(builtin_binary(BinaryOp::Sub, target, &args[0])?)
             }
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op *")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Mul, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Mul, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op /")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Div, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Div, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op %")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Rem, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Rem, target, &args[0])?)
         }
         (RuntimeValue::Data(Value::Float(_)), Some("op **")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            Ok(eval_binary(BinaryOp::Pow, target, &args[0])?)
+            Ok(builtin_binary(BinaryOp::Pow, target, &args[0])?)
         }
 
         // Boolean methods.
         (RuntimeValue::Data(Value::Boolean(_)), Some("op !")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            Ok(Some(eval_unary(UnaryOp::Not, target)?))
+            Ok(Some(builtin_unary(UnaryOp::Not, target)?))
         }
 
         // String methods.
