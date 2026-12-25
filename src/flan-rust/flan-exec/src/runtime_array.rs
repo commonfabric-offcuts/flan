@@ -263,6 +263,25 @@ fn value_of(tree: Tree<ObjectPiece>) -> RuntimeValue {
     RuntimeValue::RuntimeArray(RuntimeArrayObject { tree })
 }
 
+/// Makes an array of the given elements, returning `ArrayTooLong` if there are more than
+/// [`MAX_ARRAY_LENGTH`].
+pub(crate) fn array_of(values: &[RuntimeValue]) -> Result<RuntimeValue, RuntimeError> {
+    if !values.iter().any(is_object) {
+        let array = FabricArray::from_values(values.iter().map(|value| match value {
+            RuntimeValue::Data(value) => value.clone(),
+            _ => unreachable!("the elements are all data"),
+        }))?;
+        return Ok(RuntimeValue::Data(Value::Array(array)));
+    } else if values.len() <= MAX_PIECE {
+        return Ok(value_of(Tree::leaf(ObjectPiece::Mixed(values.into()))));
+    }
+    let mut builder = RuntimeArrayBuilder::new();
+    for value in values {
+        builder.push(value.clone())?;
+    }
+    builder.finish()
+}
+
 /// An array of either kind.
 #[derive(Clone, Copy)]
 pub(crate) enum ArrayView<'a> {
@@ -939,6 +958,20 @@ mod tests {
                         check(&view.with_slots(from, other).unwrap(), &slots);
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn makes_an_array_of_given_elements() {
+        for len in 0..=2 * MAX_PIECE + 1 {
+            for object in 0..=len {
+                // The last has no object in it.
+                let slots: Vec<Slot> = (0..len)
+                    .map(|i| [Slot::Data(1), Slot::Object(1)][usize::from(i == object)])
+                    .collect();
+                let values: Vec<RuntimeValue> = slots.iter().filter_map(|s| s.value()).collect();
+                check(&super::array_of(&values).unwrap(), &slots);
             }
         }
     }

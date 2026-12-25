@@ -17,7 +17,7 @@ use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
-use crate::runtime_array::{ArrayView, RuntimeArrayBuilder};
+use crate::runtime_array::{ArrayView, RuntimeArrayBuilder, array_of};
 use crate::runtime_value::{
     BuiltinClass, ClassObject, IotaObject, RuntimeRecordBuilder, RuntimeValue, ValueRef,
 };
@@ -1244,11 +1244,7 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::Intrinsics { .. }, Some("array")) => {
             check_no_keywords(name, keywords)?;
-            let mut builder = RuntimeArrayBuilder::with_capacity(args.len());
-            for arg in args {
-                builder.push(arg.clone())?;
-            }
-            Ok(Some(builder.finish()?))
+            Ok(Some(array_of(args)?))
         }
         (RuntimeValue::Intrinsics { .. }, Some("record")) => {
             check_no_keywords(name, keywords)?;
@@ -2076,11 +2072,7 @@ pub(crate) fn builtin_method(
             if (array_len(target) as u64) + (args.len() as u64) > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            let mut more = RuntimeArrayBuilder::with_capacity(args.len());
-            for arg in args {
-                more.push(arg.clone())?;
-            }
-            let more = more.finish()?;
+            let more = array_of(args)?;
             Ok(Some(
                 ArrayView::of_array(target).join(ArrayView::of_array(&more))?,
             ))
