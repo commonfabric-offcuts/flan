@@ -1,0 +1,151 @@
+#
+# A guard check, `<expr> :: <guard>`: the value of an expression, once the guard
+# has accepted it.
+#
+
+#
+# The value is what the expression gives. As a statement by itself, it is an
+# assertion.
+#
+
+$ flan --eval '5 :: Int'
+5
+--
+
+$ flan --eval 'fn f(x) { x :: Int; return [x] }; => [f(1), f("two")]'
+--
+stderr:
+(program):1:11-18: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# What the guard checks is a whole operand: with its getter calls, method calls,
+# bracket forms, and calls, or a `new`, or a number written with its sign.
+# Whitespace and comments may stand around the `::`.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn () => "abc"; [f() :: String, f().length :: Int, "abc"[1] :: String, [f][0]() :: String, new Error(#a@1(1)).problem :: Pickle, -1 :: Int, -1.5 :: Float, `x` :: String, [1]::Array, 1 /* one */ :: /* two */ Int]'
+["abc",3,"b","abc",#a@1(1),-1,-1.5,"x",[1],1]
+--
+
+$ flan --eval 'class C {}; => (new C() :: C).class.name'
+@C
+--
+
+#
+# It goes wherever an expression does.
+#
+
+$ fvi --no-read --write-format=compact --load-from=positions.flan
+[@argument,[[5,1],{}],"The value must be accepted by `Int`; got a value of class `String`."]
+[@arraySpread,[5],"The value must be accepted by `Int`; got a value of class `String`."]
+[@arrowResult,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@assigned,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@assignedMember,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@blockResult,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@bracketKey,6,"The value must be accepted by `Int`; got a value of class `String`."]
+[@broken,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@brokenLoop,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@compoundAssigned,6,"The value must be accepted by `Int`; got a value of class `String`."]
+[@computedEntry,{a:5},"The value must be accepted by `Int`; got a value of class `String`."]
+[@computedKey,[[],{k:5}],"The value must be accepted by `Int`; got a value of class `String`."]
+[@conditional,1,"The value must be accepted by `Boolean`; got a value of class `String`."]
+[@constValue,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@element,[5,1],"The value must be accepted by `Int`; got a value of class `String`."]
+[@entry,{a:5,b:1},"The value must be accepted by `Int`; got a value of class `String`."]
+[@exclusiveEnd,"abcde","The value must be accepted by `Int`; got a value of class `String`."]
+[@guardedConst,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@holeCount,[hole*5],"The value must be accepted by `Int`; got a value of class `String`."]
+[@ifTest,1,"The value must be accepted by `Boolean`; got a value of class `String`."]
+[@indexedElement,[hole*2,5],"The value must be accepted by `Int`; got a value of class `String`."]
+[@keyword,[[],{k:5}],"The value must be accepted by `Int`; got a value of class `String`."]
+[@keywordSpread,[[],{k:5}],"The value must be accepted by `Int`; got a value of class `String`."]
+[@letValue,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@memberValue,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@message,[[5],{}],"The value must be accepted by `Int`; got a value of class `String`."]
+[@newArgument,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@parentheses,6,"The value must be accepted by `Int`; got a value of class `String`."]
+[@pickle,#Tag@1(5),"The value must be accepted by `Int`; got a value of class `String`."]
+[@quant,#quant(day:5),"The value must be accepted by `Int`; got a value of class `String`."]
+[@recordSpread,{a:5},"The value must be accepted by `Int`; got a value of class `String`."]
+[@returned,5,"The value must be accepted by `Int`; got a value of class `String`."]
+[@sliceEnd,"abcdef","The value must be accepted by `Int`; got a value of class `String`."]
+[@sliceStart,"fg","The value must be accepted by `Int`; got a value of class `String`."]
+[@spread,[[5],{}],"The value must be accepted by `Int`; got a value of class `String`."]
+[@templateHole,"<5>","The value must be accepted by `Int`; got a value of class `String`."]
+[@thrown,#Tag@1(5),#core.problem.NotAccepted@1{className:@String,guardName:@Pickle}]
+[@whileTest,1,"The value must be accepted by `Boolean`; got a value of class `String`."]
+--
+
+#
+# With an operator, on either side, it goes in parentheses. So does a guard check
+# of a guard check, and so does one marked with a `?`.
+#
+
+$ fvi --no-read --write-format=compact '[(1 + 2) :: Int, (1 :: Int) + 2, (!true) :: Boolean, !(true :: Boolean), (1?) :: Boolean, (1 :: Int)?]'
+[3,3,false,false,true,true]
+--
+
+$ fvi --no-read --write-format=compact '[(true ? 1 : 2) :: Int, true ? (1 :: Int) : 2, (1 as Float) :: Float, (1 :: Int) as Float, (1 :: Int) :: Value]'
+[1,1,1.0,1.0,1]
+--
+
+$ fvi --no-read --write-format=compact 'fn f(?x) => ?x; f(?(1 :: ?Int))'
+1
+--
+
+#
+# `:: ?` lets a `void` by, and checks only a value. The guard check then produces
+# `void` itself, and what it is in has to accept that, as of any expression.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(?x) => (x :: ?Int) ?? @none; [f(), f(1)]'
+[@none,1]
+--
+
+$ fvi --no-read --write-format=compact 'fn f(?x) => (x :: ?Int) ?? @none; f("one")'
+--
+stderr:
+(program):1:14-22: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'void :: ?Int'
+--
+
+$ fvi --no-read --write-format=compact 'fn f(?x) => [?(x :: ?Int), (x :: ?Int)?]; [f(), f(1)]'
+[[false],[1,true]]
+--
+
+$ fvi --no-read --write-format=compact 'fn f(?x) => [x :: ?Int]; f()'
+--
+stderr:
+(program):1:14-22: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn f(?x) { const y = x :: ?Int; return y }; f()'
+--
+stderr:
+(program):1:22-30: Cannot use an expression which produces `void` as the value of a `const`.
+--
+exit 1
+
+#
+# Without the `?`, a `void` is an error, located at the expression.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(?x) => x :: Int; f()'
+--
+stderr:
+(program):1:13: Cannot use an expression which produces `void` as the value which a guard checks.
+--
+exit 1
+
+$ flan --eval '[1][5] :: Int'
+--
+stderr:
+(program):1:1-6: Cannot use an expression which produces `void` as the value which a guard checks.
+--
+exit 1

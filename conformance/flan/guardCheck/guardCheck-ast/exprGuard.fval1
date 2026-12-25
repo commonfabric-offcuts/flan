@@ -1,0 +1,14 @@
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:base",
+      bindings: [{ key: @Int, name: @Int }]
+    }
+  ],
+  body: #core.flan.ast.GuardCheck@1 {
+    expr: #core.flan.ast.OptionalGuard@1 {
+      guard: #core.flan.ast.VarRef@1 { name: @Int }
+    },
+    guard: #core.flan.ast.VarRef@1 { name: @Int }
+  }
+}

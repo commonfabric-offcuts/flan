@@ -1,0 +1,33 @@
+// Guard checks in a class's code, by the names which a guard there may be.
+
+import { oneOf } from core:guards
+
+const Side = oneOf(@left, @right, name: @Side)
+
+class Box {
+  static const Width = Int
+  static const START = 1 :: Width
+  const Own = Side
+  const side
+
+  class Part {}
+
+  constructor(s) { side = s :: Own }
+
+  static public start() => START
+  static public widthOf(x) => x :: Width
+  public "get side"() => side :: Side
+  public part() => new Part() :: Part
+  public same(x) => x :: Box
+}
+
+const box = new Box(@left)
+
+=> [
+  Box.start(),
+  Box.widthOf(3),
+  box.side,
+  box.part().class.name,
+  box.same(box) == box,
+  try { => new Box(@top) } catch (e) { => e.problem }
+]

@@ -1,0 +1,11 @@
+// Guards which `core:guards` makes, each with a value which it accepts.
+
+import { arrayOf, exact, from, oneOf, union } from core:guards
+
+const One    = exact(1, name: @One)
+const Mode   = oneOf(@light, @dark, name: @Mode)
+const Either = union(Int, String, name: @Either)
+const Ints   = arrayOf(Int, name: @Ints)
+const Even   = from(fn (n) => (n % 2) == 0, name: @Even)
+
+[1 :: One, @dark :: Mode, "a" :: Either, [1, 2] :: Ints, 4 :: Even]

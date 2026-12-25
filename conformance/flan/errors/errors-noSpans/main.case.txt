@@ -285,6 +285,33 @@ nowhere@7+20: Cannot use `D` before its definition is evaluated.
 exit 1
 
 #
+# A guard check with no span is located at what is around it, even if its guard
+# has one, both for a value which the guard does not accept and for `void` in the
+# place of one. A guard is located at its own nearest.
+#
+
+$ flan guardCheck.fval1
+--
+stderr:
+nowhere@7+20: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan guardCheckVoid.fval1
+--
+stderr:
+nowhere@7+20: Cannot use an expression which produces `void` as the value which a guard checks.
+--
+exit 1
+
+$ flan guardCheckPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+#
 # Likewise a variable with no span, where it's an operand or an argument: it's
 # located at the operator, the call, or the message which it's a part of.
 #

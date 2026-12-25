@@ -1,0 +1,253 @@
+#
+# The AST of a guard check, `<expr> :: <guard>`: a `GuardCheck`, which a program
+# may be given as data.
+#
+
+#
+# Its span is that of all of it, from the expression's first token, a parenthesis
+# included, though parentheses leave no node.
+#
+
+$ flan --debug-ast --eval '(1) :: Int'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.GuardCheck@1 {
+    expr: #core.flan.ast.Literal@1 {
+      span: {
+        length: 1,
+        start: 1
+      },
+      value: 1
+    },
+    guard: #core.flan.ast.VarRef@1 {
+      name: @Int,
+      span: {
+        length: 3,
+        start: 7
+      }
+    },
+    span: {
+      length: 10,
+      start: 0
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Int,
+          name: @Int
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 10,
+    path: "(program)",
+    start: 0
+  }
+}
+--
+
+#
+# With a `?`, the guard is an `OptionalGuard`, whose span begins at the `?`.
+#
+
+$ flan --debug-ast --eval '[1][0] :: ?Int'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.GuardCheck@1 {
+    expr: #core.flan.ast.Call@1 {
+      message: #core.flan.ast.Message@1 {
+        args: [
+          #core.flan.ast.Literal@1 {
+            span: {
+              length: 1,
+              start: 4
+            },
+            value: 0
+          }
+        ],
+        name: @"op []"
+      },
+      span: {
+        length: 6,
+        start: 0
+      },
+      target: #core.flan.ast.Literal@1 {
+        span: {
+          length: 3,
+          start: 0
+        },
+        value: [
+          1
+        ]
+      }
+    },
+    guard: #core.flan.ast.OptionalGuard@1 {
+      guard: #core.flan.ast.VarRef@1 {
+        name: @Int,
+        span: {
+          length: 3,
+          start: 11
+        }
+      },
+      span: {
+        length: 4,
+        start: 10
+      }
+    },
+    span: {
+      length: 14,
+      start: 0
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Int,
+          name: @Int
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 14,
+    path: "(program)",
+    start: 0
+  }
+}
+--
+
+#
+# Evaluated from data.
+#
+
+$ flan --eval "$(cat accepted.fval1)"
+1
+--
+
+$ flan refused.fval1
+--
+stderr:
+nowhere@7+20: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval "$(cat optional.fval1)"
+true
+--
+
+$ flan voidValue.fval1
+--
+stderr:
+Cannot use an expression which produces `void` as the value which a guard checks.
+--
+exit 1
+
+$ flan mutable.fval1
+--
+stderr:
+mutable.fval1@7+20: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
+# Its parts are held to their types.
+#
+
+$ flan noExpr.fval1
+--
+stderr:
+noExpr.fval1: At `body`: Missing field `expr` of a `GuardCheck`.
+--
+exit 1
+
+$ flan noGuard.fval1
+--
+stderr:
+noGuard.fval1: At `body`: Missing field `guard` of a `GuardCheck`.
+--
+exit 1
+
+$ flan guardLiteral.fval1
+--
+stderr:
+guardLiteral.fval1: At `body.guard`: Expected a `VarRef` or an `OptionalGuard`; got a `Literal`.
+--
+exit 1
+
+$ flan guardVoid.fval1
+--
+stderr:
+guardVoid.fval1: At `body.guard`: Expected a `VarRef` or an `OptionalGuard`; got a `VoidGuard`.
+--
+exit 1
+
+$ flan exprGuard.fval1
+--
+stderr:
+exprGuard.fval1: At `body.expr`: Expected an expression; got an `OptionalGuard`.
+--
+exit 1
+
+$ flan exprAssignment.fval1
+--
+stderr:
+exprAssignment.fval1: At `body.expr`: Expected an expression; got a `VarSet`.
+--
+exit 1
+
+$ flan extraField.fval1
+--
+stderr:
+extraField.fval1: At `body`: Unexpected field `opt` in a `GuardCheck`.
+--
+exit 1
+
+$ flan nullPayload.fval1
+--
+stderr:
+nullPayload.fval1: At `body`: Expected the payload of a `GuardCheck` to be a `record`; got a value of class `Null`.
+--
+exit 1
+
+#
+# So are the rules which a program's text is held to.
+#
+
+$ flan ownName.fval1
+--
+stderr:
+ownName.fval1: At `body.vars[0].expr.expr`: Cannot use `x` in its own declaration.
+--
+exit 1
+
+$ flan ownNameOptional.fval1
+--
+stderr:
+ownNameOptional.fval1: At `body.vars[0].expr.guard.guard`: Cannot use `x` in its own declaration.
+--
+exit 1
+
+$ flan ignoredResult.fval1
+--
+stderr:
+ignoredResult.fval1: At `body.expr.statements[0].result`: Cannot use a `=>` statement in a block whose value is not used.
+--
+exit 1
+
+$ flan loopBreak.fval1
+--
+stderr:
+loopBreak.fval1: At `body.guard`: Cannot use `break` outside a loop.
+--
+exit 1
+
+$ flan unbound.fval1
+--
+stderr:
+nowhere@7+20: Unbound variable: `Nope`.
+--
+exit 1

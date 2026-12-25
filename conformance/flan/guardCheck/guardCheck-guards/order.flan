@@ -1,0 +1,15 @@
+// What is checked is evaluated before the guard is, which here is a class whose
+// definition is still to be evaluated, as `C`'s superclass is.
+
+fn noted(x) {
+  stdout.printStr(`Evaluated ${x}.\n`)
+  return x
+}
+
+fn superclass() {
+  noted(1) :: D
+  return Object
+}
+
+unused class C extends (superclass()) {}
+class D {}

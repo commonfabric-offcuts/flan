@@ -1,0 +1,28 @@
+// A guard of a class which the program defines, which says what it is asked.
+// What its `.assertAccepts()` returns is not used.
+
+class Limit {
+  const max
+
+  constructor(max :: Int) {}
+
+  public accepts(value) => value <= max
+
+  public assertAccepts(value) {
+    stdout.printStr(`Asked of ${value}.\n`)
+    if (value > max) { throw #my.TooMuch@1 { :value, :max } }
+    return @ignored
+  }
+}
+
+const small = new Limit(10)
+
+fn check(x) => x :: small
+fn checkOpt(?x) => (x :: ?small) ?? @none
+
+=> [
+  check(5),
+  checkOpt(),
+  checkOpt(6),
+  try { => check(20) } catch (e) { => [e.problem, e.stack] }
+]
