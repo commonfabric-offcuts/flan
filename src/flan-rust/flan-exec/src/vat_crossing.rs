@@ -772,6 +772,24 @@ pub(crate) fn end_all_children_of(vats: &mut VatTable, heap: &mut SessionHeap, p
     }
 }
 
+/// Constructs the `VatBlocked` [`ErrorObject`] raised in `caller_vat` by a call
+/// into a vat which is waiting on a call of its own, with an internal `iota` as
+/// [`make_vat_ended_error`]'s has.
+pub(crate) fn make_vat_blocked_error(
+    caller_vat: VatId,
+    caller_stack: Vec<RawStackFrame>,
+) -> Arc<ErrorObject> {
+    let problem = problem_err(Problem::VatBlocked {}).problem().clone();
+
+    Arc::new(ErrorObject::in_vat(
+        system_iotas::INTERNAL_ID,
+        caller_vat,
+        RuntimeValue::Data(Value::Pickle(problem)),
+        None,
+        ErrorStack::Raw(caller_stack),
+    ))
+}
+
 /// Constructs the `VatEnded` [`ErrorObject`] raised in `caller_vat` when
 /// calling into an ended `callee_vat`, with its `cause` holding the ending
 /// problem and optional `ends_run` stack.
@@ -968,6 +986,10 @@ pub(crate) fn begin_vat_make(
         }
         Err(BindingError::MutableGuard { name, span }) => Some((name, span)),
     };
+
+    if for_host && let Some(caller) = vats.get_mut(caller_vat) {
+        caller.is_host = true;
+    }
 
     // 5. Create child vat with its own exit breaker (`iota = 1`) and intrinsics (`iota = 0`).
     let is_system = vats_handle.is_system();

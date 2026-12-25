@@ -41,7 +41,10 @@ $ flan
 ```
 
 A call through a forwarder whose object's vat has ended is the error
-[`VatEnded`](../../../../../docs/flan/errors.md#vatended).
+[`VatEnded`](../../../../../docs/flan/errors.md#vatended), and one whose
+object's vat is itself [waiting on a
+call](../../../../../docs/flan/vats.md#runs-are-synchronous) is the error
+[`VatBlocked`](../../../../../docs/flan/errors.md#vatblocked).
 ---
 export final class Forwarder extends Object {
   ---

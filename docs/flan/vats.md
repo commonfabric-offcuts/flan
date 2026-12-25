@@ -249,21 +249,23 @@ second. Within a vat, no two `iota`s have the same number.
 
 ```console
 $ flan
-> fn twice(x :: Int) :: Int => x * 2
-> const program = dataFormats.flanCode.parse(
-|   "=> `${f(20)}, ${f.class.name}`"
+> fn vatOf(text, ?grant) => vats.make(
+|   dataFormats.flanCode.parse(text),
+|   grant: ?grant
 | )
-> vats.make(program, grant: { f: twice }).init()
+> const twice = vatOf("=> fn twice(x :: Int) :: Int => x * 2").init()
+> vatOf("=> `${f(20)}, ${f.class.name}`", { f: twice }).init()
 "40, @Forwarder"
 ```
 
 An error a cross-vat call raises is made again in the calling vat, as a
 vat's own call's errors are ([below](#errors)), and one which ends the
 object's vat ends it: the call, and every later one into that vat, raises
-`VatEnded`. A cross-vat call may call back into the vat it came from,
-nesting as calls do. An exit breaker passed to another vat is a forwarder
-there: a vat which passes its own `exit` lets the receiver end it, and a
-`break` through the forwarder ends the vat whose `exit` it is.
+`VatEnded`. While a vat waits on a cross-vat call, it [takes none
+itself](#runs-are-synchronous). An exit breaker passed to another vat is a
+forwarder there, and a `break` through the forwarder ends the vat whose `exit`
+it is. So a vat which passes its own `exit` lets the receiver end it, once it is
+not waiting.
 
 ## Errors
 
@@ -285,6 +287,10 @@ Once there is a vat:
   block has finished, with the frame of the built-in first. The `VatEnded` of a
   call through a forwarder which that vat has, for an object of a vat which has
   ended, is one of these.
+* A call into a vat which is waiting on a call of its own is such an error of
+  the calling vat's too, [`VatBlocked`](./errors.md#vatblocked) (see
+  [below](#runs-are-synchronous)). If the vat has ended as it waited, the error
+  is `VatEnded`.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](./errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
@@ -307,26 +313,14 @@ Once there is a vat:
 What is uncatchable in a vat is catchable in the vat which called it: the
 erroring vat ends, and its caller observes that.
 
-A vat may end in the middle of calls: its code may have called another vat,
-which called back into it, or which had its controller end it. Once a vat has
-ended, none of its code runs again, nor any code of the vats which it made, at
-any depth, which end with it: no `catch`, no `finally`, and nothing which would
-follow the call that the code was in the middle of. So what observes the ending
-is the nearest caller which has not itself ended, whose call raises `VatEnded`.
-The code which called `.end()` goes on, if its own vat has not ended, though what
-it gives then goes nowhere, if its caller has.
-
-A vat which no program made (the one in which `flan` runs its program) has its
-host as its caller. So a failure in a function of such a program's ends the
-program, even where a vat which it made had called the function.
-
-```console
-$ flan --eval 'const child = vats.make(
-  dataFormats.flanCode.parse("fn main() => fn (f) => f()"))
-const call = child.init()
-=> try { => call(fn () => 1 << 600000) } catch { => @caught }'
-(program):4:27-37: `int` too large: more than 524288 bits.
-```
+A vat may end while it waits on a call into another, if its controller runs in
+the meantime, and ends it, or ends itself. Once a vat has ended, none of its
+code runs again, nor any code of the vats which it made, at any depth, which end
+with it: no `catch`, no `finally`, and nothing which would follow the call that
+the code was in the middle of. So what observes the ending is the nearest caller
+which has not itself ended, whose call raises `VatEnded`. The code which called
+`.end()` goes on, if its own vat has not ended, though what it gives then goes
+nowhere, if its caller has.
 
 The page of [`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan#ending)
 has what becomes of a vat which has ended.
@@ -336,7 +330,46 @@ has what becomes of a vat which has ended.
 `vat.init(...)` and a call through a forwarder run the vat's program to the
 call's end before they return, in the same thread of control as their caller.
 Later, calls between vats are to be eventual sends, giving promises, as in E; a
-synchronous run is the first step there.
+synchronous run is the first step there. It stands for a send whose sender then
+waits for the promise to be resolved, and does nothing else until it is.
+
+So a vat which is waiting on a call which it made into another takes no call.
+One into it, whatever makes it, is the error
+[`VatBlocked`](./errors.md#vatblocked) in the vat which makes it. None of the
+waiting vat's code runs, and nothing in it changes. What a forwarder [answers
+itself](#what-crosses) is no call into the vat. The vat in which `flan` runs a
+program, or a session's entries, is like any other here. A host is not a vat, and
+is never blocked.
+
+```console
+$ flan
+> const program = dataFormats.flanCode.parse("=> fn (f) => f(20)")
+> const call = vats.make(program).init()
+> fn twice(x) => x * 2
+> call(twice)
+(text)@13+5: Cannot call into a vat which is waiting on a call of its own.
+> twice(20)
+40
+```
+
+In effect, a vat can use an object of another only while that one is not waiting
+on it, directly or by way of others. So what one vat gives another to use, such
+as a function which stands for a capability, a class, or a guard, is best in a
+vat of its own, which has nothing to wait on:
+
+```console
+$ flan
+> fn vatOf(text, ?grant) => vats.make(
+|   dataFormats.flanCode.parse(text),
+|   grant: ?grant
+| )
+> const say = vatOf(
+|   "=> fn (text) { stdout.printStr(`[child] ${text}\\n`) }",
+|   { :stdout }
+| ).init()
+> vatOf("say(\"hello\")", { :say }).init()
+[child] hello
+```
 
 ## Determinism
 

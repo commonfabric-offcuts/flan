@@ -1,4 +1,5 @@
-fn one() :: Int => 1
+const one = vats.make(
+  dataFormats.flanCode.parse("=> fn one() :: Int => 1")).init()
 const v = vats.make(
   dataFormats.flanCode.readToEnd(fileSystem.openRead("objectsChild.flan")),
   grant: { f: one, files: fileSystem, out: [stdout] }

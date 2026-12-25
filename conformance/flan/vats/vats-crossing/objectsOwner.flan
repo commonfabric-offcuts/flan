@@ -1,0 +1,9 @@
+class Point {
+  const x = 3
+
+  public moved(d) => x + d
+}
+
+const p = new Point()
+
+=> { isIt: fn (q) => q == p, point: p }

@@ -153,14 +153,6 @@ $ flan --eval "$(cat child.flan third.flan)"
 --
 
 #
-# A cross-vat call may call back into the vat it came from.
-#
-
-$ flan --eval "$(cat child.flan callback.flan)"
-41
---
-
-#
 # An `iota` crosses as a stand-in: an `iota` of the receiving vat's own,
 # made as it crosses, named as the original is, which is the original again
 # when it crosses back.
@@ -252,7 +244,7 @@ $ flan stdinCloseChild.flan < stdinClose.txt
 ]
 --
 
-$ flan stdinCloseParent.flan < stdinClose.txt
+$ flan stdinCloseOwner.flan < stdinClose.txt
 [
   1,
   "Cannot read from `stdin`: it is closed."
@@ -294,13 +286,17 @@ $ flan --eval "$(cat read.flan endOpener.flan)"
 #
 # An exit breaker crosses as a forwarder, as any other object does: a vat
 # which passes its own `exit` lets the receiver end it, and a call of the
-# forwarder's `break` ends the vat whose `exit` it is (here, the whole run).
+# forwarder's `break` ends the vat whose `exit` it is.
 #
 
 $ flan --eval "$(cat child.flan exitArg.flan)"
-before
+[
+  "The vat has ended: The vat's program called `exit` with status 7.",
+  #core.problem.Exited@1 {
+    status: 7
+  }
+]
 --
-exit 7
 
 #
 # Within a vat, no two `iota`s have the same number, whatever crossed into

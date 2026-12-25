@@ -1,0 +1,29 @@
+import { flanCode } from core:dataFormats
+
+// Each call back which is refused is given objects which the caller has just made.
+const callBack = vats.make(flanCode.parse("""
+  => fn (f, count) {
+    let refused = 0
+
+    while (refused < count) {
+      try { f(fn () => 1, #x@1(fn () => 2), k: { a: fn () => 3 }) } catch {
+        refused += 1
+      }
+    }
+
+    return refused
+  }
+  """)).init()
+
+fn f(-, -, k: -) => 1
+
+fn taken(count) {
+  const before  = intrinsics.iota().sequence
+  const refused = callBack(f, count)
+
+  return [refused, intrinsics.iota().sequence - before]
+}
+
+// The first call has the vat's function cross, which takes a number.
+callBack(f, 0)
+=> [taken(0), taken(5)]

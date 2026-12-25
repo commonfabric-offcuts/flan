@@ -76,7 +76,9 @@ export class VatMaker {
    * @param {boolean} [forHost] Whether a host is making the vat, as a tool
    *   makes one of its user's program, in which case an error in
    *   preparing the program reaches it as it is, located in the program's
-   *   text, which the host has.
+   *   text, which the host has. What `iotaFactory` makes the identities of is
+   *   then the host's, which is no vat, so that the vat's program may call the
+   *   host's functions while the host waits on it (see `VatSide#isHost`).
    * @param {?FabricRecord} [grant] What the vat is granted, as values of the
    *   making vat: what the program's free names are bound to, each to the
    *   entry of that name; or `null` (the default) for an empty record.
@@ -92,9 +94,14 @@ export class VatMaker {
     const parts     = VatMaker.#partsOf(given);
     const iotas     = new IotaFactory();
     const vat       = new Vat(this.#sources, iotas);
+    const makerSide = VatSides.of(iotaFactory);
     const granted   = grant ?? VatMaker.#EMPTY_GRANT;
     const unbound   = FreeVariables.occurrencesOf(given)
       .find((occurrence) => (granted.getElseNull(occurrence.name) === null));
+
+    if (forHost) {
+      makerSide.isHost = true;
+    }
 
     if (unbound !== undefined) {
       // Located in the made program's text by a fact, which the making vat
@@ -123,7 +130,7 @@ export class VatMaker {
     }
 
     const crossed = /** @type {FabricRecord} */ (VatSides.cross(
-      granted, VatSides.of(iotaFactory), VatSides.of(iotas)));
+      granted, makerSide, VatSides.of(iotas)));
     const init    = /** @type {FabricFunction} */ (
       prepared.evaluateElseNull(vat.environmentFor(given, crossed)));
 

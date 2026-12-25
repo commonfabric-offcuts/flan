@@ -14,20 +14,22 @@ fn runWith(format, print :: Record) :: void {
   vats.make(program).init(:format, :print, resultFile: stdout).run()
 }
 
----
-A format of this vat's own.
----
-class Labeled {
-  public write(file, value, label: label) {
-    file.printStr(`${label.class.name}: ${value}\n`)
+// A format, and a function, of another vat.
+const others = vats.make(flanCode.parse("""
+  class Labeled {
+    public write(file, value, label: label) {
+      file.printStr(`${label.class.name}: ${value}\\n`)
+    }
   }
-}
+
+  => { format: new Labeled(), label: fn () => 1 }
+  """)).init()
 
 // What crosses into the vat with its `init`: a stream; a `debugger`, with its
-// `format`; and two objects of this vat's.
+// `format`; and two objects of another vat.
 runWith(fval1, {})
 runWith(debugger.format, {})
-runWith(new Labeled(), { label: fn () => 1 })
+runWith(others[@format], { label: others[@label] })
 
 // The first `iota` of a vat which is given nothing has the same number.
 fval1.write(

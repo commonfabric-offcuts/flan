@@ -1,7 +1,5 @@
 // The stack of each error of an `init()`: of a vat which has ended, and of one which
 // ends while it runs.
-let ?running
-
 fn namesOf(init) {
   try {
     init()
@@ -14,8 +12,7 @@ fn namesOf(init) {
 const ended = vats.make(dataFormats.flanCode.parse("=> 1"))
 ended.end()
 
-running = vats.make(
-  dataFormats.flanCode.parse("fn main() => stop()"),
-  grant: { stop: fn () { running.end() } })
+const running = vats.make(
+  dataFormats.flanCode.parse("fn main() => intrinsics.exit.break(0)"))
 
 => [namesOf(fn () => ended.init()), namesOf(fn () => running.init())]

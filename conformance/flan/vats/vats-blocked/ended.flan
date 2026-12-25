@@ -1,0 +1,27 @@
+import { flanCode } from core:dataFormats
+
+// The middle vat makes the inner one, which calls it back while this one waits
+// on the inner one alone.
+const middle = vats.make(flanCode.parse("""
+  import { flanCode } from core:dataFormats
+
+  const inner = vats.make(flanCode.parse("fn main() => fn (g, x) => g(x)"))
+  const call  = inner.init()
+
+  ---
+  Says what a call of the inner vat raises, before and after it ends.
+  ---
+  fn told(-) {
+    fn tagOf() {
+      try { return call(fn (x) => x, 1) } catch (e) { return e.problem.tag }
+    }
+
+    const before = tagOf()
+    inner.end()
+    stdout.printStr(`${before}, ${tagOf()}\\n`)
+  }
+
+  => { :call, :told }
+  """), grant: { :stdout, :vats }).init()
+
+=> try { => middle[@call](middle[@told], 1) } catch (e) { => e.problem.tag }

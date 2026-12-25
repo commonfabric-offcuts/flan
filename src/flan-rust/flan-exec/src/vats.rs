@@ -512,6 +512,9 @@ pub(crate) struct VatState {
     pub(crate) exit_breaker_id: BreakerId,
     #[allow(dead_code)]
     pub(crate) is_system: bool,
+    /// Whether what this is the state of is a host, rather than a vat. A host is
+    /// never blocked.
+    pub(crate) is_host: bool,
     pub(crate) module_records: HashMap<String, RuntimeValue>,
     pub(crate) file_system: Option<FileSystemHandle>,
     pub(crate) extra_file_systems: Vec<FileSystemHandle>,
@@ -966,6 +969,7 @@ impl VatTable {
                 next_iota_id,
                 exit_breaker_id,
                 is_system: false,
+                is_host: false,
                 module_records: HashMap::new(),
                 file_system: Some(file_system),
                 extra_file_systems: Vec::new(),
@@ -1078,6 +1082,7 @@ impl VatTable {
                 next_iota_id: 2, // 0 = intrinsics, 1 = intrinsics.exit
                 exit_breaker_id,
                 is_system,
+                is_host: false,
                 module_records: HashMap::new(),
                 file_system: None,
                 extra_file_systems: Vec::new(),
@@ -1133,6 +1138,11 @@ impl VatTable {
     #[allow(dead_code)]
     pub(crate) fn is_ended(&self, id: VatId) -> bool {
         self.vats.get(&id).is_none_or(VatState::is_ended)
+    }
+
+    /// Returns whether `id` is a host's, rather than a vat.
+    pub(crate) fn is_host(&self, id: VatId) -> bool {
+        self.vats.get(&id).is_some_and(|v| v.is_host)
     }
 
     /// Marks `id` as ended by interrupt without releasing children yet (Pass 1
@@ -2356,8 +2366,7 @@ const vatH = vatG.children[0]
             .eval(setup, Some("entry1"), ParseMode::Repl)
             .expect("setup");
 
-        // Trigger interrupt shortly after entering `faceM[@call](fn () => faceG[@call](faceM[@spin]))`
-        // so `vatM` (the parent) is innermost on `cont_stack` above its child `vatG`.
+        // Trigger interrupt shortly after entering `faceG[@call](faceM[@spin])`, so `vatM` (the parent) is innermost on `cont_stack` above its child `vatG`.
         // Without Pass 1 (`mark_interrupted`), ending `vatM` first would overwrite
         // `vatG` with `EndedByController` instead of `EndedByInterrupt`.
         let flag_thread = Arc::clone(&flag);
@@ -2367,7 +2376,7 @@ const vatH = vatG.children[0]
         });
         let err = session
             .eval(
-                "faceM[@call](fn () => faceG[@call](faceM[@spin]))",
+                "faceG[@call](faceM[@spin])",
                 Some("entry2"),
                 ParseMode::Repl,
             )
@@ -2395,7 +2404,7 @@ const vatH = vatG.children[0]
     }
 
     #[test]
-    fn cross_vat_ping_pong_and_single_vat_depth_caps_on_1mib_stack() {
+    fn vat_depth_caps_on_1mib_stack() {
         let handle = std::thread::Builder::new()
             .stack_size(1024 * 1024)
             .spawn(|| {
@@ -2408,35 +2417,12 @@ const vatH = vatG.children[0]
                     None,
                 );
                 let src = r#"
-const childProg = dataFormats.flanCode.parse("fn main() { fn ping(n, pong) => n == 0 ? 0 : pong(n - 1, ping); fn solo(n) => n == 0 ? 0 : 1 + solo(n - 1); fn ring(n, next) => n == 0 ? 0 : 1 + next(n - 1); return { :ping, :solo, :ring } }")
-const v1 = vats.make(childProg)
-const f1 = v1.init()
-const v2 = vats.make(childProg)
-const f2 = v2.init()
-const soloOk = f1[@solo](450)
-const soloOverflow = try { f1[@solo](600) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
-const v3 = vats.make(childProg)
-const f3 = v3.init()
-const pingOverflow = try { f3[@ping](5000, f2[@ping]) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
+const childProg = dataFormats.flanCode.parse("fn main() => fn solo(n) => n == 0 ? 0 : 1 + solo(n - 1)")
+const solo = vats.make(childProg).init()
+const soloOk = solo(450)
+const soloOverflow = try { solo(600) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
 
-// Ring of 10 vats so total depth reaches > 4096 while each single vat stays
-// under 450 frames (< MAX_CALL_DEPTH = 512), specifically testing MAX_TOTAL_CALL_DEPTH.
-const ringProg = dataFormats.flanCode.parse("fn main() { let next = null; fn setNext(f) { next = f }; fn step(n) => n == 0 ? 0 : 1 + next(n - 1); return { :setNext, :step } }")
-let ringFaces = []
-let ri = 0
-while (ri < 10) {
-  ringFaces = [...ringFaces, vats.make(ringProg).init()]
-  ri += 1
-}
-ri = 0
-while (ri < 10) {
-  ringFaces[ri][@setNext](ringFaces[(ri + 1) % 10][@step])
-  ri += 1
-}
-const ringOk = ringFaces[0][@step](3000)
-const ringOverflow = try { ringFaces[0][@step](4500) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
-
-=> [soloOk, soloOverflow, pingOverflow, ringOk, ringOverflow]
+=> [soloOk, soloOverflow]
 "#;
                 let val = session
                     .eval(src, None, ParseMode::Eval)
@@ -2447,7 +2433,7 @@ const ringOverflow = try { ringFaces[0][@step](4500) } catch (e) { => [e.problem
                     .expect("stringify");
                 assert_eq!(
                     rendered,
-                    "[450,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],3000,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+                    "[450,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
                 );
             })
             .expect("spawn 1 MiB thread");
@@ -3077,6 +3063,7 @@ const before = intrinsics.iota().sequence
         let src = r#"
 import { flanCode } from core:dataFormats
 
+const srcObj = vats.make(flanCode.parse("""
 class Mark {
   let released = 0
   public rewind() {}
@@ -3105,6 +3092,8 @@ class Source {
   public readBytes(n) => (n == 2) ? #0x[3130] : #0x[3230]
   public markCount() => marks.length
 }
+=> new Source()
+""")).init()
 
 const child = vats.make(flanCode.parse("""
   import { fval1 } from core:dataFormats
@@ -3122,7 +3111,6 @@ const child = vats.make(flanCode.parse("""
   }
 """)).init()
 
-const srcObj = new Source()
 const res = child(srcObj)
 => [res, srcObj.markCount(), intrinsics.iota().sequence]
 "#;
@@ -3168,10 +3156,11 @@ const res = child(srcObj)
     }
 
     #[test]
-    fn forwarder_stream_cleanup_nonlocal_break_and_location_fallback() {
+    fn forwarder_stream_cleanup_and_location_fallback() {
         let src = r#"
 import { flanCode } from core:dataFormats
 
+const owner = vats.make(flanCode.parse("""
 let log = []
 class ThrowMark {
   public release() {
@@ -3187,19 +3176,6 @@ class ThrowSource {
     throw #app.ReadErr@1 {}
   }
 }
-class BreakMark {
-  public release() { log = [...log, @releaseBreak] }
-}
-class BreakSource {
-  const brk
-  constructor(b) { brk = b }
-  public "get location"() => { byte: 0, line: 1, column: 1 }
-  public mark() => new BreakMark()
-  public readSome(unused n) {
-    log = [...log, @readBreak]
-    brk.break(@escaped)
-  }
-}
 class NoLoc {
   let done = false
   public readSome(unused n) {
@@ -3212,26 +3188,28 @@ class BadLoc {
   public "get location"() => [][@x]
   public readSome(unused n) => void
 }
+=> {
+  badLoc:      new BadLoc(),
+  log:         fn () => log,
+  noLoc:       fn () => new NoLoc(),
+  throwSource: new ThrowSource()
+}
+""")).init()
 
 const child = vats.make(flanCode.parse("""
   import { fval1 } from core:dataFormats
   fn main() => {
     whole: fn (s) => try { => fval1.readToEnd(s) } catch (e) { => e.problem.tag },
-    series: fn (s) => try { => fval1.reader(s).read() } catch (e) { => e.problem.tag },
-    withBreak: fn (mk) => block out {
-      fval1.reader(mk(breaker out)).read()
-      => @none
-    }
+    series: fn (s) => try { => fval1.reader(s).read() } catch (e) { => e.problem.tag }
   }
 """)).init()
 
 => [
-  child[@series](new ThrowSource()),
-  child[@withBreak](fn (b) => new BreakSource(b)),
-  child[@whole](new NoLoc()),
-  child[@series](new NoLoc()),
-  child[@whole](new BadLoc()),
-  log
+  child[@series](owner[@throwSource]),
+  child[@whole](owner[@noLoc]()),
+  child[@series](owner[@noLoc]()),
+  child[@whole](owner[@badLoc]),
+  owner[@log]()
 ]
 "#;
         let mut session = crate::Session::with_streams(
@@ -3251,7 +3229,7 @@ const child = vats.make(flanCode.parse("""
             .expect("stringify");
         assert_eq!(
             rendered,
-            "[@app.ReadErr@1,@escaped,42,@core.problem.ObjectLacksMethod@1,@core.problem.IndexNotInt@1,[@readThrow,@releaseThrow,@readBreak,@releaseBreak]]"
+            "[@app.ReadErr@1,42,@core.problem.ObjectLacksMethod@1,@core.problem.IndexNotInt@1,[@readThrow,@releaseThrow]]"
         );
     }
 
@@ -3260,21 +3238,23 @@ const child = vats.make(flanCode.parse("""
         let src = r#"
 import { flanCode } from core:dataFormats
 
-fn vatOf(text) => vats.make(flanCode.parse(text))
-
-const deadEndVat = vatOf("=> fn () => 1")
-const deadEnd = deadEndVat.init()
-deadEndVat.end()
-
-const failedVat = vatOf("=> [1][@x]")
-try { failedVat.init() } catch {}
-
-const doneVat = vatOf("=> 1")
-doneVat.init()
-
 const tProg = flanCode.parse("""
+  import { flanCode } from core:dataFormats
   import { arrayOf } from core:guards
   import { parse } from core:options
+
+  fn vatOf(text) => vats.make(flanCode.parse(text))
+
+  const deadEndVat = vatOf("=> fn () => 1")
+  const deadEnd = deadEndVat.init()
+  deadEndVat.end()
+
+  const failedVat = vatOf("=> [1][@x]")
+  try { failedVat.init() } catch {}
+
+  const doneVat = vatOf("=> 1")
+  doneVat.init()
+
   fn main() {
     fn fromProgramCall() => deadEnd(1)
     fn fromProgramParse() => parse(5, [])
@@ -3294,7 +3274,7 @@ const tProg = flanCode.parse("""
     }
   }
 """, path: "t.flan")
-const t = vats.make(tProg, grant: { :deadEnd, :failedVat, :doneVat }).init()
+const t = vats.make(tProg, grant: { :vats }).init()
 
 const kProg = flanCode.parse("""
   fn frameSummary(e) => e.stack.map(fn (-, f) =>
@@ -3436,76 +3416,53 @@ fn head(r) {
     #[test]
     fn forwarder_stream_nested_reads_bounded_on_1mib_stack() {
         let run = || {
-            // Case 1: immediate recursion inside `readSome` (each level enters
-            // `fval1.reader(s).read()` and recurses before yielding bytes).
-            // Case 2: multi-chunk recursion inside `readSome` (first chunk
-            // returns `[`, second chunk recurses) — both cases must hit
+            // Each stream's `readSome` reads the next one, of another vat, before it
+            // yields any bytes, or after a first chunk (`isLate`). Both must hit
             // `MAX_FORWARDER_READ_DEPTH` cleanly before overflowing a 1 MiB
             // native stack or WASI stack.
             let src = r#"
-import { flanCode } from core:dataFormats
+import { flanCode, fval1 } from core:dataFormats
 
-class Mark {
-  public rewind() {}
-  public release() {}
-}
-
-class Recur {
-  let childRead = 0
-  public set(f) { childRead = f }
-  public "get location"() => { byte: 0, line: 1, column: 1 }
-  public mark() => new Mark()
-  public readSome(unused n) => childRead()
-}
-
-class MultiChunkRecur {
-  let childRead = 0
-  let step = 0
-  public set(f) { childRead = f }
-  public "get location"() => { byte: 0, line: 1, column: 1 }
-  public mark() => new Mark()
-  public readSome(unused n) {
-    step += 1
-    if ((step % 2) == 1) {
-      return #0x[5b]
-    }
-    return childRead()
-  }
-}
-
-const rec1 = new Recur()
-const v1 = vats.make(flanCode.parse("""
+const program = flanCode.parse("""
   import { fval1 } from core:dataFormats
-  fn step() {
-    try {
-      return try { => fval1.reader(s).read() } catch (e) { => [@caught, e] }
-    } finally {
-      return @swallowed
+
+  class Mark {
+    public rewind() {}
+    public release() {}
+  }
+
+  class Link {
+    let step = 0
+    public "get location"() => { byte: 0, line: 1, column: 1 }
+    public mark() => new Mark()
+    public readSome(-) {
+      step += 1
+      if (isLate && (step == 1)) { return #0x[5b] }
+      if (next instanceof Object) { fval1.reader(next).read() }
+      return isLate ? #0x[5d] : #0x[5b5d]
     }
   }
-  fn main() => fn () => step()
-"""), grant: { s: rec1 })
-const r1 = v1.init()
-rec1.set(r1)
-const res1 = try { r1(); => @ok } catch (e) { => [v1.ended, e.problem.tag, e.cause.problem.tag] }
 
-const rec2 = new MultiChunkRecur()
-const v2 = vats.make(flanCode.parse("""
-  import { fval1 } from core:dataFormats
-  fn step() {
-    try {
-      return try { => fval1.reader(s).read() } catch (e) { => [@caught, e] }
-    } finally {
-      return @swallowed
-    }
+  => new Link()
+""")
+
+// Reads through a number of streams, each of which reads the next.
+fn readThrough(count, isLate) {
+  let next = @none
+  let i    = 0
+  while (i < count) {
+    next = vats.make(program, grant: { :isLate, :next }).init()
+    i += 1
   }
-  fn main() => fn () => step()
-"""), grant: { s: rec2 })
-const r2 = v2.init()
-rec2.set(r2)
-const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.problem.tag, e.cause.problem.tag] }
+  return try { => fval1.reader(next).read() } catch (e) {
+    => [e.problem.tag, e.cause.problem.tag]
+  }
+}
 
-=> [res1, res2]
+=> [
+  readThrough(24, false), readThrough(25, false),
+  readThrough(24, true), readThrough(25, true)
+]
 "#;
             let mut session = crate::Session::with_streams(
                 Box::new(Vec::new()),
@@ -3524,7 +3481,7 @@ const res2 = try { r2(); => @ok } catch (e) { => [v2.ended, e.problem.tag, e.cau
                 .expect("stringify");
             assert_eq!(
                 rendered,
-                "[[true,@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[true,@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+                "[[],[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],[],[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
             );
         };
         #[cfg(target_arch = "wasm32")]
@@ -3584,12 +3541,15 @@ while (i < 10000) {
         let src = r#"
 import { flanCode } from core:dataFormats
 const p = flanCode.parse("import { parse } from core:options\nfn main() => [f(), o.x(), parse.class.name]")
-class C { const a; constructor(b) { a = b }; public x() => a }
+const given = vats.make(flanCode.parse("""
+  class C { const a; constructor(b) { a = b }; public x() => a }
+  => fn (n) => { f: fn () => n, o: new C([n]) }
+""")).init()
 let i = 0
 let bad = 0
 while (i < 20) {
   const n = i
-  const r = vats.make(p, grant: { f: fn () => n, o: new C([n]) }).init()
+  const r = vats.make(p, grant: given(n)).init()
   if (r[0] != n || r[1][0] != n || r[2] != @Function) { bad += 1 }
   i += 1
 }
@@ -3621,67 +3581,58 @@ while (i < 20) {
         // Both a Flan-function call into `c` and a built-in `Guard.accepts`
         // call on a forwarder to `c` (which has `Cont::VatCall` frames for `c`
         // without any `CallFrame` of `c`) must keep `c` in `VatTable` across
-        // GC after `c` exits, is reaped by its controller, and every `Vat` and
-        // `Forwarder` reference to `c` is cleared while the call is still
-        // active. Unwinding must then report `c`'s real `Exited { status }`
-        // rather than a missing-vat `EndedByController` fallback.
+        // GC after `c` is ended by its controller and reaped, while the call is
+        // still active, waiting on one into that controller.
         let src = r#"
 import { flanCode } from core:dataFormats
 
-let exSlot = 0
-fn setEx(f) { exSlot = f }
-fn triggerExit(f, code) {
-  try { f(code) } catch (unused e) {}
-}
-fn pad(n) {
-  let k = 0
-  while (k < n) { k = (fn (x) => x + 1)(k) }
-}
+// `c` is of `m`, which is of `g`.
+const g = vats.make(flanCode.parse("""
+  let m = 0
+  fn reap() { m.reap(m.children[0]) }
 
-const m = vats.make(flanCode.parse("""
-  fn main() => {
-    runFn: fn (p, cb) => try {
-      vats.make(p, grant: { :setEx }).init()[@outer](cb)
-      => @unexpected
-    } catch (e) {
-      => [e.problem.tag, e.cause.problem.tag, e.cause.problem.payload[@status]]
-    },
-    runGuard: fn (p, cb) => try {
-      vats.make(p, grant: { :setEx, :cb }).init()[@guard].accepts(1)
-      => @unexpected
-    } catch (e) {
-      => [e.problem.tag, e.cause.problem.tag, e.cause.problem.payload[@status]]
+  m = vats.make(mProg, grant: { :reap, :vats })
+  => m.init()
+"""), grant: {
+  mProg: flanCode.parse("""
+    let made = 0
+
+    fn pad(n) {
+      let k = 0
+      while (k < n) { k = (fn (x) => x + 1)(k) }
     }
-  }
-"""), grant: { :vats, :setEx })
-const mFace = m.init()
 
-const cFnProg = flanCode.parse("""
-  fn main() {
-    setEx(fn (code) { intrinsics.exit.break(code) })
-    return { outer: fn (cb) => cb(0) }
-  }
-""")
+    fn finish(unused x) {
+      made.end()
+      made = 0
+      reap()
+      pad(30)
+      return true
+    }
 
+    => fn (p, name) {
+      made = vats.make(p, grant: { :finish })
+      return made.init()[name]
+    }
+  """),
+  :vats
+})
+const mFace = g.init()
+
+const cFnProg = flanCode.parse("=> { outer: fn () => finish(0) }")
 const cGuardProg = flanCode.parse("""
   import guards from core:guards
-  fn main() {
-    setEx(fn (code) { intrinsics.exit.break(code) })
-    return { guard: guards.from(cb) }
-  }
+  => { guard: guards.from(finish) }
 """)
 
-fn makeCb(code) => fn (unused x) {
-  triggerExit(exSlot, code)
-  exSlot = 0
-  m.reap(m.children[0])
-  pad(30)
-  return true
+fn told(f) => try { f(); => @unexpected } catch (e) {
+  => [e.problem.tag, e.cause.problem.tag]
 }
 
-const rFn = mFace[@runFn](cFnProg, makeCb(42))
-const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
-=> [rFn, rGuard]
+=> [
+  told(fn () => mFace(cFnProg, @outer)()),
+  told(fn () => mFace(cGuardProg, @guard).accepts(1))
+]
 "#;
         for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
             let mut session = crate::Session::with_streams(
@@ -3702,7 +3653,7 @@ const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
                 .expect("stringify");
             assert_eq!(
                 rendered,
-                "[[@core.problem.VatEnded@1,@core.problem.Exited@1,42],[@core.problem.VatEnded@1,@core.problem.Exited@1,77]]",
+                "[[@core.problem.VatEnded@1,@core.problem.EndedByController@1],[@core.problem.VatEnded@1,@core.problem.EndedByController@1]]",
                 "failed under {mode:?}"
             );
         }
@@ -3711,63 +3662,62 @@ const rGuard = mFace[@runGuard](cGuardProg, makeCb(77))
     #[test]
     fn call_depth_limits_fall_at_the_same_call_however_calls_come_and_go() {
         const SRC: &str = r##"
-import { flanCode } from core:dataFormats
+import { flanCode, string } from core:dataFormats
 
 const text = flanCode.parse("""
-  import { string } from core:dataFormats
+  class Stream {
+    const n
+    let isDone = false
+
+    constructor(n) {}
+
+    public readSome(-) {
+      if (isDone) { return }
+      isDone = true
+      down(n)
+      return #0x[61]
+    }
+  }
 
   fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
-  fn bounce(n, f) => (n == 0) ? 0 : 1 + f(n - 1, bounce)
-  fn fail(n, f) { if (n == 0) { throw #my.boom@1(null) }; return [f(n - 1, fail)] }
-  fn dive(n, f) => (n == 0) ? f() : 1 + dive(n - 1, f)
-  fn read(stream) => string.readToEnd(stream)
+  fn fail(n) { if (n == 0) { throw #my.boom@1(null) }; return [fail(n - 1)] }
+  fn dive(n, f, arg) => (n == 0) ? f(arg) : 1 + dive(n - 1, f, arg)
 
-  => { :bounce, :dive, :down, :fail, :read }
+  => { :dive, :down, :fail, streamOf: fn (n) => new Stream(n) }
 """)
 const kid = vats.make(text).init()
 
-class Stream {
-  const f
-  let isDone = false
-
-  constructor(f) {}
-
-  public readSome(-) {
-    if (isDone) { return }
-    isDone = true
-    f()
-    return #0x[61]
-  }
-}
-
 fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
-fn bounce(n, f) => (n == 0) ? 0 : 1 + f(n - 1, bounce)
-fn fail(n, f) { if (n == 0) { throw #my.boom@1(null) }; return [f(n - 1, fail)] }
+fn fail(n) { if (n == 0) { kid[@fail](21) }; return [fail(n - 1)] }
 fn escape(n, b) { if (n == 0) { b.break() }; return [escape(n - 1, b)] }
 
 // Calls and leaves other functions, here and in the other vat, and then goes down.
 fn downAfter(n) {
-  try { fail(21, kid[@fail]) } catch { }
-  try { kid[@fail](20, fail) } catch { }
+  try { fail(21) } catch { }
+  try { kid[@fail](20) } catch { }
   block b { escape(20, breaker b) }
   return down(n)
 }
 
 // Goes 451 frames deep in each of 8 more vats, and then on in `kid`.
-const others = [1, 2, 3, 4, 5, 6, 7, 8].map(fn (-, -) => vats.make(text).init())
-fn through(i, n) {
-  if (i == others.length) { return kid[@down](n) }
-  return others[i][@dive](450, fn () => through(i + 1, n))
+fn through(n) {
+  const link = flanCode.parse("""
+    fn dive(n) => (n == 0) ? next(arg) : 1 + dive(n - 1)
+    => fn (-) => dive(450)
+    """)
+  let next = kid[@down]
+  [1, 2, 3, 4, 5, 6, 7, 8].forEach(fn (-, -) {
+    next = vats.make(link, grant: { arg: n, :next }).init()
+  })
+  return next(n)
 }
 
 const go = fn (what, n) => ({
   down:      fn () => down(n),
   kidDown:   fn () => kid[@down](n),
-  bounce:    fn () => bounce(n, kid[@bounce]),
-  kidBounce: fn () => kid[@bounce](n, bounce),
   downAfter: fn () => downAfter(n),
-  through:   fn () => through(0, n),
-  read:      fn () => kid[@read](new Stream(fn () => down(n)))
+  through:   fn () => through(n),
+  read:      fn () => string.readToEnd(kid[@streamOf](n))
 })[what]()
 "##;
         // How deep each may go: with the vat's 512 frames, less those of what's around it
@@ -3775,12 +3725,10 @@ const go = fn (what, n) => ({
         for (what, most) in [
             ("down", 508),
             ("kidDown", 511),
-            ("bounce", 1017),
-            ("kidBounce", 1018),
             ("downAfter", 507),
-            ("read", 506),
+            ("read", 510),
             // This one ends at the 4096 frames which all vats have.
-            ("through", 467),
+            ("through", 475),
         ] {
             for (n, fits) in [(most, true), (most + 1, false)] {
                 let mut session = crate::Session::with_streams(
@@ -3808,12 +3756,11 @@ const go = fn (what, n) => ({
     fn total_call_depth_limit_4096_enforced_across_vats() {
         // Exercises `MAX_TOTAL_CALL_DEPTH = 4096` cleanly below the per-vat
         // `MAX_CALL_DEPTH = 512` cap across:
-        // 1. A 10-vat ring right below 4096 (4090 frames -> succeeds) vs right
-        //    above 4096 (4100 frames -> stackOverflow on forwarder call).
-        // 2. A chain of 9 vats × 454 frames (= 4086) entering a 10th vat whose
-        //    own local recursion crosses 4096 (`invoke_user_function`).
-        // 3. A chain of 9 vats × 455 frames (= 4095) calling `v.init()` across
-        //    4096 (`start_vat_init`).
+        // a chain of vats, each some hundreds of frames deep in a call of the next,
+        // the last of which goes past the limit by:
+        // 1. A call through a forwarder.
+        // 2. Its own recursion (`invoke_user_function`).
+        // 3. A call of `v.init()` (`start_vat_init`).
         let handle = std::thread::Builder::new()
             .name("total-depth-4096".to_string())
             .stack_size(1024 * 1024)
@@ -3821,76 +3768,47 @@ const go = fn (what, n) => ({
                 let src = r#"
 import { flanCode } from core:dataFormats
 
-const ringProg = flanCode.parse("""
-  fn main() {
-    let next = null
-    fn setNext(f) { next = f }
-    fn step(n) => n == 0 ? 0 : 1 + next(n - 1)
-    return { :setNext, :step }
-  }
+// Each link's call has `depth + 2` frames in its vat before that of the next.
+const linkProg = flanCode.parse("""
+  fn dive(n) => (n == 0) ? next(0) : 1 + dive(n - 1)
+  => fn (-) => dive(depth)
 """)
-let ring = []
-let i = 0
-while (i < 10) {
-  ring = [...ring, vats.make(ringProg).init()]
-  i += 1
-}
-i = 0
-while (i < 10) {
-  ring[i][@setNext](ring[(i + 1) % 10][@step])
-  i += 1
-}
-const justUnder = ring[0][@step](4090)
-const justOverFwd = try { => ring[0][@step](4100) } catch (e) { => [e.problem.tag, e.cause.problem.tag] }
 
-const diveProg = flanCode.parse("""
-  fn main() {
-    fn dive(n, cont) => n == 0 ? cont() : 1 + dive(n - 1, cont)
-    return dive
-  }
-""")
-fn makeChain(count, perVat, leaf) {
-  let acc = leaf
-  let k = 0
-  while (k < count) {
-    const d = vats.make(diveProg).init()
-    const next = acc
-    acc = fn () => d(perVat, next)
+fn chain(leaf) {
+  let next = leaf
+  let k    = 0
+  while (k < 9) {
+    next = vats.make(linkProg, grant: { depth: 450, :next }).init()
     k += 1
   }
-  return acc
+  return next
 }
 
-// Each `makeChain` link adds 1 root closure frame + `(perVat + 1)` frames in
-// `dive`, so 9 links + root + leaf closure = `9 * perVat + 20` frames.
-// With `perVat = 452`, total depth is 4088 (< 4096) and every vat has < 460
-// frames (< MAX_CALL_DEPTH = 512).
-const localLeafProg = flanCode.parse("""
-  fn main() {
-    fn localDive(n) => n == 0 ? 0 : 1 + localDive(n - 1)
-    fn padInit(n, p) => n == 0 ? vats.make(p).init() : padInit(n - 1, p)
-    return { :localDive, :padInit }
-  }
+const leafProg = flanCode.parse("""
+  import { flanCode } from core:dataFormats
+
+  const v = vats.make(flanCode.parse("fn main() => 0"))
+  const f = vats.make(flanCode.parse("=> fn () => 0")).init()
+
+  fn init(n) => (n == 0) ? v.init() : 1 + init(n - 1)
+  fn forward(n) => (n == 0) ? f() : 1 + forward(n - 1)
+  fn own(n) => (n == 0) ? 0 : 1 + own(n - 1)
+
+  => fn (-) => { :forward, :init, :own }[what](n)
 """)
-const initLeafProg = flanCode.parse("fn main() => 1")
 
-const localLeaf = vats.make(localLeafProg, grant: { :vats }).init()
-const underLocal = makeChain(9, 452, fn () => localLeaf[@localDive](6))()
-const overLocal = try {
-  => makeChain(9, 452, fn () => localLeaf[@localDive](12))()
-} catch (e) {
-  => [e.problem.tag, e.cause.problem.tag]
+fn go(what, n) {
+  const leaf = vats.make(leafProg, grant: { :n, :vats, :what }).init()
+  return try { => chain(leaf)(0) } catch (e) {
+    => [e.problem.tag, e.cause.problem.tag]
+  }
 }
 
-const initRunner = vats.make(localLeafProg, grant: { :vats }).init()
-const underInit = makeChain(9, 452, fn () => initRunner[@padInit](4, initLeafProg))()
-const overInit = try {
-  => makeChain(9, 452, fn () => initRunner[@padInit](8, initLeafProg))()
-} catch (e) {
-  => [e.problem.tag, e.cause.problem.tag]
-}
-
-=> [justUnder, justOverFwd, underLocal, overLocal, underInit, overInit]
+=> [
+  go(@forward, 23), go(@forward, 24),
+  go(@own, 24), go(@own, 25),
+  go(@init, 22), go(@init, 23)
+]
 "#;
                 let mut session = crate::Session::with_streams(
                     Box::new(Vec::new()),
@@ -3909,7 +3827,7 @@ const overInit = try {
                     .expect("stringify");
                 assert_eq!(
                     rendered,
-                    "[4090,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4074,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4069,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
+                    "[4073,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4074,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1],4072,[@core.problem.VatEnded@1,@core.problem.EngineFailure@1]]"
                 );
             })
             .expect("spawn thread");
@@ -3927,9 +3845,15 @@ class BadArity {
   public assertAccepts(unused x) {}
 }
 
-const deadVat = vats.make(flanCode.parse("fn main() => fn () => 42"))
-const dead = deadVat.init()
-deadVat.end()
+const guards = vats.make(flanCode.parse("""
+  import { flanCode } from core:dataFormats
+  import { arrayOf } from core:guards
+
+  const deadVat = vats.make(flanCode.parse("fn main() => fn () => 42"))
+  const dead = deadVat.init()
+  deadVat.end()
+  => { arrayOfDead: arrayOf(dead), :dead, ints: arrayOf(Int), noAcc: fn (x) => x }
+"""), grant: { :vats }).init()
 
 const K = vats.make(flanCode.parse("""
   import { arrayOf, union, from } from core:guards
@@ -3955,10 +3879,10 @@ const sameArrBadArity = sameNames(fn () {
   return (fn (x :: h) => x)([1])
 })
 
-const rRefuse = K(arrayOf(Int), "a")
-const rDead = K(dead, "a")
-const rNoAcc = K(fn (x) => x, "a")
-const rThreeVat = K(arrayOf(dead), [1])
+const rRefuse = K(guards[@ints], "a")
+const rDead = K(guards[@dead], "a")
+const rNoAcc = K(guards[@noAcc], "a")
+const rThreeVat = K(guards[@arrayOfDead], [1])
 
 => [
   // Refusing forwarded guard: implicit checks omit `*assertAccepts`, explicit keeps it.
@@ -4130,15 +4054,16 @@ import { messageOf } from core:errors
         let src = r#"
 import { flanCode } from core:dataFormats
 
+const owner = vats.make(flanCode.parse("""
 class M {
   public rewind() {}
   public release() {}
 }
 
-// Stream starting immediately after `\r` (byte 5, line 2, col 1), where the
-// first byte is `\n` followed by invalid UTF-8 `\xff` (or invalid JSON `~`).
-// Because `\n` completes the preceding `\r\n`, the line stays 2 and the error
-// is at line 2, column 1 (not line 3, column 1).
+// Stream starting immediately after a CR (byte 5, line 2, col 1), where the
+// first byte is an LF followed by the invalid UTF-8 byte 0xff (or invalid JSON
+// `~`). Because the LF completes the preceding CR LF, the line stays 2 and the
+// error is at line 2, column 1 (not line 3, column 1).
 class AfterCrStream {
   let chunks
   let at = 0
@@ -4156,17 +4081,15 @@ class AfterCrStream {
 }
 
 // Records every `max` argument passed to `readSome(max)` across 10 chunks.
-let seenJson = []
-let seenSep = []
-let seenTerm = []
 class PieceStream {
   let left
-  let onSize
-  constructor(cs, cb) { left = cs; onSize = cb }
+  let seen = []
+  constructor(cs) { left = cs }
+  public "get seen"() => seen
   public "get location"() => { byte: 0, line: 1, column: 1 }
   public mark() => new M()
   public readSome(max) {
-    onSize(max)
+    seen = [...seen, max]
     if (left.length == 0) { return }
     const c = left[0]
     left = left[1..]
@@ -4174,6 +4097,10 @@ class PieceStream {
   }
   public readBytes(unused n) => #0x[]
 }
+
+=> { afterCr: fn (cs) => new AfterCrStream(cs), pieces: fn (cs) => new PieceStream(cs) }
+""")).init()
+const afterCr = owner[@afterCr]
 
 const child = vats.make(flanCode.parse("""
   import { json, string } from core:dataFormats
@@ -4191,17 +4118,20 @@ const child = vats.make(flanCode.parse("""
   }
 """)).init()
 
-const wholeJsonErr = child[@wholeJson](new AfterCrStream([#0x[0a7e]]))
-const wholeStrErr = child[@wholeStr](new AfterCrStream([#0x[0aff]]))
-const seriesJsonErr = child[@seriesJson](new AfterCrStream([#0x[0a7e]]))
-const sepStrErr = child[@sepStr](new AfterCrStream([#0x[0aff]]))
-const termStrErr = child[@termStr](new AfterCrStream([#0x[0aff]]))
+const wholeJsonErr = child[@wholeJson](afterCr([#0x[0a7e]]))
+const wholeStrErr = child[@wholeStr](afterCr([#0x[0aff]]))
+const seriesJsonErr = child[@seriesJson](afterCr([#0x[0a7e]]))
+const sepStrErr = child[@sepStr](afterCr([#0x[0aff]]))
+const termStrErr = child[@termStr](afterCr([#0x[0aff]]))
 
 const jsonChunks = [#0x[5b31], #0x[2c32], #0x[2c33], #0x[2c34], #0x[2c35], #0x[2c36], #0x[2c37], #0x[2c38], #0x[2c39], #0x[5d]]
-child[@runJson](new PieceStream(jsonChunks, fn (n) { seenJson = [...seenJson, n] }))
+const seenJson = owner[@pieces](jsonChunks)
+child[@runJson](seenJson)
 const strChunks = [#0x[61], #0x[62], #0x[63], #0x[64], #0x[65], #0x[66], #0x[67], #0x[68], #0x[69], #0x[0a]]
-child[@runSep](new PieceStream(strChunks, fn (n) { seenSep = [...seenSep, n] }))
-child[@runTerm](new PieceStream(strChunks, fn (n) { seenTerm = [...seenTerm, n] }))
+const seenSep = owner[@pieces](strChunks)
+child[@runSep](seenSep)
+const seenTerm = owner[@pieces](strChunks)
+child[@runTerm](seenTerm)
 
 => [
   wholeJsonErr,
@@ -4209,9 +4139,9 @@ child[@runTerm](new PieceStream(strChunks, fn (n) { seenTerm = [...seenTerm, n] 
   seriesJsonErr,
   sepStrErr,
   termStrErr,
-  seenJson,
-  seenSep,
-  seenTerm
+  seenJson.seen,
+  seenSep.seen,
+  seenTerm.seen
 ]
 "#;
         let mut session = crate::Session::with_streams(
@@ -4243,6 +4173,7 @@ child[@runTerm](new PieceStream(strChunks, fn (n) { seenTerm = [...seenTerm, n] 
         let src = r#"
 import { flanCode } from core:dataFormats
 
+const owner = vats.make(flanCode.parse("""
 let log = []
 let marks = 0
 class M {
@@ -4281,6 +4212,15 @@ class ThrowsObjLacksLoc {
   public "get location"() => (new Other()).location
   public readSome(unused max) => void
 }
+=> {
+  log:      fn () => log,
+  noLoc:    new NoLoc(),
+  stream:   fn (a, t) { marks = 0; log = []; return new S(a, t) },
+  throwLoc: new ThrowsObjLacksLoc()
+}
+""")).init()
+const stream = owner[@stream]
+const log    = owner[@log]
 
 const child = vats.make(flanCode.parse("""
   import { json, fval1 } from core:dataFormats
@@ -4297,24 +4237,21 @@ const child = vats.make(flanCode.parse("""
 """)).init()
 
 // 1. Early rolling mark release (`given/marks.flan`).
-marks = 0; log = []
-const v1 = child[@read](new S([#0x[5b31], #0x[2c32], #0x[2c33], #0x[5d5d]], false))
-const log1 = log
+const v1 = child[@read](stream([#0x[5b31], #0x[2c32], #0x[2c33], #0x[5d5d]], false))
+const log1 = log()
 
 // 2. `readSome` throws on chunk 3: newest mark (`mark3`) released first.
-marks = 0; log = []
-const v2 = child[@read](new S([#0x[5b31], #0x[2c32]], true))
-const log2 = log
+const v2 = child[@read](stream([#0x[5b31], #0x[2c32]], true))
+const log2 = log()
 
 // 3. Syntax error on chunk 3: remaining marks released in order (`release2`, `release3`).
-marks = 0; log = []
-const v3 = child[@read](new S([#0x[5b31], #0x[2c32], #0x[2c7d]], false))
-const log3 = log
+const v3 = child[@read](stream([#0x[5b31], #0x[2c32], #0x[2c7d]], false))
+const log3 = log()
 
 // 4. `get location` fallback consumes no caller iota, and does not swallow
 //    `ObjectLacksMethod` thrown inside a user `get location` getter.
-const noLocRes = child[@wholeIota](new NoLoc())
-const userThrowRes = child[@wholeErr](new ThrowsObjLacksLoc())
+const noLocRes = child[@wholeIota](owner[@noLoc])
+const userThrowRes = child[@wholeErr](owner[@throwLoc])
 
 => [v1, log1, v2, log2, v3, log3, noLocRes, userThrowRes]
 "#;
@@ -4345,8 +4282,9 @@ const userThrowRes = child[@wholeErr](new ThrowsObjLacksLoc())
         // inner `json.reader(s2).read()` inside `s1.readSome()`, where neither
         // stream nor its marks are retained in any Flan variable after creation.
         let src = r#"
-import { flanCode } from core:dataFormats
+import { flanCode, json } from core:dataFormats
 
+const makeInner = vats.make(flanCode.parse("""
 let released = 0
 class EphemeralMark {
   public rewind() {}
@@ -4371,11 +4309,17 @@ class InnerSource {
   }
   public readBytes(unused n) => #0x[]
 }
-
-const child = vats.make(flanCode.parse("""
-  import { json } from core:dataFormats
-  fn main() => fn (s) => json.reader(s).read()
+=> { make: fn () => new InnerSource(), released: fn () => released }
 """)).init()
+
+const outer = vats.make(flanCode.parse("""
+import { json } from core:dataFormats
+
+let released = 0
+class EphemeralMark {
+  public rewind() {}
+  public release() { released += 1 }
+}
 
 class OuterSource {
   let step = 0
@@ -4389,18 +4333,20 @@ class OuterSource {
       // Nested read made from inside the parser's `readSome`, passing a brand-new
       // unreferenced `InnerSource` whose marks and forwarders live only on the
       // host's GC root stack.
-      innerVal = child(new InnerSource())
+      innerVal = json.reader(makeInner()).read()
       return #0x[2c325d]
     }
     return
   }
   public readBytes(unused n) => #0x[]
   public getInner() => innerVal
+  public "get released"() => released
 }
+=> new OuterSource()
+"""), grant: { makeInner: makeInner[@make] }).init()
 
-const outer = new OuterSource()
-const outerVal = child(outer)
-=> [outerVal, outer.getInner(), released]
+const outerVal = json.reader(outer).read()
+=> [outerVal, outer.getInner(), outer.released + makeInner[@released]()]
 "#;
         let mut session = crate::Session::with_streams(
             Box::new(Vec::new()),
@@ -4477,9 +4423,11 @@ const outerVal = child(outer)
 
             let setup = format!(
                 r#"
-import {{ RewindableInputStream }} from core:base
 import {{ flanCode }} from core:dataFormats
-const z = new RewindableInputStream(stdin)
+const z = vats.make(flanCode.parse("""
+  import {{ RewindableInputStream }} from core:base
+  => new RewindableInputStream(raw)
+"""), grant: {{ raw: stdin }}).init()
 const v = vats.make(flanCode.parse("""
   import {{ {fmt_import} }} from core:dataFormats
   fn main() => fn (s) => {expr}
@@ -4507,8 +4455,8 @@ const f = v.init()
                 "{label}: expected Interrupted, got {res:?}"
             );
 
-            // Reset interrupt flag and verify the child vat ended and the
-            // interrupted rewindable stream is marked stopped.
+            // Reset interrupt flag and verify that the reading vat ended, and that
+            // of the stream which it was reading.
             flag.store(false, Ordering::SeqCst);
             let check = session
                 .eval(
@@ -4522,8 +4470,8 @@ const f = v.init()
                 .stringify_debug_with_state(&check, flan_fval1::Layout::Compact)
                 .expect("stringify");
             assert_eq!(
-                rendered, "[true,@core.problem.StreamReadStopped@1]",
-                "{label}: child vat must end on reader-loop interrupt and abort active stream"
+                rendered, "[true,@core.problem.VatEnded@1]",
+                "{label}: both vats must end on reader-loop interrupt"
             );
         }
 

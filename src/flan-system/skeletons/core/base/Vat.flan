@@ -139,7 +139,9 @@ export final class Vat extends Object {
   the keyword arguments `resultFile`, `format`, and, optionally, `print`. Any
   other program takes none. The manual's section on [initialization and the
   face](../../../../../docs/flan/vats.md#initialization-and-the-face)
-  has what the initialization is for each.
+  has what the initialization is for each. The vat which calls this [takes no
+  calls](../../../../../docs/flan/vats.md#runs-are-synchronous) until it is done,
+  from this vat included.
 
   It may be called once. A second call is the error
   [`VatAlreadyInitialized`](../../../../../docs/flan/errors.md#vatalreadyinitialized).

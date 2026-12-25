@@ -1,65 +1,68 @@
-import { flanCode } from core:dataFormats
+import { flanCode, fval1, fvj1, json } from core:dataFormats
 
-let position = 0
-let isPast   = false
+// The stream is of another vat, so that a read calls its own methods.
+const source = vats.make(flanCode.parse("""
+  let position = 0
+  let isPast   = false
 
-class Mark {
-  const at
-  constructor(p) { at = p }
-  public rewind() { position = at }
-  public release() { }
-}
-
----
-A stream of some bytes, which gives one at a time, and notes whether it is asked
-for more than it has.
----
-class OneAtATime {
-  const bytes
-
-  constructor(b :: Blob) {
-    bytes    = b
-    position = 0
-    isPast   = false
+  class Mark {
+    const at
+    constructor(p) { at = p }
+    public rewind() { position = at }
+    public release() { }
   }
 
-  public "get location"() => { byte: position, line: 1, column: position + 1 }
-  public mark() => new Mark(position)
+  ---
+  A stream of some bytes, which gives one at a time, and notes whether it is
+  asked for more than it has.
+  ---
+  class OneAtATime {
+    const bytes
 
-  public readBytes(count) {
-    position += count
-    return bytes[(position - count)..!position]
-  }
-
-  public readSome(-) {
-    let ?next
-
-    if (position < bytes.length) {
-      next = this.readBytes(1)
-    } else {
-      isPast = true
+    constructor(b :: Blob) {
+      bytes    = b
+      position = 0
+      isPast   = false
     }
 
-    return ?next
+    public "get location"() => { byte: position, line: 1, column: position + 1 }
+    public mark() => new Mark(position)
+
+    public readBytes(count) {
+      position += count
+      return bytes[(position - count)..!position]
+    }
+
+    public readSome(-) {
+      let ?next
+
+      if (position < bytes.length) {
+        next = this.readBytes(1)
+      } else {
+        isPast = true
+      }
+
+      return ?next
+    }
   }
-}
 
-const read = vats.make(flanCode.parse("""
-  import { fval1, fvj1, json } from core:dataFormats
-
-  const formats = { :fval1, :fvj1, :json }
-
-  => fn (name, stream) => formats[name].reader(stream).read()
+  => {
+    isPast:   fn () => isPast,
+    streamOf: fn (bytes) => new OneAtATime(bytes)
+  }
   """)).init()
+
+const format = { :fval1, :fvj1, :json }[args[0] as Symbol]
 
 // Each line of the input is a value's text.
 const input = stdin.readSome(65_536) ?? #0x[]
 let   start = 0
 
 while (true) {
-  const end   = input.locate(10, from: start) ?? (break)
-  const value = read(args[0] as Symbol, new OneAtATime(input[start..!end]))
+  const end    = input.locate(10, from: start) ?? (break)
+  const stream = source[@streamOf](input[start..!end])
+  const value  = format.reader(stream).read()
 
-  stdout.printStr(`${value}: ${isPast ? "waits" : "at once"}\n`)
+  stdout.printStr(`${value}: ${source[@isPast]() ? "waits" : "at once"}\n`)
   start = end + 1
 }

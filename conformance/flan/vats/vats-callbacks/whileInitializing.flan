@@ -1,4 +1,0 @@
-const inner = read("whileInitializingInner.flan")
-const outer = vats.make(
-  read("whileInitializingOuter.flan"), grant: { :inner, :vats })
-=> [outer.init(), outer.ended]

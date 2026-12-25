@@ -27,10 +27,12 @@ const text = """
   }
   """
 const face = vats.make(flanCode.parse(text, path: "child")).init()
+const back = vats.make(
+  flanCode.parse("=> fn back(x) => x + \"a\"", path: "other")).init()
 
 show("raised in the vat",   fn () => face[@fails](1, 2))
 show("map",                 fn () => [1].map(face[@fails]))
-show("called back",         fn () => face[@call](fn back(x) => x + "a"))
+show("in a third vat",      fn () => face[@call](back))
 show("ends",                fn () => face[@end]())
 show("ended",               fn () => face[@call](1))
-show("ended, called back",  fn () => [1].map(face[@fails]))
+show("ended, by `map`",     fn () => [1].map(face[@fails]))

@@ -1,7 +1,13 @@
 fn deep(n) => 1 + deep(n + 1)
 
+// The vats which this one has made.
+let children = []
+
 fn act(what) {
-  if (!(what instanceof Symbol)) { return what() ?? @ended }
+  if (what == @endChildren) {
+    children.forEach(fn (-, vat) { vat.end() })
+    return @ended
+  }
   if (what == @overflow) { return deep(0) }
   if (what == @limit) { return 1 << 600000 }
   if (what == @exit) { intrinsics.exit.break(3) }
@@ -36,6 +42,7 @@ fn make(childName) {
   const vat = vats.make(
     program, grant: { name: childName, :program, :stdout, :vats })
   const face = vat.init()
+  children = [...children, vat]
   return { :vat, make: face[@make], visit: face[@visit] }
 }
 

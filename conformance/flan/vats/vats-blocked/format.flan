@@ -1,0 +1,13 @@
+import { flanCode } from core:dataFormats
+
+---
+A format of this vat's own.
+---
+class Plain {
+  public write(file, value) { file.printStr(`${value}\n`) }
+}
+
+const face = vats.make(flanCode.parse("1 + 1", form: @topLevel)).init(
+  format: new Plain(), print: {}, resultFile: stdout)
+
+try { face.run() } catch (e) { stdout.printStr(`${e.problem.tag}\n`) }
