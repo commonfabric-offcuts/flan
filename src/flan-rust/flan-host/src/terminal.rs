@@ -102,7 +102,7 @@ fn query_signal_set() -> libc::sigset_t {
 
 #[cfg(unix)]
 extern "C" fn handle_fatal(sig: libc::c_int) {
-    // SAFETY: `tcsetattr`, `signal`, `sigemptyset`, `sigaddset`, `sigprocmask`,
+    // SAFETY: `tcsetattr`, `signal`, `sigemptyset`, `sigaddset`, `pthread_sigmask`,
     // and `raise` are POSIX async-signal-safe, and saved termios structs are
     // written before their active flags/fd are published with `Ordering::Release`.
     unsafe {
@@ -126,7 +126,7 @@ extern "C" fn handle_fatal(sig: libc::c_int) {
         let mut unblock: libc::sigset_t = std::mem::zeroed();
         libc::sigemptyset(&mut unblock);
         libc::sigaddset(&mut unblock, sig);
-        libc::sigprocmask(libc::SIG_UNBLOCK, &unblock, std::ptr::null_mut());
+        libc::pthread_sigmask(libc::SIG_UNBLOCK, &unblock, std::ptr::null_mut());
         libc::raise(sig);
     }
 }
@@ -202,7 +202,7 @@ fn restore_query_tty_on_stop_with_hook(
 #[cfg(unix)]
 extern "C" fn handle_query_sigtstp(_sig: libc::c_int) {
     // SAFETY: `errno_ptr`, `read`, `tcsetattr`, `signal`, `sigemptyset`,
-    // `sigaddset`, `sigprocmask`, and `raise` are POSIX async-signal-safe, and
+    // `sigaddset`, `pthread_sigmask`, and `raise` are POSIX async-signal-safe, and
     // `QUERY_SAVED_TERMIOS` is written before `QUERY_TERMIOS_ACTIVE`/`QUERY_FD`
     // are published with `Ordering::Release`.
     unsafe {
@@ -219,7 +219,7 @@ extern "C" fn handle_query_sigtstp(_sig: libc::c_int) {
         let mut unblock: libc::sigset_t = std::mem::zeroed();
         libc::sigemptyset(&mut unblock);
         libc::sigaddset(&mut unblock, libc::SIGTSTP);
-        libc::sigprocmask(libc::SIG_UNBLOCK, &unblock, std::ptr::null_mut());
+        libc::pthread_sigmask(libc::SIG_UNBLOCK, &unblock, std::ptr::null_mut());
         libc::raise(libc::SIGTSTP);
         *errno_ptr() = saved_errno;
     }
@@ -258,7 +258,7 @@ pub fn install_fatal_termios_handlers() {
         // SAFETY: Mask fatal signals while inspecting and installing
         // async-signal-safe `handle_fatal` so no signal sees partial state.
         unsafe {
-            libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+            libc::pthread_sigmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             for sig in [libc::SIGINT, libc::SIGQUIT, libc::SIGTERM, libc::SIGHUP] {
                 let mut old: libc::sigaction = std::mem::zeroed();
                 if libc::sigaction(sig, std::ptr::null(), &mut old) == 0
@@ -268,7 +268,7 @@ pub fn install_fatal_termios_handlers() {
                 }
             }
             FATAL_HANDLERS_INSTALLED.store(true, Ordering::Release);
-            libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+            libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
         }
     }
 }
@@ -293,7 +293,7 @@ fn sigttou_would_stop() -> bool {
         return false;
     }
     let mut cur_mask: libc::sigset_t = unsafe { std::mem::zeroed() };
-    if unsafe { libc::sigprocmask(libc::SIG_SETMASK, std::ptr::null(), &mut cur_mask) } != 0 {
+    if unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, std::ptr::null(), &mut cur_mask) } != 0 {
         return false;
     }
     unsafe { libc::sigismember(&cur_mask, libc::SIGTTOU) == 0 }
@@ -375,7 +375,7 @@ pub fn enter_raw_mode() -> RawModeGuard {
             // publishing `RAW_MODE_ACTIVE`, and switching `stdin` into raw mode so
             // the fatal handler never sees half-updated state.
             unsafe {
-                libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+                libc::pthread_sigmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
                 *std::ptr::addr_of_mut!(SAVED_TERMIOS) = orig;
                 SAVED_TERMIOS_VALID.store(true, Ordering::Release);
                 RAW_MODE_ACTIVE.store(true, Ordering::Release);
@@ -389,7 +389,7 @@ pub fn enter_raw_mode() -> RawModeGuard {
                 RAW_MODE_ACTIVE.store(false, Ordering::Release);
             }
             unsafe {
-                libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+                libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
             }
             if again {
                 continue;
@@ -456,7 +456,7 @@ fn restore_cooked_mode_with_hook(after_swap_hook: impl FnOnce()) {
     // `RAW_MODE_ACTIVE`, and calling `tcsetattr` so a signal arriving at the
     // handoff cannot skip restoration.
     unsafe {
-        libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
     }
     if TERMINAL_MODES_ACTIVE.swap(false, Ordering::AcqRel) {
         write_all_stdout_raw(DISABLE_TERMINAL_MODES.as_bytes());
@@ -482,7 +482,7 @@ fn restore_cooked_mode_with_hook(after_swap_hook: impl FnOnce()) {
         }
     }
     unsafe {
-        libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+        libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
     }
 }
 
@@ -787,7 +787,7 @@ pub fn install_session_signal_handlers(catch_interrupts: bool) {
         // `SIGINT` to `handle_sigint` and while ensuring `SIGQUIT`/`SIGTERM`/
         // `SIGHUP` stay protected by `handle_fatal` (preserving `SIG_IGN`).
         unsafe {
-            libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+            libc::pthread_sigmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             libc::sigemptyset(&mut sa_int.sa_mask);
             if catch_interrupts {
                 libc::sigaction(libc::SIGINT, &sa_int, std::ptr::null_mut());
@@ -809,7 +809,7 @@ pub fn install_session_signal_handlers(catch_interrupts: bool) {
             }
             FATAL_HANDLERS_INSTALLED.store(true, Ordering::Release);
             SESSION_HANDLERS_INSTALLED.store(true, Ordering::Release);
-            libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+            libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
         }
     }
 }
@@ -1175,7 +1175,7 @@ mod unix {
             // `QUERY_TERMIOS_ACTIVE`/`QUERY_FD`, restoring `/dev/tty`, and
             // reinstalling any prior query signal handlers.
             unsafe {
-                libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+                libc::pthread_sigmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             }
             let mut trailing = Vec::new();
             if self.active {
@@ -1218,7 +1218,7 @@ mod unix {
             }
             // SAFETY: Restore previous signal mask.
             unsafe {
-                libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+                libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
             }
             trailing
         }
@@ -1409,7 +1409,7 @@ mod unix {
             // SAFETY: Block query signals while installing handlers,
             // publishing saved query state, and putting `/dev/tty` into raw mode.
             unsafe {
-                libc::sigprocmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
+                libc::pthread_sigmask(libc::SIG_BLOCK, &block_set, &mut old_mask);
             }
             QUERY_STOPPED.store(false, Ordering::SeqCst);
             QUERY_STOP_LEN.store(0, Ordering::Release);
@@ -1433,7 +1433,7 @@ mod unix {
                 }
                 unsafe {
                     libc::close(fd);
-                    libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+                    libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
                 }
                 if again {
                     continue;
@@ -1450,7 +1450,7 @@ mod unix {
             // SAFETY: Restore previous signal mask now that `QUERY_TERMIOS_ACTIVE`
             // and `guard` are both established.
             unsafe {
-                libc::sigprocmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
+                libc::pthread_sigmask(libc::SIG_SETMASK, &old_mask, std::ptr::null_mut());
             }
 
             let mut bytes = Vec::with_capacity(128);
@@ -1602,7 +1602,7 @@ mod unix {
             unsafe {
                 libc::sigemptyset(held.as_mut_ptr());
                 libc::sigaddset(held.as_mut_ptr(), libc::SIGINT);
-                libc::sigprocmask(libc::SIG_BLOCK, held.as_ptr(), mask.as_mut_ptr());
+                libc::pthread_sigmask(libc::SIG_BLOCK, held.as_ptr(), mask.as_mut_ptr());
                 Self {
                     mask: mask.assume_init(),
                 }
@@ -1642,7 +1642,7 @@ mod unix {
         fn drop(&mut self) {
             // SAFETY: The mask is the one which `new()` found.
             unsafe {
-                libc::sigprocmask(libc::SIG_SETMASK, &self.mask, std::ptr::null_mut());
+                libc::pthread_sigmask(libc::SIG_SETMASK, &self.mask, std::ptr::null_mut());
             }
         }
     }
