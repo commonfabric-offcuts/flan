@@ -1064,18 +1064,24 @@ mod tests {
 
     #[test]
     fn what_two_arrays_share_at_different_places_is_not_passed_over() {
-        // The elements of each are the same, but for where the hole among them is.
-        for run in [Slot::Data(1), Slot::Object(1)] {
+        // The elements of each are the same, but for where the hole among them is. The arrays
+        // are of data alone in one case.
+        let cases = [
+            (Slot::Data(1), Slot::Data(2)),
+            (Slot::Data(1), Slot::Object(2)),
+            (Slot::Object(1), Slot::Object(2)),
+        ];
+        for (run, end) in cases {
             let run = array_of(&vec![run; 3 * MAX_PIECE]);
-            let (hole, object) = (array_of(&[Slot::Hole]), array_of(&[Slot::Object(2)]));
+            let (hole, end) = (array_of(&[Slot::Hole]), array_of(&[end]));
             let joined = |parts: [&RuntimeValue; 3]| {
                 parts.into_iter().fold(array_of(&[]), |before, part| {
                     let part = ArrayView::of_array(part);
                     ArrayView::of_array(&before).join(part).unwrap()
                 })
             };
-            let first = joined([&hole, &run, &object]);
-            let last = joined([&run, &hole, &object]);
+            let first = joined([&hole, &run, &end]);
+            let last = joined([&run, &hole, &end]);
             assert!(!first.data_equals(&last).unwrap());
             assert!(!last.data_equals(&first).unwrap());
             // A hole is before any element.
