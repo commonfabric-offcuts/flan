@@ -241,6 +241,11 @@ export class AstWalk {
         return walk(node.guard, shadow, 'guard');
       }
 
+      case 'guardCheck': {
+        return walk(node.expr, shadow, 'expr')
+          ?? walk(node.guard, shadow, 'guard');
+      }
+
       case 'if': {
         return walk(node.test, shadow, 'test')
           ?? walk(node.then, shadow, 'then')

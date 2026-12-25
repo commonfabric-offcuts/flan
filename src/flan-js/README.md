@@ -169,7 +169,7 @@ order, each depending only on those before it:
   declarations, `const` and `let`, each a `VarDef`; whose `funcs` are function
   statements; whose statements are expressions and assignments, each a `VarSet`;
   and which may have a breaker), `VarRef`, `Literal`, `Call`, `Message`,
-  `VoidWrangler`, `If`, `Loop`, `Function`, `Arg`, `IsVoid`,
+  `VoidWrangler`, `If`, `Loop`, `Function`, `Arg`, `IsVoid`, `GuardCheck`,
   `Intrinsics`, `Try`, `Throw`, `Class`, `ClassVar`, `StaticRef`, `Super`,
   `SuperConstruct`, `Import`, and `Program`, each with a `kind` and a
   static factory; the checks of a parsed tree (`ClassChecks`,

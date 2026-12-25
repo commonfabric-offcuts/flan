@@ -12,7 +12,8 @@ import { MethodCaller } from '#p/MethodCaller';
 /**
  * Checks a value against an already-evaluated, non-`void` guard (a class or an
  * object with an `assertAccepts` method). Shared by `VarDefExec` (guarded
- * declarations) and `GuardedCell` (guarded `let` cells).
+ * declarations), `GuardedCell` (guarded `let` cells), and `GuardCheckExec`
+ * (checks within an expression).
  */
 export class GuardUtil {
   //

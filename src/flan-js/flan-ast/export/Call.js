@@ -11,6 +11,7 @@ import { Message } from '#x/Message';
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Class').Class} Class */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/GuardCheck').GuardCheck} GuardCheck */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
 /** @typedef {import('#x/Loop').Loop} Loop */
@@ -26,9 +27,8 @@ import { Message } from '#x/Message';
 
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
- *   |StaticRef}
- *   FlanExpression
+ *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
+ *   |SuperConstruct|StaticRef} FlanExpression
  * An expression node: any node which evaluates to a value (or, for some, to
  * `void`).
  */

@@ -10,6 +10,7 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Class} Class */
+/** @typedef {import('@this/flan-ast').GuardCheck} GuardCheck */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -25,8 +26,8 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
- *   FlanExpression
+ *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
+ *   |SuperConstruct|StaticRef} FlanExpression
  *   An expression node.
  */
 /** @typedef {FlanExpression|Program} ParseRoot What a parse can produce. */

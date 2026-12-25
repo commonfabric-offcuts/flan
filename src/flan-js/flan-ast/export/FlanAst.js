@@ -9,6 +9,7 @@ import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 import { ClassVar } from '#x/ClassVar';
 import { Function } from '#x/Function';
+import { GuardCheck } from '#x/GuardCheck';
 import { If } from '#x/If';
 import { Import } from '#x/Import';
 import { IsVoid } from '#x/IsVoid';
@@ -360,6 +361,11 @@ export class FlanAst {
             ? null
             : /** @type {*} */ (map(node.resultGuard)),
           node.resultDoc);
+      }
+
+      case 'guardCheck': {
+        return GuardCheck.of(/** @type {*} */ (map(node.expr)),
+          /** @type {*} */ (map(node.guard)), span);
       }
 
       case 'if': {
