@@ -8,8 +8,8 @@ and canonical ECMA-262 `float` formatting.
 * `Value`: enum covering `null`, `undefined`, `boolean`, `int`, `float`,
   `string`, `symbol`, `blob`, `hash`, `quant`, `array`, `record`, `pickle`, and
   `message`.
-* `FabricArray`: immutable array using dense (`Box<[Value]>`) or sparse (`len`
-  plus sorted `(index, Value)` pairs) storage, which a slice may share.
+* `FabricArray`: immutable array, as a tree of runs of elements and runs of
+  holes, which arrays made out of one another share.
 * `FabricBlob`: immutable bytes, which a slice may share.
 * `FabricRecord`: `BTreeMap<Wtf8String, Value>` keeping keys in canonical
   code-point order.

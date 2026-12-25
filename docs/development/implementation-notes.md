@@ -120,6 +120,47 @@ a comparison with a name of the system's own. For text which may be anything,
 `to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily taken
 for no text, which goes wrong unnoticed.
 
+### Arrays
+
+In Flan, an array is most often made out of another: with an element put on
+either end or taken off, with one changed, or as two put together. So it is best
+that none of these copies the whole of an array, whichever way a program goes
+about it.
+
+In the Rust implementation, an array of data is a balanced tree of small pieces
+(`FabricArray`, whose tree is the module `tree` of `flan-util`). Each piece is a
+run of at most 32 elements, or a run of holes of any length. An array made out
+of others shares all of their pieces but those at which something changes, so it
+takes time and memory in proportion to the logarithm of the length. It doesn't
+matter at which end or in which place the change is, nor whether an array is
+used again, as when each of many is made by adding to one long array. The tree
+has two basic operations, `join()` and `slice()`, and the others are made of
+them.
+
+Nothing about the pieces shows in what an array is or does:
+
+* An array of up to 32 elements and no holes is one piece, as any short one is,
+  and takes the memory which its elements do and little more.
+* A slice keeps nothing in memory which it does not show. It has a copy of its
+  own of any piece which it shows only a part of.
+* An array is never "the same" by identity as one which it was made of, even
+  where all of it is one part of that one's tree. `Tree::apart()` sees to this.
+* The tree is at most about 45 levels deep, for the longest array there can be,
+  so what goes through a tree may use recursion. An element may be an array
+  itself, though, and so on without a limit, so what goes through _values_ may
+  not (see the [guidelines for Rust](coding-guidelines/rust.md#crate-design)).
+
+We tried other ways. Room at the end of shared storage, for an append to be
+written into, is quicker where it works, but does nothing for an array which is
+appended to more than once, for a change in the middle, or for a stack whose
+pushes and pops are mixed. A _rope_, by which two arrays put together are made
+into one run only when something reads them, does nothing for a program which
+appends and reads by turns.
+
+An array with an object among its elements is held as one run of them there, and
+so is every array in the JS implementation. One which is made out of such an
+array is a copy, but for some [slices](#slices).
+
 ### Slices
 
 In Flan, going through a string, an array, or a `blob` by taking the rest of it
@@ -133,8 +174,9 @@ is one function in each implementation: `shares_storage()` in the Rust (in
 `flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
 the JS (in `@this/data-model`).
 
-In the Rust implementation, all three types go by the rule. In the JS one, it
-depends on what holds the items:
+In the Rust implementation, a string and a `blob` go by the rule, and so does an
+array which has an object among its elements. An array of data needs no rule
+(see "[Arrays](#arrays)"). In the JS one, it depends on what holds the items:
 
 * A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is
   always a copy, since that takes less time than to get the length of the
@@ -153,9 +195,10 @@ always copied.
 What a slice shares is not to be observable. Each slice of an array is an array
 of its own, never "the same" as another by identity. In the Rust, the collector
 marks only the elements which a slice shows, since nothing can get at the others
-through it. An array which is all data is always held as data there, a slice
-too. So that finding this out takes no look at the whole slice each time, a
-slice of any other array records where the last thing in it is which isn't data.
+through it. An array which is all data is always held as an array of data there,
+a slice too. So that finding this out takes no look at the whole slice each
+time, a slice of any other array records where the last thing in it is which
+isn't data.
 
 ## Flan's parsed form and its evaluation
 

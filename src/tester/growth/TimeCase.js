@@ -163,6 +163,23 @@ export class TimeCase {
       (n) => TimeCase.#rests(`[${TimeCase.#list(n, String)}, Int]`)),
     new TimeCase('all of an array but its last, again and again', 10000,
       (n) => TimeCase.#rests(`[Int, ${TimeCase.#list(n, String)}]`, '0..!x.length - 1')),
+    new TimeCase('an array grown at its end', 20000,
+      (n) => TimeCase.#steps(n, '[]', 'x.append(i)')),
+    new TimeCase('an array grown at its start', 20000,
+      (n) => TimeCase.#steps(n, '[]', '[i, ...x]')),
+    new TimeCase('an array added to at one end and taken from at the other', 10000,
+      (n) => TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, '[...x[1..], i]')),
+    new TimeCase('a stack, held as an array', 10000,
+      (n) => TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`,
+        'x.append(i, i)[0..!x.length + 1].append(i)[0..!x.length]')),
+    new TimeCase('an array added to again and again, from one base', 10000, (n) =>
+      `const a = [${TimeCase.#list(n, String)}]; let i = 0; let c = 0; while (i < ${n}) { c += a.append(i).length; i += 1 }; => c`),
+    new TimeCase('an array with its two halves swapped, again and again', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, `x[0..!${n} / 2].concat(x[${n} / 2..])`)),
+    new TimeCase('an array with each element changed', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, 'x.with(i, "a")')),
+    new TimeCase('an array with each element taken out', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, 'x.without(i)')),
     new TimeCase('the rest of a string of ASCII, again and again', 60000,
       (n) => TimeCase.#rests(`"${'a'.repeat(n)}"`)),
     new TimeCase('the rest of a string with one other character', 20000,
@@ -219,6 +236,20 @@ export class TimeCase {
    */
   static #rests(value, range = '1..') {
     return `let x = ${value}; let c = 0; while (x.length > 0) { x = x[${range}]; c += 1 }; => c`;
+  }
+
+  /**
+   * Makes a program which makes one value out of the last at each of a number
+   * of steps.
+   *
+   * @param {number} count How many steps.
+   * @param {string} value The first value, as Flan.
+   * @param {string} next What makes the next one, of `x`, the last one, and
+   *   `i`, the number of the step, from `0`.
+   * @returns {string} The program.
+   */
+  static #steps(count, value, next) {
+    return `let x = ${value}; let i = 0; while (i < ${count}) { x = ${next}; i += 1 }; => x.length`;
   }
 
   static {

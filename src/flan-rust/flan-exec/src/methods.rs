@@ -2116,6 +2116,16 @@ pub(crate) fn eval_method_call(
             if (array_len(target) as u64) + (args.len() as u64) > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
+            if let RuntimeValue::Data(Value::Array(array)) = target
+                && args.iter().all(|arg| as_data(arg).is_some())
+            {
+                let mut more = FabricArrayBuilder::with_capacity(args.len());
+                for value in args.iter().filter_map(as_data) {
+                    more.push_value(value.clone())?;
+                }
+                let more = more.build();
+                return Ok(Some(RuntimeValue::Data(Value::Array(array.join(&more)?))));
+            }
             let mut builder = RuntimeArrayBuilder::with_capacity(array_size(target) + args.len());
             builder.extend_from_runtime(target)?;
             for arg in args {
@@ -2152,6 +2162,18 @@ pub(crate) fn eval_method_call(
             }
             if total_len > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
+            }
+            if let Some(Value::Array(first)) = as_data(target)
+                && let Some(others) = args.iter().map(as_data).collect::<Option<Vec<_>>>()
+            {
+                let mut array = first.clone();
+                for other in others {
+                    let Value::Array(other) = other else {
+                        unreachable!("checked above");
+                    };
+                    array = array.join(other)?;
+                }
+                return Ok(Some(RuntimeValue::Data(Value::Array(array))));
             }
             let size = array_size(target) + args.iter().map(array_size).sum::<usize>();
             let mut builder = RuntimeArrayBuilder::with_capacity(size);
@@ -3100,6 +3122,14 @@ pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize,
     }
 }
 
+/// Returns the plain data which a value is, or `None` if it isn't.
+fn as_data(value: &RuntimeValue) -> Option<&Value> {
+    match value {
+        RuntimeValue::Data(value) => Some(value),
+        _ => None,
+    }
+}
+
 fn array_with_changes(
     target: &RuntimeValue,
     changes: OrderedChanges<usize, Option<RuntimeValue>>,
@@ -3123,6 +3153,16 @@ fn array_with_changes(
     if !changed {
         return Ok(target.clone());
     }
+    if let RuntimeValue::Data(Value::Array(array)) = target
+        && changes
+            .entries()
+            .iter()
+            .all(|(_, value)| value.as_ref().is_none_or(|value| as_data(value).is_some()))
+    {
+        return Ok(RuntimeValue::Data(Value::Array(data_array_with_changes(
+            array, changes, new_len,
+        )?)));
+    }
     let (_, mut map) = array_sparse_map(target);
     for (index, new_val) in changes.into_entries() {
         match new_val {
@@ -3135,6 +3175,36 @@ fn array_with_changes(
         }
     }
     RuntimeArrayBuilder::from_sparse_map(new_len, map)
+}
+
+/// Makes the array which [`array_with_changes`] does, of data alone. It puts in each
+/// run of slots which are next to each other at once.
+fn data_array_with_changes(
+    target: &FabricArray,
+    changes: OrderedChanges<usize, Option<RuntimeValue>>,
+    new_len: usize,
+) -> Result<FabricArray, RuntimeError> {
+    let mut changes = changes.into_entries();
+    changes.sort_unstable_by_key(|(index, _)| *index);
+
+    let mut array = target.clone();
+    for run in changes.chunk_by(|(a, _), (b, _)| a + 1 == *b) {
+        let mut slots = FabricArrayBuilder::with_capacity(run.len());
+        for (_, value) in run {
+            match value {
+                Some(value) => {
+                    slots.push_value(as_data(value).expect("data alone").clone())?;
+                }
+                None => slots.push_holes(1)?,
+            }
+        }
+        array = array.with_slots(run[0].0, &slots.build())?;
+    }
+    if array.len() < new_len {
+        // What makes it longer is only holes.
+        array = array.with_slots(new_len, &FabricArray::empty())?;
+    }
+    Ok(array)
 }
 
 pub(crate) fn is_record(val: &RuntimeValue) -> bool {
