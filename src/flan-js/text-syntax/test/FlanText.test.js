@@ -168,6 +168,23 @@ describe('FlanText', () => {
     });
   });
 
+  test('`.join()` does not look at a long text beside a short one', () => {
+    // See the test like this one of `TextBuilder`.
+    const text = 'x'.repeat(1000);
+    const long = /** @type {*} */ ({
+      length:     text.length,
+      charCodeAt: () => {
+        throw new Error('Looked at!');
+      },
+      toString:   () => text
+    });
+
+    for (const short of ['a', '\u6f22', '\u{1f600}', '\uffff', '\uffffa']) {
+      expect(FlanText.join(long, short)).toBe(`${text}${short}`);
+      expect(FlanText.join(short, long)).toBe(`${short}${text}`);
+    }
+  });
+
   test('`.join()` makes the text of the code points of both, wherever a text is cut', () => {
     for (const points of SEQUENCES) {
       for (let at = 0; at <= points.length; at++) {
