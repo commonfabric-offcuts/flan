@@ -17,6 +17,7 @@ mod runtime_value;
 mod session;
 mod site;
 mod source;
+mod stack;
 mod streams;
 mod system_iotas;
 mod system_modules;
@@ -40,6 +41,7 @@ pub use runtime_value::{
 pub use session::{
     EvalError, HostGrants, InterruptSource, Session, SystemProgramOutcome, is_fval1_ast_source,
 };
+pub use stack::spawn_evaluator;
 pub use streams::{
     ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
     IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,

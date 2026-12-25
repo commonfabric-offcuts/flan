@@ -1,7 +1,8 @@
 //! Reads the `flan` CLI version from `src/flan-js/flan-cmd/package.json` so
 //! `flan --version` and the interactive session banner stay in sync with the
-//! JS reference implementation.
+//! JS reference implementation, and sets the size of the main thread's stack.
 
+use std::env;
 use std::fs;
 use std::path::Path;
 
@@ -16,6 +17,17 @@ fn main() {
         panic!("missing \"version\" field in {}", manifest_path.display());
     });
     println!("cargo:rustc-env=FLAN_VERSION={version}");
+
+    set_main_stack();
+}
+
+/// Has the linker give the main thread a stack as large as evaluation may need, on macOS, where the
+/// evaluator runs on that: 256 MiB, as `flan_exec::spawn_evaluator` gives elsewhere. See
+/// `flan_host::run`.
+fn set_main_stack() {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rustc-link-arg-bins=-Wl,-stack_size,0x10000000");
+    }
 }
 
 fn extract_json_version(json: &str) -> Option<&str> {

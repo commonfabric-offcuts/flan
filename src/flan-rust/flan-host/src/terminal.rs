@@ -225,6 +225,41 @@ extern "C" fn handle_query_sigtstp(_sig: libc::c_int) {
     }
 }
 
+/// The signals which a thread had blocked.
+#[cfg(all(unix, not(target_os = "macos")))]
+#[derive(Clone, Copy)]
+pub(crate) struct SignalMask(libc::sigset_t);
+
+#[cfg(all(unix, not(target_os = "macos")))]
+impl SignalMask {
+    /// Blocks every signal in this thread, and returns what it had blocked before. For a
+    /// thread which starts another and then only waits for it. The other begins with every
+    /// signal blocked too, and takes this mask by [`Self::restore`], so that it gets the
+    /// process's signals as an only thread does: they interrupt its reads and writes, and one
+    /// which comes while it has that blocked waits until it doesn't.
+    ///
+    /// This wouldn't do on macOS. A signal which comes there while every thread has it blocked
+    /// stays with the process's first thread, and so would be lost.
+    pub(crate) fn block_all() -> Self {
+        let mut all: libc::sigset_t = unsafe { std::mem::zeroed() };
+        let mut before: libc::sigset_t = unsafe { std::mem::zeroed() };
+        // SAFETY: Both calls take pointers to local `sigset_t`s.
+        unsafe {
+            libc::sigfillset(&mut all);
+            libc::pthread_sigmask(libc::SIG_SETMASK, &all, &mut before);
+        }
+        Self(before)
+    }
+
+    /// Has this thread block just the signals of this mask.
+    pub(crate) fn restore(self) {
+        // SAFETY: `self.0` is a mask which `pthread_sigmask` gave.
+        unsafe {
+            libc::pthread_sigmask(libc::SIG_SETMASK, &self.0, std::ptr::null_mut());
+        }
+    }
+}
+
 /// RAII guard that holds `stdin` in non-canonical raw mode while waiting at the
 /// interactive prompt and restores cooked mode on drop.
 pub struct RawModeGuard {
