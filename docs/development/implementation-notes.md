@@ -669,6 +669,49 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
 `Vat` uses both.
 
+### The Rust evaluator's stack
+
+The Rust evaluator is given a stack of 256 MiB, which is far more than the
+system gives a program by itself. The system sets aside only addresses for it,
+and memory as it is reached. (So far the evaluator keeps what it has left to do
+in memory of its own, and takes little of the stack. It is to become plain
+recursion, whose limits on the depth of calls this is enough for.)
+
+`flan` and `fvi` do all their work on such a stack, by `run_cli()` in
+`flan-host`, in a way that depends on the system:
+
+* **On macOS**, it is the main thread's. The CLIs' build scripts have the linker
+  give it that much.
+* **On Linux and others**, it is that of a thread which `spawn_evaluator()` in
+  `flan-exec` starts. The main thread waits for it, and does nothing else.
+* **On WASM**, it is whatever the WASM host gives.
+
+Another program which evaluates Flan, as a library, has the same choices:
+
+* **By `spawn_evaluator()`**, which is the usual one. The host makes its
+  `Session` on the new thread, does all its work with that there, and passes
+  only its results out, because a `Session` cannot go from one thread to
+  another.
+* **On a thread of its own making**, where it needs that. The host then sees to
+  it that the thread has as much stack.
+* **On WASM**, which has no threads, the host of the WASM is what decides.
+  `wasmtime` gives 512 KiB if it is not told, which is too little. 2 MiB is
+  enough: <code>wasmtime run -W max-wasm-stack=2097152</code>, or in a program
+  which embeds it, `Config::max_wasm_stack()`, with `Config::async_stack_size()`
+  larger than that by what the host's own functions need.
+
+A host which handles signals has one more thing to see to. They have to go to
+the thread which evaluates, since that is the one whose reads and writes they
+are to interrupt, and which blocks them while the terminal's settings change:
+
+* On Linux, the thread which waits blocks every signal, before it starts the
+  other, and the other puts back what was blocked. The system keeps a signal
+  which comes while every thread has it blocked, for the first to take it.
+* On macOS, that would lose signals: one which comes at such a time is kept for
+  the process's first thread alone. That is why the CLIs evaluate on the main
+  thread there. (`sigprocmask()` is no help. On macOS, it sets the mask of every
+  thread at once.)
+
 ## User-defined classes and their metaclasses
 
 A class a program defines is a `FabricUserClass`, and so is its metaclass:

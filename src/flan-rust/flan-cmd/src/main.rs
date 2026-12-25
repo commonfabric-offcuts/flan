@@ -36,6 +36,7 @@ use flan::{
 };
 use flan_host::errno::errno_code_of;
 use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
+use flan_host::run::run_cli;
 use flan_host::streams::{
     PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
     WRITE_FAILED_STATUS,
@@ -1382,6 +1383,11 @@ fn eval_session_entry(
 }
 
 fn main() -> ExitCode {
+    run_cli(run)
+}
+
+/// Does all that a command line asks for, and returns the exit status.
+fn run() -> u8 {
     let facts = ProcessFacts::detect();
     let stdin_is_tty = facts.stdin_is_tty;
     let stdout_facts = facts.stdout_facts;
@@ -1390,7 +1396,7 @@ fn main() -> ExitCode {
     let raw_argv = facts.argv;
     let env_map = facts.env;
 
-    let status = match action {
+    match action {
         CliAction::Help => {
             let streams = StandardStreams::process(true, None);
             let msg = format!("{}\n", usage_text());
@@ -1564,9 +1570,7 @@ fn main() -> ExitCode {
                 terminal::take_terminal_input,
             )
         }
-    };
-
-    ExitCode::from(status)
+    }
 }
 
 #[cfg(test)]

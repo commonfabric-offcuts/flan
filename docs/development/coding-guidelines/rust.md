@@ -29,7 +29,10 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 * Library crates (`flan-util`, `flan-text-width`, `flan-data-model`,
   `flan-fval1`, `flan-tty`, `flan-ast`, `flan-parse`, `flan-exec`, and `flan`)
   are pure Rust with no direct OS calls outside caller-supplied `std::io::Write`
-  streams, so they compile cleanly for both native hosts and `wasm32-wasip2`.
+  streams, so they compile cleanly for both native hosts and `wasm32-wasip2`. The
+  one exception is `spawn_evaluator()` of `flan-exec`, by which a host asks for a
+  thread to evaluate on (see "The Rust evaluator's stack" in the
+  [implementation notes](../implementation-notes.md#the-rust-evaluators-stack)).
   Record storage uses `BTreeMap` so properties stay in canonical code-point key
   order.
 * Traversals of values, interchange-format readers, the Flan parser, static

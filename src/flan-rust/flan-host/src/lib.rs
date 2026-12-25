@@ -10,5 +10,6 @@
 pub mod errno;
 pub mod fvi;
 pub mod grants;
+pub mod run;
 pub mod streams;
 pub mod terminal;
