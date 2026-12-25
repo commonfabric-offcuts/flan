@@ -2943,6 +2943,14 @@ define_problems! {
         },
     },
 
+    /// Call into a vat which is itself waiting on a call into another.
+    VatBlocked {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot call into a vat which is waiting on a call of its own.");
+        },
+    },
+
     /// Operation attempted on an ended vat.
     VatEnded {
         fields: {

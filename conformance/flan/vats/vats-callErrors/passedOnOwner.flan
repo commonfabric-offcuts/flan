@@ -1,0 +1,65 @@
+import { RewindableInputStream, Vat } from core:base
+import { flanCode } from core:dataFormats
+import { arrayOf } from core:guards
+import { parse } from core:options
+
+---
+Makes a vat of a program's text.
+---
+fn vatOf(text :: String) => vats.make(flanCode.parse(text))
+
+---
+Makes a vat whose face is a function, ends it, and gives the function.
+
+* args:
+  * how: How it ends: by its controller (`@end`), or by what a call of the
+    function does (`@exit`, or `@limit` for an error which ends the run).
+---
+fn ended(how :: Symbol) {
+  const vat = vatOf("""
+    => fn (how) {
+      if (how == @exit) { intrinsics.exit.break(3) }
+      return 1 << 600_000
+    }
+    """)
+  const f   = vat.init()
+
+  if (how == @end) {
+    vat.end()
+  } else {
+    try { f(how) } catch { }
+  }
+
+  return f
+}
+
+---
+Makes a vat whose initialization has failed.
+---
+fn failed() :: Vat {
+  const vat = vatOf("=> [1][@x]")
+
+  try { vat.init() } catch { }
+
+  return vat
+}
+
+---
+Makes a stream which is closed.
+---
+fn closed() :: RewindableInputStream {
+  const result = new RewindableInputStream(stream)
+
+  result.close()
+
+  return result
+}
+
+fn main() => {
+  :closed,
+  :ended,
+  :failed,
+  function: fn (x) => x,
+  guard:    arrayOf(Int),
+  :parse
+}

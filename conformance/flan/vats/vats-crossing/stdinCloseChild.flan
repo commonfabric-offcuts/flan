@@ -1,4 +1,3 @@
-import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 import { messageOf } from core:errors
 
@@ -6,14 +5,16 @@ const kid = flanCode.parse("""
   fn main() :: Function => fn () :: void { stdin.close() }
   """)
 
-const r = new RewindableInputStream(stdin)
-const f = fval1.reader(r)
-const closeInKid = vats.make(kid, grant: { stdin: r }).init()
+// The stream's own vat, whose own reads come between those through forwarders.
+const owner = vats.make(
+  flanCode.readToEnd(fileSystem.openRead("stdinOwner.flan")),
+  grant: { :stdin }).init()
+const closeInKid = vats.make(kid, grant: { stdin: owner[@r] }).init()
 
-const first = f.read()
+const first = owner[@read]()
 closeInKid()
 const after = try {
-  => f.read()
+  => owner[@read]()
 } catch (e) {
   => messageOf(e)
 }

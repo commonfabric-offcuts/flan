@@ -115,10 +115,16 @@ keeping its rewindable state private to the vat that created it:
   `.reader()` and `.readToEnd()` use only the stream's public methods, so they
   work on a forwarder to a `RewindableInputStream` as well as on the stream
   itself.
+* Its vat cannot be called [while it waits on a
+  call](../../../../../docs/flan/vats.md#runs-are-synchronous), so a vat which
+  is given the stream cannot read it in a call which the stream's vat made. The
+  plain `InputStream` has no such limit.
 * A `StreamMark` made through the forwarder lives on the original stream in its
   own vat; if the other vat forgets to release it (or ends without releasing
-  it), that mark stays live on the stream. A program that minds that passes the
-  plain `InputStream` instead, for the other vat to wrap on its own.
+  it), that mark stays live on the stream.
+
+A program that minds either of the last two passes the plain `InputStream`
+instead, for the other vat to wrap on its own.
 ---
 export final class RewindableInputStream extends InputStream {
   ---

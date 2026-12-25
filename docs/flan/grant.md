@@ -85,7 +85,10 @@ $ flan
   [`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make), it
   holds what the maker gives, and nothing else. All of its entries, the ones the
   program does not use included, [cross into the vat](./vats.md#what-crosses) as
-  the vat is made, which runs no code of the maker's.
+  the vat is made, which runs no code of the maker's. The vat can call an object
+  of the maker's own only [while the maker is not
+  waiting](./vats.md#runs-are-synchronous) on it, so one which stands for a
+  capability is best in a third vat.
 
 ```console
 $ fvi --no-read --arg-format=fval1 'args

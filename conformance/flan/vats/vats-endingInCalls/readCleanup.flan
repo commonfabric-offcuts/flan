@@ -1,24 +1,14 @@
-fn step(name) {
-  stdout.printStr(`${name}\n`)
-  if (args.locate(name)?) { return 1 << 600000 }
+// The stream is of a vat which can end itself, or the vat which it made to read.
+const owner = vats.make(
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("readCleanupOwner.flan")),
+  grant: { ending: args[0], :fileSystem, :stdout, :vats }).init()
+
+const source = owner[@source]
+
+=> try {
+  => ((args[0] == "reader")
+    ? owner[@read](source)
+    : dataFormats.fval1.reader(source).read())
+} catch (e) {
+  => [e.problem.tag, e.cause? ? e.cause.problem.tag : @none]
 }
-
-class Mark {
-  public release() { step("release") }
-}
-
-class Source {
-  public mark() => new Mark()
-
-  public "get location"() => { byte: 0, column: 1, line: 1 }
-
-  public readSome(unused max) {
-    step("readSome")
-    throw #app.Failed@1 {}
-  }
-}
-
-const program = dataFormats.flanCode.readToEnd(
-  fileSystem.openRead("readCleanupChild.flan"))
-const read = vats.make(program).init()
-=> try { => read(new Source()) } catch { => @topCaught }

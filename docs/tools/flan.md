@@ -480,13 +480,12 @@ Closed or ended, if the entry opened or made it:
 
 * Files, and child vats.
 
-Ended, because it was in the middle of a call when the entry stopped:
+Ended, because it was in the middle of a call when `Ctrl-C` stopped the entry:
 
 * A child vat, whichever entry made it, and the vats beneath it. Its code was cut
-  off, and it has no checkpoint of its own. Its `.endReason` says what stopped
-  the entry: [`EndedByInterrupt`](../flan/errors.md#endedbyinterrupt) for
-  `Ctrl-C`, and [`EndedByController`](../flan/errors.md#endedbycontroller) for a
-  failure. A child which was not in the middle of a call is not ended.
+  off, and it has no checkpoint of its own. Its `.endReason` is
+  [`EndedByInterrupt`](../flan/errors.md#endedbyinterrupt). A child which was not
+  in the middle of a call is not ended.
 
 Closed, because a read of it was in progress when the entry stopped:
 
@@ -503,10 +502,6 @@ Left as the entry left it:
 * The state of a child vat which an earlier entry made, and which goes on.
 * The vat's count of the `iota`s it has made, which the numbers in a printed
   object (`#P(12)`) come from.
-
-A failure in a function of the session's that a child vat called is the entry's
-own (see [vats](../flan/vats.md#errors)), and restores the checkpoint as any
-other does.
 
 ### Departures from a Flan program
 

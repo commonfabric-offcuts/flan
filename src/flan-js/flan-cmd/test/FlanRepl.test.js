@@ -378,31 +378,6 @@ describe('FlanRepl', () => {
     ]);
   });
 
-  test('restores checkpoint when a function of the session\'s fails which a vat called back, ending that vat', () => {
-    const { repl, take } = makeRepl();
-
-    repl.evaluate('let n = 10');
-    repl.evaluate(
-      'fn make() => vats.make(dataFormats.flanCode.parse('
-      + '"fn main() => fn (f) { try { return f() } catch { return 0 } }"))');
-    repl.evaluate('const called = make(); const other = make()');
-    repl.evaluate('const f = called.init(); const g = other.init()');
-    expect(take()).toEqual({ stdout: '', stderr: '' });
-
-    repl.evaluate(
-      'try { f(fn () { n = 20; (fn spin(k) => spin(k + 1))(0) }) } catch { => 1 }');
-    expect(take()).toEqual({
-      stdout: '',
-      stderr: 'The engine failed: the stack overflowed.\n'
-        + 'Note: Checkpoint restored from before this entry.\n'
-    });
-
-    repl.evaluate('[n, called.endReason.tag, other.ended, g(fn () => 7)]');
-    expect(take().stdout).toBe(
-      '[\n  10,\n  @core.problem.EndedByController@1,\n  false,\n  7\n]\n');
-    repl.close();
-  });
-
   test('ends the session with status on `intrinsics.exit.break()` and closes files', () => {
     const { repl, take, events } = makeRepl();
 

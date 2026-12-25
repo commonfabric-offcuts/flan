@@ -9,11 +9,8 @@ const visits = {
   A: A[@visit], G: G[@visit], M: M[@visit], T: top[@visit]
 }
 
-const given = dataFormats.fval1.parse(args[0])
+const what = dataFormats.fval1.parse(args[0])
 const path = dataFormats.fval1.parse(args[1])
-const what = ((given instanceof Symbol)
-  ? given
-  : (fn () { all[given[@end]].end() }))
 
 stdout.printStr("T:")
 top[@visit](1, path.map(fn (unused i, k) => visits[k]), what)

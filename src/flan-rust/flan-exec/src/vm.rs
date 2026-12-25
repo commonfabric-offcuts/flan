@@ -58,7 +58,7 @@ use crate::templates::{
 use crate::vat_crossing::{
     InternalCrossing, PendingVatMake, VatMakeStep, abort_vat_make, advance_vat_make,
     begin_vat_make, cross_args, cross_value, end_all_children_of, end_vat_tree,
-    finish_vat_make_init, make_vat_ended_error,
+    finish_vat_make_init, make_vat_blocked_error, make_vat_ended_error,
 };
 use crate::vats::{
     ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
@@ -1277,6 +1277,8 @@ pub(crate) struct Vm<'a> {
     interrupt: Option<&'a InterruptSource>,
     call_stack: Vec<CallFrame>,
     cont_stack: Vec<Cont>,
+    /// The caller of each `Cont::VatCall` of `cont_stack`, in order.
+    waiting_vats: Vec<VatId>,
     /// Extra GC roots held by in-flight re-entrant `Forwarder` stream reads.
     subcall_roots: Vec<RuntimeValue>,
     /// Active `Forwarder` stream reads (used to mark readers/streams stopped on
@@ -1329,6 +1331,7 @@ impl<'a> Vm<'a> {
                 locals: root_locals,
             }],
             cont_stack: Vec::new(),
+            waiting_vats: Vec::new(),
             subcall_roots: Vec::new(),
             active_forwarder_reads: Vec::new(),
             pending_built_ins: None,
@@ -2672,8 +2675,7 @@ impl<'a> Vm<'a> {
             let Some(Cont::VatCall(call)) = self.cont_stack.pop() else {
                 unreachable!();
             };
-            self.call_stack.truncate(call.callee_call_base);
-            self.current_vat = call.caller_vat;
+            self.leave_vat_call(&call);
             let caller = call.built_ins;
             if caller.is_callback || caller.is_implicit_guard {
                 *built_ins = caller.for_call;
@@ -3433,17 +3435,16 @@ impl<'a> Vm<'a> {
                     return Ok(VmAction::Eval(finally_block));
                 }
                 Cont::VatCall(call) => {
+                    self.leave_vat_call(&call);
                     let VatCallCont {
                         caller_vat,
                         callee_vat,
                         is_init,
-                        callee_call_base,
+                        callee_call_base: _,
                         method_name,
                         call_site,
                         built_ins,
                     } = *call;
-                    self.call_stack.truncate(callee_call_base);
-                    self.current_vat = caller_vat;
                     match reason {
                         UnwindReason::EndedVat(host_err) => {
                             if is_init && !self.vats.is_ended(callee_vat) {
@@ -4216,8 +4217,7 @@ impl<'a> Vm<'a> {
             Cont::Coercion(state) => self.resume_coercion(*state, val),
             Cont::VatCall(call) => {
                 let (caller_vat, callee_vat) = (call.caller_vat, call.callee_vat);
-                self.call_stack.truncate(call.callee_call_base);
-                self.current_vat = caller_vat;
+                self.leave_vat_call(&call);
                 if self.vats.is_ended(caller_vat) {
                     return self.unwind_ended_vat(None);
                 }
@@ -6642,8 +6642,29 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Unwinds with the error of a call, at `call_site`, into a vat which has ended.
-    fn unwind_call_of_ended_vat(
+    /// Begins a call into another vat, on which the calling one then waits.
+    fn enter_vat_call(&mut self, call: VatCallCont) {
+        self.current_vat = call.callee_vat;
+        self.waiting_vats.push(call.caller_vat);
+        self.cont_stack.push(Cont::VatCall(Box::new(call)));
+    }
+
+    /// Goes back to the calling vat of a call into another, whose `Cont::VatCall` has been
+    /// popped.
+    fn leave_vat_call(&mut self, call: &VatCallCont) {
+        self.call_stack.truncate(call.callee_call_base);
+        self.current_vat = call.caller_vat;
+        self.waiting_vats.pop();
+    }
+
+    /// Returns whether a vat is blocked: waiting on a call which it made into another.
+    fn is_blocked(&self, vat_id: VatId) -> bool {
+        self.waiting_vats.contains(&vat_id) && !self.vats.is_host(vat_id)
+    }
+
+    /// Unwinds with the error of a call, at `call_site`, into a vat which can take none: it
+    /// has ended, or is blocked.
+    fn unwind_refused_vat_call(
         &mut self,
         callee_vat: VatId,
         method_name: BuiltInName,
@@ -6654,7 +6675,12 @@ impl<'a> Vm<'a> {
             Some(self.span_at(call_site)),
             built_ins.of_vat_call(method_name, call_site),
         );
-        let err_obj = make_vat_ended_error(self.current_vat, callee_vat, self.vats, caller_stack);
+        let is_blocked = self.is_blocked(callee_vat) && !self.vats.is_ended(callee_vat);
+        let err_obj = if is_blocked {
+            make_vat_blocked_error(self.current_vat, caller_stack)
+        } else {
+            make_vat_ended_error(self.current_vat, callee_vat, self.vats, caller_stack)
+        };
         self.unwind(UnwindReason::Error(err_obj))
     }
 
@@ -6672,8 +6698,8 @@ impl<'a> Vm<'a> {
         if self.vats.is_ended(caller_vat) {
             return self.unwind_ended_vat(None);
         }
-        if self.vats.is_ended(callee_vat) {
-            return self.unwind_call_of_ended_vat(callee_vat, "init".into(), call_site, &built_ins);
+        if self.vats.is_ended(callee_vat) || self.is_blocked(callee_vat) {
+            return self.unwind_refused_vat_call(callee_vat, "init".into(), call_site, &built_ins);
         }
 
         // Check depth ceiling before entering child vat.
@@ -6744,7 +6770,7 @@ impl<'a> Vm<'a> {
             )
         };
 
-        self.cont_stack.push(Cont::VatCall(Box::new(VatCallCont {
+        self.enter_vat_call(VatCallCont {
             caller_vat,
             callee_vat,
             is_init: true,
@@ -6752,8 +6778,7 @@ impl<'a> Vm<'a> {
             method_name: "init".into(),
             call_site,
             built_ins,
-        })));
-        self.current_vat = callee_vat;
+        });
 
         self.dispatch_call_with_built_ins(
             init_fn,
@@ -6775,13 +6800,25 @@ impl<'a> Vm<'a> {
         built_ins: CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
         let caller_vat = self.current_vat;
-        let callee_vat = fwd.origin_vat();
+        let origin = self
+            .vats
+            .lookup_origin(fwd.origin_vat(), IdentityKey::Forwarder(fwd.uid()))
+            .cloned();
+        // A forwarder for an object of a vat which has ended crosses as an object of the vat
+        // which has it. Yet a call by way of that vat is one into the ended vat, even while
+        // the one between is blocked.
+        let callee_vat = match origin {
+            Some(RuntimeValue::Forwarder(ref held)) if self.vats.is_ended(held.origin_vat()) => {
+                held.origin_vat()
+            }
+            _ => fwd.origin_vat(),
+        };
 
         if self.vats.is_ended(caller_vat) {
             return self.unwind_ended_vat(None);
         }
-        if self.vats.is_ended(callee_vat) {
-            return self.unwind_call_of_ended_vat(
+        if self.vats.is_ended(callee_vat) || self.is_blocked(callee_vat) {
+            return self.unwind_refused_vat_call(
                 callee_vat,
                 method_name.into(),
                 call_site,
@@ -6799,12 +6836,8 @@ impl<'a> Vm<'a> {
             ));
         }
 
-        let Some(origin) = self
-            .vats
-            .lookup_origin(callee_vat, IdentityKey::Forwarder(fwd.uid()))
-            .cloned()
-        else {
-            return self.unwind_call_of_ended_vat(
+        let Some(origin) = origin else {
+            return self.unwind_refused_vat_call(
                 callee_vat,
                 method_name.into(),
                 call_site,
@@ -6816,7 +6849,7 @@ impl<'a> Vm<'a> {
             &pos_args, &keywords, caller_vat, callee_vat, self.vats, None,
         );
 
-        self.cont_stack.push(Cont::VatCall(Box::new(VatCallCont {
+        self.enter_vat_call(VatCallCont {
             caller_vat,
             callee_vat,
             is_init: false,
@@ -6824,8 +6857,7 @@ impl<'a> Vm<'a> {
             method_name: method_name.clone().into(),
             call_site,
             built_ins,
-        })));
-        self.current_vat = callee_vat;
+        });
 
         let dispatch_name = if method_name.as_ascii() == Some("op ()") {
             None

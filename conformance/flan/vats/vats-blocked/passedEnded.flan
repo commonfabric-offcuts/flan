@@ -1,0 +1,26 @@
+import { flanCode } from core:dataFormats
+
+fn vatOf(text) => vats.make(flanCode.parse(text))
+
+const gone = vatOf("=> fn (...-) => 1")
+const user = vatOf("""
+  let kept = @none
+
+  fn tagOf(f) {
+    try { return f(fn () => 1) } catch (e) { return e.problem.tag }
+  }
+
+  => {
+    keep:    fn (f) { kept = f },
+    useKept: fn () => tagOf(kept),
+    use:     fn (f) => tagOf(f)
+  }
+  """).init()
+const f    = gone.init()
+
+user[@keep](f)
+
+const before = user[@use](f)
+
+gone.end()
+stdout.printStr(`${before}, ${user[@useKept]()}, ${user[@use](f)}\n`)

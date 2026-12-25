@@ -560,17 +560,20 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     /**
      * Runs a session which makes vats, interrupts an entry, and then says
      * which of the vats have ended, and why. The vats are `one` and `two`,
-     * whose faces `f1` and `f2` call the function they are given; `sub`, which
-     * `one` made, and whose face is `f3`; and `fresh`, which is yet to be
-     * initialized.
+     * whose faces `f1` and `f2` call the face they are given, or never return
+     * if they are given none; `sub`, which `one` made, and whose face is `f3`;
+     * and `fresh`, which is yet to be initialized, and never finishes that.
      *
      * @param {string} entry The entry to interrupt.
      * @returns {string} The session's output from the interrupted entry on.
      */
     const outputAfter = (entry) => {
-      const child = 'fn main() => fn (g) { try { return g() } finally { 1 } }';
+      const spin  = 'while (true) {}';
+      const face  = 'fn (?g) { try { if (!g?) { ' + spin + ' }; '
+        + 'return (g instanceof Int) ? g * 70 : g() } finally { 1 } }';
+      const child = `fn main() => ${face}`;
       const maker = 'const made = vats.make(child); const f = made.init(); '
-        + 'fn main() => [fn (g) => g(), f]';
+        + `fn main() => [${face}, f]`;
       const ended = '[one, two, one.children[0], fresh]'
         + '.map(fn (unused i, v) => v.ended ? v.endReason.tag : @live)';
       const res   = runFlanPty(['--tty=none'], [
@@ -585,13 +588,12 @@ describe('NodeRepl (real PTY end-to-end)', () => {
         },
         { send: 'const faces = one.init(); f1 = faces[0]; f3 = faces[1]\r', wait: 0.25 },
         { send: 'const two = vats.make(child); f2 = two.init()\r', wait: 0.25 },
-        { send: 'const fresh = vats.make(dataFormats.flanCode.parse("fn main(g) => g()"))\r', wait: 0.25 },
-        { send: 'fn spin() { while (true) {} }\r', wait: 0.25 },
+        { send: 'const fresh = vats.make(dataFormats.flanCode.parse("fn main() { while (true) {} }"))\r', wait: 0.25 },
         { send: `${entry}\r`, wait: 0.35 },
         { send: '\x03', wait: 0.35 },
         { send: `${ended}\r`, wait: 0.35 },
-        { send: 'f2(fn () => 60 * 70)\r', wait: 0.35 },
-        { send: 'f1(fn () => 60 * 80)\r', wait: 0.35 },
+        { send: 'f2(60)\r', wait: 0.35 },
+        { send: 'f1(60)\r', wait: 0.35 },
         { send: '\x04' }
       ]);
 
@@ -612,7 +614,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       `\\[\\s+${fates.join(',\\s+').replaceAll('.', '\\.')}\\s+\\]`);
 
     test('ends the child, and the vats beneath it, and no other', () => {
-      const output = outputAfter('f1(spin)');
+      const output = outputAfter('f1()');
 
       expect(output).toMatch(fatesOf(INTERRUPTED, '@live', WITH_MAKER, '@live'));
       expect(output).toContain('4200\r\n');
@@ -621,26 +623,24 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     });
 
     test('ends the child\'s child, at the second level, and not the child', () => {
-      expect(outputAfter('f3(spin)'))
+      expect(outputAfter('f3()'))
         .toMatch(fatesOf('@live', '@live', INTERRUPTED, '@live'));
     });
 
     test('ends each of two children, one in the other\'s call', () => {
-      expect(outputAfter('f1(fn () => f2(spin))'))
+      expect(outputAfter('f1(f2)'))
         .toMatch(fatesOf(INTERRUPTED, INTERRUPTED, WITH_MAKER, '@live'));
     });
 
     test('tells a child and its child each in a call apart from one which ends with its maker', () => {
-      for (const entry of [
-        'f1(fn () => f3(spin))', 'f3(fn () => f1(spin))'
-      ]) {
+      for (const entry of ['f1(f3)', 'f3(f1)']) {
         expect(outputAfter(entry))
           .toMatch(fatesOf(INTERRUPTED, '@live', INTERRUPTED, '@live'));
       }
     });
 
     test('ends one which it stops in its `init`', () => {
-      expect(outputAfter('fresh.init(spin)'))
+      expect(outputAfter('fresh.init()'))
         .toMatch(fatesOf('@live', '@live', '@live', INTERRUPTED));
     });
   });

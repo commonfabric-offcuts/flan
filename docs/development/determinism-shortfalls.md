@@ -29,11 +29,6 @@ for an error past one of the implementation's own limits in a child, such as
 language is fixed by the specification, and running out of memory ends the
 process, maker and child alike.)
 
-Where a maker and its child call each other, the stack runs out in whichever of
-them is running, and that one fails. If it is the maker, the child ends with it,
-and the maker catches nothing. So whether the maker goes on at all depends on
-where the engine's stack happened to run out.
-
 How deep a child's recursion reaches before that depends on how deep its maker's
 calls are, and on the engine's state. Measured with `flan` on Node 26.15.0, a
 child whose function recurses `n` deep, with the maker finding the most `n`
