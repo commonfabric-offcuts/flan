@@ -321,7 +321,14 @@ export class VatSides {
    */
   static call(forwarder, name, args, keywords, callerSide) {
     const originSide = /** @type {VatSide} */ (forwarder.originSide);
-    const handle     = originSide.handle;
+    const origin     = originSide.originElseNull(forwarder);
+
+    // A forwarder for an object of a vat which has ended crosses as an object
+    // of the vat which has it. Yet a call by way of that vat is one into the
+    // ended vat, even while the one between is blocked.
+    const { handle } = (origin instanceof FabricForwarder)
+      ? /** @type {VatSide} */ (origin.originSide)
+      : originSide;
 
     if (callerSide.ended) {
       // A built-in's cleanup, on the way out of the ended vat, calls nothing.
@@ -331,10 +338,6 @@ export class VatSides {
     } else if (originSide.isBlocked) {
       throw originSide.blockedError();
     }
-
-    // The object's vat has not ended, so it still holds the object.
-    const origin = /** @type {BaseFabricValue} */
-      (originSide.originElseNull(forwarder));
 
     const [inArgs, inKeywords] =
       VatSides.crossArgs(args, keywords, callerSide, originSide);
@@ -358,7 +361,9 @@ export class VatSides {
     let result;
 
     try {
-      result = new MethodCaller(name).invoke(origin, inArgs,
+      // The object's vat has not ended, so it still holds the object.
+      result = new MethodCaller(name).invoke(
+        /** @type {BaseFabricValue} */ (origin), inArgs,
         /** @type {ReadonlyMap<string, BaseFabricValue>} */ (inKeywords));
     } catch (e) {
       state.top           = top;
@@ -370,7 +375,8 @@ export class VatSides {
       };
 
       throw VatSides.errorFor(
-        VatSides.#errorOfCall(e, origin, name, originSide, callerSide),
+        VatSides.#errorOfCall(e, /** @type {BaseFabricValue} */ (origin), name,
+          originSide, callerSide),
         originSide, callerSide);
     } finally {
       callerSide.unblock();

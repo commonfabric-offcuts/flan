@@ -89,6 +89,74 @@ $ flan --eval "$(cat ended.flan)"
 @core.problem.VatEnded@1
 --
 
+# So has one whose object is reached by way of a vat which is waiting: here, by a
+# forwarder which that vat passes on once the object's vat has ended.
+
+$ flan --eval "$(cat passedEnded.flan)"
+1, @core.problem.VatEnded@1, @core.problem.VatEnded@1
+--
+
+# A refused call takes no number of the waiting vat's, whatever its arguments are:
+# each count here is that of the `iota` which ends it.
+
+$ flan --eval "$(cat iotas.flan)"
+[
+  [
+    0,
+    1
+  ],
+  [
+    5,
+    1
+  ]
+]
+--
+
+# However a call ends, the vat which made it takes calls again, unless it has
+# ended. After each way, each of three vats, of which the first made the call, is
+# called from here and from another vat.
+
+$ flan afterwards.flan
+breaks its block: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+calls it: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+ends as it does: @core.problem.VatEnded@1
+  1 2; 1 2; 1 2
+exits: @core.problem.VatEnded@1
+  1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1; 1 2
+fails to initialize: @core.problem.IndexNotInt@1
+  1 2; 1 2; 1 2
+has another call it: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+initializes: 1
+  1 2; 1 2; 1 2
+initializes, calls it: @core.problem.VatBlocked@1
+  1 2; 1 2; 1 2
+initializes, wrongly: @core.problem.ArgCount@1
+  1 2; 1 2; 1 2
+is of no guard: @core.problem.ObjectLacksMethod@1
+  1 2; 1 2; 1 2
+is wrongly made: @core.problem.ArgCount@1
+  1 2; 1 2; 1 2
+is wrongly made twice: @core.problem.ArgCount@1
+  1 2; 1 2; 1 2
+overflows: @core.problem.VatEnded@1
+  1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1; 1 2
+passes a limit: @core.problem.VatEnded@1
+  1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1; 1 2
+returns: 1
+  1 2; 2 3; 1 2
+throws: @my.Thrown@1
+  1 2; 1 2; 1 2
+throws, in `map`: @my.Thrown@1
+  1 2; 1 2; 1 2
+throws, in a read: @my.Failed@1
+  1 2; 1 2; 1 2
+throws, then another: @core.problem.VatEnded@1
+  1 2; 1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1
+--
+
 # An object of the vat which runs a top-level program is no use as the format of
 # its results, as it would be called while its vat waits.
 

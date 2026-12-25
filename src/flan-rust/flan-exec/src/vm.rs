@@ -2716,9 +2716,6 @@ impl<'a> Vm<'a> {
                         self.heap.settle_cell(cid);
                     }
                 }
-                Cont::VatCall(_) => {
-                    self.waiting_vats.pop();
-                }
                 Cont::VatMakeModule(st) => {
                     abort_vat_make(st.state.child_id, self.vats, self.heap);
                 }
@@ -6803,7 +6800,19 @@ impl<'a> Vm<'a> {
         built_ins: CallBuiltIns,
     ) -> Result<VmAction, EvalError> {
         let caller_vat = self.current_vat;
-        let callee_vat = fwd.origin_vat();
+        let origin = self
+            .vats
+            .lookup_origin(fwd.origin_vat(), IdentityKey::Forwarder(fwd.uid()))
+            .cloned();
+        // A forwarder for an object of a vat which has ended crosses as an object of the vat
+        // which has it. Yet a call by way of that vat is one into the ended vat, even while
+        // the one between is blocked.
+        let callee_vat = match origin {
+            Some(RuntimeValue::Forwarder(ref held)) if self.vats.is_ended(held.origin_vat()) => {
+                held.origin_vat()
+            }
+            _ => fwd.origin_vat(),
+        };
 
         if self.vats.is_ended(caller_vat) {
             return self.unwind_ended_vat(None);
@@ -6827,11 +6836,7 @@ impl<'a> Vm<'a> {
             ));
         }
 
-        let Some(origin) = self
-            .vats
-            .lookup_origin(callee_vat, IdentityKey::Forwarder(fwd.uid()))
-            .cloned()
-        else {
+        let Some(origin) = origin else {
             return self.unwind_refused_vat_call(
                 callee_vat,
                 method_name.into(),

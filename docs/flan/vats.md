@@ -263,8 +263,9 @@ vat's own call's errors are ([below](#errors)), and one which ends the
 object's vat ends it: the call, and every later one into that vat, raises
 `VatEnded`. While a vat waits on a cross-vat call, it [takes none
 itself](#runs-are-synchronous). An exit breaker passed to another vat is a
-forwarder there: a vat which passes its own `exit` lets the receiver end it, and
-a `break` through the forwarder ends the vat whose `exit` it is.
+forwarder there, and a `break` through the forwarder ends the vat whose `exit`
+it is. So a vat which passes its own `exit` lets the receiver end it, once it is
+not waiting.
 
 ## Errors
 

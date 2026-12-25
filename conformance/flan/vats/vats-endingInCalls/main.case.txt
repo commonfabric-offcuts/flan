@@ -125,6 +125,12 @@ $ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@endChildren' '[@A, @M, 
 T: T1 A2 M3 G4 G4:caught[@core.problem.VatBlocked@1] G4:finally M3:returned M3:finally A2:returned A2:finally T1:returned T1:finally
 --
 
+# That goes for a vat in the middle of a chain of calls as for the last which waits.
+
+$ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@throw' '[@M, @A, @G, @M]'
+T: T1 M2 A3 G4 G4:caught[@core.problem.VatBlocked@1] G4:finally A3:returned A3:finally M2:returned M2:finally T1:returned T1:finally
+--
+
 # An uncaught error ends no vat.
 
 $ flan --eval "$(cat name.flan vat.flan arrange.flan)" '@throw' '[@G, @A, @M]'
