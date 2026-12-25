@@ -410,9 +410,10 @@ _what_ is one of the following, each used in the situation it describes:
     `Unexpected token` form. (A stray `=` or compound assignment operator
     has errors of its own, below.)
   * `end of statement`, or `` end of statement or `}` `` in a block or a class's
-    body -- after a statement or a member which does not end with an expression,
-    when something follows it on its line: an [import](./imports.md#imports), a
-    `let` with no value (`let ?x 1`), and a class's member. Always the
+    body -- after a statement or a member which no operator may go on with, when
+    something follows it on its line: an [import](./imports.md#imports), a `let`
+    with no value (`let ?x 1`), a class's member, and a statement which ends
+    with a [guard check](./guards.md#guard-checks) (`x :: Int y`). Always the
     `Unexpected token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
@@ -745,14 +746,16 @@ keyword:
   namespace which names no type, or another version of one.
 * ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
   an `Import`, an `OptionalGuard`, a `VoidGuard`, or a `Program` where an
-  expression must be (a `Program` stands only at the root, and an
-  `OptionalGuard` or a `VoidGuard` only as a `Function`'s `resultGuard`); also
+  expression must be (a `Program` stands only at the root, a `VoidGuard` only as
+  a `Function`'s `resultGuard`, and an `OptionalGuard` only as that or as a
+  `GuardCheck`'s `guard`); also
   ``Expected an expression or a `VarSet`; ...`` for a block's statement,
   ``Expected a `VarDef`; ...`` for one of its `vars`, ``Expected a `VarRef`;
   ...`` for an `Arg`'s, a `VarDef`'s, a `ClassVar`'s, or an `OptionalGuard`'s
   `guard`, ``Expected a `VarRef`, an `OptionalGuard`, or a `VoidGuard`; ...``
-  for a `Function`'s `resultGuard`, and ``Expected an `Import`; ...`` for one of
-  a program's `imports`.
+  for a `Function`'s `resultGuard`, ``Expected a `VarRef` or an `OptionalGuard`;
+  ...`` for a `GuardCheck`'s `guard`, and ``Expected an `Import`; ...`` for one
+  of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a

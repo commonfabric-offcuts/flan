@@ -511,6 +511,10 @@ or checks for `void` on the guard:
   phase (just before the static block), populating the class part's holders in
   place.
 
+The guard of a guard check within an expression is resolved in the expression's
+own scope, as a declaration's is in its, and is read each time the check is
+evaluated (`GuardCheckExec`).
+
 A standalone function expression (`fn f(x) => ...` or an anonymous function
 referring to `#ident("(anonymous)")`) binds its own name lazily: if its body
 resolves its own name without an argument shadowing it, the translator reserves

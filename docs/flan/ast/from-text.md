@@ -345,6 +345,10 @@ shape is known as written has it, and a call written
 * `c ? a : b` is `If { test: c, then: a, else: b }`, with the span of the
   whole conditional.
 * `a ?? b ?? c` is a `VoidWrangler` of the operands.
+* <code><i>expression</i> :: <i>name</i></code> is a
+  [`GuardCheck`](./GuardCheckAst.md) of the expression, whose `guard` is a
+  `VarRef` which covers only the name, or with a `?` before the name, an
+  `OptionalGuard`, as a result guard is.
 
 ## Arrays
 

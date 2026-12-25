@@ -79,6 +79,7 @@ The specification is in these pages, in this order:
     assignments](./declarations.md#let-declarations-and-assignments)
 * [Guards](./guards.md)
   * [Where a guard is written](./guards.md#where-a-guard-is-written)
+  * [Guard checks](./guards.md#guard-checks)
   * [Names in a guard](./guards.md#names-in-a-guard)
   * [When a guard is evaluated](./guards.md#when-a-guard-is-evaluated)
   * [Where guards come from](./guards.md#where-guards-come-from)

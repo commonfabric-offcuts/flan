@@ -46,6 +46,7 @@ manual. They are in [`development`](./development/README.md).
     * [`ClassAst`](./flan/ast/ClassAst.md)
     * [`ClassVarAst`](./flan/ast/ClassVarAst.md)
     * [`FunctionAst`](./flan/ast/FunctionAst.md)
+    * [`GuardCheckAst`](./flan/ast/GuardCheckAst.md)
     * [`IfAst`](./flan/ast/IfAst.md)
     * [`ImportAst`](./flan/ast/ImportAst.md)
     * [`IntrinsicsAst`](./flan/ast/IntrinsicsAst.md)

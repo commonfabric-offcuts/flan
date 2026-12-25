@@ -545,7 +545,9 @@ type. Flan converts nothing implicitly, and `x as C` is a conversion, by a
 protocol in which the value's side (its method `op as`) and the class's
 side (`op as from`) may each answer: `5 as Float` is `5.0`. A class a
 program defines takes part by defining either method. Converting between
-text and numbers is not coercion, and `as` does not do it.
+text and numbers is not coercion, and `as` does not do it. What states that a
+value is of a class already, as TypeScript's `as` does, is a [guard
+check](./guards.md#guard-checks), `x :: C`, which is checked at run time.
 
 Why: `as` is the one general mechanism of conversion, open to every class.
 
@@ -918,7 +920,10 @@ method, and constructor arguments, on `const` and `let` declarations, and on
 `const` and `let` class members, `::` followed by a guard name is Flan syntax,
 checked on each call, declaration, or assignment; on function and method
 results, `::` followed by a guard name (checked on each call) or `:: void`
-(enforced at parse time, with no runtime cost) is Flan syntax. A `?` before the
+(enforced at parse time, with no runtime cost) is Flan syntax. So is `::`
+followed by a guard name after an expression, `f(x :: Int)`, a [guard
+check](./guards.md#guard-checks), which is checked each time that it is
+evaluated. A `?` before the
 guard, `index :: ?Int`, [allows `void`](./guards.md#guards-which-allow-void),
 where TypeScript writes an optional argument's `?` after its name, `index?:
 number`. Compound forms (`|`, `[...Type]`), field types, and `type` declarations
