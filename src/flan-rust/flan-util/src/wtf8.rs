@@ -1134,6 +1134,37 @@ mod tests {
     }
 
     #[test]
+    fn slices_which_share_storage_are_equal_only_if_their_text_is() {
+        for wide in ["", "é"] {
+            let whole = Wtf8String::from(format!("{}{wide}", "a".repeat(50)));
+            for (from, to) in [
+                (0, 40),
+                (1, 41),
+                (0, 41),
+                (1, 40),
+                (0, 51),
+                (1, 51),
+                (2, 51),
+            ] {
+                for (start, end) in [
+                    (0, 40),
+                    (1, 41),
+                    (0, 41),
+                    (1, 40),
+                    (0, 51),
+                    (1, 51),
+                    (2, 51),
+                ] {
+                    let a = whole.slice_code_points(from, to);
+                    let b = whole.slice_code_points(start, end);
+                    assert_eq!(a == b, cps_of(&a) == cps_of(&b));
+                    assert_eq!(a.cmp(&b), cps_of(&a).cmp(&cps_of(&b)));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_slice_keeps_at_most_twice_what_it_shows() {
         let mut rest = Wtf8String::from("abcdefghij".repeat(100));
         while !rest.is_empty() {

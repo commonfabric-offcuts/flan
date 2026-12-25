@@ -3446,8 +3446,10 @@ fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
     let src = r#"
         const make = fn (n) => fn () => (fn () => n)()
         const call = fn (unused i, f) => f()
-        let rest = [make(1), make(2), make(3), make(4), make(5), make(6), make(7)]
-        const inner = rest[1..6][1..4]
+        let rest = [
+          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+        ].map(fn (unused i, n) => make(n))
+        const inner = rest[1..][0..!18]
         let sums = []
         while (rest.length > 0) {
           let sum = 0
@@ -3465,7 +3467,9 @@ fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
         .expect("non-void");
     assert_eq!(
         stringify_runtime_debug(&res, Layout::Compact).unwrap(),
-        "[[28,27,25,22,18,13,7],[3,4,5,6],[4,5,6]]"
+        "[[210,209,207,204,200,195,189,182,174,165,155,144,132,119,105,90,74,57,39,20],\
+         [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],\
+         [3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]]"
     );
 }
 

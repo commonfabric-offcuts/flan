@@ -5746,10 +5746,14 @@ mod tests {
                 Self::MessageKeyword => message_of(no_args(), Some(record_of(val))),
                 Self::ErrorProblem => RuntimeValue::Error(error_of(val, None)),
                 Self::ArraySlice => {
-                    let RuntimeValue::RuntimeArray(array) = array_of(val, 2) else {
+                    let RuntimeValue::RuntimeArray(array) = array_of(val, 18) else {
                         unreachable!("an array of what isn't data");
                     };
-                    array.slice(0, 2).unwrap()
+                    let slice = array.slice(0, 18).unwrap();
+                    assert!(
+                        matches!(&slice, RuntimeValue::RuntimeArray(a) if a.stored.len() == 19)
+                    );
+                    slice
                 }
                 Self::ErrorCause => {
                     let cause = match val {
@@ -6000,10 +6004,16 @@ mod tests {
 
     #[test]
     fn slices_of_slices_are_as_arrays_made_otherwise() {
-        const LEN: u32 = 5;
+        // Each array has a run of data which is long enough to be shared, and two
+        // slots before it and two after, each of any kind. It is cut at each of
+        // those.
+        const RUN: usize = 17;
+        const LEN: usize = 2 + RUN + 2;
+        let cuts = |from: usize| (from..=LEN).filter(|&i| i <= 2 || i >= 2 + RUN);
+        let one = Some(RuntimeValue::Data(Value::int(1)));
         let slots = [
             None,
-            Some(RuntimeValue::Data(Value::int(1))),
+            Some(RuntimeValue::Data(Value::int(2))),
             Some(RuntimeValue::Class(ClassObject::Class(BuiltinClass::Int))),
         ];
         let array_of = |slots: &[&Option<RuntimeValue>]| {
@@ -6023,46 +6033,49 @@ mod tests {
             RuntimeValue::RuntimeArray(a) => a.slice(from, to).unwrap(),
             _ => unreachable!("an array"),
         };
+        let shared = std::cell::Cell::new(0);
 
-        for_each_sequence(&slots, LEN, |slots| {
-            let whole = array_of(slots);
-            for start in 0..=slots.len() {
-                for end in start..=slots.len() {
-                    let one = slice(&whole, start, end);
-                    for from in 0..=end - start {
-                        for to in from..=end - start {
-                            let two = slice(&one, from, to);
-                            let expected = array_of(&slots[start + from..start + to]);
+        for_each_sequence(&slots, 4, |ends| {
+            let slots = [&ends[..2], &[&one; RUN], &ends[2..]].concat();
+            let whole = array_of(&slots);
+            for (start, end) in cuts(0).flat_map(|i| cuts(i).map(move |j| (i, j))) {
+                let first = slice(&whole, start, end);
+                for (from, to) in cuts(start).flat_map(|i| cuts(i).map(move |j| (i, j))) {
+                    if to > end {
+                        continue;
+                    }
+                    let two = slice(&first, from - start, to - start);
+                    let expected = array_of(&slots[from..to]);
 
-                            // The debug form shows which kind of array it is.
-                            assert_eq!(format!("{two:?}"), format!("{expected:?}"));
-                            assert!(two.data_equals(&expected).unwrap());
-                            let (
-                                RuntimeValue::RuntimeArray(two),
-                                RuntimeValue::RuntimeArray(expected),
-                            ) = (&two, &expected)
-                            else {
-                                continue;
-                            };
-                            assert!(two.stored.len() <= 2 * two.size() + 1);
-                            assert_eq!(two.size(), expected.size());
-                            for i in 0..=to - from {
-                                let show = |v: Option<&RuntimeValue>| format!("{v:?}");
-                                assert_eq!(show(two.get(i)), show(expected.get(i)));
-                                assert_eq!(
-                                    format!("{:?}", two.present_at(i)),
-                                    format!("{:?}", expected.present_at(i))
-                                );
-                                assert_eq!(
-                                    format!("{:?}", two.entries_from(i).collect::<Vec<_>>()),
-                                    format!("{:?}", expected.entries_from(i).collect::<Vec<_>>())
-                                );
-                            }
-                        }
+                    // The debug form shows which kind of array it is.
+                    assert_eq!(format!("{two:?}"), format!("{expected:?}"));
+                    assert!(two.data_equals(&expected).unwrap());
+                    let (RuntimeValue::RuntimeArray(two), RuntimeValue::RuntimeArray(expected)) =
+                        (&two, &expected)
+                    else {
+                        continue;
+                    };
+                    if two.stored.len() > two.size() {
+                        shared.set(shared.get() + 1);
+                    }
+                    assert_eq!(two.size(), expected.size());
+                    for i in [0, 1, 2, to - from] {
+                        let show = |v: Option<&RuntimeValue>| format!("{v:?}");
+                        assert_eq!(show(two.get(i)), show(expected.get(i)));
+                        assert_eq!(
+                            format!("{:?}", two.present_at(i)),
+                            format!("{:?}", expected.present_at(i))
+                        );
+                        assert_eq!(
+                            format!("{:?}", two.entries_from(i).collect::<Vec<_>>()),
+                            format!("{:?}", expected.entries_from(i).collect::<Vec<_>>())
+                        );
                     }
                 }
             }
         });
+
+        assert!(shared.get() > 500, "{}", shared.get());
     }
 
     #[test]

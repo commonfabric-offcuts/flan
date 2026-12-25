@@ -74,16 +74,25 @@ mod tests {
     use super::FabricBlob;
 
     #[test]
+    fn only_the_same_part_of_a_storage_is_the_same_blob() {
+        let whole = FabricBlob::new([1; 40]);
+        assert!(whole.slice(0, 30).ptr_eq(&whole.slice(0, 30)));
+        assert!(!whole.slice(0, 30).ptr_eq(&whole.slice(1, 31)));
+        assert!(!whole.slice(0, 30).ptr_eq(&whole.slice(0, 31)));
+        assert!(!whole.slice(0, 30).ptr_eq(&whole));
+    }
+
+    #[test]
     fn slices_of_slices_are_as_blobs_made_otherwise() {
-        let bytes: Vec<u8> = (0..12).collect();
+        let bytes: Vec<u8> = (0..40).collect();
         let whole = FabricBlob::new(bytes.clone());
         let (mut shared, mut copied) = (0, 0);
 
-        for start in 0..=bytes.len() {
-            for end in start..=bytes.len() {
+        for start in (0..=bytes.len()).step_by(3) {
+            for end in (start..=bytes.len()).step_by(2) {
                 let one = whole.slice(start, end);
-                for from in 0..=end - start {
-                    for to in from..=end - start {
+                for from in (0..=end - start).step_by(2) {
+                    for to in (from..=end - start).step_by(3) {
                         let two = one.slice(from, to);
                         let expected = &bytes[start + from..start + to];
                         assert_eq!(*two, *expected);

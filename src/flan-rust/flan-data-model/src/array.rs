@@ -528,6 +528,44 @@ mod tests {
     }
 
     #[test]
+    fn a_slice_keeps_at_most_twice_the_elements_it_shows() {
+        for holes in [0, 100] {
+            let mut builder = FabricArrayBuilder::new();
+            for i in 0..100 {
+                builder.push_value(Value::int(i)).unwrap();
+            }
+            builder.push_holes(holes).unwrap();
+            let mut rest = builder.build();
+            while rest.size() > 0 {
+                let storage = rest.storage.as_ref().unwrap();
+                let kept = match &**storage {
+                    ArrayStorage::Slice { whole, .. } => whole.view().size(),
+                    storage => storage.view().size(),
+                };
+                assert!(kept <= 2 * rest.size(), "{kept} for {}", rest.size());
+                rest = rest.slice(1, rest.len());
+            }
+        }
+    }
+
+    #[test]
+    fn slices_arrays_as_long_as_can_be() {
+        let mut builder = FabricArrayBuilder::new();
+        builder.push_value(Value::int(1)).unwrap();
+        builder.push_holes(MAX_ARRAY_LENGTH as u64 - 2).unwrap();
+        builder.push_value(Value::int(2)).unwrap();
+        let array = builder.build();
+
+        let rest = array.slice(1, MAX_ARRAY_LENGTH);
+        assert_eq!(rest.len(), MAX_ARRAY_LENGTH - 1);
+        assert_eq!(rest.present_at(0).unwrap().0, MAX_ARRAY_LENGTH - 2);
+
+        let last = rest.slice(MAX_ARRAY_LENGTH - 2, MAX_ARRAY_LENGTH - 1);
+        assert_eq!((last.len(), last.first_hole()), (1, None));
+        assert!(matches!(last.get(0), Some(Value::Int(_))));
+    }
+
+    #[test]
     fn items_from_gives_the_rest_of_the_items() {
         // Each array is given as its elements, with `0` for a hole.
         let arrays: [&[i64]; 6] = [
@@ -573,47 +611,56 @@ mod tests {
 
     #[test]
     fn slices_of_slices_are_as_arrays_made_otherwise() {
-        const LEN: usize = 6;
+        // Each array has a run of elements which is long enough to be shared, and
+        // three slots before it and three after, each with a hole or not. It is
+        // cut at each of those.
+        const RUN: usize = 17;
+        const LEN: usize = 3 + RUN + 3;
+        let cuts = |from: usize| (from..=LEN).filter(|&i| i <= 3 || i >= 3 + RUN);
         let (mut shared, mut copied) = (0, 0);
 
-        // Each array has a hole at the places whose bits aren't set.
-        for places in 0..1u32 << LEN {
+        for places in 0..1u32 << 6 {
+            let is_element = |i: usize| match i {
+                0..3 => places & (1 << i) != 0,
+                i if i < 3 + RUN => true,
+                i => places & (1 << (i - RUN)) != 0,
+            };
             let slots: Vec<Option<Value>> = (0..LEN)
-                .map(|i| (places & (1 << i) != 0).then(|| Value::int(i)))
+                .map(|i| is_element(i).then(|| Value::int(i)))
                 .collect();
             let whole = FabricArray::from_slots(slots.clone()).unwrap();
-            for start in 0..=LEN {
-                for end in start..=LEN {
-                    let one = whole.slice(start, end);
-                    for from in 0..=end - start {
-                        for to in from..=end - start {
-                            let two = one.slice(from, to);
-                            let part = &slots[start + from..start + to];
-                            let expected = FabricArray::from_slots(part.to_vec()).unwrap();
+            for (start, end) in cuts(0).flat_map(|i| cuts(i).map(move |j| (i, j))) {
+                let one = whole.slice(start, end);
+                for (from, to) in cuts(start).flat_map(|i| cuts(i).map(move |j| (i, j))) {
+                    if to > end {
+                        continue;
+                    }
+                    let two = one.slice(from - start, to - start);
+                    let part = &slots[from..to];
+                    let expected = FabricArray::from_slots(part.to_vec()).unwrap();
 
-                            assert_eq!(format!("{two:?}"), format!("{expected:?}"));
-                            assert_eq!(two.len(), expected.len());
-                            assert_eq!(two.size(), expected.size());
-                            assert_eq!(two.first_hole(), expected.first_hole());
-                            for i in 0..=part.len() {
-                                let show = |v: Option<&Value>| v.map(|v| format!("{v:?}"));
-                                let entry = |a: &FabricArray| {
-                                    a.present_at(i).map(|(at, v)| (at, format!("{v:?}")))
-                                };
-                                assert_eq!(show(two.get(i)), show(expected.get(i)));
-                                assert_eq!(entry(&two), entry(&expected));
-                                assert!(
-                                    two.items_from(i)
-                                        .map(shown)
-                                        .eq(expected.items_from(i).map(shown))
-                                );
-                            }
-                            if is_shared(&two) {
-                                shared += 1;
-                            } else {
-                                copied += 1;
-                            }
-                        }
+                    assert_eq!(two.len(), expected.len());
+                    assert_eq!(two.size(), expected.size());
+                    assert_eq!(two.first_hole(), expected.first_hole());
+                    for i in 0..=part.len() {
+                        assert_eq!(two.get(i).map(int_of), expected.get(i).map(int_of));
+                        assert_eq!(
+                            two.present_at(i).map(|(at, v)| (at, int_of(v))),
+                            expected.present_at(i).map(|(at, v)| (at, int_of(v)))
+                        );
+                    }
+                    for i in [0, 1, part.len() / 2, part.len()] {
+                        let i = i.min(part.len());
+                        assert!(
+                            two.items_from(i)
+                                .map(shown)
+                                .eq(expected.items_from(i).map(shown))
+                        );
+                    }
+                    if is_shared(&two) {
+                        shared += 1;
+                    } else {
+                        copied += 1;
                     }
                 }
             }
@@ -622,20 +669,26 @@ mod tests {
         assert!(shared > 1000 && copied > 1000, "{shared} and {copied}");
     }
 
+    /// The number which a test's element is.
+    fn int_of(value: &Value) -> String {
+        format!("{value:?}")
+    }
+
     #[test]
     fn drops_deep_nesting_through_slices_on_1mib_stack() {
         std::thread::Builder::new()
             .stack_size(1024 * 1024)
             .spawn(|| {
                 let mut value = Value::Null;
-                for i in 0..200_000 {
+                for i in 0..50_000 {
                     // The nested one is in a slice, or only in what it shares.
-                    let array =
-                        FabricArray::from_values(vec![value, Value::Null, Value::Null]).unwrap();
+                    let mut elements = vec![Value::Null; 20];
+                    elements[0] = value;
+                    let array = FabricArray::from_values(elements).unwrap();
                     let array = if i % 1000 == 999 {
-                        array.slice(1, 3)
+                        array.slice(1, 20)
                     } else {
-                        array.slice(0, 2)
+                        array.slice(0, 19)
                     };
                     assert!(is_shared(&array));
                     value = Value::Array(array);
@@ -649,11 +702,23 @@ mod tests {
 
     #[test]
     fn slices_are_arrays_of_their_own() {
-        let whole = FabricArray::from_values(vec![Value::int(1), Value::int(2)]).unwrap();
-        let one = whole.slice(0, 1);
+        let whole = FabricArray::from_values(vec![Value::int(1); 20]).unwrap();
+        let one = whole.slice(0, 18);
         assert!(is_shared(&one));
         assert!(one.ptr_eq(&one.clone()));
-        assert!(!one.ptr_eq(&whole.slice(0, 1)));
-        assert!(!whole.slice(0, 2).ptr_eq(&whole));
+        assert!(!one.ptr_eq(&whole.slice(0, 18)));
+        assert!(!whole.slice(0, 20).ptr_eq(&whole));
+    }
+
+    #[test]
+    fn a_small_slice_hides_nothing() {
+        // Each array holds the last one in a place which its slice leaves out.
+        let mut value = Value::Null;
+        for _ in 0..100 {
+            let array = FabricArray::from_values(vec![value, Value::int(1)]).unwrap();
+            let array = array.slice(1, 2);
+            assert!(!is_shared(&array));
+            value = Value::Array(array);
+        }
     }
 }

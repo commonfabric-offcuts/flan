@@ -4,16 +4,23 @@
 //! A program which goes through a string, an array, or a `blob` by taking the rest
 //! of it again and again (`x = x[1..]`) must not copy all the rest each time. So
 //! a slice of at least half of a storage shares it, and has a start and an end
-//! of its own; any other is a copy. Then:
+//! of its own; any other is a copy, and so is any small one. Then:
 //!
-//! * What a slice keeps in memory is at most twice what it shows, however large
-//!   the value it came from.
+//! * A slice keeps at most twice as many items in memory as it shows, however
+//!   many there were in the value it came from.
 //! * Going through a whole value copies less than its length in all: first half
 //!   of it, once that half is left, and then half of that, and so on.
 //!
 //! The half is of the _storage_, and not of the value which is sliced. That
 //! value may be a slice itself, and slices of slices would otherwise keep more
 //! and more which none of them shows.
+//!
+//! The bound is on the number of items, and not on their size: an element of an
+//! array which a slice hides may be large, and may itself be an array which hides
+//! others. That is why a small slice is always a copy. A program may well keep
+//! the end of each of many short arrays, the start of each being large (a state,
+//! say, before some results), or build a new array out of the last one's end at
+//! each step, which would keep every one there had been.
 //!
 //! Text which is all ASCII, and an array which is all data, are held in a form of
 //! their own, so a slice has to find out whether it has anything else in it. It
@@ -22,10 +29,13 @@
 
 use std::ops::Range;
 
+/// The most items in a slice which is always a copy.
+const SMALL: usize = 16;
+
 /// Returns `true` if a slice which shows `shown` items of a storage of `stored`
 /// items is to share it, and `false` if it is to be a copy.
 pub const fn shares_storage(shown: usize, stored: usize) -> bool {
-    shown >= stored.div_ceil(2)
+    shown > SMALL && shown >= stored.div_ceil(2)
 }
 
 /// Finds the index of the last of `items[range]` for which `is_sought` is true.
@@ -51,13 +61,14 @@ pub fn last_in<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::{last_in, shares_storage};
+    use super::{SMALL, last_in, shares_storage};
 
     #[test]
-    fn shares_at_least_half() {
-        for stored in 0..20 {
+    fn shares_at_least_half_but_nothing_small() {
+        for stored in 0..SMALL * 4 {
             for shown in 0..=stored {
-                assert_eq!(shares_storage(shown, stored), shown * 2 >= stored);
+                let expected = shown > SMALL && shown * 2 >= stored;
+                assert_eq!(shares_storage(shown, stored), expected);
             }
         }
     }

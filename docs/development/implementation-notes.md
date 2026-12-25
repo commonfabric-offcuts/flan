@@ -104,12 +104,18 @@ for no text, which goes wrong unnoticed.
 
 In Flan, going through a string, an array, or a `blob` by taking the rest of it
 at each step (`x = x[1..]`) is an ordinary way to work, so it must not copy all
-the rest each time. In the Rust implementation, a slice which is at least half
-as long as the storage of what it is a slice of shares that storage, and has a
-start and an end of its own; any other slice is a copy. So a small slice never
-keeps a large value in memory, and going through the whole of a value copies
-less than its length in all. The rule is one function, `shares_storage()` (in
+the rest each time. In the Rust implementation, a slice of more than 16 items
+which is at least half as long as the storage of what it is a slice of shares
+that storage, and has a start and an end of its own; any other slice is a copy.
+So a slice keeps at most twice as many items in memory as it shows, and going
+through the whole of a value copies little more than its length in all. The rule is one function, `shares_storage()` (in
 `flan-util`, whose module `sharing` says more), which every type goes by.
+
+The bound is on the number of items, and not on their size. A slice of an array
+of 17 elements or more may hide one which is large, and keep it in memory. In
+small arrays that is likely, as when each step of a program gives a large state
+and a few results beside it, and the program keeps the results, so those are
+always copied.
 
 What a slice shares is not to be observable. Each slice of an array is an array
 of its own, never "the same" as another by identity. The collector marks only
