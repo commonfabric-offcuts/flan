@@ -54,6 +54,47 @@ own code: @core.problem.ClassLacksGetter@1
 --
 
 #
+# So it is for the methods which `as` and `instanceof` call. An object which has
+# no such method says so whatever the arguments, and one which has it checks them
+# as it would in its own vat: a method which its program declares is a function.
+#
+
+$ flan coercing.flan
+class:
+  op as from(): @core.problem.ArgCount@1 of a @method
+  op as from(1, 2): @core.problem.ArgCount@1 of a @method
+  op as from(1, k: 1): @core.problem.KeywordUnknown@1 of a @method
+  op as(): @core.problem.ArgCount@1 of a @method
+  op as(Int, k: 1): @core.problem.KeywordUnknown@1 of a @method
+  op instanceof from(): @core.problem.ArgCount@1 of a @method
+  op instanceof from(1, k: 1): @core.problem.KeywordUnknown@1 of a @method
+class with its own:
+  op as from(): @core.problem.ArgCount@1 of a @function
+  op as from(1, 2): @core.problem.ArgCount@1 of a @function
+  op as from(1, k: 1): @core.problem.KeywordUnknown@1 of a @function
+  op as(): @core.problem.ArgCount@1 of a @method
+  op as(Int, k: 1): @core.problem.KeywordUnknown@1 of a @method
+  op instanceof from(): @core.problem.ArgCount@1 of a @method
+  op instanceof from(1, k: 1): @core.problem.KeywordUnknown@1 of a @method
+object:
+  op as from(): @core.problem.ObjectLacksMethod@1
+  op as from(1, 2): @core.problem.ObjectLacksMethod@1
+  op as from(1, k: 1): @core.problem.ObjectLacksMethod@1
+  op as(): @core.problem.ArgCount@1 of a @method
+  op as(Int, k: 1): @core.problem.KeywordUnknown@1 of a @method
+  op instanceof from(): @core.problem.NotAClass@1
+  op instanceof from(1, k: 1): @core.problem.NotAClass@1
+object with its own:
+  op as from(): @core.problem.ObjectLacksMethod@1
+  op as from(1, 2): @core.problem.ObjectLacksMethod@1
+  op as from(1, k: 1): @core.problem.ObjectLacksMethod@1
+  op as(): @core.problem.ArgCount@1 of a @function
+  op as(Int, k: 1): @core.problem.KeywordUnknown@1 of a @function
+  op instanceof from(): @core.problem.NotAClass@1
+  op instanceof from(1, k: 1): @core.problem.NotAClass@1
+--
+
+#
 # The same goes for making an object of a class of the vat. Where the class has
 # no constructor of its own, the arguments go on to its superclass's, and that
 # passing on has no frame.

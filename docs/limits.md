@@ -534,7 +534,10 @@ carry its state from one time round to the next.
     hole whose `minWidth` would pad its text past the bound, an array whose
     elements, [`as
     String`](../src/flan-system/skeletons/core/base/Array.flan#coercion-operator-x-as-c),
-    would join into a longer string, or a string whose
+    would join into a longer string, a string which
+    [`.append()`](../src/flan-system/skeletons/core/base/String.flan#append) or
+    [`.concat()`](../src/flan-system/skeletons/core/base/String.flan#concat)
+    would make longer, or one whose
     [`.map()`](../src/flan-system/skeletons/core/base/String.flan#map) results
     would, is a runtime error, reported before the string is made (for `.map()`,
     as soon as the results so far would make one longer): `Text too long: more

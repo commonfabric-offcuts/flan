@@ -6,9 +6,9 @@ import { CorpusItem } from './CorpusItem.js';
 /**
  * Generator of programs which work on collections and text: templates, with
  * directives and options; array and record literals with spreads, keys, and
- * holes; slices; the methods which search and split; and `forEach`, `map`, and
- * `filter` with functions which give a value, give `void`, throw, and break
- * out.
+ * holes; slices; the methods which search, split, and join; and `forEach`,
+ * `map`, and `filter` with functions which give a value, give `void`, throw,
+ * and break out.
  */
 export class CollectionGenerator extends BaseGenerator {
   /** Constructs an instance. */
@@ -32,6 +32,7 @@ export class CollectionGenerator extends BaseGenerator {
     const make = random.pick([
       () => CollectionGenerator.#array(random),
       () => CollectionGenerator.#iteration(random),
+      () => CollectionGenerator.#join(random),
       () => CollectionGenerator.#record(random),
       () => CollectionGenerator.#search(random),
       () => CollectionGenerator.#slice(random),
@@ -145,6 +146,28 @@ export class CollectionGenerator extends BaseGenerator {
     return fn.includes('break k')
       ? `(block k { => ${call} } ?? @none)`
       : `(${call} ?? @none)`;
+  }
+
+  /**
+   * Makes a call of a method which joins.
+   *
+   * @param {GeneratorRandom} random The source.
+   * @returns {string} The expression.
+   */
+  static #join(random) {
+    const target = random.pick(CollectionGenerator.#SEQUENCES);
+    const method = random.pick(['append', 'concat']);
+    const args   = Array.from({ length: random.below(4) },
+      () => random.pick([
+        '0', '255', '256', '"a"', '"\u{1f600}"', '"\\u{dc00}"',
+        CollectionGenerator.#value(random)
+      ]));
+
+    if (random.chance(0.1)) {
+      args.push('k: 1');
+    }
+
+    return `${target}.${method}(${args.join(', ')})`;
   }
 
   /**
