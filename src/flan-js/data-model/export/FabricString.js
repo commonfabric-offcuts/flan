@@ -156,6 +156,38 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * The method `append`: makes a string of this one's code points followed by
+   * the given ones. It takes any number of arguments, none included (see
+   * `BaseFabricValue._prot_variadic()`).
+   *
+   * @param {...BaseFabricValue} items The code points, each a one-code-point
+   *   `string`.
+   * @returns {FabricString} The string.
+   * @throws {FlanRuntimeError} Thrown if an argument is not a one-code-point
+   *   `string`, or if the result would be longer than a string may be.
+   */
+  _model_append(...items) {
+    return this.#joined(
+      items.map((item, i) => FabricString.#itemOf('append', item, i + 1)));
+  }
+
+  /**
+   * The method `concat`: makes a string of this one's code points followed by
+   * those of each argument, in order. It takes any number of arguments, none
+   * included (see `BaseFabricValue._prot_variadic()`), each a `string`; it
+   * converts no other value.
+   *
+   * @param {...BaseFabricValue} strings The strings to follow this one.
+   * @returns {FabricString} The string.
+   * @throws {FlanRuntimeError} Thrown if an argument is not a `string`, or if
+   *   the result would be longer than a string may be.
+   */
+  _model_concat(...strings) {
+    return this.#joined(
+      strings.map((string, i) => FabricString.#seqOf('concat', string, i + 1)));
+  }
+
+  /**
    * The method `forEach`: calls the given function once for each code point, in
    * order of index, with two arguments, the code-point index (an `int`) and the
    * code point (a one-code-point `string`, as `[index]` gives it). The function
@@ -535,6 +567,41 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Makes a string of this one followed by others.
+   *
+   * @param {Array<FabricString>} strings The others, in order.
+   * @returns {FabricString} The string, which is this one if there are none.
+   * @throws {FlanRuntimeError} Thrown if it would be longer than a string may
+   *   be.
+   */
+  #joined(strings) {
+    if (strings.length === 0) {
+      return this;
+    }
+
+    const max    = StringUtil.MAX_LENGTH;
+    const texts  = [this.text, ...strings.map((string) => string.text)];
+    let   length = 0;
+
+    for (const text of texts) {
+      length += text.length;
+    }
+
+    if (length > max) {
+      // Past the bound on strings, which the engine would reach first.
+      throw FlanRuntimeError.textTooLong(max);
+    }
+
+    const builder = new TextBuilder();
+
+    for (const text of texts) {
+      builder.add(text);
+    }
+
+    return new FabricString(builder.text);
+  }
+
+  /**
    * Finds the last occurrence of another string at or before an index.
    *
    * @param {FabricString} seq The other.
@@ -722,21 +789,22 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets a search method's item argument, which must be a one-code-point
-   * `string` (an unpaired surrogate counting as one).
+   * Gets a method's item argument, which must be a one-code-point `string` (an
+   * unpaired surrogate counting as one).
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
+   * @param {number} [index] The argument's position, 1-based, for an error.
    * @returns {FabricString} The argument.
    * @throws {FlanRuntimeError} Thrown if `arg` is not a one-code-point
    *   `string`.
    */
-  static #itemOf(name, arg) {
-    const item = FabricString.#seqOf(name, arg);
+  static #itemOf(name, arg, index = 1) {
+    const item = FabricString.#seqOf(name, arg, index);
 
     if (item.length !== 1) {
       throw FlanRuntimeError.methodArgValue(
-        name, 1, 'a one-code-point `string`',
+        name, index, 'a one-code-point `string`',
         `a \`string\` of ${item.length} code points`);
     }
 
@@ -815,17 +883,18 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets a search method's argument, which must be a `string`.
+   * Gets a method's sequence argument, which must be a `string`.
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
+   * @param {number} [index] The argument's position, 1-based, for an error.
    * @returns {FabricString} The argument.
    * @throws {FlanRuntimeError} Thrown if `arg` is not a `string`.
    */
-  static #seqOf(name, arg) {
+  static #seqOf(name, arg, index = 1) {
     if (!(arg instanceof FabricString)) {
       throw FlanRuntimeError.methodArgClass(
-        name, 1, 'String', arg.className);
+        name, index, 'String', arg.className);
     }
 
     return arg;
@@ -833,6 +902,8 @@ export class FabricString extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_variadic('append');
+    this._prot_variadic('concat');
     this._prot_optArgs('op [..]', 1);
     this._prot_optArgs('op [..!]', 1);
     this._prot_keywordArgs('locate', ['from']);

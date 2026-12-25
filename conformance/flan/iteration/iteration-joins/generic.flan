@@ -1,0 +1,81 @@
+// Each of these functions works on an array, a string, or a `blob`, and doesn't
+// know which.
+
+fn emptyOf(xs) => xs[..!0]
+
+fn reversed(xs) {
+  let result = emptyOf(xs)
+  let i      = xs.length
+
+  while (i > 0) {
+    i     -= 1
+    result = result.append(xs[i])
+  }
+
+  return result
+}
+
+fn rotated(xs, n) => xs[n..].concat(xs[..!n])
+
+fn joinedWith(separator, parts) {
+  let result = parts[0]
+
+  parts[1..].forEach(fn (-, part) { result = result.concat(separator, part) })
+
+  return result
+}
+
+fn splitBy(separator, xs) {
+  let result = []
+  let rest   = xs
+
+  while (true) {
+    const at = rest.locateSeq(separator) ?? (break)
+
+    result = result.append(rest[..!at])
+    rest   = rest[(at + separator.length)..]
+  }
+
+  return result.append(rest)
+}
+
+// What holds of the two methods whatever the type, of three values of one.
+fn laws(xs, ys, zs) {
+  const empty = emptyOf(xs)
+  const both  = xs.concat(ys)
+
+  return [
+    xs.append(...ys) == both,
+    xs.append() == xs,
+    xs.concat() == xs,
+    xs.concat(empty) == xs,
+    empty.concat(xs) == xs,
+    both.concat(zs) == xs.concat(ys.concat(zs)),
+    both.concat(zs) == xs.concat(ys, zs),
+    both.length == (xs.length + ys.length),
+    both.startsWithSeq(xs),
+    both.endsWithSeq(ys),
+    [both[..!xs.length], both[xs.length..]] == [xs, ys]
+  ]
+}
+
+fn show(a, b, separator) {
+  const empty  = emptyOf(a)
+  const joined = joinedWith(separator, [a, b, empty, a])
+
+  stdout.printStr(`${[reversed(a), reversed(empty), rotated(a, 1)]}\n`)
+  stdout.printStr(`${joined}\n`)
+  stdout.printStr(`${splitBy(separator, joined) == [a, b, empty, a]}\n`)
+  stdout.printStr(`${laws(a, b, separator).locate(false) ?? "lawful"}\n`)
+  stdout.printStr(`${laws(empty, a, empty).locate(false) ?? "lawful"}\n`)
+  stdout.printStr(`${laws(empty, empty, empty).locate(false) ?? "lawful"}\n`)
+}
+
+show([1, "two", [3]], [4, 5], [0])
+show("añ🎉", "de", "-")
+show(#0x[010203], #0x[0405], #0x[00])
+
+// A hole is no element to append, and is one of what `concat` takes.
+const holed = [1, hole, 3]
+
+stdout.printStr(`${[rotated(holed, 1), joinedWith([hole], [holed, holed])]}\n`)

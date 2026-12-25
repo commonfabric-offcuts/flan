@@ -153,6 +153,40 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
+   * The method `append`: makes a blob of this one's bytes followed by the
+   * given ones. It takes any number of arguments, none included (see
+   * `BaseFabricValue._prot_variadic()`).
+   *
+   * @param {...BaseFabricValue} items The bytes, each an `int` from 0 to 255.
+   * @returns {FabricBlob} The blob.
+   * @throws {FlanRuntimeError} Thrown if an argument is not such an `int`.
+   */
+  _model_append(...items) {
+    const added = new Uint8Array(items.length);
+
+    for (let i = 0; i < items.length; i++) {
+      added[i] = FabricBlob.#byteArg('append', items[i], i + 1);
+    }
+
+    return this.#joined([added]);
+  }
+
+  /**
+   * The method `concat`: makes a blob of this one's bytes followed by those of
+   * each argument, in order. It takes any number of arguments, none included
+   * (see `BaseFabricValue._prot_variadic()`), each a `blob`; it converts no
+   * other value.
+   *
+   * @param {...BaseFabricValue} blobs The blobs to follow this one.
+   * @returns {FabricBlob} The blob.
+   * @throws {FlanRuntimeError} Thrown if an argument is not a `blob`.
+   */
+  _model_concat(...blobs) {
+    return this.#joined(
+      blobs.map((blob, i) => FabricBlob.#seqArg('concat', blob, i + 1)));
+  }
+
+  /**
    * The method `forEach`: calls the given function once for each byte, in order
    * of index, with two arguments, the index and the byte (both `int`s). The
    * function is called as any call is (see `FabricObject.callerForArg()`), so
@@ -224,12 +258,7 @@ export class FabricBlob extends BaseFabricValue {
       return this;
     }
 
-    // The bytes are this method's own, made above and shared with nothing,
-    // so the instance takes them over rather than copying them.
-    const blob = new FabricBlob(FabricBlob.#NO_BYTES);
-
-    blob.#bytes = result;
-    return blob;
+    return FabricBlob.#adopt(result);
   }
 
   /** @returns {FabricInt} The model method `get length`: the length. */
@@ -502,6 +531,37 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
+   * Makes a blob of this one's bytes followed by others.
+   *
+   * @param {Array<Uint8Array>} parts The others, in order.
+   * @returns {FabricBlob} The blob, which is this one if there are none.
+   */
+  #joined(parts) {
+    const bytes  = this.#bytes;
+    let   length = bytes.length;
+
+    for (const part of parts) {
+      length += part.length;
+    }
+
+    if (length === bytes.length) {
+      return this;
+    }
+
+    const joined = new Uint8Array(length);
+    let   at     = bytes.length;
+
+    joined.set(bytes);
+
+    for (const part of parts) {
+      joined.set(part, at);
+      at += part.length;
+    }
+
+    return FabricBlob.#adopt(joined);
+  }
+
+  /**
    * Makes a slice of this blob, for `op [..]` and `op [..!]`: its bytes from
    * one index to another. It shares this blob's `ArrayBuffer` where {@link
    * SliceSharing} says so, unless it is short, and is otherwise a copy.
@@ -528,10 +588,7 @@ export class FabricBlob extends BaseFabricValue {
       return new FabricBlob(part);
     }
 
-    const result = new FabricBlob(FabricBlob.#NO_BYTES);
-
-    result.#bytes = part;
-    return result;
+    return FabricBlob.#adopt(part);
   }
 
   //
@@ -626,6 +683,20 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
+   * Makes an instance which holds the given bytes themselves, uncopied: ones
+   * which this class made, or another instance's, and which nothing changes.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {FabricBlob} The instance.
+   */
+  static #adopt(bytes) {
+    const result = new FabricBlob(FabricBlob.#NO_BYTES);
+
+    result.#bytes = bytes;
+    return result;
+  }
+
+  /**
    * Gets the byte a result of the function given to `map` stands for, which
    * must be an `int` from 0 to 255.
    *
@@ -657,23 +728,24 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * Gets the byte of a search method's item argument, which must be an `int`
-   * from 0 to 255.
+   * Gets the byte of a method's item argument, which must be an `int` from 0 to
+   * 255.
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
+   * @param {number} [index] The argument's position, 1-based, for an error.
    * @returns {number} The byte.
    * @throws {FlanRuntimeError} Thrown if `arg` is not such an `int`.
    */
-  static #byteArg(name, arg) {
+  static #byteArg(name, arg, index = 1) {
     if (!(arg instanceof FabricInt)) {
-      throw FlanRuntimeError.methodArgClass(name, 1, 'Int', arg.className);
+      throw FlanRuntimeError.methodArgClass(name, index, 'Int', arg.className);
     }
 
     const value = arg.value;
 
     if ((value < 0n) || (value > 255n)) {
-      throw FlanRuntimeError.methodArgRange(name, 1, 0n, 255n, value);
+      throw FlanRuntimeError.methodArgRange(name, index, 0n, 255n, value);
     }
 
     return Number(value);
@@ -699,17 +771,17 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * Gets the bytes of a search method's sequence argument, which must be a
-   * `blob`.
+   * Gets the bytes of a method's sequence argument, which must be a `blob`.
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
+   * @param {number} [index] The argument's position, 1-based, for an error.
    * @returns {Uint8Array} Its bytes (its own buffer, only to be read).
    * @throws {FlanRuntimeError} Thrown if `arg` is not a `blob`.
    */
-  static #seqArg(name, arg) {
+  static #seqArg(name, arg, index = 1) {
     if (!(arg instanceof FabricBlob)) {
-      throw FlanRuntimeError.methodArgClass(name, 1, 'Blob', arg.className);
+      throw FlanRuntimeError.methodArgClass(name, index, 'Blob', arg.className);
     }
 
     return arg.#bytes;
@@ -717,6 +789,8 @@ export class FabricBlob extends BaseFabricValue {
 
   static {
     this._prot_register();
+    this._prot_variadic('append');
+    this._prot_variadic('concat');
     this._prot_optArgs('op [..]', 1);
     this._prot_optArgs('op [..!]', 1);
     this._prot_keywordArgs('locate', ['from']);
