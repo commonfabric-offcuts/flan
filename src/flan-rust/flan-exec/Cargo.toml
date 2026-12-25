@@ -6,9 +6,9 @@ edition.workspace = true
 publish.workspace = true
 
 [features]
-# Collects garbage at every chance and never uses a freed slot again, to find what the
-# collector should have kept: see "Collecting at every chance" in
-# `docs/development/building.md`.
+# Collects garbage at every chance and never uses a freed slot again, to find
+# what the collector should have kept: see "Collecting garbage at every chance"
+# in `docs/development/building.md`.
 gc-stress = []
 
 [dependencies]

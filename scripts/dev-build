@@ -31,17 +31,18 @@
 # overflow or a failed `debug_assert!`. `--release` makes release builds instead,
 # in the same place: they are the ones to use, and to time. It is an error where
 # the options leave the Rust out. `--rust-gc-stress` builds
-# `out/flan-rust/flan-gc-stress`, a `flan` which collects garbage at every chance:
-# see "Collecting garbage at every chance" in `docs/development/building.md`.
+# `out/flan-rust/flan-gc-stress`, a `flan` which collects garbage at every
+# chance: see "Collecting garbage at every chance" in
+# `docs/development/building.md`.
 #
 # Standalone binaries (`--sea`, which implies `--js`): bundles each CLI with
 # esbuild and builds a Node single-executable application from each,
 # `out/node-sea/fvi` and `out/node-sea/flan`, which run without a Node
 # installation. Opt-in, since it copies the whole Node binary.
 #
-# `--js`, `--rust`, `--rust-native`, or `--rust-gc-stress` builds just that. `--clean` first
-# removes everything in `out/` except what `scripts/dev-install-deps` installed
-# there.
+# `--js`, `--rust`, `--rust-native`, or `--rust-gc-stress` builds just that.
+# `--clean` first removes everything in `out/` except what
+# `scripts/dev-install-deps` installed there.
 #
 # Reaches no network. Before building, checks that what the requested sides
 # need is in place: for the JavaScript, Node and `npm`, and the `npm`
@@ -216,8 +217,8 @@ if (( doRelease )); then
 fi
 rustOut="${outDir}/flan-rust"
 
-# This is before the usual build, which then puts its own `flan` back where Cargo
-# puts both.
+# This is before the usual build, which then puts its own `flan` back where
+# Cargo puts both.
 if (( doRustGcStress )); then
     echo "=== Rust (${rustProfile}, collecting garbage at every chance)"
     cargo-in-workspace build "${rustProfileArgs[@]}" \
