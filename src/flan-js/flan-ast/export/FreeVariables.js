@@ -8,6 +8,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/GuardCheck').GuardCheck} GuardCheck */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Import').Import} Import */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
@@ -29,10 +30,10 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
- *   |IsVoid|Literal|Loop|Message|OptionalGuard|Program|StaticRef|Super
- *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard|VoidWrangler}
- *   FlanNode
+ * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|GuardCheck|If|Import
+ *   |Intrinsics|IsVoid|Literal|Loop|Message|OptionalGuard|Program|StaticRef
+ *   |Super|SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard
+ *   |VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -209,6 +210,12 @@ export class FreeVariables {
       }
 
       case 'optionalGuard': {
+        this.#add(node.guard);
+        break;
+      }
+
+      case 'guardCheck': {
+        this.#add(node.expr);
         this.#add(node.guard);
         break;
       }

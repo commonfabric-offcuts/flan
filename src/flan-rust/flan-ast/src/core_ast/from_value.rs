@@ -14,11 +14,12 @@ use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value}
 use flan_util::{FlanStringAtom, Span, content_of, content_of_string};
 
 use crate::core_ast::{
-    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
-    CoreClassVar, CoreExpr, CoreFunction, CoreIf, CoreImport, CoreImportBinding, CoreIsVoid,
-    CoreLiteral, CoreLoop, CoreMessage, CoreNode, CoreOptionalGuard, CoreProgram, CoreResultGuard,
-    CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef, CoreVarRef,
-    CoreVarSet, CoreVoidGuard, CoreVoidWrangler, NodeKind, NodeSpec, Want, normalize_span,
+    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
+    CoreClass, CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport,
+    CoreImportBinding, CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreNode, CoreOptionalGuard,
+    CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry,
+    CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, NodeKind, NodeSpec, Want,
+    normalize_span,
 };
 use crate::reference_text_of;
 
@@ -441,6 +442,11 @@ enum NodeState<'a> {
         phase: FunctionPhase<'a>,
         args: Vec<CoreArg>,
         result_guard: Option<CoreResultGuard>,
+    },
+    GuardCheck {
+        rec: &'a FabricRecord,
+        span: Option<Span>,
+        expr: Option<CoreExpr>,
     },
     If {
         rec: &'a FabricRecord,
@@ -1155,6 +1161,16 @@ impl Reader {
                 }
                 Ok(())
             }
+            Want::CheckGuard => {
+                if !matches!(kind, NodeKind::VarRef | NodeKind::OptionalGuard) {
+                    return Err(err_wrong_kind(
+                        self.cur_path(),
+                        "a `VarRef` or an `OptionalGuard`",
+                        type_name,
+                    ));
+                }
+                Ok(())
+            }
             Want::Arg => {
                 if kind != NodeKind::Arg {
                     return Err(err_wrong_kind(self.cur_path(), "an `Arg`", type_name));
@@ -1439,6 +1455,23 @@ impl Reader {
                 Ok(NextAction::ReadNode {
                     value: guard_val,
                     want: Want::VarRef,
+                    pushed_steps: 1,
+                })
+            }
+            NodeKind::GuardCheck => {
+                let expr_val = rec_get(rec, "expr").expect("required");
+                self.push_static("expr");
+                stack.push(Frame::Node {
+                    pushed_steps: 1,
+                    state: NodeState::GuardCheck {
+                        rec,
+                        span,
+                        expr: None,
+                    },
+                });
+                Ok(NextAction::ReadNode {
+                    value: expr_val,
+                    want: Want::Expression,
                     pushed_steps: 1,
                 })
             }
@@ -1888,6 +1921,50 @@ impl Reader {
                 let g = e.into_var_ref().expect("Want::VarRef");
                 Ok(NextAction::Finished(CoreNode::OptionalGuard(Box::new(
                     CoreOptionalGuard { guard: g, span },
+                ))))
+            }
+            NodeState::GuardCheck {
+                rec,
+                span,
+                expr: None,
+            } => {
+                let CoreNode::Expr(e) = child else {
+                    unreachable!("Want::Expression")
+                };
+                let guard_val = rec_get(rec, "guard").expect("required");
+                self.push_static("guard");
+                stack.push(Frame::Node {
+                    pushed_steps: 1,
+                    state: NodeState::GuardCheck {
+                        rec,
+                        span,
+                        expr: Some(e),
+                    },
+                });
+                Ok(NextAction::ReadNode {
+                    value: guard_val,
+                    want: Want::CheckGuard,
+                    pushed_steps: 1,
+                })
+            }
+            NodeState::GuardCheck {
+                span,
+                expr: Some(expr),
+                ..
+            } => {
+                let guard = match child {
+                    CoreNode::Expr(e) => {
+                        CoreCheckGuard::VarRef(e.into_var_ref().expect("Want::CheckGuard"))
+                    }
+                    CoreNode::OptionalGuard(og) => CoreCheckGuard::OptionalGuard(*og),
+                    _ => unreachable!("Want::CheckGuard"),
+                };
+                Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::GuardCheck(
+                    Box::new(CoreGuardCheck {
+                        expr: Box::new(expr),
+                        guard,
+                        span,
+                    }),
                 ))))
             }
             node_state @ (NodeState::IsVoid { .. } | NodeState::Loop { .. }) => {
@@ -4945,6 +5022,22 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         Work::Expr(&iv.expr),
                     );
                 }
+                CoreExpr::GuardCheck(gc) => {
+                    let steps = [PathStep::Static("guard"), PathStep::Static("guard")];
+                    let used = if gc.guard.optional().is_some() { 2 } else { 1 };
+                    push_child_steps(
+                        track,
+                        &mut stack,
+                        &steps[..used],
+                        Work::VarRef(gc.guard.var_ref()),
+                    );
+                    push_child_steps(
+                        track,
+                        &mut stack,
+                        &[PathStep::Static("expr")],
+                        Work::Expr(&gc.expr),
+                    );
+                }
                 CoreExpr::StaticRef(sr) => {
                     push_child_steps(
                         track,
@@ -5249,6 +5342,10 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 }
                 CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
+                CoreExpr::GuardCheck(gc) => {
+                    stack.push(Work::VarName(gc.guard.var_ref().name.clone()));
+                    stack.push(Work::Expr(&gc.expr));
+                }
                 CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
                 CoreExpr::Super(_) => uses_super |= class_depth == 0,
                 CoreExpr::SuperConstruct(sc) => {

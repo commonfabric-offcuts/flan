@@ -1,0 +1,458 @@
+#
+# Guard checks, `<expr> :: <guard>`, which are errors before anything runs.
+#
+
+#
+# A guard check mixes with no binary operator, whichever comes first.
+#
+
+$ flan mixtures.flan
+(text):1:8: Cannot mix `??` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `??` without parentheses.
+(text):1:8: Cannot mix `&&` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `&&` without parentheses.
+(text):1:8: Cannot mix `||` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `||` without parentheses.
+(text):1:8: Cannot mix `as` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `as` without parentheses.
+(text):1:16: Cannot mix `instanceof` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `instanceof` without parentheses.
+(text):1:10: Cannot mix `:==:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:==:` without parentheses.
+(text):1:10: Cannot mix `:!=:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:!=:` without parentheses.
+(text):1:9: Cannot mix `:<:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:<:` without parentheses.
+(text):1:10: Cannot mix `:<=:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:<=:` without parentheses.
+(text):1:9: Cannot mix `:>:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:>:` without parentheses.
+(text):1:10: Cannot mix `:>=:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:>=:` without parentheses.
+(text):1:11: Cannot mix `:<=>:` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `:<=>:` without parentheses.
+(text):1:8: Cannot mix `==` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `==` without parentheses.
+(text):1:8: Cannot mix `!=` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `!=` without parentheses.
+(text):1:7: Cannot mix `<` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `<` without parentheses.
+(text):1:8: Cannot mix `<=` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `<=` without parentheses.
+(text):1:7: Cannot mix `>` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `>` without parentheses.
+(text):1:8: Cannot mix `>=` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `>=` without parentheses.
+(text):1:9: Cannot mix `<=>` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `<=>` without parentheses.
+(text):1:7: Cannot mix `+` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `+` without parentheses.
+(text):1:7: Cannot mix `-` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `-` without parentheses.
+(text):1:7: Cannot mix `*` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `*` without parentheses.
+(text):1:7: Cannot mix `/` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `/` without parentheses.
+(text):1:7: Cannot mix `%` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `%` without parentheses.
+(text):1:8: Cannot mix `**` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `**` without parentheses.
+(text):1:8: Cannot mix `<<` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `<<` without parentheses.
+(text):1:8: Cannot mix `>>` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `>>` without parentheses.
+(text):1:7: Cannot mix `&` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `&` without parentheses.
+(text):1:7: Cannot mix `^` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `^` without parentheses.
+(text):1:7: Cannot mix `|` with `::` without parentheses.
+(text):1:8: Cannot mix `::` with `|` without parentheses.
+--
+
+#
+# Nor with a prefix operator, a presence test, or a second guard check. (A sign
+# is an operator where it is not a number's.)
+#
+
+$ flan --eval '!x :: Boolean'
+--
+stderr:
+(program):1:4: Cannot mix `!` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval '~x :: Int'
+--
+stderr:
+(program):1:4: Cannot mix `~` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval '=> -x :: Int'
+--
+stderr:
+(program):1:7: Cannot mix `-` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval '+x :: Int'
+--
+stderr:
+(program):1:4: Cannot mix `+` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x? :: Boolean'
+--
+stderr:
+(program):1:4: Cannot mix `?` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x :: Boolean?'
+--
+stderr:
+(program):1:13: Cannot mix `::` with `?` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x :: Int :: Int'
+--
+stderr:
+(program):1:10: Cannot mix `::` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x + !y :: Int'
+--
+stderr:
+(program):1:8: Cannot mix `+` with `::` without parentheses.
+--
+exit 1
+
+#
+# Nor may it be a part of a conditional.
+#
+
+$ flan --eval 'x :: Boolean ? 1 : 2'
+--
+stderr:
+(program):1:14: Cannot mix `::` with `?` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x ? 1 :: Int : 2'
+--
+stderr:
+(program):1:7: Cannot mix `?` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x ? 1 : 2 :: Int'
+--
+stderr:
+(program):1:11: Cannot mix `?` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x ? 1 :: Int'
+--
+stderr:
+(program):1:7: Cannot mix `?` with `::` without parentheses.
+--
+exit 1
+
+$ flan --eval 'x ? 1 : y ? 2 : 3 :: Int'
+--
+stderr:
+(program):1:19: Cannot mix `?` with `::` without parentheses.
+--
+exit 1
+
+#
+# A keyword form is an operand only in parentheses.
+#
+
+$ flan --eval 'if (x) { 1 } :: Int'
+--
+stderr:
+(program):1:14: Cannot use an `if` as an operand without parentheses.
+--
+exit 1
+
+$ flan --eval 'while (true) { break :: Int }'
+--
+stderr:
+(program):1:22: Cannot use a `break` as an operand without parentheses.
+--
+exit 1
+
+#
+# What a `?` marks is an operand alone, and what a shorthand names is a variable
+# alone.
+#
+
+$ flan --eval 'f(?x :: Int)'
+--
+stderr:
+(program):1:6: Cannot use `::` in an operand marked with `?` without parentheses.
+--
+exit 1
+
+$ flan --eval 'fn f(x) => ?x :: Int'
+--
+stderr:
+(program):1:15: Cannot use `::` in an operand marked with `?` without parentheses.
+--
+exit 1
+
+$ flan --eval 'f(:x :: Int)'
+--
+stderr:
+(program):1:6: Unexpected token `::`; expected `,` or `)`.
+--
+exit 1
+
+$ flan --eval '{ :x :: Int }'
+--
+stderr:
+(program):1:6: Unexpected token `::`; expected `,` or `}`.
+--
+exit 1
+
+#
+# The guard is a bare name, with a `?` before it or not.
+#
+
+$ flan --eval 'x :: void'
+--
+stderr:
+(program):1:6: Cannot use `void` as the guard of an expression.
+--
+exit 1
+
+$ flan --eval 'x :: ?void'
+--
+stderr:
+(program):1:7: Cannot use `void` as the guard of an expression.
+--
+exit 1
+
+$ flan --eval 'x :: 1'
+--
+stderr:
+(program):1:6: Unexpected token `1`; expected an identifier.
+--
+exit 1
+
+$ flan --eval 'x :: ??Int'
+--
+stderr:
+(program):1:6: Unexpected token `??`; expected an identifier.
+--
+exit 1
+
+$ flan --eval 'x :: if'
+--
+stderr:
+(program):1:6: Cannot use `if` as a name: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'x :: guards.Any'
+--
+stderr:
+(program):1:12: Unexpected token `.`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'x :: oneOf(1, 2)'
+--
+stderr:
+(program):1:11: Unexpected token `(`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'x :: (Int)'
+--
+stderr:
+(program):1:6: Unexpected token `(`; expected an identifier.
+--
+exit 1
+
+$ flan --eval 'import things from core:base; => 1 :: things'
+--
+stderr:
+(program):1:39: Cannot use namespace `things` as a value; name one of its bindings, `things.<name>`.
+--
+exit 1
+
+#
+# Nothing but the end of the expression follows it.
+#
+
+$ flan --eval 'x :: Int y'
+--
+stderr:
+(program):1:10: Unexpected token `y`; expected end of statement.
+--
+exit 1
+
+$ flan --eval '{ x :: Int y }'
+--
+stderr:
+(program):1:12: Unexpected token `y`; expected end of statement or `}`.
+--
+exit 1
+
+$ flan --eval 'f(x :: Int y)'
+--
+stderr:
+(program):1:12: Unexpected token `y`; expected `,` or `)`.
+--
+exit 1
+
+$ flan --eval 'x :: Int = 1'
+--
+stderr:
+(program):1:10: Cannot assign to an expression; only to a variable.
+--
+exit 1
+
+$ flan --eval 'if (x :: Int = 1) {}'
+--
+stderr:
+(program):1:14: Cannot use `=` in an expression.
+--
+exit 1
+
+$ flan --eval 'x :: Int)'
+--
+stderr:
+(program):1:9: Unmatched `)`.
+--
+exit 1
+
+$ flan --eval '(x :: Int'
+--
+stderr:
+(program):1:10: Expected `)`.
+--
+exit 1
+
+#
+# A line break ends it, but inside a delimiter.
+#
+
+$ flan line-break-colons.flan
+--
+stderr:
+line-break-colons.flan:1:5: Expected an identifier.
+--
+exit 1
+
+$ flan line-break-mark.flan
+--
+stderr:
+line-break-mark.flan:1:7: Expected an identifier.
+--
+exit 1
+
+$ flan line-break-before.flan
+--
+stderr:
+line-break-before.flan:2:1: Unexpected token `::`; expected an expression.
+--
+exit 1
+
+#
+# What `extends` takes is an operand, and not any expression.
+#
+
+$ flan --eval 'class C extends Object :: Class {}'
+--
+stderr:
+(program):1:24: Unexpected token `::`; expected `{`.
+--
+exit 1
+
+#
+# The names in it are checked as anywhere: one in the guard is a use of its
+# binding, and may not be that of the declaration which it is in.
+#
+
+$ flan --eval 'const G = Int; => 1 :: G'
+1
+--
+
+$ flan --eval 'unused const G = Int; => 1 :: G'
+--
+stderr:
+(program):1:8: Cannot mark `G` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'const G = 1 :: G; => G'
+--
+stderr:
+(program):1:16: Cannot use `G` in its own declaration.
+--
+exit 1
+
+$ flan --eval 'const x = x :: Int; => x'
+--
+stderr:
+(program):1:11: Cannot use `x` in its own declaration.
+--
+exit 1
+
+$ flan --eval '1 :: Nope'
+--
+stderr:
+(program):1:6-9: Unbound variable: `Nope`.
+--
+exit 1
+
+$ flan --eval 'fn () => nope :: Nada'
+--
+stderr:
+(program):1:10-13: Unbound variable: `nope`.
+--
+exit 1
+
+#
+# So are the results in it.
+#
+
+$ flan --eval '{ { => 1 }; 2 } :: Int'
+--
+stderr:
+(program):1:8: Cannot use a `=>` statement in a block whose value is not used.
+--
+exit 1
+
+#
+# A name which the constructor declares is none for the guard of a check in an
+# instance variable's initializer, or in what runs as a member class is made.
+#
+
+$ flan --eval 'class C { const x = 1 :: a; constructor(a) { a }; public m() => x }; => new C(1)'
+--
+stderr:
+(program):1:26: Cannot use `a` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'const a = Int; class C { const x = fn (y) => y :: ?a; constructor(a) { a }; public m() => x }; => new C(1)'
+--
+stderr:
+(program):1:52: Cannot use `a` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'class C { const x; class D extends (Object :: x) {}; constructor(x) { new D() } }; => new C(1)'
+--
+stderr:
+(program):1:47: Cannot use instance variable `x` as member class `D` is made: only the constructor assigns it.
+--
+exit 1

@@ -18,6 +18,7 @@ import { ClassStateExec } from '#p/ClassStateExec';
 import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
+import { GuardCheckExec } from '#p/GuardCheckExec';
 import { IfExec } from '#p/IfExec';
 import { IotaPlan } from '#p/IotaPlan';
 import { IsVoidExec } from '#p/IsVoidExec';
@@ -50,6 +51,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').StaticRef} StaticRef */
 /** @typedef {import('@this/flan-ast').Super} Super */
 /** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
+/** @typedef {import('@this/flan-ast').GuardCheck} GuardCheck */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {Parameters<typeof FlanAst.nearestSpansOf>[0]} FlanNode */
 /** @typedef {import('@this/flan-ast').Import} Import */
@@ -72,8 +74,8 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
- *   FlanExpression
+ *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
+ *   |SuperConstruct|StaticRef} FlanExpression
  * An expression node.
  */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -546,6 +548,10 @@ export class Translator {
 
       case 'function': {
         return this.#translateFunction(node, path, scope, true);
+      }
+
+      case 'guardCheck': {
+        return this.#translateGuardCheck(node, span, inner, scope);
       }
 
       case 'if': {
@@ -2074,6 +2080,27 @@ export class Translator {
   }
 
   /**
+   * Translates a `GuardCheck`.
+   *
+   * @param {GuardCheck} node The check.
+   * @param {?FlanSpan} span Its span.
+   * @param {?string} inner The path its contents inherit.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {GuardCheckExec} Its translation.
+   */
+  #translateGuardCheck(node, span, inner, scope) {
+    const { guard } = node;
+    const isOpt     = (guard.kind === 'optionalGuard');
+    const optSpan   = isOpt ? Translator.#spanOf(guard, inner) : null;
+
+    return new GuardCheckExec(
+      this.#translateExpression(node.expr, inner, scope),
+      this.#translateGuardRef(node.guardRef, optSpan?.path ?? inner, scope,
+        false, optSpan ?? span),
+      isOpt, span);
+  }
+
+  /**
    * Translates a guard's `VarRef`, rejecting any reference to a mutable `let`
    * variable (block, top-level, instance, or static) at translation time.
    *
@@ -2082,10 +2109,10 @@ export class Translator {
    * @param {LexicalScope} scope The lexical scope.
    * @param {boolean} outer Whether to resolve in the enclosing scope
    *   (`resolveOuter`, for function argument and result guards) or in `scope`
-   *   directly (for declaration guards).
+   *   directly (for the guards of declarations and of expressions).
    * @param {?FlanSpan} [around] The span of what the guard is written in (an
-   *   argument, or an `OptionalGuard`), which locates it if it has none of its
-   *   own; or `null` (the default) for none.
+   *   argument, an `OptionalGuard`, or a `GuardCheck`), which locates it if it
+   *   has none of its own; or `null` (the default) for none.
    * @returns {ExpressionExec} The translated guard expression.
    * @throws {FlanRuntimeError} Thrown if `varRef` resolves to a `let`
    *   variable (`MutableGuard`).

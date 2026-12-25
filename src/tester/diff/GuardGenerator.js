@@ -8,8 +8,8 @@ import { ProgramValues } from './ProgramValues.js';
  * Generator of programs exercising `core:guards` (`arrayOf`, `exact`, `from`,
  * `oneOf`, `union`), guard naming (`name:`, `span:`, function name, neutral
  * names), flattening and deduplication, `.accepts()` and `.assertAccepts()`,
- * guard annotations (`:: G`, `:: ?G`) across declarations, functions, and
- * classes, custom guard objects, and runtime error cases.
+ * guard annotations (`:: G`, `:: ?G`) across declarations, functions, classes,
+ * and expressions, custom guard objects, and runtime error cases.
  */
 export class GuardGenerator extends BaseGenerator {
   /** Constructs an instance. */
@@ -89,6 +89,21 @@ export class GuardGenerator extends BaseGenerator {
     '0', '1', '-2', '1.0', 'nan', '""', '"hi"', '@a', '@b', 'true', 'false',
     'null', '[]', '[1, 2]', '[1, "a"]', '[1, hole]', '{}', '{ k: 1 }',
     '#T@1(1)'
+  ]);
+
+  /**
+   * @type {ReadonlyArray<string>} Expressions with a guard check in them, of
+   * the value `V` by the guard `G` or `G2`. The function `id` gives its
+   * argument, or `void` with none, having noted it.
+   */
+  static #CHECK_EXPRS = Object.freeze([
+    'V :: G', 'V :: ?G', '(V) :: G', 'id(V) :: G', 'id(V) :: ?G', 'id() :: G',
+    'id() :: ?G', '(id() :: ?G) ?? id(V)', '(id(V) :: ?G)?', '(V :: G) :: G2',
+    'id(V :: G)', 'id(?(id(V) :: ?G))', '[V :: G, V :: G2]', '{ k: V :: G }',
+    '[V][0 :: G] :: G2', '`${V :: G}`', '(fn (x) => x :: G)(V)',
+    '(fn (x) { x :: G; return [x] })(V)', 'block b { break b V :: G }',
+    '(V :: G) == (V :: G2)', '[...[V] :: G]', 'const x :: G = V :: G2; => x',
+    'let y = 0; y = V :: G; => y', 'id(V) :: Nope', 'V :: G == V', '!V :: G'
   ]);
 
   /** @type {ReadonlyArray<string>} Expressions exercising specific mistakes. */
@@ -272,8 +287,8 @@ export class GuardGenerator extends BaseGenerator {
       : random.pick(GuardGenerator.#TEST_VALUES);
     const v2       = random.pick(GuardGenerator.#TEST_VALUES);
     const mode     = random.pick([
-      'methods', 'fn', 'resultGuardError', 'vars', 'class', 'identity', 'ops',
-      'mistake', 'mistake'
+      'methods', 'fn', 'resultGuardError', 'vars', 'class', 'checks', 'checks',
+      'identity', 'ops', 'mistake', 'mistake'
     ]);
     let body;
 
@@ -358,6 +373,23 @@ export class GuardGenerator extends BaseGenerator {
         + '  static public set(v) { s = v; => ?s }\n'
         + '}\n'
         + `const a = ${a}\nconst b = ${b}\n=> [a, b]`;
+    } else if (mode === 'checks') {
+      const check = (/** @type {string} */ value) => {
+        const expr = random.pick(GuardGenerator.#CHECK_EXPRS)
+          .replaceAll('V', () => value);
+
+        return GuardGenerator.#wrap(
+          expr, uncaught, /^(const|let) /.test(expr));
+      };
+      const guard = random.chance(0.2)
+        ? 'new (class { public accepts(-) => true; public assertAccepts(v) { note(v) } })()'
+        : g2;
+
+      body = `const G = ${g1}\nconst G2 = ${guard}\nlet noted = []\n`
+        + 'fn note(?x) { noted = [...noted, ?x] }\n'
+        + 'fn id(?x) { note(?x); return ?x }\n'
+        + `const ?a = ${check(v1)}\nconst ?b = ${check(v2)}\n`
+        + '=> [G?, G2?, ?a, ?b, noted]';
     } else if (mode === 'identity') {
       body = `const G1 = ${g1}\nconst G2 = ${g2}\n`
         + 'const U = union(G1, G2)\n'

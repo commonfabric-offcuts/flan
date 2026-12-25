@@ -1,0 +1,327 @@
+#
+# The guards of guard checks, `<expr> :: <guard>`: what a guard may be, when it
+# is evaluated, and the error of a value which it does not accept.
+#
+
+#
+# A class, built in or defined by the program, accepts its instances.
+#
+
+$ flan --eval 'const Meta = Int.class; => [1 :: Value, (Int :: Meta).name]'
+[
+  1,
+  @Int
+]
+--
+
+$ flan --eval 'class A {}; class B extends A {}; => (new B() :: A).class.name'
+@B
+--
+
+$ flan --eval 'class A {}; class B extends A {}; => new A() :: B'
+--
+stderr:
+(program):1:38-49: The value must be accepted by `B`; got a value of class `A`.
+--
+exit 1
+
+#
+# What `core:guards` makes is a guard, and so is an object of a class which the
+# program defines.
+#
+
+$ fvi --no-read --write-format=compact --load-from=core-guards.flan
+[1,@dark,"a",[1,2],4]
+--
+
+$ flan --eval 'import { from } from core:guards; const Even = from(fn (n) => (n % 2) == 0, name: @Even); => [4 :: Even, 5 :: Even]'
+--
+stderr:
+(program):1:106-114: The value must be accepted by `Even`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval "$(cat own-guard.flan)"
+Asked of 5.
+Asked of 6.
+Asked of 20.
+[
+  5,
+  @none,
+  6,
+  [
+    #my.TooMuch@1 {
+      max: 10,
+      value: 20
+    },
+    [
+      {
+        name: @assertAccepts,
+        span: {
+          length: 36,
+          path: "(program)",
+          start: 328
+        }
+      },
+      {
+        name: @check,
+        span: {
+          length: 10,
+          path: "(program)",
+          start: 438
+        }
+      },
+      {
+        span: {
+          length: 9,
+          path: "(program)",
+          start: 549
+        }
+      }
+    ]
+  ]
+]
+--
+
+#
+# What is no guard has no `.assertAccepts()`.
+#
+
+$ flan --eval 'const G = 1; => 2 :: G'
+--
+stderr:
+(program):1:17-22: Cannot call `.assertAccepts()` on a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const ?G = void; => 2 :: G'
+--
+stderr:
+(program):1:26: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# The checked expression is evaluated first, then the guard, whether or not there
+# is a value to check, and then the value is checked.
+#
+
+$ flan order.flan
+Evaluated 1.
+--
+stderr:
+order.flan:10:15: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+$ flan --eval 'const G = 1; fn fail() { throw #my.Oops@1(1) }; => fail() :: G'
+--
+stderr:
+(program):1:26-44: #my.Oops@1(1)
+--
+exit 1
+
+$ flan --eval 'const ?G = void; => void :: ?G'
+--
+stderr:
+(program):1:30: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# The guard's name is that of a binding which cannot change, as in any guard. One
+# which can is an error before the program runs.
+#
+
+$ flan --eval 'let G = Int; stdout.printStr("Not printed."); => 1 :: G'
+--
+stderr:
+(program):1:55: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; fn f() => fn (x) => x :: ?G; => f()(1)'
+--
+stderr:
+(program):1:40: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ fvi --no-read 'let ?G = Int; 1 :: G'
+--
+stderr:
+(program):1:20: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 2
+
+$ flan --eval 'class C { let G = Int; public m() => 1 :: G }; => new C().m()'
+--
+stderr:
+(program):1:43: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { static let G = Int; static public m() => 1 :: G }; => C.m()'
+--
+stderr:
+(program):1:57: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fn f(G) => 1 :: G; => [f(Int), f(String)]'
+--
+stderr:
+(program):1:12-17: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval "$(cat class-guards.flan)"
+[
+  1,
+  3,
+  @left,
+  @Part,
+  true,
+  #core.problem.NotAccepted@1 {
+    className: @Symbol,
+    guardName: @Side
+  }
+]
+--
+
+#
+# A guard which is a member of a class is assigned before the constructor uses
+# it.
+#
+
+$ flan --eval 'class C { unused const x; const G; constructor() { x = 1 :: G; G = Int } }; => C'
+--
+stderr:
+(program):1:61: Cannot use instance variable `G` before it is assigned.
+--
+exit 1
+
+#
+# An error is located at the whole form, from where the checked expression
+# begins, parentheses and all, to the end of the guard. So is the frame of the
+# call of a guard which is the program's own (above).
+#
+
+$ flan --eval 'const xs = [1, "two"]; => [xs[0] :: Int, xs[1] :: Int]'
+--
+stderr:
+(program):1:42-53: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'const f = fn () => "x"; => [(f()) /* comment */ :: ?Int, 1]'
+--
+stderr:
+(program):1:29-55: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan two-lines.flan
+--
+stderr:
+two-lines.flan:3:15-5:8: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fn f(x) => x :: Int; => try { => f("a") } catch (e) { => e.stack }'
+[
+  {
+    name: @f,
+    span: {
+      length: 8,
+      path: "(program)",
+      start: 11
+    }
+  },
+  {
+    span: {
+      length: 6,
+      path: "(program)",
+      start: 33
+    }
+  }
+]
+--
+
+#
+# A guard may have a name of any text, and what is checked may be a class's
+# member, or a name from a namespace.
+#
+
+$ flan --eval "$(cat quoted-name.flan)"
+2
+--
+
+$ flan --eval 'class C { static const p = 3; public m() => class.p :: Int }; => new C().m()'
+3
+--
+
+$ flan --eval 'import base2 from core:base; => base2.NoSuch :: Int'
+--
+stderr:
+(program):1:33-44: Cannot import `base2.NoSuch`: `core:base` has no `NoSuch`.
+--
+exit 1
+
+$ flan --eval '=> try { => vats.make(dataFormats.flanCode.parse("import b from core:base\n=> b.NoSuch :: Int")) } catch (e) { => e.problem }'
+#core.problem.ImportNoNamespaceName@1 {
+  name: @NoSuch,
+  reference: "b.NoSuch",
+  source: "core:base",
+  span: {
+    length: 8,
+    path: "(text)",
+    start: 27
+  }
+}
+--
+
+#
+# The names in it are among those which the names that making a vat adds keep
+# clear of, on either side.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() { \"s\" :: #ident(\"vat args\") }"), grant: { "vat args": Int }).init().run()'
+--
+stderr:
+(text)@12+25: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("(vatPrint) :: String", form: @topLevel), grant: { vatPrint: 5 }).init(resultFile: stdout, format: dataFormats.fval1).run()'
+--
+stderr:
+(text)@0+20: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+#
+# What is checked is a use of a class which is imported for being used, and a
+# guard which is a block's or a function's own exit is a use of that.
+#
+
+$ flan --eval '=> dataFormats.flanCode.parse("=> String :: Object").payload[@imports][0].payload[@bindings]'
+[
+  {
+    key: @Object,
+    name: @Object
+  },
+  {
+    key: @String,
+    name: @String
+  }
+]
+--
+
+$ flan --eval '=> block k { try { 1 :: #ident("break k") } catch (unused e) {}; => intrinsics.iota() }'
+#Iota(12)
+--
+
+$ flan --eval 'class C { static let p = 3; static public q() { p = p + 1 }; public m() => C.p :: Int }; => new C().m()'
+3
+--

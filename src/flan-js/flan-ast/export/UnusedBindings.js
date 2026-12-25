@@ -298,6 +298,12 @@ export class UnusedBindings {
         break;
       }
 
+      case 'guardCheck': {
+        walk(node.expr, 'expr');
+        walk(node.guard, 'guard');
+        break;
+      }
+
       case 'if': {
         walk(node.test, 'test');
         walk(node.then, 'then');

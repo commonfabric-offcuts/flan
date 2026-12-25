@@ -3341,7 +3341,14 @@ pub(crate) fn check_core_classes_in_expr(
                         where_span: here,
                         member_of: None,
                     }),
-                    other => push_core_expr_children(other, &mut stack, |e| Frame::Expr(e, here)),
+                    other => {
+                        if let CoreExpr::GuardCheck(gc) = other {
+                            let g = gc.guard.var_ref();
+                            let around = opt_span_or(gc.guard.optional_span(), here);
+                            stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), around)));
+                        }
+                        push_core_expr_children(other, &mut stack, |e| Frame::Expr(e, here));
+                    }
                 }
             }
         }

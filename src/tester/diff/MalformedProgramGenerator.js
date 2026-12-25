@@ -120,6 +120,12 @@ export class MalformedProgramGenerator extends BaseGenerator {
     '1 + if (c) { => 1 }', '!fn () => 1', '1 ?? block b { break b }',
     'if (c) { => 1 } + 1', '1 == 2 == 3', '1 + 2 ?? 3', '-1 ** 2',
 
+    // A guard check, which mixes with nothing.
+    '1 + x :: Int', 'x :: Int + 1', '-x :: Int', 'x? :: Int', 'x :: Int?',
+    'x :: Int ? 1 : 2', 'x ? 1 :: Int : 2', 'x ? 1 : 2 :: Int',
+    'x :: Int :: Int', 'x :: Int', 'x :: ?Int', 'x ::', 'x :: ?', 'x :: void',
+    'x :: ?void', '?x :: Int', 'if (c) { => 1 } :: Int',
+
     // Results.
     'fn () :: void { return 1', 'fn () :: void { => 1', 'fn () :: void => 1',
     'fn () :: Int { return', 'return 1', 'while (c) { continue 1',

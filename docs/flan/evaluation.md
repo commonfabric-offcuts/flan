@@ -35,6 +35,9 @@ Evaluation
   right, in the environment it is evaluated in, up to the first which
   produces a value, which is its result; the operands after that one are not
   evaluated. If none produces a value, it produces none.
+* A [guard check](./guards.md#guard-checks) evaluates its expression, then its
+  guard, and then calls the guard's `.assertAccepts()` with the value. Its
+  result is the expression's.
 * The result of each of the four forms is itself an ordinary value: `.length`
   yields an `int`, `.class` yields a class, `[index]` on a `blob` yields an
   `int`, and so on. So any result can be the receiver of another:
@@ -130,7 +133,8 @@ give produces `void` too.
   written out; as an array element, a hole count, a record key or value, or a
   pickle's tag or payload, or either part of a `quant` or a `#hash[...]`; as the
   operand of a spread entry, and the arguments
-  of a call with an argument spread; as a guard, a test, a `throw`'s problem,
+  of a call with an argument spread; as a guard, what a [guard
+  check](./guards.md#guard-checks) checks, a test, a `throw`'s problem,
   or a class's superclass; and as the value of a `const`, a `let`, an
   assignment (of an instance or a static variable among them), or an escape,
   or an unmarked result. It does not make a hole or remove an entry: those are
@@ -170,17 +174,18 @@ the bracket form, saying that it produced `void` where a value is required.
 | the operand of the `?` operator (`x[k]?`), and each operand of `??` but the last (`x[k] ?? d`) | yes |
 | an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value, an optional declaration's or assignment's expression, a result, and an escape's value (`f(?x[k])`, `[?x[k]]`, `const ?v = x[k]`, `v = ?x[k]`, `=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`) | yes |
 | the `=>` body of a function with an optional result guard (`fn () :: ?Int => x[k]`) | yes |
+| the expression of a guard check whose guard has a `?` (`x[k] :: ?Int`) | yes |
 | a statement whose value is not used, and a top-level statement | yes |
-| anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value, and a result (`=> x[k]`, `fn () => x[k]`), `return`, or `break` without `?` | no |
+| anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, the expression of a guard check without `?` (`x[k] :: Int`), a test, a `const`'s or a `let`'s value, an assignment's value, and a result (`=> x[k]`, `fn () => x[k]`), `return`, or `break` without `?` | no |
 
-An `if`'s or a conditional's branches, the last operand of `??`, and
-parentheses pass a `void` through to the position of the form around them.
-An unmarked result, of a block, a program, or a function, must produce a value,
-and one which produces `void` is a runtime error. One which may produce `void`
-says so with `=> ?`, or, for a function, by an [optional result
-guard](./functions.md#optional-result-guards). It is the same for the value of a
-`return` or a `break`, which says so with `?`. A function with a block, and a
-program with no `=>`, produce what their blocks do.
+An `if`'s or a conditional's branches, the last operand of `??`, a guard check
+whose guard has a `?`, and parentheses pass a `void` through to the position of
+the form around them. An unmarked result, of a block, a program, or a function,
+must produce a value, and one which produces `void` is a runtime error. One
+which may produce `void` says so with `=> ?`, or, for a function, by an
+[optional result guard](./functions.md#optional-result-guards). It is the same
+for the value of a `return` or a `break`, which says so with `?`. A function
+with a block, and a program with no `=>`, produce what their blocks do.
 
 Each of these is held to what it says itself, and to nothing else. So a `return`
 or a `break` with no value, which says that there is none, ends what it ends with

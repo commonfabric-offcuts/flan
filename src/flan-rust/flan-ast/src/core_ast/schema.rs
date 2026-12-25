@@ -1,11 +1,11 @@
-//! Single-source declarative schema for the 25 canonical Flan AST node types
+//! Single-source declarative schema for the 26 canonical Flan AST node types
 //! (`core.flan.ast.<Name>@1`), matching `docs/flan/ast/` and JS `AstReader.#TYPES`.
 //!
 //! Both the iterative `CoreAst -> Value` serializer and the iterative
 //! `Value -> CoreAst` reader interpret [`AST_SCHEMA`], keeping tag names,
 //! field names, field order, optionality, and node categories in lockstep.
 
-/// The 25 canonical Flan AST node kinds.
+/// The 26 canonical Flan AST node kinds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum NodeKind {
     /// `core.flan.ast.Arg@1`
@@ -20,6 +20,8 @@ pub enum NodeKind {
     Class,
     /// `core.flan.ast.Function@1`
     Function,
+    /// `core.flan.ast.GuardCheck@1`
+    GuardCheck,
     /// `core.flan.ast.If@1`
     If,
     /// `core.flan.ast.Import@1`
@@ -63,9 +65,9 @@ pub enum NodeKind {
 /// What kind of AST node may stand in a given position (matching JS `AstReader` `Want`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Want {
-    /// Any of the 25 node types (at the root alone).
+    /// Any of the 26 node types (at the root alone).
     Any,
-    /// Any of the 17 expression node types.
+    /// Any of the 18 expression node types.
     Expression,
     /// An expression or a `VarSet` (a block's `statements`).
     Statement,
@@ -75,6 +77,8 @@ pub enum Want {
     VarRef,
     /// A `VarRef`, `OptionalGuard`, or `VoidGuard` (a `Function`'s `resultGuard`).
     ResultGuard,
+    /// A `VarRef` or an `OptionalGuard` (a `GuardCheck`'s `guard`).
+    CheckGuard,
     /// A `Function` with a `name` (a class's method or helper).
     NamedFunction,
     /// A `Function` with no `name` (a class's constructor or static constructor).
@@ -128,7 +132,7 @@ pub struct FieldSpec {
     pub field_type: FieldType,
 }
 
-/// Schema specification for one of the 25 canonical Flan AST node types.
+/// Schema specification for one of the 26 canonical Flan AST node types.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NodeSpec {
     /// Enum discriminant.
@@ -137,7 +141,7 @@ pub struct NodeSpec {
     pub name: &'static str,
     /// Full pickle tag (e.g. `"core.flan.ast.Block@1"`).
     pub tag: &'static str,
-    /// Whether this node is one of the 17 expression types.
+    /// Whether this node is one of the 18 expression types.
     pub is_expression: bool,
     /// Whether this node is a valid block statement (an expression or `VarSet`).
     pub is_statement: bool,
@@ -165,7 +169,7 @@ const fn opt(name: &'static str, field_type: FieldType) -> FieldSpec {
     }
 }
 
-/// The declarative table of all 25 canonical Flan AST node types.
+/// The declarative table of all 26 canonical Flan AST node types.
 ///
 /// Field order matches `docs/flan/ast/` and `AstReader.#TYPES` verbatim.
 pub const AST_SCHEMA: &[NodeSpec] = &[
@@ -277,6 +281,18 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
             opt("resultDoc", FieldType::String),
             opt("resultOpt", FieldType::TrueFlag),
             opt("unused", FieldType::TrueFlag),
+        ],
+    },
+    NodeSpec {
+        kind: NodeKind::GuardCheck,
+        name: "GuardCheck",
+        tag: "core.flan.ast.GuardCheck@1",
+        is_expression: true,
+        is_statement: true,
+        null_payload: false,
+        fields: &[
+            req("expr", FieldType::Child(Want::Expression)),
+            req("guard", FieldType::Child(Want::CheckGuard)),
         ],
     },
     NodeSpec {
@@ -527,6 +543,7 @@ impl NodeSpec {
                 self.kind,
                 NodeKind::VarRef | NodeKind::OptionalGuard | NodeKind::VoidGuard
             ),
+            Want::CheckGuard => matches!(self.kind, NodeKind::VarRef | NodeKind::OptionalGuard),
             Want::NamedFunction | Want::UnnamedFunction => matches!(self.kind, NodeKind::Function),
             Want::Definition => matches!(self.kind, NodeKind::Function | NodeKind::Class),
             Want::Import => matches!(self.kind, NodeKind::Import),

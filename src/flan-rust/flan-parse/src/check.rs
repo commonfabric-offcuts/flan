@@ -383,7 +383,9 @@ impl<V: Copy> UndoScopeMap<V> {
 }
 
 /// Pushes child expressions of non-scoping compound [`CoreExpr`] onto `stack`
-/// in reverse order so popping visits them left-to-right.
+/// in reverse order so popping visits them left-to-right. The guard of a
+/// `GuardCheck` is a name, and no [`CoreExpr`], so a walk which has to do with
+/// names sees to it first.
 pub(crate) fn push_core_expr_children<'a, T>(
     expr: &'a CoreExpr,
     stack: &mut Vec<T>,
@@ -427,6 +429,9 @@ pub(crate) fn push_core_expr_children<'a, T>(
         }
         CoreExpr::IsVoid(iv) => {
             stack.push(wrap(&iv.expr));
+        }
+        CoreExpr::GuardCheck(gc) => {
+            stack.push(wrap(&gc.expr));
         }
         CoreExpr::Throw(t) => {
             if let Some(ref kw) = t.keywords {
@@ -805,6 +810,12 @@ fn check_core_loop_breaks_impl(
                     CoreExpr::Function(f) => stack.push(LoopBreakWork::FnDef(f, true, outer)),
                     CoreExpr::Class(c) => stack.push(LoopBreakWork::ClassDef(c, outer)),
                     other => {
+                        if let CoreExpr::GuardCheck(gc) = other {
+                            stack.push(LoopBreakWork::GuardRef(
+                                gc.guard.var_ref(),
+                                opt_span_or(gc.guard.optional_span(), here),
+                            ));
+                        }
                         push_core_expr_children(other, &mut stack, |e| LoopBreakWork::Expr(e, here))
                     }
                 }
@@ -1480,6 +1491,12 @@ fn check_core_own_declaration_uses_impl(
                     CoreExpr::Function(f) => stack.push(OwnUseWork::FnDef(f, true, outer)),
                     CoreExpr::Class(c) => stack.push(OwnUseWork::ClassDef(c, outer)),
                     other => {
+                        if let CoreExpr::GuardCheck(gc) = other {
+                            stack.push(OwnUseWork::GuardRef(
+                                gc.guard.var_ref(),
+                                opt_span_or(gc.guard.optional_span(), here),
+                            ));
+                        }
                         push_core_expr_children(other, &mut stack, |e| OwnUseWork::Expr(e, here))
                     }
                 }
@@ -1996,6 +2013,9 @@ fn check_core_unused_bindings_impl(
                         stack.push(UnusedWork::Expr(&sr.target, here));
                     }
                     other => {
+                        if let CoreExpr::GuardCheck(gc) = other {
+                            stack.push(UnusedWork::GuardRef(gc.guard.var_ref()));
+                        }
                         push_core_expr_children(other, &mut stack, |e| UnusedWork::Expr(e, here))
                     }
                 }
@@ -2402,6 +2422,13 @@ fn check_bindings_in(
                 CoreExpr::Class(c) => stack.push(UnboundWork::ClassDef(c)),
                 other => {
                     push_span(other.span(), &mut span_stack, &mut stack);
+                    if let CoreExpr::GuardCheck(gc) = other {
+                        stack.push(UnboundWork::GuardRef(
+                            gc.guard.var_ref(),
+                            false,
+                            gc.guard.optional_span(),
+                        ));
+                    }
                     push_core_expr_children(other, &mut stack, UnboundWork::Expr);
                 }
             },

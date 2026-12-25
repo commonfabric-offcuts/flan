@@ -51,6 +51,5 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 The workspace currently provides `flan-util`, `flan-text-width`,
 `flan-data-model`, `flan-fval1`, `flan-tty`, `flan-ast`, `flan-parse`, and
 `flan-exec`, re-exported through `flan`, the shared `flan-host` CLI host crate,
-and the native `flan-cmd` (`flan`) binary. The `fvi` CLI and `flan-wasm`
-component remain placeholders. More guidelines will follow as the implementation
-grows.
+and the `flan-cmd` (`flan`) and `fvi` binaries. The `flan-wasm` component remains
+a placeholder. More guidelines will follow as the implementation grows.

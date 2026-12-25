@@ -8,8 +8,8 @@ import {
 } from '@this/error';
 import {
   Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode,
-  IgnoredResults, Intrinsics, IsVoid, Literal, Message, OptionalGuard, Program,
-  Throw, Try, VarRef, VoidWrangler
+  GuardCheck, IgnoredResults, Intrinsics, IsVoid, Literal, Message,
+  OptionalGuard, Program, Throw, Try, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -593,6 +593,9 @@ describe('evaluation', () => {
     test.each([
       ['a `Message`', (e) => Message.of('m', [e], SPAN)],
       ['an `IsVoid`', (e) => IsVoid.of(e, SPAN)],
+      ['a `GuardCheck`', (e) => GuardCheck.of(e, VarRef.of('Int'), SPAN)],
+      ['a `GuardCheck` which its value fails',
+        () => GuardCheck.of(ONE, VarRef.of('String'), SPAN)],
       ['a `VoidWrangler`', (e) => VoidWrangler.of([e, e], SPAN)],
       ['a `Try` with no handler', (e) => Try.of(e, null, null, ONE, SPAN)]
     ])('is located at %s around it', (label_unused, wrap) => {

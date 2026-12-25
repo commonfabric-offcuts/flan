@@ -170,3 +170,85 @@ try {
             (call_expression
               function: (identifier)
               arguments: (arguments))))))))
+
+==================
+Guard checks
+==================
+
+foo.bar(baz.florp() :: String)
+const a :: Int = b :: ?Int
+f(k: -1 :: Int, ...xs :: Array)
+(a + b) :: #ident("my int")
+c :: from
+d ? (e :: Int) : g
+
+---
+
+(source_file
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (identifier)
+        property: (member_name
+          (member_identifier)))
+      arguments: (arguments
+        (guard_check_expression
+          value: (call_expression
+            function: (member_expression
+              object: (identifier)
+              property: (member_name
+                (member_identifier)))
+            arguments: (arguments))
+          guard: (guard_annotation
+            guard: (identifier))))))
+  (variable_declaration
+    name: (identifier)
+    guard: (guard_annotation
+      guard: (identifier))
+    value: (guard_check_expression
+      value: (identifier)
+      guard: (guard_annotation
+        guard: (optional_guard
+          (optional_marker)
+          guard: (identifier)))))
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (keyword_argument
+          name: (member_name
+            (member_identifier))
+          value: (guard_check_expression
+            value: (unary_expression
+              argument: (int_literal))
+            guard: (guard_annotation
+              guard: (identifier))))
+        (spread_element
+          (guard_check_expression
+            value: (identifier)
+            guard: (guard_annotation
+              guard: (identifier)))))))
+  (expression_statement
+    (guard_check_expression
+      value: (parenthesized_expression
+        (binary_expression
+          left: (identifier)
+          right: (identifier)))
+      guard: (guard_annotation
+        guard: (ident_form
+          name: (quoted_name
+            (string_content))))))
+  (expression_statement
+    (guard_check_expression
+      value: (identifier)
+      guard: (guard_annotation
+        guard: (contextual_identifier))))
+  (expression_statement
+    (conditional_expression
+      condition: (identifier)
+      consequence: (parenthesized_expression
+        (guard_check_expression
+          value: (identifier)
+          guard: (guard_annotation
+            guard: (identifier))))
+      alternative: (identifier))))

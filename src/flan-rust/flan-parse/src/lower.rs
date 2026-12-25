@@ -1,5 +1,5 @@
 //! Iterative lowering from surface [`flan_ast::Program`] to canonical
-//! [`flan_ast::core_ast::CoreProgram`] (the 25 `core.flan.ast.*@1` types),
+//! [`flan_ast::core_ast::CoreProgram`] (the 26 `core.flan.ast.*@1` types),
 //! mirroring JS `FlanParser`, `LanguageParser`, `LanguageValueParser`,
 //! `UniversalPrelude`, `CommandLinePrelude`, and `FreeVariables`.
 //!
@@ -9,16 +9,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use flan_ast::core_ast::{
-    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
-    CoreClassVar, CoreExpr, CoreFunction, CoreIf, CoreImport, CoreImportBinding, CoreIsVoid,
-    CoreLoop, CoreMessage, CoreOptionalGuard, CoreProgram, CoreResultGuard, CoreStaticRef,
-    CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet,
-    CoreVoidGuard, CoreVoidWrangler, non_empty_span,
+    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
+    CoreClass, CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport,
+    CoreImportBinding, CoreIsVoid, CoreLoop, CoreMessage, CoreOptionalGuard, CoreProgram,
+    CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef,
+    CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, non_empty_span,
 };
 use flan_ast::{
-    ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr,
-    FnDef, GuardRef, ImportDecl, KeywordArgValue, MessageName, ParamDecl, ParamKind, PickleTag,
-    Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, UnaryOp,
+    ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CallArg, CheckGuard, ClassDef,
+    ClassVarDecl, Expr, FnDef, GuardRef, ImportDecl, KeywordArgValue, MessageName, ParamDecl,
+    ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
+    UnaryOp,
 };
 use flan_data_model::{FabricArrayBuilder, FabricRecord, FabricSymbol, Value};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -545,6 +546,10 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     }
                 }
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
+                CoreExpr::GuardCheck(gc) => {
+                    stack.push(Work::RefName(&gc.guard.var_ref().name));
+                    stack.push(Work::Expr(&gc.expr));
+                }
                 CoreExpr::Loop(lp) => stack.push(Work::Expr(&lp.expr)),
                 CoreExpr::If(i) => {
                     if let Some(ref eb) = i.else_branch {
@@ -751,6 +756,10 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishIsPresent {
+        span: Option<Span>,
+    },
+    FinishGuardCheck {
+        guard: CoreCheckGuard,
         span: Option<Span>,
     },
     FinishGet {
@@ -1124,6 +1133,16 @@ impl Lowerer {
                         Vec::new(),
                         span,
                     ));
+                }
+
+                LowerWork::FinishGuardCheck { guard, span } => {
+                    let expr = self.expr_results.pop().expect("guard check expr");
+                    self.expr_results
+                        .push(CoreExpr::GuardCheck(Box::new(CoreGuardCheck {
+                            expr: Box::new(expr),
+                            guard,
+                            span,
+                        })));
                 }
 
                 LowerWork::FinishGet { name, span } => {
@@ -1755,6 +1774,13 @@ impl Lowerer {
             }
             Expr::IsPresent { expr, span } => {
                 work.push(LowerWork::FinishIsPresent {
+                    span: opt_span(span),
+                });
+                work.push(LowerWork::Expr(expr));
+            }
+            Expr::GuardCheck { expr, guard, span } => {
+                work.push(LowerWork::FinishGuardCheck {
+                    guard: lower_check_guard(guard),
                     span: opt_span(span),
                 });
                 work.push(LowerWork::Expr(expr));
@@ -3669,6 +3695,17 @@ fn lower_result_guard(rg: &ResultGuard) -> CoreResultGuard {
             })
         }
         ResultGuard::Void(span) => CoreResultGuard::VoidGuard(CoreVoidGuard {
+            span: opt_span(span),
+        }),
+    }
+}
+
+fn lower_check_guard(cg: &CheckGuard) -> CoreCheckGuard {
+    let guard = lower_guard_ref(&cg.guard);
+    match &cg.opt_span {
+        None => CoreCheckGuard::VarRef(guard),
+        Some(span) => CoreCheckGuard::OptionalGuard(CoreOptionalGuard {
+            guard,
             span: opt_span(span),
         }),
     }

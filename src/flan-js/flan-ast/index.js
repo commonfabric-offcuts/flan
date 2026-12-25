@@ -10,6 +10,7 @@ export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
 export { IgnoredResults } from '#x/IgnoredResults';
 export { Function } from '#x/Function';
+export { GuardCheck } from '#x/GuardCheck';
 export { If } from '#x/If';
 export { Import } from '#x/Import';
 export { Intrinsics } from '#x/Intrinsics';

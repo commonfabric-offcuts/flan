@@ -275,9 +275,9 @@ named, with no attribution of its own.
     :: ExpressionAst, then :: ExpressionAst, else :: ?ExpressionAst }`. `::`
     reads as "such that", and is distinct from the `:` of TypeScript and of
     Flan's own records and keyword arguments. On function arguments and
-    `const`/`let` declarations, `::` with a single guard name, which may have a
-    `?` before it, is Flan syntax, and on function results, the same or `::
-    void` is (see [argument
+    `const`/`let` declarations, and within an expression, `::` with a single
+    guard name, which may have a `?` before it, is Flan syntax, and on function
+    results, the same or `:: void` is (see [argument
     guards](../flan/functions.md#argument-guards),
     [guards](../flan/guards.md), and [result
     guards](../flan/functions.md#result-guards)); compound forms and

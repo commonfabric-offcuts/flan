@@ -9,7 +9,7 @@ import { CallSite } from '#p/CallSite';
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
-import { GuardCheck } from '#p/GuardCheck';
+import { GuardUtil } from '#p/GuardUtil';
 import { LiteralExec } from '#p/LiteralExec';
 import { MethodCaller } from '#p/MethodCaller';
 
@@ -914,7 +914,7 @@ export class FunctionExec {
       // Fast path for a built-in `Guard`: `Guard` is final, so its
       // `assertAccepts` cannot be overridden.
       try {
-        Frames.state.callSite = GuardCheck.siteOf(span);
+        Frames.state.callSite = GuardUtil.siteOf(span);
         guard.assertAccepts(result);
       } catch (e) {
         throw FlanRuntimeError.withSpan(e, span);
@@ -926,7 +926,7 @@ export class FunctionExec {
     try {
       const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
-      Frames.state.callSite = GuardCheck.siteOf(span);
+      Frames.state.callSite = GuardUtil.siteOf(span);
       method.call(guard, result);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);

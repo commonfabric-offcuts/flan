@@ -501,6 +501,10 @@ its own error. The built-in conversions are:
 
 Converting between text and numbers is not coercion, and `as` does not do it.
 
+Nor is checking. `x as Int` converts `x`, and its result may be another value
+than `x`. A [guard check](./guards.md#guard-checks), `x :: Int`, only checks:
+its result is always `x` itself, or an error.
+
 `as` is a cluster of operators of its own (see
 [operator clusters](#operator-clusters)). A chain of `as` joins from the
 left (`x as Int as Float` is `(x as Int) as Float`). With an operator of
@@ -821,6 +825,34 @@ cluster: it binds tighter than every binary operator, and stands beside any
 of them but `??` (see [prefix operators](#prefix-operators) and
 [the `?` operator](#the--operator)).
 
+### Guard checks and operators
+
+The `::` of a [guard check](./guards.md#guard-checks), `x :: Int`, is no
+operator, and it mixes with none, on either side: with a binary operator, a
+prefix operator, a presence test, any of the three parts of a conditional, or
+another `::`, it needs parentheses. `!x :: Boolean` could be read as `(!x) ::
+Boolean` or as `!(x :: Boolean)`, so it is written as one of those. In
+`x :: Int + 1`, what is in doubt is where the guard ends, since a guard may come
+to have [operators of its own](../future-directions/guards-beyond-bare-names.md).
+It is written `(x :: Int) + 1`.
+
+A getter call, a method call, a bracket form, a call, and a `new` have one
+reading before a `::`, and need none: `a.b(c)[0] :: Int` checks all of
+`a.b(c)[0]`. So does a number's sign, which is part of the number: `-1 :: Int`.
+
+```console
+$ flan
+> const x = 5
+> (x :: Int) + 1
+6
+> (x + 1) :: Int
+6
+> x + 1 :: Int
+(entry #4):1:7: Cannot mix `+` with `::` without parentheses.
+> x :: Int ? 1 : 2
+(entry #5):1:10: Cannot mix `::` with `?` without parentheses.
+```
+
 ## Errors
 
 The syntax errors of operators, each with where it is located. See [syntax
@@ -840,9 +872,13 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   meaning wanted
   (`!(a == b)` or `(!a) == b`), and a
   [presence test](#the--operator) directly before a `??` (`a?
-  ?? b`). Located at the operator after the form.
+  ?? b`). Located at the operator after the form. Also the `::` of a [guard
+  check](#guard-checks-and-operators) with any of these, with a conditional's
+  `?`, or with another `::`, whichever comes first (`a + b :: C`, `!a :: C`,
+  `a :: C ? b : c`, `a ? b :: C : c`). Located at the second.
 * ``Cannot use `<operator>` in an operand marked with `?` without
-  parentheses.`` -- A binary operator, or a conditional's `?`, in an operand
+  parentheses.`` -- A binary operator, a conditional's `?`, or the `::` of a
+  [guard check](./guards.md#guard-checks), in an operand
   marked with a prefix `?`: an
   [optional argument, element, or entry](./expressions.md#expressions), or a
   [marked result or escape](./evaluation.md#producing-void) (`=> ?x`,

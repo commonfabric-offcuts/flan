@@ -7,10 +7,10 @@ use flan_util::{FlanStringAtom, Span};
 
 use crate::{
     ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg,
-    CatchBinding, ClassDef, ClassVarDecl, CompoundOp, ConstDecl, Expr, FnDef, GuardRef, ImportDecl,
-    KeywordArg, KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl, PickleTag,
-    Program, RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard, Statement, TemplateExpr,
-    TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
+    CatchBinding, CheckGuard, ClassDef, ClassVarDecl, CompoundOp, ConstDecl, Expr, FnDef, GuardRef,
+    ImportDecl, KeywordArg, KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl,
+    PickleTag, Program, RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard, Statement,
+    TemplateExpr, TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
 };
 
 enum AstDebugTask<'a> {
@@ -60,6 +60,7 @@ enum AstDebugTask<'a> {
     OptSpan(Option<&'a Span>),
     OptGuardRef(Option<&'a GuardRef>),
     OptResultGuard(Option<&'a ResultGuard>),
+    CheckGuard(&'a CheckGuard),
     OptCompoundOp(Option<CompoundOp>),
     Params(&'a [ParamDecl]),
     Imports(&'a [ImportDecl]),
@@ -83,6 +84,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::OptSpan(s) => fmt::Debug::fmt(&s, f)?,
             AstDebugTask::OptGuardRef(g) => fmt::Debug::fmt(&g, f)?,
             AstDebugTask::OptResultGuard(g) => fmt::Debug::fmt(&g, f)?,
+            AstDebugTask::CheckGuard(g) => fmt::Debug::fmt(g, f)?,
             AstDebugTask::OptCompoundOp(op) => fmt::Debug::fmt(&op, f)?,
             AstDebugTask::OptCatchBinding(b) => fmt::Debug::fmt(&b, f)?,
             AstDebugTask::Params(p) => fmt::Debug::fmt(&p, f)?,
@@ -723,6 +725,15 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                     stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(expr));
+                }
+                Expr::GuardCheck { expr, guard, span } => {
+                    f.write_str("GuardCheck { expr: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::CheckGuard(guard));
+                    stack.push(AstDebugTask::Str(", guard: "));
                     stack.push(AstDebugTask::Expr(expr));
                 }
                 Expr::Get {

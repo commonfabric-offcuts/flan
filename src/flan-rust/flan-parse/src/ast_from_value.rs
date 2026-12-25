@@ -6,9 +6,10 @@
 //! AST-path resolution on error.
 
 use flan_ast::core_ast::{
-    AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
-    CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef, CoreVarRef,
-    CoreVarSet, PathStep, read_expr_structure, read_node_structure, read_program_structure,
+    AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
+    CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
+    CoreVarRef, CoreVarSet, PathStep, read_expr_structure, read_node_structure,
+    read_program_structure,
 };
 use flan_data_model::Value;
 
@@ -95,6 +96,7 @@ fn find_path_to_node(root: &CoreNode, target: NodePtr) -> Option<Vec<PathStep>> 
         ClassVar(&'a CoreClassVar),
         Arg(&'a CoreArg),
         ResultGuard(&'a CoreResultGuard),
+        CheckGuard(&'a CoreCheckGuard),
         Push(PathStep),
         Pop(usize),
     }
@@ -220,6 +222,16 @@ fn find_path_to_node(root: &CoreNode, target: NodePtr) -> Option<Vec<PathStep>> 
                     );
                 }
                 CoreResultGuard::VoidGuard(_) => {}
+            },
+            Work::CheckGuard(cg) => match cg {
+                CoreCheckGuard::VarRef(vr) => stack.push(Work::VarRef(vr)),
+                CoreCheckGuard::OptionalGuard(og) => {
+                    push_child(
+                        &mut stack,
+                        &[PathStep::Static("guard")],
+                        Work::VarRef(&og.guard),
+                    );
+                }
             },
             Work::Func(f) => {
                 if target == NodePtr::Function(f) {
@@ -395,6 +407,18 @@ fn find_path_to_node(root: &CoreNode, target: NodePtr) -> Option<Vec<PathStep>> 
                             Work::Expr(&iv.expr),
                         );
                     }
+                    CoreExpr::GuardCheck(gc) => {
+                        push_child(
+                            &mut stack,
+                            &[PathStep::Static("guard")],
+                            Work::CheckGuard(&gc.guard),
+                        );
+                        push_child(
+                            &mut stack,
+                            &[PathStep::Static("expr")],
+                            Work::Expr(&gc.expr),
+                        );
+                    }
                     CoreExpr::StaticRef(sr) => {
                         push_child(
                             &mut stack,
@@ -536,6 +560,15 @@ mod tests {
         assert_eq!(
             own_err.message,
             "At `body.vars[0].expr`: Cannot use `x` in its own declaration."
+        );
+
+        let own_guard_err = program_from_value(&parse_fval(
+            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Literal@1 { value: 1 }, guard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @x } } } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }",
+        ))
+        .unwrap_err();
+        assert_eq!(
+            own_guard_err.message,
+            "At `body.vars[0].expr.guard.guard`: Cannot use `x` in its own declaration."
         );
 
         // 5. UnusedBindings

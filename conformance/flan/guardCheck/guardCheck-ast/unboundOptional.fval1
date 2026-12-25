@@ -1,0 +1,11 @@
+fval1: #core.flan.ast.Program@1 {
+  span: { path: "nowhere", start: 0, length: 90 },
+  body: #core.flan.ast.GuardCheck@1 {
+    span: { start: 5, length: 9 },
+    expr: #core.flan.ast.Literal@1 { value: 1 },
+    guard: #core.flan.ast.OptionalGuard@1 {
+      span: { path: "elsewhere", start: 10, length: 4 },
+      guard: #core.flan.ast.VarRef@1 { name: @Nope }
+    }
+  }
+}
