@@ -144,7 +144,7 @@ impl FabricBlob {
             needle.len(),
             from,
             |piece, range| locate_seq(&piece.bytes()[range], &bytes, 0),
-            |at| self.has_at(needle, at),
+            |piece, i, at| piece.bytes()[i] == bytes[0] && self.has_at(needle, at),
         )
     }
 
@@ -159,7 +159,7 @@ impl FabricBlob {
                 let part = &piece.bytes()[range];
                 locate_last_seq(part, &bytes, part.len())
             },
-            |at| self.has_at(needle, at),
+            |piece, i, at| piece.bytes()[i] == bytes[0] && self.has_at(needle, at),
         )
     }
 
@@ -224,6 +224,41 @@ mod tests {
             assert!(slice.ptr_eq(&slice.clone()));
             assert!(!slice.ptr_eq(&whole.slice(from, to)));
             assert!(!slice.ptr_eq(&whole));
+        }
+    }
+
+    #[test]
+    fn views_are_joined_by_what_they_show() {
+        let whole = FabricBlob::new((0..40).collect::<Vec<u8>>());
+        let (a, b) = (whole.slice(3, 38), whole.slice(0, 25));
+        assert!(
+            [&a, &b]
+                .iter()
+                .all(|blob| blob.tree.as_leaf().unwrap().stored.len() == 40)
+        );
+        let expected: Vec<u8> = (3..38).chain(0..25).collect();
+        assert_eq!(*a.join(&b).unwrap().to_bytes(), expected);
+    }
+
+    #[test]
+    fn long_blobs_with_one_byte_changed_are_not_equal() {
+        let bytes: Vec<u8> = (0..5 * MAX_PIECE).map(|i| 1 + (i % 3) as u8).collect();
+        let whole = FabricBlob::new(bytes.clone());
+        for at in (0..bytes.len()).step_by(MAX_PIECE / 3) {
+            let changed = [0, 9].map(|byte| {
+                let mut bytes = bytes.clone();
+                bytes[at] = byte;
+                let before = whole.slice(0, at).join(&FabricBlob::new([byte])).unwrap();
+                let made = before.join(&whole.slice(at + 1, bytes.len())).unwrap();
+                (made, bytes)
+            });
+            for (a, a_bytes) in &changed {
+                assert_eq!(a.cmp(&whole), a_bytes.cmp(&bytes));
+                for (b, b_bytes) in &changed {
+                    assert_eq!(a == b, a_bytes == b_bytes);
+                    assert_eq!(a.cmp(b), a_bytes.cmp(b_bytes));
+                }
+            }
         }
     }
 

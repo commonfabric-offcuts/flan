@@ -267,13 +267,15 @@ impl<L: Leaf> Tree<L> {
     /// Finds the first place at or after index `from` where some `count` items are,
     /// which the caller knows. (If there are none of them, it is `from`.) `in_part`
     /// finds the first place in a part of a leaf where they are, as an index in that
-    /// part, and `is_at` tells whether they are at an index in this sequence.
+    /// part. `is_at` tells whether they are at a place, which it's given as a leaf and an
+    /// index in that, for a look at the first of them, and then as an index in this
+    /// sequence.
     pub fn locate(
         &self,
         count: usize,
         from: usize,
         in_part: impl Fn(&L, Range<usize>) -> Option<usize>,
-        is_at: impl Fn(usize) -> bool,
+        is_at: impl Fn(&L, usize, usize) -> bool,
     ) -> Option<usize> {
         if count == 0 {
             return Some(from);
@@ -288,7 +290,8 @@ impl<L: Leaf> Tree<L> {
             }
             // They may begin in this leaf and go on past its end.
             let first = from.max((end + 1).saturating_sub(count));
-            if let Some(found) = (first..end.min(last + 1)).find(|&at| is_at(at)) {
+            if let Some(found) = (first..end.min(last + 1)).find(|&at| is_at(leaf, at - start, at))
+            {
                 return Some(found);
             }
             from = end;
@@ -303,7 +306,7 @@ impl<L: Leaf> Tree<L> {
         count: usize,
         from: usize,
         in_part: impl Fn(&L, Range<usize>) -> Option<usize>,
-        is_at: impl Fn(usize) -> bool,
+        is_at: impl Fn(&L, usize, usize) -> bool,
     ) -> Option<usize> {
         if count == 0 {
             return Some(from);
@@ -315,7 +318,7 @@ impl<L: Leaf> Tree<L> {
             let (leaf, start) = self.leaf_at(end - 1);
             // They may begin in this leaf and go on past its end.
             let first = start.max((start + leaf.len() + 1).saturating_sub(count));
-            if let Some(found) = (first..end).rev().find(|&at| is_at(at)) {
+            if let Some(found) = (first..end).rev().find(|&at| is_at(leaf, at - start, at)) {
                 return Some(found);
             }
             let part = 0..leaf.len().min(end - start + count - 1);

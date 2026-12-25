@@ -608,10 +608,11 @@ carry its state from one time round to the next.
 * **Integers.** A hex, binary, or decimal literal or an FVJ1 state too large
   for an `int` (see [arrays, `blob`s, and
   integers](#arrays-blobs-and-integers)) is that error before it is converted
-  where its count of digits or bytes shows it to be too large, as a hex literal of more than 2^17 significant digits does, or a
-  decimal literal of more than about 157,826 digits. An integer at the limit
-  reads, writes, and reads back in a fraction of a second, in hex or decimal,
-  and in no more memory than `fvi` starts with.
+  where its count of digits or bytes shows it to be too large, as a hex literal
+  of more than 2^17 significant digits does, or a decimal literal of more than
+  about 157,826 digits. An integer at the limit reads, writes, and reads back in
+  a fraction of a second, in hex or decimal, and in no more memory than `fvi`
+  starts with.
 * **Hashing.** `.hash(@fid1)` and `.hash(@flan)` each feed a value's byte
   stream to SHA-256 as they walk the value, and take the same time: for a
   value that is data, the two streams differ only by `flan`'s five-byte
