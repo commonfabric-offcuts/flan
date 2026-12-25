@@ -28,7 +28,7 @@ describe('TextBuilder', () => {
     const texts =
       [
         '', 'a', '\u{1f600}', '\ud83d', '\ude00', 'a\ud83d', '\ude00b', '\uffff',
-        'a\uffff', '\uffff\uffff\ude00'
+        'a\uffff', '\uffff\uffff', '\uffff\uffff\ude00', '\ud83d\uffff\uffff'
       ];
 
     for (const before of [0, 1, 1022, 1023, 1024, 1025, 2047, 2048]) {
@@ -51,6 +51,40 @@ describe('TextBuilder', () => {
           }
         }
       }
+    }
+  });
+
+  test('does not look at a long piece beside a short one', () => {
+    // To look at a text which is itself just joined costs a copy of it in some
+    // engines, so a program which adds to a text at each step of a loop would
+    // take time by the square of its length. So here is a stand-in for a long
+    // text, which notes whatever is done with it but asking for its length.
+    const text = 'x'.repeat(1000);
+
+    for (const [before, after] of [
+      ['a', 'b'], ['', '\u6f22'], ['\u6f22', ''], ['\u{1f600}', '\u{1f600}'],
+      ['\ude00', '\ud83d'], ['\uffff', '\uffffa'], ['a\uffff', '\uff21']
+    ]) {
+      const uses = [];
+      const long = /** @type {*} */ ({
+        length:     text.length,
+        charCodeAt: () => uses.push('charCodeAt'),
+        toString:   () => {
+          uses.push('toString');
+          return text;
+        }
+      });
+
+      const builder = new TextBuilder();
+
+      builder.add(before);
+      builder.add(long);
+      builder.add(after);
+
+      expect(builder.text).toBe(`${before}${text}${after}`);
+
+      // The one use is to append it.
+      expect(uses).toStrictEqual(['toString']);
     }
   });
 

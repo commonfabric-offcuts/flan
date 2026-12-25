@@ -97,6 +97,13 @@ text. It runs programs which make text of text, from the generator `texts` of
 lead surrogate takes the place of the trail one, which nothing could take for a
 pair. A new way for a program to make text belongs in that generator.
 
+A join has to know whether the first text ends with one half and the second
+starts with the other, but not to look at both. In V8, a text which was just
+joined is a tree of its parts until something looks at it, and then all of it is
+copied. So a join looks at the shorter text first, and at the longer only if the
+shorter could have a half. Otherwise a program which builds a long text by
+adding to it in a loop would copy all of it at each step.
+
 The Rust implementation holds all text as an array of its code points, in types
 of its own (`Wtf8Text` and `Wtf8String`, in `flan-util`), so that a split pair
 is just two code points, and an index into a string is one into the array. The
