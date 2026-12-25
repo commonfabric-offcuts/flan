@@ -374,10 +374,15 @@ export class TemplateRenderer {
 
     const count = value.length;
 
-    for (let i = 0; i < count; i++) {
-      if (value.getElseNull(i) === null) {
-        throw FlanRuntimeError.templateArrayHasHole(i, number);
+    if (value.size !== count) {
+      const holes = value.items();
+
+      // There is a hole, so this stops at it.
+      while (holes.next() && (holes.holeCount === 0)) {
+        // Past an element.
       }
+
+      throw FlanRuntimeError.templateArrayHasHole(holes.index, number);
     }
 
     if (count === 0) {
@@ -393,8 +398,11 @@ export class TemplateRenderer {
       FabricObject.noteCallback();
     }
 
-    for (let i = 0; i < count; i++) {
-      const element = /** @type {BaseFabricValue} */ (value.getElseNull(i));
+    const items = value.items();
+
+    while (items.next()) {
+      const i       = items.index;
+      const element = /** @type {BaseFabricValue} */ (items.element);
       let   item    = element;
 
       if (spec.map !== null) {

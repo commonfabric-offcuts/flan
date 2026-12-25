@@ -2,6 +2,9 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { TextBuilder } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
+import { HoleRun } from '#p/HoleRun';
+import { TreePair } from '#p/TreePair';
+import { Trees } from '#p/Trees';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBoolean } from '#x/FabricBoolean';
 import { FabricInt } from '#x/FabricInt';
@@ -13,34 +16,24 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * `FabricValue`, some of whose indices may be holes. Holes count toward
  * `length` but not `size`, and indexing one is an error.
  *
- * The elements are stored as the Common Fabric `labs` data model stores a
- * plain array: a frozen JS array in which a hole is an absent index. Such an
- * array may be billions of slots long and hold a handful of elements, so the
- * cost of every operation here is in proportion to the elements and the runs
- * of holes between them, never to the length:
+ * An array is a tree (see `Trees`) of small pieces, each a run of elements as a
+ * frozen JS array, or a run of holes as a {@link HoleRun}. So an array made out
+ * of others shares most of its storage with them, and takes time in proportion
+ * to the logarithm of the length; and a run of holes takes no more than an
+ * element does, though there may be billions in it. A short array with no holes
+ * is just its one piece.
  *
- * * Only this class touches the storage. Everything else visits an array
- *   through {@link #items}, which yields each element and each maximal run of
- *   holes in order, or reads one index with {@link #getElseNull}.
- * * Nothing here applies a JS builtin that walks every index (`forEach`,
- *   `slice`, spread, `for...of`, `Array.from`, and the like) to the storage,
- *   since those cost per slot or turn holes into `undefined`; the linter
- *   checks this file for them. We visit the storage by index while it is
- *   dense, and through `Object.keys()` (present indices only) once it is
- *   sparse.
- * * An array with holes is built with {@link FabricArray.Builder}, which takes
- *   a run of holes as a count, or from a JS array with holes, which is copied
- *   by its present indices.
+ * Only this class touches the storage. Everything else visits an array through
+ * {@link #items}, which yields each element and each maximal run of holes in
+ * order, or reads one index with {@link #getElseNull}. To visit all of an array
+ * by index would take a walk down the tree for each.
  */
 export class FabricArray extends BaseFabricValue {
   /**
-   * @type {ReadonlyArray<BaseFabricValue>} The storage: each element at its
-   * index, a hole an absent index. Frozen.
+   * @type {*} The tree of {@link #TREES} which holds the elements and holes. An
+   * empty array's is a piece of none.
    */
-  #elements;
-
-  /** @type {number} The count of elements, holes excluded. */
-  #size;
+  #tree;
 
   /**
    * Constructs an instance from a JS array, which is copied. A hole in it (an
@@ -55,23 +48,14 @@ export class FabricArray extends BaseFabricValue {
     super();
 
     if ((elements === FabricArray.#adopted) && (elements !== null)) {
-      // Storage handed over by `#fromStorage()`, checked and frozen.
+      // A tree handed over by `#ofTree()`.
       FabricArray.#adopted = null;
-      this.#elements       = elements;
-      this.#size           = FabricArray.#adoptedSize;
-      return;
+      this.#tree           = elements;
     } else if (!Array.isArray(elements)) {
       throw FlanArgError.mustBe('elements', 'Array');
-    } else if (elements.length === 0) {
-      this.#elements = FabricArray.#EMPTY;
-      this.#size     = 0;
-      return;
+    } else {
+      this.#tree = FabricArray.#treeOf(elements);
     }
-
-    const storage = [];
-
-    this.#size     = FabricArray.#copyPresent(elements, storage);
-    this.#elements = Object.freeze(FabricArray.#fitted(storage, this.#size));
   }
 
   //
@@ -80,12 +64,12 @@ export class FabricArray extends BaseFabricValue {
 
   /** @returns {number} The length, holes included. */
   get length() {
-    return this.#elements.length;
+    return this.#tree.length;
   }
 
   /** @returns {number} The count of elements, holes excluded. */
   get size() {
-    return this.#size;
+    return FabricArray.#TREES.sizeOf(this.#tree);
   }
 
   /**
@@ -97,12 +81,11 @@ export class FabricArray extends BaseFabricValue {
   getElseNull(index) {
     if (!Number.isSafeInteger(index) || (index < 0)) {
       throw FlanArgError.mustBeNonNegativeInteger('index', index);
-    } else if (index >= this.#elements.length) {
-      throw FlanArgError.mustBeAtMost(
-        'index', this.#elements.length - 1, index);
+    } else if (index >= this.length) {
+      throw FlanArgError.mustBeAtMost('index', this.length - 1, index);
     }
 
-    return this.#elements[index] ?? null;
+    return this.#at(index);
   }
 
   /**
@@ -120,86 +103,35 @@ export class FabricArray extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    const that   = /** @type {FabricArray} */ (other);
-    const theirs = that.#elements;
+    const that = /** @type {FabricArray} */ (other);
 
-    if ((this.#elements.length !== theirs.length)
-        || (this.#size !== that.#size)) {
+    if ((this.length !== that.length) || (this.size !== that.size)) {
       return false;
     }
 
     // Same length and size, so the holes match if each element of this one
-    // has an equal element at its index in the other.
-    const items = this.items();
+    // has an equal element at its index in the other. So a hole in this one
+    // decides nothing.
+    const difference = this.#firstDifference(that, 0,
+      (mine, theirs) => mine.equals(theirs) ? 0 : 1);
 
-    while (items.next()) {
-      const element = items.element;
-
-      if (element !== null) {
-        const theirElement = theirs[items.index];
-
-        if ((theirElement === undefined)
-            || !element.equals(theirElement)) {
-          return false;
-        }
-      }
-    }
-
-    return true;
+    return difference === 0;
   }
 
   /**
    * Order index by index: the first index at which the two differ decides,
    * a hole being before any element and two elements being in their own
-   * order, and an array which begins another is before it. This visits the
-   * two arrays' items in step, so a run of holes costs one step however long
-   * it is.
+   * order, and an array which begins another is before it.
    *
    * @override
    */
   _impl_compare(other) {
-    const that   = /** @type {FabricArray} */ (other);
-    const mine   = this.items();
-    const theirs = that.items();
-    const length = Math.min(this.length, that.length);
-    let   at     = 0;
+    const that = /** @type {FabricArray} */ (other);
 
-    mine.next();
-    theirs.next();
+    const difference = this.#firstDifference(that, -1,
+      (mine, theirs) => mine.compare(theirs));
 
-    while (at < length) {
-      // Move each cursor to the item which covers the index `at`.
-      while ((mine.index + Math.max(mine.holeCount, 1)) <= at) {
-        mine.next();
-      }
-
-      while ((theirs.index + Math.max(theirs.holeCount, 1)) <= at) {
-        theirs.next();
-      }
-
-      const element      = mine.element;
-      const theirElement = theirs.element;
-
-      if ((element === null) && (theirElement === null)) {
-        // Holes in both, to the end of the shorter run.
-        at = Math.min(
-          mine.index + mine.holeCount, theirs.index + theirs.holeCount);
-      } else if (element === null) {
-        return -1;
-      } else if (theirElement === null) {
-        return 1;
-      } else {
-        const result = element.compare(theirElement);
-
-        if (result !== 0) {
-          return result;
-        }
-
-        at++;
-      }
-    }
-
-    return this.length - that.length;
+    return (difference === 0) ? (this.length - that.length) : difference;
   }
 
   /**
@@ -220,26 +152,17 @@ export class FabricArray extends BaseFabricValue {
       throw FlanRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
     }
 
-    const builder = new FabricArray.Builder();
-
-    builder.addArray(this);
-
-    for (let i = 0; i < items.length; i++) {
-      builder.addElement(items[i]);
-    }
-
-    return builder.build();
+    return FabricArray.#ofTree(FabricArray.#TREES.join(
+      this.#tree, FabricArray.#treeOf(items)));
   }
 
   /**
    * The method `concat`: makes an array of this one's elements and holes
    * followed by those of each argument, in order. It takes any number of
-   * arguments, none included (see `BaseFabricValue._prot_variadic()`), each
-   * an `array`; it does not convert other values (a spread's conversion is
-   * the syntax's, before the call). A hole stays a hole, and adjacent runs
-   * of holes join, so the
-   * time taken is in proportion to the elements and runs, however long the
-   * arrays. Where the result is equal to one of the arrays given (when every
+   * arguments, none included (see `BaseFabricValue._prot_variadic()`), each an
+   * `array`; it does not convert other values (a spread's conversion is the
+   * syntax's, before the call). A hole stays a hole, and adjacent runs of holes
+   * join. Where the result is equal to one of the arrays given (when every
    * other one is empty), it is that array, not a copy.
    *
    * @param {...BaseFabricValue} arrays The arrays to follow this one.
@@ -279,17 +202,15 @@ export class FabricArray extends BaseFabricValue {
       throw FlanRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
     }
 
-    const builder = new FabricArray.Builder();
-
-    builder.addArray(this);
+    let tree = this.#tree;
 
     for (let i = 0; i < arrays.length; i++) {
-      builder.addArray(/** @type {FabricArray} */ (arrays[i]));
+      tree = FabricArray.#TREES.join(
+        tree, /** @type {FabricArray} */ (arrays[i]).#tree);
     }
 
-    return builder.build();
+    return FabricArray.#ofTree(tree);
   }
-
 
   /**
    * The method `filter`: makes an array of the elements for which the given
@@ -310,7 +231,7 @@ export class FabricArray extends BaseFabricValue {
   _model_filter(fn) {
     const call    = FabricObject.callerForArg('filter', 1, fn);
     const items   = this.items();
-    const kept    = [];
+    const kept    = new FabricArray.Builder();
     let   changed = false;
 
     while (items.next()) {
@@ -322,14 +243,14 @@ export class FabricArray extends BaseFabricValue {
         const result = call([FabricInt.from(items.index), element]);
 
         if (FabricBoolean.valueOfFunctionResult('filter', result)) {
-          kept.push(element);
+          kept.addElement(element);
         } else {
           changed = true;
         }
       }
     }
 
-    return changed ? new FabricArray(kept) : this;
+    return changed ? kept.build() : this;
   }
 
   /**
@@ -367,16 +288,16 @@ export class FabricArray extends BaseFabricValue {
    * @returns {FabricArray} The indices.
    */
   _model_keys() {
-    const indices = [];
+    const indices = new FabricArray.Builder();
     const items   = this.items();
 
     while (items.next()) {
       if (items.element !== null) {
-        indices.push(FabricInt.from(items.index));
+        indices.addElement(FabricInt.from(items.index));
       }
     }
 
-    return new FabricArray(indices);
+    return indices.build();
   }
 
   /**
@@ -388,10 +309,10 @@ export class FabricArray extends BaseFabricValue {
    * @returns {FabricBoolean} The answer.
    */
   _model_endsWith(item) {
-    const elements = this.#elements;
-    const last     = elements[elements.length - 1];
+    const length = this.length;
+    const last   = (length === 0) ? null : this.#at(length - 1);
 
-    return FabricBoolean.from((last !== undefined) && last.equals(item));
+    return FabricBoolean.from((last !== null) && last.equals(item));
   }
 
   /**
@@ -406,7 +327,7 @@ export class FabricArray extends BaseFabricValue {
    */
   _model_endsWithSeq(seq) {
     const search = FabricArray.#seqArg('endsWithSeq', seq);
-    const at     = this.#elements.length - search.length;
+    const at     = this.length - search.length;
 
     return FabricBoolean.from((at >= 0) && this.#matchesAt(search, at));
   }
@@ -489,11 +410,14 @@ export class FabricArray extends BaseFabricValue {
       return FabricInt.from(from);
     }
 
+    const first  = /** @type {BaseFabricValue} */ (search.#at(0));
     const items  = this.items();
     let   result = null;
 
     while (items.next() && (items.index <= last)) {
-      if ((items.element !== null) && this.#matchesAt(search, items.index)) {
+      // The first is asked by itself, so as not to go to the index each time.
+      if (items.element?.equals(first)
+          && this.#matchesAt(search, items.index)) {
         result = items.index;
       }
     }
@@ -524,10 +448,13 @@ export class FabricArray extends BaseFabricValue {
       return FabricInt.from(from);
     }
 
+    const first = /** @type {BaseFabricValue} */ (search.#at(0));
     const items = this.items(from);
 
     while (items.next() && (items.index <= last)) {
-      if ((items.element !== null) && this.#matchesAt(search, items.index)) {
+      // As in `locateLastSeq`.
+      if (items.element?.equals(first)
+          && this.#matchesAt(search, items.index)) {
         return FabricInt.from(items.index);
       }
     }
@@ -725,9 +652,9 @@ export class FabricArray extends BaseFabricValue {
    * @returns {FabricBoolean} The answer.
    */
   _model_startsWith(item) {
-    const first = this.#elements[0];
+    const first = (this.length === 0) ? null : this.#at(0);
 
-    return FabricBoolean.from((first !== undefined) && first.equals(item));
+    return FabricBoolean.from((first !== null) && first.equals(item));
   }
 
   /**
@@ -743,7 +670,7 @@ export class FabricArray extends BaseFabricValue {
   _model_startsWithSeq(seq) {
     const search = FabricArray.#seqArg('startsWithSeq', seq);
 
-    return FabricBoolean.from((search.length <= this.#elements.length)
+    return FabricBoolean.from((search.length <= this.length)
       && this.#matchesAt(search, 0));
   }
 
@@ -767,10 +694,9 @@ export class FabricArray extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
-    const elements = this.#elements;
-    const index    = this._prot_getIndexElseNull(key, elements.length);
+    const index = this._prot_getIndexElseNull(key, this.length);
 
-    return (index === null) ? null : (elements[index] ?? null);
+    return (index === null) ? null : this.#at(index);
   }
 
   /**
@@ -829,13 +755,117 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Gets the lengths of the pieces which this array is made of, in order, that
+   * of a run of holes negated.
+   *
+   * @returns {Array<number>} The lengths.
+   */
+  _testing_pieceLengths() {
+    const result = [];
+
+    for (let at = 0; at < this.length;) {
+      const { piece } = FabricArray.#pieceAt(this.#tree, at);
+
+      result.push((piece instanceof HoleRun) ? -piece.length : piece.length);
+      at += piece.length;
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the element at an index, or `null` if it is a hole.
+   *
+   * @param {number} index The index, which must be in range.
+   * @returns {?BaseFabricValue} The element, or `null`.
+   */
+  #at(index) {
+    let tree = this.#tree;
+    let at   = index;
+
+    while (tree instanceof TreePair) {
+      const left = tree.left;
+      const mid  = left.length;
+
+      if (at < mid) {
+        tree = left;
+      } else {
+        at   -= mid;
+        tree  = tree.right;
+      }
+    }
+
+    return (tree instanceof HoleRun) ? null : tree[at];
+  }
+
+  /**
+   * Finds how this array and another first differ, up to the end of the
+   * shorter. This goes through the two a piece at a time, so a run of holes
+   * costs one step however long it is, and passes over what they share.
+   *
+   * @param {FabricArray} other The other.
+   * @param {number} atHole What to give where this array has a hole and the
+   *   other an element, or `0` if that is no difference.
+   * @param {(mine: BaseFabricValue, theirs: BaseFabricValue) => number} compare
+   *   Function which gives `0` for two elements which are equal, or else how
+   *   the first stands to the second.
+   * @returns {number} What `compare` gives for the first two elements which
+   *   differ, or `atHole`, or `1` where just the other has a hole; or `0` if
+   *   there is no difference.
+   */
+  #firstDifference(other, atHole, compare) {
+    const length = Math.min(this.length, other.length);
+
+    for (let at = 0; at < length;) {
+      const { piece: mine, start: myStart } =
+        FabricArray.#pieceAt(this.#tree, at);
+      const { piece: theirs, start: theirStart } =
+        FabricArray.#pieceAt(other.#tree, at);
+
+      if ((mine === theirs) && (myStart === theirStart)) {
+        // They share this piece, and maybe more which it is a part of. Pieces
+        // end together before one which is shared, so `at` is where it starts.
+        at += Trees.sharedAt(this.#tree, other.#tree, at);
+        continue;
+      }
+
+      const end = Math.min(myStart + mine.length, theirStart + theirs.length);
+
+      if (mine instanceof HoleRun) {
+        if ((atHole !== 0) && !(theirs instanceof HoleRun)) {
+          return atHole;
+        }
+      } else if (theirs instanceof HoleRun) {
+        return 1;
+      } else {
+        for (let i = at; i < end; i++) {
+          const element      = mine[i - myStart];
+          const theirElement = theirs[i - theirStart];
+
+          if (element !== theirElement) {
+            const result = compare(element, theirElement);
+
+            if (result !== 0) {
+              return result;
+            }
+          }
+        }
+      }
+
+      at = end;
+    }
+
+    return 0;
+  }
+
+  /**
    * Converts this array to a `blob`, for `op as`.
    *
    * @returns {BaseFabricValue} The `blob`.
    * @throws {FlanRuntimeError} Thrown if an element is not a byte.
    */
   #asBlob() {
-    const bytes = new Uint8Array(this.#elements.length);
+    const bytes = new Uint8Array(this.length);
     const items = this.items();
 
     while (items.next()) {
@@ -942,9 +972,7 @@ export class FabricArray extends BaseFabricValue {
 
   /**
    * Makes a slice of this array, for `op [..]` and `op [..!]`: its elements
-   * and holes from one index to another, in time in proportion to the
-   * elements and runs of holes in the slice, but for what a cursor which starts
-   * partway takes (see {@link FabricArray.ItemCursor}).
+   * and holes from one index to another.
    *
    * @param {string} name The method's name.
    * @param {BaseFabricValue} start The start.
@@ -952,32 +980,14 @@ export class FabricArray extends BaseFabricValue {
    * @returns {FabricArray} The slice.
    */
   #sliced(name, start, end) {
-    const length       = this.#elements.length;
+    const length       = this.length;
     const { from, to } = this._prot_sliceRange(name, start, end, length);
 
     if ((from === 0) && (to === length)) {
       return this;
     }
 
-    const builder = new FabricArray.Builder();
-    const items   = this.items(from);
-    let   at      = from;
-
-    while ((at < to) && items.next()) {
-      const element = items.element;
-
-      if (element === null) {
-        const count = Math.min(items.holeCount, to - at);
-
-        builder.addHoles(count);
-        at += count;
-      } else {
-        builder.addElement(element);
-        at++;
-      }
-    }
-
-    return builder.build();
+    return FabricArray.#ofTree(FabricArray.#TREES.slice(this.#tree, from, to));
   }
 
   /**
@@ -985,17 +995,19 @@ export class FabricArray extends BaseFabricValue {
    * which leaves room for all of them: each index holds an element (not a
    * hole) equal to the corresponding one.
    *
-   * @param {ReadonlyArray<BaseFabricValue>} search The elements.
+   * @param {FabricArray} search The elements, an array with no holes.
    * @param {number} at The index, in `0 <= at <= length - search.length`.
    * @returns {boolean} `true` iff so.
    */
   #matchesAt(search, at) {
-    const elements = this.#elements;
+    const mine   = this.items(at);
+    const theirs = search.items();
 
-    for (let i = 0; i < search.length; i++) {
-      const element = elements[at + i];
+    while (theirs.next()) {
+      mine.next();
 
-      if ((element === undefined) || !element.equals(search[i])) {
+      if (!mine.element?.equals(
+        /** @type {BaseFabricValue} */ (theirs.element))) {
         return false;
       }
     }
@@ -1006,9 +1018,8 @@ export class FabricArray extends BaseFabricValue {
   /**
    * Makes an array of this one's elements and holes with the given changes:
    * at each index, the element given, or a hole for `null`; and as long as
-   * the given length, with holes. The time taken is in proportion to the
-   * elements, runs, and changes, however long the array. Where the result is
-   * equal to this array, it is this array, not a copy.
+   * the given length, with holes. Changes at indices in a row are made at once.
+   * Where the result is equal to this array, it is this array, not a copy.
    *
    * @param {{ indices: Array<number>, values: Array<?BaseFabricValue> }}
    *   changes The changes: an element, or a hole (`null`), for each index.
@@ -1017,55 +1028,51 @@ export class FabricArray extends BaseFabricValue {
    * @returns {FabricArray} The array.
    */
   #withChanges(changes, length) {
-    const elements = this.#elements;
-    let   changed  = (length !== elements.length);
-
     const { indices, values } = changes;
+    const count               = indices.length;
+    let   changed             = (length !== this.length);
 
-    if (!changed) {
-      for (let i = 0; i < indices.length; i++) {
-        const element = values[i];
-        const current = elements[indices[i]];
+    for (let i = 0; !changed && (i < count); i++) {
+      const element = values[i];
+      const current = this.#at(indices[i]);
 
-        if ((element === null)
-          ? (current !== undefined)
-          : ((current === undefined) || !current.equals(element))) {
-          changed = true;
-          break;
-        }
-      }
+      changed = (element === null)
+        ? (current !== null)
+        : !current?.equals(element);
     }
 
     if (!changed) {
       return this;
     }
 
-    const storage = [];
-    let   size    = FabricArray.#copyPresent(elements, storage);
+    const run  = new FabricArray.Builder();
+    let   tree = this.#tree;
 
-    FabricArray.#extend(storage, length);
+    for (let i = 0; i < count;) {
+      const from = indices[i];
 
-    for (let i = 0; i < indices.length; i++) {
-      const index   = indices[i];
-      const element = values[i];
-      const present = (storage[index] !== undefined);
+      do {
+        const element = values[i];
 
-      if (element === null) {
-        if (present) {
-          delete storage[index];
-          size--;
+        if (element === null) {
+          run.addHoles(1);
+        } else {
+          run.addElement(element);
         }
-      } else {
-        storage[index] = element;
 
-        if (!present) {
-          size++;
-        }
-      }
+        i++;
+      } while ((i < count) && (indices[i] === (from + run.length)));
+
+      tree = FabricArray.#treeWith(tree, from, run.build().#tree);
     }
 
-    return FabricArray.#fromStorage(
-      Object.freeze(FabricArray.#fitted(storage, size)), size);
+    if (tree.length < length) {
+      // What makes it longer is only holes.
+      tree =
+        FabricArray.#TREES.join(tree, new HoleRun(length - tree.length));
+    }
+
+    return FabricArray.#ofTree(tree);
   }
 
   //
@@ -1088,100 +1095,56 @@ export class FabricArray extends BaseFabricValue {
   static MAX_LENGTH = 2 ** 32 - 1;
 
   /**
-   * @type {number} How many slots per element, at most, we visit the storage
-   * by index rather than through `Object.keys()`: at this ratio or under,
-   * visiting by index is the cheaper, or close to it. The ratio is based on
-   * a measurement of V8 14.6 (Node 26, 2026), not on anything the language
-   * guarantees. On that engine, visiting a slot by index cost about half a
-   * nanosecond while V8 stored the array densely and 25 to 40 once it stored
-   * it as a dictionary, and enumerating a present index cost 25 to 160.
-   * Measure again before relying on these figures or changing the ratio.
+   * @type {number} How many slots per element, at most, we visit a JS array
+   * which we are given by index rather than through `Object.keys()` (see {@link
+   * #treeOf}): at this ratio or under, visiting by index is the cheaper, or
+   * close to it. The ratio is based on a measurement of V8 14.6 (Node 26,
+   * 2026), not on anything the language guarantees. On that engine, visiting a
+   * slot by index cost about half a nanosecond while V8 stored the array
+   * densely and 25 to 40 once it stored it as a dictionary, and enumerating a
+   * present index cost 25 to 160. Measure again before relying on these figures
+   * or changing the ratio.
    */
   static #SLOTS_PER_ELEMENT = 4;
 
   /**
    * @type {number} How many slots, beyond {@link #SLOTS_PER_ELEMENT} per
-   * element, we visit the storage by index regardless, so that a short array
-   * is never enumerated.
+   * element, we visit a JS array by index regardless, so that a short one is
+   * never enumerated.
    */
   static #SLOTS_SLACK = 64;
 
   /**
-   * @type {number} How many more holes than its own slots we add to storage
-   * being built by setting its length (see {@link #extend}). This is the
-   * gap that V8 14.6 (Node 26, 2026) leaves in dense storage when we store
-   * past the end: storing at index 1024 of a one-element array kept it
-   * dense, and storing at index 1025 made it a dictionary.
+   * @type {number} The most elements in one piece. With longer ones, finding an
+   * element by its index takes fewer steps, and so does going through all of an
+   * array; with shorter ones, there is less to copy for each array made of
+   * another. The Rust implementation has the same, which was chosen by
+   * measuring it there. In this one, as of V8 14.6 (Node 26, 2026), whole
+   * programs took the same time within a few percent with 16, 32, 64, and 128,
+   * but for a stack about 200 deep, which took a tenth more with 128, and
+   * indexes at random in 1,000,000 elements, which took a twentieth more with
+   * 16 and less with 128.
    */
-  static #EXTEND_SLACK = 1024;
+  static #PIECE_LENGTH = 32;
 
   /**
-   * @type {?ReadonlyArray<BaseFabricValue>} Storage {@link #fromStorage} is
-   * handing to the constructor, which takes it over instead of copying, or
-   * `null` outside that handover.
+   * @type {*} Tree which {@link #ofTree} is handing to the constructor, which
+   * takes it over instead of copying, or `null` outside that handover.
    */
   static #adopted = null;
 
-  /** @type {number} The count of elements of {@link #adopted}. */
-  static #adoptedSize = 0;
-
   /**
-   * @type {ReadonlyArray<BaseFabricValue>} The storage of every empty
-   * instance, shared.
+   * @type {ReadonlyArray<BaseFabricValue>} A piece of no elements, which empty
+   * instances share.
    */
   static #EMPTY = Object.freeze([]);
 
-  /**
-   * Copies the present indices of a JS array into an empty one, checking
-   * that each holds a `FabricValue`, and gives the copy the same length. We
-   * visit the source by index while it is dense enough, and through
-   * `Object.keys()` from the first point it is not, so the copy takes time
-   * in proportion to the elements.
-   *
-   * @param {ReadonlyArray<*>} source The array to copy.
-   * @param {Array<BaseFabricValue>} target The empty array to copy into.
-   * @returns {number} The count of elements copied.
-   */
-  static #copyPresent(source, target) {
-    const length = source.length;
-    let   size   = 0;
-    let   index  = 0;
-
-    for (; index < length; index++) {
-      const element = source[index];
-
-      if (element !== undefined) {
-        target[index] = FabricArray.#checkElement(element);
-        size++;
-      } else if (index in source) {
-        FabricArray.#checkElement(element);
-      } else if (index > ((FabricArray.#SLOTS_PER_ELEMENT * size)
-          + FabricArray.#SLOTS_SLACK)) {
-        break;
-      }
-    }
-
-    if (index < length) {
-      // Sparse: the rest by present index. The keys come in index order, the
-      // indices first, so the first that is not an index ends them.
-      const keys = Object.keys(source);
-
-      for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-        const at  = Number(key);
-
-        if (!(Number.isInteger(at) && (at < length) && (String(at) === key))) {
-          break;
-        } else if (at > index) {
-          target[at] = FabricArray.#checkElement(source[at]);
-          size++;
-        }
-      }
-    }
-
-    FabricArray.#extend(target, length);
-    return size;
-  }
+  /** @type {Trees} The operations on arrays' trees, whose elements count. */
+  static #TREES = new Trees({
+    joinedElseNull: (piece, after) => FabricArray.#joinedElseNull(piece, after),
+    partOf:         (piece, from, to) => FabricArray.#partOf(piece, from, to),
+    countOf:        (piece) => (piece instanceof HoleRun) ? 0 : piece.length
+  });
 
   /**
    * Gets the index an argument of the method `with` or `without` gives: an
@@ -1215,114 +1178,12 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Checks that an element is a `FabricValue`.
-   *
-   * @param {*} element The would-be element.
-   * @returns {BaseFabricValue} The element.
-   */
-  static #checkElement(element) {
-    if (!(element instanceof BaseFabricValue)) {
-      throw FlanArgError.mustBe('element', 'FabricValue');
-    }
-
-    return element;
-  }
-
-  /**
-   * Extends storage being built to the given length with holes.
-   *
-   * For a run of at most the storage's own length plus
-   * {@link #EXTEND_SLACK} holes, we use the plain idiom,
-   * `storage.length = length`. We make a longer run by storing at the last
-   * index and then deleting that element. This unusual choice avoids a
-   * problem with V8 (14.6, Node 26, 2026), which otherwise allocates a slot
-   * per hole: setting the length kept the storage dense for every length up
-   * to 2^25, so that a run of 2^24 holes cost 128 MiB and about 20 ms.
-   * Storing at an index far past the end made the storage a dictionary
-   * instead, and a run of any length then cost nothing measurable.
-   *
-   * This describes one engine at one version, not JS arrays in general.
-   * Measure again before relying on it or extending it: the `array-holes-*`
-   * cases in `bench/FabricArray.bench.js` show the difference, in particular
-   * on the input `run-at-end-2^24`, whose read took about 2 microseconds and
-   * no measurable memory this way, and about 21 milliseconds and 128 MiB
-   * with the plain idiom.
-   *
-   * @param {Array<*>} storage The storage.
-   * @param {number} length The length, at least the storage's.
-   */
-  static #extend(storage, length) {
-    const holes = length - storage.length;
-
-    if (holes <= (storage.length + FabricArray.#EXTEND_SLACK)) {
-      storage.length = length;
-    } else {
-      storage[length - 1] = null;
-      delete storage[length - 1];
-    }
-  }
-
-  /**
-   * Finds the first of an array's present indices which is at or after a given
-   * one, by binary search.
-   *
-   * @param {Array<string>} keys The present indices, in order.
-   * @param {number} from The given one.
-   * @returns {number} Its position in `keys`, or the length of that if there
-   *   is none.
-   */
-  static #firstKeyAt(keys, from) {
-    let low  = 0;
-    let high = (from === 0) ? 0 : keys.length;
-
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-
-      if (Number(keys[middle]) < from) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-
-    return low;
-  }
-
-  /**
-   * Gets storage that holds exactly its slots, for keeping: a copy of storage
-   * that was grown an element at a time, if it has no holes, and otherwise
-   * the storage itself. Grown storage has room for more elements, which
-   * frozen storage never uses: on V8 14.6 (Node 26, 2026), an array of three
-   * elements grown so took 184 bytes, and a copy 72. Storage with holes is
-   * kept as it is, since it may be far longer than its elements.
-   *
-   * @param {Array<BaseFabricValue>} storage The storage, complete.
-   * @param {number} size The count of its elements.
-   * @returns {Array<BaseFabricValue>} The storage to keep.
-   */
-  static #fitted(storage, size) {
-    const length = storage.length;
-
-    if (size !== length) {
-      return storage;
-    }
-
-    const result = new Array(length);
-
-    for (let i = 0; i < length; i++) {
-      result[i] = storage[i];
-    }
-
-    return result;
-  }
-
-  /**
-   * Gets the elements of a search method's sequence argument, which must be
-   * an array without holes.
+   * Gets a search method's sequence argument, which must be an array without
+   * holes.
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
-   * @returns {ReadonlyArray<BaseFabricValue>} Its elements, in order.
+   * @returns {FabricArray} The argument.
    * @throws {FlanRuntimeError} Thrown if `arg` is not an array, or has a
    *   hole.
    */
@@ -1330,7 +1191,7 @@ export class FabricArray extends BaseFabricValue {
     if (!(arg instanceof FabricArray)) {
       throw FlanRuntimeError.methodArgClass(
         name, 1, 'Array', arg.className);
-    } else if (arg.#size !== arg.#elements.length) {
+    } else if (arg.size !== arg.length) {
       const items = arg.items();
 
       while (items.next()) {
@@ -1340,7 +1201,7 @@ export class FabricArray extends BaseFabricValue {
       }
     }
 
-    return arg.#elements;
+    return arg;
   }
 
   /**
@@ -1378,17 +1239,236 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Makes an instance which takes over the given storage, without copying.
+   * Makes one piece of two, if they are of one kind and it would not be too
+   * long.
    *
-   * @param {ReadonlyArray<BaseFabricValue>} storage The storage, frozen.
-   * @param {number} size The count of its elements.
+   * @param {HoleRun|ReadonlyArray<BaseFabricValue>} piece The first.
+   * @param {HoleRun|ReadonlyArray<BaseFabricValue>} after The one after it.
+   * @returns {?(HoleRun|ReadonlyArray<BaseFabricValue>)} The piece, or `null`.
+   */
+  static #joinedElseNull(piece, after) {
+    const length = piece.length + after.length;
+
+    if (piece instanceof HoleRun) {
+      return (after instanceof HoleRun) ? new HoleRun(length) : null;
+    } else if ((after instanceof HoleRun)
+        || (length > FabricArray.#PIECE_LENGTH)) {
+      return null;
+    }
+
+    const result = new Array(length);
+    const mid    = piece.length;
+
+    for (let i = 0; i < mid; i++) {
+      result[i] = piece[i];
+    }
+
+    for (let i = mid; i < length; i++) {
+      result[i] = after[i - mid];
+    }
+
+    return Object.freeze(result);
+  }
+
+  /**
+   * Makes an instance of a tree.
+   *
+   * @param {*} tree The tree.
    * @returns {FabricArray} The instance.
    */
-  static #fromStorage(storage, size) {
-    FabricArray.#adopted     = storage;
-    FabricArray.#adoptedSize = size;
+  static #ofTree(tree) {
+    FabricArray.#adopted = tree;
 
-    return new FabricArray(storage);
+    return new FabricArray(tree);
+  }
+
+  /**
+   * Makes a piece of part of one.
+   *
+   * @param {HoleRun|ReadonlyArray<BaseFabricValue>} piece The one.
+   * @param {number} from The index to start at.
+   * @param {number} to The index to stop before.
+   * @returns {HoleRun|ReadonlyArray<BaseFabricValue>} The piece.
+   */
+  static #partOf(piece, from, to) {
+    const length = to - from;
+
+    if (piece instanceof HoleRun) {
+      return new HoleRun(length);
+    }
+
+    const result = new Array(length);
+
+    for (let i = 0; i < length; i++) {
+      result[i] = piece[from + i];
+    }
+
+    return Object.freeze(result);
+  }
+
+  /**
+   * Finds the piece of a tree which holds an index.
+   *
+   * @param {*} tree The tree.
+   * @param {number} index The index, which must be in range.
+   * @returns {{ piece: (HoleRun|ReadonlyArray<BaseFabricValue>),
+   *   start: number }} The piece, and the index in the tree of its first item.
+   */
+  static #pieceAt(tree, index) {
+    let piece = tree;
+    let start = 0;
+
+    while (piece instanceof TreePair) {
+      const left = piece.left;
+      const mid  = start + left.length;
+
+      if (index < mid) {
+        piece = left;
+      } else {
+        start = mid;
+        piece = piece.right;
+      }
+    }
+
+    return { piece, start };
+  }
+
+  /**
+   * Makes a piece of a short JS array, as most are, if every slot of it holds a
+   * `FabricValue`.
+   *
+   * @param {ReadonlyArray<*>} source The array.
+   * @returns {?ReadonlyArray<BaseFabricValue>} The piece, or `null` if a slot
+   *   does not.
+   */
+  static #pieceOfElseNull(source) {
+    const length = source.length;
+
+    if (length === 0) {
+      return FabricArray.#EMPTY;
+    }
+
+    const result = new Array(length);
+
+    for (let i = 0; i < length; i++) {
+      const element = source[i];
+
+      if (!(element instanceof BaseFabricValue)) {
+        return null;
+      }
+
+      result[i] = element;
+    }
+
+    return Object.freeze(result);
+  }
+
+  /**
+   * Makes a tree of the elements and holes of a JS array, checking that each
+   * present index holds a `FabricValue`. We visit the array by index while it
+   * is dense enough, and through `Object.keys()` from the first point it is
+   * not, so this takes time in proportion to the elements.
+   *
+   * @param {ReadonlyArray<*>} source The array.
+   * @returns {*} The tree.
+   */
+  static #treeOf(source) {
+    const length = source.length;
+
+    if (length <= FabricArray.#PIECE_LENGTH) {
+      const piece = FabricArray.#pieceOfElseNull(source);
+
+      if (piece !== null) {
+        return piece;
+      }
+    }
+
+    const builder = new FabricArray.Builder();
+    let   size    = 0;
+    let   index   = 0;
+
+    for (; index < length; index++) {
+      const element = source[index];
+
+      if ((element !== undefined) || (index in source)) {
+        builder.addElement(element);
+        size++;
+      } else if (index > ((FabricArray.#SLOTS_PER_ELEMENT * size)
+          + FabricArray.#SLOTS_SLACK)) {
+        break;
+      } else {
+        builder.addHoles(1);
+      }
+    }
+
+    if (index < length) {
+      // Sparse: the rest by present index. The keys come in index order, the
+      // indices first, so the first that is not an index ends them.
+      const keys = Object.keys(source);
+
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const at  = Number(key);
+
+        if (!(Number.isInteger(at) && (at < length) && (String(at) === key))) {
+          break;
+        } else if (at > index) {
+          builder.addHoles(at - builder.length);
+          builder.addElement(source[at]);
+        }
+      }
+
+      builder.addHoles(length - builder.length);
+    }
+
+    return builder.build().#tree;
+  }
+
+  /**
+   * Makes a tree of another's elements and holes with a run of others in place
+   * of those from an index on. If the index is past the end, there are holes
+   * from the end up to it.
+   *
+   * @param {*} tree The tree.
+   * @param {number} from The index.
+   * @param {*} run The others, a tree of at least one.
+   * @returns {*} The tree made.
+   */
+  static #treeWith(tree, from, run) {
+    const length = tree.length;
+    const to     = from + run.length;
+
+    if (Array.isArray(run)) {
+      // Elements in place of others in one piece leave each piece as long as it
+      // is.
+      const { piece, start } = FabricArray.#pieceAt(tree, from);
+
+      if (Array.isArray(piece) && (to <= (start + piece.length))) {
+        const changed = [...piece];
+
+        for (let i = 0; i < run.length; i++) {
+          changed[(from - start) + i] = run[i];
+        }
+
+        return FabricArray.#TREES.withPiece(tree, from, Object.freeze(changed));
+      }
+    }
+
+    const trees  = FabricArray.#TREES;
+    let   result = run;
+
+    if (from > length) {
+      result = trees.join(new HoleRun(from - length), result);
+    }
+
+    if ((from > 0) && (length > 0)) {
+      result = trees.join(
+        trees.slice(tree, 0, Math.min(from, length)), result);
+    }
+
+    return (to < length)
+      ? trees.join(result, trees.slice(tree, to, length))
+      : result;
   }
 
   /**
@@ -1440,17 +1520,26 @@ export class FabricArray extends BaseFabricValue {
    */
   static Builder = class Builder {
     /**
-     * @type {?Array<BaseFabricValue>} The storage so far, made with the
-     * first element (`null` until then). Its own length may fall short of
-     * {@link #length} by a pending run of holes.
+     * @type {*} The tree of what came before {@link #pieces}, if an array has
+     * been added whole, or `null`.
      */
-    #storage = null;
+    #before = null;
+
+    /**
+     * @type {?Array<HoleRun|ReadonlyArray<BaseFabricValue>>} The pieces after
+     * that and before {@link #last}, no two in a row of them runs of holes, or
+     * `null` if there are none.
+     */
+    #pieces = null;
+
+    /**
+     * @type {Array<BaseFabricValue>} The elements after those, fewer than a
+     * piece can hold.
+     */
+    #last = [];
 
     /** @type {number} The length so far, holes included. */
     #length = 0;
-
-    /** @type {number} The count of holes so far. */
-    #holes = 0;
 
     /** @returns {number} The length so far, holes included. */
     get length() {
@@ -1459,8 +1548,7 @@ export class FabricArray extends BaseFabricValue {
 
     /**
      * Appends an array's elements and runs of holes, in order: a hole stays a
-     * hole. It takes time in proportion to the array's elements and runs,
-     * however long the array.
+     * hole.
      *
      * @param {FabricArray} array The array.
      */
@@ -1472,23 +1560,8 @@ export class FabricArray extends BaseFabricValue {
           'length', FabricArray.MAX_LENGTH, this.#length + array.length);
       }
 
-      const items  = array.items();
-      let   length = this.#length;
-
-      while (items.next()) {
-        const element = items.element;
-
-        if (element === null) {
-          length      += items.holeCount;
-          this.#holes += items.holeCount;
-        } else {
-          // Assigned past the end, as in `addElement()`.
-          (this.#storage ??= [])[length] = element;
-          length++;
-        }
-      }
-
-      this.#length = length;
+      this.#before  = FabricArray.#TREES.join(this.#takeTree(), array.#tree);
+      this.#length += array.length;
     }
 
     /**
@@ -1499,19 +1572,17 @@ export class FabricArray extends BaseFabricValue {
     addElement(element) {
       if (!(element instanceof BaseFabricValue)) {
         throw FlanArgError.mustBe('element', 'FabricValue');
-      }
-
-      const length = this.#length;
-
-      if (length === FabricArray.MAX_LENGTH) {
+      } else if (this.#length === FabricArray.MAX_LENGTH) {
         throw FlanArgError.mustBeAtMost(
-          'length', FabricArray.MAX_LENGTH, length + 1);
+          'length', FabricArray.MAX_LENGTH, this.#length + 1);
       }
 
-      // Assigned past the end rather than pushed, so that a pending run of
-      // holes costs nothing until here.
-      (this.#storage ??= [])[length] = element;
-      this.#length = length + 1;
+      this.#length++;
+      this.#last.push(element);
+
+      if (this.#last.length === FabricArray.#PIECE_LENGTH) {
+        this.#finishLast();
+      }
     }
 
     /**
@@ -1525,10 +1596,22 @@ export class FabricArray extends BaseFabricValue {
       } else if (count > (FabricArray.MAX_LENGTH - this.#length)) {
         throw FlanArgError.mustBeAtMost(
           'length', FabricArray.MAX_LENGTH, this.#length + count);
+      } else if (count === 0) {
+        return;
       }
 
       this.#length += count;
-      this.#holes  += count;
+      this.#finishLast();
+
+      const pieces = (this.#pieces ??= []);
+      const at     = pieces.length - 1;
+      const before = pieces[at];
+
+      if (before instanceof HoleRun) {
+        pieces[at] = new HoleRun(before.length + count);
+      } else {
+        pieces.push(new HoleRun(count));
+      }
     }
 
     /**
@@ -1537,24 +1620,61 @@ export class FabricArray extends BaseFabricValue {
      * @returns {FabricArray} The array.
      */
     build() {
-      const length  = this.#length;
-      const size    = length - this.#holes;
-      let   storage = this.#storage;
+      const result = FabricArray.#ofTree(this.#takeTree());
 
-      this.#storage = null;
-      this.#length  = 0;
-      this.#holes   = 0;
+      this.#before = null;
+      this.#length = 0;
 
-      if (length === 0) {
-        return FabricArray.#fromStorage(FabricArray.#EMPTY, 0);
+      return result;
+    }
+
+    /**
+     * Makes a piece of the last elements, if there are any.
+     */
+    #finishLast() {
+      if (this.#last.length !== 0) {
+        (this.#pieces ??= []).push(this.#takeLast());
+      }
+    }
+
+    /**
+     * Makes a piece of the last elements, and leaves none.
+     *
+     * @returns {ReadonlyArray<BaseFabricValue>} The piece.
+     */
+    #takeLast() {
+      const last = this.#last;
+
+      this.#last = [];
+
+      // A copy, which holds exactly its elements: on V8 14.6 (Node 26, 2026),
+      // an array of three which was grown took 184 bytes, and a copy 72.
+      return Object.freeze([...last]);
+    }
+
+    /**
+     * Makes a tree of all there is so far, and leaves none of it in
+     * {@link #pieces} or {@link #last}.
+     *
+     * @returns {*} The tree.
+     */
+    #takeTree() {
+      const trees  = FabricArray.#TREES;
+      const before = this.#before ?? FabricArray.#EMPTY;
+
+      if (this.#pieces === null) {
+        return (this.#last.length === 0)
+          ? before
+          : trees.join(before, this.#takeLast());
       }
 
-      // The trailing run of holes, if any.
-      storage ??= [];
-      FabricArray.#extend(storage, length);
+      this.#finishLast();
 
-      return FabricArray.#fromStorage(
-        Object.freeze(FabricArray.#fitted(storage, size)), size);
+      const pieces = this.#pieces;
+
+      this.#pieces = null;
+
+      return trees.join(before, trees.ofPieces(pieces));
     }
 
     static {
@@ -1564,33 +1684,28 @@ export class FabricArray extends BaseFabricValue {
 
   /**
    * Cursor over an array's items, made by {@link FabricArray#items}: each
-   * element, and each maximal run of holes, in index order. Each call to
-   * {@link #next} moves to the next item, after which {@link #index},
-   * {@link #element}, and {@link #holeCount} describe it. Visiting every item
-   * takes time in proportion to the elements and runs, however long the
-   * array. Starting partway takes no longer than starting at the first item,
-   * and does not visit the items before it. Not frozen: an instance is a
-   * stateful handle, not a piece of data.
+   * element, and each maximal run of holes, in index order. Each call to {@link
+   * #next} moves to the next item, after which {@link #index}, {@link
+   * #element}, and {@link #holeCount} describe it. Visiting every item takes
+   * time in proportion to the elements and runs, however long the array.
+   * Starting partway does not visit the items before it. Not frozen: an
+   * instance is a stateful handle, not a piece of data.
    */
   static ItemCursor = class ItemCursor {
-    /** @type {ReadonlyArray<BaseFabricValue>} The array's storage. */
-    #storage;
-
-    /** @type {boolean} Whether the array has no holes. */
-    #dense;
+    /** @type {*} The array's tree. */
+    #source;
 
     /**
-     * @type {?Array<string>} The present indices, as `Object.keys()` gives
-     * them, if the array is sparse enough to be visited that way; else
-     * `null`, and we visit the storage by index.
+     * @type {ReadonlyArray<BaseFabricValue>} The piece of elements we are in,
+     * or one of none if we are at the end of a piece.
      */
-    #keys = null;
+    #piece = FabricArray.#EMPTY;
 
-    /** @type {number} The position in {@link #keys} of the next element. */
-    #keyAt = 0;
+    /** @type {number} The place in {@link #piece} of the next element. */
+    #place = 0;
 
     /** @type {number} The index just past the current item. */
-    #end = 0;
+    #end;
 
     /** @type {number} The index of the current item's first slot. */
     #index = -1;
@@ -1608,20 +1723,8 @@ export class FabricArray extends BaseFabricValue {
      * @param {number} from The index to start at, in `0 <= from <= length`.
      */
     constructor(array, from) {
-      const storage = array.#elements;
-      const size    = array.#size;
-
-      this.#storage = storage;
-      this.#dense   = (size === storage.length);
-      this.#end     = from;
-
-      if (storage.length > ((FabricArray.#SLOTS_PER_ELEMENT * size)
-          + FabricArray.#SLOTS_SLACK)) {
-        const keys = Object.keys(storage);
-
-        this.#keys  = keys;
-        this.#keyAt = FabricArray.#firstKeyAt(keys, from);
-      }
+      this.#source = array.#tree;
+      this.#end  = from;
     }
 
     /**
@@ -1655,48 +1758,33 @@ export class FabricArray extends BaseFabricValue {
      *   used up.
      */
     next() {
-      const storage = this.#storage;
-      const at      = this.#end;
-      const length  = storage.length;
-
-      if (at === length) {
-        this.#index     = length;
-        this.#element   = null;
-        this.#holeCount = 0;
-        return false;
-      }
+      const at = this.#end;
 
       this.#index = at;
 
-      if (this.#dense) {
-        this.#element = storage[at];
-        this.#end     = at + 1;
-        return true;
-      }
-
-      let present;
-
-      if (this.#keys === null) {
-        present = at;
-        while ((present < length) && (storage[present] === undefined)) {
-          present++;
-        }
-      } else {
-        present = (this.#keyAt < this.#keys.length)
-          ? Number(this.#keys[this.#keyAt])
-          : length;
-      }
-
-      if (present === at) {
-        this.#element   = storage[at];
-        this.#holeCount = 0;
-        this.#end       = at + 1;
-        this.#keyAt++;
-      } else {
+      if (this.#place === this.#piece.length) {
         this.#element   = null;
-        this.#holeCount = present - at;
-        this.#end       = present;
+        this.#holeCount = 0;
+
+        if (at === this.#source.length) {
+          return false;
+        }
+
+        const { piece, start } = FabricArray.#pieceAt(this.#source, at);
+
+        if (piece instanceof HoleRun) {
+          this.#end       = start + piece.length;
+          this.#holeCount = this.#end - at;
+          return true;
+        }
+
+        this.#piece = piece;
+        this.#place = at - start;
       }
+
+      this.#element = this.#piece[this.#place];
+      this.#place++;
+      this.#end = at + 1;
 
       return true;
     }

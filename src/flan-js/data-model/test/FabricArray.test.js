@@ -231,6 +231,361 @@ describe('against a dense reference', () => {
   });
 });
 
+describe('arrays made of others', () => {
+  /** @typedef {{ array: FabricArray, slots: Array<?number> }} Made */
+
+  /**
+   * Makes an array of numbers and holes.
+   *
+   * @param {Array<?number>} slots The numbers, `null` for a hole.
+   * @returns {FabricArray} The array.
+   */
+  const arrayOf = (slots) =>
+    build(...slots.map((n) => (n === null) ? { holes: 1 } : int(n)));
+
+  /**
+   * Says what an array has, by a walk of its items from an index.
+   *
+   * @param {FabricArray} array The array.
+   * @param {number} from The index.
+   * @returns {string} What it has.
+   */
+  const shownOf = (array, from) => {
+    const items  = array.items(from);
+    const result = [];
+
+    while (items.next()) {
+      result.push((items.element === null)
+        ? `${items.index}: ${items.holeCount} holes`
+        : `${items.index}: ${/** @type {FabricInt} */ (items.element).value}`);
+    }
+
+    return result.join();
+  };
+
+  /**
+   * The same, for slots.
+   *
+   * @param {Array<?number>} slots The slots.
+   * @param {number} from The index.
+   * @returns {string} What they have.
+   */
+  const shownOfSlots = (slots, from) => {
+    const result = [];
+
+    for (let i = from; i < slots.length;) {
+      if (slots[i] === null) {
+        const start = i;
+
+        while (slots[i] === null) {
+          i++;
+        }
+
+        result.push(`${start}: ${i - start} holes`);
+      } else {
+        result.push(`${i}: ${slots[i]}`);
+        i++;
+      }
+    }
+
+    return result.join();
+  };
+
+  /**
+   * Checks an array against what it should have, in each way there is to look
+   * at one.
+   *
+   * @param {string} how How it was made.
+   * @param {Made} made The array, and the slots which it should have.
+   */
+  const check = (how, { array, slots }) => {
+    // Not by `expect()` each time, which would take many seconds.
+    const size    = slots.filter((n) => (n !== null)).length;
+    const again   = arrayOf(slots);
+    const partway = Math.floor(slots.length / 3);
+    const isRight = (array.length === slots.length)
+      && (array.size === size)
+      && (shownOf(array, 0) === shownOfSlots(slots, 0))
+      && (shownOf(array, partway) === shownOfSlots(slots, partway))
+      && slots.every((n, i) => {
+        const element = /** @type {?FabricInt} */ (array.getElseNull(i));
+
+        return (element === null)
+          ? (n === null)
+          : ((n !== null) && (element.value === BigInt(n)));
+      })
+      && array.equals(again) && again.equals(array)
+      && (array.compare(again) === 0);
+
+    // Its pieces are no longer than they may be, nor more than are needed.
+    const pieces  = array._testing_pieceLengths();
+    const isTight = pieces.every((n, i) => {
+      const before = pieces[i - 1] ?? 0;
+
+      return (n <= 32) && ((i === 0) || ((n < 0) !== (before < 0))
+        || ((before + n) > 32));
+    });
+
+    if (!(isRight && isTight)) {
+      throw new Error(
+        `${how}: ${shownOf(array, 0)}; not ${shownOfSlots(slots, 0)}`);
+    }
+  };
+
+  test('are as lists of slots are, after anything', () => {
+    let state = 54321;
+
+    const chance = (n) => {
+      state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+      return (state >>> 8) % n;
+    };
+
+    /** @type {Array<Made>} */
+    const all = [{ array: build(), slots: [] }];
+
+    for (let i = 0; i < 6000; i++) {
+      const { array, slots } = all[chance(all.length)];
+      const other            = all[chance(all.length)];
+      const from             = chance(slots.length + 1);
+      const to               = from + chance((slots.length + 1) - from);
+
+      /** @type {Array<?number>} */
+      const result = [...slots];
+      const how    = ['fresh', 'slice', 'append', 'with', 'without', 'overlay',
+        'builder', 'concat', 'concat'][chance(9)];
+      let   made;
+
+      switch (how) {
+        case 'fresh': {
+          // Runs of elements and of holes, each of up to three pieces' size.
+          result.length = 0;
+          for (let run = chance(4); run >= 0; run--) {
+            const slot = (((run + i) % 2) === 0) ? i : null;
+
+            result.push(...new Array(chance(100)).fill(slot));
+          }
+
+          // From a JS array, where the holes are absent.
+          const source = [];
+
+          source.length = result.length;
+          result.forEach((n, at) => {
+            if (n !== null) {
+              source[at] = int(n);
+            }
+          });
+          made = new FabricArray(source);
+          break;
+        }
+
+        case 'slice': {
+          made          = array['_model_op [..!]'](int(from), int(to));
+          result.length = to;
+          result.splice(0, from);
+          break;
+        }
+
+        case 'append': {
+          const more = Array.from({ length: chance(40) }, (_unused, n) => n);
+
+          made = array._model_append(...more.map(int));
+          result.push(...more);
+          break;
+        }
+
+        case 'with':
+        case 'without': {
+          // Some may be past the end.
+          const indices =
+            Array.from({ length: 1 + chance(5) }, () => from + chance(8));
+
+          for (const index of indices) {
+            while (result.length <= index) {
+              result.push(null);
+            }
+
+            result[index] = (how === 'with') ? i : null;
+          }
+
+          made = (how === 'with')
+            ? array._model_with(...indices.flatMap((n) => [int(n), int(i)]))
+            : array._model_without(...indices.map(int));
+          break;
+        }
+
+        case 'overlay': {
+          other.slots.forEach((n, at) => {
+            while (result.length <= at) {
+              result.push(null);
+            }
+
+            result[at] = n ?? result[at];
+          });
+          made = array._model_overlay(other.array);
+          break;
+        }
+
+        default: {
+          if ((slots.length + other.slots.length) > 400) {
+            continue;
+          }
+
+          if (how === 'concat') {
+            made = array._model_concat(other.array);
+          } else {
+            const builder = new FabricArray.Builder();
+
+            builder.addElement(int(i));
+            builder.addArray(array);
+            builder.addHoles(i % 3);
+            builder.addArray(other.array);
+            made = builder.build();
+            result.unshift(i);
+            result.push(...new Array(i % 3).fill(null));
+          }
+
+          result.push(...other.slots);
+          break;
+        }
+      }
+
+      const next = { array: /** @type {FabricArray} */ (made), slots: result };
+
+      check(how, next);
+
+      const place = chance(100);
+
+      if (place < all.length) {
+        all[place] = next;
+      } else {
+        all.push(next);
+      }
+    }
+  });
+
+  test('are never the same as what they are made of, unless equal to it', () => {
+    const whole = arrayOf(Array.from({ length: 100 }, (_unused, i) => i));
+    const half  = whole['_model_op [..!]'](int(0), int(50));
+
+    expect(whole['_model_op [..!]'](int(0), int(50))).not.toBe(half);
+    expect(whole['_model_op [..!]'](int(0), int(100))).toBe(whole);
+    expect(whole['_model_op [..!]'](int(0), int(0))).not.toBe(build());
+    expect(whole._model_with(int(40), int(40))).toBe(whole);
+    expect(whole._model_with(int(40), int(41), int(40), int(40))).toBe(whole);
+    expect(whole._model_with(int(40), int(41))).not.toBe(whole);
+  });
+
+  test('compare as others do, but without a look at what they share', () => {
+    let compared = 0;
+
+    /** An element which counts the times one is compared. */
+    class Counted extends FabricInt {
+      /** @override */
+      equals(other) {
+        compared++;
+        return super.equals(other);
+      }
+
+      /** @override */
+      compare(other) {
+        compared++;
+        return super.compare(other);
+      }
+    }
+
+    const ints  = Array.from({ length: 10000 }, (_unused, i) =>
+      new Counted(BigInt(i)));
+    const base  = new FabricArray(ints);
+    const holes = base._model_without(int(5000), int(5001));
+
+    for (const whole of [base, holes]) {
+      /** @type {Array<[FabricArray, number]>} */
+      const others = [
+        [whole._model_with(int(7001), int(9999)), -1],
+        [whole._model_with(int(7001), int(7)), 1],
+        [whole._model_with(int(7001), int(7), int(9000), int(9001)), 1],
+        [whole._model_with(int(7001), int(7))._model_with(
+          int(7001), int(7001)), 0],
+        [whole._model_without(int(7001)), 1],
+        [whole._model_append(int(1)), -1],
+        [whole['_model_op [..!]'](int(0), int(9990)), 1]
+      ];
+
+      for (const [other, order] of others) {
+        compared = 0;
+
+        expect(whole.equals(other)).toBe(order === 0);
+        expect(other.equals(whole)).toBe(order === 0);
+        expect(Math.sign(whole.compare(other))).toBe(order);
+        expect(Math.sign(other.compare(whole)) + order).toBe(0);
+        expect(compared).toBeLessThan(200);
+      }
+    }
+  });
+
+  test('compare as others do where they share storage at other places', () => {
+    // Each piece of the one is in the other too, one index further on.
+    const ones    = new FabricArray(new Array(100).fill(int(1)));
+    const shifted =
+      build(int(1))._model_concat(ones)['_model_op [..!]'](int(0), int(100));
+    const mixed   = arrayOf(Array.from({ length: 100 }, (_unused, i) => i));
+    const other   =
+      build(int(0))._model_concat(mixed)['_model_op [..!]'](int(0), int(100));
+
+    expect(ones.equals(shifted)).toBe(true);
+    expect(ones.compare(shifted)).toBe(0);
+    expect(mixed.equals(other)).toBe(false);
+    expect(mixed.compare(other)).toBe(1);
+  });
+
+  test('are compared by the elements of the first, whatever holes differ', () => {
+    /** An element which cannot be compared, as one nested too deep cannot. */
+    class Deep extends FabricInt {
+      /** @override */
+      equals(other) {
+        if (other !== this) {
+          throw new Error('Compared!');
+        }
+
+        return true;
+      }
+    }
+
+    // The rule is that each element of the first is compared in turn with what
+    // is at its index in the other, up to one which differs. So a hole in the
+    // first decides nothing, though the two cannot be equal.
+    const deep = new Deep(5n);
+
+    for (const count of [1, 40]) {
+      const holes = { holes: count };
+      const ints  = new Array(count).fill(int(1));
+      const first = build(holes, deep, ...ints);
+      const other = build(...ints, int(6), holes);
+
+      expect([other.length, other.size]).toStrictEqual(
+        [first.length, first.size]);
+      expect(() => first.equals(other)).toThrow('Compared!');
+      expect(other.equals(first)).toBe(false);
+    }
+  });
+
+  test('of many holes take no time for each', () => {
+    const run   = MAX - 100;
+    const array = build(int(1), { holes: run }, int(2), int(3));
+    const mid   = array['_model_op [..!]'](int(1000), int(run + 2));
+
+    expect(itemsOf(mid)).toStrictEqual(
+      [[0, { holes: run - 999 }], [run - 999, '2']]);
+    expect(itemsOf(array._model_with(int(1e9), int(4)))).toStrictEqual([
+      [0, '1'], [1, { holes: 1e9 - 1 }], [1e9, '4'],
+      [1e9 + 1, { holes: run - 1e9 }], [run + 1, '2'], [run + 2, '3']
+    ]);
+    expect(itemsOf(array._model_without(int(run + 1))))
+      .toStrictEqual([[0, '1'], [1, { holes: run + 1 }], [run + 2, '3']]);
+    expect(mid._model_locate(int(2)).value).toBe(BigInt(run - 999));
+  });
+});
+
 describe('equality', () => {
   test.each`
     a                      | b                      | equal
@@ -582,6 +937,12 @@ describe('construction', () => {
     ]);
   });
 
+  test.each([null, undefined, 5, {}, 'abc'])(
+    'throws an argument error for what is not a JS array: %j', (value) => {
+      expect(() => new FabricArray(/** @type {*} */ (value)))
+        .toThrow(FlanArgError.mustBe('elements', 'Array'));
+    });
+
   test('ignores a JS array\'s properties that are not indices', () => {
     const source = [int(0)];
     source.length = 5000;
@@ -665,6 +1026,12 @@ describe('construction', () => {
 
     expect(itemsOf(first)).toStrictEqual([[0, '1'], [1, { holes: 2 }]]);
     expect(itemsOf(builder.build())).toStrictEqual([[0, '2']]);
+
+    // Also where it had an array added whole.
+    builder.addArray(build(int(1), int(2)));
+    builder.build();
+    expect(builder.length).toBe(0);
+    expect(textOf(builder.build())).toBe('[]');
   });
 });
 
