@@ -1,6 +1,6 @@
 //! Comprehensive unit tests for `flan-exec`: core language semantics, PR A
 //! functions/closures/guards/operators, checkpoint undo by cell identity,
-//! iterative cycle-collecting GC, 1 MiB stack safety, and earlier-entry source
+//! iterative cycle-collecting GC, how much stack is taken, and earlier-entry source
 //! lookup.
 
 use std::collections::HashMap;
@@ -12,6 +12,7 @@ use flan_fval1::Layout;
 use flan_parse::ParseMode;
 
 use crate::runtime_value::stringify_runtime_debug;
+use crate::stack::{on_evaluator_stack, spawn_evaluator};
 use crate::{EvalError, RuntimeValue, Session};
 
 #[derive(Clone, Default)]
@@ -258,22 +259,20 @@ fn repl_tracks_underscore_implicit_let_and_rollback() {
 }
 
 #[test]
-fn evaluates_deep_flat_chains_on_1mib_stack() {
-    let handle = std::thread::Builder::new()
-        .stack_size(1024 * 1024)
-        .spawn(|| {
-            let add_chain = vec!["1"; 50_000].join(" + ");
-            let (res, _) = eval_debug(&add_chain, ParseMode::Eval);
-            assert_eq!(res.as_deref(), Some("50000"));
+fn evaluates_deep_flat_chains() {
+    let handle = spawn_evaluator(|| {
+        let add_chain = vec!["1"; 50_000].join(" + ");
+        let (res, _) = eval_debug(&add_chain, ParseMode::Eval);
+        assert_eq!(res.as_deref(), Some("50000"));
 
-            let pow_chain = vec!["1"; 50_000].join(" ** ");
-            let (res, _) = eval_debug(&pow_chain, ParseMode::Eval);
-            assert_eq!(res.as_deref(), Some("1"));
-        })
-        .expect("spawn 1 MiB thread");
+        let pow_chain = vec!["1"; 50_000].join(" ** ");
+        let (res, _) = eval_debug(&pow_chain, ParseMode::Eval);
+        assert_eq!(res.as_deref(), Some("1"));
+    })
+    .expect("the thread starts");
     handle
         .join()
-        .expect("1 MiB thread evaluated 50k chains cleanly");
+        .expect("the thread evaluated 50k chains cleanly");
 }
 
 #[test]
@@ -489,81 +488,89 @@ fn void_form_names_multiline_debug_and_float_pow() {
 
 #[test]
 fn changed_copies_preserve_same_value_and_compare_replacements_past_limit() {
-    let wrap = |inner: &str, depth: usize| -> String {
-        let mut s = String::with_capacity(inner.len() + depth * 2);
-        for _ in 0..depth {
-            s.push('[');
-        }
-        s.push_str(inner);
-        for _ in 0..depth {
-            s.push(']');
-        }
-        s
-    };
+    on_evaluator_stack(|| {
+        let wrap = |inner: &str, depth: usize| -> String {
+            let mut s = String::with_capacity(inner.len() + depth * 2);
+            for _ in 0..depth {
+                s.push('[');
+            }
+            s.push_str(inner);
+            for _ in 0..depth {
+                s.push(']');
+            }
+            s
+        };
 
-    let deep_a = wrap("a", 512);
-    let deep_b = wrap("b", 512);
-    for (setup, expr) in [
-        ("const a = [1];", "const b = a.append();"),
-        ("const a = [1];", "const b = a.concat([]);"),
-        ("const a = [1];", "const b = [].concat(a);"),
-        ("const a = [1];", "const b = a.with(0, 1);"),
-        ("const a = [1, hole];", "const b = a.without(1);"),
-        ("const a = [1];", "const b = a.without();"),
-        ("const a = [1];", "const b = a.overlay([hole]);"),
-        ("const a = [1];", "const b = [hole].overlay(a);"),
-        ("const a = [1];", "const b = a.overlay([1]);"),
-        ("const a = { k: 1 };", "const b = a.with(@k, 1);"),
-        ("const a = { k: 1 };", "const b = a.without(@missing);"),
-        ("const a = { k: 1 };", "const b = a.overlay({});"),
-        ("const a = { k: 1 };", "const b = {}.overlay(a);"),
-        ("const a = [stdout];", "const b = a.append();"),
-        ("const a = [stdout];", "const b = a.with(0, stdout);"),
-        ("const a = [stdout];", "const b = a.overlay([stdout]);"),
-        ("const a = { s: stdout };", "const b = a.with(@s, stdout);"),
-        ("const a = { s: stdout };", "const b = a.without(@other);"),
-        ("const a = { s: stdout };", "const b = {}.overlay(a);"),
-    ] {
-        let src = format!("{setup} {expr} => {deep_a} :==: {deep_b}");
-        let (res, _) = eval_debug(&src, ParseMode::Program);
-        assert_eq!(res.as_deref(), Some("true"), "failed on `{src}`");
-    }
+        let deep_a = wrap("a", 512);
+        let deep_b = wrap("b", 512);
+        for (setup, expr) in [
+            ("const a = [1];", "const b = a.append();"),
+            ("const a = [1];", "const b = a.concat([]);"),
+            ("const a = [1];", "const b = [].concat(a);"),
+            ("const a = [1];", "const b = a.with(0, 1);"),
+            ("const a = [1, hole];", "const b = a.without(1);"),
+            ("const a = [1];", "const b = a.without();"),
+            ("const a = [1];", "const b = a.overlay([hole]);"),
+            ("const a = [1];", "const b = [hole].overlay(a);"),
+            ("const a = [1];", "const b = a.overlay([1]);"),
+            ("const a = { k: 1 };", "const b = a.with(@k, 1);"),
+            ("const a = { k: 1 };", "const b = a.without(@missing);"),
+            ("const a = { k: 1 };", "const b = a.overlay({});"),
+            ("const a = { k: 1 };", "const b = {}.overlay(a);"),
+            ("const a = [stdout];", "const b = a.append();"),
+            ("const a = [stdout];", "const b = a.with(0, stdout);"),
+            ("const a = [stdout];", "const b = a.overlay([stdout]);"),
+            ("const a = { s: stdout };", "const b = a.with(@s, stdout);"),
+            ("const a = { s: stdout };", "const b = a.without(@other);"),
+            ("const a = { s: stdout };", "const b = {}.overlay(a);"),
+        ] {
+            let src = format!("{setup} {expr} => {deep_a} :==: {deep_b}");
+            let (res, _) = eval_debug(&src, ParseMode::Program);
+            assert_eq!(res.as_deref(), Some("true"), "failed on `{src}`");
+        }
 
-    let deep_zero = wrap("0", 512);
-    for src in [
-        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y]).size"),
-        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].overlay([[y]]).size"),
-        format!("const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x] }}.with(@a, [y]).size"),
-        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x], stdout].with(0, [y]).size"),
-    ] {
-        assert!(
-            eval_err_msg(&src, ParseMode::Program)
-                .ends_with("Cannot compare the values: nesting too deep: more than 512 levels.")
+        let deep_zero = wrap("0", 512);
+        for src in [
+            format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y]).size"),
+            format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].overlay([[y]]).size"),
+            format!(
+                "const x = {deep_zero}; const y = {deep_zero}; => {{ a: [x] }}.with(@a, [y]).size"
+            ),
+            format!(
+                "const x = {deep_zero}; const y = {deep_zero}; => [[x], stdout].with(0, [y]).size"
+            ),
+        ] {
+            assert!(
+                eval_err_msg(&src, ParseMode::Program).ends_with(
+                    "Cannot compare the values: nesting too deep: more than 512 levels."
+                )
+            );
+        }
+
+        let src_len_change = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y], 1, 2).length"
         );
-    }
-
-    let src_len_change =
-        format!("const x = {deep_zero}; const y = {deep_zero}; => [[x]].with(0, [y], 1, 2).length");
-    assert_eq!(
-        eval_debug(&src_len_change, ParseMode::Program).0.as_deref(),
-        Some("2")
-    );
-    let src_first_differs = format!(
-        "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 2, @b, [y]).size"
-    );
-    assert_eq!(
-        eval_debug(&src_first_differs, ParseMode::Program)
-            .0
-            .as_deref(),
-        Some("2")
-    );
-    let src_reordered = format!(
-        "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 1, @b, [y], @a, 2).size"
-    );
-    assert_eq!(
-        eval_debug(&src_reordered, ParseMode::Program).0.as_deref(),
-        Some("2")
-    );
+        assert_eq!(
+            eval_debug(&src_len_change, ParseMode::Program).0.as_deref(),
+            Some("2")
+        );
+        let src_first_differs = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 2, @b, [y]).size"
+        );
+        assert_eq!(
+            eval_debug(&src_first_differs, ParseMode::Program)
+                .0
+                .as_deref(),
+            Some("2")
+        );
+        let src_reordered = format!(
+            "const x = {deep_zero}; const y = {deep_zero}; => {{ a: 1, b: [x] }}.with(@a, 1, @b, [y], @a, 2).size"
+        );
+        assert_eq!(
+            eval_debug(&src_reordered, ParseMode::Program).0.as_deref(),
+            Some("2")
+        );
+    });
 }
 
 #[test]
@@ -1202,30 +1209,193 @@ fn cycle_collecting_gc_bounds_heap_while_keeping_escaped_mutual_closures_live() 
     );
 }
 
+/// A guard can be made of guards, and so on, with no call of a function in between.
 #[test]
-fn runs_10k_statement_function_and_deep_guarded_calls_on_1mib_stack() {
-    let handle = std::thread::Builder::new()
-        .stack_size(1024 * 1024)
-        .spawn(|| {
-            // 10,000-statement flat function body.
-            let mut src = String::from("fn big() :: Int {\n  let n = 0\n");
-            for _ in 0..10_000 {
-                src.push_str("  n += 1\n");
-            }
-            src.push_str("  => n\n}\n=> big()");
-            let (res, _) = eval_debug(&src, ParseMode::Eval);
-            assert_eq!(res.as_deref(), Some("10000"));
+fn guards_of_guards_stop_before_the_end_of_the_stack() {
+    let src = r#"
+import { arrayOf, exact } from core:guards
+let guard = exact(1)
+let value = 1
+let i = 0
+while (i < 100000) { guard = arrayOf(guard); value = [value]; i += 1 }
+=> guard.accepts(value)
+"#;
+    let thread = std::thread::Builder::new().stack_size(2 << 20).spawn(|| {
+        crate::declare_stack(2 << 20);
+        eval_err_msg(src, ParseMode::Program)
+    });
+    let message = thread.expect("the thread starts").join().expect("it ends");
+    assert_eq!(message, "The engine failed: the stack overflowed.");
+}
 
-            // Deep guarded calls (300 levels deep, well under MAX_CALL_DEPTH=512).
-            let deep_guarded =
-                "fn down(n :: Int) :: Int => (n == 0) ? 0 : down(n - 1) + 1\n=> down(300)";
-            let (res, _) = eval_debug(deep_guarded, ParseMode::Eval);
-            assert_eq!(res.as_deref(), Some("300"));
-        })
-        .expect("spawn 1 MiB thread");
+/// A program can run out of calls, or out of the machine's stack, which only a very long or deep
+/// expression does. What it and others see of that is the same.
+#[test]
+fn running_out_of_stack_is_seen_the_same_however_it_comes() {
+    // This is enough for all the calls which a vat can make, also in a debug build, but not for
+    // the chain.
+    const STACK_BYTES: usize = 8 << 20;
+    let work = || {
+        crate::declare_stack(STACK_BYTES);
+        let chain = format!("fn go() => {}", vec!["1"; 20_000].join(" + "));
+        for go in ["fn go() => 1 + go()", &chain] {
+            let what = &go[..19];
+            // In the program itself, nothing catches it, and no `finally` is run.
+            let (mut session, out) = new_session();
+            let src = format!(
+                "{go}\ntry {{ go() }} catch (unused e) {{ stdout.printStr(\"caught\") }} finally {{ stdout.printStr(\"finally\") }}"
+            );
+            let err = session.eval(&src, None, ParseMode::Program).unwrap_err();
+            let shown = session.format_error(&err, Some(&src), None);
+            assert_eq!(shown, "The engine failed: the stack overflowed.", "{what}");
+            assert_eq!(out.take_string(), "", "{what}");
+
+            // In a session, the next entry works, and has what the ones before left.
+            let (mut session, _) = new_session();
+            let mut entry = |src: &str| session.eval(src, None, ParseMode::Repl);
+            entry("let n = 1").expect("a value");
+            entry(&format!("{go}\nn = 2; go()")).expect_err("no stack");
+            let n = entry("n").expect("a value").expect("non-void");
+            assert_eq!(
+                stringify_runtime_debug(&n, Layout::Compact).unwrap(),
+                "1",
+                "{what}"
+            );
+
+            // In a vat, it ends that one, and is an error of the call into it.
+            let src = format!(
+                r#"
+import {{ flanCode }} from core:dataFormats
+const vat = vats.make(flanCode.parse("""
+  {go}
+  fn main() => fn () => try {{ => go() }} catch (unused e) {{ => 0 }}
+"""))
+const f = vat.init()
+const problems = [1, 2].map(fn (-, -) => try {{ => f() }} catch (e) {{ => e.problem }})
+=> [...problems, vat.endReason]
+"#
+            );
+            let (val, _) = eval_debug(&src, ParseMode::Program);
+            let ended =
+                r#"#core.problem.VatEnded@1{reason:"The engine failed: the stack overflowed."}"#;
+            let reason = "#core.problem.EngineFailure@1{kind:@stackOverflow}";
+            assert_eq!(
+                val.unwrap(),
+                format!("[{ended},{ended},{reason}]"),
+                "{what}"
+            );
+        }
+    };
+    let thread = std::thread::Builder::new().stack_size(STACK_BYTES);
+    let result = thread.spawn(work).expect("the thread starts").join();
+    result.expect("the work ends");
+}
+
+/// Holds how many bytes of the machine's stack a call of a Flan function takes, for each shape of
+/// recursion in the table under "Recursion depth" of `docs/limits.md`, and some more. How deeply
+/// Flan can nest on a given stack rests on these. On WASM, where the host may give just 2 MiB,
+/// it's all that lets the manual's guarantee be kept.
+///
+/// **When this fails**, look first for a method of the evaluator which the compiler has come to
+/// merge into another, so that each call takes the stack of both. That can come of a small change
+/// somewhere else. `#[inline(never)]` keeps two apart, and what a method needs only now and then
+/// is better off in one of its own. If it's a new compiler, or what's new is worth its bytes in
+/// every call, write what's measured here instead: the test shows it with `--nocapture`.
+#[test]
+fn calls_take_no_more_of_the_stack_than_they_should() {
+    /// What each may take beyond what's written here. A method which is merged into another adds
+    /// more than this in a release build, and a good deal more in a debug build.
+    const MARGIN: usize = if cfg!(debug_assertions) { 400 } else { 100 };
+
+    // What each took when it was last measured: on ARM in a release and in a debug build, and on
+    // x86-64 in the same. The release build is without link-time optimization, as
+    // `scripts/dev-test` makes it.
+    let shapes = [
+        (
+            "fn f(n) => (n == 0) ? 0 : f(n - 1)",
+            [2320, 7520, 2256, 6896],
+        ),
+        (
+            "fn f(n) { => (n == 0) ? 0 : f(n - 1) }",
+            [3120, 10480, 2992, 9568],
+        ),
+        (
+            "fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }",
+            [3920, 13440, 3728, 12240],
+        ),
+        (
+            "fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }",
+            [3888, 11936, 3712, 10880],
+        ),
+        (
+            "fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }",
+            [4928, 15168, 4688, 13808],
+        ),
+        (
+            "fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }",
+            [5472, 17200, 5184, 15632],
+        ),
+        (
+            "fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }",
+            [8560, 26944, 8096, 24400],
+        ),
+        (
+            "class C { public f(n) { if (n == 0) { return 0 }; return this.f(n - 1) } }; const c = new C(); fn f(n) => c.f(n)",
+            [4320, 12928, 4160, 11824],
+        ),
+        (
+            "fn f(n) => (n == 0) ? 0 : [0].map(fn (-, -) => f(n - 1))[0]",
+            [7088, 27088, 6784, 24976],
+        ),
+        (
+            "fn f(n) { if (n == 0) { return 0 }; try { return f(n - 1) } finally { void } }",
+            [6016, 17824, 5680, 16272],
+        ),
+    ];
+    let column =
+        usize::from(cfg!(debug_assertions)) + 2 * usize::from(cfg!(target_arch = "x86_64"));
+
+    on_evaluator_stack(move || {
+        for (shape, measured) in shapes {
+            let taken = |depth: usize| {
+                let src = format!("{shape}\n=> f({depth})");
+                crate::stack::stack_taken(|| {
+                    eval_debug(&src, ParseMode::Program);
+                })
+            };
+            let bytes = (taken(250) - taken(50)) / 200;
+            println!("{bytes:6}, where it was {:6}  {shape}", measured[column]);
+            assert!(
+                bytes <= measured[column] + MARGIN,
+                "a call takes {bytes} bytes, where it took {}: {shape}",
+                measured[column]
+            );
+        }
+    });
+}
+
+#[test]
+fn runs_10k_statement_function_and_deep_guarded_calls() {
+    let handle = spawn_evaluator(|| {
+        // 10,000-statement flat function body.
+        let mut src = String::from("fn big() :: Int {\n  let n = 0\n");
+        for _ in 0..10_000 {
+            src.push_str("  n += 1\n");
+        }
+        src.push_str("  => n\n}\n=> big()");
+        let (res, _) = eval_debug(&src, ParseMode::Eval);
+        assert_eq!(res.as_deref(), Some("10000"));
+
+        // Deep guarded calls (300 levels deep, well under MAX_CALL_DEPTH=512).
+        let deep_guarded =
+            "fn down(n :: Int) :: Int => (n == 0) ? 0 : down(n - 1) + 1\n=> down(300)";
+        let (res, _) = eval_debug(deep_guarded, ParseMode::Eval);
+        assert_eq!(res.as_deref(), Some("300"));
+    })
+    .expect("the thread starts");
     handle
         .join()
-        .expect("1 MiB thread ran 10k statements and 300-deep guarded calls cleanly");
+        .expect("the thread ran 10k statements and 300-deep guarded calls cleanly");
 }
 
 #[test]
@@ -1409,27 +1579,25 @@ fn named_blocks_breakers_while_try_throw_and_exit() {
 }
 
 #[test]
-fn runs_deep_try_finally_and_while_loop_on_1mib_stack_with_bounded_gc() {
-    let handle = std::thread::Builder::new()
-        .stack_size(1024 * 1024)
-        .spawn(|| {
-            // 2,000 nested `try`/`finally` blocks unwinding via `throw` on a 1 MiB stack.
-            let depth = 2_000usize;
-            let mut src = String::from("let n = 0\ntry {\n");
-            for _ in 0..depth {
-                src.push_str("try { ");
-            }
-            src.push_str("throw #my.Deep@1(0)");
-            for _ in 0..depth {
-                src.push_str(" } finally { n += 1 }");
-            }
-            src.push_str("\n} catch (unused e) {}\n=> n");
-            let (res, _) = eval_debug(&src, ParseMode::Eval);
-            assert_eq!(res.as_deref(), Some("2000"));
+fn runs_deep_try_finally_and_while_loop_with_bounded_gc() {
+    let handle = spawn_evaluator(|| {
+        // 2,000 nested `try`/`finally` blocks unwinding via `throw`.
+        let depth = 2_000usize;
+        let mut src = String::from("let n = 0\ntry {\n");
+        for _ in 0..depth {
+            src.push_str("try { ");
+        }
+        src.push_str("throw #my.Deep@1(0)");
+        for _ in 0..depth {
+            src.push_str(" } finally { n += 1 }");
+        }
+        src.push_str("\n} catch (unused e) {}\n=> n");
+        let (res, _) = eval_debug(&src, ParseMode::Eval);
+        assert_eq!(res.as_deref(), Some("2000"));
 
-            // Tight `while` loop creating 10,000 closure-cell cycles keeps heap bounded.
-            let (mut s, _) = new_session();
-            let loop_src = "\
+        // Tight `while` loop creating 10,000 closure-cell cycles keeps heap bounded.
+        let (mut s, _) = new_session();
+        let loop_src = "\
                 let i = 0\n\
                 while (i < 10000) {\n\
                   let ?c\n\
@@ -1439,28 +1607,28 @@ fn runs_deep_try_finally_and_while_loop_on_1mib_stack_with_bounded_gc() {
                   i += 1\n\
                 }\n\
                 => i";
-            let val = s
-                .eval(loop_src, Some("prog"), ParseMode::Eval)
-                .unwrap()
-                .unwrap();
-            assert_eq!(
-                stringify_runtime_debug(&val, Layout::Compact).unwrap(),
-                "10000"
-            );
-            let (live_funcs, live_cells) = s.live_heap_counts();
-            assert!(
-                live_funcs < 2048,
-                "expected bounded live_funcs after while-loop GC, got {live_funcs}"
-            );
-            assert!(
-                live_cells < 2048,
-                "expected bounded live_cells after while-loop GC, got {live_cells}"
-            );
-        })
-        .expect("spawn 1 MiB thread");
+        let val = s
+            .eval(loop_src, Some("prog"), ParseMode::Eval)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            stringify_runtime_debug(&val, Layout::Compact).unwrap(),
+            "10000"
+        );
+        let (live_funcs, live_cells) = s.live_heap_counts();
+        assert!(
+            live_funcs < 2048,
+            "expected bounded live_funcs after while-loop GC, got {live_funcs}"
+        );
+        assert!(
+            live_cells < 2048,
+            "expected bounded live_cells after while-loop GC, got {live_cells}"
+        );
+    })
+    .expect("the thread starts");
     handle
         .join()
-        .expect("1 MiB thread ran deep try/finally and bounded while loop cleanly");
+        .expect("the thread ran deep try/finally and bounded while loop cleanly");
 }
 
 #[test]
@@ -1928,7 +2096,7 @@ fn parses_and_writes_deep_json_and_fvj1_iteratively_on_1mib_stack() {
                 "(text):1:518: Nesting too deep: more than 512 levels."
             );
         })
-        .expect("spawn 1 MiB thread");
+        .expect("the thread starts");
     handle
         .join()
         .expect("1 MiB thread parsed and wrote 512-deep JSON/FVJ1 cleanly");
@@ -2978,15 +3146,13 @@ fn template_directive_and_print_option_errors() {
 }
 
 #[test]
-fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack() {
-    let handle = std::thread::Builder::new()
-        .stack_size(1024 * 1024)
-        .spawn(|| {
-            let (mut s, _) = new_session();
-            // Nested `Array.map` inside template `array: { map }` inside `while`
-            // loop across thousands of iterations: exercises O(1) native stack
-            // continuation dispatch and bounded GC heap collection.
-            let src = r#"
+fn runs_nested_higher_order_and_template_map_callbacks() {
+    let handle = spawn_evaluator(|| {
+        let (mut s, _) = new_session();
+        // Nested `Array.map` inside template `array: { map }` inside `while`
+        // loop across thousands of iterations: exercises calls from built-ins,
+        // and bounded GC heap collection.
+        let src = r#"
                 let total = 0
                 let i = 0
                 while (i < 500) {
@@ -2998,28 +3164,28 @@ fn runs_nested_higher_order_and_template_map_callbacks_iteratively_on_1mib_stack
                 }
                 => total
             "#;
-            let res = s
-                .eval(src, Some("program"), ParseMode::Eval)
-                .expect("iterative higher-order + template loop succeeds")
-                .unwrap();
-            assert_eq!(
-                stringify_runtime_debug(&res, Layout::Compact).unwrap(),
-                "2000"
-            );
-            let (live_funcs, live_cells) = s.live_heap_counts();
-            assert!(
-                live_funcs < 2048,
-                "expected bounded live_funcs after GC, got {live_funcs}"
-            );
-            assert!(
-                live_cells < 2048,
-                "expected bounded live_cells after GC, got {live_cells}"
-            );
-        })
-        .expect("spawn 1 MiB thread");
+        let res = s
+            .eval(src, Some("program"), ParseMode::Eval)
+            .expect("iterative higher-order + template loop succeeds")
+            .unwrap();
+        assert_eq!(
+            stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+            "2000"
+        );
+        let (live_funcs, live_cells) = s.live_heap_counts();
+        assert!(
+            live_funcs < 2048,
+            "expected bounded live_funcs after GC, got {live_funcs}"
+        );
+        assert!(
+            live_cells < 2048,
+            "expected bounded live_cells after GC, got {live_cells}"
+        );
+    })
+    .expect("the thread starts");
     handle
         .join()
-        .expect("1 MiB thread ran higher-order + template callbacks cleanly");
+        .expect("the thread ran higher-order + template callbacks cleanly");
 }
 
 #[test]
@@ -3295,54 +3461,56 @@ fn f() => #ident("break return").break(3)
 
 #[test]
 fn intrinsics_message_preserves_container_identity_and_validates_keywords_before_holes() {
-    let wrap = |inner: &str, depth: usize| -> String {
-        let mut s = String::with_capacity(inner.len() + depth * 2);
-        for _ in 0..depth {
-            s.push('[');
-        }
-        s.push_str(inner);
-        for _ in 0..depth {
-            s.push(']');
-        }
-        s
-    };
+    on_evaluator_stack(|| {
+        let wrap = |inner: &str, depth: usize| -> String {
+            let mut s = String::with_capacity(inner.len() + depth * 2);
+            for _ in 0..depth {
+                s.push('[');
+            }
+            s.push_str(inner);
+            for _ in 0..depth {
+                s.push(']');
+            }
+            s
+        };
 
-    // Container identity at 512 wrappers (`:==:` succeeds only via Arc identity).
-    let deep_a = wrap("a", 512);
-    let deep_m_args = wrap("m.args", 512);
-    let deep_kw = wrap("kw", 512);
-    let deep_m_kw = wrap("m.keywords", 512);
+        // Container identity at 512 wrappers (`:==:` succeeds only via Arc identity).
+        let deep_a = wrap("a", 512);
+        let deep_m_args = wrap("m.args", 512);
+        let deep_kw = wrap("kw", 512);
+        let deep_m_kw = wrap("m.keywords", 512);
 
-    for src in [
-        format!(
-            "const a = [1]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
-        ),
-        format!(
-            "const kw = {{ k: 1 }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
-        ),
-        format!(
-            "const a = [Int]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
-        ),
-        format!(
-            "const kw = {{ k: Int }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
-        ),
-        format!(
-            "const m = #.foo(Int, k: Int); => {deep_m_args} :==: {deep_m_args} && {deep_m_kw} :==: {deep_m_kw}"
-        ),
-    ] {
-        assert_eq!(
-            eval_debug(&src, ParseMode::Program).0.as_deref(),
-            Some("true"),
-            "failed container identity check: {src}"
+        for src in [
+            format!(
+                "const a = [1]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
+            ),
+            format!(
+                "const kw = {{ k: 1 }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
+            ),
+            format!(
+                "const a = [Int]; const m = intrinsics.message(@m, a); => {deep_a} :==: {deep_m_args}"
+            ),
+            format!(
+                "const kw = {{ k: Int }}; const m = intrinsics.message(@m, [], kw); => {deep_kw} :==: {deep_m_kw}"
+            ),
+            format!(
+                "const m = #.foo(Int, k: Int); => {deep_m_args} :==: {deep_m_args} && {deep_m_kw} :==: {deep_m_kw}"
+            ),
+        ] {
+            assert_eq!(
+                eval_debug(&src, ParseMode::Program).0.as_deref(),
+                Some("true"),
+                "failed container identity check: {src}"
+            );
+        }
+
+        // Keywords class check precedes hole scanning in `args`.
+        let err = eval_err_msg("intrinsics.message(@m, [hole], 1)", ParseMode::Eval);
+        assert!(
+            err.ends_with("Keyword arguments must be a `Record`; got a value of class `Int`."),
+            "expected keywords class error before hole error, got: {err}"
         );
-    }
-
-    // Keywords class check precedes hole scanning in `args`.
-    let err = eval_err_msg("intrinsics.message(@m, [hole], 1)", ParseMode::Eval);
-    assert!(
-        err.ends_with("Keyword arguments must be a `Record`; got a value of class `Int`."),
-        "expected keywords class error before hole error, got: {err}"
-    );
+    });
 }
 
 #[test]
@@ -3696,67 +3864,68 @@ fn record_literals_compare_no_values() {
 
 #[test]
 fn runtime_pickle_catalog_rendering_wtf8_stack_paths_cached_stack_and_initial_iotas() {
-    // 1. Runtime pickle with an extra non-data field still renders through the
-    //    catalog (`#core.problem.DivisionByZero@1 { extra: Int }` -> "Division by zero.").
-    let msg = eval_err_msg(
-        "throw #core.problem.DivisionByZero@1 { extra: Int }",
-        ParseMode::Eval,
-    );
-    assert!(
-        msg.ends_with(": Division by zero."),
-        "expected catalog rendering for runtime pickle, got: {msg}"
-    );
+    on_evaluator_stack(|| {
+        // 1. Runtime pickle with an extra non-data field still renders through the
+        //    catalog (`#core.problem.DivisionByZero@1 { extra: Int }` -> "Division by zero.").
+        let msg = eval_err_msg(
+            "throw #core.problem.DivisionByZero@1 { extra: Int }",
+            ParseMode::Eval,
+        );
+        assert!(
+            msg.ends_with(": Division by zero."),
+            "expected catalog rendering for runtime pickle, got: {msg}"
+        );
 
-    // 1b. Self-located `NotWellFormed@1` falling back to its compact debug form
-    //     must NOT prepend a `program:...:` throw-site prefix.
-    let nwf_msg = eval_err_msg(
-        r#"throw #core.problem.NotWellFormed@1 { message: "Oops.", line: 1, extra: Int }"#,
-        ParseMode::Eval,
-    );
-    assert_eq!(
-        nwf_msg,
-        r#"#core.problem.NotWellFormed@1{extra:#Class(Int),line:1,message:"Oops."}"#
-    );
+        // 1b. Self-located `NotWellFormed@1` falling back to its compact debug form
+        //     must NOT prepend a `program:...:` throw-site prefix.
+        let nwf_msg = eval_err_msg(
+            r#"throw #core.problem.NotWellFormed@1 { message: "Oops.", line: 1, extra: Int }"#,
+            ParseMode::Eval,
+        );
+        assert_eq!(
+            nwf_msg,
+            r#"#core.problem.NotWellFormed@1{extra:#Class(Int),line:1,message:"Oops."}"#
+        );
 
-    // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
-    //    both when thrown directly and when caught and rethrown.
-    let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;
-    let direct_msg = eval_err_msg(direct_src, ParseMode::Eval);
-    assert_eq!(direct_msg, r"\u{d800}@0: #a@1(1)");
+        // 2. Stack frame path containing an unpaired surrogate preserves `\u{d800}`
+        //    both when thrown directly and when caught and rethrown.
+        let direct_src = r#"throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }"#;
+        let direct_msg = eval_err_msg(direct_src, ParseMode::Eval);
+        assert_eq!(direct_msg, r"\u{d800}@0: #a@1(1)");
 
-    let rethrow_src = r#"
+        let rethrow_src = r#"
 try {
   throw { #a@1(1), stack: [{ span: { path: "\u{d800}", start: 0 } }] }
 } catch (e) {
   throw e
 }
 "#;
-    let rethrow_msg = eval_err_msg(rethrow_src, ParseMode::Program);
-    assert_eq!(rethrow_msg, r"\u{d800}@0: #a@1(1)");
+        let rethrow_msg = eval_err_msg(rethrow_src, ParseMode::Program);
+        assert_eq!(rethrow_msg, r"\u{d800}@0: #a@1(1)");
 
-    // 3. Repeated reads of a raw error's `.stack` return the exact same Array
-    //    value (`Arc` identity, surviving 512 array wrappers under `:==:`).
-    let wrap = |inner: &str, depth: usize| -> String {
-        let mut s = String::with_capacity(inner.len() + depth * 2);
-        for _ in 0..depth {
-            s.push('[');
-        }
-        s.push_str(inner);
-        for _ in 0..depth {
-            s.push(']');
-        }
-        s
-    };
-    let deep_s = wrap("e.stack", 512);
-    let stack_id_src = format!("=> try {{ 1 / 0 }} catch (e) {{ => {deep_s} :==: {deep_s} }}");
-    assert_eq!(
-        eval_debug(&stack_id_src, ParseMode::Program).0.as_deref(),
-        Some("true")
-    );
+        // 3. Repeated reads of a raw error's `.stack` return the exact same Array
+        //    value (`Arc` identity, surviving 512 array wrappers under `:==:`).
+        let wrap = |inner: &str, depth: usize| -> String {
+            let mut s = String::with_capacity(inner.len() + depth * 2);
+            for _ in 0..depth {
+                s.push('[');
+            }
+            s.push_str(inner);
+            for _ in 0..depth {
+                s.push(']');
+            }
+            s
+        };
+        let deep_s = wrap("e.stack", 512);
+        let stack_id_src = format!("=> try {{ 1 / 0 }} catch (e) {{ => {deep_s} :==: {deep_s} }}");
+        assert_eq!(
+            eval_debug(&stack_id_src, ParseMode::Program).0.as_deref(),
+            Some("true")
+        );
 
-    // 4. Initial iota sequence numbers are as the manual's page on `iota` has
-    //    them, whatever this implementation does not grant yet.
-    assert_eq!(
+        // 4. Initial iota sequence numbers are as the manual's page on `iota` has
+        //    them, whatever this implementation does not grant yet.
+        assert_eq!(
         eval_debug(
             "[intrinsics.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]",
             ParseMode::Eval,
@@ -3765,6 +3934,7 @@ try {
         .as_deref(),
         Some("[0,7,5,1,10]")
     );
+    });
 }
 
 #[test]
@@ -4078,328 +4248,330 @@ fn codex_review_2_pr212_regressions() {
 
 #[test]
 fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
-    // Item 1 & review-verify-11 item 2: hole in a spread after other positional
-    // arguments reports whole-list index and argument-list span (`(` through
-    // `)`) on calls, while a single spread on a call locates at the spread
-    // operand; message literals always locate at the whole literal (as a call
-    // of `intrinsics.message(...)`).
-    assert_eq!(
-        eval_err_msg("{a:1}.with(@b, ...[hole])", ParseMode::Eval),
-        "e:1:11-25: Arguments must not have holes; index 1 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg("fn f(a, -) => a; => f(1, ...[hole])", ParseMode::Eval),
-        "e:1:22-35: Arguments must not have holes; index 1 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg("#.m(1, ...[hole])", ParseMode::Eval),
-        "e:1:1-17: Arguments must not have holes; index 1 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg("#.m(1, 2, ...[3, hole])", ParseMode::Eval),
-        "e:1:1-23: Arguments must not have holes; index 3 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg("#.m(...[hole])", ParseMode::Eval),
-        "e:1:1-14: Arguments must not have holes; index 0 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg("#.(@m)(...[hole])", ParseMode::Eval),
-        "e:1:1-17: Arguments must not have holes; index 0 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg("#.(@m)(1, ...[hole])", ParseMode::Eval),
-        "e:1:1-20: Arguments must not have holes; index 1 is a hole."
-    );
-    assert_eq!(
-        eval_err_msg(
-            "fn f(a, -) => a; => f(1, ...intrinsics.emptyArray(4294967294))",
-            ParseMode::Eval,
-        ),
-        "e:1:22-62: Arguments must not have holes; index 1 is a hole."
-    );
-
-    // Item 2 & review-verify-11 item 3: `#.m(...a).args`, `#.m(...a, ...[]).args`,
-    // `#.m(?void, ...a).args`, and `#.m(...: k).keywords` preserve `a` and `k`
-    // themselves (same value past depth 512).
-    let wrap_512 = "fn N(v, n) => (n == 0) ? v : N([v], n - 1); fn W(v) => N(N(v, 256), 256)";
-    for expr in [
-        "const a = [[1]]; => W(a) :==: W(#.m(...a).args)",
-        "const a = [[1]]; => W(a) :==: W(#.m(...a, x: 1).args)",
-        "const a = [[1]]; => W(a) :==: W(#.m(...a, ...[]).args)",
-        "const a = [[1]]; => W(a) :==: W(#.m(?void, ...a).args)",
-        "const a = [[1]]; => W(a) :==: W(#.m(...[], ...a).args)",
-        "const k = { x: [1] }; => W(k) :==: W(#.m(...: k).keywords)",
-        "const k = { x: [1] }; => W(k) :==: W(#.m(...: k, ...: {}).keywords)",
-        "const k = { x: 1 }.without(@x); => W(k) :==: W(intrinsics.message(@m, [], k).keywords)",
-        "const a = [[1]]; const k = { x: [1] }; const m = #.m(...a, ...: k); => [W(a) :==: W(m.args), W(k) :==: W(m.keywords)]",
-    ] {
-        let src = format!("{wrap_512}; {expr}");
-        let (got, _) = eval_debug(&src, ParseMode::Eval);
-        let expected = if expr.ends_with(']') {
-            "[true,true]"
-        } else {
-            "true"
-        };
-        assert_eq!(got.as_deref(), Some(expected), "failed for: {expr}");
-    }
-    // `#.m(...: k)` lowers to `intrinsics.message(@m, [], {}.overlay(k as Record))`,
-    // and `{}.overlay(empty)` returns its `{}` receiver rather than `empty`, so
-    // an empty `k` is not the same object as `#.m(...: k).keywords` (matches JS).
-    assert_eq!(
-        eval_err_msg(
-            &format!(
-                "{wrap_512}; const k = {{ x: 1 }}.without(@x); => W(k) :==: W(#.m(...: k).keywords)"
-            ),
-            ParseMode::Eval,
-        ),
-        "e:1:110-142: Cannot compare the values: nesting too deep: more than 512 levels."
-    );
-
-    // review-verify-11 item 4: keyword arguments build as the record literal of
-    // the same entries (`record()`, whole-stretch evaluation order,
-    // 1,025-code-point computed key spans, and `?void` omitting length check).
-    assert_eq!(
-        eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
-        "e:1:4-20: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
-        "e:1:4-17: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
-        "e:1:17-19: Division by zero."
-    );
-    let long_key = "a".repeat(1025);
-    assert_eq!(
-        eval_err_msg(&format!("#.m((\"{long_key}\"): 1)"), ParseMode::Eval),
-        "e:1:4-1037: `symbol` too long: more than 1024 code points."
-    );
-    assert_eq!(
-        eval_err_msg(&format!("#.m((\"{long_key}\"): 1, k: ?2)"), ParseMode::Eval),
-        "e:1:5-1036: `symbol` too long: more than 1024 code points."
-    );
-    assert_eq!(
-        eval_err_msg(&format!("#.m(k: 1, (\"{long_key}\"): 1)"), ParseMode::Eval),
-        "e:1:4-1043: `symbol` too long: more than 1024 code points."
-    );
-    assert_eq!(
-        eval_err_msg(&format!("#.m((\"{long_key}\"): ?1)"), ParseMode::Eval),
-        "e:1:4-1038: `symbol` too long: more than 1024 code points."
-    );
-    assert_eq!(
-        eval_debug(&format!("#.m((\"{long_key}\"): ?void)"), ParseMode::Eval)
-            .0
-            .as_deref(),
-        Some("#.m()")
-    );
-
-    // Built-in method argument errors locate at the whole call, including with
-    // optional arguments, spreads, keyword spreads, and parenthesized args.
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(?1)", ParseMode::Eval),
-        "e:1:1-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(?void, 42, 2)", ParseMode::Eval),
-        "e:1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(?void, 42)", ParseMode::Eval),
-        "e:1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(42, 2, ...: {})", ParseMode::Eval),
-        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg(
-            "const r = { n: 1 }; => {a: 1}.with(?r[@n], 2)",
-            ParseMode::Eval
-        ),
-        "e:1:24-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(?void, (42), 2)", ParseMode::Eval),
-        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with((1), 2, ?void)", ParseMode::Eval),
-        "e:1:1-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(?void, 42, (2))", ParseMode::Eval),
-        "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("[1].concat((1), ?void)", ParseMode::Eval),
-        "e:1:1-22: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(((42)), 2, ?void)", ParseMode::Eval),
-        "e:1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with(( 1 ), 2, ?void)", ParseMode::Eval),
-        "e:1:1-28: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("intrinsics.record((1), 2, ...[])", ParseMode::Eval),
-        "e:1:1-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-    assert_eq!(
-        eval_err_msg("{a: 1}.with((42), 2)", ParseMode::Eval),
-        "e:1:1-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
-    );
-
-    // js-rulings-7 (#218): every unknown keyword is reported, in code-point
-    // key order, joined with `list_of`.
-    assert_eq!(
-        eval_err_msg("fn f() => 1; f(k: 1, j: 2)", ParseMode::Eval),
-        "e:1:14-26: Function `f` takes no keyword arguments `j` and `k`."
-    );
-    assert_eq!(
-        eval_err_msg("fn f() => 1; f(z: 1, k: 2, a: 3)", ParseMode::Eval),
-        "e:1:14-32: Function `f` takes no keyword arguments `a`, `k`, and `z`."
-    );
-    assert_eq!(
-        eval_err_msg("fn f(a: x) => x; f(k: 1, a: 1, j: 2)", ParseMode::Eval),
-        "e:1:18-36: Function `f` takes no keyword arguments `j` and `k`."
-    );
-    assert_eq!(
-        eval_err_msg("(fn () => 1)(k: 1, j: 2)", ParseMode::Eval),
-        "e:1:1-24: Function takes no keyword arguments `j` and `k`."
-    );
-    assert_eq!(
-        eval_err_msg("[1].concat(k: 1, j: 2)", ParseMode::Eval),
-        "e:1:1-22: Method `.concat()` takes no keyword arguments `j` and `k`."
-    );
-    assert_eq!(
-        eval_err_msg(
-            r#"fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)"#,
-            ParseMode::Eval,
-        ),
-        r#"e:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
-    );
-    assert_eq!(
-        eval_err_msg(
-            r#""abc".locate("b", zz: 1, from: 0, aa: 2)"#,
-            ParseMode::Eval
-        ),
-        "e:1:1-40: Method `.locate()` takes no keyword arguments `aa` and `zz`."
-    );
-    assert_eq!(
-        eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
-        "e:1:1-33: Template hole 1: a hole without a directive takes no keyword arguments `aa` and `zz`."
-    );
-    assert_eq!(
-        eval_err_msg(
-            r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
-            ParseMode::Eval
-        ),
-        "e:1:1-43: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
-    );
-    assert_eq!(
-        eval_err_msg(
-            r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
-            ParseMode::Eval
-        ),
-        "e:1:1-42: Template hole 1: directive `json` takes no keyword arguments `aa` and `zz`."
-    );
-    assert_eq!(
-        eval_err_msg(
-            r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
-            ParseMode::Eval,
-        ),
-        "e:1:1-44: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
-    );
-    assert_eq!(
-        eval_err_msg(
-            r#"intrinsics.interpolate(["", ""], {value: 1, zz: 2, aa: 3})"#,
-            ParseMode::Eval,
-        ),
-        "e:1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
-    );
-
-    // review-verify-11 item 1: many keyword arguments build in O(N log N)
-    // without quadratic record rebuilds.
-    let many_kws: String = (0..1_000)
-        .map(|i| format!("k{i}: {i}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let (got, _) = eval_debug(&format!("#.m({many_kws}).keywords.size"), ParseMode::Eval);
-    assert_eq!(got.as_deref(), Some("1000"));
-    let many_opt_kws: String = (0..1_000)
-        .map(|i| format!("k{i}: ?{i}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let (got, _) = eval_debug(
-        &format!("fn f(...: r) => r.size; => f({many_opt_kws})"),
-        ParseMode::Eval,
-    );
-    assert_eq!(got.as_deref(), Some("1000"));
-
-    // Item 6: `SourceStore.entries` drops dead `Weak` keys when error pins are
-    // cleared so repeated erroring REPL entries do not accumulate dead entries.
-    let (mut s, _) = new_session();
-    for i in 1..=500 {
-        let entry = format!("entry{i}");
-        let err = s.eval("1 / 0", Some(&entry), ParseMode::Repl).unwrap_err();
-        assert!(
-            s.format_error(&err, Some("1 / 0"), Some(&entry))
-                .contains("Division by zero.")
+    on_evaluator_stack(|| {
+        // Item 1 & review-verify-11 item 2: hole in a spread after other positional
+        // arguments reports whole-list index and argument-list span (`(` through
+        // `)`) on calls, while a single spread on a call locates at the spread
+        // operand; message literals always locate at the whole literal (as a call
+        // of `intrinsics.message(...)`).
+        assert_eq!(
+            eval_err_msg("{a:1}.with(@b, ...[hole])", ParseMode::Eval),
+            "e:1:11-25: Arguments must not have holes; index 1 is a hole."
         );
-    }
-    assert!(
-        s.source_map_len() <= 1,
-        "expected at most the latest pinned error in source map, got {}",
-        s.source_map_len()
-    );
-    s.eval("1 + 1", Some("entry501"), ParseMode::Repl).unwrap();
-    assert_eq!(
-        s.source_map_len(),
-        0,
-        "source map must drop dead weak entries once error pin is cleared"
-    );
+        assert_eq!(
+            eval_err_msg("fn f(a, -) => a; => f(1, ...[hole])", ParseMode::Eval),
+            "e:1:22-35: Arguments must not have holes; index 1 is a hole."
+        );
+        assert_eq!(
+            eval_err_msg("#.m(1, ...[hole])", ParseMode::Eval),
+            "e:1:1-17: Arguments must not have holes; index 1 is a hole."
+        );
+        assert_eq!(
+            eval_err_msg("#.m(1, 2, ...[3, hole])", ParseMode::Eval),
+            "e:1:1-23: Arguments must not have holes; index 3 is a hole."
+        );
+        assert_eq!(
+            eval_err_msg("#.m(...[hole])", ParseMode::Eval),
+            "e:1:1-14: Arguments must not have holes; index 0 is a hole."
+        );
+        assert_eq!(
+            eval_err_msg("#.(@m)(...[hole])", ParseMode::Eval),
+            "e:1:1-17: Arguments must not have holes; index 0 is a hole."
+        );
+        assert_eq!(
+            eval_err_msg("#.(@m)(1, ...[hole])", ParseMode::Eval),
+            "e:1:1-20: Arguments must not have holes; index 1 is a hole."
+        );
+        assert_eq!(
+            eval_err_msg(
+                "fn f(a, -) => a; => f(1, ...intrinsics.emptyArray(4294967294))",
+                ParseMode::Eval,
+            ),
+            "e:1:22-62: Arguments must not have holes; index 1 is a hole."
+        );
 
-    // review-verify-11 item 7: reassigning/replacing functions across thousands
-    // of REPL entries keeps live heap counts and retained sources strictly
-    // bounded.
-    let (mut s2, _) = new_session();
-    s2.eval("let f = fn (x) => x", Some("entry0"), ParseMode::Repl)
-        .unwrap();
-    for i in 1..=3_000 {
-        let entry = format!("entry{i}");
-        let src = format!("f = fn (x) => x + {i}");
-        s2.eval(&src, Some(&entry), ParseMode::Repl).unwrap();
-    }
-    let (live_funcs, live_cells) = s2.live_heap_counts();
-    assert!(
-        live_funcs <= 1024,
-        "expected bounded live_funcs after 3000 redefinitions, got {live_funcs}"
-    );
-    assert_eq!(live_cells, 1);
-    assert!(
-        s2.source_map_len() <= 1024,
-        "expected bounded source_map_len after 3000 redefinitions, got {}",
-        s2.source_map_len()
-    );
-    for i in 3_001..=6_000 {
-        let entry = format!("entry{i}");
-        let src = format!("fn (x) => x + {i}");
-        s2.eval(&src, Some(&entry), ParseMode::Repl).unwrap();
-    }
-    let (live_funcs2, _) = s2.live_heap_counts();
-    assert!(
-        live_funcs2 <= 1024,
-        "expected bounded live_funcs after 3000 anon fns, got {live_funcs2}"
-    );
-    assert!(
-        s2.source_map_len() <= 1024,
-        "expected bounded source_map_len after 3000 anon fns, got {}",
-        s2.source_map_len()
-    );
+        // Item 2 & review-verify-11 item 3: `#.m(...a).args`, `#.m(...a, ...[]).args`,
+        // `#.m(?void, ...a).args`, and `#.m(...: k).keywords` preserve `a` and `k`
+        // themselves (same value past depth 512).
+        let wrap_512 = "fn N(v, n) => (n == 0) ? v : N([v], n - 1); fn W(v) => N(N(v, 256), 256)";
+        for expr in [
+            "const a = [[1]]; => W(a) :==: W(#.m(...a).args)",
+            "const a = [[1]]; => W(a) :==: W(#.m(...a, x: 1).args)",
+            "const a = [[1]]; => W(a) :==: W(#.m(...a, ...[]).args)",
+            "const a = [[1]]; => W(a) :==: W(#.m(?void, ...a).args)",
+            "const a = [[1]]; => W(a) :==: W(#.m(...[], ...a).args)",
+            "const k = { x: [1] }; => W(k) :==: W(#.m(...: k).keywords)",
+            "const k = { x: [1] }; => W(k) :==: W(#.m(...: k, ...: {}).keywords)",
+            "const k = { x: 1 }.without(@x); => W(k) :==: W(intrinsics.message(@m, [], k).keywords)",
+            "const a = [[1]]; const k = { x: [1] }; const m = #.m(...a, ...: k); => [W(a) :==: W(m.args), W(k) :==: W(m.keywords)]",
+        ] {
+            let src = format!("{wrap_512}; {expr}");
+            let (got, _) = eval_debug(&src, ParseMode::Eval);
+            let expected = if expr.ends_with(']') {
+                "[true,true]"
+            } else {
+                "true"
+            };
+            assert_eq!(got.as_deref(), Some(expected), "failed for: {expr}");
+        }
+        // `#.m(...: k)` lowers to `intrinsics.message(@m, [], {}.overlay(k as Record))`,
+        // and `{}.overlay(empty)` returns its `{}` receiver rather than `empty`, so
+        // an empty `k` is not the same object as `#.m(...: k).keywords` (matches JS).
+        assert_eq!(
+            eval_err_msg(
+                &format!(
+                    "{wrap_512}; const k = {{ x: 1 }}.without(@x); => W(k) :==: W(#.m(...: k).keywords)"
+                ),
+                ParseMode::Eval,
+            ),
+            "e:1:110-142: Cannot compare the values: nesting too deep: more than 512 levels."
+        );
+
+        // review-verify-11 item 4: keyword arguments build as the record literal of
+        // the same entries (`record()`, whole-stretch evaluation order,
+        // 1,025-code-point computed key spans, and `?void` omitting length check).
+        assert_eq!(
+            eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
+            "e:1:4-20: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
+            "e:1:4-17: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
+            "e:1:17-19: Division by zero."
+        );
+        let long_key = "a".repeat(1025);
+        assert_eq!(
+            eval_err_msg(&format!("#.m((\"{long_key}\"): 1)"), ParseMode::Eval),
+            "e:1:4-1037: `symbol` too long: more than 1024 code points."
+        );
+        assert_eq!(
+            eval_err_msg(&format!("#.m((\"{long_key}\"): 1, k: ?2)"), ParseMode::Eval),
+            "e:1:5-1036: `symbol` too long: more than 1024 code points."
+        );
+        assert_eq!(
+            eval_err_msg(&format!("#.m(k: 1, (\"{long_key}\"): 1)"), ParseMode::Eval),
+            "e:1:4-1043: `symbol` too long: more than 1024 code points."
+        );
+        assert_eq!(
+            eval_err_msg(&format!("#.m((\"{long_key}\"): ?1)"), ParseMode::Eval),
+            "e:1:4-1038: `symbol` too long: more than 1024 code points."
+        );
+        assert_eq!(
+            eval_debug(&format!("#.m((\"{long_key}\"): ?void)"), ParseMode::Eval)
+                .0
+                .as_deref(),
+            Some("#.m()")
+        );
+
+        // Built-in method argument errors locate at the whole call, including with
+        // optional arguments, spreads, keyword spreads, and parenthesized args.
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(?1)", ParseMode::Eval),
+            "e:1:1-15: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(?void, 42, 2)", ParseMode::Eval),
+            "e:1:1-25: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(?void, 42)", ParseMode::Eval),
+            "e:1:1-22: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(42, 2, ...: {})", ParseMode::Eval),
+            "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg(
+                "const r = { n: 1 }; => {a: 1}.with(?r[@n], 2)",
+                ParseMode::Eval
+            ),
+            "e:1:24-45: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(?void, (42), 2)", ParseMode::Eval),
+            "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with((1), 2, ?void)", ParseMode::Eval),
+            "e:1:1-26: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(?void, 42, (2))", ParseMode::Eval),
+            "e:1:1-27: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("[1].concat((1), ?void)", ParseMode::Eval),
+            "e:1:1-22: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(((42)), 2, ?void)", ParseMode::Eval),
+            "e:1:1-29: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with(( 1 ), 2, ?void)", ParseMode::Eval),
+            "e:1:1-28: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("intrinsics.record((1), 2, ...[])", ParseMode::Eval),
+            "e:1:1-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+        assert_eq!(
+            eval_err_msg("{a: 1}.with((42), 2)", ParseMode::Eval),
+            "e:1:1-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
+        );
+
+        // js-rulings-7 (#218): every unknown keyword is reported, in code-point
+        // key order, joined with `list_of`.
+        assert_eq!(
+            eval_err_msg("fn f() => 1; f(k: 1, j: 2)", ParseMode::Eval),
+            "e:1:14-26: Function `f` takes no keyword arguments `j` and `k`."
+        );
+        assert_eq!(
+            eval_err_msg("fn f() => 1; f(z: 1, k: 2, a: 3)", ParseMode::Eval),
+            "e:1:14-32: Function `f` takes no keyword arguments `a`, `k`, and `z`."
+        );
+        assert_eq!(
+            eval_err_msg("fn f(a: x) => x; f(k: 1, a: 1, j: 2)", ParseMode::Eval),
+            "e:1:18-36: Function `f` takes no keyword arguments `j` and `k`."
+        );
+        assert_eq!(
+            eval_err_msg("(fn () => 1)(k: 1, j: 2)", ParseMode::Eval),
+            "e:1:1-24: Function takes no keyword arguments `j` and `k`."
+        );
+        assert_eq!(
+            eval_err_msg("[1].concat(k: 1, j: 2)", ParseMode::Eval),
+            "e:1:1-22: Method `.concat()` takes no keyword arguments `j` and `k`."
+        );
+        assert_eq!(
+            eval_err_msg(
+                r#"fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)"#,
+                ParseMode::Eval,
+            ),
+            r#"e:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
+        );
+        assert_eq!(
+            eval_err_msg(
+                r#""abc".locate("b", zz: 1, from: 0, aa: 2)"#,
+                ParseMode::Eval
+            ),
+            "e:1:1-40: Method `.locate()` takes no keyword arguments `aa` and `zz`."
+        );
+        assert_eq!(
+            eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
+            "e:1:1-33: Template hole 1: a hole without a directive takes no keyword arguments `aa` and `zz`."
+        );
+        assert_eq!(
+            eval_err_msg(
+                r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
+                ParseMode::Eval
+            ),
+            "e:1:1-43: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
+        );
+        assert_eq!(
+            eval_err_msg(
+                r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
+                ParseMode::Eval
+            ),
+            "e:1:1-42: Template hole 1: directive `json` takes no keyword arguments `aa` and `zz`."
+        );
+        assert_eq!(
+            eval_err_msg(
+                r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
+                ParseMode::Eval,
+            ),
+            "e:1:1-44: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
+        );
+        assert_eq!(
+            eval_err_msg(
+                r#"intrinsics.interpolate(["", ""], {value: 1, zz: 2, aa: 3})"#,
+                ParseMode::Eval,
+            ),
+            "e:1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
+        );
+
+        // review-verify-11 item 1: many keyword arguments build in O(N log N)
+        // without quadratic record rebuilds.
+        let many_kws: String = (0..1_000)
+            .map(|i| format!("k{i}: {i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let (got, _) = eval_debug(&format!("#.m({many_kws}).keywords.size"), ParseMode::Eval);
+        assert_eq!(got.as_deref(), Some("1000"));
+        let many_opt_kws: String = (0..1_000)
+            .map(|i| format!("k{i}: ?{i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let (got, _) = eval_debug(
+            &format!("fn f(...: r) => r.size; => f({many_opt_kws})"),
+            ParseMode::Eval,
+        );
+        assert_eq!(got.as_deref(), Some("1000"));
+
+        // Item 6: `SourceStore.entries` drops dead `Weak` keys when error pins are
+        // cleared so repeated erroring REPL entries do not accumulate dead entries.
+        let (mut s, _) = new_session();
+        for i in 1..=500 {
+            let entry = format!("entry{i}");
+            let err = s.eval("1 / 0", Some(&entry), ParseMode::Repl).unwrap_err();
+            assert!(
+                s.format_error(&err, Some("1 / 0"), Some(&entry))
+                    .contains("Division by zero.")
+            );
+        }
+        assert!(
+            s.source_map_len() <= 1,
+            "expected at most the latest pinned error in source map, got {}",
+            s.source_map_len()
+        );
+        s.eval("1 + 1", Some("entry501"), ParseMode::Repl).unwrap();
+        assert_eq!(
+            s.source_map_len(),
+            0,
+            "source map must drop dead weak entries once error pin is cleared"
+        );
+
+        // review-verify-11 item 7: reassigning/replacing functions across thousands
+        // of REPL entries keeps live heap counts and retained sources strictly
+        // bounded.
+        let (mut s2, _) = new_session();
+        s2.eval("let f = fn (x) => x", Some("entry0"), ParseMode::Repl)
+            .unwrap();
+        for i in 1..=3_000 {
+            let entry = format!("entry{i}");
+            let src = format!("f = fn (x) => x + {i}");
+            s2.eval(&src, Some(&entry), ParseMode::Repl).unwrap();
+        }
+        let (live_funcs, live_cells) = s2.live_heap_counts();
+        assert!(
+            live_funcs <= 1024,
+            "expected bounded live_funcs after 3000 redefinitions, got {live_funcs}"
+        );
+        assert_eq!(live_cells, 1);
+        assert!(
+            s2.source_map_len() <= 1024,
+            "expected bounded source_map_len after 3000 redefinitions, got {}",
+            s2.source_map_len()
+        );
+        for i in 3_001..=6_000 {
+            let entry = format!("entry{i}");
+            let src = format!("fn (x) => x + {i}");
+            s2.eval(&src, Some(&entry), ParseMode::Repl).unwrap();
+        }
+        let (live_funcs2, _) = s2.live_heap_counts();
+        assert!(
+            live_funcs2 <= 1024,
+            "expected bounded live_funcs after 3000 anon fns, got {live_funcs2}"
+        );
+        assert!(
+            s2.source_map_len() <= 1024,
+            "expected bounded source_map_len after 3000 anon fns, got {}",
+            s2.source_map_len()
+        );
+    });
 }
 
 #[test]
@@ -5280,12 +5452,10 @@ fn core_guards_constructors_deep_nesting_and_errors() {
         r#"[true,false,true,true,true,false,true,false,@isEven,true,false]"#
     );
 
-    // Deep nested `arrayOf` and `union` evaluate iteratively on a 1 MiB stack.
-    let handle = std::thread::Builder::new()
-        .stack_size(1024 * 1024)
-        .spawn(|| {
-            let (res, _) = eval_debug(
-                r#"
+    // Deeply nested `arrayOf` and `union`.
+    let handle = spawn_evaluator(|| {
+        let (res, _) = eval_debug(
+            r#"
                 import { arrayOf, exact, union } from core:guards
                 let g = Int
                 let val = 7
@@ -5303,11 +5473,11 @@ fn core_guards_constructors_deep_nesting_and_errors() {
                 }
                 => [g.accepts(val), u.accepts(199), u.accepts(200)]
                 "#,
-                ParseMode::Program,
-            );
-            assert_eq!(res.unwrap(), "[true,true,false]");
-        })
-        .unwrap();
+            ParseMode::Program,
+        );
+        assert_eq!(res.unwrap(), "[true,true,false]");
+    })
+    .unwrap();
     handle.join().unwrap();
 }
 
@@ -6124,7 +6294,7 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
 
 #[test]
 fn builtin_stack_frames_rules_and_location_of_error() {
-    // Rule 1: built-in method/function/operator/literal errors have the
+    // Errors in built-in methods, functions, operators, and literals have the
     // built-in frame first; `locationOf(e)` locates at the first non-built-in
     // frame (or `void` for `NotWellFormed` / all-built-in stacks).
     let src = r#"
@@ -7514,6 +7684,16 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
             r#"(new (class { public "op as"(cls) => new (work(cls))(make(1)) })() as vatOf(`class C { const f; constructor(f) {}; public give() => f }; => C`)).give()()"#,
             "1",
         ),
+        (
+            "item and guards of `.assertAccepts()`",
+            "(fn () { const f = make(1); union(from(fn (-) => work(false)), from(fn (g) => g() == f())).assertAccepts(make(1)); return 1 })()",
+            "1",
+        ),
+        (
+            "elements in `.assertAccepts()`",
+            "(fn () { arrayOf(from(fn (f) => work(f() > 0))).assertAccepts([make(1), make(2), make(3)]); return 1 })()",
+            "1",
+        ),
         // Definitions, and vats.
         (
             "functions and classes which refer to each other",
@@ -7523,6 +7703,11 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
         (
             "vat, as it is made",
             "vatOf(`const f = (fn (n) => fn () => n)(1); let i = 0; while (i < 3) { i = [i + 1].length + i }; => fn () => f()`)()",
+            "1",
+        ),
+        (
+            "what a vat is granted, as a module loads",
+            r#"vats.make(flanCode.parse("import { overlayPalette } from core:tty; => [f, overlayPalette][0]"), grant: { f: make(1) }).init()()"#,
             "1",
         ),
         (

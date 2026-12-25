@@ -276,8 +276,11 @@ fi
 
 if (( doWasm )); then
     use-dev-setup
+    # 16 MiB of stack is what a debug build needs for the depths which the suite
+    # tests. A release build does with 2 MiB.
     run-against 'Rust (WASM)' '' \
-        wasmtime run "${outDir}/flan-rust/fvi.wasm" \
+        wasmtime run -W max-wasm-stack=16777216,async-stack-size=18874368 \
+        --env FLAN_WASM_STACK=16777216 "${outDir}/flan-rust/fvi.wasm" \
     || (( errors++ ))
 fi
 
