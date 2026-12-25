@@ -194,6 +194,11 @@ $ flan --eval "$(cat importMake.flan)"
     path: "nowhere",
     start: 40
   },
+  useInGuard: {
+    length: 2,
+    path: "elsewhere",
+    start: 60
+  },
   useInPart: {
     length: 5,
     path: "nowhere",

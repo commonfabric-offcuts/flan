@@ -36,6 +36,12 @@ const use   = { start: 40, length: 1 }
 const outer = #core.flan.ast.IsVoid@1 {
   expr: ref(), span: { start: 38, length: 5 }
 }
+const check = #core.flan.ast.GuardCheck@1 {
+  expr: #core.flan.ast.Literal@1 { value: 1 },
+  guard: #core.flan.ast.OptionalGuard@1 {
+    guard: ref(), span: { path: "elsewhere", start: 60, length: 2 }
+  }
+}
 
 => {
   source:          spanOf(program(noSource, ref(span: use))),
@@ -45,6 +51,7 @@ const outer = #core.flan.ast.IsVoid@1 {
   nameSpanned:     spanOf(program(spanned, ref(span: use), span: whole)),
   use:             spanOf(program(inSpace, ref(span: use), span: whole)),
   useInPart:       spanOf(program(inSpace, outer, span: whole)),
+  useInGuard:      spanOf(program(inSpace, check, span: whole)),
   firstUse:        spanOf(program(inSpace, blockOf(ref(), ref(span: use)))),
   firstInProgram:  spanOf(
     program(inSpace, blockOf(ref(), ref(span: use)), span: whole)),
