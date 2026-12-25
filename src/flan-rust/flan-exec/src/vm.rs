@@ -133,7 +133,6 @@ impl ClassEnv {
     }
 }
 
-
 /// The name of a built-in, which is made into a string only for a stack trace.
 #[derive(Clone)]
 enum BuiltInName {
@@ -333,10 +332,7 @@ impl CoercionTarget {
                 .unwrap_or_else(|| Wtf8String::from("Forwarder")),
         }
     }
-
 }
-
-
 
 /// Result of running a root [`CodeUnit`].
 pub(crate) struct RootRunResult {
@@ -344,15 +340,10 @@ pub(crate) struct RootRunResult {
     pub(crate) root_locals: Vec<LocalSlot>,
 }
 
-
-
-
 enum DefRunCreated {
     Fn(FuncId),
     Class(UserClassId),
 }
-
-
 
 /// How a built-in `Guard` check was entered: either directly via
 /// `guard.accepts(...)` / `guard.assertAccepts(...)`, or implicitly by the
@@ -415,8 +406,6 @@ impl GuardCallMode {
     }
 }
 
-
-
 /// What a [`CompiledExpr::RecordChain`] has made so far.
 enum RecordChainAcc {
     /// A record which there was already.
@@ -460,9 +449,22 @@ impl RecordChainAcc {
 
 }
 
+impl Stop {
 
+}
+
+impl From<EvalError> for Stop {
+}
 
 impl<'a> Vm<'a> {
+
+    // -----------------------------------------------------------------------
+    // What evaluation holds, and how much of the machine's stack it takes
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Errors: where they are, and their stacks
+    // -----------------------------------------------------------------------
 
     /// Relocates an uncaught runtime error arising inside system Flan (called
     /// from user code) to the first non-built-in frame's span, matching JS
@@ -583,6 +585,125 @@ impl<'a> Vm<'a> {
         }
         rebuilt.expect("chain had at least one error")
     }
+
+    fn capture_stack(&self, span: Option<Span>, built_ins: BuiltInFrames) -> Vec<RawStackFrame> {
+        let base = self.active_vat_call_base();
+        // A transparent frame is left out, matching JS `ClassExec` (which runs such a
+        // constructor without pushing an activation frame onto `Frames`).
+        let visible: Vec<usize> = (base..self.call_stack.len())
+            .filter(|&i| !self.call_stack[i].is_transparent)
+            .collect();
+        let Some(&top_idx) = visible.last() else {
+            let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
+            if base == 0 || span.as_ref().is_some_and(span_non_empty) {
+                frames.push(RawStackFrame {
+                    span,
+                    name: None,
+                    built_in: false,
+                });
+            }
+            return frames;
+        };
+        // The frame of what `call_stack[frame_idx]` is running, which is at `span`.
+        let raw_frame = |frame_idx: usize, span: Option<Span>| {
+            let frame = &self.call_stack[frame_idx];
+            RawStackFrame {
+                span,
+                name: frame
+                    .func_id
+                    .and_then(|fid| self.heap.func(fid).name.clone())
+                    .or_else(|| frame.method_name.clone()),
+                built_in: frame.code.is_internal,
+            }
+        };
+        let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
+        frames.push(raw_frame(top_idx, span));
+        for pair in visible.windows(2).rev() {
+            let (caller_idx, callee_idx) = (pair[0], pair[1]);
+            let callee = &self.call_stack[callee_idx];
+            if callee.is_outermost {
+                break;
+            }
+            frames.extend(callee.built_ins.to_raw());
+            let call_span = self.span_in_frame(callee_idx - 1, callee.call_site);
+            frames.push(raw_frame(caller_idx, Some(call_span)));
+        }
+        frames
+    }
+
+    fn make_error_object(
+        &mut self,
+        problem: RuntimeValue,
+        cause: Option<Arc<ErrorObject>>,
+        stack: ErrorStack,
+    ) -> Arc<ErrorObject> {
+        let iota = self.alloc_iota_id();
+        Arc::new(ErrorObject::in_vat(
+            iota,
+            self.current_vat,
+            problem,
+            cause,
+            stack,
+        ))
+    }
+
+    /// Makes the `Error` of a problem which the system raises. It takes its number once it
+    /// leaves the function it arose in, or is caught, and none if a `finally` goes
+    /// elsewhere first.
+    fn make_raised_error(&self, problem: RuntimeValue, stack: ErrorStack) -> Arc<ErrorObject> {
+        let id = system_iotas::INTERNAL_ID;
+        Arc::new(ErrorObject::in_vat(
+            id,
+            self.current_vat,
+            problem,
+            None,
+            stack,
+        ))
+    }
+
+    fn end_interrupted_vats(&mut self) {
+        let mut interrupted: Vec<VatId> = Vec::new();
+        for cont in self.cont_stack.iter().rev() {
+            if let Cont::VatCall(call) = cont
+                && call.callee_vat != VatId::ROOT
+                && !interrupted.contains(&call.callee_vat)
+            {
+                interrupted.push(call.callee_vat);
+            }
+        }
+        // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
+        // before releasing any children so nested call-chain vats do not get
+        // overwritten with `EndedByController`.
+        for &vid in &interrupted {
+            self.vats.mark_interrupted(vid);
+        }
+        // Pass 2: release each marked vat and end its idle descendants with
+        // `EndedByController`.
+        for &vid in &interrupted {
+            end_vat_tree(
+                self.vats,
+                self.heap,
+                vid,
+                VatEnding::new(Problem::EndedByInterrupt {}, Vec::new()),
+            );
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Expressions
+    //
+    // Each kind which has parts to evaluate has a method of its own, and those are
+    // `#[inline(never)]`, as `eval()` would otherwise take the room on the stack of all of
+    // them at each level.
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Blocks and statements
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // `try` and `throw`
+    // -----------------------------------------------------------------------
 
     fn read_cell_val(
         &self,
@@ -923,108 +1044,37 @@ impl<'a> Vm<'a> {
         caps
     }
 
-    fn capture_stack(&self, span: Option<Span>, built_ins: BuiltInFrames) -> Vec<RawStackFrame> {
-        let base = self.active_vat_call_base();
-        // A transparent frame is left out, matching JS `ClassExec` (which runs such a
-        // constructor without pushing an activation frame onto `Frames`).
-        let visible: Vec<usize> = (base..self.call_stack.len())
-            .filter(|&i| !self.call_stack[i].is_transparent)
-            .collect();
-        let Some(&top_idx) = visible.last() else {
-            let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
-            if base == 0 || span.as_ref().is_some_and(span_non_empty) {
-                frames.push(RawStackFrame {
-                    span,
-                    name: None,
-                    built_in: false,
-                });
-            }
-            return frames;
-        };
-        // The frame of what `call_stack[frame_idx]` is running, which is at `span`.
-        let raw_frame = |frame_idx: usize, span: Option<Span>| {
-            let frame = &self.call_stack[frame_idx];
-            RawStackFrame {
-                span,
-                name: frame
-                    .func_id
-                    .and_then(|fid| self.heap.func(fid).name.clone())
-                    .or_else(|| frame.method_name.clone()),
-                built_in: frame.code.is_internal,
-            }
-        };
-        let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
-        frames.push(raw_frame(top_idx, span));
-        for pair in visible.windows(2).rev() {
-            let (caller_idx, callee_idx) = (pair[0], pair[1]);
-            let callee = &self.call_stack[callee_idx];
-            if callee.is_outermost {
-                break;
-            }
-            frames.extend(callee.built_ins.to_raw());
-            let call_span = self.span_in_frame(callee_idx - 1, callee.call_site);
-            frames.push(raw_frame(caller_idx, Some(call_span)));
-        }
-        frames
-    }
+    // -----------------------------------------------------------------------
+    // Operators, getters, and calls
+    // -----------------------------------------------------------------------
 
-    fn make_error_object(
-        &mut self,
-        problem: RuntimeValue,
-        cause: Option<Arc<ErrorObject>>,
-        stack: ErrorStack,
-    ) -> Arc<ErrorObject> {
-        let iota = self.alloc_iota_id();
-        Arc::new(ErrorObject::in_vat(
-            iota,
-            self.current_vat,
-            problem,
-            cause,
-            stack,
-        ))
-    }
+    // -----------------------------------------------------------------------
+    // Guards
+    // -----------------------------------------------------------------------
 
-    /// Makes the `Error` of a problem which the system raises. It takes its number once it
-    /// leaves the function it arose in, or is caught, and none if a `finally` goes
-    /// elsewhere first.
-    fn make_raised_error(&self, problem: RuntimeValue, stack: ErrorStack) -> Arc<ErrorObject> {
-        let id = system_iotas::INTERNAL_ID;
-        Arc::new(ErrorObject::in_vat(
-            id,
-            self.current_vat,
-            problem,
-            None,
-            stack,
-        ))
-    }
+    // -----------------------------------------------------------------------
+    // Methods which visit a collection's elements
+    // -----------------------------------------------------------------------
 
-    fn end_interrupted_vats(&mut self) {
-        let mut interrupted: Vec<VatId> = Vec::new();
-        for cont in self.cont_stack.iter().rev() {
-            if let Cont::VatCall(call) = cont
-                && call.callee_vat != VatId::ROOT
-                && !interrupted.contains(&call.callee_vat)
-            {
-                interrupted.push(call.callee_vat);
-            }
-        }
-        // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
-        // before releasing any children so nested call-chain vats do not get
-        // overwritten with `EndedByController`.
-        for &vid in &interrupted {
-            self.vats.mark_interrupted(vid);
-        }
-        // Pass 2: release each marked vat and end its idle descendants with
-        // `EndedByController`.
-        for &vid in &interrupted {
-            end_vat_tree(
-                self.vats,
-                self.heap,
-                vid,
-                VatEnding::new(Problem::EndedByInterrupt {}, Vec::new()),
-            );
-        }
-    }
+    // -----------------------------------------------------------------------
+    // Calls whose arguments are made as the program runs
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Templates (`intrinsics.interpolate`)
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Calls between vats
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Coercion
+    // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // Making functions and classes
+    // -----------------------------------------------------------------------
 
     /// Reads the receiver of a `super` form at `span`.
     fn read_super_locs(
@@ -1274,10 +1324,6 @@ impl<'a> Vm<'a> {
         Ok(self.make_error_object(problem, cause, error_stack))
     }
 
-    // -----------------------------------------------------------------------
-    // Templates (`intrinsics.interpolate`)
-    // -----------------------------------------------------------------------
-
     #[allow(clippy::too_many_arguments)]
     fn invoke_func_code(
         &mut self,
@@ -1304,10 +1350,6 @@ impl<'a> Vm<'a> {
             CallBuiltIns::none(),
         )
     }
-
-    // -----------------------------------------------------------------------
-    // Cross-vat calls (`Forwarder` and `Vat`)
-    // -----------------------------------------------------------------------
 
     fn eval_vat_getter(&mut self, vh: &VatObjHandle, name: &Wtf8String) -> Option<RuntimeValue> {
         let target = vh.target_vat();
@@ -1377,10 +1419,6 @@ impl<'a> Vm<'a> {
         self.vats.note_weak_alloc();
         Ok(())
     }
-
-    // -----------------------------------------------------------------------
-    // User-defined classes, object construction, method dispatch, coercion
-    // -----------------------------------------------------------------------
 
     fn build_user_class(
         &mut self,
@@ -2522,7 +2560,12 @@ impl<'a> Vm<'a> {
             }
         }
     }
+}
 
+impl GuardedCall {
+}
+
+impl Raised {
 }
 
 struct VmForwarderHost<'vm, 'a> {
