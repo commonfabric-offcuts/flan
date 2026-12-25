@@ -1,0 +1,41 @@
+import { flanCode } from core:dataFormats
+
+// Makes a vat, which makes another, and so on, so that ending the first takes a
+// good deal of stack. Its face counts the calls which begin, and those which end.
+const child = flanCode.parse("""
+  let begun = 0
+  let done  = 0
+
+  fn work(n) => (n == 0) ? 0 : 0 + work(n - 1)
+
+  if (depth > 0) {
+    vats.make(child, grant: { :child, depth: depth - 1, :vats }).init()
+  }
+
+  => {
+    counts: fn () => [begun, done],
+    touch:  fn () { begun += 1; work(10); done += 1 }
+  }
+  """)
+const caller = flanCode.parse("""
+  fn down(touch) { touch(); return 0 + down(touch) }
+  => fn (touch) => down(touch)
+  """)
+
+let cutOff = 0
+let i      = 0
+while (i < 20) {
+  const childVat = vats.make(child, grant: { :child, depth: 20, :vats })
+  const face     = childVat.init()
+
+  try { vats.make(caller).init()(face[@touch]) } catch { }
+
+  if (!childVat.ended) {
+    const counts = face[@counts]()
+    if (counts[0] != counts[1]) { cutOff += 1 }
+  }
+
+  i += 1
+}
+
+=> cutOff
