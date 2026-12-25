@@ -227,10 +227,15 @@ export class FlanText {
    * @returns {string} The two, joined.
    */
   static join(first, second) {
-    // The second is asked first: what it answers is nearly always `false`, and
-    // looking at the end of a long text which is itself just joined costs a
-    // copy of it, in some engines.
-    return (FlanText.startsClosing(second) && FlanText.endsOpen(first))
+    // The shorter is asked first, and what it answers is nearly always `false`.
+    // The longer may well be a text which is itself just joined, and to look at
+    // that costs a copy of it, in some engines. A text which grows by a little
+    // at a time would be copied at every step.
+    const isSplit = (first.length < second.length)
+      ? (FlanText.endsOpen(first) && FlanText.startsClosing(second))
+      : (FlanText.startsClosing(second) && FlanText.endsOpen(first));
+
+    return isSplit
       ? `${first}${FlanText.MARK}${second}`
       : (first + second);
   }

@@ -23,12 +23,14 @@ export class TextBuilder {
   #count = 0;
 
   /**
-   * @type {boolean} Whether the text so far, pending pieces and all, could have
-   * the first part of a split surrogate pair at its end (see
-   * `FlanText.endsOpen()`). It is kept so that the text itself need not be
-   * looked at, which would cost a copy of it for each piece.
+   * @type {string} The end of the text so far, pending pieces and all, which
+   * says whether it could have the first part of a split surrogate pair there
+   * (see `FlanText.endsOpen()`). It is the last piece, but with what was before
+   * it too if it is all `U+FFFF`s, since such a piece leaves the
+   * text as open as it was. It is not looked at until the next piece comes, and
+   * then only if the answer may matter: see {@link #add}.
    */
-  #isOpen = false;
+  #last = '';
 
   /**
    * @type {?Array<string>} The short pieces since, not yet joined, or `null` if
@@ -70,17 +72,27 @@ export class TextBuilder {
   add(piece) {
     if (piece === '') {
       return;
-    } else if (this.#isOpen) {
+    }
+
+    const last = this.#last;
+
+    this.#last = piece;
+
+    // As for `FlanText.join()`, the longer of the two is looked at only if the
+    // shorter could have a part of a split pair, or could be all `U+FFFF`s. (A
+    // piece of either kind starts with `U+DC00` or a unit past it.)
+    const mayMatter = (last.length < piece.length)
+      ? FlanText.endsOpen(last)
+      : (piece.charCodeAt(0) >= 0xdc00);
+
+    if (mayMatter) {
       if (FlanText.startsClosing(piece)) {
-        this.#append(FlanText.MARK);
-        this.#isOpen = FlanText.endsOpen(piece);
-      } else {
-        // A piece which is all `U+FFFF`s leaves the text as open as it was.
-        this.#isOpen = FlanText.endsOpen(piece)
-          || !TextBuilder.#NOT_MARK.test(piece);
+        if (FlanText.endsOpen(last)) {
+          this.#append(FlanText.MARK);
+        }
+      } else if (!TextBuilder.#NOT_MARK.test(piece)) {
+        this.#last = last + piece;
       }
-    } else {
-      this.#isOpen = FlanText.endsOpen(piece);
     }
 
     this.#append(piece);
