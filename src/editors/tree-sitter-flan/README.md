@@ -26,7 +26,7 @@ queries for Flan, following the
 * `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
   in particular that a name written as a string (`x."op +"(1)`,
   `{ "a b": 1 }`) or as `#ident("...")`, or a tag written as a string
-  (`#"Odd Tag"(1)`, `#quant["a b": 1]`), is colored as the name or tag written
+  (`#"Odd Tag"(1)`, `#quant("a b": 1)`), is colored as the name or tag written
   plainly would be in its place, not as a string.
 * `test/doc-sections/`: a test of `queries/highlights.scm` on a doc comment's
   section of arguments and result, which `tree-sitter test`'s assertions

@@ -46,10 +46,10 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
-   * of a `blob`, `hash`, or `quant` value), or a parenthesis, around the
-   * payload of a pickle, around the arguments of a message, or in the `debug`
-   * form, around what tells an identity-bearing value from others of its
-   * class; in FVJ1 and JSON, a bracket or brace.
+   * of a `blob` or `hash` value), or a parenthesis, around the payload of a
+   * pickle, around the arguments of a message, around the unit and the value of
+   * a `quant`, or in the `debug` form, around what tells an identity-bearing
+   * value from others of its class; in FVJ1 and JSON, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 

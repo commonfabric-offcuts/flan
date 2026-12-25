@@ -83,9 +83,10 @@ The text is a sequence of spans, each of one kind:
 * `punctuation`: A separator: a comma, a colon (that of a hash or quant value
   among them), or the `*` of a <code>hole &#42; <i>N</i></code> hole run; in
   FVJ1 and JSON, a comma or a colon.
-* `delimiter`: A bracket or brace (the brackets of a blob, hash, or quant value
-  among them), or a parenthesis around the payload of a pickle or around the
-  arguments of a message; in FVJ1 and JSON, a bracket or brace.
+* `delimiter`: A bracket or brace (the brackets of a blob or hash value among
+  them), or a parenthesis around the payload of a pickle, around the arguments
+  of a message, or around the unit and the value of a quant; in FVJ1 and JSON, a
+  bracket or brace.
 * `key`: A record key, and a keyword of a message's keyword arguments, each
   quoted or not; in FVJ1 and JSON, an object key.
 * `string`: A string, quotes included. A multi-line string is a span for each

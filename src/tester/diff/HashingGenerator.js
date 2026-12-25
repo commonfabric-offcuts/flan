@@ -49,7 +49,7 @@ export class HashingGenerator extends BaseGenerator {
     `=> ["${'a'.repeat(64)}".hash(@fid1), "${'a'.repeat(65)}".hash(@fid1), "${'\\u{e9}'.repeat(32)}".hash(@fid1), "${'\\u{e9}'.repeat(33)}".hash(@fid1), "\\u{d800}".hash(@fid1), "\\u{dc00}\\u{d800}".hash(@fid1), "${'\\u{d800}'.repeat(22)}".hash(@fid1), "${'a'.repeat(65)}".hash(@flan)]`,
     // Standard and non-standard quants, sparse hole arrays, records, pickles,
     // hashes, and messages.
-    '=> [#quant[epochNsec: 0].hash(@fid1), #quant[epochDay: -1].hash(@fid1), #quant[durationNsec: 128].hash(@fid1), #quant[durationDay: -129].hash(@fid1), #quant[epochNsec: 1.5].hash(@fid1), #quant[m: 1].hash(@fid1), [hole * 1000, 1, hole * 2000].hash(@fid1), { b: 2, a: 1 }.hash(@fid1) == { a: 1, b: 2 }.hash(@fid1), #T@1([1, hole, 2]).hash(@fid1), #.m(1, 2, b: 3, a: 4).hash(@fid1), #base64[fid1:].hash(@fid1)]',
+    '=> [#quant(epochNsec: 0).hash(@fid1), #quant(epochDay: -1).hash(@fid1), #quant(durationNsec: 128).hash(@fid1), #quant(durationDay: -129).hash(@fid1), #quant(epochNsec: 1.5).hash(@fid1), #quant(m: 1).hash(@fid1), [hole * 1000, 1, hole * 2000].hash(@fid1), { b: 2, a: 1 }.hash(@fid1) == { a: 1, b: 2 }.hash(@fid1), #T@1([1, hole, 2]).hash(@fid1), #.m(1, 2, b: 3, a: 4).hash(@fid1), #base64[fid1:].hash(@fid1)]',
     // `@sha256` on blobs of block-boundary lengths (0..128).
     `=> [#0x[].hash(@sha256), #0x[616263].hash(@sha256), #0x[${'61'.repeat(55)}].hash(@sha256), #0x[${'61'.repeat(56)}].hash(@sha256), #0x[${'61'.repeat(63)}].hash(@sha256), #0x[${'61'.repeat(64)}].hash(@sha256), #0x[${'61'.repeat(65)}].hash(@sha256), #0x[${'61'.repeat(128)}].hash(@sha256)]`,
     // Identity-bearing objects, user classes, `super.hash()`, and nested
@@ -94,12 +94,12 @@ export class HashingGenerator extends BaseGenerator {
     `#0x[${'78'.repeat(64)}]`,
     '@sym',
     '#base64[fid1:]',
-    '#quant[epochNsec: 42]',
-    '#quant[epochDay: -1]',
-    '#quant[durationNsec: 0]',
-    '#quant[durationDay: 7]',
-    '#quant[epochNsec: 1.5]',
-    '#quant[km: 10]',
+    '#quant(epochNsec: 42)',
+    '#quant(epochDay: -1)',
+    '#quant(durationNsec: 0)',
+    '#quant(durationDay: 7)',
+    '#quant(epochNsec: 1.5)',
+    '#quant(km: 10)',
     '[1, hole * 5, 2]',
     '{ z: 1, a: [2, hole, 3] }',
     '#T@1({ k: "v" })',

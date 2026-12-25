@@ -67,7 +67,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   and nothing else: what is between the parentheses is not an expression, so the
   name is fixed by the text, as a quoted symbol's is, and is never computed.
   Whitespace and comments may stand before the `(` and on either side of the
-  string, as they may within `#quant[...]`; none may stand between the `#` and
+  string, as they may within `#quant(...)`; none may stand between the `#` and
   the word. Anything but one string between the parentheses is a syntax error.
   `ident` is this form's word only when it is the whole of what follows the `#`:
   `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags those are.
@@ -109,13 +109,13 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   the tag of the form `#hash[...]`. A word there is the key or the tag itself,
   as in FVAL1 (`{ value: 1 }` has the key `@value`), so an expression there is
   written in parentheses, as a **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`,
-  `#quant[(u): 1]`, `#hash[(t): b]`.
+  `#quant((u): 1)`, `#hash[(t): b]`.
 * After the `:` of a
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax) or
   of the form
   [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
-  is an expression, written as it stands, which ends at the `]`:
-  `#quant[epochDay: day + 1]`, `#hash[fid1: b[..!32]]`.
+  is an expression, written as it stands, which ends at the `)` or the `]`:
+  `#quant(epochDay: day + 1)`, `#hash[fid1: b[..!32]]`.
 * The **arguments** of a method call or a call, and the key of a bracket
   form, each hold an expression (or, among arguments, a spread entry, an
   optional argument, or a keyword argument, below),

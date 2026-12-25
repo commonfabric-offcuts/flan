@@ -2,9 +2,10 @@
 # Which tokens are in a tag's place, where a word takes in each `.` that a word
 # character follows, with the run after it: a pickle's tag, a record's key,
 # and a `quant`'s unit. Each error here quotes the whole of `a.b` there. The
-# token after `#0x`, `#base64`, or `#quant`, where the `[` is required, and the
-# one after a pickle's tag, where its payload begins, are in no tag's place, so
-# that a word there ends at its `.`, and each error quotes only `a`.
+# token after `#0x`, `#base64`, or `#quant`, where the `[` or the `(` is
+# required, and the one after a pickle's tag, where its payload begins, are in no
+# tag's place, so that a word there ends at its `.`, and each error quotes only
+# `a`.
 #
 
 pickle.fval:
@@ -20,7 +21,7 @@ later-key.fval:
 -- no-newline
 
 unit.fval:
-#quant[a.b: 1]
+#quant(a.b: 1)
 -- no-newline
 
 base64.fval:
@@ -110,7 +111,7 @@ exit 1
 $ fvi --read-format=fval1:whole-file < quant.fval
 --
 stderr:
-(stdin):1:8: Unexpected token `a`; expected `[`.
+(stdin):1:8: Unexpected token `a`; expected `(`.
 --
 exit 1
 

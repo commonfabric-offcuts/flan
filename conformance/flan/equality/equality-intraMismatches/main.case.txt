@@ -80,7 +80,7 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[u: 1], 1); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant(u: 1), 1); "after"'
 "before"
 --
 stderr:
@@ -96,7 +96,7 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[epochDay: 7], #EpochDay@1(7)); "after"'
+$ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant(epochDay: 7), #EpochDay@1(7)); "after"'
 "before"
 --
 stderr:

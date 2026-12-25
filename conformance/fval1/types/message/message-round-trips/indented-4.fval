@@ -13,5 +13,5 @@
   "two",
   a: 2,
   b: [],
-  z: #quant[epochDay: 7]
+  z: #quant(epochDay: 7)
 )

@@ -625,7 +625,7 @@ export class ProblemCatalog {
       ['Fvj1TagIsQuantForm', 'tag:symbol unit:symbol',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1: the`
           + ` tag is FVJ1's form of a \`quant\`, written`
-          + ` \`#quant[${text(f.unit)}: <int>]\`.`],
+          + ` \`#quant(${text(f.unit)}: <int>)\`.`],
 
       ['Fvj1TagIsStandardType', 'tag:symbol',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1: the`

@@ -237,7 +237,7 @@ $ fvi --no-read '#T@1[1] < #U@1[1]'
 true
 --
 
-$ fvi --no-read '#quant[m: 1.0] <=> #quant[s: 1.0]'
+$ fvi --no-read '#quant(m: 1.0) <=> #quant(s: 1.0)'
 --
 stderr:
 (program):1:1-33: Cannot compare quants of different units: `m`, `s`.

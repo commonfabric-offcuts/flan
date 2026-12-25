@@ -44,7 +44,7 @@ chapter specifies them. The additions:
   in a literal may be outside its FVAL1
   [tag syntax](./values.md#tags), unquoted or quoted
   (`#com.example.Draft {}`, `#"widget"(1)`, `#"Odd Tag"(1)`,
-  `#quant["a b": 1]`),
+  `#quant("a b": 1)`),
   as the
   [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
   [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax),
@@ -60,7 +60,7 @@ chapter specifies them. The additions:
   parentheses of the payload of a pickle hold an expression
   (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). So does what follows the `:`
   of a `quant`, whose unit may be an expression in parentheses
-  (`#quant[(u): n * 2]`). A literal with any
+  (`#quant((u): n * 2)`). A literal with any
   expression in it other than a literal value is a **computed value**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
   reserved ones is a syntax error inside a literal, nothing follows a value

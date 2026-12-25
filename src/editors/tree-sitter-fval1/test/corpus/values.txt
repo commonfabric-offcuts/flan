@@ -108,7 +108,7 @@ Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
   -"""
 [@sym, @Tag@1, @"a b"]
 [#0x[], #0x[01ab 99], #base64[AQID], #0x[fid1: 0102], #base64[com.example.digest@2: AQ]]
-[#quant[epochDay: 20000], #quant[si.meter@1: -1_000.5]]
+[#quant(epochDay: 20000), #quant(si.meter@1: -1_000.5)]
 [#Tag@1(1), #Tag@2 [hole, hole * 3], #com.example.Widget@2 { x: 1 }]
 [#.size(), #.if(null: true), #."op +"(1, "a b": 2)]
 
@@ -212,7 +212,7 @@ Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
 Tags written as strings
 ==================
 
-[#0x["a b": 0102], #base64["Odd Tag": AQID], #quant["a b": 1], #"Odd Tag" [1], #""(null)]
+[#0x["a b": 0102], #base64["Odd Tag": AQID], #quant("a b": 1), #"Odd Tag" [1], #""(null)]
 
 ---
 

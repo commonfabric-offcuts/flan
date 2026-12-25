@@ -16,8 +16,8 @@ describe('round trips', () => {
   test('every type survives writing and reading back', () => {
     const literals = [
       'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '#0x [00ff]',
-      '#base64 [h: AQ]', '#quant[epochNsec: -5]', '#quant[epochDay: 1]',
-      '#quant[durationNsec: 0]', '#quant[durationDay: 99]',
+      '#base64 [h: AQ]', '#quant(epochNsec: -5)', '#quant(epochDay: 1)',
+      '#quant(durationNsec: 0)', '#quant(durationDay: 99)',
       '#KeyPair@1 { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
       '#Unavailable@1 { reason: "error", errorKind: "sync", message: "m" }',
       '[1, hole * 2, [2.0]]', '{ a: { b: [] } }', '{ "/q": [1.0] }', '{ "/o": [1] }',

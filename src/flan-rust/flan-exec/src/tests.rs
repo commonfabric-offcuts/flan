@@ -665,7 +665,7 @@ fn enforces_tag_place_and_reserved_reference_words() {
         Some("@a.b")
     );
     assert_eq!(
-        eval_debug("#quant[a.b: 1].unit", ParseMode::Eval)
+        eval_debug("#quant(a.b: 1).unit", ParseMode::Eval)
             .0
             .as_deref(),
         Some("@a.b")
@@ -680,7 +680,7 @@ fn enforces_tag_place_and_reserved_reference_words() {
         ),
         ("#0x a.b", "e:1:5: Unexpected token `a`; expected `[`."),
         ("#0x Aa.b: [", "e:1:5: Unexpected token `Aa`; expected `[`."),
-        ("#quant a.b", "e:1:8: Unexpected token `a`; expected `[`."),
+        ("#quant a.b", "e:1:8: Unexpected token `a`; expected `(`."),
         (
             "#T@1 a.b",
             "e:1:6: Unexpected token `a`; expected `(`, `[`, or `{`.",
@@ -3999,7 +3999,7 @@ fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
             "dataFormats.fvj1.write(stdout, #EpochDay@1(7))",
             ParseMode::Eval
         ),
-        "e:1:1-46: Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`."
+        "e:1:1-46: Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant(epochDay: <int>)`."
     );
 
     // Item 6: Message writer uses ordinary record/array frames (`/quote` for
@@ -4149,7 +4149,7 @@ fn codex_review_2_pr212_regressions() {
         "const a = [intrinsics]; => N(a) :==: N(a.map(fn (-, v) => v))",
         "const r = { k: [1] }; => N(r) :==: N(r.map(fn (-, v) => v))",
         "const a = [stdout]; => N(a) :==: N(a.map(fn (-, v) => v))",
-        "const a = [#.foo(1), #t@1(1), #0x[aa], #quant[m: 1]]; => N(a) :==: N(a.map(fn (-, v) => v))",
+        "const a = [#.foo(1), #t@1(1), #0x[aa], #quant(m: 1)]; => N(a) :==: N(a.map(fn (-, v) => v))",
         "const d = N(1); const a = [d]; => N(a) :==: N(a.map(fn (-, v) => v))",
     ] {
         let src = format!("{wrap_512}; {expr}");

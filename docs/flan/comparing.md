@@ -224,7 +224,7 @@ false
 true
 > { a: 1 } :<: { a: 1, b: 0 }
 true
-> #quant[m: 2.0] :<: #quant[m: 1]
+> #quant(m: 2.0) :<: #quant(m: 1)
 true
 ```
 
@@ -295,15 +295,15 @@ true
 false
 > nan >= 1.0
 false
-> #quant[m: nan] == #quant[m: nan]
+> #quant(m: nan) == #quant(m: nan)
 false
-> #quant[m: nan] <=> #quant[m: 1]
+> #quant(m: nan) <=> #quant(m: 1)
 (entry #5):1:1-31: Cannot compare a value of class `Float` with one of class `Int`.
 > [-0.0] == [0.0]
 false
 > [-0.0] < [0.0]
 true
-> [#quant[m: nan]] == [#quant[m: nan]]
+> [#quant(m: nan)] == [#quant(m: nan)]
 true
 > [1, 2] == [1, 2, 3]
 false
@@ -412,9 +412,9 @@ cases:
 $ flan
 > "abc" != @abc
 (entry #1):1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
-> #quant[m: 1.0] == #quant[s: 1.0]
+> #quant(m: 1.0) == #quant(s: 1.0)
 (entry #2):1:1-32: Cannot compare quants of different units: `m`, `s`.
-> #quant[m: 1] == #quant[m: 1.0]
+> #quant(m: 1) == #quant(m: 1.0)
 (entry #3):1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 > 1 :!=: intrinsics.iota().name
 (entry #4):1:8-29: Cannot use an expression which produces `void` as a method argument.

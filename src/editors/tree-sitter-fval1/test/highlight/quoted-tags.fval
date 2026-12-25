@@ -18,9 +18,9 @@
 //          ^ type
     #0x["a b": 0102],
 //       ^ type
-    #quant["a b": 1],
+    #quant("a b": 1),
 //          ^ type
-    #quant[m: 1],
+    #quant(m: 1),
 //         ^ type
     #"a\tb"(1),
 //      ^ type
