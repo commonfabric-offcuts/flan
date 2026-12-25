@@ -14,7 +14,6 @@ use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{ByteChunkSource, FIRST_PIECE_SIZE, STREAM_BLOCK_SIZE, StreamOrigin};
 use flan_util::{Wtf8String, content_of_wtf8};
 
-use crate::heap::BreakerId;
 use crate::problem_err;
 use crate::runtime_value::{DataFormatKind, ErrorObject, RuntimeValue};
 use crate::session::EvalError;
@@ -42,10 +41,6 @@ pub(crate) enum SubcallOutcome {
     Value(Option<RuntimeValue>),
     LackOfLocation,
     Error(Arc<ErrorObject>),
-    Break {
-        id: BreakerId,
-        val: Option<RuntimeValue>,
-    },
     EndedVat(Option<EvalError>),
     RootFatal(EvalError),
 }
@@ -71,27 +66,19 @@ pub(crate) trait ForwarderHost {
 pub(crate) enum PendingFailure {
     Error(Arc<ErrorObject>),
     Runtime(RuntimeError),
-    Break {
-        id: BreakerId,
-        val: Option<RuntimeValue>,
-    },
     EndedVat(Option<EvalError>),
     RootFatal(EvalError),
 }
 
 impl PendingFailure {
     fn is_vat_ending_or_fatal(&self) -> bool {
-        matches!(
-            self,
-            Self::Break { .. } | Self::EndedVat(_) | Self::RootFatal(_)
-        )
+        matches!(self, Self::EndedVat(_) | Self::RootFatal(_))
     }
 
     /// Returns what the garbage collector has to be told of while this failure waits.
     fn held_value(&self) -> Option<RuntimeValue> {
         match self {
             Self::Error(e) => Some(RuntimeValue::Error(e.clone())),
-            Self::Break { val, .. } => val.clone(),
             Self::Runtime(_) | Self::EndedVat(_) | Self::RootFatal(_) => None,
         }
     }
@@ -102,7 +89,6 @@ impl PendingFailure {
                 unreachable!("not an error outcome")
             }
             SubcallOutcome::Error(e) => Self::Error(e),
-            SubcallOutcome::Break { id, val } => Self::Break { id, val },
             SubcallOutcome::EndedVat(h) => Self::EndedVat(h),
             SubcallOutcome::RootFatal(e) => Self::RootFatal(e),
         }

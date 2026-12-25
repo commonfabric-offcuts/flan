@@ -233,10 +233,10 @@ pub(crate) enum ModuleLoadStep {
 /// Loads (or returns the cached) merged record for `<scheme>:<name>` in
 /// `current_vat`, returning `Ok(None)` if no module exists for `(scheme, name)`.
 ///
-/// Only called before a top-level VM starts (from `Session`). While a VM is
-/// already running (during `vats.make()`), callers drive
-/// [`next_system_module_step`] and [`finish_system_module_eval`] directly on
-/// the active VM's continuation stack so there is never a nested `Vm::run_root`.
+/// Only called when nothing is being evaluated (from `Session`). In `vats.make()`,
+/// the evaluator that's running takes the steps itself, by
+/// [`next_system_module_step`] and [`finish_system_module_eval`], and evaluates the
+/// modules, so that there's never one `Vm` within another.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn load_source(
     scheme: &str,

@@ -1,648 +1,145 @@
-//! Iterative state machine for higher-order collection visiting methods
-//! (`forEach`, `map`, and `filter` on `Array` and `Record`; `forEach` and
-//! `map` on `String` and `Blob`), driven by the VM continuation stack with
-//! zero native recursion. An error made here has no span: the VM gives it that of
-//! the call.
+//! What the evaluator's visiting methods check (`forEach`, `map`, and `filter` on `Array` and
+//! `Record`; `forEach` and `map` on `String` and `Blob`): their arguments, and what the
+//! functions given them return. An error made here has no span: that's the call's.
 
 use std::collections::BTreeMap;
 
-use flan_data_model::{FabricBlob, Problem, Value};
-use flan_util::{Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8};
+use flan_data_model::{Problem, Value};
+use flan_util::{Wtf8String, content_of_wtf8};
 use num_bigint::{BigInt, Sign};
 
-use crate::heap::{GcMarker, SessionHeap};
-use crate::methods::{
-    array_len, array_present_at, array_size, check_no_keywords, check_positional_count, record_map,
-};
+use crate::heap::SessionHeap;
+use crate::methods::{check_no_keywords, check_positional_count};
 use crate::problem_err;
-use crate::runtime_value::{RuntimeArrayBuilder, RuntimeValue};
+use crate::runtime_value::RuntimeValue;
 use crate::session::EvalError;
 use crate::templates::MAX_STRING_UTF16_LEN;
 
-enum CollectionIterKind {
-    ArrayForEach {
-        source: RuntimeValue,
-        pos: usize,
-    },
-    ArrayMap {
-        source: RuntimeValue,
-        pos: usize,
-        builder: RuntimeArrayBuilder,
-        changed: bool,
-    },
-    ArrayFilter {
-        source: RuntimeValue,
-        pos: usize,
-        kept: RuntimeArrayBuilder,
-        dropped_any: bool,
-    },
-    RecordForEach {
-        entries: Vec<(Wtf8String, RuntimeValue)>,
-        pos: usize,
-    },
-    RecordMap {
-        source: RuntimeValue,
-        entries: Vec<(Wtf8String, RuntimeValue)>,
-        pos: usize,
-        out: BTreeMap<Wtf8String, RuntimeValue>,
-        changed: bool,
-    },
-    RecordFilter {
-        source: RuntimeValue,
-        entries: Vec<(Wtf8String, RuntimeValue)>,
-        pos: usize,
-        out: BTreeMap<Wtf8String, RuntimeValue>,
-        dropped_any: bool,
-    },
-    StringForEach {
-        source: Wtf8Text,
-        pos: usize,
-    },
-    StringMap {
-        source: Wtf8Text,
-        pos: usize,
-        out: Wtf8Buf,
-        out_u16_len: usize,
-        changed: bool,
-    },
-    BlobForEach {
-        source: FabricBlob,
-        pos: usize,
-    },
-    BlobMap {
-        source: FabricBlob,
-        pos: usize,
-        out: Vec<u8>,
-        changed: bool,
-    },
+/// A method which visits the elements of its receiver, by calling a function with each.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Visiting {
+    ForEach,
+    Map,
+    Filter,
 }
 
-/// Active continuation state for a higher-order collection method call.
-pub(crate) struct CollectionIterState {
-    method_name: &'static str,
-    callback: RuntimeValue,
-    kind: CollectionIterKind,
-}
-
-impl CollectionIterState {
-    /// Returns the built-in method name (`"forEach"`, `"map"`, or `"filter"`).
-    pub(crate) fn method_name(&self) -> &'static str {
-        self.method_name
+impl Visiting {
+    /// Returns the method, for its name.
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "forEach" => Some(Self::ForEach),
+            "map" => Some(Self::Map),
+            "filter" => Some(Self::Filter),
+            _ => None,
+        }
     }
-}
 
-/// One step of advancing a [`CollectionIterState`]: either finished with a
-/// result value (`None` for `void`) or invoking the user callback with the
-/// next element's arguments.
-pub(crate) enum IterStep {
-    Done(Option<RuntimeValue>),
-    Call {
-        method_name: &'static str,
-        callback: RuntimeValue,
-        args: Vec<RuntimeValue>,
-        state: Box<CollectionIterState>,
-    },
-}
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::ForEach => "forEach",
+            Self::Map => "map",
+            Self::Filter => "filter",
+        }
+    }
 
-impl CollectionIterState {
-    /// Attempts to start a higher-order visiting method on `recv`, returning
-    /// `Ok(None)` when `(recv, name)` is not a visiting method.
-    pub(crate) fn try_start(
+    /// Returns which one a call is of, once its arguments are checked, or `None` if it's of
+    /// another method.
+    pub(crate) fn of_call(
         recv: &RuntimeValue,
         name: &Wtf8String,
         pos_args: &[RuntimeValue],
         keywords: &BTreeMap<Wtf8String, RuntimeValue>,
         heap: &SessionHeap,
-    ) -> Result<Option<IterStep>, EvalError> {
-        let m = name.as_ascii();
-        let is_hof = matches!(
-            (recv, m),
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                Some("forEach" | "map" | "filter"),
-            ) | (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("forEach" | "map" | "filter"),
-            ) | (
-                RuntimeValue::Data(Value::String(_)),
-                Some("forEach" | "map")
-            ) | (RuntimeValue::Data(Value::Blob(_)), Some("forEach" | "map"))
-        );
-        if !is_hof {
+    ) -> Result<Option<Self>, EvalError> {
+        let Some(method) = name.as_ascii().and_then(Self::named) else {
+            return Ok(None);
+        };
+        let has_it = match recv {
+            RuntimeValue::Data(Value::Array(_) | Value::Record(_))
+            | RuntimeValue::RuntimeArray(_)
+            | RuntimeValue::RuntimeRecord(_) => true,
+            RuntimeValue::Data(Value::String(_) | Value::Blob(_)) => method != Self::Filter,
+            _ => false,
+        };
+        if !has_it {
             return Ok(None);
         }
+        check_visitor(name, pos_args, keywords, heap)?;
+        Ok(Some(method))
+    }
+}
 
-        check_positional_count(name, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
-        check_no_keywords(name, keywords).map_err(EvalError::Runtime)?;
+/// Checks the arguments of a visiting method: one, which can be called.
+fn check_visitor(
+    name: &Wtf8String,
+    pos_args: &[RuntimeValue],
+    keywords: &BTreeMap<Wtf8String, RuntimeValue>,
+    heap: &SessionHeap,
+) -> Result<(), EvalError> {
+    check_positional_count(name, 1, Some(1), pos_args.len()).map_err(EvalError::Runtime)?;
+    check_no_keywords(name, keywords).map_err(EvalError::Runtime)?;
 
-        let callback = pos_args[0].clone();
-        let not_callable_err = || -> EvalError {
-            EvalError::Runtime(problem_err(Problem::ArgWrongValue {
-                callee: Wtf8String::from("method"),
-                name: name.clone(),
-                index: BigInt::from(1),
-                expected: Wtf8String::from("a value which can be called"),
-                actual: Wtf8String::from(format!(
-                    "a value of class `{}`",
-                    content_of_wtf8(&callback.class_name_wtf8())
-                )),
-            }))
-        };
-        match &callback {
-            RuntimeValue::Function(_)
-            | RuntimeValue::BuiltinFn(_)
-            | RuntimeValue::HostFn(_)
-            | RuntimeValue::Forwarder(_) => {}
-            RuntimeValue::UserObject(oh) => {
-                let obj = heap.user_object(oh.id);
-                if !obj.ready {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::ObjectNotReady {
-                            class_name: oh.class.name.clone(),
-                            is_static: None,
-                        })
-                        .ending_run(),
-                    ));
-                }
-                if !heap
-                    .user_class(oh.class.id)
-                    .method_table
-                    .contains_key(&Wtf8String::from("op ()"))
-                {
-                    return Err(not_callable_err());
-                }
+    let callback = pos_args[0].clone();
+    let not_callable_err = || -> EvalError {
+        EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+            callee: Wtf8String::from("method"),
+            name: name.clone(),
+            index: BigInt::from(1),
+            expected: Wtf8String::from("a value which can be called"),
+            actual: Wtf8String::from(format!(
+                "a value of class `{}`",
+                content_of_wtf8(&callback.class_name_wtf8())
+            )),
+        }))
+    };
+    match &callback {
+        RuntimeValue::Function(_)
+        | RuntimeValue::BuiltinFn(_)
+        | RuntimeValue::HostFn(_)
+        | RuntimeValue::Forwarder(_) => {}
+        RuntimeValue::UserObject(oh) => {
+            let obj = heap.user_object(oh.id);
+            if !obj.ready {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: oh.class.name.clone(),
+                        is_static: None,
+                    })
+                    .ending_run(),
+                ));
             }
-            RuntimeValue::Class(crate::runtime_value::ClassObject::UserClass(uh)) => {
-                let cls = heap.user_class(uh.id);
-                if !cls.ready {
-                    return Err(EvalError::Runtime(
-                        problem_err(Problem::ObjectNotReady {
-                            class_name: uh.name.clone(),
-                            is_static: Some(true),
-                        })
-                        .ending_run(),
-                    ));
-                }
-                if !cls
-                    .static_method_table
-                    .contains_key(&Wtf8String::from("op ()"))
-                {
-                    return Err(not_callable_err());
-                }
-            }
-            _ => {
+            if !heap
+                .user_class(oh.class.id)
+                .method_table
+                .contains_key(&Wtf8String::from("op ()"))
+            {
                 return Err(not_callable_err());
             }
         }
-
-        let kind = match (recv, m) {
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                Some("forEach"),
-            ) => CollectionIterKind::ArrayForEach {
-                source: recv.clone(),
-                pos: 0,
-            },
-            (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("map")) => {
-                CollectionIterKind::ArrayMap {
-                    source: recv.clone(),
-                    pos: 0,
-                    builder: RuntimeArrayBuilder::with_capacity(array_size(recv)),
-                    changed: false,
-                }
+        RuntimeValue::Class(crate::runtime_value::ClassObject::UserClass(uh)) => {
+            let cls = heap.user_class(uh.id);
+            if !cls.ready {
+                return Err(EvalError::Runtime(
+                    problem_err(Problem::ObjectNotReady {
+                        class_name: uh.name.clone(),
+                        is_static: Some(true),
+                    })
+                    .ending_run(),
+                ));
             }
-            (
-                RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
-                Some("filter"),
-            ) => CollectionIterKind::ArrayFilter {
-                source: recv.clone(),
-                pos: 0,
-                kept: RuntimeArrayBuilder::new(),
-                dropped_any: false,
-            },
-            (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("forEach"),
-            ) => CollectionIterKind::RecordForEach {
-                entries: record_map(recv).into_iter().collect(),
-                pos: 0,
-            },
-            (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("map"),
-            ) => CollectionIterKind::RecordMap {
-                source: recv.clone(),
-                entries: record_map(recv).into_iter().collect(),
-                pos: 0,
-                out: BTreeMap::new(),
-                changed: false,
-            },
-            (
-                RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_),
-                Some("filter"),
-            ) => CollectionIterKind::RecordFilter {
-                source: recv.clone(),
-                entries: record_map(recv).into_iter().collect(),
-                pos: 0,
-                out: BTreeMap::new(),
-                dropped_any: false,
-            },
-            (RuntimeValue::Data(Value::String(s)), Some("forEach")) => {
-                CollectionIterKind::StringForEach {
-                    source: s.clone(),
-                    pos: 0,
-                }
+            if !cls
+                .static_method_table
+                .contains_key(&Wtf8String::from("op ()"))
+            {
+                return Err(not_callable_err());
             }
-            (RuntimeValue::Data(Value::String(s)), Some("map")) => CollectionIterKind::StringMap {
-                source: s.clone(),
-                pos: 0,
-                out: Wtf8Buf::with_capacity(s.code_point_len()),
-                out_u16_len: 0,
-                changed: false,
-            },
-            (RuntimeValue::Data(Value::Blob(b)), Some("forEach")) => {
-                CollectionIterKind::BlobForEach {
-                    source: b.clone(),
-                    pos: 0,
-                }
-            }
-            (RuntimeValue::Data(Value::Blob(b)), Some("map")) => CollectionIterKind::BlobMap {
-                source: b.clone(),
-                pos: 0,
-                out: Vec::with_capacity(b.len()),
-                changed: false,
-            },
-            _ => unreachable!(),
-        };
-
-        let method_name: &'static str = match m {
-            Some("forEach") => "forEach",
-            Some("map") => "map",
-            Some("filter") => "filter",
-            _ => unreachable!(),
-        };
-        let state = Box::new(Self {
-            method_name,
-            callback,
-            kind,
-        });
-        state.next_step().map(Some)
-    }
-
-    /// Traces all GC-reachable values retained by this continuation frame.
-    pub(crate) fn mark_gc(&self, marker: &mut GcMarker<'_, '_>) {
-        marker.mark_value(&self.callback);
-        match &self.kind {
-            // What `filter` keeps is of the source, so is marked with it.
-            CollectionIterKind::ArrayForEach { source, .. }
-            | CollectionIterKind::ArrayFilter { source, .. } => {
-                marker.mark_value(source);
-            }
-            CollectionIterKind::ArrayMap {
-                source, builder, ..
-            } => {
-                marker.mark_value(source);
-                for (_, v) in builder.entries_to_mark() {
-                    marker.mark_value(v);
-                }
-            }
-            CollectionIterKind::RecordForEach { entries, .. } => {
-                for (_, v) in entries {
-                    marker.mark_value(v);
-                }
-            }
-            CollectionIterKind::RecordMap {
-                source,
-                entries,
-                out,
-                ..
-            }
-            | CollectionIterKind::RecordFilter {
-                source,
-                entries,
-                out,
-                ..
-            } => {
-                marker.mark_value(source);
-                for (_, v) in entries {
-                    marker.mark_value(v);
-                }
-                for v in out.values() {
-                    marker.mark_value(v);
-                }
-            }
-            CollectionIterKind::StringForEach { .. }
-            | CollectionIterKind::StringMap { .. }
-            | CollectionIterKind::BlobForEach { .. }
-            | CollectionIterKind::BlobMap { .. } => {}
+        }
+        _ => {
+            return Err(not_callable_err());
         }
     }
 
-    /// Advances to the next callback invocation or finishes the method call.
-    pub(crate) fn next_step(mut self: Box<Self>) -> Result<IterStep, EvalError> {
-        let next_args: Option<Vec<RuntimeValue>> = match &mut self.kind {
-            CollectionIterKind::ArrayForEach { source, pos } => {
-                if let Some((idx, elem)) = array_present_at(source, *pos) {
-                    Some(vec![RuntimeValue::Data(Value::int(idx)), elem])
-                } else {
-                    return Ok(IterStep::Done(None));
-                }
-            }
-            CollectionIterKind::ArrayMap {
-                source,
-                pos,
-                builder,
-                changed,
-            } => {
-                if let Some((idx, elem)) = array_present_at(source, *pos) {
-                    Some(vec![RuntimeValue::Data(Value::int(idx)), elem])
-                } else {
-                    builder
-                        .push_holes(array_len(source) - builder.len())
-                        .map_err(EvalError::Runtime)?;
-                    let res = if *changed {
-                        let b = std::mem::replace(builder, RuntimeArrayBuilder::new());
-                        b.finish().map_err(EvalError::Runtime)?
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(IterStep::Done(Some(res)));
-                }
-            }
-            CollectionIterKind::ArrayFilter {
-                source,
-                pos,
-                kept,
-                dropped_any,
-            } => {
-                if let Some((idx, elem)) = array_present_at(source, *pos) {
-                    Some(vec![RuntimeValue::Data(Value::int(idx)), elem])
-                } else {
-                    let source_dense = array_len(source) == array_size(source);
-                    let res = if !*dropped_any && source_dense {
-                        source.clone()
-                    } else {
-                        let b = std::mem::replace(kept, RuntimeArrayBuilder::new());
-                        b.finish().map_err(EvalError::Runtime)?
-                    };
-                    return Ok(IterStep::Done(Some(res)));
-                }
-            }
-            CollectionIterKind::RecordForEach { entries, pos } => {
-                if *pos < entries.len() {
-                    let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone()).map_err(EvalError::Runtime)?;
-                    Some(vec![RuntimeValue::Data(sym), v.clone()])
-                } else {
-                    return Ok(IterStep::Done(None));
-                }
-            }
-            CollectionIterKind::RecordMap {
-                source,
-                entries,
-                pos,
-                out,
-                changed,
-            } => {
-                if *pos < entries.len() {
-                    let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone()).map_err(EvalError::Runtime)?;
-                    Some(vec![RuntimeValue::Data(sym), v.clone()])
-                } else {
-                    let res = if *changed {
-                        let map = std::mem::take(out);
-                        RuntimeValue::from_record_map(map).map_err(EvalError::Runtime)?
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(IterStep::Done(Some(res)));
-                }
-            }
-            CollectionIterKind::RecordFilter {
-                source,
-                entries,
-                pos,
-                out,
-                dropped_any,
-            } => {
-                if *pos < entries.len() {
-                    let (k, v) = &entries[*pos];
-                    let sym = Value::symbol(k.clone()).map_err(EvalError::Runtime)?;
-                    Some(vec![RuntimeValue::Data(sym), v.clone()])
-                } else {
-                    let res = if *dropped_any {
-                        let map = std::mem::take(out);
-                        RuntimeValue::from_record_map(map).map_err(EvalError::Runtime)?
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(IterStep::Done(Some(res)));
-                }
-            }
-            CollectionIterKind::StringForEach { source, pos } => {
-                if let Some(cp) = source.code_point_string_at(*pos) {
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(*pos)),
-                        RuntimeValue::Data(Value::string(cp)),
-                    ])
-                } else {
-                    return Ok(IterStep::Done(None));
-                }
-            }
-            CollectionIterKind::StringMap {
-                source,
-                pos,
-                out,
-                changed,
-                ..
-            } => {
-                if let Some(cp) = source.code_point_string_at(*pos) {
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(*pos)),
-                        RuntimeValue::Data(Value::string(cp)),
-                    ])
-                } else {
-                    let s = if *changed {
-                        std::mem::take(out).into_string().into()
-                    } else {
-                        source.clone()
-                    };
-                    return Ok(IterStep::Done(Some(RuntimeValue::Data(Value::String(s)))));
-                }
-            }
-            CollectionIterKind::BlobForEach { source, pos } => {
-                if *pos < source.len() {
-                    let idx = *pos;
-                    let b = source[idx];
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::int(b as usize)),
-                    ])
-                } else {
-                    return Ok(IterStep::Done(None));
-                }
-            }
-            CollectionIterKind::BlobMap {
-                source,
-                pos,
-                out,
-                changed,
-            } => {
-                if *pos < source.len() {
-                    let idx = *pos;
-                    let b = source[idx];
-                    Some(vec![
-                        RuntimeValue::Data(Value::int(idx)),
-                        RuntimeValue::Data(Value::int(b as usize)),
-                    ])
-                } else {
-                    let res = if *changed {
-                        Value::blob(std::mem::take(out))
-                    } else {
-                        Value::Blob(source.clone())
-                    };
-                    return Ok(IterStep::Done(Some(RuntimeValue::Data(res))));
-                }
-            }
-        };
-
-        let args = next_args.expect("early-returned when done");
-        let method_name = self.method_name;
-        let callback = self.callback.clone();
-        Ok(IterStep::Call {
-            method_name,
-            callback,
-            args,
-            state: self,
-        })
-    }
-
-    /// Incorporates one callback result `val` and advances to the next step.
-    pub(crate) fn resume(
-        mut self: Box<Self>,
-        val: Option<RuntimeValue>,
-    ) -> Result<IterStep, EvalError> {
-        match &mut self.kind {
-            CollectionIterKind::ArrayForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::ArrayMap {
-                source,
-                pos,
-                builder,
-                changed,
-            } => {
-                let (idx, orig) = array_present_at(source, *pos).expect("element just visited");
-                builder
-                    .push_holes(idx - builder.len())
-                    .map_err(EvalError::Runtime)?;
-                match val {
-                    Some(v) => {
-                        if !*changed && !v.same_identity(&orig) {
-                            *changed = true;
-                        }
-                        builder.push(v).map_err(EvalError::Runtime)?;
-                    }
-                    None => {
-                        *changed = true;
-                        builder.push_holes(1).map_err(EvalError::Runtime)?;
-                    }
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::ArrayFilter {
-                source,
-                pos,
-                kept,
-                dropped_any,
-                ..
-            } => {
-                let keep = expect_filter_bool(val)?;
-                if keep {
-                    let (_, elem) = array_present_at(source, *pos).expect("element just visited");
-                    kept.push(elem).map_err(EvalError::Runtime)?;
-                } else {
-                    *dropped_any = true;
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::RecordForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::RecordMap {
-                entries,
-                pos,
-                out,
-                changed,
-                ..
-            } => {
-                let (k, orig) = &entries[*pos];
-                match val {
-                    Some(v) => {
-                        if !*changed && !v.same_identity(orig) {
-                            *changed = true;
-                        }
-                        out.insert(k.clone(), v);
-                    }
-                    None => {
-                        *changed = true;
-                    }
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::RecordFilter {
-                entries,
-                pos,
-                out,
-                dropped_any,
-                ..
-            } => {
-                let keep = expect_filter_bool(val)?;
-                if keep {
-                    let (k, v) = &entries[*pos];
-                    out.insert(k.clone(), v.clone());
-                } else {
-                    *dropped_any = true;
-                }
-                *pos += 1;
-            }
-            CollectionIterKind::StringForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::StringMap {
-                source,
-                pos,
-                out,
-                out_u16_len,
-                changed,
-            } => {
-                let new_cp = expect_map_code_point(val)?;
-                *out_u16_len = check_string_map_utf16_bound(*out_u16_len, new_cp)?;
-                if source.code_point_at(*pos) != Some(new_cp) {
-                    *changed = true;
-                }
-                out.push_code_point(new_cp).expect("valid code point");
-                *pos += 1;
-            }
-            CollectionIterKind::BlobForEach { pos, .. } => {
-                *pos += 1;
-            }
-            CollectionIterKind::BlobMap {
-                source,
-                pos,
-                out,
-                changed,
-            } => {
-                let byte = expect_map_byte(val)?;
-                if byte != source[*pos] {
-                    *changed = true;
-                }
-                out.push(byte);
-                *pos += 1;
-            }
-        }
-        self.next_step()
-    }
+    Ok(())
 }
 
 pub(crate) fn check_string_map_utf16_bound(
@@ -659,7 +156,7 @@ pub(crate) fn check_string_map_utf16_bound(
     Ok(next)
 }
 
-fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
+pub(crate) fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
     match val {
         Some(RuntimeValue::Data(Value::Boolean(b))) => Ok(b),
         None => Err(EvalError::Runtime(problem_err(
@@ -684,7 +181,7 @@ fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, EvalError> {
     }
 }
 
-fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
+pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
     let expected = Wtf8String::from("a one-code-point `string`");
     match val {
         None => Err(EvalError::Runtime(problem_err(
@@ -723,7 +220,7 @@ fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
     }
 }
 
-fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError> {
+pub(crate) fn expect_map_byte(val: Option<RuntimeValue>) -> Result<u8, EvalError> {
     let expected = Wtf8String::from("an `int` from 0 to 255");
     match val {
         None => Err(EvalError::Runtime(problem_err(

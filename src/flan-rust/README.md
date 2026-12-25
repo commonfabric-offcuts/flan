@@ -26,7 +26,7 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   metaclasses, `intrinsics`, `stdout`/`stderr`, `stdin`, `fileSystem`,
   `debugger`, `terminal`, `vats`/`Vat`/`Forwarder`, user-defined classes,
   `core:guards`, and `core:dataFormats` including `flanCode`), universal
-  prelude, built-in operators and core methods, and iterative evaluator with
+  prelude, built-in operators and core methods, and recursive evaluator with
   persistent `Session` (call-depth limits: 512 frames per vat and 4,096 frames
   total across all vats).
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,

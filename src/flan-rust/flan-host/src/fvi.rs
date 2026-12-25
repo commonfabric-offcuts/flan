@@ -760,7 +760,8 @@ fn main(grant) :: Object {
 
     #[test]
     fn grant_has_exact_13_keys_and_user_vat_keeps_full_recursion_depth() {
-        let prog = r#"
+        let thread = flan::exec::spawn_evaluator(|| {
+            let prog = r#"
 import { flanCode } from core:dataFormats
 
 fn main(grant) :: Object {
@@ -780,40 +781,42 @@ fn main(grant) :: Object {
   return new Face()
 }
 "#;
-        let (io, log, _) = make_mock_io(
-            &["fvi"],
-            b"",
-            plain_facts(),
-            plain_facts(),
-            plain_facts(),
-            None,
-        );
-        assert_eq!(run_fvi_program_text_with_io("grantCheck", prog, io), 0);
-        let out = String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap();
-        assert_eq!(
-            out,
-            "13:[\"argv\",\"debugger\",\"endPartialLine\",\"env\",\"fileSystem\",\"noteContext\",\"openResultFile\",\"setStreamDefaults\",\"stderr\",\"stdin\",\"stdout\",\"terminal\",\"vats\"]:true\n"
-        );
+            let (io, log, _) = make_mock_io(
+                &["fvi"],
+                b"",
+                plain_facts(),
+                plain_facts(),
+                plain_facts(),
+                None,
+            );
+            assert_eq!(run_fvi_program_text_with_io("grantCheck", prog, io), 0);
+            let out = String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap();
+            assert_eq!(
+                out,
+                "13:[\"argv\",\"debugger\",\"endPartialLine\",\"env\",\"fileSystem\",\"noteContext\",\"openResultFile\",\"setStreamDefaults\",\"stderr\",\"stdin\",\"stdout\",\"terminal\",\"vats\"]:true\n"
+            );
 
-        // Real `fviMain`: user vat has full recursion depth (>= 500, well past 256).
-        let (io, log, _) = make_mock_io(
-            &[
-                "fvi",
-                "--no-read",
-                "--write-format=compact",
-                "(fn f(n) => n == 0 ? 0 : 1 + f(n - 1))(500)",
-            ],
-            b"",
-            plain_facts(),
-            plain_facts(),
-            plain_facts(),
-            None,
-        );
-        assert_eq!(run_fvi_with_io(io), 0);
-        assert_eq!(
-            String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
-            "500\n"
-        );
+            // Real `fviMain`: user vat has full recursion depth (>= 500, well past 256).
+            let (io, log, _) = make_mock_io(
+                &[
+                    "fvi",
+                    "--no-read",
+                    "--write-format=compact",
+                    "(fn f(n) => n == 0 ? 0 : 1 + f(n - 1))(500)",
+                ],
+                b"",
+                plain_facts(),
+                plain_facts(),
+                plain_facts(),
+                None,
+            );
+            assert_eq!(run_fvi_with_io(io), 0);
+            assert_eq!(
+                String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
+                "500\n"
+            );
+        });
+        thread.unwrap().join().unwrap();
     }
 
     #[test]
