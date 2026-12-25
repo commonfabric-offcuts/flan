@@ -10,22 +10,22 @@
 
 use std::fmt::Write;
 
-use flan_util::Wtf8String;
+use flan_util::Wtf8Text;
 use flan_util::wtf8::is_surrogate;
 
 /// Escapes `s` for a single-line FVAL1 string (without surrounding quotes).
-pub fn escape_string_content(s: &Wtf8String, spaced: bool) -> String {
+pub fn escape_string_content(s: &Wtf8Text, spaced: bool) -> String {
     escape_impl(s, spaced, true)
 }
 
 /// Escapes one line of a multi-line FVAL1 string (`"` stays literal).
 #[cfg(test)]
-pub(crate) fn escape_multiline_line(s: &Wtf8String, spaced: bool) -> String {
+pub(crate) fn escape_multiline_line(s: &Wtf8Text, spaced: bool) -> String {
     escape_impl(s, spaced, false)
 }
 
 /// Formats `s` as a quoted single-line FVAL1 string literal.
-pub fn format_quoted_string(s: &Wtf8String, spaced: bool) -> String {
+pub fn format_quoted_string(s: &Wtf8Text, spaced: bool) -> String {
     let inner = escape_string_content(s, spaced);
     let mut out = String::with_capacity(inner.len() + 2);
     out.push('"');
@@ -82,7 +82,7 @@ pub(crate) fn finish_escape_run(out: &mut String, in_u_run: &mut bool) {
     }
 }
 
-fn escape_impl(s: &Wtf8String, spaced: bool, escape_quotes: bool) -> String {
+fn escape_impl(s: &Wtf8Text, spaced: bool, escape_quotes: bool) -> String {
     let mut out = String::with_capacity(s.code_point_len());
     let mut in_u_run = false;
 

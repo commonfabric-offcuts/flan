@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use flan_util::{
-    Span, Wtf8Buf, Wtf8String, content_of_wtf8, format_span_location, name_text_of_wtf8,
+    Span, Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8, format_span_location, name_text_of_wtf8,
     visible_of_wtf8,
 };
 use num_bigint::BigInt;
@@ -96,7 +96,7 @@ fn value_as_symbol(v: &Value) -> Option<&Wtf8String> {
     }
 }
 
-fn value_as_string(v: &Value) -> Option<&Wtf8String> {
+fn value_as_string(v: &Value) -> Option<&Wtf8Text> {
     match v {
         Value::String(s) => Some(s),
         _ => None,
@@ -110,7 +110,7 @@ fn value_as_boolean(v: &Value) -> Option<bool> {
     }
 }
 
-fn value_as_non_empty_string(v: &Value) -> Option<&Wtf8String> {
+fn value_as_non_empty_string(v: &Value) -> Option<&Wtf8Text> {
     match v {
         Value::String(s) if !s.is_empty() => Some(s),
         _ => None,
@@ -144,7 +144,7 @@ fn value_as_symbols(v: &Value) -> Option<Vec<&Wtf8String>> {
     Some(out)
 }
 
-fn value_as_strings(v: &Value) -> Option<Vec<&Wtf8String>> {
+fn value_as_strings(v: &Value) -> Option<Vec<&Wtf8Text>> {
     let Value::Array(arr) = v else {
         return None;
     };
@@ -172,7 +172,7 @@ const MAX_SAFE_SPAN_INT: u64 = (1u64 << 53) - 1;
 /// unpaired surrogates in `path`.
 #[allow(dead_code)]
 struct ExtractedSpan<'a> {
-    path: Option<&'a Wtf8String>,
+    path: Option<&'a Wtf8Text>,
     start: Option<u64>,
     length: Option<u64>,
 }
@@ -251,21 +251,21 @@ fn push_classes(out: &mut Wtf8Buf, names: &[&Wtf8String]) {
     }
 }
 
-fn push_word_list(out: &mut Wtf8Buf, words: &[&Wtf8String], last: &str) {
+fn push_word_list(out: &mut Wtf8Buf, words: &[impl AsRef<Wtf8Text>], last: &str) {
     match words.len() {
         0 => {}
         1 => {
             out.push_char('`');
-            out.push_str(&content_of_wtf8(words[0]));
+            out.push_str(&content_of_wtf8(words[0].as_ref()));
             out.push_char('`');
         }
         2 => {
             out.push_char('`');
-            out.push_str(&content_of_wtf8(words[0]));
+            out.push_str(&content_of_wtf8(words[0].as_ref()));
             out.push_str("` ");
             out.push_str(last);
             out.push_str(" `");
-            out.push_str(&content_of_wtf8(words[1]));
+            out.push_str(&content_of_wtf8(words[1].as_ref()));
             out.push_char('`');
         }
         n => {
@@ -279,7 +279,7 @@ fn push_word_list(out: &mut Wtf8Buf, words: &[&Wtf8String], last: &str) {
                 } else {
                     out.push_char('`');
                 }
-                out.push_str(&content_of_wtf8(w));
+                out.push_str(&content_of_wtf8(w.as_ref()));
                 out.push_char('`');
             }
         }
@@ -356,8 +356,8 @@ fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
     format_span_location(None, None, &span).filter(|loc| !loc.is_empty())
 }
 
-fn unbound_hint(reference: &Wtf8String) -> &'static str {
-    match reference.as_ascii() {
+fn unbound_hint(reference: &Wtf8Text) -> &'static str {
+    match reference.to_one_form().as_ascii() {
         Some("iota") => "; make an `iota` with `intrinsics.iota()`",
         Some("exit") => "; use the vat's own, `intrinsics.exit`",
         Some("core") => {
@@ -409,7 +409,7 @@ macro_rules! field_borrowed_type {
         &$lt Wtf8String
     };
     (String, $lt:lifetime) => {
-        &$lt Wtf8String
+        &$lt Wtf8Text
     };
     (Boolean, $lt:lifetime) => {
         bool
@@ -418,13 +418,13 @@ macro_rules! field_borrowed_type {
         Vec<&$lt Wtf8String>
     };
     (Strings, $lt:lifetime) => {
-        Vec<&$lt Wtf8String>
+        Vec<&$lt Wtf8Text>
     };
     (Span, $lt:lifetime) => {
         ExtractedSpan<$lt>
     };
     (NonEmptyString, $lt:lifetime) => {
-        &$lt Wtf8String
+        &$lt Wtf8Text
     };
     (NonEmptySymbol, $lt:lifetime) => {
         &$lt Wtf8String
@@ -442,7 +442,7 @@ macro_rules! field_to_value {
         Value::Symbol(FabricSymbol::new($val).map_err(|_| ProblemError::SymbolTooLong)?)
     };
     (String, $key:expr, $val:expr) => {
-        Value::String($val)
+        Value::string($val)
     };
     (Boolean, $key:expr, $val:expr) => {
         Value::Boolean($val)
@@ -467,7 +467,7 @@ macro_rules! field_to_value {
         }
         let mut strs = Vec::with_capacity($val.len());
         for s in $val {
-            strs.push(Value::String(s));
+            strs.push(Value::string(s));
         }
         Value::Array(
             FabricArray::from_values(strs).expect("problem string list fits within array limit"),
@@ -480,7 +480,7 @@ macro_rules! field_to_value {
         if $val.is_empty() {
             return Err(ProblemError::EmptyField($key));
         }
-        Value::String($val)
+        Value::string($val)
     }};
     (NonEmptySymbol, $key:expr, $val:expr) => {{
         if $val.is_empty() {
@@ -1131,7 +1131,7 @@ define_problems! {
             message: Opt(String) = "message",
         },
         render: |f, out| {
-            if f.message.is_some_and(Wtf8String::is_empty) {
+            if f.message.is_some_and(|text| text.is_empty()) {
                 return false;
             }
             if f.kind.as_ascii() == Some("stackOverflow") {
@@ -3647,7 +3647,7 @@ mod tests {
         bad_path.push_code_point(0xd800).unwrap();
         bad_span.insert(
             Wtf8String::from("path"),
-            Value::String(bad_path.into_string()),
+            Value::string(bad_path.into_string()),
         );
         let mut unbound_facts = BTreeMap::new();
         unbound_facts.insert(Wtf8String::from("reference"), Value::string("a"));

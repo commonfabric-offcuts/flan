@@ -3,6 +3,7 @@
 //! ECMA-262 float formatting.
 
 pub mod array;
+pub mod blob;
 pub mod float_fmt;
 pub mod hash;
 pub mod message;
@@ -13,6 +14,7 @@ pub mod sha256;
 pub mod value;
 
 pub use array::{ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder};
+pub use blob::FabricBlob;
 pub use float_fmt::format_float;
 pub use hash::{
     ByteTarget, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, Fid1Writer, fid1_digest, fid1_stream,

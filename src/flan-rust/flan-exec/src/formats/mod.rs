@@ -28,7 +28,7 @@ use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
 use flan_util::{
-    LineTally, SOURCE_PRELUDE, SOURCE_TEXT, Wtf8Buf, Wtf8String, content_of_wtf8,
+    LineTally, SOURCE_PRELUDE, SOURCE_TEXT, Wtf8Buf, Wtf8String, Wtf8Text, content_of_wtf8,
     exceeds_utf16_len, list_of, wtf8_utf16_len,
 };
 use num_bigint::BigInt;
@@ -46,7 +46,7 @@ use self::fvj1::{parse_fvj1_value, write_fvj1_value};
 use self::json::{parse_json_value, write_json_value};
 
 #[cfg(test)]
-pub(crate) fn parse_fvj1_for_test(text: &Wtf8String) -> Result<Value, SyntaxError> {
+pub(crate) fn parse_fvj1_for_test(text: &Wtf8Text) -> Result<Value, SyntaxError> {
     parse_fvj1_value(&text.to_utf8_bytes())
 }
 
@@ -357,9 +357,7 @@ fn eval_read_to_end(
         }
         DataFormatKind::String => {
             let (text, _) = read_whole_text(stream, df.name())?;
-            Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
-                text,
-            )))))
+            Ok(Some(RuntimeValue::Data(Value::string(text))))
         }
         DataFormatKind::Fval1
         | DataFormatKind::Fvj1
@@ -387,7 +385,7 @@ fn eval_parse(
 
     let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
         None => Wtf8String::from(SOURCE_TEXT),
-        Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
+        Some(RuntimeValue::Data(Value::String(s))) => s.clone().into(),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: Wtf8String::from("path"),
@@ -426,7 +424,7 @@ fn eval_parse(
         )
     };
     let val = match df {
-        DataFormatKind::String => Value::String(Wtf8String::from_utf8_bytes(&text)),
+        DataFormatKind::String => Value::string(Wtf8String::from_utf8_bytes(&text)),
         DataFormatKind::Fval1 => parse_value_wtf8(&text, None).map_err(wrap_err)?,
         DataFormatKind::Json => parse_json_value(&text, false).map_err(wrap_err)?,
         DataFormatKind::Jsonc => parse_json_value(&text, true).map_err(wrap_err)?,
@@ -508,7 +506,7 @@ fn eval_flan_code_parse(
 
     let raw_path: Wtf8String = match keywords.get(&Wtf8String::from("path")) {
         None => Wtf8String::from(SOURCE_TEXT),
-        Some(RuntimeValue::Data(Value::String(s))) => s.clone(),
+        Some(RuntimeValue::Data(Value::String(s))) => s.clone().into(),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key: Wtf8String::from("path"),
@@ -555,11 +553,11 @@ fn eval_flan_code_parse(
         })));
     }
 
-    let text: Cow<'_, Wtf8String> = match &args[0] {
+    let text: Cow<'_, Wtf8Text> = match &args[0] {
         RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
         RuntimeValue::Data(Value::Blob(b)) => {
             let decoded = decode_utf8_blob(b.as_ref(), DataFormatKind::FlanCode.name(), &raw_path)?;
-            Cow::Owned(Wtf8String::from(decoded))
+            Cow::Owned(Wtf8Text::from(decoded))
         }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
@@ -1183,9 +1181,7 @@ pub(crate) fn eval_debugger_inspect(
         renderer.as_ref(),
         interrupt,
     )?;
-    Ok(Some(RuntimeValue::Data(Value::String(Wtf8String::from(
-        text,
-    )))))
+    Ok(Some(RuntimeValue::Data(Value::string(text))))
 }
 
 /// Evaluates `debugger.inspectTo(value, stream, ...)` (value first, stream
@@ -1693,7 +1689,6 @@ mod tests {
 
     use flan_data_model::Value;
     use flan_fval1::{Layout, OutputSink};
-    use flan_util::Wtf8String;
 
     use crate::formats::BoundedTextSink;
     use crate::formats::json::write_json_value;
@@ -1701,12 +1696,12 @@ mod tests {
 
     #[test]
     fn bounded_text_sink_stops_traversal_at_limit_without_allocating_full_output() {
-        let big = RuntimeValue::Data(Value::String(Wtf8String::from("a".repeat(200))));
+        let big = RuntimeValue::Data(Value::string("a".repeat(200)));
         let arr = RuntimeValue::Data(Value::Array(
             flan_data_model::FabricArray::from_values(vec![
-                Value::String(Wtf8String::from("a".repeat(200))),
-                Value::String(Wtf8String::from("b".repeat(200))),
-                Value::String(Wtf8String::from("c".repeat(200))),
+                Value::string("a".repeat(200)),
+                Value::string("b".repeat(200)),
+                Value::string("c".repeat(200)),
             ])
             .unwrap(),
         ));

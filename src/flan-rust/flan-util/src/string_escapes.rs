@@ -3,7 +3,7 @@
 
 use std::iter::Peekable;
 
-use crate::{Wtf8Buf, Wtf8CodePoints, Wtf8String};
+use crate::{Wtf8Buf, Wtf8CodePoints, Wtf8String, Wtf8Text};
 
 /// Specific reason a backslash escape sequence failed to cook.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -33,10 +33,10 @@ pub enum EscapeError {
 ///
 /// Adjacent surrogates produced across escapes or literal text stay separate in
 /// the resulting [`Wtf8String`].
-pub fn cook_string_escapes(input: &Wtf8String) -> Result<Wtf8String, EscapeError> {
+pub fn cook_string_escapes(input: &Wtf8Text) -> Result<Wtf8String, EscapeError> {
     let backslash = u32::from('\\');
     if !input.code_points().any(|cp| cp == backslash) {
-        return Ok(input.clone());
+        return Ok(input.clone().into());
     }
 
     let mut out = Wtf8Buf::with_capacity(input.code_point_len());

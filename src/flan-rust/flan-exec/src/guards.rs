@@ -217,7 +217,7 @@ fn parse_keywords(
     let name = match keywords.get(&Wtf8String::from("name")) {
         None => None,
         Some(RuntimeValue::Data(Value::Symbol(s))) => Some(s.as_wtf8().clone()),
-        Some(RuntimeValue::Data(Value::String(s))) => Some(s.clone()),
+        Some(RuntimeValue::Data(Value::String(s))) => Some(s.to_one_form()),
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 subject: Wtf8String::from("keyword"),

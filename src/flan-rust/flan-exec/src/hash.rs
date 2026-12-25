@@ -11,10 +11,10 @@ use flan_data_model::{
     ArrayItem, ArrayItems, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, FabricRecord, Fid1Writer, Problem,
     QuantNumber, Sha256, Value, hash_tags, standard_quant_hash_tag,
 };
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 
 use crate::problem_err;
-use crate::runtime_value::RuntimeValue;
+use crate::runtime_value::{RuntimeValue, SparseRuntimeArray};
 use crate::session::{EvalError, InterruptSource};
 
 /// Chunk size (64 KiB) between interrupt checks when hashing large byte/text
@@ -71,7 +71,7 @@ fn update_checked(
 
 fn write_string_checked(
     writer: &mut Fid1Writer<Sha256>,
-    text: &Wtf8String,
+    text: &Wtf8Text,
     identity: bool,
     interrupt: Option<&InterruptSource>,
 ) -> Result<(), EvalError> {
@@ -128,9 +128,8 @@ fn hash_fid1_or_flan(
         DataRecord(btree_map::Iter<'a, Wtf8String, Value>),
         DataMessageKeywords(&'a FabricRecord),
         RuntimeArray {
-            entries: &'a [(usize, RuntimeValue)],
-            len: usize,
-            entry_idx: usize,
+            array: &'a SparseRuntimeArray,
+            pos: usize,
             cursor: usize,
         },
         RuntimeRecord(btree_map::Iter<'a, Wtf8String, RuntimeValue>),
@@ -237,9 +236,8 @@ fn hash_fid1_or_flan(
                     RuntimeValue::RuntimeArray(arr) => {
                         writer.write_byte(hash_tags::ARRAY);
                         stack.push(Frame::RuntimeArray {
-                            entries: arr.entries(),
-                            len: arr.len(),
-                            entry_idx: 0,
+                            array: arr,
+                            pos: 0,
                             cursor: 0,
                         });
                     }
@@ -341,27 +339,21 @@ fn hash_fid1_or_flan(
                     stack.pop();
                 }
             }
-            Frame::RuntimeArray {
-                entries,
-                len,
-                entry_idx,
-                cursor,
-            } => {
-                if *entry_idx < entries.len() {
-                    let (idx, ref val) = entries[*entry_idx];
+            Frame::RuntimeArray { array, pos, cursor } => {
+                if let Some((idx, val)) = array.present_at(*pos) {
                     if *cursor < idx {
                         writer.write_byte(hash_tags::HOLE);
                         writer.write_leb128((idx - *cursor) as u64);
                         *cursor = idx;
                     } else {
-                        *entry_idx += 1;
+                        *pos += 1;
                         *cursor = idx + 1;
                         next = Some(WalkItem::Runtime(val));
                     }
-                } else if *cursor < *len {
+                } else if *cursor < array.len() {
                     writer.write_byte(hash_tags::HOLE);
-                    writer.write_leb128((*len - *cursor) as u64);
-                    *cursor = *len;
+                    writer.write_leb128((array.len() - *cursor) as u64);
+                    *cursor = array.len();
                 } else {
                     writer.write_byte(hash_tags::END);
                     stack.pop();
@@ -455,7 +447,7 @@ mod tests {
                     matches!(
                         u,
                         ArrayItem::Value { value: Value::String(s), .. }
-                            if !s.as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
+                            if !s.to_one_form().as_ascii().is_some_and(|t| labs_pickle_tags.contains(&t))
                     )
                 });
                 if skips {
@@ -470,8 +462,8 @@ mod tests {
             }
 
             let name = match case_rec.get(&key_name) {
-                Some(Value::String(s)) => s.as_ascii().unwrap_or("<non-utf8>"),
-                _ => "<unnamed>",
+                Some(Value::String(s)) => s.to_string_lossy(),
+                _ => "<unnamed>".into(),
             };
             let Some(Value::String(fvj1_text)) = case_rec.get(&key_text) else {
                 panic!("fixture {name} missing text");
@@ -492,21 +484,21 @@ mod tests {
             let got_stream = to_hex(&fid1_stream(&val).unwrap());
             assert_eq!(
                 got_stream,
-                want_stream.as_ascii().unwrap(),
+                want_stream.to_one_form().as_ascii().unwrap(),
                 "fid1 stream mismatch for fixture `{name}`"
             );
 
             let digest = fid1_digest(&val).unwrap();
             assert_eq!(
                 to_hex(&digest),
-                want_digest.as_ascii().unwrap(),
+                want_digest.to_one_form().as_ascii().unwrap(),
                 "fid1 digest mismatch for fixture `{name}`"
             );
 
             let got_string = format!("fid1:{}", encode_base64url(&digest));
             assert_eq!(
                 got_string,
-                want_string.as_ascii().unwrap(),
+                want_string.to_one_form().as_ascii().unwrap(),
                 "fid1 base64url mismatch for fixture `{name}`"
             );
 

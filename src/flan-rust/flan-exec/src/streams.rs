@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use flan_data_model::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use flan_fval1::{ByteChunkSource, StreamOrigin};
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 use num_bigint::BigInt;
 
 use crate::problem_err;
@@ -195,13 +195,13 @@ impl<R: Read + Send> ByteSource for IoByteSource<R> {
 /// Host file-opening capability backing the `fileSystem` grant.
 pub trait FileOpener: Send + Sync {
     /// Opens the file at `path` for reading.
-    fn open_read(&self, path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError>;
+    fn open_read(&self, path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError>;
 
     /// Opens the file at `path` for writing (truncating unless `append` is
     /// `true`, creating the file if it does not exist).
     fn open_write(
         &self,
-        path: &Wtf8String,
+        path: &Wtf8Text,
         append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError>;
 }
@@ -211,13 +211,13 @@ pub trait FileOpener: Send + Sync {
 pub struct NoFileOpener;
 
 impl FileOpener for NoFileOpener {
-    fn open_read(&self, _path: &Wtf8String) -> Result<Box<dyn ByteSource>, FileOpenError> {
+    fn open_read(&self, _path: &Wtf8Text) -> Result<Box<dyn ByteSource>, FileOpenError> {
         Err(FileOpenError::new(Some("EACCES".to_string())))
     }
 
     fn open_write(
         &self,
-        _path: &Wtf8String,
+        _path: &Wtf8Text,
         _append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
         Err(FileOpenError::new(Some("EACCES".to_string())))
@@ -1710,7 +1710,7 @@ impl FileSystemHandle {
     /// Checks that `path` contains no unpaired surrogates (valid UTF-8),
     /// returning `FileOpenFailed { why: Some("EILSEQ") }` otherwise before any
     /// host call.
-    pub fn check_path(path: &Wtf8String) -> Result<(), RuntimeError> {
+    pub fn check_path(path: &Wtf8Text) -> Result<(), RuntimeError> {
         if path.to_utf8().is_none() {
             return Err(problem_err(Problem::FileOpenFailed {
                 why: Some(Wtf8String::from("EILSEQ")),
@@ -1723,7 +1723,7 @@ impl FileSystemHandle {
     /// iota `stream_id` named `path`.
     pub fn open_read(
         &self,
-        path: &Wtf8String,
+        path: &Wtf8Text,
         stream_id: i64,
     ) -> Result<InputStreamHandle, RuntimeError> {
         Self::check_path(path)?;
@@ -1745,7 +1745,7 @@ impl FileSystemHandle {
     /// [`OutputStreamHandle`] with iota `stream_id` named `path`.
     pub fn open_write(
         &self,
-        path: &Wtf8String,
+        path: &Wtf8Text,
         append: bool,
         stream_id: i64,
     ) -> Result<OutputStreamHandle, RuntimeError> {

@@ -9,7 +9,7 @@ use std::collections::btree_map;
 use std::fmt;
 use std::sync::Arc;
 
-use flan_util::Wtf8String;
+use flan_util::{Wtf8String, Wtf8Text};
 
 use crate::problem::{MAX_SYMBOL_LENGTH, RuntimeError};
 use crate::value::{Value, drop_record_map, fmt_record_debug};
@@ -64,8 +64,8 @@ impl FabricRecord {
         self.len() == 0
     }
 
-    /// Looks up a property by [`Wtf8String`] key.
-    pub fn get(&self, key: &Wtf8String) -> Option<&Value> {
+    /// Looks up a property by its key.
+    pub fn get(&self, key: &Wtf8Text) -> Option<&Value> {
         self.entries.as_deref().and_then(|map| map.get(key))
     }
 
