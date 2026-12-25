@@ -891,6 +891,12 @@ describe('construction', () => {
     ]);
   });
 
+  test.each([null, undefined, 5, {}, 'abc'])(
+    'throws an argument error for what is not a JS array: %j', (value) => {
+      expect(() => new FabricArray(/** @type {*} */ (value)))
+        .toThrow(FlanArgError.mustBe('elements', 'Array'));
+    });
+
   test('ignores a JS array\'s properties that are not indices', () => {
     const source = [int(0)];
     source.length = 5000;
@@ -974,6 +980,12 @@ describe('construction', () => {
 
     expect(itemsOf(first)).toStrictEqual([[0, '1'], [1, { holes: 2 }]]);
     expect(itemsOf(builder.build())).toStrictEqual([[0, '2']]);
+
+    // Also where it had an array added whole.
+    builder.addArray(build(int(1), int(2)));
+    builder.build();
+    expect(builder.length).toBe(0);
+    expect(textOf(builder.build())).toBe('[]');
   });
 });
 

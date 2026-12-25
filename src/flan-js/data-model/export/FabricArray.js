@@ -47,7 +47,7 @@ export class FabricArray extends BaseFabricValue {
   constructor(elements) {
     super();
 
-    if (elements === FabricArray.#adopted) {
+    if ((elements === FabricArray.#adopted) && (elements !== null)) {
       // A tree handed over by `#ofTree()`.
       FabricArray.#adopted = null;
       this.#tree           = elements;
@@ -1436,7 +1436,7 @@ export class FabricArray extends BaseFabricValue {
       }
     }
 
-    const trees = FabricArray.#TREES;
+    const trees  = FabricArray.#TREES;
     let   result = run;
 
     if (from > length) {
@@ -1542,7 +1542,7 @@ export class FabricArray extends BaseFabricValue {
           'length', FabricArray.MAX_LENGTH, this.#length + array.length);
       }
 
-      this.#before    = FabricArray.#TREES.join(this.#takeTree(), array.#tree);
+      this.#before  = FabricArray.#TREES.join(this.#takeTree(), array.#tree);
       this.#length += array.length;
     }
 
@@ -1604,7 +1604,7 @@ export class FabricArray extends BaseFabricValue {
     build() {
       const result = FabricArray.#ofTree(this.#takeTree());
 
-      this.#before   = null;
+      this.#before = null;
       this.#length = 0;
 
       return result;

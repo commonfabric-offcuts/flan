@@ -254,6 +254,13 @@ test('finds what two trees share', () => {
   }
 });
 
+test('finds nothing shared from the middle of a piece on', () => {
+  const tree = TREES.ofPieces([[1, 2, 3], [4, 5, 6], [7, 8, 9]]);
+
+  expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map((at) =>
+    Trees.sharedAt(tree, tree, at))).toStrictEqual([9, 0, 0, 3, 0, 0, 3, 0, 0]);
+});
+
 test('gives what it was given where there is nothing to make', () => {
   const tree = TREES.ofPieces([[1, 2, 3], [4, 5, 6], [7, 8, 9]]);
 

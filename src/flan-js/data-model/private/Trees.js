@@ -61,9 +61,9 @@ export class Trees {
    *   count for {@link #sizeOf}.
    */
   constructor(kind) {
-    this.#joinedElseNull  = kind.joinedElseNull;
-    this.#partOf  = kind.partOf;
-    this.#countOf = kind.countOf;
+    this.#joinedElseNull = kind.joinedElseNull;
+    this.#partOf         = kind.partOf;
+    this.#countOf        = kind.countOf;
 
     Object.freeze(this);
   }
