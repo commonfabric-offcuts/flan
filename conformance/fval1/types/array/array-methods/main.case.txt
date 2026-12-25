@@ -209,8 +209,7 @@ exit 1
 # The method `concat`: this array's elements and holes, then each
 # argument's; a hole stays a hole, adjacent runs of holes join, and an array
 # within an argument is an element, not flattened. An argument which is not
-# an array converts by `as`, as a spread's value does (see
-# `flan/spreadEntries/`); one which does not convert is that error.
+# an array is an error: unlike a spread, this converts nothing.
 #
 
 $ fvi --no-read --write-format=compact --load-from=concat.flan

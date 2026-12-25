@@ -4,7 +4,8 @@
 import { Class } from core:base
 import { arrayOf, from } from core:guards
 
-const Ints = arrayOf(Int)
+const Blobs = arrayOf(Blob)
+const Ints  = arrayOf(Int)
 
 ---
 What can be called: a value with the method `op ()`. No class or union of them
@@ -169,12 +170,14 @@ zero. The [visiting
 methods](../../../../../docs/flan/shared-methods.md#the-visiting-methods)
 (`forEach` and `map`), the [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
-(`locate` and the rest), and the
+(`locate` and the rest), the [joining
+methods](../../../../../docs/flan/shared-methods.md#the-joining-methods)
+(`append` and `concat`), and the
 [slices](../../../../../docs/flan/shared-methods.md#slices) are those of
 the array-like types, whose overview gives the rules for a function's calls,
 `from:`, the clamping of a slice's ends, and the edge cases. An item to look for
-that is not an `int` from 0 to 255, and a sequence that is not a `blob`, are
-errors.
+or to add that is not an `int` from 0 to 255, and a sequence that is not a
+`blob`, are errors.
 
 ## References
 
@@ -187,6 +190,42 @@ errors.
   alphabet the `base64` base uses, unpadded.
 ---
 export final class Blob extends Value {
+  ---
+  Makes a blob of this one with bytes added at the end.
+
+  ```console
+  $ flan
+  > #0x[00ff].append(0x10, 1)
+  #0x[00ff1001]
+  ```
+
+  * args:
+    * items: The bytes to add, any number of them, even none, each from `0`
+      through `255`. Any other `int` is an error.
+  * returns: This blob's bytes, followed by the items, in order.
+  ---
+  public append(unused ...items :: Ints) :: Blob {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a blob of this one followed by others.
+
+  ```console
+  $ flan
+  > #0x[00ff].concat(#0x[10], #0x[], #0x[0102])
+  #0x[00ff1001 02]
+  ```
+
+  * args:
+    * blobs: The other blobs, any number of them, even none. Anything else is an
+      error, an array of bytes included: this converts nothing.
+  * returns: This blob's bytes, followed by those of each other one, in order.
+  ---
+  public concat(unused ...blobs :: Blobs) :: Blob {
+    throw #core.DocSkeleton@1 {}
+  }
+
   ---
   Tells whether the blob ends with a byte.
 

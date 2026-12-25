@@ -59,8 +59,9 @@ Two halves can come to be side by side wherever strings are joined, and joining
 them changes neither: escapes in a row, a line of a multi-line string and the
 next, which a `\` at its end joins to it, an array's elements joined by [`as
 String`](./Array.flan#coercion-operator-x-as-c), a
-[template](../../../../../docs/flan/templates.md)'s pieces and holes, and
-the results of [`.map()`](#map).
+[template](../../../../../docs/flan/templates.md)'s pieces and holes, the
+results of [`.map()`](#map), and what [`.append()`](#append) and
+[`.concat()`](#concat) join.
 
 ```console
 $ flan
@@ -526,14 +527,16 @@ A string's elements are its code points, each given as a one-code-point string
 (an unpaired surrogate counting as one), and indexed from zero counting code
 points, so that a method never splits a surrogate pair. The [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
-(`locate` and the rest) and the
+(`locate` and the rest), the [joining
+methods](../../../../../docs/flan/shared-methods.md#the-joining-methods)
+(`append` and `concat`), and the
 [slices](../../../../../docs/flan/shared-methods.md#slices) are those of the
 array-like types, whose overview gives `from:`, the clamping of a slice's ends,
 and the edge cases. The search methods compare code points, so a search never
 matches part of a surrogate pair: half of a pair is not found in a string
 holding the whole pair, though an unpaired surrogate is found where it stands
-alone. An item to look for that is not a one-code-point string, and a sequence
-that is not a `string`, are errors.
+alone. An item to look for or to add that is not a one-code-point string, and a
+sequence that is not a `string`, are errors.
 
 ## References
 
@@ -571,6 +574,45 @@ that is not a `string`, are errors.
   more.
 ---
 export final class String extends Value {
+  ---
+  Makes a string of this one with code points added at the end.
+
+  ```console
+  $ flan
+  > "🎉".append("a", "é")
+  "🎉aé"
+  ```
+
+  * args:
+    * items: The code points to add, any number of them, even none, each as a
+      string of just that one.
+  * returns: This string's code points, followed by the items, in order.
+  ---
+  public append(unused ...items :: Strings) :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a string of this one followed by others. A
+  [template](../../../../../docs/flan/templates.md) does the same where each is
+  written out, as in `` `${a}${b}` ``, and also makes strings of other values.
+
+  ```console
+  $ flan
+  > "ab".concat("🎉", "", "cd")
+  "ab🎉cd"
+  ```
+
+  * args:
+    * strings: The other strings, any number of them, even none. Anything else is
+      an error: this converts nothing.
+  * returns: This string's code points, followed by those of each other one, in
+    order.
+  ---
+  public concat(unused ...strings :: Strings) :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+
   ---
   The display width in columns: how many cells of a terminal the string takes
   when written on one line. Each grapheme cluster counts none, one, or two: a
