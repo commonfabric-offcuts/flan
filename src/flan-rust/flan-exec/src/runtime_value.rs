@@ -6079,6 +6079,19 @@ mod tests {
     }
 
     #[test]
+    fn a_slice_keeps_at_most_twice_the_elements_it_shows() {
+        let mut builder = RuntimeArrayBuilder::new();
+        for _ in 0..100 {
+            builder.push(test_intrinsics()).unwrap();
+        }
+        let mut rest = builder.finish().unwrap();
+        while let RuntimeValue::RuntimeArray(array) = &rest {
+            assert!(array.stored.len() <= 2 * array.size());
+            rest = array.slice(1, array.len()).unwrap();
+        }
+    }
+
+    #[test]
     fn array_builder_stops_at_the_longest_length() {
         for value in [RuntimeValue::Data(Value::int(1)), test_intrinsics()] {
             let mut builder = RuntimeArrayBuilder::new();
