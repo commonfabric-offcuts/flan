@@ -766,7 +766,7 @@ one, 256 MiB, and stops well before its end, with Flan's own error,
 
 * **The memory costs little.** The system sets aside only addresses for the
   stack, and memory as it is reached.
-* **What a call takes** is 2 to 8 KB, by the shape of the function, and in a debug
+* **What a call takes** is 2 to 7 KB, by the shape of the function, and in a debug
   build about four times as much. So for the shapes in the table of the [limits
   page](../limits.md#recursion-depth), the limits on calls, 512 in one vat and
   4,096 in all, are reached first in either build. What runs out of stack is an
