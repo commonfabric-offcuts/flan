@@ -6140,7 +6140,7 @@ impl<'a> Vm<'a> {
             }
 
             if state.hole_idx >= state.holes.len() {
-                return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::String(
+                return Ok(VmAction::Value(Some(RuntimeValue::Data(Value::string(
                     state.result.into_string(),
                 )))));
             }

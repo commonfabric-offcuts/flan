@@ -9,7 +9,8 @@ and canonical ECMA-262 `float` formatting.
   `string`, `symbol`, `blob`, `hash`, `quant`, `array`, `record`, `pickle`, and
   `message`.
 * `FabricArray`: immutable array using dense (`Box<[Value]>`) or sparse (`len`
-  plus sorted `(index, Value)` pairs) storage.
+  plus sorted `(index, Value)` pairs) storage, which a slice may share.
+* `FabricBlob`: immutable bytes, which a slice may share.
 * `FabricRecord`: `BTreeMap<Wtf8String, Value>` keeping keys in canonical
   code-point order.
 * `FabricPickle`: pickle tag and payload value.

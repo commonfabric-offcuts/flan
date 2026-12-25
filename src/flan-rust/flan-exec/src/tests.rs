@@ -3440,6 +3440,121 @@ fn array_walks_keep_what_they_hold_through_a_collection_at_every_allocation() {
 }
 
 #[test]
+fn a_string_cut_from_wide_text_does_as_any_other() {
+    // Each use takes the string `s`, which is all ASCII, and long enough for a
+    // slice to share the storage of what it's cut from.
+    let uses = [
+        ("a_name_of_thirty_characters_xx", "s as Symbol"),
+        (
+            "a_name_of_thirty_characters_xx",
+            "(s as Symbol) == @a_name_of_thirty_characters_xx",
+        ),
+        ("a_name_of_thirty_characters_xx", "{ (s): 1 }"),
+        (
+            "a_name_of_thirty_characters_xx",
+            "{ a_name_of_thirty_characters_xx: 1 }[s]",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "{ a: 1 }.with(s, 2).without(s)",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "[s, s.length, s == \"a_name_of_thirty_characters_xx\"]",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "[\"a_name_of_thirty_characters_xx\"].locate(s)",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "[s.hash(@fid1), s.hash(@flan)]",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "`${s}${s}` == \"a_name_of_thirty_characters_xxa_name_of_thirty_characters_xx\"",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "messageOf(new Error(#core.problem.UnboundVariable@1 { reference: s }))",
+        ),
+        (
+            "a_name_of_thirty_characters_xx",
+            "fval1.parse(\"[1\", path: s)",
+        ),
+        (
+            "[1, 2, { a_name: 3, b_name: 4 }]",
+            "[fval1.parse(s), flanCode.parse(s)]",
+        ),
+        ("[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]", "json.parse(s)"),
+        (
+            "import { json } from core:dataFormats",
+            "flanCode.parse(\"json\", prelude: s)",
+        ),
+        (
+            "core:aNameOfMoreThanTwentyTwoCharacters",
+            "vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, imports: [#core.flan.ast.Import@1 { source: s, namespace: @x }] })",
+        ),
+        ("  a line\\n  and another line  \\n", "`${s, trim: true}`"),
+        (
+            "#112233 is not a color, being too long",
+            "resolvePalette({ int: { color: s } }, @ansi16)",
+        ),
+    ];
+
+    for (text, body) in uses {
+        let run = |s: &str| {
+            let src = format!(
+                "import {{ messageOf }} from core:errors\n\
+                 import {{ flanCode, fval1, json }} from core:dataFormats\n\
+                 import {{ resolvePalette }} from core:tty\n\
+                 const cut = fn (s) => `猫${{s}}`[1..]\n\
+                 const use = fn (s) => {body}\n\
+                 unused const all = [cut, flanCode, fval1, json, resolvePalette]\n\
+                 => try {{ => `${{use({s})}}` }} catch (e) {{ => messageOf(e) }}"
+            );
+            eval_debug(&src, ParseMode::Program).0
+        };
+        let plain = run(&format!("\"{text}\""));
+        assert_eq!(run(&format!("cut(\"{text}\")")), plain, "{body}");
+    }
+}
+
+#[test]
+fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
+    // Each slice is all that refers to the functions in it, and calling one
+    // allocates. What a slice shares but doesn't show may be collected.
+    let src = r#"
+        const make = fn (n) => fn () => (fn () => n)()
+        const call = fn (unused i, f) => f()
+        let rest = [
+          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+        ].map(fn (unused i, n) => make(n))
+        const inner = rest[1..][0..!18]
+        let sums = []
+        while (rest.length > 0) {
+          let sum = 0
+          rest.forEach(fn (unused i, f) { sum += f() })
+          sums = [...sums, sum]
+          rest = rest[1..]
+        }
+        => [sums, inner.map(call), inner[1..].map(call)]
+    "#;
+    let (mut session, _) = new_session();
+    session.set_gc_mode_for_test(crate::heap::TestGcMode::ForceEveryAlloc);
+    let res = session
+        .eval(src, Some("program"), ParseMode::Program)
+        .unwrap_or_else(|e| panic!("{}", session.format_error(&e, Some(src), None)))
+        .expect("non-void");
+    assert_eq!(
+        stringify_runtime_debug(&res, Layout::Compact).unwrap(),
+        "[[210,209,207,204,200,195,189,182,174,165,155,144,132,119,105,90,74,57,39,20],\
+         [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],\
+         [3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]]"
+    );
+}
+
+#[test]
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique
@@ -5565,7 +5680,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     impl crate::FileOpener for MockOpener {
         fn open_read(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
         ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
             let key = path.to_string_lossy().into_owned();
             let data = self
@@ -5586,7 +5701,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
 
         fn open_write(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
             append: bool,
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             let key = path.to_string_lossy().into_owned();
@@ -5686,14 +5801,14 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
     impl crate::FileOpener for PanickingOpener {
         fn open_read(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
         ) -> Result<Box<dyn crate::ByteSource>, crate::FileOpenError> {
             panic!("opener should not be asked to read: {:?}", path);
         }
 
         fn open_write(
             &self,
-            path: &flan_util::Wtf8String,
+            path: &flan_util::Wtf8Text,
             _append: bool,
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             panic!("opener should not be asked to write: {:?}", path);

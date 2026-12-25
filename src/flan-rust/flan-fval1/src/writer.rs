@@ -15,8 +15,8 @@ use flan_data_model::{
     QuantNumber, RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
-    Wtf8String, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag, is_unquoted_key,
-    is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
+    Wtf8String, Wtf8Text, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag,
+    is_unquoted_key, is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
 };
 use num_bigint::BigInt;
 
@@ -688,7 +688,7 @@ fn write_one<'a>(
                 let total = s.code_point_len();
                 (total > m).then_some((m, total))
             });
-            let shown: std::borrow::Cow<'_, Wtf8String> = match cut_len {
+            let shown: std::borrow::Cow<'_, Wtf8Text> = match cut_len {
                 Some((m, _)) => std::borrow::Cow::Owned(s.slice_code_points(0, m)),
                 None => std::borrow::Cow::Borrowed(s),
             };
@@ -1079,7 +1079,7 @@ fn write_quant(unit_text: &str, qval: &QuantNumber, indented: bool, sink: &mut d
 }
 
 fn write_multiline_string(
-    s: &Wtf8String,
+    s: &Wtf8Text,
     content_indent_level: usize,
     indent_step: usize,
     sink: &mut dyn OutputSink,
@@ -1130,7 +1130,7 @@ fn write_multiline_string(
 /// Computes the opening/closing quote count for a multi-line string: at least
 /// 3, and strictly greater than any run of quotes starting a content line
 /// (after optional spaces and an optional `-`).
-fn multiline_quote_count(s: &Wtf8String) -> usize {
+fn multiline_quote_count(s: &Wtf8Text) -> usize {
     let mut count = MIN_MULTILINE_QUOTES;
     let mut cps = s.code_points().peekable();
 
@@ -1262,7 +1262,7 @@ mod tests {
         let mut oops = BTreeMap::new();
         let weird =
             Wtf8String::from_code_points([0x1b, 0x9b, 0x2028, 0xfeff, 0x09, 0xd800]).unwrap();
-        oops.insert(Wtf8String::from("why"), Value::String(weird));
+        oops.insert(Wtf8String::from("why"), Value::string(weird));
         let user_pickle = FabricPickle::new(
             "my.Oops@1",
             Value::Record(FabricRecord::from_map(oops).unwrap()),
@@ -1275,7 +1275,7 @@ mod tests {
 
         // Unknown pickle with a lone surrogate escapes it without U+FFFD.
         let mut surr = BTreeMap::new();
-        surr.insert(Wtf8String::from("s"), Value::String(lone_lead));
+        surr.insert(Wtf8String::from("s"), Value::string(lone_lead));
         let surr_pickle = FabricPickle::new(
             "my.Oops@1",
             Value::Record(FabricRecord::from_map(surr).unwrap()),
@@ -1486,7 +1486,7 @@ mod tests {
             0xd83d,
         ])
         .unwrap();
-        let val = Value::String(boundary.clone());
+        let val = Value::string(boundary.clone());
         let rendered = stringify_fval1(&val, Layout::Indented, false).unwrap();
         assert_eq!(
             rendered,
@@ -1513,7 +1513,7 @@ mod tests {
             }
             cps.push(b'\n' as u32);
         }
-        let long_trailing = Value::String(Wtf8String::from_code_points(cps.clone()).unwrap());
+        let long_trailing = Value::string(Wtf8String::from_code_points(cps.clone()).unwrap());
         let rendered_trailing = stringify_fval1(&long_trailing, Layout::Indented, false).unwrap();
         assert!(
             parse_value(&rendered_trailing, None)
@@ -1523,7 +1523,7 @@ mod tests {
         );
 
         cps.pop(); // drop final '\n' to test `-"""` terminator as well
-        let long_no_trailing = Value::String(Wtf8String::from_code_points(cps).unwrap());
+        let long_no_trailing = Value::string(Wtf8String::from_code_points(cps).unwrap());
         let rendered_no_trailing =
             stringify_fval1(&long_no_trailing, Layout::Indented, false).unwrap();
         assert!(rendered_no_trailing.ends_with("-\"\"\""));
@@ -1598,7 +1598,7 @@ mod tests {
             "\"ab\"(... size 5)"
         );
 
-        let blob43 = Value::Blob((0u8..43u8).collect());
+        let blob43 = Value::blob((0u8..43u8).collect::<Vec<_>>());
         let len32 = DebugLimits {
             max_length: Some(32),
             ..DebugLimits::NONE

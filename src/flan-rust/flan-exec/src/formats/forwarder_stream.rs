@@ -561,7 +561,7 @@ fn read_to_end_inner(
 ) -> Result<Option<RuntimeValue>, PendingFailure> {
     match df {
         DataFormatKind::String => read_whole_text(&fwd, DataFormatKind::String.name(), host)
-            .map(|(text, _)| Some(RuntimeValue::Data(Value::String(Wtf8String::from(text))))),
+            .map(|(text, _)| Some(RuntimeValue::Data(Value::string(text)))),
         DataFormatKind::FlanCode => {
             let (text, origin) = read_whole_text(&fwd, DataFormatKind::FlanCode.name(), host)?;
             parse_flan_code_text(&text, fwd.source_name(), origin)
@@ -1075,10 +1075,10 @@ pub(crate) fn read_format_reader(
         }
         ReaderKind::StringSeparated { newline } => {
             read_separated_string(&reader, &fwd, newline, host)
-                .map(|opt| opt.map(|s| RuntimeValue::Data(Value::String(Wtf8String::from(s)))))
+                .map(|opt| opt.map(|s| RuntimeValue::Data(Value::string(s))))
         }
         ReaderKind::StringTerminated { newline } => read_terminated_string(&fwd, newline, host)
-            .map(|opt| opt.map(|s| RuntimeValue::Data(Value::String(Wtf8String::from(s))))),
+            .map(|opt| opt.map(|s| RuntimeValue::Data(Value::string(s)))),
     };
     host.truncate_roots(saved_roots);
     res
