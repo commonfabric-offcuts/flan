@@ -248,8 +248,16 @@ describe('Function', () => {
       expect(messageOf(() => run('const f = fn () => void; => f()'),
         FlanRuntimeError)).toMatch(
         /Cannot use an expression which produces `void` as the result of this function\./);
-      expect(messageOf(() => run('const f = fn (b) => b ? 1 : (return); => f(false)'),
+      expect(messageOf(
+        () => run('const f = fn (b) => b ? (return 1) : void; => f(false)'),
         FlanRuntimeError)).toMatch(/as the result of this function/);
+    });
+
+    test('is no error where a `return` with no value leaves it', () => {
+      expect(run('const f = fn (b) => b ? 1 : (return); => f(false) ?? 2'))
+        .toBe(2n);
+      expect(run('const f = fn () { => { => [(return)] } }; => f() ?? 2'))
+        .toBe(2n);
     });
 
     test('is no error where marked, or for a block\'s function', () => {

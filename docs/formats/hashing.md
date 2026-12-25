@@ -171,12 +171,12 @@ with an `int` value is fed as the value of that kind the hash byte format
 defines: the tag byte of its row of the table, `27`, `28`, `2e`, or `2f`, and
 then the value's integer payload, so that its hash is the one `labs` gives that
 value. The stream holds neither the unit's text nor the value's own tag:
-`#quant[epochDay: 42]` is `28 01 2a`, where `#EpochDay@1(42)` is
+`#quant(epochDay: 42)` is `28 01 2a`, where `#EpochDay@1(42)` is
 `12 24 0a 45 70 6f 63 68 44 61 79 40 31 26 01 2a` and `42` is `26 01 2a`.
 
 ```console
 $ flan
-> #quant[epochDay: 42].hash(@fid1)
+> #quant(epochDay: 42).hash(@fid1)
 #base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
 
@@ -193,8 +193,8 @@ hash's algorithm tag is fed (so in the hashed form when its UTF-8 is more than
 64 bytes), and then the value as a complete value, exactly as it is fed standing
 alone (its own tag byte, `26` or `23`, and its payload, a `float` by the rules
 above: every NaN as the one canonical NaN, and `-0.0` with its sign bit). So
-`#quant[si.m@1: 1]` is `30 24 06 73 69 2e 6d 40 31 26 01 01`, and
-`#quant[epochDay: 7.0]` is
+`#quant(si.m@1: 1)` is `30 24 06 73 69 2e 6d 40 31 26 01 01`, and
+`#quant(epochDay: 7.0)` is
 `30 24 08 65 70 6f 63 68 44 61 79 23 40 1c 00 00 00 00 00 00`.
 
 The set of units hashed in a form of their own is fixed: exactly the four

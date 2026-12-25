@@ -67,7 +67,7 @@ stderr:
 --
 exit 1
 
-$ fvi --write-format=json --read-value='#quant[epochDay: 7]'
+$ fvi --write-format=json --read-value='#quant(epochDay: 7)'
 --
 stderr:
 (value #1): Cannot write a value of class `Quant` as JSON.

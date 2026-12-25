@@ -1061,13 +1061,13 @@ export final class Intrinsics extends Object {
   ---
   Makes a [`quant`](./Quant.flan) of a unit and a value. It is what a
   [`quant` with an expression in it](./Quant.flan#flan-syntax) calls:
-  `#quant[(u): n]` is `intrinsics.quantFrom(u, n)`.
+  `#quant((u): n)` is `intrinsics.quantFrom(u, n)`.
 
   ```console
   $ flan
   > intrinsics.quantFrom(@epochDay, 20_000 + 1)
-  #quant[epochDay: 20001]
-  > intrinsics.quantFrom(@"a b", 1.5) == #quant["a b": 1.5]
+  #quant(epochDay: 20001)
+  > intrinsics.quantFrom(@"a b", 1.5) == #quant("a b": 1.5)
   true
   > intrinsics.quantFrom("epochDay", 1)
   (entry #3):1:1-35: Quant unit must be a `Symbol`; got a value of class `String`.

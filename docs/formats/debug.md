@@ -36,8 +36,8 @@ $ flan
 #"Odd Tag"(1)
 > #base64["x-y": AA]
 #base64["x-y": AA]
-> #quant["a b": 1]
-#quant["a b": 1]
+> #quant("a b": 1)
+#quant("a b": 1)
 > #com.example.Draft { name: @florp }
 #com.example.Draft {
   name: @florp

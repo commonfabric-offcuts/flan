@@ -37,7 +37,7 @@ impl<'a> Parser<'a> {
     pub(super) fn resume_block_body(
         &mut self,
         closer: Option<&'static str>,
-        no_result: bool,
+        result_kind: Option<ResultGuardKind>,
         at_top: bool,
         mut statements: Vec<Statement>,
         mut separated: bool,
@@ -50,6 +50,7 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(res_pe) = ret else {
                     unreachable!();
                 };
+                self.check_result_value(result_kind, &res_pe.expr, arrow_pos)?;
                 let res_span = self.span_from(arrow_pos);
                 let result = Some(BlockResult {
                     optional: opt,
@@ -145,7 +146,7 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
-                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+                self.advance_block_body(closer, result_kind, at_top, statements, separated, stack)
             }
             BlockPending::ReplImplicitLet {
                 name,
@@ -178,7 +179,7 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
-                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+                self.advance_block_body(closer, result_kind, at_top, statements, separated, stack)
             }
             BlockPending::Assign {
                 name,
@@ -220,7 +221,7 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
-                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+                self.advance_block_body(closer, result_kind, at_top, statements, separated, stack)
             }
             BlockPending::ExprStmtPrimary {
                 first_pos,
@@ -250,7 +251,7 @@ impl<'a> Parser<'a> {
                         marked_unused,
                         exported,
                         closer,
-                        no_result,
+                        result_kind,
                         at_top,
                         statements,
                         separated,
@@ -262,7 +263,7 @@ impl<'a> Parser<'a> {
                 self.statement_nesting = Some(self.nesting);
                 stack.push(ParseFrame::BlockBody {
                     closer,
-                    no_result,
+                    result_kind,
                     at_top,
                     statements,
                     separated,
@@ -424,7 +425,7 @@ impl<'a> Parser<'a> {
                 if self.consume_punct(";")?.is_some() {
                     separated = true;
                 }
-                self.advance_block_body(closer, no_result, at_top, statements, separated, stack)
+                self.advance_block_body(closer, result_kind, at_top, statements, separated, stack)
             }
         }
     }
@@ -432,7 +433,7 @@ impl<'a> Parser<'a> {
     pub(super) fn advance_block_body(
         &mut self,
         closer: Option<&'static str>,
-        no_result: bool,
+        result_kind: Option<ResultGuardKind>,
         at_top: bool,
         mut statements: Vec<Statement>,
         mut separated: bool,
@@ -541,7 +542,7 @@ impl<'a> Parser<'a> {
                         "Cannot use a `=>` statement at a module's top level: a module gives what it exports.",
                     ));
                 }
-                if no_result {
+                if result_kind == Some(ResultGuardKind::Void) {
                     return Err(self.syn_msg(first.pos, "Cannot give a result in this function."));
                 }
                 self.lexer.end_at_line_breaks();
@@ -549,7 +550,7 @@ impl<'a> Parser<'a> {
                 let opt = self.consume_punct("?")?.is_some();
                 stack.push(ParseFrame::BlockBody {
                     closer,
-                    no_result,
+                    result_kind,
                     at_top,
                     statements,
                     separated,
@@ -668,7 +669,7 @@ impl<'a> Parser<'a> {
 
                 stack.push(ParseFrame::BlockBody {
                     closer,
-                    no_result,
+                    result_kind,
                     at_top,
                     statements,
                     separated,
@@ -714,7 +715,7 @@ impl<'a> Parser<'a> {
             self.statement_start = Some(first_pos);
             stack.push(ParseFrame::BlockBody {
                 closer,
-                no_result,
+                result_kind,
                 at_top,
                 statements,
                 separated,
@@ -799,7 +800,7 @@ impl<'a> Parser<'a> {
         marked_unused: Option<usize>,
         exported: Option<usize>,
         closer: Option<&'static str>,
-        no_result: bool,
+        result_kind: Option<ResultGuardKind>,
         at_top: bool,
         statements: Vec<Statement>,
         separated: bool,
@@ -834,7 +835,7 @@ impl<'a> Parser<'a> {
             self.lexer.skip_to_token()?;
             stack.push(ParseFrame::BlockBody {
                 closer,
-                no_result,
+                result_kind,
                 at_top,
                 statements,
                 separated,
@@ -912,7 +913,7 @@ impl<'a> Parser<'a> {
             };
             stack.push(ParseFrame::BlockBody {
                 closer,
-                no_result,
+                result_kind,
                 at_top,
                 statements,
                 separated,
@@ -939,7 +940,7 @@ impl<'a> Parser<'a> {
             let q_span = self.span_of(q_tok.pos, q_tok.end);
             stack.push(ParseFrame::BlockBody {
                 closer,
-                no_result,
+                result_kind,
                 at_top,
                 statements,
                 separated,
@@ -966,7 +967,7 @@ impl<'a> Parser<'a> {
 
         stack.push(ParseFrame::BlockBody {
             closer,
-            no_result,
+            result_kind,
             at_top,
             statements,
             separated,
@@ -1255,10 +1256,7 @@ impl<'a> Parser<'a> {
             ));
         }
         if !has_value && result_kind == Some(ResultGuardKind::Guard) {
-            return Err(self.syn_msg(
-                kw_pos,
-                "Cannot use `return` without a value in this function.",
-            ));
+            return Err(self.bare_return_with_guard(kw_pos));
         }
 
         if has_value && result_kind == Some(ResultGuardKind::Void) {
@@ -1277,6 +1275,32 @@ impl<'a> Parser<'a> {
             comma_ends,
             stack,
         )
+    }
+
+    /// A `return` with no value, or with `void` for one, in a function whose result guard
+    /// says that each call gives a value.
+    fn bare_return_with_guard(&self, kw_pos: usize) -> ParseError {
+        self.syn_msg(
+            kw_pos,
+            "Cannot use `return` without a value in this function.",
+        )
+    }
+
+    /// Checks a function's `=>` result, of its body or at the top of its body block, by the
+    /// function's result guard: `void` can't meet one which says that each call gives a value.
+    pub(super) fn check_result_value(
+        &self,
+        result_kind: Option<ResultGuardKind>,
+        result: &Expr,
+        arrow_pos: usize,
+    ) -> Result<(), ParseError> {
+        if result_kind == Some(ResultGuardKind::Guard) && matches!(result, Expr::Void { .. }) {
+            return Err(self.syn_msg(
+                arrow_pos,
+                "Cannot use `=>` without a value in this function.",
+            ));
+        }
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1375,6 +1399,13 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.nesting -= 1;
+        if kw_word == "return"
+            && let Some(ctx) = self.return_uses.last()
+            && ctx.result_kind == Some(ResultGuardKind::Guard)
+            && matches!(val_pe.expr, Expr::Void { .. })
+        {
+            return Err(self.bare_return_with_guard(kw_pos));
+        }
         let arg = if is_opt {
             CallArg::OptionalPositional {
                 expr: Box::new(val_pe.expr),

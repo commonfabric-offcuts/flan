@@ -2440,9 +2440,9 @@ define_problems! {
         render: |f, out| {
             out.push_str("Cannot write a pickle tagged `");
             out.push_str(&content_of_wtf8(f.tag));
-            out.push_str("` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[");
+            out.push_str("` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant(");
             out.push_str(&content_of_wtf8(f.unit));
-            out.push_str(": <int>]`.");
+            out.push_str(": <int>)`.");
         },
     },
 

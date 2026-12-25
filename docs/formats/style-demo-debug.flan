@@ -10,7 +10,7 @@
     #""(null)
   ],
   quants: [
-    #quant["square meter": 2.5],
-    #quant[com.example.furlong: 3]
+    #quant("square meter": 2.5),
+    #quant(com.example.furlong: 3)
   ]
 }

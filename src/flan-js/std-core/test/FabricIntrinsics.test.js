@@ -544,9 +544,9 @@ describe('FabricIntrinsics', () => {
     ['{ a: 1 }', '{ a: 2 }', false],
     ['#T@1(1)', '#T@1(1)', true],
     ['#T@1(1)', '#T@1(2)', false],
-    ['#quant[m: nan]', '#quant[m: nan]', false],
-    ['#quant[m: -0.0]', '#quant[m: 0.0]', true],
-    ['#quant[m: 1]', '#quant[m: 2]', false],
+    ['#quant(m: nan)', '#quant(m: nan)', false],
+    ['#quant(m: -0.0)', '#quant(m: 0.0)', true],
+    ['#quant(m: 1)', '#quant(m: 2)', false],
     ['stderr', 'stderr', true],
     ['stdout.iota', 'stdout.iota', true],
     ['intrinsics.iota()', 'intrinsics.iota()', false],
@@ -585,9 +585,9 @@ describe('FabricIntrinsics', () => {
   test.each([
     ['[1]', '{ a: 1 }',
       'Cannot compare a value of class `Array` with one of class `Record`.'],
-    ['#quant[m: 1.0]', '#quant[s: 1.0]',
+    ['#quant(m: 1.0)', '#quant(s: 1.0)',
       'Cannot compare quants of different units: `m`, `s`.'],
-    ['#quant[m: 1]', '#quant[m: 1.0]',
+    ['#quant(m: 1)', '#quant(m: 1.0)',
       'Cannot compare a value of class `Int` with one of class `Float`.']
   ])('the intra-type methods of %s and %s are the error %p', (a, b, message) => {
     const vat = newVat();
@@ -695,8 +695,8 @@ describe('FabricIntrinsics', () => {
     ['{ a: 9 }', '{ b: 0 }', true, true, false, false],
     ['#T@1(1)', '#T@1(2)', true, true, false, false],
     ['#T@1(2)', '#U@1(1)', true, true, false, false],
-    ['#quant[m: 1.0]', '#quant[m: 2.0]', true, true, false, false],
-    ['#quant[m: nan]', '#quant[m: 2.0]', false, false, false, false],
+    ['#quant(m: 1.0)', '#quant(m: 2.0)', true, true, false, false],
+    ['#quant(m: nan)', '#quant(m: 2.0)', false, false, false, false],
     ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
     ['intrinsics.iota()', 'intrinsics.iota()', true, true, false, false],
@@ -743,7 +743,7 @@ describe('FabricIntrinsics', () => {
       .toBe('unordered');
     expect(evaluate(vat, 'intrinsics."infix <=>"(2.0, 1.0) ?? @unordered').string)
       .toBe('>');
-    expect(evaluate(vat, '#quant[m: nan]."op <=>"(#quant[m: 1.0]) ?? @unordered').string)
+    expect(evaluate(vat, '#quant(m: nan)."op <=>"(#quant(m: 1.0)) ?? @unordered').string)
       .toBe('unordered');
     expect(evaluate(vat, '[nan]."op <=>"([nan]) ?? @unordered').string)
       .toBe('==');
@@ -846,12 +846,12 @@ describe('FabricIntrinsics', () => {
   });
 
   test.each([
-    ['intrinsics.quantFrom(@m, 1)', '#quant[m: 1]'],
-    ['intrinsics.quantFrom(@m, 1.0)', '#quant[m: 1.0]'],
-    ['intrinsics.quantFrom(@m, nan)', '#quant[m: nan]'],
-    ['intrinsics.quantFrom(@m, -0.0)', '#quant[m: -0.0]'],
-    ['intrinsics.quantFrom(@"a b", 3)', '#quant["a b": 3]'],
-    ['intrinsics.quantFrom(@"", 3)', '#quant["": 3]'],
+    ['intrinsics.quantFrom(@m, 1)', '#quant(m: 1)'],
+    ['intrinsics.quantFrom(@m, 1.0)', '#quant(m: 1.0)'],
+    ['intrinsics.quantFrom(@m, nan)', '#quant(m: nan)'],
+    ['intrinsics.quantFrom(@m, -0.0)', '#quant(m: -0.0)'],
+    ['intrinsics.quantFrom(@"a b", 3)', '#quant("a b": 3)'],
+    ['intrinsics.quantFrom(@"", 3)', '#quant("": 3)'],
     ['intrinsics.hashFrom(@fid1, #0x[0102])', '#0x[fid1: 0102]'],
     ['intrinsics.hashFrom(@"a b", #0x[])', '#0x["a b":]'],
     ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]']

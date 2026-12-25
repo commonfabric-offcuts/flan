@@ -20,13 +20,12 @@ use crate::builtins::call_builtin_fn;
 use crate::compile::{
     AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
     CompiledApplyMessage, CompiledApplyParts, CompiledAssign, CompiledBinary, CompiledBlock,
-    CompiledBlockResult, CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet,
-    CompiledGuardRef, CompiledIf, CompiledIndex, CompiledKeywordParam, CompiledLet,
-    CompiledLocalBreak, CompiledLogical, CompiledMessageLiteral, CompiledReturn, CompiledStaticRef,
-    CompiledStmt, CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow,
-    CompiledTry, CompiledUnary, ConstIdx, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode,
-    MemberVarKind, PosArg, RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot,
-    VarLoc,
+    CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet, CompiledGuardRef,
+    CompiledIf, CompiledIndex, CompiledKeywordParam, CompiledLet, CompiledLocalBreak,
+    CompiledLogical, CompiledMessageLiteral, CompiledReturn, CompiledStaticRef, CompiledStmt,
+    CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow, CompiledTry,
+    CompiledUnary, ConstIdx, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode, MemberVarKind,
+    PosArg, RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot, VarLoc,
 };
 use crate::formats::forwarder_stream::{
     ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
@@ -1532,18 +1531,12 @@ impl<'a> Vm<'a> {
 
     #[inline(never)]
     fn eval_return(&mut self, code: &CodeUnit, e: &CompiledReturn) -> Evaluated {
-        if e.is_tail {
-            return Ok(None);
-        }
         let val = self.eval_escape(code, e.expr, e.optional, &e.expr_span, &e.span)?;
         Err(Stop::Return(val))
     }
 
     #[inline(never)]
     fn eval_break(&mut self, code: &CodeUnit, e: &CompiledLocalBreak) -> Evaluated {
-        if e.is_tail {
-            return Ok(None);
-        }
         let val = self.eval_escape(code, e.expr, e.optional, &e.expr_span, &e.span)?;
         let target_block = e.target_block;
         Err(Stop::Break { target_block, val })
@@ -1574,17 +1567,10 @@ impl<'a> Vm<'a> {
 
     #[inline(never)]
     fn eval_block(&mut self, code: &CodeUnit, expr_id: ExprId, e: &CompiledBlock) -> Evaluated {
-        let val = if e.breaker.is_none() && !e.is_break_target {
-            self.run_block(code, &e.stmts, e.result.as_ref())?
+        if e.breaker.is_none() && !e.is_break_target {
+            self.run_block(code, e)
         } else {
-            self.run_block_to_break(code, expr_id, e)?
-        };
-        match &e.result {
-            Some(result) if val.is_none() && !result.optional => {
-                let span = span_or(&result.expr_span, &e.span);
-                Err(self.void_stop("the result of this block", span))
-            }
-            _ => Ok(val),
+            self.run_block_to_break(code, expr_id, e)
         }
     }
 
@@ -1601,7 +1587,7 @@ impl<'a> Vm<'a> {
             let iota_id = self.breaker_iota_id(e.is_breaker_reachable);
             self.bind_breaker(*slot, iota_id, name.clone())
         });
-        let outcome = self.run_block(code, &e.stmts, e.result.as_ref());
+        let outcome = self.run_block(code, e);
         if let Some(breaker_id) = breaker_id {
             self.heap.finish_breaker(breaker_id);
         }
@@ -1614,22 +1600,24 @@ impl<'a> Vm<'a> {
         Ok(val)
     }
 
+    /// Runs a block through its result. An escape which leaves the block is not its result,
+    /// so one with no value is no error of a result which must be a value.
     #[inline(never)]
-    fn run_block(
-        &mut self,
-        code: &CodeUnit,
-        stmts: &[StmtId],
-        result: Option<&CompiledBlockResult>,
-    ) -> Evaluated {
-        for stmt_id in stmts {
+    fn run_block(&mut self, code: &CodeUnit, e: &CompiledBlock) -> Evaluated {
+        for stmt_id in &e.stmts {
             self.collect_if_due(None);
             self.run_stmt(code, *stmt_id)?;
         }
         self.collect_if_due(None);
-        match result {
-            Some(result) => self.eval(code, result.expr),
-            None => Ok(None),
+        let Some(result) = &e.result else {
+            return Ok(None);
+        };
+        let val = self.eval(code, result.expr)?;
+        if val.is_none() && !result.optional {
+            let span = span_or(&result.expr_span, &e.span);
+            return Err(self.void_stop("the result of this block", span));
         }
+        Ok(val)
     }
 
     #[inline(never)]
@@ -2731,20 +2719,36 @@ impl<'a> Vm<'a> {
         return_breaker: Option<BreakerId>,
     ) -> Evaluated {
         let code = Rc::clone(&self.frame().code);
-        let fc = &code.funcs[func_code_id.0 as usize];
         let base = self.held.len();
-        let result = match self.eval(&code, fc.body) {
-            Err(Stop::Return(val)) => Ok(val),
-            Err(Stop::Breaker { id, val }) if return_breaker == Some(id) => Ok(val),
-            other => other,
-        };
+        let outcome = self.eval(&code, code.funcs[func_code_id.0 as usize].body);
         self.held.truncate(base);
+        self.finish_function(&code, func_code_id, guards, return_breaker, outcome)
+    }
+
+    /// Finishes a call of the function whose frame is on top, given what its body came to: checks
+    /// the result, and pops the frame.
+    #[inline(never)]
+    fn finish_function(
+        &mut self,
+        code: &CodeUnit,
+        func_code_id: FuncCodeId,
+        guards: &ResolvedFnGuards,
+        return_breaker: Option<BreakerId>,
+        outcome: Evaluated,
+    ) -> Evaluated {
+        let fc = &code.funcs[func_code_id.0 as usize];
+        let (result, is_returned) = match outcome {
+            Err(Stop::Return(val)) => (Ok(val), true),
+            Err(Stop::Breaker { id, val }) if return_breaker == Some(id) => (Ok(val), true),
+            other => (other, false),
+        };
         if let Some(breaker_id) = return_breaker {
             self.heap.finish_breaker(breaker_id);
         }
         // The result is checked in the function's frame, so an error of it has that in its
         // stack.
-        let result = result.and_then(|val| self.check_result(fc, func_code_id, guards, val));
+        let result =
+            result.and_then(|val| self.check_result(fc, func_code_id, guards, val, is_returned));
         match result {
             Ok(val) => {
                 self.call_stack.pop();
@@ -2771,12 +2775,16 @@ impl<'a> Vm<'a> {
         stop
     }
 
+    /// Checks what a function gives, by its result guard, if it has one. If not, its body must
+    /// give a value unless the program marks its result with a `?`, but a `return` may have
+    /// none.
     fn check_result(
         &mut self,
         fc: &FuncCode,
         func_code_id: FuncCodeId,
         guards: &ResolvedFnGuards,
         val: Option<RuntimeValue>,
+        is_returned: bool,
     ) -> Evaluated {
         let site = Site::Result(func_code_id);
         match (&guards.result_guard, &val) {
@@ -2788,7 +2796,7 @@ impl<'a> Vm<'a> {
                     .error_at(problem_err(Problem::VoidResult {}), site)
                     .into());
             }
-            (None, None) if !fc.result_opt => {
+            (None, None) if !fc.result_opt && !is_returned => {
                 let use_desc = "the result of this function";
                 return Err(self.void_used(use_desc, &fc.body_span).into());
             }

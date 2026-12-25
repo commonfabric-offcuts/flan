@@ -171,10 +171,10 @@ stderr:
 --
 exit 1
 
-$ fvi --read-value='#quant[m: 1+1]'
+$ fvi --read-value='#quant(m: 1+1)'
 --
 stderr:
-(value #1):1:12: Unexpected token `+1`; expected `]`.
+(value #1):1:12: Unexpected token `+1`; expected `)`.
 --
 exit 1
 
@@ -185,8 +185,8 @@ stderr:
 --
 exit 1
 
-$ fvi --read-value='#quant[m: 1e+2]' --write-format=compact
-#quant[m:100.0]
+$ fvi --read-value='#quant(m: 1e+2)' --write-format=compact
+#quant(m:100.0)
 --
 
 #

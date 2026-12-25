@@ -2,6 +2,6 @@
 ["a"."op =="("a"), "a"."op =="("b")]
 [null."op =="(null), undefined."op =="(undefined), true."op =="(false), @a."op =="(@a)]
 [nan."op =="(nan), (-0.0)."op =="(0.0), (0.0)."op =="(0.0)]
-[#0x[01]."op =="(#0x[01]), #0x[h: 01]."op =="(#0x[h: 01]), #quant[u: 1]."op =="(#quant[u: 2])]
+[#0x[01]."op =="(#0x[01]), #0x[h: 01]."op =="(#0x[h: 01]), #quant(u: 1)."op =="(#quant(u: 2))]
 [stdin."op =="(stdin), stdin.iota."op =="(stdin.iota), stdout."op =="(stderr)]
 [(1)."op =="(1).class.name]

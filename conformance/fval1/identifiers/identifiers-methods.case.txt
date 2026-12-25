@@ -5,7 +5,7 @@
 #
 
 value-1.fval:
-{ a_b: [@_x, #_x@1(1)], _: #quant[a_b: 1] }
+{ a_b: [@_x, #_x@1(1)], _: #quant(a_b: 1) }
 --
 
 $ fvi --write-format=compact \

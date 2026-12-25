@@ -1070,7 +1070,7 @@ fn write_hash(
 
 fn write_quant(unit_text: &str, qval: &QuantNumber, indented: bool, sink: &mut dyn OutputSink) {
     sink.emit(SpanKind::Keyword, "#quant");
-    sink.emit(SpanKind::Delimiter, "[");
+    sink.emit(SpanKind::Delimiter, "(");
     sink.emit(SpanKind::Type, unit_text);
     sink.emit(SpanKind::Punctuation, ":");
     if indented {
@@ -1080,7 +1080,7 @@ fn write_quant(unit_text: &str, qval: &QuantNumber, indented: bool, sink: &mut d
         QuantNumber::Int(n) => sink.emit(SpanKind::Int, &n.to_string()),
         QuantNumber::Float(x) => sink.emit(SpanKind::Float, &format_float(*x)),
     }
-    sink.emit(SpanKind::Delimiter, "]");
+    sink.emit(SpanKind::Delimiter, ")");
 }
 
 fn write_multiline_string(

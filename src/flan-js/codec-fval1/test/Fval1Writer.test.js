@@ -33,7 +33,7 @@ describe('`Fval1Writer`', () => {
       new FabricHash(sym('a b'), new FabricBlob(new Uint8Array([1]))),
       new FabricQuant(sym('c d'), one)
     ]));
-    expect(out.text).toBe('[#<Odd Tag:pickle>(1),#base64[<a b:hash>:AQ],#quant[<c d:quantUnit>:1]]');
+    expect(out.text).toBe('[#<Odd Tag:pickle>(1),#base64[<a b:hash>:AQ],#quant(<c d:quantUnit>:1)]');
     expect(() => new Fval1Writer(new TextSink(), 1, tagText)
       .writeCompact(new FabricArray([pickle])))
       .toThrow(FlanRuntimeError);

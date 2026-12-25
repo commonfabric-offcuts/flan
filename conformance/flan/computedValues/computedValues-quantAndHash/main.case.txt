@@ -5,7 +5,7 @@
 
 $ fvi --no-read --write-format=compact --load-from=values.flan
 [true,true,true,true,true,true,true,true,true,true,true,true,true,true]
-#quant[epochDay:4]
+#quant(epochDay:4)
 #0x[010203]
 [@m,1,@fid1,#0x[00]]
 --
@@ -20,7 +20,7 @@ true
 # The calls which they are, and their spans.
 #
 
-$ flan --eval 'dataFormats.flanCode.parse("#quant[(u): n * 2]", form: @expression).payload[@body]'
+$ flan --eval 'dataFormats.flanCode.parse("#quant((u): n * 2)", form: @expression).payload[@body]'
 #core.flan.ast.Call@1 {
   message: #core.flan.ast.Message@1 {
     args: [
@@ -101,14 +101,14 @@ $ flan --eval 'dataFormats.flanCode.parse("#hash[fid1: (b)]", form: @expression)
 # The parts are of the classes which the methods take.
 #
 
-$ flan --eval '#quant[m: "1"]'
+$ flan --eval '#quant(m: "1")'
 --
 stderr:
 (program):1:1-14: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval '#quant[("m"): 1]'
+$ flan --eval '#quant(("m"): 1)'
 --
 stderr:
 (program):1:1-16: Quant unit must be a `Symbol`; got a value of class `String`.
@@ -129,7 +129,7 @@ stderr:
 --
 exit 1
 
-$ flan --eval '#quant[m: void]'
+$ flan --eval '#quant(m: void)'
 --
 stderr:
 (program):1:11-14: Cannot use an expression which produces `void` as a method argument.
@@ -147,28 +147,28 @@ exit 1
 # After the `:` is one expression, which ends at the `]`.
 #
 
-$ flan --eval '#quant[m: 1, 2]'
+$ flan --eval '#quant(m: 1, 2)'
 --
 stderr:
-(program):1:12: Unexpected token `,`; expected `]`.
+(program):1:12: Unexpected token `,`; expected `)`.
 --
 exit 1
 
-$ flan --eval '#quant[m: 1..2]'
+$ flan --eval '#quant(m: 1..2)'
 --
 stderr:
-(program):1:12: Unexpected token `..`; expected `]`.
+(program):1:12: Unexpected token `..`; expected `)`.
 --
 exit 1
 
-$ flan --eval '#quant[m: ...[1]]'
+$ flan --eval '#quant(m: ...[1])'
 --
 stderr:
 (program):1:11: Unexpected token `...`; expected an expression.
 --
 exit 1
 
-$ flan --eval '#quant[m: ?1]'
+$ flan --eval '#quant(m: ?1)'
 --
 stderr:
 (program):1:11: Unexpected token `?`; expected an expression.
@@ -203,7 +203,7 @@ stderr:
 --
 exit 1
 
-$ flan --eval '#quant[m: -1 ** 2]'
+$ flan --eval '#quant(m: -1 ** 2)'
 --
 stderr:
 (program):1:14: Cannot use a signed operand as the base of `**` without parentheses.
@@ -272,13 +272,13 @@ exit 1
 #
 
 sum.fval:
-#quant[m: 1 + 1]
+#quant(m: 1 + 1)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < sum.fval
 --
 stderr:
-(stdin):1:13: Unexpected token `+`; expected `]`.
+(stdin):1:13: Unexpected token `+`; expected `)`.
 --
 exit 1
 

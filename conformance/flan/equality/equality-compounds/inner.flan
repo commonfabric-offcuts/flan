@@ -6,6 +6,6 @@
 [intrinsics."infix :==:"({ a: "b" }, { a: @b }), intrinsics."infix :!=:"({ a: "b" }, { a: @b }), intrinsics."infix :==:"({ a: @b }, { a: "b" }), intrinsics."infix :!=:"({ a: @b }, { a: "b" })]
 [intrinsics."infix :==:"([null], [undefined]), intrinsics."infix :!=:"([null], [undefined]), intrinsics."infix :==:"([undefined], [null]), intrinsics."infix :!=:"([undefined], [null])]
 [intrinsics."infix :==:"([[]], [{}]), intrinsics."infix :!=:"([[]], [{}]), intrinsics."infix :==:"([{}], [[]]), intrinsics."infix :!=:"([{}], [[]])]
-[intrinsics."infix :==:"([#quant[u: 1]], [#quant[u: 1.0]]), intrinsics."infix :!=:"([#quant[u: 1]], [#quant[u: 1.0]]), intrinsics."infix :==:"([#quant[u: 1.0]], [#quant[u: 1]]), intrinsics."infix :!=:"([#quant[u: 1.0]], [#quant[u: 1]])]
+[intrinsics."infix :==:"([#quant(u: 1)], [#quant(u: 1.0)]), intrinsics."infix :!=:"([#quant(u: 1)], [#quant(u: 1.0)]), intrinsics."infix :==:"([#quant(u: 1.0)], [#quant(u: 1)]), intrinsics."infix :!=:"([#quant(u: 1.0)], [#quant(u: 1)])]
 [intrinsics."infix :==:"([stdin], [stdin.iota]), intrinsics."infix :!=:"([stdin], [stdin.iota]), intrinsics."infix :==:"([stdin.iota], [stdin]), intrinsics."infix :!=:"([stdin.iota], [stdin])]
 [intrinsics."infix :==:"({ a: stdout }, { a: "stdout" }), intrinsics."infix :!=:"({ a: stdout }, { a: "stdout" }), intrinsics."infix :==:"({ a: "stdout" }, { a: stdout }), intrinsics."infix :!=:"({ a: "stdout" }, { a: stdout })]

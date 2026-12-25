@@ -20,14 +20,13 @@ result produces none, the block [produces
 `void`](./evaluation.md#producing-void). A
 result marked with a `?`, <code>=> ?<i>operand</i></code>, is in a position
 which [accepts `void`](./evaluation.md#producing-void); an unmarked one must
-produce a value, and a block with an unmarked result which produces `void`
-(by its result, or by a `break` out of it with no value) is a runtime error.
-The
-statements' own values are not used. A `=>` statement anywhere but last in a
-block is a syntax error, and so is one in a top-level program, which has no
-result. A block holds at least a statement or a result: `{}` is the empty
-record, and an empty element (`{ ; }`) is a syntax error, as in a
-top-level program. A block that does nothing is written `{ void }`, or
+produce a value, and it is a runtime error if it does not. (A `return`, or a
+`break` out of the block, is not a result, and may have no value whether or not
+the result is marked.) The statements' own values are not used. A `=>` statement
+anywhere but last in a block is a syntax error, and so is one in a top-level
+program, which has no result. A block holds at least a statement or a result:
+`{}` is the empty record, and an empty element (`{ ; }`) is a syntax error, as
+in a top-level program. A block that does nothing is written `{ void }`, or
 simply `void`, which is the same.
 
 A block is a scope of its own: a name it declares (by a `const`, a
@@ -190,7 +189,10 @@ value, which must be a value: an expression which produces none there is an
 error, as for any argument, `void` itself included. A value marked with a `?`,
 <code>break <i>name</i> ?<i>operand</i></code>, ends it with the operand's
 value, or with `void` where the operand produces `void`, and is in a position
-which [accepts `void`](./evaluation.md#producing-void). If none is evaluated,
+which [accepts `void`](./evaluation.md#producing-void). What the `block`
+produces by a `break` is up to that `break`: nothing which the `break` leaves
+has a say in it, a `=>` which must give a value included, and it is for what
+stands around the `block` to take `void` or not. If none is evaluated,
 the `block` produces what its block produces. A `break` ends whatever is being
 evaluated inside the block, however deeply: the rest of an array, a call's other
 arguments, an `if`, a `while`, an inner `block` (a `break` of an outer block
@@ -249,6 +251,8 @@ $ flan
 @one
 > block k { => [1, break k 9, 3] }
 9
+> (block k { => [1, (break k), 3] }) ?? @nothing
+@nothing
 > block a { => [block b { break a 1 }, 2] }
 1
 > block k { => (breaker k).class.name }

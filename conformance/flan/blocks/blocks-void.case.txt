@@ -91,27 +91,56 @@ exit 1
 
 #
 # The error is located at the block's result as the text has it, also where a
-# declaration comes after a statement, and where the `void` is that of a
-# `break`. A block which is itself the result is located whole.
+# declaration comes after a statement. A block which is itself the result is
+# located whole.
 #
 
-$ flan --eval 'block b { stdout.printStr(""); unused const u = break b; => 1 }'
+$ flan --eval 'stdout.printStr(""); const xs = [5]; => xs[1]'
 --
 stderr:
-(program):1:61: Cannot use an expression which produces `void` as the result of this block.
+(program):1:41-45: Cannot use an expression which produces `void` as the result of this block.
 --
 exit 1
 
-$ flan --eval 'block b { void; const f = 1; void; fn g() => f; void; const h = g; => [h, break b] }'
+$ flan --eval 'void; const f = 1; void; fn g() => f; void; const h = g; => [h][1]'
 --
 stderr:
-(program):1:71-82: Cannot use an expression which produces `void` as the result of this block.
+(program):1:61-66: Cannot use an expression which produces `void` as the result of this block.
 --
 exit 1
 
-$ flan --eval 'block b { void; => { const f = 1; => [f, break b] } }'
+$ flan --eval 'void; => { const f = 1; => ?[f][1] }'
 --
 stderr:
-(program):1:20-51: Cannot use an expression which produces `void` as the result of this block.
+(program):1:10-36: Cannot use an expression which produces `void` as the result of this block.
 --
 exit 1
+
+#
+# The error is raised by the block whose result gives none. So a `try` around
+# that block catches it, and one inside of it doesn't.
+#
+
+$ flan --eval 'const x = try { => { => [1][1] } } catch (e) { => e.problem.tag }; => x'
+@core.problem.VoidUsed@1
+--
+
+$ flan --eval 'block k { => try { void } catch { => 1 } }'
+--
+stderr:
+(program):1:14-40: Cannot use an expression which produces `void` as the result of this block.
+--
+exit 1
+
+#
+# A `return` or a `break` which leaves a block is not the block's result, and is
+# not held to what that is. See `functions/functions-return/` and
+# `namedBreak/namedBreak-results/` for more.
+#
+
+$ flan --eval 'fn f(x) { => { => { if (x) { return }; => 1 } } }; => [f(true) ?? @none, f(false)]'
+[
+  @none,
+  1
+]
+--

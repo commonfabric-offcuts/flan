@@ -1,0 +1,43 @@
+// Each of these functions gives what a block does which ends by a `break` of it
+// with no value. So each call gives `void`, whatever the `break` leaves on its
+// way: a result which must be a value, too, and a `try`, whose `catch` has
+// nothing to catch.
+//
+// Style departure: these say `(break k)` in places where nobody would.
+
+const functions = {
+  "body":             fn (-) => ?(block k { break k }),
+  "before a result":  fn (x) => ?(block k { if (x) { break k }; => @late }),
+  "result":           fn (-) => ?(block k { => (break k) }),
+  "result, element":  fn (x) => ?(block k { => [x, (break k)] }),
+  "result, `if`":     fn (x) => ?(block k { => if (x) { => (break k) } }),
+  "result, block":    fn (-) => ?(block k { => { => (break k) } }),
+  "result, `block`":  fn (-) => ?(block k { => block j { => (break k) } }),
+  "result, `while`":  fn (x) => ?(block k { => while (x) { break k } }),
+  "result, `try`":    fn (-) => ?(
+    block k { => try { => (break k) } catch { => @caught } }
+  ),
+  "result, `catch`":  fn (-) => ?(
+    block k { => try { throw #a@1 {} } catch { => (break k) } }
+  ),
+  "result, function": fn (-) => ?(
+    block k { [1].forEach(fn (-, -) => (break k)); => @late }
+  ),
+  "breaker":          fn (-) => ?(block k { (breaker k).break(); => @late }),
+  "loop":             fn (-) => ?(while (true) { break }),
+  "loop, element":    fn (x) => ?(while (true) { [x, (break)] })
+}
+
+let count = 0
+
+functions.forEach(fn (name, f) {
+  const ?result = f(true)
+
+  if (result?) {
+    stdout.printStr(`${name.string}: ${result}\n`)
+  } else {
+    count += 1
+  }
+})
+
+stdout.printStr(`${count} of ${functions.size} give nothing\n`)

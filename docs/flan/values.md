@@ -117,7 +117,7 @@ differs where data is required:
   payload, which is any value. An example: `#MyType@123 { x: 876 }`.
 * [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan): A number with
   a unit, which names what the number counts or measures. An example:
-  `#quant[durationNsec: 123123456]`.
+  `#quant(durationNsec: 123123456)`.
 * [`record`](../../src/flan-system/skeletons/core/base/Record.flan): A
   collection of named properties, each a value of any type. An example:
   `{ key: "value", otherKey: ["other", "value"] }`.
@@ -144,7 +144,7 @@ Taken together, these cover:
 * The other kinds of value of the Fabric data model: the temporal quantities,
   each as a `quant` under one of the [standard quant
   units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)
-  (`#quant[epochDay: 20000]`), and key pairs and markers of unavailable data,
+  (`#quant(epochDay: 20000)`), and key pairs and markers of unavailable data,
   each as a pickle under one of the [standard pickle
   tags](./standard-pickle-tags.md) (`#Unavailable@1 { reason: "pending"
   }`).

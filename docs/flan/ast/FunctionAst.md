@@ -69,7 +69,10 @@ among its `args` (with no `keywordRest` argument), or without one which a
   <code>=> ?<i>operand</i></code> may, and as one with a block does (its
   block saying what it produces). Without it, a call whose `expr` produces
   `void` is a runtime error, ``Cannot use an expression which produces `void`
-  as the result of this function.``, located at `expr`.
+  as the result of this function.``, located at `expr`. But where `expr` is the
+  `Block` which a `return` ends (with the `breakerName` `break return`, no
+  definitions or statements, and `resultOpt`), that is so of what the `Block`'s
+  result produces, and what its breaker is given may be no value.
   Where `resultGuard` is a `VarRef` or an `OptionalGuard`, that alone says
   whether a call may produce `void`.
 * `unused`: `true` for a function statement, or a class's helper

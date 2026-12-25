@@ -215,9 +215,7 @@ describe('result guards', () => {
       .toBe(voidMsg);
     expect(errorOf('fn f(?x) :: Int { return ?x }\n=> f()').catalogMessage)
       .toBe(voidMsg);
-    expect(errorOf('fn f() :: Int => void\n=> f()').catalogMessage)
-      .toBe(voidMsg);
-    expect(errorOf('fn f() :: Int { => ?void }\n=> f()').catalogMessage)
+    expect(errorOf('fn f(?x) :: Int { => ?x }\n=> f()').catalogMessage)
       .toBe(voidMsg);
 
     // Unguarded `=> void` still uses `VoidUsed` wording.
@@ -250,6 +248,13 @@ describe('result guards', () => {
     expect(() => FlanParser.parseProgram(
       'fn f(x) :: Int { if (x) { return }; return 1 }'
     )).toThrow('Cannot use `return` without a value in this function.');
+    expect(() => FlanParser.parseProgram(
+      'fn f(x) :: Int { if (x) { return ?void }; return 1 }'
+    )).toThrow('Cannot use `return` without a value in this function.');
+    expect(() => FlanParser.parseProgram('fn f() :: Int => void'))
+      .toThrow('Cannot use `=>` without a value in this function.');
+    expect(() => FlanParser.parseProgram('fn f() :: Int { => ?(void) }'))
+      .toThrow('Cannot use `=>` without a value in this function.');
 
     // Rejected: bodies that cannot be proven to always throw.
     const rejected = [

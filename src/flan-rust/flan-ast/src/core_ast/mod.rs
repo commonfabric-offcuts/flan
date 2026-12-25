@@ -238,7 +238,7 @@ pub struct CoreBlock {
     pub statements: Vec<CoreBlockStmt>,
     /// Optional `=>` result expression.
     pub result: Option<Box<CoreExpr>>,
-    /// Whether `=> ?expr` allows `void`.
+    /// Whether the result may be `void`, as `=> ?expr` says. (An escape is no result.)
     pub result_opt: bool,
     /// Optional span.
     pub span: Option<Span>,

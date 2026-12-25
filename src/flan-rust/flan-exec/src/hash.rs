@@ -719,8 +719,8 @@ mod tests {
                   why(#"\u{d83d, de00}"(1)),
                   why(#"\u{d83d, de00}"(stdout)),
                   why(#0x["\u{d83d, de00}": 00]),
-                  why(#quant["\u{d83d, de00}": 1]),
-                  why(#quant["\u{d83d, de00}": 1.5]),
+                  why(#quant("\u{d83d, de00}": 1)),
+                  why(#quant("\u{d83d, de00}": 1.5)),
                   why("\u{d83d, ffff, de00}"),
                   why("\u{de00, d83d}")
                 ]

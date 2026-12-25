@@ -6,11 +6,11 @@
 #
 
 source-1.flan:
-#quant ["epochDay": 7]
+#quant ("epochDay": 7)
 --
 
 $ fvi --no-read --write-format=compact --load-from=source-1.flan
-#quant[epochDay:7]
+#quant(epochDay:7)
 --
 
 $ fvi --no-read --write-format=fvj1 --load-from=source-1.flan
@@ -25,11 +25,11 @@ stderr:
 exit 1
 
 source-2.flan:
-#quant ["a.b@1": -0.0]
+#quant ("a.b@1": -0.0)
 --
 
 $ fvi --no-read --write-format=indented --load-from=source-2.flan
-#quant[a.b@1: -0.0]
+#quant(a.b@1: -0.0)
 --
 
 $ fvi < source-2.flan
@@ -45,13 +45,13 @@ exit 1
 #
 
 source-3.flan:
-[#quant[x: -5], #quant[x: -infinity], #quant[x: -0b1]]
+[#quant(x: -5), #quant(x: -infinity), #quant(x: -0b1)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=source-3.flan
-[#quant[x:-5],#quant[x:-infinity],#quant[x:-1]]
+[#quant(x:-5),#quant(x:-infinity),#quant(x:-1)]
 --
 
 $ fvi --write-format=compact < source-3.flan
-[#quant[x:-5],#quant[x:-infinity],#quant[x:-1]]
+[#quant(x:-5),#quant(x:-infinity),#quant(x:-1)]
 --
