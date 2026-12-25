@@ -81,6 +81,7 @@ const pieceTypes = {
   core.flan.ast.Block@1:        true,
   core.flan.ast.Call@1:         true,
   core.flan.ast.Function@1:     true,
+  core.flan.ast.GuardCheck@1:   true,
   core.flan.ast.If@1:           true,
   core.flan.ast.Literal@1:      true,
   core.flan.ast.Message@1:      true,
