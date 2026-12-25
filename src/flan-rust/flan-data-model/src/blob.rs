@@ -13,8 +13,10 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use flan_util::tree::{Leaf, MAX_LEN, Tree};
+use flan_util::tree::{Leaf, Tree};
 use flan_util::{locate_last_seq, locate_seq, shares_storage};
+
+use crate::problem::{MAX_BLOB_LENGTH, RuntimeError};
 
 /// The most bytes in a piece which is made by joining others.
 const MAX_PIECE: usize = 1024;
@@ -116,10 +118,13 @@ impl FabricBlob {
         }
     }
 
-    /// Returns the bytes of this `blob` and then of another, or `None` if that is more
-    /// than [`MAX_LEN`], as many as one can have.
-    pub fn join(&self, after: &Self) -> Option<Self> {
-        (after.len() <= MAX_LEN - self.len()).then(|| Self {
+    /// Returns the bytes of this `blob` and then of another, returning `BlobTooLong` if
+    /// that would exceed [`MAX_BLOB_LENGTH`].
+    pub fn join(&self, after: &Self) -> Result<Self, RuntimeError> {
+        if after.len() > MAX_BLOB_LENGTH - self.len() {
+            return Err(RuntimeError::blob_too_long());
+        }
+        Ok(Self {
             tree: self.tree.join(&after.tree),
         })
     }
@@ -207,7 +212,7 @@ impl fmt::Debug for FabricBlob {
 
 #[cfg(test)]
 mod tests {
-    use super::{FabricBlob, MAX_LEN, MAX_PIECE};
+    use super::{FabricBlob, MAX_BLOB_LENGTH, MAX_PIECE};
 
     #[test]
     fn a_slice_is_the_same_as_no_other_blob() {
@@ -239,10 +244,10 @@ mod tests {
             half = half.join(&half).unwrap();
         }
         let most = half.join(&half.slice(1, half.len())).unwrap();
-        assert_eq!(most.len(), MAX_LEN);
-        assert_eq!(most.get(MAX_LEN - 1), Some(1));
-        assert!(most.join(&FabricBlob::new([1])).is_none());
-        assert!(half.join(&half).is_none());
+        assert_eq!(most.len(), MAX_BLOB_LENGTH);
+        assert_eq!(most.get(MAX_BLOB_LENGTH - 1), Some(1));
+        assert!(most.join(&FabricBlob::new([1])).is_err());
+        assert!(half.join(&half).is_err());
         assert!(most.join(&FabricBlob::new([])).unwrap() == most);
     }
 

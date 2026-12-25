@@ -1,7 +1,7 @@
 import { Fvj1Guarantees } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricRecord, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricArray, FabricBlob, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FormatLimits, StringUtil } from '@this/util';
 
@@ -55,6 +55,7 @@ export class FabricImplementation {
     ])],
     ['limits', new FabricRecord([
       ['arrayLength',        FabricImplementation.#int(FabricArray.MAX_LENGTH)],
+      ['blobLength',         FabricImplementation.#int(FabricBlob.MAX_LENGTH)],
       ['comparisonDepth',
         FabricImplementation.#int(BaseFabricValue.MAX_EQUALS_DEPTH)],
       ['fvj1', new FabricRecord([

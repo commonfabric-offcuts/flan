@@ -2819,6 +2819,28 @@ fn string_map_enforces_max_string_length_utf16_bound() {
 }
 
 #[test]
+fn a_blob_is_held_to_its_longest() {
+    let grow = "let b = #0x[00]; let i = 0; while (i < 31) { b = b.concat(b); i += 1 }";
+    let longest = format!("{grow}; const c = b.concat(b[1..])");
+    let length = eval_debug(&format!("{longest}; => c.length"), ParseMode::Program).0;
+    assert_eq!(length.as_deref(), Some("4294967295"));
+
+    for (made, joined) in [
+        (grow, "b.concat(b)"),
+        (&longest, "c.append(1)"),
+        (&longest, "#0x[].concat(c, c)"),
+    ] {
+        // No `catch` gets it.
+        let src = format!("{made}; try {{ {joined} }} catch {{ void }}");
+        let message = eval_err_msg(&src, ParseMode::Program);
+        assert!(
+            message.ends_with(": Blob too long: more than 4294967295 bytes."),
+            "{message}"
+        );
+    }
+}
+
+#[test]
 fn templates_enforce_max_string_length_utf16_bound() {
     let max = flan_data_model::MAX_STRING_LENGTH;
 

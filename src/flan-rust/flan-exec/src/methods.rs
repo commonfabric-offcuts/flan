@@ -2005,7 +2005,7 @@ pub(crate) fn builtin_method(
                 .enumerate()
                 .map(|(i, arg)| expect_byte_arg(name, i + 1, arg))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(blob_joined(bytes, &[&FabricBlob::new(items)])))
+            Ok(Some(blob_joined(bytes, &[&FabricBlob::new(items)])?))
         }
         (RuntimeValue::Data(Value::Blob(bytes)), Some("concat")) => {
             check_no_keywords(name, keywords)?;
@@ -2014,7 +2014,7 @@ pub(crate) fn builtin_method(
                 .enumerate()
                 .map(|(i, arg)| expect_blob_search_arg(name, i + 1, arg))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(blob_joined(bytes, &blobs)))
+            Ok(Some(blob_joined(bytes, &blobs)?))
         }
 
         // Array methods.
@@ -2871,12 +2871,13 @@ fn string_joined(first: &Wtf8Text, rest: &[&Wtf8Text]) -> Result<RuntimeValue, R
     Ok(RuntimeValue::Data(Value::string(buf.into_text())))
 }
 
-/// Returns the `blob` of `first` followed by `rest`.
-fn blob_joined(first: &FabricBlob, rest: &[&FabricBlob]) -> RuntimeValue {
+/// Returns the `blob` of `first` followed by `rest`, or an error if it would be longer
+/// than a `blob` may be.
+fn blob_joined(first: &FabricBlob, rest: &[&FabricBlob]) -> Result<RuntimeValue, RuntimeError> {
     let joined = rest
         .iter()
-        .try_fold(first.clone(), |before, part| before.join(part));
-    RuntimeValue::Data(Value::Blob(joined.expect("a `blob` of at most 4 GiB")))
+        .try_fold(first.clone(), |before, part| before.join(part))?;
+    Ok(RuntimeValue::Data(Value::Blob(joined)))
 }
 
 fn blob_ends_with(blob: &FabricBlob, end: &FabricBlob) -> bool {
