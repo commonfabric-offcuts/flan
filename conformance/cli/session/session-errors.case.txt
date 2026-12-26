@@ -118,3 +118,93 @@ Note: Checkpoint restored from before this entry.
 ]
 >
 --
+
+# An object which such an entry made, and which a child vat kept, has its variables
+# as the entry left them, for the later entries to read and assign.
+
+$ session flan --tty=none -- \
+  'const keeper = "let ?it; => [fn (x) { it = x }, fn () => it]"' Enter \
+  'const v = vats.make(dataFormats.flanCode.parse(keeper)).init()' Enter \
+  'class A {' Opt-Enter 'let x' Opt-Enter 'const y' Opt-Enter \
+  'constructor(x, y) { }' Opt-Enter 'public get() => [x, y]' Opt-Enter \
+  'public set(v) { x = v }' Opt-Enter '}' Enter \
+  '{ const a = new A(1, 2); a.set(3); v[0](a); 1 << 600000 }' Enter \
+  'v[1]().get()' Enter 'v[1]().set(4)' Enter 'v[1]().get()' Enter Ctrl-D
+> const keeper = "let ?it; => [fn (x) { it = x }, fn () => it]"
+> const v = vats.make(dataFormats.flanCode.parse(keeper)).init()
+> class A {
+| let x
+| const y
+| constructor(x, y) { }
+| public get() => [x, y]
+| public set(v) { x = v }
+| }
+> { const a = new A(1, 2); a.set(3); v[0](a); 1 << 600000 }
+(entry #4):1:45-55: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> v[1]().get()
+[
+  3,
+  2
+]
+> v[1]().set(4)
+> v[1]().get()
+[
+  4,
+  2
+]
+>
+--
+
+# That goes for a variable which was unassigned as the entry failed, too, which
+# nothing can assign any more.
+
+$ session flan --tty=none -- \
+  'const keeper = "let ?it; => [fn (x) { it = x }, fn () => it]"' Enter \
+  'const v = vats.make(dataFormats.flanCode.parse(keeper)).init()' Enter \
+  'class A {' Opt-Enter 'let x = 1' Opt-Enter 'class D {' Opt-Enter \
+  'public get() => x' Opt-Enter 'public set(v) { x = v }' Opt-Enter \
+  'public getLate() => late' Opt-Enter 'public setLate(v) { late = v }' \
+  Opt-Enter 'static { v[0](new (this)()) }' Opt-Enter '}' Opt-Enter \
+  'let late = 1 << 600000' Opt-Enter 'public all() => [D, x, late]' Opt-Enter \
+  '}' Enter 'new A()' Enter 'v[1]().set(2)' Enter 'v[1]().get()' Enter \
+  'v[1]().getLate()' Enter 'v[1]().setLate(3)' Enter 'v[1]().getLate()' Enter \
+  'v[1]().setLate(3)' Enter 'v[1]().get()' Enter Ctrl-D
+> const keeper = "let ?it; => [fn (x) { it = x }, fn () => it]"
+> const v = vats.make(dataFormats.flanCode.parse(keeper)).init()
+> class A {
+| let x = 1
+| class D {
+| public get() => x
+| public set(v) { x = v }
+| public getLate() => late
+| public setLate(v) { late = v }
+| static { v[0](new (this)()) }
+| }
+| let late = 1 << 600000
+| public all() => [D, x, late]
+| }
+> new A()
+(entry #3):10:12-22: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> v[1]().set(2)
+> v[1]().get()
+2
+> v[1]().getLate()
+(entry #3):6:21-24: Cannot use instance variable `late` before it is assigned.
+Note: Checkpoint restored from before this entry.
+> v[1]().setLate(3)
+(entry #3):7:21-28: Cannot assign instance variable `late` before it is initiali
+zed.
+Note: Checkpoint restored from before this entry.
+> v[1]().getLate()
+(entry #3):6:21-24: Cannot use instance variable `late` before it is assigned.
+Note: Checkpoint restored from before this entry.
+> v[1]().setLate(3)
+(entry #3):7:21-28: Cannot assign instance variable `late` before it is initiali
+zed.
+Note: Checkpoint restored from before this entry.
+> v[1]().get()
+2
+>
+--
