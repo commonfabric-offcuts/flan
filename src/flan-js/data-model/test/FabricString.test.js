@@ -645,6 +645,29 @@ describe('FabricString in pieces', () => {
       .toBeGreaterThan(3);
   });
 
+  test('is looked into when it is long, and joined again', () => {
+    const joined = (text) => {
+      const s     = new FabricString(text);
+      const x     = new FabricString('x');
+      const twice = s._model_concat(s, x);
+      const first = s._testing_isSettled();
+      const again = s._model_concat(x);
+
+      expect(twice._testing_isSettled()).toBe(false);
+      expect(first).toBe(false);
+      expect(again._testing_isSettled()).toBe(s._testing_isSettled());
+      expect(twice.text).toBe(`${text}${text}x`);
+      expect(again.text).toBe(`${text}x`);
+
+      return s._testing_isSettled();
+    };
+
+    for (const point of ['a', '\u{732b}', '\u{1f600}']) {
+      expect(joined(point.repeat(2000))).toBe(true);
+      expect(joined(point.repeat(500))).toBe(false);
+    }
+  });
+
   test('stays one JS string while it has no surrogate', () => {
     let s = new FabricString('\u{732b}'.repeat(3000));
 

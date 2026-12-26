@@ -96,6 +96,11 @@ a JS string, made of theirs. So a loop which adds to a text and looks into it by
 turns takes apart only what is new, and one which just builds a text and writes
 it makes no tree.
 
+A program may also make many strings, each of one long one and something more,
+and look into each but never into the long one. Then every one would be taken
+apart from the start. So a string of more than 1,024 code units is looked into
+when it is made a part of another for the second time.
+
 None of this is a [cache](coding-guidelines/README.md#caching). There is never a
 text and its tree side by side, since either is derived from the other: a string
 is held in one way at a time, and how it is held changes at most once. So what
@@ -103,9 +108,10 @@ needs the text of a string which is a tree, as to write it, makes it each time.
 There are two things which a string does know without looking, and both are part
 of how it is held, as an array's length is:
 
-* A string which is held as a JS string records whether it has been looked at,
-  since that is what tells which of the two ways it is held in. One made of two
-  which were looked at, and stayed JS strings, has no surrogate either, so it
+* A string which is held as a JS string records whether it has been looked into,
+  since that is what tells which of the two ways it is held in, and whether it
+  has been made a part of another. One made of two
+  which were looked into, and stayed JS strings, has no surrogate either, so it
   starts out as one which has been. That is why `s.length` at each step of a loop
   which adds to `s` does not go through all of `s` each time.
 * A node of a tree has the length of what is under it, and how many of its code

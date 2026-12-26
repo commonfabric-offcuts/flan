@@ -27,12 +27,14 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * not, is turned into a tree of pieces (see `TextPiece`) when a method first
  * needs its code points, and is held as that from then on. So a string is held
  * in one way at a time, and nothing which is found out about it is kept beside
- * it, but for whether it has been looked at.
+ * it, but for whether it has been looked into.
  *
  * A string made of others is made of their trees, if most of it has been looked
- * at, and otherwise of their texts. So a program which makes a long text by
+ * into, and otherwise of their texts. So a program which makes a long text by
  * steps, and asks something of it at each, has all but the newest of it looked
- * at just once.
+ * into just once. And so that the same goes for one which makes many texts of
+ * one long one, a long string is looked into when it is made a part of another
+ * for the second time.
  */
 export class FabricString extends BaseFabricValue {
   /**
@@ -42,10 +44,11 @@ export class FabricString extends BaseFabricValue {
   #held;
 
   /**
-   * @type {boolean} Whether {@link #held} is as {@link #tree} gives it, and so
-   * is a JS string only if there is no surrogate in it.
+   * @type {number} What has been done with this string, which is one of
+   * {@link FabricString.#NEW}, {@link FabricString.#JOINED}, and
+   * {@link FabricString.#SETTLED}.
    */
-  #isSettled = false;
+  #status;
 
   /**
    * Constructs an instance.
@@ -61,7 +64,8 @@ export class FabricString extends BaseFabricValue {
       throw FlanArgError.mustBe('value', 'string');
     }
 
-    this.#held = value;
+    this.#held   = value;
+    this.#status = FabricString.#NEW;
   }
 
   //
@@ -81,7 +85,7 @@ export class FabricString extends BaseFabricValue {
    * the JS string, since what asks for a length may well index nothing.
    */
   get length() {
-    if (!this.#isSettled) {
+    if (this.#status !== FabricString.#SETTLED) {
       const held = /** @type {string} */ (this.#held);
 
       if ((held.length <= FabricString.#COUNTED_LENGTH)
@@ -552,7 +556,7 @@ export class FabricString extends BaseFabricValue {
    * @returns {boolean} `true` iff so.
    */
   _testing_isSettled() {
-    return this.#isSettled;
+    return this.#status === FabricString.#SETTLED;
   }
 
   /**
@@ -732,6 +736,15 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Looks into this string, which has not been: makes it held as {@link #tree}
+   * gives it, from here on.
+   */
+  #settle() {
+    this.#held   = TextPiece.treeOf(this.#held);
+    this.#status = FabricString.#SETTLED;
+  }
+
+  /**
    * Makes a slice of this string, for `op [..]` and `op [..!]`: its code
    * points from one index to another.
    *
@@ -764,9 +777,8 @@ export class FabricString extends BaseFabricValue {
    * else a tree which it is held as from then on.
    */
   get #tree() {
-    if (!this.#isSettled) {
-      this.#held      = TextPiece.treeOf(this.#held);
-      this.#isSettled = true;
+    if (this.#status !== FabricString.#SETTLED) {
+      this.#settle();
     }
 
     return this.#held;
@@ -803,6 +815,22 @@ export class FabricString extends BaseFabricValue {
    * is made as a JS string.
    */
   static #SHORT_LENGTH = 16;
+
+  /** @type {number} The status of a string as it is made with a text. */
+  static #NEW = 0;
+
+  /**
+   * @type {number} The status of a string which has been made a part of
+   * another, and not been looked into.
+   */
+  static #JOINED = 1;
+
+  /**
+   * @type {number} The status of a string which has been looked into, so that
+   * it is held as {@link #tree} gives it, and is a JS string only if there is
+   * no surrogate in it.
+   */
+  static #SETTLED = 2;
 
   /**
    * Gets an instance for the given value, which may be a JS `string` or
@@ -915,8 +943,8 @@ export class FabricString extends BaseFabricValue {
   static #ofTree(tree) {
     const result = new FabricString('');
 
-    result.#held      = tree;
-    result.#isSettled = true;
+    result.#held   = tree;
+    result.#status = FabricString.#SETTLED;
 
     return result;
   }
@@ -995,12 +1023,21 @@ export class FabricString extends BaseFabricValue {
      */
     add(parts) {
       for (const part of parts) {
-        const held = (typeof part === 'string') ? part : part.#held;
+        const isText = (typeof part === 'string');
+
+        if (!isText && (part.#status === FabricString.#JOINED)
+            && (part.#held.length > FabricString.#COUNTED_LENGTH)) {
+          // It may well be joined again and again. If it is looked into now,
+          // then nothing which is made of it has to be, but for what is new.
+          part.#settle();
+        }
+
+        const held = isText ? part : part.#held;
 
         // The one more is for a mark before it.
         this.#lengthBound += 1 + TextPiece.textLengthBound(held);
 
-        if ((typeof part !== 'string') && part.#isSettled) {
+        if (!isText && (part.#status === FabricString.#SETTLED)) {
           this.#settledLength += held.length;
         } else {
           this.#restLength += held.length;
@@ -1031,6 +1068,13 @@ export class FabricString extends BaseFabricValue {
       const parts = this.#parts;
 
       if (this.#settledLength <= this.#restLength) {
+        for (const part of parts) {
+          if ((typeof part !== 'string')
+              && (part.#status === FabricString.#NEW)) {
+            part.#status = FabricString.#JOINED;
+          }
+        }
+
         return new FabricString(Builder.#textBuilderOf(parts).text);
       }
 
