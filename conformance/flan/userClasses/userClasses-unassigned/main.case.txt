@@ -1,8 +1,8 @@
 #
 # A use of a class's variable before the class's initialization has assigned it.
-# The parser refuses most reads like this, but code of a member class may use any variable
-# of the class around it, and may run while that class's constructor (or static
-# initialization) is still at work. Then such a read ends the run.
+# The parser refuses most reads like this, but code of a member class may use any
+# variable of the class around it, and may run while that class's constructor (or
+# static initialization) is still at work. Then such a use ends the run.
 #
 
 #
