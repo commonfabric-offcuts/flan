@@ -133,9 +133,9 @@ describe.each(Generators.PROGRAMS.map((g) => g.name))(
         }
       }
 
-      if (name === 'texts') {
-        // These are made to run, and to say what they made: see
-        // `splitSurrogatePairs.test.js`.
+      if ((name === 'texts') || (name === 'char-programs')) {
+        // These are made to run, and to say what they made (see
+        // `splitSurrogatePairs.test.js`), or what the error was.
         expect(ran).toBe(count);
         return;
       }

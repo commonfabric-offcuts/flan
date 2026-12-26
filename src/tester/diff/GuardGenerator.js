@@ -80,13 +80,13 @@ export class GuardGenerator extends BaseGenerator {
 
   /** @type {ReadonlyArray<string>} Base guard class names. */
   static #BASE_GUARDS = Object.freeze([
-    'Int', 'Float', 'String', 'Symbol', 'Boolean', 'Null', 'Array', 'Record',
-    'Pickle', 'Function', 'Object', 'Value', 'Any'
+    'Int', 'Float', 'Char', 'String', 'Symbol', 'Boolean', 'Null', 'Array',
+    'Record', 'Pickle', 'Function', 'Object', 'Value', 'Any'
   ]);
 
   /** @type {ReadonlyArray<string>} Sample values for testing guards. */
   static #TEST_VALUES = Object.freeze([
-    '0', '1', '-2', '1.0', 'nan', '""', '"hi"', '@a', '@b', 'true', 'false',
+    '0', '1', '-2', '1.0', 'nan', '#char("a")', '""', '"hi"', '@a', '@b', 'true', 'false',
     'null', '[]', '[1, 2]', '[1, "a"]', '[1, hole]', '{}', '{ k: 1 }',
     '#T@1(1)'
   ]);

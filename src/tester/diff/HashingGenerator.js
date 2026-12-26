@@ -6,7 +6,7 @@ import { ProgramValues } from './ProgramValues.js';
 
 /**
  * Generator of programs exercising `.hash(@fid1)`, `.hash(@flan)`, and
- * `.hash(@sha256)` across all 14 data types (including boundary strings,
+ * `.hash(@sha256)` across all 15 data types (including boundary strings,
  * surrogates, special floats, huge ints, standard and non-standard quants,
  * sparse hole arrays, records, pickles, messages), identity-bearing objects
  * alone and nested in runtime containers, and error precedence.
@@ -84,6 +84,9 @@ export class HashingGenerator extends BaseGenerator {
     'nan',
     'infinity',
     '-infinity',
+    '#char("a")',
+    '#char("\\u{d800}")',
+    '#char(0x10ffff)',
     '""',
     `"${'a'.repeat(64)}"`,
     `"${'a'.repeat(65)}"`,
