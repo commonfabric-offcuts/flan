@@ -193,7 +193,7 @@ describe('parsing', () => {
     ${'value[(1)]'}              | ${null}
     ${'{ a: delete }'}           | ${null}
     ${'{ (k): delete }'}         | ${null}
-    ${'{ a: (void) }'}           | ${'1:7: Cannot use an expression which produces `void` as a method argument.'}
+    ${'{ a: (void) }'}           | ${'1:7: Cannot use an expression which produces `void` as a record\'s value.'}
     ${'{ a: delete * 2 }'}       | ${'1:13: Unexpected token `*`; expected `,` or `}`.'}
     ${'{ a: delete.size }'}      | ${'1:12: Unexpected token `.`; expected `,` or `}`.'}
     ${'{ a: void * 2 }'}         | ${null}

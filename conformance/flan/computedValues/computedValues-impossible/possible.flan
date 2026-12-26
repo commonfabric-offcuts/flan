@@ -12,5 +12,17 @@ const r = {}
   [..."ab"], [...{ a: 1 }], [...#0x[0102]], [...[hole, (1)]],
   { ("a"): 1 }, { a: 1, ("a"): 2 }, { a: 1, (@a): (2) }, { a: ?void },
   { ...[{ key: @a, value: 1 }] }, { ...[] },
-  { ("a"): delete, b: 1 }
+  { ("a"): delete, b: 1 },
+  { ...{ ("a"): 1 } }, { ...[{ ("key"): @a, (@value): 1 }] }
 ].forEach(fn (-, value) { debug.write(stdout, value, layout: @compact) })
+
+// What may add nothing to an array does not count toward its length.
+const none = []
+
+[
+  [hole * 4294967295, ...none], [...none, hole * 4294967295],
+  [hole * 4294967295, ?void], [?void, hole * (4294967295)],
+  [hole * 4294967295, hole * (none.length)], [hole * 4294967295, 4: 1],
+  [...#0x[01], hole * (4294967294)], [...{ a: 1 }, hole * (4294967294)],
+  [..."a😀", hole * (4294967293)]
+].forEach(fn (-, value) { stdout.printStr(`${value.length}\n`) })

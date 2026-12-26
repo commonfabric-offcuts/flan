@@ -10,15 +10,15 @@ $ flan errors.flan
 #("bad tag!")(1)
   (text):1:3: Pickle tag must be a `Symbol`; got a value of class `String`.
 #(void)(1)
-  (text):1:3: Cannot use an expression which produces `void` as a method argument.
+  (text):1:3: Cannot use an expression which produces `void` as the pickle tag.
 #T@1(void)
-  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+  (text):1:6: Cannot use an expression which produces `void` as the pickle payload.
 #quant(m: "x")
   (text):1:11: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 #quant(m: [(1)])
   (text):1:11: Quant value must be an `Int` or a `Float`; got a value of class `Array`.
 #quant(m: void)
-  (text):1:11: Cannot use an expression which produces `void` as a method argument.
+  (text):1:11: Cannot use an expression which produces `void` as the quant value.
 #quant((3): 1)
   (text):1:9: Quant unit must be a `Symbol`; got a value of class `Int`.
 #quant(("m"): 1)
@@ -40,7 +40,7 @@ $ flan errors.flan
 #.("m")(1)
   (text):1:4: Message name must be a `Symbol`; got a value of class `String`.
 #.(void)()
-  (text):1:4: Cannot use an expression which produces `void` as a method argument.
+  (text):1:4: Cannot use an expression which produces `void` as the message name.
 #.m(void)
   (text):1:5: Cannot use an expression which produces `void` as a message argument.
 #.m(x, k: void)
@@ -56,9 +56,9 @@ $ flan errors.flan
 #.m((3): 1)
   (text):1:6: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 [void]
-  (text):1:2: Cannot use an expression which produces `void` as a method argument.
+  (text):1:2: Cannot use an expression which produces `void` as an array element.
 [x, (void)]
-  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+  (text):1:6: Cannot use an expression which produces `void` as an array element.
 [hole * "x"]
   (text):1:9: Hole count must be a positive integer.
 [hole * [1]]
@@ -66,7 +66,7 @@ $ flan errors.flan
 [hole * nan]
   (text):1:9: Hole count must be a positive integer.
 [hole * void]
-  (text):1:9: Cannot use an expression which produces `void` as a method argument.
+  (text):1:9: Cannot use an expression which produces `void` as a count of holes.
 [hole * (-1)]
   (text):1:10: Hole count must be a positive integer.
 [hole * (1.5)]
@@ -82,9 +82,9 @@ $ flan errors.flan
 [(-1): ?x]
   (text):1:3: An indexed entry's index must not be negative; got `-1`.
 [(void): 1]
-  (text):1:3: Cannot use an expression which produces `void` as a method argument.
+  (text):1:3: Cannot use an expression which produces `void` as an index.
 [(0): void]
-  (text):1:7: Cannot use an expression which produces `void` as a method argument.
+  (text):1:7: Cannot use an expression which produces `void` as an array element.
 [...3]
   (text):1:5: Cannot convert a value of class `Int` to class `Array`.
 [...null]
@@ -94,7 +94,7 @@ $ flan errors.flan
 [... ((3))]
   (text):1:8: Cannot convert a value of class `Int` to class `Array`.
 [...void]
-  (text):1:5: Cannot use an expression which produces `void` as a method argument.
+  (text):1:5: Cannot use an expression which produces `void` as the operand of a spread.
 [x, ...3, void]
   (text):1:8: Cannot convert a value of class `Int` to class `Array`.
 { (3): 1 }
@@ -102,17 +102,17 @@ $ flan errors.flan
 { ([1]): 1 }
   (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Array`.
 { (void): 1 }
-  (text):1:4: Cannot use an expression which produces `void` as a method argument.
+  (text):1:4: Cannot use an expression which produces `void` as a record key.
 { (3): ?x }
   (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 { (3): delete }
   (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 { a: void }
-  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+  (text):1:6: Cannot use an expression which produces `void` as a record's value.
 { a: x, (3): 1 }
   (text):1:10: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 { (x): void }
-  (text):1:8: Cannot use an expression which produces `void` as a method argument.
+  (text):1:8: Cannot use an expression which produces `void` as a record's value.
 { ...3 }
   (text):1:6: Cannot convert a value of class `Int` to class `Record`.
 { ..."x" }
@@ -126,7 +126,7 @@ $ flan errors.flan
 { ...[hole] }
   (text):1:6: Cannot convert a value of class `Array` to class `Record`: element 0 is a hole.
 { ...void }
-  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+  (text):1:6: Cannot use an expression which produces `void` as the operand of a spread.
 [[1, { a: [...3] }]]
   (text):1:15: Cannot convert a value of class `Int` to class `Array`.
 if (false) { [...3] }
@@ -137,8 +137,24 @@ fn () => #quant(m: "x")
   (text):1:8: Cannot convert a value of class `Int` to class `Array`.
 `${1, (3): 1}`
   (text):1:8: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+`${1, (void): 3}`
+  (text):1:8: Cannot use an expression which produces `void` as a record key.
+`${1, ...: 3}`
+  (text):1:12: Cannot convert a value of class `Int` to class `Record`.
+#.(3)(...3)
+  (text):1:4: Message name must be a `Symbol`; got a value of class `Int`.
+#.(3)(1 2)
+  (text):1:9: Unexpected token `2`; expected `,` or `)`.
+#(3)(1 2)
+  (text):1:8: Unexpected token `2`; expected `)`.
+[...3, 1 2]
+  (text):1:10: Unexpected token `2`; expected `,` or `]`.
+f(...3, 1 2)
+  (text):1:11: Unexpected token `2`; expected `,` or `)`.
 (text):1:4: `symbol` too long: more than 1024 code points.
 (text):1:6: `symbol` too long: more than 1024 code points.
+none
+none
 none
 none
 --
@@ -169,7 +185,7 @@ exit 1
 $ flan --eval '[void, ...3]'
 --
 stderr:
-(program):1:2: Cannot use an expression which produces `void` as a method argument.
+(program):1:2: Cannot use an expression which produces `void` as an array element.
 --
 exit 1
 
@@ -220,6 +236,62 @@ stderr:
 --
 exit 1
 
+$ flan --eval '[...#0x[0102], hole * (4294967294)]'
+--
+stderr:
+(program):1:16: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[...{ a: 1, b: 2 }, hole * (4294967294)]'
+--
+stderr:
+(program):1:21: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[..."a😀", hole * (4294967294)]'
+--
+stderr:
+(program):1:11: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[?x, 1, hole * (4294967295)]'
+--
+stderr:
+(program):1:9: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[hole * 4294967295, 1]'
+--
+stderr:
+(program):1:21: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[hole * 4294967295, x]'
+--
+stderr:
+(program):1:21: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[hole * 4294967295, hole * 2]'
+--
+stderr:
+(program):1:28: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[x, hole * 4294967294, x, x, hole * 3]'
+--
+stderr:
+(program):1:24: Array too long: more than 4294967295 elements.
+--
+exit 1
+
 $ flan --eval '[4294967295: 2]'
 --
 stderr:
@@ -254,6 +326,13 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'fn f(...a) => a; f(...[(1), hole])'
+--
+stderr:
+(program):1:23: Arguments must not have holes; index 1 is a hole.
+--
+exit 1
+
 $ flan --eval 'fn f(...a) => a; f(1, ...[hole])'
 --
 stderr:
@@ -278,7 +357,7 @@ exit 1
 $ flan --eval 'new Error(...void)'
 --
 stderr:
-(program):1:14: Cannot use an expression which produces `void` as a method argument.
+(program):1:14: Cannot use an expression which produces `void` as the operand of a spread.
 --
 exit 1
 
@@ -320,6 +399,17 @@ $ flan possible.flan
 {a:1}
 {}
 {b:1}
+{a:1}
+{a:1}
+4294967295
+4294967295
+4294967295
+4294967295
+4294967295
+4294967295
+4294967295
+4294967295
+4294967295
 --
 
 #
@@ -331,6 +421,13 @@ x
 -- no-newline
 stderr:
 (program):1:28-32: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan --eval '[...#.m()]'
+--
+stderr:
+(program):1:5-9: Cannot convert a value of class `Message` to class `Array`.
 --
 exit 1
 

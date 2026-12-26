@@ -95,7 +95,6 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
-                self.check_part(FormPart::MessageName, &name_pe.expr)?;
                 self.lexer.resume_at_line_breaks(open_paren_pos);
                 let open = self.expect_punct("(", None)?;
                 stack.push(ParseFrame::MessageLiteral {
@@ -114,6 +113,10 @@ impl<'a> Parser<'a> {
                 let Ret::ArgList(args) = ret else {
                     unreachable!();
                 };
+                if let MessageName::Computed(name) = &name {
+                    self.check_part(FormPart::MessageName, name)?;
+                }
+                self.check_args(&args, true)?;
                 let args_span = self.span_from(args_open_pos);
                 let span = self.span_from(hash_pos);
                 Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
@@ -681,7 +684,6 @@ impl<'a> Parser<'a> {
                 let Ret::Expr(count_pe) = ret else {
                     unreachable!();
                 };
-                length += 1;
                 has_expr = true;
                 items.push(ArrayEntry::Expr(ArrayItem::HoleRun {
                     count: Box::new(count_pe.expr),
@@ -771,13 +773,6 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         loop {
-            if !has_expr && length == MAX_ARRAY_LENGTH {
-                return Err(self.syn(SyntaxError::array_too_long(
-                    MAX_ARRAY_LENGTH,
-                    self.loc(token.pos),
-                )));
-            }
-
             if matches!(items.last(), Some(ArrayEntry::Expr(ArrayItem::Indexed(_)))) {
                 self.check_after_indexed(&token)?;
             }
@@ -838,6 +833,7 @@ impl<'a> Parser<'a> {
                     ));
                 }
                 let sep = self.lexer.next_token()?;
+                self.check_array_length(length, &items)?;
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
                     return Ok(Step::Done(Ret::Value(res)));
@@ -872,6 +868,7 @@ impl<'a> Parser<'a> {
                     leaf,
                     self.span_of(entry_start, leaf_end),
                 ));
+                self.check_array_length(length, &items)?;
                 if sep.is_punct("]") {
                     let res = self.finish_array(open_pos, items, has_expr)?;
                     return Ok(Step::Done(Ret::Value(res)));
@@ -1038,6 +1035,7 @@ impl<'a> Parser<'a> {
         sep: FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        self.check_array_length(length, &items)?;
         if sep.is_punct("]") {
             let res = self.finish_array(open_pos, items, has_expr)?;
             return Ok(Step::Done(Ret::Value(res)));
@@ -1889,7 +1887,6 @@ fn push_array_value(
             }));
         }
         ValueItem::Optional(expr) => {
-            *length += 1;
             *has_expr = true;
             items.push(ArrayEntry::Expr(ArrayItem::OptionalElement {
                 expr: Box::new(expr),

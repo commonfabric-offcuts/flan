@@ -245,6 +245,18 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Gets the fewest elements and holes which an array's item may add to it, for
+   * an item which is no value: a part or a computed value. This default returns
+   * `1`.
+   *
+   * @param {*} item_unused The item.
+   * @returns {number} The fewest.
+   */
+  _impl_leastLengthOf(item_unused) {
+    return 1;
+  }
+
+  /**
    * Checks the same as {@link #_impl_checkItemStart}, once the item has been
    * read and before anything after it is, for an item which its first token
    * does not settle. This default does nothing.
@@ -1064,12 +1076,21 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {ValueFrame} frame The array.
    * @param {*} item The item.
+   * @param {Token} token The item's first token.
+   * @throws {FlanSyntaxError} Thrown if the array is then sure to be too long.
    */
-  #arrayAdd(frame, item) {
+  #arrayAdd(frame, item, token) {
     if (typeof item === 'number') {
       frame.length += item;
-    } else {
+    } else if (item instanceof BaseFabricValue) {
       frame.length++;
+    } else {
+      frame.length += this._impl_leastLengthOf(item);
+    }
+
+    if (frame.length > FabricArray.MAX_LENGTH) {
+      throw FlanSyntaxError.arrayTooLong(
+        FabricArray.MAX_LENGTH, token.location);
     }
 
     if (frame.items !== null) {
@@ -1148,7 +1169,7 @@ export class BaseValueParser extends BaseParser {
       this.#noteItem(frame, item, start, end);
     }
 
-    this.#arrayAdd(frame, item);
+    this.#arrayAdd(frame, item, /** @type {Token} */ (frame.token));
 
     if (separator.isPunctuation(']')) {
       return this.#arrayEnd(frame, stack);
@@ -1173,7 +1194,9 @@ export class BaseValueParser extends BaseParser {
    */
   #arrayItemAt(frame, token, stack) {
     for (;;) {
-      if (frame.length === FabricArray.MAX_LENGTH) {
+      // Where an item may be a part, it may add nothing to the length.
+      if ((frame.length === FabricArray.MAX_LENGTH)
+          && (frame.items === null)) {
         throw FlanSyntaxError.arrayTooLong(
           FabricArray.MAX_LENGTH, token.location);
       }
@@ -1214,7 +1237,7 @@ export class BaseValueParser extends BaseParser {
         this.#noteItem(frame, item, token.position, end);
       }
 
-      this.#arrayAdd(frame, item);
+      this.#arrayAdd(frame, item, token);
 
       if (separator.isPunctuation(']')) {
         return this.#arrayEnd(frame, stack);
@@ -1723,8 +1746,8 @@ export class BaseValueParser extends BaseParser {
    * grammar admits in the count's place (see
    * {@link #_impl_parseAtValuePosition}).
    *
-   * @param {number} length The array's length so far, holes included, a
-   *   part or a spread entry counting as one.
+   * @param {number} length The least that the array's length so far may be,
+   *   holes included.
    * @returns {number|object} The count, or what the grammar made of the
    *   count.
    */
