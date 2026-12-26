@@ -1,0 +1,10 @@
+class A {
+  const x = 1
+
+  class D {
+    static { x = 2 }
+    public n() => x
+  }
+
+  public m() => [D, x]
+}

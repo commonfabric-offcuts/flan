@@ -218,9 +218,10 @@ it (leaving the previous value unchanged on failure).
   on every path (see [definite
   assignment](./initialization.md#definite-assignment)), and once assigned
   may be assigned again.
-* The class's methods and helper functions, and the functions inside them,
-  assign it as a function assigns a local `let`: <code>x =
-  <i>expression</i></code>, a compound assignment such as `x += 1`, and
+* The class's methods and helper functions, its [member
+  classes](#member-classes), and the functions inside any of these, assign it as
+  a function assigns a local `let`: <code>x = <i>expression</i></code>, a
+  compound assignment such as `x += 1`, and
   <code>x = ?<i>operand</i></code> for one declared `let ?x`. Where in the
   class's body the variable is declared does not matter, before that code or
   after it. A function made in a method sees the variable itself, not a copy: a later assignment
@@ -470,10 +471,11 @@ function's.
 A member class, <code>class <i>name</i> { ... }</code> in a class's body, is
 to a class what a helper function is: private to the class, named only bare
 in its code, and made for each object. Its code has the object's instance
-variables and helper functions in scope, as a helper function's code does;
-`this` in its code is its own object (or, in its static code, itself). It may
-have any members a class has, an `extends` (evaluated as the member class is
-made), and `final` before it.
+variables and helper functions in scope, as a helper function's code does, and
+like that code may assign a `let` variable and not a `const` one. `this` in its
+code is its own object (or, in its static code, itself). It may have any members
+a class has, an `extends` (evaluated as the member class is made), and `final`
+before it.
 
 Each object has its own member class: two objects' `Inner`s are different
 classes, so an object made by one object's `Inner` is no `instanceof` the
@@ -1271,7 +1273,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   the name.
 * ``Cannot assign to instance variable `<name>` outside the
   constructor.`` -- an assignment of a `const` instance variable in a method
-  or a helper function. Located at the assignment.
+  or a helper function, or in the code of a [member class](#member-classes)
+  which isn't the constructor's. Located at the assignment.
 * ``Instance variable `<name>` has no initializer, and no constructor
   assigns it.`` -- an instance variable without an initializer which no
   argument or assignment of the constructor assigns, or a class with no
@@ -1374,7 +1377,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   the other's (see [static members](#static-members)). Located
   at the use.
 * ``Cannot assign to static variable `<name>` outside a static block.`` --
-  an assignment of a `static const` variable in the class's other code.
+  an assignment of a `static const` variable in the class's other code, a
+  static member class's own included.
   Located at the assignment. An assignment of a `static let` one in the
   objects' code is ``Cannot use static variable `<name>` outside the class's
   static code.``, and of an instance variable in the static code is
