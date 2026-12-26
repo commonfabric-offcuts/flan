@@ -993,14 +993,13 @@ impl<'b, 'a> Parser<'b, 'a> {
                     self.location_at(token.pos),
                 )
             })?,
+            // The lexer has checked that the symbol isn't too long.
             TokenKind::Symbol(name) => FabricChar::from_text(name).ok_or_else(|| {
-                let location = self.location_at(token.pos);
-                let length = name.code_point_len();
-                if length > MAX_SYMBOL_LENGTH {
-                    SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, location)
-                } else {
-                    SyntaxError::char_wrong_length("symbol", length, location)
-                }
+                SyntaxError::char_wrong_length(
+                    "symbol",
+                    name.code_point_len(),
+                    self.location_at(token.pos),
+                )
             })?,
             TokenKind::Number(_) => match self.value_from_number(&token)? {
                 Value::Int(n) => FabricChar::from_int(&n).ok_or_else(|| {

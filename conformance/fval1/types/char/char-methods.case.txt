@@ -145,13 +145,13 @@ exit 1
 # array has the one which it is given in the place of another.
 #
 
-$ flan --eval '=> [#char("A") == #char("a"), [#char("A")] == [#char("a")], #char("A") :==: #char("a"), [#char("a")].map(fn (-, c) => c + 1), [#char("a")].map(fn (-, c) => c)]'
+$ flan --eval '=> [#char("A") == #char("a"), [#char("A")] == [#char("a")], #char("A") :==: #char("a"), [#char("A")].map(fn (-, c) => c + 32), [#char("a")].map(fn (-, c) => c)]'
 [
   false,
   false,
   false,
   [
-    #char("b")
+    #char("a")
   ],
   [
     #char("a")
