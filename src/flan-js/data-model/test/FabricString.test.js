@@ -641,6 +641,7 @@ describe('FabricString in pieces', () => {
     expect(fresh()._model_concat(fresh())._testing_pieces().length).toBe(1);
     expect(seen._model_concat(fresh(), fresh())._testing_pieces().length)
       .toBe(1);
+    expect(seen._testing_isSettled()).toBe(true);
     expect(seen._model_concat(seen, fresh())._testing_pieces().length)
       .toBeGreaterThan(3);
   });
