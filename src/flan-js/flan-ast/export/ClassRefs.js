@@ -204,11 +204,11 @@ export class ClassRefs {
    *   ?{ viaKeyword: boolean }} The resolver.
    */
   static targetResolverOf(node) {
-    // A member hides what is bound around it.
-    const members = new Set([
+    // A member hides what is bound around it, and so does what `this` is.
+    const members = new Set([Class.THIS_NAME, ...[
       ...node.instanceVars, ...node.instanceFuncs,
       ...node.staticVars, ...node.staticFuncs
-    ].map((m) => m.name));
+    ].map((m) => m.name)]);
 
     return (target, shadow) => {
       const name = target.name;

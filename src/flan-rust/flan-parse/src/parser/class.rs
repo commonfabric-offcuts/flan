@@ -2198,8 +2198,9 @@ pub(super) fn rewrite_all_state_refs(
                 stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
                 // Push in reverse of execution order so that after `superclass`:
                 // 1. `own_name` and `class` -> `cid` (or `None` if no statics)
-                // 2. all members -> `None` (which also hides `own_name` if a member
-                //    shares `own_name`, matching `name_hidden`)
+                // 2. all members, and what `this` is -> `None` (which also hides
+                //    `own_name` if one shares it, matching `name_hidden`)
+                member_shadows.push(FlanStringAtom::from(THIS_NAME));
                 for n in member_shadows {
                     stack.push(MutWork::Bind(n, None));
                 }

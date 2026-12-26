@@ -6079,7 +6079,7 @@ class AssignmentChecker {
     ]
 
     return (((name == CLASS_NAME) || (name == (own[@name] ?? ANONYMOUS_NAME)))
-      && !scope[name]? && !withNames({}, members)[name]?)
+      && !scope[name]? && !withNames({ (THIS_NAME): true }, members)[name]?)
   }
 
   ---
@@ -9123,8 +9123,10 @@ class Parser {
     // The class's own name is bound in its code, unless a member has it.
     enterScope()
     declare(name, @class, :members)
-    // An assignment is of no such binding.
+    // An assignment is of no binding of what `class` or `this` refers to.
     declare(CLASS_NAME, @class, :members, since: tokens[at][@start])
+    enterScope()
+    declare(THIS_NAME, @class, since: tokens[at][@start])
     enterScope()
     classScope = {
       around: ?outerClass, assignments: new ListBuilder(), depth: scope[@depth]

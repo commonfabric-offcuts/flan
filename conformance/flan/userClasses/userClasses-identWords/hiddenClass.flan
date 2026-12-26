@@ -1,0 +1,10 @@
+class #ident("class this") {
+  static const x = 1
+
+  public word() => class.x
+  public name() => #ident("class this").x
+}
+
+const it = new (#ident("class this"))()
+
+=> [it.word(), it.name()]

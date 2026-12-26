@@ -123,6 +123,20 @@ $ flan --eval 'let #ident("this") = 1; class A { constructor() { super(); #ident
 # Nor is a plain word a use of the variable.
 #
 
+$ flan --eval 'class A { let #ident("this") = 1; public m() { this = 2 }; public n() => #ident("this") }; => new A().m()'
+--
+stderr:
+(program):1:48: Cannot assign to undeclared variable `this`.
+--
+exit 1
+
+$ flan --eval 'class A { class D { public m() => #ident("super") }; constructor(#ident("super")) {} }; => A'
+--
+stderr:
+(program):1:35: Cannot use `#ident("super")` in member class `D`: the constructor declares an argument of that name.
+--
+exit 1
+
 $ flan --eval 'class A { public m(#ident("this")) => this }; => new A().m(1)'
 --
 stderr:
@@ -510,5 +524,19 @@ $ flan --eval 'class C { class D { unused static const k :: #ident("class class"
 --
 stderr:
 (program):1:46: Cannot use `class` except to begin a class or `class.<name>`.
+--
+exit 1
+
+$ flan --eval 'class #ident("class this") { static const x = 1; public m() => [this.class.name, class.x] }; => new (#ident("class this"))().m()'
+[
+  @"class this",
+  1
+]
+--
+
+$ flan --eval "$(cat hiddenClass.flan)"
+--
+stderr:
+(program):5:20-41: Cannot get `.x` of `class this`: it has no such getter.
 --
 exit 1
