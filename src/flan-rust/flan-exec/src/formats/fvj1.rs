@@ -987,12 +987,7 @@ pub(super) fn parse_fvj1_value(text: &[u8]) -> Result<Value, SyntaxError> {
     for _ in 0..5 {
         scanner.bump();
     }
-    let root = read_json_node(&mut scanner, MAX_FVJ1_JSON_DEPTH)?;
-    let trailing = scanner.next_token()?;
-    if !matches!(trailing.kind, JsonTokKind::End) {
-        return Err(trailing_token_error(&scanner, trailing));
-    }
-    decode_fvj1_node(root.node, root.loc)
+    read_only_value(&mut scanner)
 }
 
 pub(super) fn parse_fvj1_next_from_stream(
@@ -1044,17 +1039,25 @@ pub(super) fn parse_fvj1_one_from_stream(
         for _ in 0..5 {
             scanner.bump();
         }
-        let root = read_json_node(&mut scanner, MAX_FVJ1_JSON_DEPTH)?;
-        let trailing = scanner.next_token()?;
-        if !matches!(trailing.kind, JsonTokKind::End) {
-            return Err(trailing_token_error(&scanner, trailing));
-        }
-        decode_fvj1_node(root.node, root.loc)
+        read_only_value(&mut scanner)
     })();
     if let Some(err) = scanner.take_stream_error() {
         return Err(err);
     }
     Ok(res?)
+}
+
+/// Reads the value after the prefix, which must be the last thing in the text.
+/// What is wrong with the value is before anything after it, and so is the error
+/// if both are wrong.
+fn read_only_value(scanner: &mut JsonScanner<'_>) -> Result<Value, SyntaxError> {
+    let root = read_json_node(scanner, MAX_FVJ1_JSON_DEPTH)?;
+    let value = decode_fvj1_node(root.node, root.loc)?;
+    let trailing = scanner.next_token()?;
+    if !matches!(trailing.kind, JsonTokKind::End) {
+        return Err(trailing_token_error(scanner, trailing));
+    }
+    Ok(value)
 }
 
 enum Fvj1DecodeFrame {
