@@ -320,7 +320,7 @@ In the first, the second `k:` can't be right, whatever comes after it. In the
 second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
 that it is a positional argument, and is itself unexpected, and `x` comes first.
 
-Three kinds of errors come later than that:
+Four kinds of errors come later than that:
 
 * A record literal's repeated keys, which are looked for once its `}` is read
   (see `Duplicate key`, [below](#something-present-but-wrong)).
@@ -328,6 +328,10 @@ Three kinds of errors come later than that:
   once the whole of the literal or the argument list is read: `[...3, 1 2]`
   reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
   reported.
+* What is wrong with an [FVJ1](../formats/fvj1.md) value other than its JSON,
+  which is looked at once all of the value's JSON is read:
+  `fvj1:[{"/a b": 2}, ]` reports the `]`, and `fvj1:[{"/a b": 2}]` the reserved
+  key.
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and
@@ -676,18 +680,25 @@ Each of these is located at the start of the offending token.
   has. Any other expression which produces `void` there is the runtime error
   [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
-  -- A `char` whose content is a literal `string` or `symbol` of none, or of
-  more than one. Located at it. At run time, the same is
-  [`CharWrongLength`](#charwronglength).
-* ``Code point out of range: `<number>`.`` -- A `char` whose content is a
-  literal number which is less than `0` or more than `0x10ffff`. _number_ is as
-  written, or in a program, in decimal. Located at the number. At run
-  time, the same is [`CodePointOutOfRange`](#codepointoutofrange).
+  -- A `#char(...)` form whose argument is a literal `string` or `symbol` of no
+  code points, or of more than one. Located at the argument. For an argument
+  which is not a literal, this is the runtime error
+  [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Code point out of range: `<number>`.`` -- A `#char(...)` form whose
+  argument is a literal number which is less than `0` or more than `0x10ffff`.
+  _number_ is as written, or in a program, in decimal. Located at the number.
+  For an argument which is not a literal, this is the runtime error
+  [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a
+  value of class `<class>`.`` -- In a program, a `#char(...)` form whose
+  argument is a literal of another type. Located at the argument. For an
+  argument which is not a literal, this is the runtime error
+  [`NotConvertible`](#notconvertible).
 * The text of a runtime error, for an [impossible
   literal](./expressions.md#expressions): a literal form with an invalid part,
   where that part is itself a literal or `void`. Located at the part.
   They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
-  a `quant`, a `#hash[...]`, a `char`, or a message;
+  a `quant`, a `#hash[...]`, or a message;
   [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a
   keyword; [`IndexNotInt`](#indexnotint), for an indexed entry's index;
   [`NotConvertible`](#notconvertible) and

@@ -9,11 +9,11 @@ use flan_ast::{
     RecordEntry, RecordKey, RecordValue,
 };
 use flan_data_model::{
-    ArrayItem as DataItem, FabricArray, FormPart, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Problem,
-    Value,
+    ArrayItem as DataItem, FabricArray, FabricChar, FormPart, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH,
+    Problem, Value,
 };
 use flan_fval1::SyntaxError;
-use flan_util::{FlanStringAtom, Span};
+use flan_util::{FlanString, FlanStringAtom, Span};
 use num_bigint::{BigInt, Sign};
 
 use super::{ArrayEntry, ParseError, Parser};
@@ -101,6 +101,34 @@ impl Parser<'_> {
         match items.last() {
             Some(item) if length > MAX_ARRAY_LENGTH => Err(self.array_too_long_at(item.span())),
             _ => Ok(()),
+        }
+    }
+
+    /// Checks the argument of a `#char(...)` form. If it's a literal, returns the `char` made from
+    /// it. An argument which is `void`, or an invalid literal, is an error.
+    pub(super) fn char_of(&self, expr: &Expr) -> Result<Option<FabricChar>, ParseError> {
+        self.check_part(FormPart::CharContent, expr)?;
+        let of_text = |type_name: &str, text: &FlanString| {
+            FabricChar::from_text(text).ok_or_else(|| {
+                self.syn(SyntaxError::char_wrong_length(
+                    type_name,
+                    text.code_point_len(),
+                    self.loc_of_span(expr.span()),
+                ))
+            })
+        };
+        match expr.literal_value() {
+            Some(Value::Char(c)) => Ok(Some(c)),
+            Some(Value::Int(n)) => match FabricChar::from_int(&n) {
+                Some(c) => Ok(Some(c)),
+                None => Err(self.syn(SyntaxError::char_out_of_range(
+                    &n.to_string(),
+                    self.loc_of_span(expr.span()),
+                ))),
+            },
+            Some(Value::String(s)) => of_text("string", &s).map(Some),
+            Some(Value::Symbol(s)) => of_text("symbol", &s).map(Some),
+            _ => Ok(None),
         }
     }
 

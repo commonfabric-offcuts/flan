@@ -215,10 +215,12 @@ export class FabricFloat extends BaseFabricValue {
 
     if (!Number.isFinite(value)) {
       throw FlanRuntimeError.cannotConvertExactly(
-        this.className, 'Int', 'it is not finite');
+        this.className, 'Int', Number.isNaN(value)
+          ? '`nan` is not finite'
+          : `\`${(value > 0) ? '' : '-'}infinity\` is not finite`);
     } else if (!Number.isInteger(value)) {
       throw FlanRuntimeError.cannotConvertExactly(
-        this.className, 'Int', 'it is not integral');
+        this.className, 'Int', `\`${value}\` is not integral`);
     }
 
     // `FabricInt` imports this class, so this one makes its result by the

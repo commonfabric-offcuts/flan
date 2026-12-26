@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::{BinaryOp, UnaryOp};
-use flan_data_model::{FabricBlob, Problem, RuntimeError, Value};
+use flan_data_model::{FabricBlob, FabricChar, Problem, RuntimeError, Value};
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, Span};
 use num_bigint::BigInt;
 
@@ -41,8 +41,7 @@ use crate::heap::{
     UserClassHandleInfo, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{
-    Visiting, check_string_map_utf16_bound, expect_filter_bool, expect_map_byte,
-    expect_map_code_point,
+    Visiting, check_string_map_utf16_bound, expect_filter_bool, expect_map_byte, expect_map_char,
 };
 use crate::methods::{
     arg_wrong_class, array_get, array_len, array_size, builtin_as, builtin_binary, builtin_getter,
@@ -3166,10 +3165,10 @@ impl<'a> Vm<'a> {
         let mut out = FlanStringAtomBuf::with_capacity(source.code_point_len());
         let mut out_u16_len = 0;
         let mut pos = 0;
-        while let Some(ch) = source.code_point_string_at(pos) {
-            let result = call(self, Value::int(pos), RuntimeValue::Data(Value::string(ch)))?;
+        while let Some(c) = FabricChar::at(source, pos) {
+            let result = call(self, Value::int(pos), RuntimeValue::Data(Value::Char(c)))?;
             if method == Visiting::Map {
-                let new = expect_map_code_point(result)?;
+                let new = expect_map_char(result)?.code_point();
                 out_u16_len = check_string_map_utf16_bound(out_u16_len, new)?;
                 out.push_code_point(new).expect("valid code point");
             }

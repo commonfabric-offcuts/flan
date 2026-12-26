@@ -535,7 +535,7 @@ $ flan
 > (2 as Float) / 4.0
 0.5
 > 1.5 as Int
-(entry #5):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(entry #5):1:1-10: Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.
 > "5" as Int
 (entry #6):1:1-10: Cannot convert a value of class `String` to class `Int`.
 > "foo" as Symbol
@@ -554,10 +554,16 @@ an `array` as it is, and convert a value of any other class to one, as
 `record` as it is, and convert anything else to one, as `value as Record` would
 (see [desugaring](./desugaring.md#literals-with-expressions-in-them)). A value
 which does not convert is the conversion's runtime error, located at the
-spread's expression. The built-in conversions these use are:
+spread's expression.
 
-* `string as Array`: the string's code points, each a one-code-point
-  `string`, as `[i]` and `forEach` give them (a surrogate is one).
+The form
+[`#char(x)`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax)
+converts by `as` too, as `x as Char` would.
+
+The built-in conversions which the spreads use are:
+
+* `string as Array`: the string's code points, each a `char`, as `[i]` and
+  `forEach` give them (a surrogate is one).
 * `blob as Array`: the blob's bytes, each an `int`.
 * `record as Array`: the record's properties, in key order, each a record
   <code>{ key: <i>symbol</i>, value: <i>value</i> }</code>.
@@ -565,8 +571,8 @@ spread's expression. The built-in conversions these use are:
 And back, each exact, an element which does not fit (a hole included)
 being a runtime error that says which and why:
 
-* `array as String`: every element a one-code-point `string`, joined, each
-  staying a code point of its own (see [split surrogate
+* `array as String`: every element a `char`, joined, each staying a code point
+  of its own (see [split surrogate
   pairs](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs)).
 * `array as Blob`: every element an `int` from 0 through 255.
 * `array as Record`: every element a record of exactly the two properties
@@ -576,9 +582,9 @@ being a runtime error that says which and why:
 $ flan
 > [..."a😀b", ...#0x[01ff]]
 [
-  "a",
-  "😀",
-  "b",
+  #char("a"),
+  #char("😀"),
+  #char("b"),
   1,
   255
 ]
@@ -598,7 +604,7 @@ $ flan
   x: 1,
   y: 2
 }
-> [..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String
+> [..."abc"].map(fn (i, c) => (i == 1) ? #char("B") : c) as String
 "aBc"
 > [...5]
 (entry #5):1:5: Cannot convert a value of class `Int` to class `Array`.

@@ -182,7 +182,7 @@ export final class Symbol extends Value {
   > @a as Char
   #char("a")
   > @foo as Char
-  (entry #5):1:1-12: Cannot convert a value of class `Symbol` to class `Char`: it is not one code point.
+  (entry #5):1:1-12: Cannot convert a value of class `Symbol` to class `Char`: it is 3 code points, not one.
   ```
 
   * args:

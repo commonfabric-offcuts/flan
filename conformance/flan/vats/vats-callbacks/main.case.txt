@@ -43,7 +43,7 @@ $ flan --eval "$(cat child.flan read.flan callbacks.flan)"
     ],
     [
       0,
-      "b"
+      #char("b")
     ],
     [
       0,
