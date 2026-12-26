@@ -73,12 +73,13 @@ Strings and multi-line strings
       (multiline_string_close))))
 
 ==================
-Symbols, blobs, hashes, and quants
+Symbols, blobs, hashes, chars, and quants
 ==================
 
 [@sym, @a.b@1, @"two words", @""]
 [#0x[], #0x[01ab 9927], #base64[AQID]]
 [#0x[fid1: 0102], #base64[sha256: n4bQg-q_A], #base64[com.example.digest@2: AQ], #base64["Odd Tag": AQ]]
+[#char("a"), #char("\u{d800}"), #char(0x61)]
 [#quant(epochDay: 20000), #quant(si.meter@1: -1_000.5), #quant("square meter": nan)]
 
 ---
@@ -125,6 +126,19 @@ Symbols, blobs, hashes, and quants
         (base64_digits))))
   (expression_statement
     (array_literal
+      (char_literal
+        (char_prefix)
+        content: (string
+          (string_content)))
+      (char_literal
+        (char_prefix)
+        content: (string
+          (escape_sequence)))
+      (char_literal
+        (char_prefix)
+        content: (int_literal))))
+  (expression_statement
+    (array_literal
       (quant_literal
         (quant_prefix)
         unit: (quant_unit)
@@ -141,9 +155,11 @@ Symbols, blobs, hashes, and quants
         value: (float_literal)))))
 
 ==================
-Quants and hashes with expressions in them
+Chars, quants, and hashes with expressions in them
 ==================
 
+#char(n + 1)
+#char@1(1)
 #quant((unit): n * 2)
 #hash[fid1: #0x[0102]]
 #hash["Odd Tag": b[..!32]]
@@ -153,6 +169,18 @@ Quants and hashes with expressions in them
 ---
 
 (source_file
+  (expression_statement
+    (char_literal
+      (char_prefix)
+      content: (binary_expression
+        left: (identifier)
+        right: (int_literal))))
+  (expression_statement
+    (pickle_literal
+      tag: (pickle_tag)
+      payload: (pickle_payload
+        (parenthesized_expression
+          (int_literal)))))
   (expression_statement
     (quant_literal
       (quant_prefix)

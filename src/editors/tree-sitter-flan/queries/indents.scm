@@ -5,6 +5,7 @@
 (array_literal "]" @end) @indent
 (hex_literal "]" @end) @indent
 (base64_literal "]" @end) @indent
+(char_literal ")" @end) @indent
 (quant_literal ")" @end) @indent
 (hash_literal "]" @end) @indent
 (arguments ")" @end) @indent

@@ -63,6 +63,7 @@ module.exports = grammar({
       $.symbol_literal,
       $.hex_literal,
       $.base64_literal,
+      $.char_literal,
       $.quant_literal,
       $.array_literal,
       $.record_literal,
@@ -165,6 +166,13 @@ module.exports = grammar({
 
     hex_digits: _ => /[0-9a-fA-F]+/,
     base64_digits: _ => /[A-Za-z0-9_-]+/,
+
+    char_literal: $ => seq(
+      alias(token('#char'), $.char_prefix),
+      '(',
+      field('content', choice($.string, $.int_literal)),
+      ')',
+    ),
 
     quant_literal: $ => seq(
       alias(token('#quant'), $.quant_prefix),
