@@ -420,7 +420,7 @@ may use. A program's AST has it with the bindings which the program uses.
 ---
 const UNIVERSAL_PRELUDE = #core.flan.ast.Import@1 {
   bindings: [
-    @Any, @Value, @Object, @Array, @Blob, @Boolean, @Float, @Hash, @Int,
+    @Any, @Value, @Object, @Array, @Blob, @Boolean, @Char, @Float, @Hash, @Int,
     @Message, @Null, @Pickle, @Quant, @Record, @String, @Symbol, @Undefined,
     @Error, @Function
   ].map(fn (-, name) => { key: name, :name }),
@@ -10325,7 +10325,7 @@ class Parser {
 
   ---
   Parses what a `#` begins, but for a `#ident(...)`, a `blob`, and a `hash`: a
-  message, a `quant`, or a pickle.
+  message, a `char`, a `quant`, or a pickle.
 
   * args:
     * place: Where the expression stands.
@@ -10345,6 +10345,8 @@ class Parser {
 
     if (text == ".") {
       parseMessage(place, start, then)
+    } else if ((kind == @tag) && (text == "char")) {
+      parseChar(place, start, then)
     } else if ((kind == @tag) && ((text == "quant") || (text == "hash"))) {
       parsePair(place, start, then)
     } else if (text == "(") {
@@ -10415,6 +10417,42 @@ class Parser {
     } else {
       fail(token, "`(`, `[`, or `{`")
     }
+  }
+
+  ---
+  Parses a `char`, whose word is next.
+
+  * args:
+    * place: Where it stands.
+    * start: Where its `#` is.
+    * then: What to do with its node.
+  ---
+  fn parseChar(place :: Record, start :: Int, then :: Function) :: void {
+    at += 1
+
+    const opener = peek(place)
+
+    if (opener[@text] == "[") {
+      stop("Cannot use a `[` after `#char`: write `#char(<value>)`.",
+        opener[@start])
+    }
+
+    expect("(", :place)
+    parseExpression(IN_PARENTHESES, fn (content) {
+      expect(")")
+
+      const span   = spanFrom(start)
+      const ?value = isLiteral(content) ? content.payload[@value] : void
+      const isMade = value? && (value instanceof String
+        ? value.length == 1
+        : ((value instanceof Int) && (value >= 0) && (value <= 0x10ffff)))
+
+      if (isMade) {
+        go(then, literalNode(intrinsics.charFrom(value), span))
+      } else {
+        go(then, intrinsicNode(@charFrom, [content], span))
+      }
+    })
   }
 
   ---
