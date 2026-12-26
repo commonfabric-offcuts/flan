@@ -183,15 +183,12 @@ export class FabricVat extends FabricObject {
    * arguments (see `BaseFabricValue._prot_keywordArgs()`), since which it
    * takes is a matter of the vat's program.
    *
-   * @param {...*} args The positional arguments, then the keyword arguments
-   *   if the call gives any.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
    * @returns {?BaseFabricValue} The face, or `null` for `void`.
    */
-  _model_init(...args) {
-    // The keyword arguments, if any, are last, and are a `Map`, which no
-    // positional argument (a value) is.
-    const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
-
+  _model_init(args, keywords = null) {
     return this.#handle.init(args, keywords, this.#iotaFactory);
   }
 

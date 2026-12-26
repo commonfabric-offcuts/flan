@@ -552,6 +552,7 @@ export class FunctionExec {
       captures = ExecFrame.capture(frame, this.#captureSpecs);
     }
 
+    /** @type {import('@this/data-model').FunctionBody} */
     let body;
 
     if ((this.#frameSize === 0) && (this.#resultGuard === null)) {
@@ -584,63 +585,10 @@ export class FunctionExec {
         }
       };
     } else if ((this.#argChecks === null) && (this.#resultGuard === null)) {
-      body = (/** @type {Array<*>} */ ...args) => {
+      body = (args, given) => {
         const locals = new Array(this.#frameSize);
 
-        // Keep this inline argument binding in sync with `#bindArgs` below;
-        // it is inlined here to avoid an extra call frame on unannotated
-        // functions.
-        if (this.#hasKeywords) {
-          // The keyword arguments, which the function has checked, come last
-          // (see `FabricFunction`). They are bound by a helper of their own,
-          // which keeps this function's engine stack frame, which every level
-          // of a recursion holds, small.
-          FunctionExec.#bindKeywords(locals,
-            /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop()),
-            this.#keywords, this.#keywordRestSlot);
-        }
-
-        const requiredCount = this.#requiredCount;
-        const requiredSlots = this.#requiredSlots;
-        const optCount      = this.#optCount;
-
-        if (requiredSlots === null) {
-          for (let i = 0; i < requiredCount; i++) {
-            locals[i] = args[i];
-          }
-
-          for (let i = 0; i < optCount; i++) {
-            const at = requiredCount + i;
-
-            locals[at] = (at < args.length) ? args[at] : null;
-          }
-        } else {
-          const optSlots = /** @type {ReadonlyArray<number>} */ (
-            this.#optSlots);
-
-          for (let i = 0; i < requiredCount; i++) {
-            const slot = requiredSlots[i];
-
-            if (slot >= 0) {
-              locals[slot] = args[i];
-            }
-          }
-
-          for (let i = 0; i < optCount; i++) {
-            const slot = optSlots[i];
-
-            if (slot >= 0) {
-              const at = requiredCount + i;
-
-              locals[slot] = (at < args.length) ? args[at] : null;
-            }
-          }
-        }
-
-        if (this.#restSlot >= 0) {
-          locals[this.#restSlot] =
-            new FabricArray(args.slice(requiredCount + optCount));
-        }
+        this.#bindArgs(locals, args, given);
 
         const callFrame = new ExecFrame(locals, captures, iotaFactory);
 
@@ -707,7 +655,7 @@ export class FunctionExec {
       const guards    = /** @type {ResolvedGuards} */ (resolved);
       const argGuards = guards.args;
 
-      body = (/** @type {Array<*>} */ ...args) => {
+      body = (args, given) => {
         const state    = Frames.state;
         const caller   = state.top;
         const callSite = state.callSite;
@@ -718,7 +666,7 @@ export class FunctionExec {
 
         const locals = new Array(this.#frameSize);
 
-        this.#bindArgs(locals, args);
+        this.#bindArgs(locals, args, given);
 
         if (argGuards !== null) {
           this.#checkArgs(locals, argGuards, callSite);
@@ -765,17 +713,20 @@ export class FunctionExec {
   }
 
   /**
-   * Stores a call's positional, rest, and keyword arguments into `locals`.
-   * Used by the closure for functions with argument guard checks. Keep in sync
-   * with the inlined binding in `makeFunction`'s unguarded closure above.
+   * Stores a call's positional, rest, and keyword arguments into `locals`. It's
+   * a method of its own, and so is {@link #bindKeywords}, since every level of
+   * a recursion holds the engine stack frame of the function's body, which is
+   * smaller without the variables of this.
    *
    * @param {Array<*>} locals The activation's local slots.
-   * @param {Array<*>} args The arguments passed to the body closure.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} given The keyword
+   *   arguments, or `null` for a function which takes none.
    */
-  #bindArgs(locals, args) {
+  #bindArgs(locals, args, given) {
     if (this.#hasKeywords) {
       FunctionExec.#bindKeywords(locals,
-        /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop()),
+        /** @type {ReadonlyMap<string, BaseFabricValue>} */ (given),
         this.#keywords, this.#keywordRestSlot);
     }
 
@@ -924,10 +875,8 @@ export class FunctionExec {
     }
 
     try {
-      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
-
-      Frames.state.callSite = GuardUtil.siteOf(span);
-      method.call(guard, result);
+      FunctionExec.#ASSERT_ACCEPTS.invoke(
+        guard, [result], null, GuardUtil.siteOf(span));
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
     }
@@ -982,12 +931,12 @@ export class FunctionExec {
       state.isCheckingArg = true;
 
       try {
-        FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1).call(guard, value);
+        FunctionExec.#ASSERT_ACCEPTS.invoke(guard, [value]);
       } finally {
         state.isCheckingArg = false;
       }
     } else {
-      FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1).call(guard, value);
+      FunctionExec.#ASSERT_ACCEPTS.invoke(guard, [value]);
     }
   }
 

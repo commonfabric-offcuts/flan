@@ -4,6 +4,7 @@
 import { Class } from core:base
 import { arrayOf, from, union } from core:guards
 
+const Chars     = arrayOf(Char)
 const Converted = union(Array, Char, Symbol)
 const Ints      = arrayOf(Int)
 const Strings   = arrayOf(String)
@@ -19,7 +20,7 @@ A `string`, a sequence of zero or more Unicode code points.
 
 A program writes one as a literal, `"like this"`, or makes one with a
 [template](../../../../../docs/flan/templates.md), or with `as String`, of a
-symbol, of a `char`, or of an array of one-code-point strings.
+symbol, of a `char`, or of an array of `char`s.
 
 ## Overview and semantics
 
@@ -65,9 +66,9 @@ results of [`.map()`](#map), and what [`.append()`](#append) and
 
 ```console
 $ flan
-> ["\u{d83d}", "\u{de00}"] as String
+> [#char("\u{d83d}"), #char("\u{de00}")] as String
 "\u{d83d, de00}"
-> (["\u{d83d}", "\u{de00}"] as String).length
+> "\u{d83d}".concat("\u{de00}").length
 2
 > "\u{d83d, de00}" == "😀"
 false
@@ -523,9 +524,13 @@ Every value of type `string` is of the
 methods](./Any.flan), a
 string has the ones on this page.
 
-A string's elements are its code points, each given as a one-code-point string
-(an unpaired surrogate counting as one), and indexed from zero counting code
-points, so that a method never splits a surrogate pair. The [search
+A string's elements are its code points, each a [`char`](./Char.flan) (an
+unpaired surrogate included), and indexed from zero counting code points, so
+that a method never splits a surrogate pair. An element is not a string of one
+code point, since a string is what is made of the elements: `s[0]` is of another
+type than `s`, as `a[0]` of an array is, and what takes a `char` is never given
+text of some other length. So a string of one code point is an error where an
+element is wanted, and is not converted. The [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest), the [joining
 methods](../../../../../docs/flan/shared-methods.md#the-joining-methods)
@@ -535,8 +540,25 @@ array-like types, whose overview gives `from:`, the clamping of a slice's ends,
 and the edge cases. The search methods compare code points, so a search never
 matches part of a surrogate pair: half of a pair is not found in a string
 holding the whole pair, though an unpaired surrogate is found where it stands
-alone. An item to look for or to add that is not a one-code-point string, and a
-sequence that is not a `string`, are errors.
+alone. An item to look for or to add that is not a `char`, and a sequence that
+is not a `string`, are errors.
+
+```console
+$ flan
+> const s = "aé🎉"
+> [s[0], s[0] as String, s[0..0]]
+[
+  #char("a"),
+  "a",
+  "a"
+]
+> s.append(#char("z"))
+"aé🎉z"
+> s.append("z")
+(entry #4):1:1-13: Argument 1 of `.append()` must be a `Char`; got a value of class `String`.
+> s.concat("z")
+"aé🎉z"
+```
 
 ## References
 
@@ -579,16 +601,15 @@ export final class String extends Value {
 
   ```console
   $ flan
-  > "🎉".append("a", "é")
+  > "🎉".append(#char("a"), #char("é"))
   "🎉aé"
   ```
 
   * args:
-    * items: The code points to add, any number of them, even none, each as a
-      string of just that one.
+    * items: The code points to add, any number of them, even none.
   * returns: This string's code points, followed by the items, in order.
   ---
-  public append(unused ...items :: Strings) :: String {
+  public append(unused ...items :: Chars) :: String {
     throw #core.DocSkeleton@1 {}
   }
 
@@ -636,15 +657,15 @@ export final class String extends Value {
 
   ```console
   $ flan
-  > "abc".endsWith("c")
+  > "abc".endsWith(#char("c"))
   true
   ```
 
   * args:
-    * item: The code point, as a string of just that one.
+    * item: The code point.
   * returns: Whether it does.
   ---
-  public endsWith(unused item :: String) :: Boolean {
+  public endsWith(unused item :: Char) :: Boolean {
     throw #core.DocSkeleton@1 {}
   }
 
@@ -676,7 +697,7 @@ export final class String extends Value {
   ```console
   $ flan
   > let n = 0
-  > "hello".forEach(fn (-, c) { if (c == "l") { n += 1 } })
+  > "hello".forEach(fn (-, c) { if (c == #char("l")) { n += 1 } })
   > n
   2
   ```
@@ -729,22 +750,22 @@ export final class String extends Value {
 
   ```console
   $ flan
-  > "🎉bab".locate("b")
+  > "🎉bab".locate(#char("b"))
   1
-  > "🎉bab".locate("b", from: 2)
+  > "🎉bab".locate(#char("b"), from: 2)
   3
-  > "🎉bab".locate("z") ?? -1
+  > "🎉bab".locate(#char("z")) ?? -1
   -1
   ```
 
   * args:
-    * item: The code point, as a string of just that one.
+    * item: The code point.
     * from: The index to start from, not negative; by default, `0`. One past the
       length is the length.
   * returns: The index of the first occurrence at or after `from`, or `void` if
     there is none.
   ---
-  public locate(unused item :: String, unused :from :: ?Int) :: ?Int {
+  public locate(unused item :: Char, unused :from :: ?Int) :: ?Int {
     throw #core.DocSkeleton@1 {}
   }
 
@@ -753,20 +774,20 @@ export final class String extends Value {
 
   ```console
   $ flan
-  > "abab".locateLast("a")
+  > "abab".locateLast(#char("a"))
   2
-  > "abab".locateLast("a", from: 1)
+  > "abab".locateLast(#char("a"), from: 1)
   0
   ```
 
   * args:
-    * item: The code point, as a string of just that one.
+    * item: The code point.
     * from: The index to search backward from, not negative; by default, the
       length. One past the length is the length.
   * returns: The index of the last occurrence at or before `from`, or `void` if
     there is none.
   ---
-  public locateLast(unused item :: String, unused :from :: ?Int) :: ?Int {
+  public locateLast(unused item :: Char, unused :from :: ?Int) :: ?Int {
     throw #core.DocSkeleton@1 {}
   }
 
@@ -822,7 +843,7 @@ export final class String extends Value {
 
   ```console
   $ flan
-  > "hello".map(fn (-, c) => (c == "l") ? "L" : c)
+  > "hello".map(fn (-, c) => (c == #char("l")) ? #char("L") : c)
   "heLLo"
   ```
 
@@ -830,7 +851,7 @@ export final class String extends Value {
     * function: The function, or any other
       [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
-      string of one code point. Anything else is an error, `void` included.
+      `char`. Anything else is an error, `void` included.
   * returns: The string, with each result in its code point's place. Where every
     result is the code point it was called with, it is this string itself.
   ---
@@ -845,17 +866,17 @@ export final class String extends Value {
   ```console
   $ flan
   > "aé🎉"[1]
-  "é"
-  > "aé🎉"[3] ?? ""
-  ""
+  #char("é")
+  > "aé🎉"[3] ?? #char("-")
+  #char("-")
   ```
 
   * args:
     * index: The index. One which is not an `int` is an error.
-  * returns: The code point, as a string, or `void` where the index is negative,
-    or is the length or more.
+  * returns: The code point, or `void` where the index is negative, or is the
+    length or more.
   ---
-  public "op []"(unused index :: Int) :: ?String {
+  public "op []"(unused index :: Int) :: ?Char {
     throw #core.DocSkeleton@1 {}
   }
 
@@ -927,14 +948,14 @@ export final class String extends Value {
   $ flan
   > "a😀b" as Array
   [
-    "a",
-    "😀",
-    "b"
+    #char("a"),
+    #char("😀"),
+    #char("b")
   ]
   > [..."ab", "c"]
   [
-    "a",
-    "b",
+    #char("a"),
+    #char("b"),
     "c"
   ]
   > ["foo" as Symbol, "a b" as Symbol]
@@ -951,7 +972,7 @@ export final class String extends Value {
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the code points, in order, each a
-    string. Where it is `Symbol`, the symbol whose string is this one. Where it
+    `char`. Where it is `Symbol`, the symbol whose string is this one. Where it
     is `Char`, the one code point. Otherwise `void`, which is no answer.
   ---
   public "op as"(unused target :: Class) :: ?Converted {
@@ -994,8 +1015,9 @@ export final class String extends Value {
   ```
 
   * args:
-    * separator: The string to split at. An empty one splits the string into its
-      code points.
+    * separator: The string to split at. An empty one splits the string into
+      strings of one code point each. (`as Array` gives the code points
+      themselves.)
   * returns: The pieces between the occurrences, in order, the empty ones
     included, so that a separator at the start or the end gives an empty first
     or last piece. With no occurrence of a separator which is not empty, the
@@ -1011,15 +1033,15 @@ export final class String extends Value {
 
   ```console
   $ flan
-  > "abab".startsWith("a")
+  > "abab".startsWith(#char("a"))
   true
   ```
 
   * args:
-    * item: The code point, as a string of just that one.
+    * item: The code point.
   * returns: Whether it does.
   ---
-  public startsWith(unused item :: String) :: Boolean {
+  public startsWith(unused item :: Char) :: Boolean {
     throw #core.DocSkeleton@1 {}
   }
 

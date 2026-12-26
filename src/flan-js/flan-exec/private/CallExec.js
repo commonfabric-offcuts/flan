@@ -169,15 +169,10 @@ export class CallExec {
         args = values;
       }
 
-      if (this.#keywordExecs !== null) {
-        return caller.invoke(
-          receiver, args, this.#keywordsMap(frame), this.#site);
-      }
+      const keywords =
+        (this.#keywordExecs === null) ? null : this.#keywordsMap(frame);
 
-      const method = caller.methodFor(receiver, args.length);
-
-      FRAMES.callSite = this.#site;
-      return method.apply(receiver, args);
+      return caller.invoke(receiver, args, keywords, this.#site);
     } catch (e) {
       throw Frames.errorOfCall(e, this.#site);
     }

@@ -1630,14 +1630,14 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A method argument of the right type which is not a value the method
-   * takes in that place, such as a `string` of more than one code point
-   * where one code point is wanted.
+   * takes in that place, such as a `symbol` which names no mode where a
+   * mode is wanted.
    *
    * @param {string} name The method's bare name, without the dot (the
    *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {string} expected What the argument must be, as it reads after
-   *   "must be" (e.g. ``a one-code-point `string` ``).
+   *   "must be" (e.g. `a guard`).
    * @param {string} got What it is, as it reads after "got".
    * @returns {FlanRuntimeError} The error.
    */

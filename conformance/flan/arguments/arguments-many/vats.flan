@@ -1,0 +1,17 @@
+import { flanCode } from core:dataFormats
+
+let ones = [1]
+while (ones.length < 131072) {
+  ones = ones.concat(ones)
+}
+
+const program = flanCode.parse("""
+  fn main(...xs) {
+    const count = xs.length
+
+    return fn (...ys) => [count, ys.length]
+  }
+  """)
+const face    = vats.make(program).init(...ones)
+
+=> face(...ones)

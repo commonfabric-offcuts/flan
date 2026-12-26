@@ -1,0 +1,34 @@
+import { from } from core:guards
+
+class OddGuard {
+  public assertAccepts(x) :: void {
+    if ((x % 2) == 0) {
+      throw #test.Even@1(x)
+    }
+  }
+}
+
+const Odd       = new OddGuard()
+const Predicate = from(fn (x) { throw #test.Thrown@1(x) }, name: @Predicate)
+
+fn makeOdd(n) :: Odd => n
+fn makeAny(n) :: Predicate => n
+
+// Each frame of the stack of what a call throws: its name, and where its span
+// starts and how long it is, or `@builtIn` for a frame of a built-in.
+fn framesOf(run :: Function) :: Array {
+  try {
+    run()
+  } catch (e) {
+    return e.stack.map(fn (-, frame) {
+      const span = frame[@span]
+
+      return [frame[@name] ?? @none, span[@start] ?? @builtIn, ?span[@length]]
+    })
+  }
+
+  return []
+}
+
+framesOf(fn () { unused const n = makeOdd(4) })
+framesOf(fn () { unused const n = makeAny(4) })

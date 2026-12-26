@@ -605,7 +605,7 @@ describe('singletons and constructors', () => {
     expect(parse('[hole, 1]').size).toBe(1);
     expect(parse('"a\u{1f600}"')['_model_get length']().value).toBe(2n);
     expect(parse('"a\u{1f600}"').length).toBe(2);
-    expect(parse('"a\u{1f600}"')['_model_op []'](int(1)).value).toBe('\u{1f600}');
+    expect(parse('"a\u{1f600}"')['_model_op []'](int(1)).value).toBe(0x1f600);
   });
 });
 
@@ -621,6 +621,21 @@ describe('methods', () => {
     expect(BaseFabricValue.isVariadic(call)).toBe(true);
     expect(BaseFabricValue.isVariadic(BaseFabricValue.prototype._model_hash))
       .toBe(false);
+  });
+
+  test('require what they declare, or if variadic, what their class says', () => {
+    const call = /** @type {*} */ (FabricFunction.prototype)['_model_op ()'];
+
+    class AtLeastTwo extends FabricPickle {
+      _model_some(args_unused) { return null; }
+
+      static { this._prot_variadic('some', 2); }
+    }
+
+    expect(BaseFabricValue.arityOf(BaseFabricValue.prototype._model_hash))
+      .toBe(1);
+    expect(BaseFabricValue.arityOf(call)).toBe(0);
+    expect(BaseFabricValue.arityOf(AtLeastTwo.prototype._model_some)).toBe(2);
   });
 
   test('the keys not taken are every one, in key order', () => {

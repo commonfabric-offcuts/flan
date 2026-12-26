@@ -170,12 +170,13 @@ export class FabricBlob extends BaseFabricValue {
    * given ones. It takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
    *
-   * @param {...BaseFabricValue} items The bytes, each an `int` from 0 to 255.
+   * @param {ReadonlyArray<BaseFabricValue>} items The bytes, each an `int` from
+   *   0 to 255.
    * @returns {FabricBlob} The blob.
    * @throws {FlanRuntimeError} Thrown if an argument is not such an `int`, or
    *   if the blob would be longer than one may be.
    */
-  _model_append(...items) {
+  _model_append(items) {
     const added = new Uint8Array(items.length);
 
     for (let i = 0; i < items.length; i++) {
@@ -191,12 +192,12 @@ export class FabricBlob extends BaseFabricValue {
    * (see `BaseFabricValue._prot_variadic()`), each a `blob`; it converts no
    * other value.
    *
-   * @param {...BaseFabricValue} blobs The blobs to follow this one.
+   * @param {ReadonlyArray<BaseFabricValue>} blobs The blobs to follow this one.
    * @returns {FabricBlob} The blob.
    * @throws {FlanRuntimeError} Thrown if an argument is not a `blob`, or if the
    *   blob would be longer than one may be.
    */
-  _model_concat(...blobs) {
+  _model_concat(blobs) {
     return this.#joined(
       blobs.map((blob, i) => FabricBlob.#seqArg('concat', blob, i + 1).#tree));
   }

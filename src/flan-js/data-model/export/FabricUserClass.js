@@ -36,7 +36,7 @@ import { FabricUserObject } from '#x/FabricUserObject';
  */
 
 /**
- * @typedef {(args: Array<BaseFabricValue>,
+ * @typedef {(args: ReadonlyArray<BaseFabricValue>,
  *   keywords: ReadonlyMap<string, BaseFabricValue>) => BaseFabricValue}
  *   UserConstruct
  * What `new` of a user-defined class does, given the arguments: makes an
@@ -483,16 +483,13 @@ export class FabricUserClass extends FabricClass {
    * the class and runs its constructor with the arguments.
    *
    * @override
-   * @param {...*} args The arguments, keyword arguments (a `Map`) last if
-   *   any.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
    * @returns {BaseFabricValue} The new object.
    */
-  ['_model_op new'](...args) {
-    const keywords = (args.at(-1) instanceof Map)
-      ? /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop())
-      : FabricUserClass.#NO_KEYWORDS;
-
-    return this.#construct(args, keywords);
+  ['_model_op new'](args, keywords = null) {
+    return this.#construct(args, keywords ?? FabricUserClass.#NO_KEYWORDS);
   }
 
   //

@@ -469,13 +469,13 @@ describe('VatMaker', () => {
       'fn main() :: void { take(stdin) }');
 
     const vatC  = /** @type {FabricVat} */ (vatsA._model_make(kidC));
-    const faceC = /** @type {FabricRecord} */ (vatC._model_init());
+    const faceC = /** @type {FabricRecord} */ (vatC._model_init([]));
     const vatB  = /** @type {FabricVat} */ (vatsA._model_make(kidB, granting([
       ['stdin', stdinA], ['take', faceC.getElseNull('take')]
     ])));
 
     // B has `stdinA` (remade as `stdinB`) and passes it directly into C.
-    vatB._model_init();
+    vatB._model_init([]);
 
     expect(stdinA._model_readBytes(new FabricInt(3n)))
       .toStrictEqual(new FabricBlob(Utf8.encode('10 ')));
@@ -943,7 +943,7 @@ describe('`vats`, as a vat has it', () => {
       granting([['n', new FabricInt(1n)]]));
 
     expect(made).toBeInstanceOf(FabricVat);
-    expect(made._model_init()).toStrictEqual(new FabricInt(8n));
+    expect(made._model_init([])).toStrictEqual(new FabricInt(8n));
   });
 
   test('`make` takes a grant which is a record, and nothing else', () => {
@@ -961,7 +961,7 @@ describe('`vats`, as a vat has it', () => {
     const made = /** @type {FabricVat} */ (vats._model_make(
       FlanParser.parseProgram('fn main(x, k: k) => [x, k]')));
 
-    expect(made._model_init(new FabricInt(1n),
+    expect(made._model_init([new FabricInt(1n)],
       new Map([['k', new FabricInt(2n)]]))).toStrictEqual(
       new FabricArray([new FabricInt(1n), new FabricInt(2n)]));
   });
@@ -1112,7 +1112,7 @@ describe('ending a vat', () => {
         'unused const out = fileSystem.openWrite("x")\n=> 1'),
       granting([['fileSystem', parent.capabilityElseNull('fileSystem')]]));
 
-    made._model_init();
+    made._model_init([]);
     expect(closed).toBe(0);
     made._model_end();
     expect(closed).toBe(1);
@@ -1140,7 +1140,7 @@ describe('ending a vat', () => {
         + '=> c.init()'),
       granting([['vats', vats]]));
 
-    expect(made._model_init()).toStrictEqual(new FabricInt(1n));
+    expect(made._model_init([])).toStrictEqual(new FabricInt(1n));
     expect(handles.length).toBe(3);
     expect(handles.map((h) => h.ended)).toStrictEqual([false, false, false]);
 
@@ -1185,7 +1185,7 @@ describe('a vat\'s children', () => {
       + '=> fn (which, x) => (which == @a) ? a(x) : b(x)';
     const made = /** @type {FabricVat} */ (vats._model_make(
       FlanParser.parseProgram(text), granting([['vats', vats]])));
-    const face = made._model_init();
+    const face = made._model_init([]);
 
     return { vats, made, face };
   };

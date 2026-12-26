@@ -20,7 +20,8 @@ import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, any
- * surrogate among them. Length and indexing are by code point.
+ * surrogate among them. Length and indexing are by code point, and an element
+ * is a `char`.
  *
  * An instance is made with a JS string, in the form which `FlanText` defines.
  * In nearly every one, each code unit is a code point, and the methods work on
@@ -195,13 +196,13 @@ export class FabricString extends BaseFabricValue {
    * the given ones. It takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
    *
-   * @param {...BaseFabricValue} items The code points, each a one-code-point
-   *   `string`.
+   * @param {ReadonlyArray<BaseFabricValue>} items The code points, each a
+   *   `char`.
    * @returns {FabricString} The string.
-   * @throws {FlanRuntimeError} Thrown if an argument is not a one-code-point
-   *   `string`, or if the result would be longer than a string may be.
+   * @throws {FlanRuntimeError} Thrown if an argument is not a `char`, or if the
+   *   result would be longer than a string may be.
    */
-  _model_append(...items) {
+  _model_append(items) {
     return this.#joined(
       items.map((item, i) => FabricString.#itemOf('append', item, i + 1)));
   }
@@ -212,12 +213,13 @@ export class FabricString extends BaseFabricValue {
    * included (see `BaseFabricValue._prot_variadic()`), each a `string`; it
    * converts no other value.
    *
-   * @param {...BaseFabricValue} strings The strings to follow this one.
+   * @param {ReadonlyArray<BaseFabricValue>} strings The strings to follow this
+   *   one.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if an argument is not a `string`, or if
    *   the result would be longer than a string may be.
    */
-  _model_concat(...strings) {
+  _model_concat(strings) {
     return this.#joined(
       strings.map((string, i) => FabricString.#seqOf('concat', string, i + 1)));
   }
@@ -225,7 +227,7 @@ export class FabricString extends BaseFabricValue {
   /**
    * The method `forEach`: calls the given function once for each code point, in
    * order of index, with two arguments, the code-point index (an `int`) and the
-   * code point (a one-code-point `string`, as `[index]` gives it). The function
+   * code point (a `char`, as `[index]` gives it). The function
    * is called as any call is (see `FabricObject.callerForArg()`), so it must
    * take two arguments, and an escape from it (such as `break`) passes through.
    * The string is walked once. The result is `void`.
@@ -243,7 +245,7 @@ export class FabricString extends BaseFabricValue {
       const { piece } = Trees.pieceAt(tree, at);
 
       for (let i = 0; i < piece.length; i++) {
-        call([FabricInt.from(at + i), FabricString.#pointAt(piece, i)]);
+        call([FabricInt.from(at + i), FabricString.#charAt(piece, i)]);
       }
 
       at += piece.length;
@@ -260,10 +262,9 @@ export class FabricString extends BaseFabricValue {
   /**
    * The method `map`: makes a string of the results of calling the given
    * function once for each code point, in order of index, with two arguments,
-   * the code-point index (an `int`) and the code point (a one-code-point
-   * `string`, as `[index]` gives it). Each result must be a one-code-point
-   * `string` (an unpaired surrogate counting as one), which takes its code
-   * point's place; `void` and anything else are errors. The function is called
+   * the code-point index (an `int`) and the code point (a `char`, as `[index]`
+   * gives it). Each result must be a `char`, which takes its code point's
+   * place; `void` and anything else are errors. The function is called
    * as any call is (see `FabricObject.callerForArg()`), and an escape from it
    * passes through. The string is walked once; where every result is the code
    * point it was called with, the result is this string, not a copy. Results
@@ -273,8 +274,8 @@ export class FabricString extends BaseFabricValue {
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
-   *   result is not a one-code-point `string`, if the string would be longer
-   *   than a string may be, or by a call of it.
+   *   result is not a `char`, if the string would be longer than a string may
+   *   be, or by a call of it.
    */
   _model_map(fn) {
     const call    = FabricObject.callerForArg('map', 1, fn);
@@ -287,18 +288,18 @@ export class FabricString extends BaseFabricValue {
       const { piece } = Trees.pieceAt(tree, at);
 
       for (let i = 0; i < piece.length; i++) {
-        const point  = FabricString.#pointAt(piece, i);
-        const result = call([FabricInt.from(at + i), point]);
-        const text   = FabricString.#codePointResult(result);
+        const point  = FabricString.#charAt(piece, i);
+        const result =
+          FabricString.#charResult(call([FabricInt.from(at + i), point]));
 
-        builder.add(text);
+        builder.add(result.text);
 
         if (builder.length > max) {
           // Past the bound on strings, which the engine would reach first.
           throw FlanRuntimeError.textTooLong(max);
         }
 
-        changed ||= (text !== point.text);
+        changed ||= (result.value !== point.value);
       }
 
       at += piece.length;
@@ -326,12 +327,11 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * The method `endsWith`: whether this string's last code point is the
-   * given one-code-point string.
+   * given `char`.
    *
-   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @param {BaseFabricValue} item The code point, a `char`.
    * @returns {FabricBoolean} The answer.
-   * @throws {FlanRuntimeError} Thrown if `item` is not a one-code-point
-   *   `string`.
+   * @throws {FlanRuntimeError} Thrown if `item` is not a `char`.
    */
   _model_endsWith(item) {
     return this.#endsWith(FabricString.#itemOf('endsWith', item));
@@ -356,12 +356,12 @@ export class FabricString extends BaseFabricValue {
    * `BaseFabricValue._prot_searchFrom()`; default `0`), or `void` if there
    * is none.
    *
-   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @param {BaseFabricValue} item The code point, a `char`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments, or `null` for none.
    * @returns {?FabricInt} The index, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if `item` is not a one-code-point
-   *   `string`, or `from` is not an `int`.
+   * @throws {FlanRuntimeError} Thrown if `item` is not a `char`, or `from` is
+   *   not an `int`.
    */
   _model_locate(item, keywords = null) {
     return this.#locate(FabricString.#itemOf('locate', item), keywords);
@@ -372,12 +372,12 @@ export class FabricString extends BaseFabricValue {
    * the given code point at or before the keyword argument `from` (default
    * the length), or `void` if there is none.
    *
-   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @param {BaseFabricValue} item The code point, a `char`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments, or `null` for none.
    * @returns {?FabricInt} The index, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if `item` is not a one-code-point
-   *   `string`, or `from` is not an `int`.
+   * @throws {FlanRuntimeError} Thrown if `item` is not a `char`, or `from` is
+   *   not an `int`.
    */
   _model_locateLast(item, keywords = null) {
     return this.#locateLast(FabricString.#itemOf('locateLast', item),
@@ -427,7 +427,7 @@ export class FabricString extends BaseFabricValue {
    * one), and with no occurrence the result is this string alone. An
    * occurrence counts only whole code points, so a separator never matches
    * half of a surrogate pair. An empty separator splits this string into its
-   * code points (an unpaired surrogate counting as one), so the empty string
+   * code points, each a string of its own, so the empty string
    * splits into no pieces at all. The string is walked once; where nothing
    * is split off, the one piece is this string, not a copy.
    *
@@ -441,7 +441,8 @@ export class FabricString extends BaseFabricValue {
     const parts  = [];
 
     if (length === 0) {
-      return this.#asArray();
+      return this.#arrayOf((piece, i) =>
+        new FabricString(TextPiece.pointAt(piece, i)));
     }
 
     const wanted = sep.#wanted();
@@ -460,12 +461,11 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * The method `startsWith`: whether this string's first code point is the
-   * given one-code-point string.
+   * given `char`.
    *
-   * @param {BaseFabricValue} item The code point, a one-code-point `string`.
+   * @param {BaseFabricValue} item The code point, a `char`.
    * @returns {FabricBoolean} The answer.
-   * @throws {FlanRuntimeError} Thrown if `item` is not a one-code-point
-   *   `string`.
+   * @throws {FlanRuntimeError} Thrown if `item` is not a `char`.
    */
   _model_startsWith(item) {
     return this.#startsWith(FabricString.#itemOf('startsWith', item));
@@ -491,11 +491,11 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * The method `op []`, which a bracket form (`x[k]`) calls: the code point
-   * at the given code-point index, as a string, or `void` if the index is
+   * at the given code-point index, as a `char`, or `void` if the index is
    * out of range (negative included).
    *
    * @param {BaseFabricValue} key The index, an `int`.
-   * @returns {?FabricString} The code point, or `null` for `void`.
+   * @returns {?FabricChar} The code point, or `null` for `void`.
    * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
@@ -505,12 +505,12 @@ export class FabricString extends BaseFabricValue {
     if (index === null) {
       return null;
     } else if (typeof tree === 'string') {
-      return new FabricString(tree[index]);
+      return new FabricChar(tree.charCodeAt(index));
     }
 
     const { piece, start } = Trees.pieceAt(tree, index);
 
-    return FabricString.#pointAt(piece, index - start);
+    return FabricString.#charAt(piece, index - start);
   }
 
   /**
@@ -547,9 +547,9 @@ export class FabricString extends BaseFabricValue {
   /**
    * The method `op as`, a string's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the string as an `array` of its code
-   * points, each a one-code-point `string`, as `[i]` and `forEach` give them
-   * (an unpaired surrogate is one), as the `char` which is the whole of it, or
-   * as the `symbol` whose string it is. Any other target is no answer.
+   * points, each a `char`, as `[i]` and `forEach` give them, as the `char`
+   * which is the whole of it, or as the `symbol` whose string it is. Any other
+   * target is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
@@ -560,7 +560,7 @@ export class FabricString extends BaseFabricValue {
    */
   ['_model_op as'](cls) {
     switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
-      case 'array':  return this.#asArray();
+      case 'array':  return this.#arrayOf(FabricString.#charAt);
       case 'char':   return FabricChar.forAs(this, this.text);
       case 'symbol': return new FabricSymbol(this.text);
       default:       return null;
@@ -614,12 +614,14 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets the array of this string's code points, each a one-code-point
-   * `string`.
+   * Gets an array of what stands for each of this string's code points.
    *
+   * @param {(piece: string|PointRun, index: number) => BaseFabricValue}
+   *   elementAt Function which gets that of one, given the piece which it is in
+   *   and its index in that.
    * @returns {FabricArray} The array.
    */
-  #asArray() {
+  #arrayOf(elementAt) {
     const tree     = this.#tree;
     const elements = [];
 
@@ -627,7 +629,7 @@ export class FabricString extends BaseFabricValue {
       const { piece } = Trees.pieceAt(tree, elements.length);
 
       for (let i = 0; i < piece.length; i++) {
-        elements.push(FabricString.#pointAt(piece, i));
+        elements.push(elementAt(piece, i));
       }
     }
 
@@ -945,6 +947,17 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Gets the code point at an index, as a `char`.
+   *
+   * @param {string|PointRun} piece The piece which it is in.
+   * @param {number} index The index in that.
+   * @returns {FabricChar} The `char`.
+   */
+  static #charAt(piece, index) {
+    return new FabricChar(TextPiece.codeAt(piece, index));
+  }
+
+  /**
    * Indicates whether some code points occur at an index among others.
    *
    * @param {*} tree The tree of the others.
@@ -963,55 +976,39 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets a method's item argument, which must be a one-code-point `string` (an
-   * unpaired surrogate counting as one).
+   * Gets a method's item argument, which must be a `char`, as a string to look
+   * for or to add.
    *
    * @param {string} name The method's name, for an error.
    * @param {BaseFabricValue} arg The argument.
    * @param {number} [index] The argument's position, 1-based, for an error.
-   * @returns {FabricString} The argument.
-   * @throws {FlanRuntimeError} Thrown if `arg` is not a one-code-point
-   *   `string`.
+   * @returns {FabricString} The string of just the `char`.
+   * @throws {FlanRuntimeError} Thrown if `arg` is not a `char`.
    */
   static #itemOf(name, arg, index = 1) {
-    const item = FabricString.#seqOf(name, arg, index);
-
-    if (item.length !== 1) {
-      throw FlanRuntimeError.methodArgValue(
-        name, index, 'a one-code-point `string`',
-        `a \`string\` of ${item.length} code points`);
+    if (!(arg instanceof FabricChar)) {
+      throw FlanRuntimeError.methodArgClass(name, index, 'Char', arg.className);
     }
 
-    return item;
+    return new FabricString(arg.text);
   }
 
   /**
-   * Gets the text of a result of the function given to `map`, which must be
-   * a one-code-point `string`.
+   * Checks a result of the function given to `map`, which must be a `char`.
    *
    * @param {?BaseFabricValue} result The result, or `null` for `void`.
-   * @returns {string} Its text, one code point.
-   * @throws {FlanRuntimeError} Thrown if `result` is `void` or not a
-   *   one-code-point `string`.
+   * @returns {FabricChar} The result.
+   * @throws {FlanRuntimeError} Thrown if `result` is `void` or not a `char`.
    */
-  static #codePointResult(result) {
-    const expected = 'a one-code-point `string`';
-
-    if (result === null) {
-      throw FlanRuntimeError.methodFunctionResult(
-        'map', expected, '`void`');
-    } else if (!(result instanceof FabricString)) {
-      throw FlanRuntimeError.methodFunctionResult(
-        'map', expected,
-        `a value of class \`${MessageText.contentOf(result.className)}\``);
+  static #charResult(result) {
+    if (!(result instanceof FabricChar)) {
+      throw FlanRuntimeError.methodFunctionResult('map', 'a `Char`',
+        (result === null)
+          ? '`void`'
+          : `a value of class \`${MessageText.contentOf(result.className)}\``);
     }
 
-    if (result.length !== 1) {
-      throw FlanRuntimeError.methodFunctionResult(
-        'map', expected, `a \`string\` of ${result.length} code points`);
-    }
-
-    return result.text;
+    return result;
   }
 
   /**
@@ -1027,17 +1024,6 @@ export class FabricString extends BaseFabricValue {
     result.#status = FabricString.#SETTLED;
 
     return result;
-  }
-
-  /**
-   * Gets the code point at an index, as a string.
-   *
-   * @param {string|PointRun} piece The piece which it is in.
-   * @param {number} index The index in that.
-   * @returns {FabricString} The string.
-   */
-  static #pointAt(piece, index) {
-    return new FabricString(TextPiece.pointAt(piece, index));
   }
 
   /**

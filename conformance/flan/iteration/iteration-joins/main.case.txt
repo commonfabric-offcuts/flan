@@ -5,7 +5,7 @@
 # `fval1/types/array/array-methods/` too.)
 #
 
-$ flan --eval 'stdout.printStr(`${["ab".append("c", "😀"), "ab".append(), "".append("a"), "".append()]}\n`)'
+$ flan --eval 'stdout.printStr(`${["ab".append(#char("c"), #char("😀")), "ab".append(), "".append(#char("a")), "".append()]}\n`)'
 ["abc😀","ab","a",""]
 --
 
@@ -52,7 +52,7 @@ lawful
 # What they are called on, and what they are given, stay as they are.
 #
 
-$ flan --eval 'const s = "ab"; const b = #0x[01]; const t = s.append("c"); const c = b.concat(b); stdout.printStr(`${[s, t, t.concat(s, s), b, c, c.append(2)]}\n`)'
+$ flan --eval 'const s = "ab"; const b = #0x[01]; const t = s.append(#char("c")); const c = b.concat(b); stdout.printStr(`${[s, t, t.concat(s, s), b, c, c.append(2)]}\n`)'
 ["ab","abc","abcabab",#0x[01],#0x[0101],#0x[010102]]
 --
 
@@ -61,15 +61,15 @@ $ flan --eval 'const s = "ab"; const b = #0x[01]; const t = s.append("c"); const
 # points.
 #
 
-$ flan --eval 'const lead = "\u{d83d}"; const trail = "\u{de00}"; stdout.printStr(`${[lead.append(trail), lead.concat("", trail), lead.append(trail).length, lead.append(trail) == "😀", lead.append(trail) == ([lead, trail] as String)]}\n`)'
+$ flan --eval 'const lead = "\u{d83d}"; const trail = "\u{de00}"; const c = trail[0]; stdout.printStr(`${[lead.append(c), lead.concat("", trail), lead.append(c).length, lead.append(c) == "😀", lead.append(c) == ([lead[0], c] as String)]}\n`)'
 ["\u{d83d,de00}","\u{d83d,de00}",2,false,true]
 --
 
 #
 # Given what `concat` takes, `append` doesn't do what `concat` does. To an array,
 # any value is an element, another array too, so it adds that array as one. A
-# string or a `blob` has no such element, so there it is an error. (A string of
-# one code point is an element of a string, but a `blob` of one byte is no byte.)
+# string or a `blob` has no such element, so there it is an error, one of a
+# single code point or a single byte included.
 #
 
 $ flan --eval 'const a = [1].append([2, 3]); const c = [1].concat([2, 3]); stdout.printStr(`${[a, a.length, c, c.length]}\n`)'
@@ -80,7 +80,7 @@ $ flan --eval 'stdout.printStr(`${"ab".concat("cd")}\n`); "ab".append("cd")'
 abcd
 --
 stderr:
-(program):1:44-60: Argument 1 of `.append()` must be a one-code-point `string`; got a `string` of 2 code points.
+(program):1:44-60: Argument 1 of `.append()` must be a `Char`; got a value of class `String`.
 --
 exit 1
 
@@ -92,11 +92,11 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'stdout.printStr(`${[#0x[01].concat(#0x[02]), "a".append("b")]}\n`); #0x[01].append(#0x[02])'
+$ flan --eval 'stdout.printStr(`${[#0x[01].concat(#0x[02]), "a".append(#char("b"))]}\n`); #0x[01].append(#0x[02])'
 [#0x[0102],"ab"]
 --
 stderr:
-(program):1:69-91: Argument 1 of `.append()` must be an `Int`; got a value of class `Blob`.
+(program):1:76-98: Argument 1 of `.append()` must be an `Int`; got a value of class `Blob`.
 --
 exit 1
 
@@ -105,24 +105,24 @@ exit 1
 # nothing. The error is of the first argument which is wrong.
 #
 
-$ flan --eval '"a".append("b", "cd", 1)'
+$ flan --eval '"a".append(#char("b"), "c", 1)'
 --
 stderr:
-(program):1:1-24: Argument 2 of `.append()` must be a one-code-point `string`; got a `string` of 2 code points.
+(program):1:1-30: Argument 2 of `.append()` must be a `Char`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval '"a".append("b", "")'
+$ flan --eval '"a".append(#char("b"), "")'
 --
 stderr:
-(program):1:1-19: Argument 2 of `.append()` must be a one-code-point `string`; got a `string` of 0 code points.
+(program):1:1-26: Argument 2 of `.append()` must be a `Char`; got a value of class `String`.
 --
 exit 1
 
 $ flan --eval '"a".append(1)'
 --
 stderr:
-(program):1:1-13: Argument 1 of `.append()` must be a `String`; got a value of class `Int`.
+(program):1:1-13: Argument 1 of `.append()` must be a `Char`; got a value of class `Int`.
 --
 exit 1
 
@@ -165,10 +165,10 @@ exit 1
 # They take no keyword arguments.
 #
 
-$ flan --eval '"a".append("b", from: 1)'
+$ flan --eval '"a".append(#char("b"), from: 1)'
 --
 stderr:
-(program):1:1-24: Method `.append()` takes no keyword argument `from`.
+(program):1:1-31: Method `.append()` takes no keyword argument `from`.
 --
 exit 1
 
@@ -184,7 +184,7 @@ exit 1
 # cross between vats as they are, so one vat joins what another gives it.
 #
 
-$ flan --eval 'class List { const s = "x"; public append(...items) => s.append(...items) }; => new List().append("y", "z")'
+$ flan --eval 'class List { const s = "x"; public append(...items) => s.append(...items) }; => new List().append(#char("y"), #char("z"))'
 "xyz"
 --
 

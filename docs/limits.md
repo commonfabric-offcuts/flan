@@ -259,14 +259,14 @@ would write some of them otherwise.
 
 | Recursion | Deepest that works here |
 |-----------|-------------------------|
-| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,140 calls |
-| Two functions calling each other, as above | about 1,140 calls |
-| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 920 calls |
-| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 770 calls |
-| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 750 calls |
-| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 650 calls |
-| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 570 calls |
-| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 360 calls |
+| `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,120 calls |
+| Two functions calling each other, as above | about 1,120 calls |
+| `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 800 calls |
+| `fn f(n) { => if (n == 0) { => 0 } else { => f(n - 1) } }` | about 620 calls |
+| `fn f(n) { if (n == 0) { return 0 }; return f(n - 1) }` | about 720 calls |
+| `fn f(n) { if (n == 0) { return 1 }; return n * f(n - 1) }` | about 640 calls |
+| `fn f(n) { if (n != 0) { const m = n - 1; return f(m) }; return 0 }` | about 480 calls |
+| `fn f(n) { while (true) { if (n == 0) { return 0 }; return f(n - 1) } }` | about 290 calls |
 
 ### Arrays, blobs, and integers
 
@@ -358,7 +358,7 @@ Flan programs, each form measured reaches source nesting of 64 levels about
 twice over or more, a literal of 512 levels with expressions in it is
 evaluated with about three tenths of the stack to spare (see [depth on this
 engine](#depth-on-this-engine)), and the shapes tested reach recursion of 256
-calls from about 360 to about 1,140 calls deep, by the shape of the function's
+calls from about 290 to about 1,120 calls deep, by the shape of the function's
 body (see [recursion depth](#recursion-depth)).
 
 ### Depth on this engine
@@ -442,7 +442,10 @@ shapes in the table under [recursion depth](#recursion-depth) reach different
 depths. Those figures are for the binary, called from the program's top level;
 only the 256 calls there are promised. Past what the stack holds, the run ends
 with the problem
-[`EngineFailure`](./flan/errors.md#enginefailure), and status `1`.
+[`EngineFailure`](./flan/errors.md#enginefailure), and status `1`. For a host
+which embeds the library, the promise holds only if little of the stack is in
+use as it calls Flan: with more than about a tenth of it in use (about 100 KB, of
+V8's default of 984 KB), the last shape in the table may not reach 256 calls.
 
 A [`while`](./flan/blocks.md#while) takes no stack for its time rounds, so
 a computation over more items than recursion reaches is written as a loop,

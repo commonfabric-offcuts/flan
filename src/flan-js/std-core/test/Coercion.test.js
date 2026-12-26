@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricInt, FabricRecord,
+  BaseFabricValue, FabricArray, FabricBlob, FabricChar, FabricInt, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
@@ -47,13 +47,13 @@ describe('coerce()', () => {
 
   test.each`
     from                      | type        | expected
-    ${'"a😀b"'}               | ${'array'}  | ${'["a","😀","b"]'}
+    ${'"a😀b"'}               | ${'array'}  | ${'[#char("a"),#char("😀"),#char("b")]'}
     ${'""'}                   | ${'array'}  | ${'[]'}
     ${'#0x[01ff]'}            | ${'array'}  | ${'[1,255]'}
     ${'#0x[]'}                | ${'array'}  | ${'[]'}
     ${'{ b: 2, a: 1 }'}       | ${'array'}  | ${'[{key:@a,value:1},{key:@b,value:2}]'}
     ${'{}'}                   | ${'array'}  | ${'[]'}
-    ${'["a", "😀"]'}          | ${'string'} | ${'"a😀"'}
+    ${'[#char("a"), #char("😀")]'} | ${'string'} | ${'"a😀"'}
     ${'[]'}                   | ${'string'} | ${'""'}
     ${'[1, 255, 0]'}          | ${'blob'}   | ${'#0x[01ff00]'}
     ${'[]'}                   | ${'blob'}   | ${'#0x[]'}
@@ -77,10 +77,10 @@ describe('coerce()', () => {
     const lone   = new FabricString('x\udc00y');
     const array  = /** @type {FabricArray} */ (
       Coercion.coerce(lone, cls('array')));
-    const middle = /** @type {FabricString} */ (array.getElseNull(1));
+    const middle = /** @type {FabricChar} */ (array.getElseNull(1));
 
     expect(array.length).toBe(3);
-    expect(middle.value).toBe('\udc00');
+    expect(middle.value).toBe(0xdc00);
     expect(/** @type {FabricString} */ (
       Coercion.coerce(array, cls('string'))).value).toBe('x\udc00y');
   });
@@ -131,9 +131,9 @@ describe('coerce()', () => {
 
   test.each`
     from                                   | type        | message
-    ${'["ab"]'}                            | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`.'}
-    ${'["a", 1]'}                          | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is not a one-code-point `string`.'}
-    ${'["a", hole]'}                       | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is a hole.'}
+    ${'["ab"]'}                            | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 0 is not a `char` (to join strings, use `"".concat(...array)`).'}
+    ${'[#char("a"), 1]'}                   | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is not a `char`.'}
+    ${'[#char("a"), hole]'}                | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is a hole.'}
     ${'[1, 256]'}                          | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.'}
     ${'[-1]'}                              | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 0 is not an `int` from 0 to 255.'}
     ${'[1.0]'}                              | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 0 is not an `int` from 0 to 255.'}
@@ -160,9 +160,13 @@ describe('coerce()', () => {
   test('an array as a `string` is held to the bound on strings, counted in UTF-16 code units', () => {
     StringUtil._testing_withMaxLength(4, () => {
       expect(/** @type {FabricString} */ (Coercion.coerce(
-        value('["a", "b", "😀"]'), cls('string'))).value).toBe('ab😀');
+        value('[#char("a"), #char("b"), #char("😀")]'), cls('string'))).value).toBe('ab😀');
 
-      for (const text of ['["a", "b", "c", "d", "e"]', '["a", "b", "c", "😀"]']) {
+      const three = '#char("a"), #char("b"), #char("c")';
+
+      for (const text of [
+        `[${three}, #char("d"), #char("e")]`, `[${three}, #char("😀")]`
+      ]) {
         const error = thrownBy(() => Coercion.coerce(value(text), cls('string')));
 
         expect(error).toBeInstanceOf(FlanRuntimeError);
@@ -191,8 +195,8 @@ describe('array `concat` and record `overlay` do not convert', () => {
   test('`concat` takes arrays only', () => {
     const array = /** @type {FabricArray} */ (value('[0]'));
 
-    expectValue(array._model_concat(value('[1]')), '[0, 1]');
-    expect(() => array._model_concat(value('"ab"')))
+    expectValue(array._model_concat([value('[1]')]), '[0, 1]');
+    expect(() => array._model_concat([value('"ab"')]))
       .toThrow('Argument 1 of `.concat()` must be an `Array`; got a value of '
         + 'class `String`.');
   });
@@ -200,8 +204,8 @@ describe('array `concat` and record `overlay` do not convert', () => {
   test('`overlay` takes records only', () => {
     const record = /** @type {FabricRecord} */ (value('{ a: 1 }'));
 
-    expectValue(record._model_overlay(value('{ b: 2 }')), '{ a: 1, b: 2 }');
-    expect(() => record._model_overlay(value('[{ key: @b, value: 2 }]')))
+    expectValue(record._model_overlay([value('{ b: 2 }')]), '{ a: 1, b: 2 }');
+    expect(() => record._model_overlay([value('[{ key: @b, value: 2 }]')]))
       .toThrow('Argument 1 of `.overlay()` must be a `Record`; got a value of '
         + 'class `Array`.');
   });

@@ -1,11 +1,20 @@
 import {
-  FabricArray, FabricFunction, FabricInt, FabricIota, FabricString
+  FabricArray, FabricChar, FabricFunction, FabricInt, FabricIota, FabricString
 } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { FlanText } from '@this/text-syntax';
 import { StringUtil } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
+/**
+ * Makes a `char`.
+ *
+ * @param {string} text The text of just it.
+ * @returns {FabricChar} The `char`.
+ */
+const char = (text) =>
+  /** @type {FabricChar} */ (FabricChar.fromTextElseNull(text));
 
 describe('FabricString', () => {
   // Each a string, and its code points: a surrogate pair is one, and so is
@@ -28,7 +37,10 @@ describe('FabricString', () => {
     expect(s['_model_get length']().value).toBe(BigInt(codePoints.length));
 
     for (let i = 0; i < codePoints.length; i++) {
-      expect(s['_model_op []'](FabricInt.from(i))?.value).toBe(codePoints[i]);
+      const element = s['_model_op []'](FabricInt.from(i));
+
+      expect(element).toBeInstanceOf(FabricChar);
+      expect(element?.text).toBe(codePoints[i]);
     }
 
     // `null` (for `void`) out of range.
@@ -84,8 +96,10 @@ describe('FabricString', () => {
       expect(asInt(s._model_locateLastSeq(target, keywords))).toBe(last);
 
       if (search.length === 1) {
-        expect(asInt(s._model_locate(target, keywords))).toBe(first);
-        expect(asInt(s._model_locateLast(target, keywords))).toBe(last);
+        const item = char(search);
+
+        expect(asInt(s._model_locate(item, keywords))).toBe(first);
+        expect(asInt(s._model_locateLast(item, keywords))).toBe(last);
       }
     });
 
@@ -93,7 +107,7 @@ describe('FabricString', () => {
     const keywords = new Map([['from', new FabricString('x')]]);
 
     expect(() => new FabricString('ab')._model_locate(
-      new FabricString('a'), keywords))
+      char('a'), keywords))
       .toThrow(new FlanRuntimeError(
         'Keyword argument `from` must be an `Int`; got a value of class `String`.'));
   });
@@ -105,8 +119,8 @@ describe('FabricString', () => {
     const error    = new FlanRuntimeError(
       'Keyword argument `from` must not be negative; got `-1`.');
 
-    expect(() => s._model_locate(target, keywords)).toThrow(error);
-    expect(() => s._model_locateLast(target, keywords)).toThrow(error);
+    expect(() => s._model_locate(char('a'), keywords)).toThrow(error);
+    expect(() => s._model_locateLast(char('a'), keywords)).toThrow(error);
     expect(() => s._model_locateSeq(target, keywords)).toThrow(error);
     expect(() => s._model_locateLastSeq(target, keywords)).toThrow(error);
   });
@@ -136,7 +150,7 @@ describe('FabricString', () => {
     ${'half of a pair'}               | ${'\u{1f600}'}   | ${'\ud83d'}  | ${false} | ${false}
   `('startsWith and endsWith: $label', ({ value, item, starts, ends }) => {
     const s      = new FabricString(value);
-    const target = new FabricString(item);
+    const target = char(item);
 
     expect(s._model_startsWith(target).value).toBe(starts);
     expect(s._model_endsWith(target).value).toBe(ends);
@@ -148,23 +162,20 @@ describe('FabricString', () => {
     ${'_model_endsWith'}
     ${'_model_locate'}
     ${'_model_locateLast'}
-  `('$method rejects an item of more than one code point', ({ method }) => {
+  `('$method rejects an item which is not a `char`', ({ method }) => {
     const s = new FabricString('abc');
 
-    expect(() => s[method](new FabricString('ab'))).toThrow(
-      FlanRuntimeError);
-    expect(() => s[method](new FabricString(''))).toThrow(
-      FlanRuntimeError);
+    for (const item of [new FabricString('a'), FabricInt.from(97)]) {
+      expect(() => s[method](item)).toThrow(
+        new FlanRuntimeError(`Argument 1 of \`.${method.replace('_model_', '')}()\``
+          + ` must be a \`Char\`; got a value of class \`${item.className}\`.`));
+    }
   });
 
   test.each`
     method
-    ${'_model_startsWith'}
-    ${'_model_endsWith'}
     ${'_model_startsWithSeq'}
     ${'_model_endsWithSeq'}
-    ${'_model_locate'}
-    ${'_model_locateLast'}
     ${'_model_locateSeq'}
     ${'_model_locateLastSeq'}
     ${'_model_split'}
@@ -172,6 +183,7 @@ describe('FabricString', () => {
     const s = new FabricString('abc');
 
     expect(() => s[method](FabricInt.from(1))).toThrow(FlanRuntimeError);
+    expect(() => s[method](char('a'))).toThrow(FlanRuntimeError);
   });
 });
 
@@ -286,7 +298,7 @@ describe('FabricString with surrogates side by side', () => {
     };
 
     const asIs = new FabricFunction(new FabricIota(-5n, 'asIs'), 2,
-      (index_unused, point) => point);
+      ([index_unused, point]) => point);
 
     for (const a of some) {
       const text = stringOf(a).text;
@@ -433,7 +445,7 @@ describe('FabricString in pieces', () => {
 
   test('is what its code points are, however it is cut', () => {
     const asIs = new FabricFunction(new FabricIota(-5n, 'asIs'), 2,
-      (index_unused, point) => point);
+      ([index_unused, point]) => point);
 
     for (const points of sequencesTo(4)) {
       const text = textOf(points);
@@ -444,8 +456,9 @@ describe('FabricString in pieces', () => {
         const seen = [];
 
         s._model_forEach(new FabricFunction(new FabricIota(-5n, 'f'), 2,
-          (index, point) => {
-            seen.push(`${index.value}${point.text}`);
+          ([index, point]) => {
+            seen.push(`${/** @type {FabricInt} */ (index).value}${
+              /** @type {FabricChar} */ (point).text}`);
             return null;
           }));
 
@@ -533,11 +546,12 @@ describe('FabricString in pieces', () => {
         const text = FlanText.join(one.text, other.text);
         const what = [one._testing_pieces(), other._testing_pieces()];
 
-        check(one._model_concat(other).text, text, what);
-        check(one._model_concat(other).length, one.length + other.length, what);
+        check(one._model_concat([other]).text, text, what);
+        check(one._model_concat([other]).length, one.length + other.length,
+          what);
 
         if (other.length === 1) {
-          check(one._model_append(other).text, text, what);
+          check(one._model_append([char(other.text)]).text, text, what);
         }
 
         if ((one.length + other.length) > 3) {
@@ -623,8 +637,8 @@ describe('FabricString in pieces', () => {
     // The part with the emoji is cut out of the rest.
     expect(lengths(s)).toStrictEqual([196608, 65536, 137858]);
 
-    const more = s._model_append(new FabricString('y'))
-      ._model_concat(new FabricString('\u{1f600}'), new FabricString('z'));
+    const more = s._model_append([char('y')])
+      ._model_concat([new FabricString('\u{1f600}'), new FabricString('z')]);
 
     expect(more.length).toBe(400004);
     expect(lengths(more)).toStrictEqual([196608, 65536, 137859, 3]);
@@ -638,11 +652,11 @@ describe('FabricString in pieces', () => {
 
     expect(seen.length).toBe(100001);
     expect(seen._testing_pieces().length).toBe(2);
-    expect(fresh()._model_concat(fresh())._testing_pieces().length).toBe(1);
-    expect(seen._model_concat(fresh(), fresh())._testing_pieces().length)
+    expect(fresh()._model_concat([fresh()])._testing_pieces().length).toBe(1);
+    expect(seen._model_concat([fresh(), fresh()])._testing_pieces().length)
       .toBe(1);
     expect(seen._testing_isSettled()).toBe(true);
-    expect(seen._model_concat(seen, fresh())._testing_pieces().length)
+    expect(seen._model_concat([seen, fresh()])._testing_pieces().length)
       .toBeGreaterThan(3);
   });
 
@@ -662,7 +676,7 @@ describe('FabricString in pieces', () => {
       let   made   = long;
 
       for (let i = 0; i < steps; i++) {
-        made = made._model_concat(x);
+        made = made._model_concat([x]);
       }
 
       if (isLookedInto) {
@@ -704,7 +718,7 @@ describe('FabricString in pieces', () => {
         const long = new FabricString('\u{1f600}'.repeat(2000));
 
         for (let i = 0; i < 4; i++) {
-          const between = long._model_concat(x);
+          const between = long._model_concat([x]);
 
           for (let n = 0; n < 4; n++) {
             makeOne(between, 2, true);
@@ -720,9 +734,9 @@ describe('FabricString in pieces', () => {
       () => {
         const long = new FabricString('\u{1f600}'.repeat(2000));
 
-        long._model_concat(x);
+        long._model_concat([x]);
 
-        const [one, other] = [1, 2].map(() => long._model_concat(x));
+        const [one, other] = [1, 2].map(() => long._model_concat([x]));
 
         expect(one._testing_baseCount()).toBe(1);
         look(one);
@@ -735,7 +749,7 @@ describe('FabricString in pieces', () => {
 
         // Most of this one is of a text which has not been looked into.
         const most = long._model_concat(
-          new FabricString('b'.repeat(5000)));
+          [new FabricString('b'.repeat(5000))]);
 
         expect(most._testing_isSettled()).toBe(false);
         expect(most._testing_baseCount()).toBe(0);
@@ -748,19 +762,19 @@ describe('FabricString in pieces', () => {
       for (let i = 0; i < 10; i++) {
         const last = /** @type {FabricString} */ (all.at(-1));
 
-        last._model_concat(x);
-        all.push(last._model_concat(x));
+        last._model_concat([x]);
+        all.push(last._model_concat([x]));
         expect(all.at(-1)?._testing_baseCount()).toBe(Math.min(i + 1, 2));
       }
 
       // One which just grows has none.
-      let grown = all[0]._model_concat(new FabricString('b'.repeat(5000)));
+      let grown = all[0]._model_concat([new FabricString('b'.repeat(5000))]);
 
       look(grown);
       grown = new FabricString('c'.repeat(5000));
 
       for (let i = 0; i < 10; i++) {
-        grown = grown._model_concat(x);
+        grown = grown._model_concat([x]);
         expect(grown._testing_baseCount()).toBe(0);
       }
     });
@@ -801,7 +815,7 @@ describe('FabricString in pieces', () => {
 
     // It is not looked through again as it is added to.
     for (let i = 1; i < 100; i++) {
-      s = s._model_concat(new FabricString('ab'));
+      s = s._model_concat([new FabricString('ab')]);
       expect(s._testing_isSettled()).toBe(true);
       expect(s._testing_pieces().length).toBe(1);
       expect(s.length).toBe(3000 + (i * 2));
@@ -855,7 +869,7 @@ describe('FabricString in pieces', () => {
 
         default: {
           made = {
-            s:      one.s._model_concat(two.s),
+            s:      one.s._model_concat([two.s]),
             points: [...one.points, ...two.points]
           };
           break;
@@ -912,15 +926,15 @@ describe('FabricString `append` and `concat`', () => {
   const str = (s) => new FabricString(s);
 
   test('join what they are given, in order', () => {
-    expect(str('a')._model_append(str('\u{1f389}'), str('b')).value)
+    expect(str('a')._model_append([char('\u{1f389}'), char('b')]).value)
       .toBe('a\u{1f389}b');
-    expect(str('a')._model_concat(str('bc'), str(''), str('d')).value)
+    expect(str('a')._model_concat([str('bc'), str(''), str('d')]).value)
       .toBe('abcd');
   });
 
   test('with no arguments, are the string', () => {
-    expect(str('ab')._model_append().value).toBe('ab');
-    expect(str('ab')._model_concat().value).toBe('ab');
+    expect(str('ab')._model_append([]).value).toBe('ab');
+    expect(str('ab')._model_concat([]).value).toBe('ab');
   });
 
   test('join a string which has been indexed', () => {
@@ -928,24 +942,24 @@ describe('FabricString `append` and `concat`', () => {
 
     string['_model_op []'](FabricInt.from(0));
 
-    expect(string._model_append(str('b')).value).toBe('\u{1f389}ab');
-    expect(str('b')._model_concat(string).value).toBe('b\u{1f389}a');
+    expect(string._model_append([char('b')]).value).toBe('\u{1f389}ab');
+    expect(str('b')._model_concat([string]).value).toBe('b\u{1f389}a');
   });
 
   test('keep both halves of a split surrogate pair', () => {
-    const joined = str('\ud83d')._model_append(str('\udc00'));
+    const joined = str('\ud83d')._model_append([char('\udc00')]);
 
     expect(joined.length).toBe(2);
     expect(joined.equals(str('\ud83d\udc00'))).toBe(false);
-    expect(str('\ud83d')._model_concat(str('\udc00')).equals(joined))
+    expect(str('\ud83d')._model_concat([str('\udc00')]).equals(joined))
       .toBe(true);
   });
 
   test('say which argument is wrong', () => {
-    expect(() => str('')._model_append(str('a'), str('bc'))).toThrow(
-      new FlanRuntimeError('Argument 2 of `.append()` must be '
-        + 'a one-code-point `string`; got a `string` of 2 code points.'));
-    expect(() => str('')._model_concat(str('a'), FabricInt.from(1))).toThrow(
+    expect(() => str('')._model_append([char('a'), str('b')])).toThrow(
+      new FlanRuntimeError('Argument 2 of `.append()` must be a `Char`; '
+        + 'got a value of class `String`.'));
+    expect(() => str('')._model_concat([str('a'), FabricInt.from(1)])).toThrow(
       new FlanRuntimeError('Argument 2 of `.concat()` must be a `String`; '
         + 'got a value of class `Int`.'));
   });
@@ -955,10 +969,10 @@ describe('FabricString `append` and `concat`', () => {
       new FlanRuntimeError('Text too long: more than 4 UTF-16 code units.');
 
     StringUtil._testing_withMaxLength(4, () => {
-      expect(str('ab')._model_append(str('\u{1f389}')).value)
+      expect(str('ab')._model_append([char('\u{1f389}')]).value)
         .toBe('ab\u{1f389}');
-      expect(() => str('abc')._model_append(str('\u{1f389}'))).toThrow(error);
-      expect(() => str('abc')._model_concat(str('de'))).toThrow(error);
+      expect(() => str('abc')._model_append([char('\u{1f389}')])).toThrow(error);
+      expect(() => str('abc')._model_concat([str('de')])).toThrow(error);
     });
   });
 });
@@ -999,6 +1013,14 @@ describe('FabricString `split`', () => {
     expect(s._model_split(new FabricString(',')).getElseNull(0)).toBe(s);
   });
 
+  test('by an empty separator gives strings, and no `char`s', () => {
+    const pieces = new FabricString('a\u{1f600}')._model_split(
+      new FabricString(''));
+
+    expect(pieces.getElseNull(0)).toBeInstanceOf(FabricString);
+    expect(pieces.getElseNull(1)).toBeInstanceOf(FabricString);
+  });
+
   test('a piece split off is a new string', () => {
     const s = new FabricString('a,b');
 
@@ -1011,14 +1033,14 @@ describe('FabricString `keys` and `forEach`', () => {
    * Makes a function of two arguments which records each call.
    *
    * @param {Array<Array<*>>} calls Where to record the calls: each index as
-   *   a `bigint`, and each element as its JS string.
+   *   a `bigint`, and each element, a `char`, as a JS string.
    * @returns {FabricFunction} The function.
    */
   const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, value) => {
+    ([index, value]) => {
       calls.push([
         /** @type {FabricInt} */ (index).value,
-        /** @type {FabricString} */ (value).value
+        /** @type {FabricChar} */ (value).text
       ]);
       return null;
     });
@@ -1060,7 +1082,7 @@ describe('FabricString `keys` and `forEach`', () => {
     s._model_forEach(recorder(calls));
 
     for (const [index, element] of calls) {
-      expect(s['_model_op []'](FabricInt.from(index))?.value).toBe(element);
+      expect(s['_model_op []'](FabricInt.from(index))?.text).toBe(element);
     }
   });
 
@@ -1098,16 +1120,16 @@ describe('the model method `map`', () => {
    * @returns {FabricFunction} The function.
    */
   const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, point) => body(
+    ([index, point]) => body(
       Number(/** @type {FabricInt} */ (index).value),
-      /** @type {FabricString} */ (point).value));
+      /** @type {FabricChar} */ (point).text));
 
   test('maps each code point, a pair and a lone surrogate as one each', () => {
     const calls  = [];
     const result = new FabricString('a\u{1f389}\u{d83d}b')._model_map(
       fn((index, point) => {
         calls.push([index, point]);
-        return new FabricString((index === 0) ? 'X' : point);
+        return char((index === 0) ? 'X' : point);
       }));
 
     expect(calls).toStrictEqual(
@@ -1120,27 +1142,26 @@ describe('the model method `map`', () => {
     const string = new FabricString('a\u{1f389}b');
 
     expect(string._model_map(
-      fn((index_unused, point) => new FabricString(point))))
+      fn((index_unused, point) => char(point))))
       .toBe(string);
   });
 
   test.each`
     label                    | result                        | got
     ${'`void`'}              | ${null}                       | ${'`void`'}
-    ${'an `int`'}            | ${FabricInt.from(1)}          | ${'a value of class `Int`'}
-    ${'an empty string'}     | ${new FabricString('')}       | ${'a `string` of 0 code points'}
-    ${'two code points'}     | ${new FabricString('xy')}     | ${'a `string` of 2 code points'}
+    ${'an `int`'}            | ${FabricInt.from(97)}         | ${'a value of class `Int`'}
+    ${'a `string`'}          | ${new FabricString('x')}      | ${'a value of class `String`'}
   `('rejects a result of $label', ({ result, got }) => {
     expect(() => new FabricString('a')._model_map(fn(() => result))).toThrow(
       new FlanRuntimeError('The result of the function given to `.map()`'
-        + ` must be a one-code-point \`string\`; got ${got}.`));
+        + ` must be a \`Char\`; got ${got}.`));
   });
 
   test('joins the results of a string longer than one stretch of them', () => {
     const length = (2 ** 17) + 3;
     const result = new FabricString('x'.repeat(length))._model_map(
       fn((index, point) =>
-        new FabricString(((index % (2 ** 16)) === 1) ? '\u{1f389}' : point)));
+        char(((index % (2 ** 16)) === 1) ? '\u{1f389}' : point)));
     const value  = /** @type {FabricString} */ (result).value;
 
     expect(value.length).toBe(length + 3);
@@ -1150,7 +1171,7 @@ describe('the model method `map`', () => {
   });
 
   test('is held to the bound on strings, counted in UTF-16 code units', () => {
-    const astral = fn(() => new FabricString('\u{1f389}'));
+    const astral = fn(() => char('\u{1f389}'));
 
     StringUtil._testing_withMaxLength(4, () => {
       expect(/** @type {FabricString} */ (
@@ -1161,7 +1182,7 @@ describe('the model method `map`', () => {
 
       expect(() => new FabricString('abc')._model_map(fn((index) => {
         calls.push(index);
-        return new FabricString('\u{1f389}');
+        return char('\u{1f389}');
       }))).toThrow(
         new FlanRuntimeError('Text too long: more than 4 UTF-16 code units.'));
       expect(calls).toStrictEqual([0, 1, 2]);

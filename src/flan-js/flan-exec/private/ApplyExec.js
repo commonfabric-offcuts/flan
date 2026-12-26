@@ -150,14 +150,7 @@ export class ApplyExec {
         ? argsPart
         : this.#argsList(argsPart, /** @type {ExpressionExec} */ (argsExec));
 
-      if (keywords !== null) {
-        return caller.invoke(receiver, args, keywords, this.#site);
-      }
-
-      const method = caller.methodFor(receiver, args.length);
-
-      FRAMES.callSite = this.#site;
-      return method.apply(receiver, args);
+      return caller.invoke(receiver, args, keywords, this.#site);
     } catch (e) {
       throw Frames.errorOfCall(e, this.#site);
     }

@@ -10,13 +10,16 @@ import { FabricSymbol } from '#x/FabricSymbol';
 /** @typedef {import('#x/FabricObject').Caller} Caller */
 
 /**
- * @typedef {(...args: Array<*>) => ?BaseFabricValue}
- * FunctionBody The JS function which a function calls: it takes the
- * positional arguments, and returns the result, or `null` if the call
- * produces `void`. A function declaring keyword arguments, or a keyword rest
- * argument, calls it with one more argument after those: the keyword
- * arguments the call gave, a `Map` from each keyword's name to its value
- * (empty if it gave none).
+ * @typedef {(args: ReadonlyArray<BaseFabricValue>,
+ *   keywords: ?ReadonlyMap<string, BaseFabricValue>) => ?BaseFabricValue}
+ * FunctionBody The JS function which a function calls. It takes the positional
+ * arguments as one array, of which there may be any number (as JS arguments,
+ * they would each be on the engine's stack), and which it doesn't change. A
+ * body with a fixed number of them can name them, as `([x, y]) => ...`. Then
+ * it takes the keyword arguments the call gave, from each keyword's name to its
+ * value (empty if it gave none), or `null` for a function which declares none
+ * and has no keyword rest argument. It returns the result, or `null` if the
+ * call produces `void`.
  */
 
 /**
@@ -174,9 +177,7 @@ export class FabricFunction extends FabricObject {
   call(args, keywords = null) {
     this.#checkCount(args.length);
 
-    const result = (this.#keywords === null)
-      ? this.#bodyWithoutKeywords(args, keywords)
-      : this.#body(...args, this.#checkedKeywords(keywords));
+    const result = this.#body(args, this.#checkedKeywords(keywords));
 
     return (result === null) ? null : BaseFabricValue.mustBeValue(result);
   }
@@ -197,27 +198,20 @@ export class FabricFunction extends FabricObject {
    * this function with the arguments. It takes any number of arguments
    * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
    * a matter of the function, which checks the count itself; and any keyword
-   * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the
-   * runtime passes, if the call gives any, as a `Map` after the positional
-   * ones, and which the function checks itself too. It does what
-   * {@link #call} does, written out rather than calling it, so that a call
-   * takes one engine stack frame fewer: see the manual's limit on recursion
-   * depth.
+   * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the function
+   * checks itself too. It does what {@link #call} does, written out rather than
+   * calling it, so that a call takes one engine stack frame fewer: see the
+   * manual's limit on recursion depth.
    *
-   * @param {...*} args The positional arguments, then the keyword arguments
-   *   if the call gives any.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  ['_model_op ()'](...args) {
-    // The keyword arguments, if any, are last, and are a `Map`, which no
-    // positional argument (a value) is.
-    const keywords = (args.at(-1) instanceof Map) ? args.pop() : null;
-
+  ['_model_op ()'](args, keywords = null) {
     this.#checkCount(args.length);
 
-    const result = (this.#keywords === null)
-      ? this.#bodyWithoutKeywords(args, keywords)
-      : this.#body(...args, this.#checkedKeywords(keywords));
+    const result = this.#body(args, this.#checkedKeywords(keywords));
 
     return (result === null) ? null : BaseFabricValue.mustBeValue(result);
   }
@@ -231,26 +225,6 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
-   * Calls the body of this function, which declares no keyword arguments,
-   * with positional arguments, checking that the call gave no keyword
-   * arguments.
-   *
-   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, or `null` for none.
-   * @returns {?BaseFabricValue} What the body returns.
-   * @throws {FlanRuntimeError} Thrown if there are keyword arguments.
-   */
-  #bodyWithoutKeywords(args, keywords) {
-    if ((keywords !== null) && (keywords.size !== 0)) {
-      throw FlanRuntimeError.functionNoKeyword(this.name,
-        BaseFabricValue.keysNotTaken(keywords.keys()));
-    }
-
-    return this.#body(...args);
-  }
-
-  /**
    * Checks the keyword arguments of a call against the keyword arguments
    * this function declares (or its keyword rest argument): each must be one
    * it declares, unless the function has a keyword rest argument, and each
@@ -258,15 +232,26 @@ export class FabricFunction extends FabricObject {
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
-   * @returns {ReadonlyMap<string, BaseFabricValue>} The keyword arguments,
-   *   as a map (empty for none).
+   * @returns {?ReadonlyMap<string, BaseFabricValue>} What the body takes: the
+   *   keyword arguments, as a map (empty for none), or `null` for a function
+   *   which declares none and has no keyword rest argument.
    * @throws {FlanRuntimeError} Thrown if a keyword is not one the function
    *   declares (with no keyword rest argument), or a required one is
    *   missing.
    */
   #checkedKeywords(keywords) {
-    const argDecls = /** @type {ReadonlyArray<KeywordArg>} */ (this.#keywords);
-    const given    = keywords ?? FabricFunction.#EMPTY_MAP;
+    const argDecls = this.#keywords;
+
+    if (argDecls === null) {
+      if ((keywords !== null) && (keywords.size !== 0)) {
+        throw FlanRuntimeError.functionNoKeyword(this.name,
+          BaseFabricValue.keysNotTaken(keywords.keys()));
+      }
+
+      return null;
+    }
+
+    const given = keywords ?? FabricFunction.#EMPTY_MAP;
 
     if (!this.#hasKeywordRest) {
       for (const key of given.keys()) {
