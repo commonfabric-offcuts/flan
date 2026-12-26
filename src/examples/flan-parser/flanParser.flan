@@ -5290,7 +5290,8 @@ class ClassChecker {
         failSide(name, isStatic, at)
       } else if (!isSet && isClassWord(name)) {
         stop(CLASS_MISPLACED, at)
-      } else if (isSet && staticWords[name]? && !(isMaker && isStatic)) {
+      } else if (isSet && staticWords[name]?
+          && !(isMaker && isStatic && !item[@state]?)) {
         if (!isMutable(name)) {
           stop(
             ```
@@ -5303,8 +5304,43 @@ class ClassChecker {
         }
       }
 
-      return partsOf(item)
+      return partsWithin(item)
     })
+  }
+
+  ---
+  Gets what is in a node of the class's code, as `partsOf()` does, but that the
+  own code of a member class has a `state`: it does not run as the constructor
+  makes the class, and so is not the constructor's.
+
+  * args:
+    * item: The node's item.
+  * returns: The items.
+  ---
+  fn partsWithin(item :: Record) :: Array {
+    const node    = item[@node]
+    const payload = node.payload
+
+    if ((node.tag != @core.flan.ast.VarSet@1)
+        || (payload[@expr].tag != @core.flan.ast.Class@1)
+        || item[@scope][payload[@name]]?
+        || !(objectWords[payload[@name]] ?? staticWords[payload[@name]]
+          ?? "").endsWithSeq("member class")) {
+      return partsOf(item)
+    }
+
+    const cls    = payload[@expr].payload
+    const scope  = item[@scope]
+    const inner  = scopeOfClass(cls, scope)
+    const shared = { ...sharedOf(item), start: ?startOf(node, ?item[@start]) }
+    const own    = { ...shared, state: @ofMember }
+
+    return [
+      ...itemsOf([cls[@superclass]], scope, shared),
+      ...membersOf(cls, CHECK_ORDER[..4], inner, own),
+      ...membersOf(cls, [@staticConstructor], inner, shared),
+      ...membersOf(cls, CHECK_ORDER[6..], inner, own)
+    ]
   }
 
   ---
@@ -5359,15 +5395,21 @@ class ClassChecker {
 
   ---
   Checks that the class's code but for its constructor assigns none of the
-  variables of its objects, but for the methods and helper functions, which may
-  assign one which is a `let`.
+  variables of its objects, but for the methods and helper functions, and the
+  own code of its member classes, which may assign one which is a `let`.
   ---
   fn checkAssignments() :: void {
     let words = {}
 
-    // Checks some functions, none of which may assign what is in `words`, with
-    // what a message has before and after the variable.
-    fn checkAll(items :: Array, before :: String, after :: String) :: void {
+    // Checks some functions, none of which may assign what is in `words` (but
+    // for what is the constructor's, if it `mayMake`), with what a message has
+    // before and after the variable.
+    fn checkAll(
+      items    :: Array,
+      mayMake  :: Boolean,
+      before   :: String,
+      after    :: String
+    ) :: void {
       items.forEach(fn (-, code) {
         walk(code, fn (item) {
           const node  = item[@node]
@@ -5375,7 +5417,8 @@ class ClassChecker {
             ? node.payload[@name]
             : void)
 
-          if (name? && words[name]? && !item[@scope][name]?) {
+          if (name? && words[name]? && !item[@scope][name]?
+              && !(mayMake && code[@isMaker]? && !item[@state]?)) {
             stop(
               ```
                 Cannot ${before} ${words[name]} `${shownName(name.string)}` \
@@ -5384,7 +5427,7 @@ class ClassChecker {
               startOf(node))
           }
 
-          return partsOf(item)
+          return partsWithin(item)
         })
       })
     }
@@ -5394,11 +5437,11 @@ class ClassChecker {
         words = { ...words, (var.payload[@name]): variableWord(var) }
       }
     })
-    checkAll(codeOf(false)[1..], "assign to", "outside the constructor")
+    checkAll(codeOf(false), true, "assign to", "outside the constructor")
     nodesAt(@instanceVars).forEach(fn (-, var) {
       words = { ...words, (var.payload[@name]): variableWord(var) }
     })
-    checkAll(codeOf(true), "use", "in the class's static code")
+    checkAll(codeOf(true), false, "use", "in the class's static code")
   }
 
   ---
