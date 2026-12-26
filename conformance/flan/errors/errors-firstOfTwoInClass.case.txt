@@ -71,6 +71,20 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'class A { fn f() { f = 1 }; "'
+--
+stderr:
+(program):1:20: Cannot bind function `f`.
+--
+exit 1
+
+$ flan --eval 'class A { static fn f() { f = 1 }; "'
+--
+stderr:
+(program):1:27: Cannot bind function `f`.
+--
+exit 1
+
 $ flan --eval 'class A { class I {}; class I { "'
 --
 stderr:

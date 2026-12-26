@@ -87,12 +87,16 @@ reported](../flan/errors.md#which-error-is-reported)). But some rules are checke
 of a whole program, once it has no other syntax error, such as those of unused
 names and most of those of a class. Where a program breaks several of these, the
 manual leaves open which is reported. Code observes it by catching what
-`flanCode.parse()` throws, whose message and location are of that one. The JS and
-the Rust report the same one, as far as comparing them on generated programs has
-shown, each making the checks in the same order, and going through a class's
-members in the same order in each. Closing it takes the manual to state that
-order, or a rule which doesn't depend on one, such as that the error located first
-is reported.
+`flanCode.parse()` throws, whose message and location are of that one.
+
+The JS and the Rust make the checks in the same order, and generated programs
+which break several of the rules have had the same one reported by both, but for
+those with a member class inside a member class. In the code of the inner one,
+the JS refuses the use of a variable of the outermost class which may not be
+assigned yet, and the Rust doesn't, so there the Rust reports another error, or
+none. Closing it takes the manual to settle that use, and to state the order of
+the checks, or a rule which doesn't depend on one, such as that the error located
+first is reported.
 
 ## When a reader releases its marks
 
