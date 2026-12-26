@@ -128,8 +128,8 @@ export class Base64Url {
    * Gets the length of a text as the rules of base64url count it: in code
    * points, as a string's length is. That is its count of UTF-16 code units
    * unless it holds a character outside the Basic Multilingual Plane or a split
-   * surrogate pair (see `FlanText`), which no valid text does; so only what says
-   * why a text is not valid needs this, and a decoder does not.
+   * surrogate pair (see `FlanText`), which no valid text does; so only what
+   * says why a text is not valid needs this, and a decoder does not.
    *
    * @param {string} text The text.
    * @returns {number} Its length, in code points.
