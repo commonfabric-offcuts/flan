@@ -10,9 +10,9 @@
 
 $ fvi '[...it[@s]]' < values.fval
 [
-  "a",
-  "b",
-  "c"
+  #char("a"),
+  #char("b"),
+  #char("c")
 ]
 --
 

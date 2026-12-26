@@ -452,7 +452,7 @@ three or six hex digits).
   the text is not an RGB value.
 ---
 fn rgbOf(text :: String) :: Array {
-  if (!text.startsWith("#")) {
+  if (!text.startsWith(#char("#"))) {
     return []
   }
 
@@ -486,7 +486,7 @@ fn xtermOf(text :: String) :: Int {
   const digits = text[5..!text.length]
 
   if ((digits.length == 0) || (digits.length > 3)
-      || ((digits.length > 1) && (digits[0] == "0"))) {
+      || ((digits.length > 1) && (digits[0] == #char("0")))) {
     return -1
   }
 

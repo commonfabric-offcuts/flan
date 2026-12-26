@@ -409,7 +409,7 @@ const keywords = {
 // The parser is a program beside this one. A program cannot import another
 // file, so that one runs in a vat of its own, and this one has its face.
 const ownPath    = argv[argv.length - args.length - 1]
-const directory  = ownPath[..!(ownPath.locateLast("/") ?? -1) + 1]
+const directory  = ownPath[..!(ownPath.locateLast(#char("/")) ?? -1) + 1]
 const parserPath = `${directory}flanParser.flan`
 const parser     = vats.make(
   flanCode.parse(readFile(parserPath), path: parserPath), grant: {}).init()

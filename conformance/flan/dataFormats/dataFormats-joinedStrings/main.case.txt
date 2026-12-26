@@ -6,7 +6,7 @@
 #
 
 $ flan joined.flan
-[" ","􏿿","吾","é"] 輩 5100 true
+[#char(" "),#char("􏿿"),#char("吾"),#char("é")] 輩 5100 true
 [true,true,true,true,true,true,true,true,true,true,true,true,true,true]
 --
 
@@ -30,7 +30,7 @@ short, then long: [[0,true,true,false,true,true],[0,true,true,false,true,true],[
 #
 
 $ flan mixed.flan
-[400003,"😀","a","h","😀","a","🐈",true,true]
-[7,"😀","!","o😀!"]
-[7,"😀","h","😀!h"]
+[400003,#char("😀"),#char("a"),#char("h"),#char("😀"),#char("a"),#char("🐈"),true,true]
+[7,#char("😀"),#char("!"),"o😀!"]
+[7,#char("😀"),#char("h"),"😀!h"]
 --

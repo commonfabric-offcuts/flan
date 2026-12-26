@@ -90,7 +90,7 @@ The name of a variant, which is what is before its `=`, if it has one.
 * returns: Its name.
 ---
 fn nameOf(variant :: String) :: String => (
-  variant[0..!(variant.locate("=") ?? variant.length)])
+  variant[0..!(variant.locate(#char("=")) ?? variant.length)])
 
 ---
 Splits a value into its format and the text of its variants.
@@ -102,8 +102,8 @@ Splits a value into its format and the text of its variants.
 ---
 fn splitValue(text :: String, spec :: Record) :: Record {
   const formats  = spec[@formats]
-  const ?colonAt = text.locate(":")
-  const ?commaAt = text.locate(",")
+  const ?colonAt = text.locate(#char(":"))
+  const ?commaAt = text.locate(#char(","))
   const format   = text[0..!(colonAt ?? text.length)]
 
   if (formats.locate(format)?) {
@@ -162,7 +162,7 @@ fn partsOf(text :: String, spec :: Record) :: Record {
         if (!hasValue) {
           bad(`${option} variant $`${name}$` takes a value: write $`${name}=<value>$`.`)
         }
-      } else if (text.locate(":")?) {
+      } else if (text.locate(#char(":"))?) {
         bad(`Unknown ${spec[@kind]}-format variant: ${code(name)}.`)
       } else {
         bad(`Unknown ${spec[@kind]} format: ${code(variant)}.`)
@@ -190,7 +190,7 @@ Reads the value of `--arg-format`.
 * returns: The name of the data format.
 ---
 export fn argFormatOf(text :: String) :: Symbol {
-  if (text.locate(":")?) {
+  if (text.locate(#char(":"))?) {
     bad(`$`--arg-format$` takes no variants: ${code(text)}.`)
   }
 
@@ -230,7 +230,7 @@ export fn readFormatOf(text :: String) :: Record {
   const isWhole    = variants[@"whole-file"]?
 
   // The splitting variants, in the order written.
-  const splits = (text[((text.locate(":") ?? -1) + 1)..].split(",")
+  const splits = (text[((text.locate(#char(":")) ?? -1) + 1)..].split(",")
     .filter(fn (-, name) => variants[name]? && SPLITS[name]?))
   const ?split = splits[0]
 

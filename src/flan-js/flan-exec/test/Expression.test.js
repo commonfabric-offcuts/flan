@@ -680,7 +680,7 @@ describe('evaluate()', () => {
   });
 
   test('indexes strings by code point', () => {
-    expect(evaluate('value[1]', '"a\u{1f600}b"').value).toBe('\u{1f600}');
+    expect(evaluate('value[1]', '"a\u{1f600}b"').value).toBe(0x1f600);
     expect(evaluate('value.length', '"a\u{1f600}b"').value).toBe(3n);
     expect(evaluate('value.displayWidth', '"a\u{1f600}b"').value).toBe(4n);
     expect(evaluate('value.displayWidth', '"\u{6f22}\u{5b57} e\u{301}"').value)

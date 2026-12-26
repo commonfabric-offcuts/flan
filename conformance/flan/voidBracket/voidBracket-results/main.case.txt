@@ -19,7 +19,7 @@ $ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(...xs) => xs; c
 
 $ fvi --no-read --write-format=compact 'const r = { a: 1 }; r[@a]; r[@b]; [10, 20][5]; "ab"[1]'
 1
-"b"
+#char("b")
 --
 
 #

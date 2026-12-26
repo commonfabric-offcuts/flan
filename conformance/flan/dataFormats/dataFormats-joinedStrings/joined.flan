@@ -39,7 +39,7 @@ fn usesOf(string) => [
   string.hash(@flan),
   string.displayWidth,
   string as Array,
-  string.map(fn (i, c) => ((i % 1000) == 0) ? "-" : c),
+  string.map(fn (i, c) => ((i % 1000) == 0) ? #char("-") : c),
   fval1.parse(`"${string}"`),
   string.split("🐈")
 ]

@@ -203,7 +203,7 @@ export class TimeCase {
     new TimeCase('a string grown at its end', 40000,
       (n) => TimeCase.#steps(n, '"\u{732b}"', '`${x}\u{732b}`')),
     new TimeCase('a string grown by `append` and `concat`', 40000,
-      (n) => TimeCase.#steps(n, '"\u{732b}"', 'x.append("\u{732b}").concat("ab")')),
+      (n) => TimeCase.#steps(n, '"\u{732b}"', 'x.append(#char("\u{732b}")).concat("ab")')),
     new TimeCase('a string grown at its start', 40000,
       (n) => TimeCase.#steps(n, '"\u{732b}"', '`\u{732b}${x}`')),
     new TimeCase('a string grown and indexed, by turns', 40000,
@@ -229,13 +229,13 @@ export class TimeCase {
     new TimeCase('`split`', 150000,
       (n) => `"${'a,'.repeat(n)}".split(",").length`),
     new TimeCase('`locate`', 800000,
-      (n) => `"${'a'.repeat(n)}b".locate("b")`),
+      (n) => `"${'a'.repeat(n)}b".locate(#char("b"))`),
     new TimeCase('`locateSeq`', 400000,
       (n) => `"${'a'.repeat(n)}b".locateSeq("aaaaaaaab")`),
     new TimeCase('a string as an array', 60000,
       (n) => `("${'a\u{1f600}'.repeat(n)}" as Array).length`),
     new TimeCase('indexing a string', 15000,
-      (n) => `const s = "${'a\u{1f600}'.repeat(n)}"; let i = 0; let c = 0; while (i < s.length) { if (s[i] == "a") { c += 1 }; i += 1 }; => c`),
+      (n) => `const s = "${'a\u{1f600}'.repeat(n)}"; let i = 0; let c = 0; while (i < s.length) { if (s[i] == #char("a")) { c += 1 }; i += 1 }; => c`),
 
     // Data formats.
     new TimeCase('FVAL1, read', 15000, (n) =>

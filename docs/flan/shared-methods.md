@@ -119,7 +119,7 @@ named for where a search starts and what it looks for:
 They share these rules:
 
 * **An item** is an element as `[index]` gives it: any value for an array, a
-  one-code-point string for a string, an `int` from 0 to 255 for a `blob`.
+  `char` for a string, an `int` from 0 to 255 for a `blob`.
   Anything else is an error for the last two.
 * **What is found.** The `locate` methods yield the index where the element or
   run starts, or `void` where there is none (unlike JavaScript's `-1`), so that
@@ -148,7 +148,7 @@ rules:
 * Each takes any number of arguments, none included, and joins them on in order.
 * `.append()` adds each argument as one element. An item is as for the [search
   methods](#the-search-methods): any value for an array, so that an array is
-  itself an element, a one-code-point string for a string, and an `int` from 0
+  itself an element, a `char` for a string, and an `int` from 0
   to 255 for a `blob`. Anything else is an error for the last two.
 * `.concat()` adds the elements of each argument, which is a value of the
   receiver's type. Anything else is an error: nothing is converted. An array's

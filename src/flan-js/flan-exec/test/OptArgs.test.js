@@ -189,7 +189,7 @@ describe('calls with spread arguments', () => {
     ${'f(0, ...xs, 3)'}                | ${'[0, 1, 2, 3]'}
     ${'f(...xs, ?v(), ...xs)'}         | ${'[1, 2, 1, 2]'}
     ${'f(...[], ?0, ...xs, ...[3])'}   | ${'[0, 1, 2, 3]'}
-    ${'f(..."ab", ...{ k: 1 })'}       | ${'["a", "b", { key: @k, value: 1 }]'}
+    ${'f(..."ab", ...{ k: 1 })'}       | ${'[#char("a"), #char("b"), { key: @k, value: 1 }]'}
   `('$call gives $expected', ({ call, expected }) => {
     const got =
       runAfterPrelude(`${markFor('xs', call)}const xs = [1, 2]; => ${call}`);

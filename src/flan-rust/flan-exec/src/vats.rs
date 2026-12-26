@@ -3359,7 +3359,7 @@ fn head(r) {
   let i = 0
   while (i < frames.length) {
     out = [...out, frames[i]]
-    if (frames[i][0] != "*") { break }
+    if (frames[i][0] != #char("*")) { break }
     i += 1
   }
   return out

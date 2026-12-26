@@ -65,8 +65,8 @@ describe('array literals with expressions in them', () => {
     ${'[...x, (n), ...x]'}                | ${'[1,hole,2,2,1,hole,2]'}
     ${'[(n), ...[], (n)]'}                | ${'[2,2]'}
     ${'[[(n)], [...x]]'}                  | ${'[[2],[1,hole,2]]'}
-    ${'[...s]'}                           | ${'["s"]'}
-    ${'[1, ...s, ...r]'}                  | ${'[1,"s"]'}
+    ${'[...s]'}                           | ${'[#char("s")]'}
+    ${'[1, ...s, ...r]'}                  | ${'[1,#char("s")]'}
   `('$text evaluates to $expected', ({ text, expected }) => {
     expect(run(text, bindings)).toBe(expected);
   });

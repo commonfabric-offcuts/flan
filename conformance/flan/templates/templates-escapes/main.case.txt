@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact '`\u{d800}`.length'
 # A lead surrogate and a trail one side by side stay two code points, from
 # pieces or holes alike.
 $ fvi --no-read --write-format=compact '[`${"\u{d83d}"}${"\u{de00}"}` as Array, `\u{d83d}${"\u{de00}"}` as Array, `${"\u{de00}"}\u{d83d}` as Array]'
-[["\u{d83d}","\u{de00}"],["\u{d83d}","\u{de00}"],["\u{de00}","\u{d83d}"]]
+[[#char("\u{d83d}"),#char("\u{de00}")],[#char("\u{d83d}"),#char("\u{de00}")],[#char("\u{de00}"),#char("\u{d83d}")]]
 --
 
 #

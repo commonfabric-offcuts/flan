@@ -1,8 +1,8 @@
 #
 # `keys()` and `forEach(f)` on the other array-like types, `string` and
 # `blob`, as on arrays: by index, from 0, each element what `[index]` gives
-# (a one-code-point `string`, or an `int` byte). A string's indices count
-# code points, a lone surrogate counting as one, as `.length` does.
+# (a `char`, or an `int` byte). A string's indices count code points, a lone
+# surrogate counting as one, as `.length` does.
 #
 
 $ fvi --no-read --write-format=compact '["".keys(), "abc".keys(), "a\u{1f389}b".keys(), "\u{dc00}a\u{d83d}".keys()]'
@@ -14,7 +14,7 @@ $ fvi --no-read --write-format=compact '[#0x[].keys(), #0x[00ff10].keys()]'
 --
 
 $ fvi --no-read --write-format=compact 'const s = "a\u{1f389}\u{d83d}b"; let seen = []; s.forEach(fn (i, c) { seen = [...seen, [i, c, c == s[i]]] }); seen'
-[[0,"a",true],[1,"🎉",true],[2,"\u{d83d}",true],[3,"b",true]]
+[[0,#char("a"),true],[1,#char("🎉"),true],[2,#char("\u{d83d}"),true],[3,#char("b"),true]]
 --
 
 $ fvi --no-read --write-format=compact 'let seen = []; #0x[00ff10].forEach(fn (i, b) { seen = [...seen, [i, b]] }); seen'
@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact 'let calls = 0; "".forEach(fn (-, -) { ca
 # Escapes pass through, as with arrays.
 #
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".forEach(fn (-, c) { if (c == "c") { break out }; n = n + 1 }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".forEach(fn (-, c) { if (c == #char("c")) { break out }; n = n + 1 }) }; n'
 2
 --
 

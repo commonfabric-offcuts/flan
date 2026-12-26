@@ -126,7 +126,8 @@ differs where data is required:
   collection of named properties, each a value of any type. An example:
   `{ key: "value", otherKey: ["other", "value"] }`.
 * [`string`](../../src/flan-system/skeletons/core/base/String.flan): A sequence
-  of zero or more Unicode code points. An example: `"I am stringy!"`.
+  of zero or more Unicode code points, each a `char`. An example:
+  `"I am stringy!"`.
 * [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan): A name used
   as a value, which stands for itself rather than for text. An example:
   `@MySymbol`.

@@ -645,3 +645,29 @@ stderr:
 (stdin):1:1: Expected the `fvj1:` prefix.
 --
 exit 1
+
+#
+# All of a value's JSON is read before what it means is looked at.
+#
+
+reject-53.fvj1:
+fvj1:[{"/a b": 2}, ]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-53.fvj1
+--
+stderr:
+(stdin):1:20: Unexpected token `]`; expected a value.
+--
+exit 1
+
+reject-54.fvj1:
+fvj1:[{"/a b": 2}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-54.fvj1
+--
+stderr:
+(stdin):1:8: Reserved key `/a b` must be a type tag.
+--
+exit 1

@@ -429,13 +429,8 @@ pub(crate) fn builtin_op_as(
             Ok(Some(RuntimeValue::Data(Value::checked_int(n)?)))
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Array) => {
-            let elems = s.code_points().map(|cp| {
-                Value::string(
-                    FlanStringAtom::from_code_point(cp).expect("decoded code point is valid"),
-                )
-            });
             Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(elems)?,
+                FabricArray::from_values(FabricChar::all_of(s).map(Value::Char))?,
             ))))
         }
         (RuntimeValue::Data(Value::String(s)), BuiltinClass::Symbol) => {
@@ -513,19 +508,20 @@ pub(crate) fn builtin_op_as(
             for (i, slot) in ArrayView::of_array(val).dense_elements().enumerate() {
                 let elem = slot
                     .map_err(|hole| array_as_err("String", format!("element {hole} is a hole")))?;
-                let ValueRef::Data(Value::String(s)) = elem else {
+                let ValueRef::Data(Value::Char(c)) = elem else {
+                    // What joins strings is another thing, which this may well be meant as.
+                    let is_string = |elem| matches!(elem, Ok(ValueRef::Data(Value::String(_))));
+                    let instead = if ArrayView::of_array(val).dense_elements().all(is_string) {
+                        " (to join strings, use `\"\".concat(...array)`)"
+                    } else {
+                        ""
+                    };
                     return Err(array_as_err(
                         "String",
-                        format!("element {i} is not a one-code-point `string`"),
+                        format!("element {i} is not a `char`{instead}"),
                     ));
                 };
-                if s.code_point_len() != 1 {
-                    return Err(array_as_err(
-                        "String",
-                        format!("element {i} is not a one-code-point `string`"),
-                    ));
-                }
-                if !buf.push_within(s, MAX_STRING_LENGTH) {
+                if !buf.push_within(&c.to_text().into(), MAX_STRING_LENGTH) {
                     return Err(problem_err(Problem::TextTooLong {
                         max: BigInt::from(MAX_STRING_LENGTH),
                     }));
@@ -849,8 +845,8 @@ pub(crate) fn builtin_index(
         RuntimeValue::Data(Value::String(s)) => {
             let idx = expect_index_int(key)?;
             Ok(idx
-                .and_then(|i| s.code_point_string_at(i))
-                .map(|ch| RuntimeValue::Data(Value::string(ch))))
+                .and_then(|i| FabricChar::at(s, i))
+                .map(|c| RuntimeValue::Data(Value::Char(c))))
         }
         RuntimeValue::Data(Value::Blob(bytes)) => {
             let idx = expect_index_int(key)?;
@@ -1836,15 +1832,18 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let item = expect_string_item_arg(name, 1, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(s.has_at(item, 0)))))
+            let item = expect_char_arg(name, 1, &args[0])?;
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                FabricChar::at(s, 0) == Some(item),
+            ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("endsWith")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let item = expect_string_item_arg(name, 1, &args[0])?;
-            Ok(Some(RuntimeValue::Data(Value::Boolean(string_ends_with(
-                s, item,
-            )))))
+            let item = expect_char_arg(name, 1, &args[0])?;
+            let last = s.code_point_len().checked_sub(1);
+            Ok(Some(RuntimeValue::Data(Value::Boolean(
+                last.and_then(|i| FabricChar::at(s, i)) == Some(item),
+            ))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("startsWithSeq")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -1861,19 +1860,19 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Data(Value::String(s)), Some("locate")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let item = expect_string_item_arg(name, 1, &args[0])?;
+            let item = expect_char_arg(name, 1, &args[0])?.to_text().into();
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, 0)?;
-            Ok(s.locate(item, from)
+            Ok(s.locate(&item, from)
                 .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateLast")) => {
             check_positional_count(name, 1, Some(1), args.len())?;
             check_search_keywords(name, keywords)?;
-            let item = expect_string_item_arg(name, 1, &args[0])?;
+            let item = expect_char_arg(name, 1, &args[0])?.to_text().into();
             let cp_len = s.code_point_len();
             let from = parse_search_from(keywords, cp_len, cp_len)?;
-            Ok(s.locate_last(item, from)
+            Ok(s.locate_last(&item, from)
                 .map(|i| RuntimeValue::Data(Value::int(i))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("locateSeq")) => {
@@ -1906,9 +1905,9 @@ pub(crate) fn builtin_method(
             let items = args
                 .iter()
                 .enumerate()
-                .map(|(i, arg)| expect_string_item_arg(name, i + 1, arg))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(string_joined(s, &items)?))
+                .map(|(i, arg)| Ok(expect_char_arg(name, i + 1, arg)?.to_text().into()))
+                .collect::<Result<Vec<FlanString>, RuntimeError>>()?;
+            Ok(Some(string_joined(s, items.iter())?))
         }
         (RuntimeValue::Data(Value::String(s)), Some("concat")) => {
             check_no_keywords(name, keywords)?;
@@ -1917,7 +1916,7 @@ pub(crate) fn builtin_method(
                 .enumerate()
                 .map(|(i, arg)| expect_string_search_arg(name, i + 1, arg))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(string_joined(s, &strings)?))
+            Ok(Some(string_joined(s, strings)?))
         }
 
         // Blob methods.
@@ -2671,30 +2670,20 @@ fn parse_search_from(
     }
 }
 
-fn expect_string_item_arg<'a>(
+fn expect_char_arg(
     name: &FlanStringAtom,
     index: usize,
-    arg: &'a RuntimeValue,
-) -> Result<&'a FlanString, RuntimeError> {
-    let RuntimeValue::Data(Value::String(s)) = arg else {
-        return Err(arg_wrong_class(
+    arg: &RuntimeValue,
+) -> Result<FabricChar, RuntimeError> {
+    match arg {
+        RuntimeValue::Data(Value::Char(c)) => Ok(*c),
+        other => Err(arg_wrong_class(
             name,
             index,
-            &["String"],
-            arg.class_name().as_ref(),
-        ));
-    };
-    let cp_len = s.code_point_len();
-    if cp_len != 1 {
-        return Err(problem_err(Problem::ArgWrongValue {
-            callee: FlanStringAtom::from("method"),
-            name: name.clone(),
-            index: BigInt::from(index),
-            expected: FlanStringAtom::from("a one-code-point `string`"),
-            actual: FlanStringAtom::from(format!("a `string` of {cp_len} code points")),
-        }));
+            &["Char"],
+            other.class_name().as_ref(),
+        )),
     }
-    Ok(s)
 }
 
 fn expect_string_search_arg<'a>(
@@ -2780,9 +2769,12 @@ fn expect_dense_array_seq_arg(
 
 /// Returns the string of `first`'s code points followed by those of `rest`, or an error if
 /// it would be longer than a string may be.
-fn string_joined(first: &FlanString, rest: &[&FlanString]) -> Result<RuntimeValue, RuntimeError> {
+fn string_joined<'a>(
+    first: &'a FlanString,
+    rest: impl IntoIterator<Item = &'a FlanString>,
+) -> Result<RuntimeValue, RuntimeError> {
     let mut buf = FlanStringBuf::default();
-    for part in std::iter::once(first).chain(rest.iter().copied()) {
+    for part in std::iter::once(first).chain(rest) {
         if !buf.push_within(part, MAX_STRING_LENGTH) {
             return Err(problem_err(Problem::TextTooLong {
                 max: BigInt::from(MAX_STRING_LENGTH),

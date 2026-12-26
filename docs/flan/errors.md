@@ -320,7 +320,7 @@ In the first, the second `k:` can't be right, whatever comes after it. In the
 second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
 that it is a positional argument, and is itself unexpected, and `x` comes first.
 
-Three kinds of errors come later than that:
+Four kinds of errors come later than that:
 
 * A record literal's repeated keys, which are looked for once its `}` is read
   (see `Duplicate key`, [below](#something-present-but-wrong)).
@@ -328,6 +328,10 @@ Three kinds of errors come later than that:
   once the whole of the literal or the argument list is read: `[...3, 1 2]`
   reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
   reported.
+* What is wrong with an [FVJ1](../formats/fvj1.md) value other than its JSON,
+  which is looked at once all of the value's JSON is read:
+  `fvj1:[{"/a b": 2}, ]` reports the `]`, and `fvj1:[{"/a b": 2}]` the reserved
+  key.
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and

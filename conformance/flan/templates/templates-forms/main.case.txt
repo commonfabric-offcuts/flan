@@ -127,7 +127,7 @@ $ fvi --no-read --write-format=compact '`$$${1}`; `$${x}`; `$5 $ $abc a$$`; `$$`
 
 $ fvi --no-read --write-format=compact \
   '[`abc`.length, `a${1}` == "a1", `xy`[1], -`ab`.length, { k: `v` }, (`p`)]'
-[3,true,"y",-2,{k:"v"},"p"]
+[3,true,#char("y"),-2,{k:"v"},"p"]
 --
 
 $ fvi --no-read --write-format=compact 'fn f(x) => `<${x}>`; [f(1), f("a")]'

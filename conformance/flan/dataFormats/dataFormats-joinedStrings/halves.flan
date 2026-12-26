@@ -22,14 +22,14 @@ fn check(name, before, after) {
   const joined = [
     `${before}${after}`,
     before.concat(after),
-    before.append(low).concat(after[1..]),
+    before.append(low[0]).concat(after[1..]),
     before[0..!count - 1].concat(`${high}${after}`)
   ]
 
   stdout.printStr(`${name}: ${joined.map(fn (-, s) => [
     s.length - count - after.length,
-    s[count - 1] == high,
-    s[count] == low,
+    s[count - 1] == high[0],
+    s[count] == low[0],
     s[count - 1..count] == "😀",
     [?s.locateSeq("😀", from: count - 1)] == [?after.locateSeq("😀")].map(
       fn (-, at) => at + count),
