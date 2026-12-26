@@ -198,7 +198,7 @@ named, with no attribution of its own.
 
 * American English.
 * Plain, literal wording, with one word per concept: see
-  [word choice](#word-choice).
+  [plain prose](#plain-prose) and [word choice](#word-choice).
 * The active voice, and "we" for a process. Text that walks a reader through
   what the code does uses the first-person plural, in which "we" is the
   reader and the code together ("We make a longer run by storing at the last
@@ -407,12 +407,49 @@ named, with no attribution of its own.
   on purpose says why, in the prose around it or in a Flan comment (see the
   [Flan coding guidelines](./coding-guidelines/flan.md)).
 
+## Plain prose
+
+Documentation, code comments, messages, test descriptions, commit messages, and
+the descriptions of pull requests are written for a reader who arrives with none
+of the writer's context. Such a reader needs each sentence to have one meaning,
+and to give it on the first reading.
+
+* **The usual technical term, not a paraphrase of it.** Name the thing which the
+  reader sees, and state what is wrong with it, or what happens to it, in the
+  words which are usual for that: "a `#char(...)` form with an invalid
+  argument", not "a literal which makes no `char`"; "is checked at run time",
+  not "is checked as it runs". A compressed or literary phrase has to be worked
+  out, and often can be worked out in more than one way.
+* **One fact to a clause.** A noun phrase which nests others has the reader
+  resolve them all at once. Give each thing and each step a clause of its own,
+  in the order in which they happen: "A session saves a checkpoint before each
+  entry. If the entry fails, the session restores that checkpoint", not "What a
+  failed entry's session restores is the checkpoint its start saved".
+* **The case itself, not its complement.** State the case which the code or the
+  reader depends on: "returns `undefined` for everything other than a record",
+  not "returns a length for a record alone".
+* **A clear referent.** Where "it", "this", or "that" could refer to more than
+  one thing in the sentence or the one before, repeat the noun.
+* **A term before its use.** A term which only this project uses, or only the
+  change at hand, is defined or linked where the text first uses it. Otherwise
+  the text uses ordinary words. The first paragraph of a pull request's
+  description, above all, assumes nothing of the changes before it.
+* **Measurements as amounts, with units.** A cost or a gain is given as before
+  and after, in milliseconds, megabytes, or lines, for a stated piece of work:
+  "reading a 10 MB document takes 210 ms, where it took 190 ms". A percentage
+  can be added, but does not show by itself whether the cost matters. A count of
+  instructions, which is for comparing builds on a busy machine, is named as
+  that.
+
+After writing, reread the first sentence of each paragraph as someone who has
+not seen the code or the discussion.
+
 ## Word choice
 
 Documentation, code comments, messages, test descriptions, and other text
 recorded in the project use one word for one concept, and a literal word over a
 figure of speech, so that a search for a word finds every use of it and two
-places stating the same kind of fact read alike. The list after the first two
+places stating the same kind of fact read alike. The list after the first three
 entries is that of the `labs` project's `docs/development/DEVELOPMENT.md` ("Word
 choice", "One word per concept").
 
@@ -426,6 +463,8 @@ choice", "One word per concept").
   error", "returns `null`", "is a runtime error", "exits with status 2".
   "Rejects" with its manner stated is fine ("rejects it with an exception",
   "rejects it by returning `null`").
+* **A dependency "creates" or "causes" a circular dependency,** and does not
+  "close a cycle", since there is no cycle until the dependency is added.
 * **"Returns", not "answers",** for what a call evaluates to: "`isTag()`
   returns `true`", and "the scanner's result", not its "answer". A terminal
   that replies to a query answers it, which is the literal sense.
