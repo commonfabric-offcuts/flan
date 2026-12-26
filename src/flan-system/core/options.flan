@@ -305,8 +305,7 @@ of the class: an `Array`, a `Record`.
 ---
 fn aClass(cls :: Class) :: String {
   const name  = cls.name.string
-  const vowel = (["A", "E", "I", "O", "U"]
-    .filter(fn (-, v) => name.startsWith(v)).length != 0)
+  const vowel = (name != "") && "AEIOU".locate(name[0])?
 
   return `${vowel ? "an" : "a"} ${code(name)}`
 }
@@ -373,7 +372,8 @@ fn checkOption(key :: Symbol, option) :: void {
   if (long?) {
     checkClass(long, String, `${what}'s $`long$``)
 
-    if ((long == "") || long.startsWith("-") || long.locate("=")?) {
+    if ((long == "") || long.startsWith(#char("-"))
+        || long.locate(#char("="))?) {
       badDescription(`${what}'s $`long$` is not a name.`)
     }
   }
@@ -652,7 +652,7 @@ export fn parse(description, args) :: Record {
     * arg: The word.
   ---
   fn parseLong(arg :: String) :: void {
-    const eqAt    = arg.locate("=") ?? arg.length
+    const eqAt    = arg.locate(#char("=")) ?? arg.length
     const written = arg[0..!eqAt]
     const ?key    = index[@longs][arg[2..!eqAt]]
 
@@ -689,7 +689,7 @@ export fn parse(description, args) :: Record {
   ---
   fn parseShortAt(arg :: String, at :: Int) :: Boolean {
     const written = `-${arg[at]}`
-    const ?key    = index[@shorts][arg[at]]
+    const ?key    = index[@shorts][arg[at] as Symbol]
 
     if (!key?) {
       throw #core.problem.CommandOptionUnknown@1 { arg: written }
@@ -743,7 +743,7 @@ export fn parse(description, args) :: Record {
       return ?void
     } else if (arg.startsWithSeq("--")) {
       parseLong(arg)
-    } else if (arg.startsWith("-") && (arg != "-")) {
+    } else if (arg.startsWith(#char("-")) && (arg != "-")) {
       parseShort(arg)
     } else {
       return ?void

@@ -186,6 +186,16 @@ impl FabricChar {
         }
     }
 
+    /// Returns the elements of a text, each of its code points in order.
+    pub fn all_of(text: &FlanString) -> impl Iterator<Item = Self> {
+        text.code_points().map(Self)
+    }
+
+    /// Returns the element at an index of a text, or `None` if there is none.
+    pub fn at(text: &FlanString, index: usize) -> Option<Self> {
+        text.code_point_at(index).map(Self)
+    }
+
     /// Creates a [`FabricChar`] of an integer, or returns `None` if it isn't a code point.
     pub fn from_int(value: &BigInt) -> Option<Self> {
         Self::new(u32::try_from(value).ok()?)

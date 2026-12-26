@@ -27,14 +27,14 @@ $ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b:
 {a:1,c:3}
 --
 
-$ fvi --no-read --write-format=compact '["abc".map(fn (i, c) => (i == 1) ? "X" : c), "a\u{1f389}\u{d83d}b".map(fn (-, c) => (c == "a") ? "\u{1f600}" : c), "".map(fn (-, -) => "x")]'
+$ fvi --no-read --write-format=compact '["abc".map(fn (i, c) => (i == 1) ? #char("X") : c), "a\u{1f389}\u{d83d}b".map(fn (-, c) => (c == #char("a")) ? #char("\u{1f600}") : c), "".map(fn (-, -) => #char("x"))]'
 ["aXc","😀🎉\u{d83d}b",""]
 --
 
 # Results which are a lead surrogate and then a trail one stay two code points,
 # so the string is always as long as the one mapped.
-$ fvi --no-read --write-format=compact '["ab".map(fn (-, c) => (c == "a") ? "\u{d83d}" : "\u{de00}") as Array, "ab".map(fn (-, c) => (c == "a") ? "\u{de00}" : "\u{d83d}") as Array]'
-[["\u{d83d}","\u{de00}"],["\u{de00}","\u{d83d}"]]
+$ fvi --no-read --write-format=compact '["ab".map(fn (-, c) => (c == #char("a")) ? #char("\u{d83d}") : #char("\u{de00}")) as Array, "ab".map(fn (-, c) => (c == #char("a")) ? #char("\u{de00}") : #char("\u{d83d}")) as Array]'
+[[#char("\u{d83d}"),#char("\u{de00}")],[#char("\u{de00}"),#char("\u{d83d}")]]
 --
 
 $ fvi --no-read --write-format=compact '[#0x[0102ff].map(fn (-, b) => 255 - b), #0x[].map(fn (-, -) => 0)]'
@@ -57,7 +57,7 @@ $ fvi --no-read --write-format=compact 'block found { [5, 6, 7].map(fn (i, v) { 
 1
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".map(fn (-, c) { if (c == "b") { break out }; n = n + 1; return c }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".map(fn (-, c) { if (c == #char("b")) { break out }; n = n + 1; return c }) }; n'
 1
 --
 
@@ -65,8 +65,8 @@ $ fvi --no-read --write-format=compact 'let n = 0; block out { "abc".map(fn (-, 
 # Long ones: the calls are one after another.
 #
 
-$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'const m = it.map(fn (-, -) => "x"); [m.length, m[0], m[16383]]'
-[16384,"x","x"]
+$ printf '%16384s' '' | fvi --read-format=string:whole-file --write-format=compact 'const m = it.map(fn (-, -) => #char("x")); [m.length, m[0], m[16383]]'
+[16384,#char("x"),#char("x")]
 --
 
 $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (-, -) => 7); [m.length, m[0], m[16383]]'
@@ -77,24 +77,24 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const m = it.map(fn (-,
 # Misuse.
 #
 
-$ fvi --no-read '"ab".map(fn (-, -) => "xy")'
+$ fvi --no-read '"ab".map(fn (-, -) => "x")'
 --
 stderr:
-(program):1:1-27: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points.
+(program):1:1-26: The result of the function given to `.map()` must be a `Char`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '"ab".map(fn (-, -) => 1)'
 --
 stderr:
-(program):1:1-24: The result of the function given to `.map()` must be a one-code-point `string`; got a value of class `Int`.
+(program):1:1-24: The result of the function given to `.map()` must be a `Char`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"ab".map(fn (-, -) => ?{}[@a])'
 --
 stderr:
-(program):1:1-30: The result of the function given to `.map()` must be a one-code-point `string`; got `void`.
+(program):1:1-30: The result of the function given to `.map()` must be a `Char`; got `void`.
 --
 exit 1
 

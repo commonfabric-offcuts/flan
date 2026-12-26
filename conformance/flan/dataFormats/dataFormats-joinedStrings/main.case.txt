@@ -6,7 +6,7 @@
 #
 
 $ flan joined.flan
-[" ","􏿿","吾","é"] 輩 5100 true
+[#char(" "),#char("􏿿"),#char("吾"),#char("é")] 輩 5100 true
 [true,true,true,true,true,true,true,true,true,true,true,true,true,true]
 --
 

@@ -733,7 +733,7 @@ export class FabricArray extends BaseFabricValue {
   /**
    * The method `op as`, an array's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the array as a `string` (every element a
-   * one-code-point `string`, joined), a `blob` (every element an `int` from `0`
+   * `char`, in order), a `blob` (every element an `int` from `0`
    * through `255`, a byte), or a `record` (every element a record of exactly
    * the two properties `key`, a `symbol`, and `value`, the keys all different).
    * These are exact: an element which does not fit, including a hole, is an
@@ -925,9 +925,8 @@ export class FabricArray extends BaseFabricValue {
    * Converts this array to a `string`, for `op as`.
    *
    * @returns {BaseFabricValue} The `string`.
-   * @throws {FlanRuntimeError} Thrown if an element is not a
-   *   one-code-point `string`, or if the string would be longer than a
-   *   string may be.
+   * @throws {FlanRuntimeError} Thrown if an element is not a `char`, or if the
+   *   string would be longer than a string may be.
    */
   #asString() {
     const max     = StringUtil.MAX_LENGTH;
@@ -937,17 +936,24 @@ export class FabricArray extends BaseFabricValue {
     while (items.next()) {
       const index   = items.index;
       const element = FabricArray.#elementForAs(items, 'String');
-      const string  = /** @type {*} */ (element);
 
-      if ((element.typeName !== 'string') || (string.length !== 1)) {
+      if (element.typeName !== 'char') {
+        // What joins strings is another thing, which this may well be meant as.
         throw FabricArray.#notConvertible('String',
-          `element ${index} is not a one-code-point \`string\``);
-      } else if ((builder.length + string.text.length) > max) {
+          `element ${index} is not a \`char\``
+            + ((element.typeName === 'string')
+              ? ' (to join strings, use `"".concat(...array)`)'
+              : ''));
+      }
+
+      const { text } = /** @type {*} */ (element);
+
+      if ((builder.length + text.length) > max) {
         // Past the bound on strings, which the engine would reach first.
         throw FlanRuntimeError.textTooLong(max);
       }
 
-      builder.add(string.text);
+      builder.add(text);
     }
 
     const FabricString = /** @type {*} */ (

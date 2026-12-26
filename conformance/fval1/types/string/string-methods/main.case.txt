@@ -12,11 +12,11 @@ $ fvi --write-format=compact \
 @String
 5
 5
-"f"
-"l"
-"o"
-"r"
-"p"
+#char("f")
+#char("l")
+#char("o")
+#char("r")
+#char("p")
 --
 
 $ fvi 'it[5] ?? @none' < value-1.fval
@@ -43,20 +43,18 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 #
 
 $ fvi --write-format=compact \
-  'it.class.name; it.length; it.size; it[1]; it[3]; it[5]; it[7]; it[9]; it[10]; it[10].length; it[11]; it[11].length' \
+  'it.class.name; it.length; it.size; it[1]; it[3]; it[5]; it[7]; it[9]; it[10]; it[11]' \
   < value-2.fval
 @String
 12
 12
-"\""
-"\\"
-"\t"
-"\r"
-"A"
-"😀"
-1
-"\u{d800}"
-1
+#char("\"")
+#char("\\")
+#char("\t")
+#char("\r")
+#char("A")
+#char("😀")
+#char("\u{d800}")
 --
 
 #
@@ -65,8 +63,8 @@ $ fvi --write-format=compact \
 
 $ fvi --write-format=compact 'it.length; it[2]; it[3]' < value-3.fval
 6
-"c"
-"d"
+#char("c")
+#char("d")
 --
 
 #
@@ -333,22 +331,22 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '["abc".locateSeq(""), "abc".locateLastSeq(""), "".locateSeq(""), "".locate("a") ?? -1]'
+  '["abc".locateSeq(""), "abc".locateLastSeq(""), "".locateSeq(""), "".locate(#char("a")) ?? -1]'
 [0,3,0,-1]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{1f600}x\u{1f600}x".locate("x"), "\u{1f600}x\u{1f600}x".locateLast("x")]'
+  '["\u{1f600}x\u{1f600}x".locate(#char("x")), "\u{1f600}x\u{1f600}x".locateLast(#char("x"))]'
 [1,3]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{1f600}".locate("\u{de00}") ?? -1, "\u{d83d}x".locate("x"), "x\u{d83d}".locateLast("\u{d83d}")]'
+  '["\u{1f600}".locate(#char("\u{de00}")) ?? -1, "\u{d83d}x".locate(#char("x")), "x\u{d83d}".locateLast(#char("\u{d83d}"))]'
 [-1,1,1]
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{dc00}b\u{d800}b\u{dc00}".locate("b"), "\u{dc00}b\u{d800}b\u{dc00}".locateLast("b"), "ab\u{d800}".locateLast("b")]'
+  '["\u{dc00}b\u{d800}b\u{dc00}".locate(#char("b")), "\u{dc00}b\u{d800}b\u{dc00}".locateLast(#char("b")), "ab\u{d800}".locateLast(#char("b"))]'
 [1,3,1]
 --
 
@@ -363,7 +361,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '["\u{1f600}".startsWith("\u{d83d}"), "\u{1f600}".endsWith("\u{de00}"), "a\u{d83d}".endsWith("\u{d83d}")]'
+  '["\u{1f600}".startsWith(#char("\u{d83d}")), "\u{1f600}".endsWith(#char("\u{de00}")), "a\u{d83d}".endsWith(#char("\u{d83d}"))]'
 [false,false,true]
 --
 
@@ -389,9 +387,9 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact --load-from=string-get.flan
-"a"
-"😀"
-"b"
+#char("a")
+#char("😀")
+#char("b")
 @out
 @negative
 @empty

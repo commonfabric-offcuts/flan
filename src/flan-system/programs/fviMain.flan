@@ -225,7 +225,7 @@ fn main(grant :: Record) :: Object {
       return NOT_TERMINAL
     }
 
-    const ?path = value.startsWith("@") ? value[1..] : void
+    const ?path = value.startsWith(#char("@")) ? value[1..] : void
 
     if (path? && (path == "")) {
       usageError("`--tty` needs a path after `@`.")
