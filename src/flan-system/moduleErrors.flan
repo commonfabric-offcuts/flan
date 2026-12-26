@@ -32,7 +32,7 @@ string is in the message as a message quotes a string.
 * returns: The content.
 ---
 export fn contentOf(text :: String) :: String {
-  const each = { map: fn (-, char) => ESCAPES[char] ?? char, sep: "" }
+  const each = { map: fn (-, char) => ESCAPES[char as Symbol] ?? char, sep: "" }
 
   return `${text as Array, array: each}`
 }

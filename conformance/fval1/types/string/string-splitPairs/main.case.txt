@@ -26,7 +26,7 @@ $ fvi < within.fval | fvi
 --
 
 $ fvi --write-format=compact 'it as Array' < joined.fval
-["\u{d83d}","\u{de00}","😀"]
+[#char("\u{d83d}"),#char("\u{de00}"),#char("😀")]
 --
 
 #
@@ -49,9 +49,9 @@ $ fvi < lines.fval
 #
 
 $ fvi --no-read --write-format=compact 'const p = fn (x) => [x.length, x as Array]; p("\u{d83d, ffff, de00}"); p("\u{d83d, ffff, ffff, de00}"); p("\u{d83d, ffff}"); "\u{d83d, ffff, de00}" == "\u{d83d, de00}"'
-[3,["\u{d83d}","￿","\u{de00}"]]
-[4,["\u{d83d}","￿","￿","\u{de00}"]]
-[2,["\u{d83d}","￿"]]
+[3,[#char("\u{d83d}"),#char("￿"),#char("\u{de00}")]]
+[4,[#char("\u{d83d}"),#char("￿"),#char("￿"),#char("\u{de00}")]]
+[2,[#char("\u{d83d}"),#char("￿")]]
 false
 --
 
@@ -60,18 +60,18 @@ false
 #
 
 $ fvi --no-read --write-format=compact 'const s = "a\u{d83d, de00}b😀"; [s.length, s[1], s[2], s[4], s[1..2], s[..!2], s[2..], s as Array, s.split(""), s.split("\u{d83d}"), s.split("\u{d83d, de00}"), s.split("😀")]'
-[5,"\u{d83d}","\u{de00}","😀","\u{d83d,de00}","a\u{d83d}","\u{de00}b😀",["a","\u{d83d}","\u{de00}","b","😀"],["a","\u{d83d}","\u{de00}","b","😀"],["a","\u{de00}b😀"],["a","b😀"],["a\u{d83d,de00}b",""]]
+[5,#char("\u{d83d}"),#char("\u{de00}"),#char("😀"),"\u{d83d,de00}","a\u{d83d}","\u{de00}b😀",[#char("a"),#char("\u{d83d}"),#char("\u{de00}"),#char("b"),#char("😀")],["a","\u{d83d}","\u{de00}","b","😀"],["a","\u{de00}b😀"],["a","b😀"],["a\u{d83d,de00}b",""]]
 --
 
 $ fvi --no-read --write-format=compact 'let seen = []; "\u{d83d, de00}".forEach(fn (i, c) { seen = [...seen, [i, c]] }); seen'
-[[0,"\u{d83d}"],[1,"\u{de00}"]]
+[[0,#char("\u{d83d}")],[1,#char("\u{de00}")]]
 --
 
 #
 # Searches find each half, and the two together, and not the pair.
 #
 
-$ fvi --no-read --write-format=compact 'const s = "a\u{d83d, de00}b"; [s.locate("\u{d83d}"), s.locate("\u{de00}"), s.locateSeq("\u{d83d, de00}"), s.locateLastSeq("\u{de00}b"), s.locate("😀") ?? @none, "a😀b".locateSeq("\u{d83d, de00}") ?? @none, s[1..].startsWith("\u{d83d}"), s[..2].endsWith("\u{de00}")]'
+$ fvi --no-read --write-format=compact 'const s = "a\u{d83d, de00}b"; [s.locate(#char("\u{d83d}")), s.locate(#char("\u{de00}")), s.locateSeq("\u{d83d, de00}"), s.locateLastSeq("\u{de00}b"), s.locate(#char("😀")) ?? @none, "a😀b".locateSeq("\u{d83d, de00}") ?? @none, s[1..].startsWith(#char("\u{d83d}")), s[..2].endsWith(#char("\u{de00}"))]'
 [1,2,1,2,@none,@none,true,true]
 --
 
@@ -79,7 +79,7 @@ $ fvi --no-read --write-format=compact 'const s = "a\u{d83d, de00}b"; [s.locate(
 # Joining strings makes one, wherever they are joined.
 #
 
-$ fvi --no-read --write-format=compact '["\u{d83d}", "\u{de00}"] as String; `${"\u{d83d}"}\u{de00}`; `${["\u{d83d}", "\u{de00}"], array: { sep: "" }}`; `${["a"], array: { sep: "", open: "", close: "\u{d83d}" }}${"\u{de00}"}`; `${[], array: { sep: "", open: "\u{d83d}", close: "\u{de00}" }}`; "ab".map(fn (i, -) => (i == 0) ? "\u{d83d}" : "\u{de00}")'
+$ fvi --no-read --write-format=compact '[#char("\u{d83d}"), #char("\u{de00}")] as String; `${"\u{d83d}"}\u{de00}`; `${["\u{d83d}", "\u{de00}"], array: { sep: "" }}`; `${["a"], array: { sep: "", open: "", close: "\u{d83d}" }}${"\u{de00}"}`; `${[], array: { sep: "", open: "\u{d83d}", close: "\u{de00}" }}`; "ab".map(fn (i, -) => (i == 0) ? #char("\u{d83d}") : #char("\u{de00}"))'
 "\u{d83d,de00}"
 "\u{d83d,de00}"
 "\u{d83d,de00}"
@@ -254,7 +254,7 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.parse("[\"\\ud83d\\ude0
 # writing (including error order and malformed escapes).
 #
 
-$ flan --eval 'const s = "\u{d83d, de00}"; => [s.length, s == "😀", s == (["\u{d83d}", "\u{de00}"] as String), s == `${"\u{d83d}"}\u{de00}`, s == "ab".map(fn (i, -) => (i == 0) ? "\u{d83d}" : "\u{de00}"), s.displayWidth, s :<=>: "😀", s :<=>: "\u{e000}"]'
+$ flan --eval 'const s = "\u{d83d, de00}"; => [s.length, s == "😀", s == ([#char("\u{d83d}"), #char("\u{de00}")] as String), s == `${"\u{d83d}"}\u{de00}`, s == "ab".map(fn (i, -) => (i == 0) ? #char("\u{d83d}") : #char("\u{de00}")), s.displayWidth, s :<=>: "😀", s :<=>: "\u{e000}"]'
 [
   2,
   false,

@@ -130,19 +130,73 @@ export class LiteralChecker {
   }
 
   /**
-   * Checks a part of a pickle, a `quant`, a `hash`, a `char`, or a message.
+   * Checks the argument of a `#char(...)` form. If it is a literal, this makes
+   * the `char` from it. An argument which is `void`, or an invalid literal, is
+   * an error.
    *
-   * @param {string} part What an error calls the part, such as `quant unit` or
-   *   `char content`.
+   * @param {*} node The argument's expression.
+   * @returns {?FabricChar} The `char`, or `null` if the argument is not a
+   *   literal.
+   */
+  charOfElseNull(node) {
+    this.#checkNotVoid(node, 'the char content');
+
+    if (node.kind !== 'literal') {
+      return null;
+    }
+
+    const { typeName, className } = node.value;
+    const value                   = /** @type {*} */ (node.value);
+
+    switch (typeName) {
+      case 'char': {
+        return value;
+      }
+
+      case 'int': {
+        const result = FabricChar.fromIntElseNull(value.value);
+
+        if (result === null) {
+          throw FlanSyntaxError.charOutOfRange(
+            String(value.value), this.#locationOf(node.span));
+        }
+
+        return result;
+      }
+
+      case 'string':
+      case 'symbol': {
+        const text   = (typeName === 'string') ? value.text : value.string;
+        const result = FabricChar.fromTextElseNull(text);
+
+        if (result === null) {
+          throw FlanSyntaxError.charWrongLength(typeName,
+            FlanText.lengthOf(text), this.#locationOf(node.span));
+        }
+
+        return result;
+      }
+
+      default: {
+        throw FlanSyntaxError.impossibleLiteral(
+          FlanRuntimeError.partWrongClass('char content',
+            ['Char', 'Int', 'String', 'Symbol'], className),
+          this.#locationOf(node.span));
+      }
+    }
+  }
+
+  /**
+   * Checks a part of a pickle, a `quant`, a `hash`, or a message.
+   *
+   * @param {string} part What an error calls the part, such as `quant unit`.
    * @param {*} node The expression which the part is, or anything else for a
    *   part which is known to be right.
    */
   checkPart(part, node) {
     this.#checkNotVoid(node, `the ${part}`);
     this.#checkLiteral(node, (value) => {
-      if (part === 'char content') {
-        FabricChar.fromContent(value);
-      } else if (part !== 'pickle payload') {
+      if (part !== 'pickle payload') {
         FormPart.check(part, value);
       }
     });

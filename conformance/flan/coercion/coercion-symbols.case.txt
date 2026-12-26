@@ -89,12 +89,12 @@ true
 # A chain, and a value which is of the class already.
 #
 
-$ flan --eval '=> [["a", "b"] as String as Symbol, @ab as String as Array, @a as Symbol, "a" as Value]'
+$ flan --eval '=> [[#char("a"), #char("b")] as String as Symbol, @ab as String as Array, @a as Symbol, "a" as Value]'
 [
   @ab,
   [
-    "a",
-    "b"
+    #char("a"),
+    #char("b")
   ],
   @a,
   "a"

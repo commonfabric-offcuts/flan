@@ -19,6 +19,7 @@ fn show(text :: String) :: void {
   "#char ( /* a */ \"a\" )",
   "[#char((97))]",
   "#T@1(#char(\"a\"))",
+  "#char(#char(\"a\"))",
   "#char(n)",
   "#char(\"abc\"[1])",
   "#char(90 + 7)",

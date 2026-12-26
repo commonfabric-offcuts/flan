@@ -380,12 +380,11 @@ export class FlanRuntimeError extends FlanError {
    * cannot be converted by exactly (as a `float` which is not integral cannot
    * be an `int`).
    *
-   * @param {string} className The name of the value's class. (The value
-   *   itself is not shown, since an `int` may be enormous.)
+   * @param {string} className The name of the value's class.
    * @param {string} toClassName The name of the class it was to be
    *   converted to.
-   * @param {string} why Why not, as a clause: `it is not integral`, and so
-   *   on.
+   * @param {string} why Why not, as a clause which says what the value is:
+   *   `` `1.5` is not integral ``, and so on.
    * @returns {FlanRuntimeError} The error.
    */
   static cannotConvertExactly(className, toClassName, why) {
@@ -640,22 +639,10 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A `char` made of a `string` or a `symbol` which is not one code point (see
-   * `FlanSyntaxError.charWrongLength()`, whose text this is).
+   * The result of a `+` or a `-` of a `char` and an `int`, if it is not a code
+   * point.
    *
-   * @param {string} typeName Which of the two it is.
-   * @param {number} length How many code points it has.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static charWrongLength(typeName, length) {
-    return FlanRuntimeError.ofProblem('CharWrongLength', { typeName, length });
-  }
-
-  /**
-   * An `int` which is no code point, where one is wanted: what a `char` is made
-   * of, or the result of an operator on one.
-   *
-   * @param {bigint} value The `int`.
+   * @param {bigint} value The result.
    * @returns {FlanRuntimeError} The error.
    */
   static codePointOutOfRange(value) {
@@ -1630,14 +1617,14 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A method argument of the right type which is not a value the method
-   * takes in that place, such as a `string` of more than one code point
-   * where one code point is wanted.
+   * takes in that place, such as a `symbol` which names no mode where a
+   * mode is wanted.
    *
    * @param {string} name The method's bare name, without the dot (the
    *   message quotes it if it is not an identifier).
    * @param {number} index The argument's position, 1-based.
    * @param {string} expected What the argument must be, as it reads after
-   *   "must be" (e.g. ``a one-code-point `string` ``).
+   *   "must be" (e.g. `a guard`).
    * @param {string} got What it is, as it reads after "got".
    * @returns {FlanRuntimeError} The error.
    */

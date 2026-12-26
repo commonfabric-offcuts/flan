@@ -1,0 +1,236 @@
+#
+# An element of a string is a `char`, and no string. So what gives one gives a
+# `char`.
+#
+
+$ flan --eval 'const s = "a🎉\u{d83d}"; dataFormats.fval1.write(stdout, [[s[0], s[1], s[2]], s as Array, [...s], [0, 1, 2].map(fn (i, -) => s[i]) == [...s]], layout: @compact)'
+[[#char("a"),#char("🎉"),#char("\u{d83d}")],[#char("a"),#char("🎉"),#char("\u{d83d}")],[#char("a"),#char("🎉"),#char("\u{d83d}")],true]
+--
+
+$ flan --eval 'let seen = []; "a🎉".forEach(fn (i, c) { seen = [...seen, [i, c, c.class.name]] }); dataFormats.fval1.write(stdout, seen, layout: @compact)'
+[[0,#char("a"),@Char],[1,#char("🎉"),@Char]]
+--
+
+$ flan --eval 'fn f(...xs) => xs; dataFormats.fval1.write(stdout, f(..."a🎉"), layout: @compact)'
+[#char("a"),#char("🎉")]
+--
+
+#
+# But a slice is a string, and so is each piece which `split()` gives, by an empty
+# separator too.
+#
+
+$ flan --eval 'dataFormats.fval1.write(stdout, ["ab"[0..0], "ab"[0..!0], "a🎉".split(""), "a,b".split(",")], layout: @compact)'
+["a","",["a","🎉"],["a","b"]]
+--
+
+#
+# And what takes one takes a `char`.
+#
+
+$ flan --eval 'const c = #char("🎉"); dataFormats.fval1.write(stdout, ["a".append(c, #char(0x61)), "a🎉a".locate(c), "a🎉a".locateLast(#char("a")), "🎉a".startsWith(c), "🎉a".endsWith(c), "".startsWith(c), "".endsWith(c), "a".locate(c) ?? @none], layout: @compact)'
+["a🎉a",1,2,true,false,false,false,@none]
+--
+
+$ flan --eval 'dataFormats.fval1.write(stdout, ["abc".map(fn (-, c) => c + 1), "abc".map(fn (i, c) => (i == 1) ? #char("🎉") : c), [..."ab", #char("c")] as String, [] as String, "ab" as Array as String], layout: @compact)'
+["bcd","a🎉c","abc","","ab"]
+--
+
+#
+# A string is not taken for one, of one code point or not.
+#
+
+$ flan --eval '"ab".append("c")'
+--
+stderr:
+(program):1:1-16: Argument 1 of `.append()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab".append(#char("c"), "d")'
+--
+stderr:
+(program):1:1-28: Argument 2 of `.append()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab".locate("a")'
+--
+stderr:
+(program):1:1-16: Argument 1 of `.locate()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab".locateLast("ab")'
+--
+stderr:
+(program):1:1-21: Argument 1 of `.locateLast()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab".startsWith("a")'
+--
+stderr:
+(program):1:1-20: Argument 1 of `.startsWith()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab".endsWith("b")'
+--
+stderr:
+(program):1:1-18: Argument 1 of `.endsWith()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab".map(fn (-, -) => "c")'
+--
+stderr:
+(program):1:1-26: The result of the function given to `.map()` must be a `Char`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab"[0] == "a"'
+--
+stderr:
+(program):1:1-14: Cannot compare a value of class `Char` with one of class `String`.
+--
+exit 1
+
+$ flan --eval '"ab"[0] < "b"'
+--
+stderr:
+(program):1:1-13: Cannot compare a value of class `Char` with one of class `String`.
+--
+exit 1
+
+$ flan --eval '{ a: 1 }["ab"[0]]'
+--
+stderr:
+(program):1:1-17: Record key must be a `Symbol` or a `String`; got a value of class `Char`.
+--
+exit 1
+
+#
+# Nor is a number.
+#
+
+$ flan --eval '"ab".append(97)'
+--
+stderr:
+(program):1:1-15: Argument 1 of `.append()` must be a `Char`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '"ab".map(fn (-, -) => 97)'
+--
+stderr:
+(program):1:1-25: The result of the function given to `.map()` must be a `Char`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '[97] as String'
+--
+stderr:
+(program):1:1-14: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char`.
+--
+exit 1
+
+#
+# Strings are joined by `concat()`, which the error of doing it by `as` says. An
+# array may be of either, but what holds strings holds no `char` which is equal.
+#
+
+$ flan --eval '["ab", "c"] as String'
+--
+stderr:
+(program):1:1-21: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char` (to join strings, use `"".concat(...array)`).
+--
+exit 1
+
+$ flan --eval '["a", "b"] as String'
+--
+stderr:
+(program):1:1-20: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char` (to join strings, use `"".concat(...array)`).
+--
+exit 1
+
+$ flan --eval 'const strings = ["ab", "c", ""]; => "".concat(...strings)'
+"abc"
+--
+
+#
+# But not where the array holds what `concat()` does not take either.
+#
+
+$ flan --eval '[..."ab", "c"] as String'
+--
+stderr:
+(program):1:1-24: Cannot convert a value of class `Array` to class `String`: element 2 is not a `char`.
+--
+exit 1
+
+$ flan --eval '["a", #char("b")] as String'
+--
+stderr:
+(program):1:1-27: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char`.
+--
+exit 1
+
+$ flan --eval '["a", hole] as String'
+--
+stderr:
+(program):1:1-21: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char`.
+--
+exit 1
+
+$ flan --eval '[#char("a"), hole] as String'
+--
+stderr:
+(program):1:1-28: Cannot convert a value of class `Array` to class `String`: element 1 is a hole.
+--
+exit 1
+
+$ flan --eval 'dataFormats.fval1.write(stdout, [["a", "b"].locate("ab"[0]) ?? @none, "ab"[0] :==: "a", ["ab"[0]] == ["a"], [..."ab"].locate("ab"[1])], layout: @compact)'
+[@none,false,false,1]
+--
+
+#
+# So what goes into sequences within sequences comes to an end.
+#
+
+$ flan --eval 'fn depthOf(x) => (((x instanceof Array) || (x instanceof String) || (x instanceof Blob)) && (x.length != 0)) ? 1 + depthOf(x[0]) : 0; => [depthOf("ab"), depthOf(["ab"]), depthOf([[#0x[01]]]), depthOf(#char("a"))]'
+[
+  1,
+  2,
+  3,
+  0
+]
+--
+
+#
+# A set of characters, as the keys of a record, is asked by a symbol; and a range
+# of them, by the order of code points.
+#
+
+$ flan --eval 'const VOWELS = { a: true, e: true, i: true, o: true, u: true }; => "a loud noise".map(fn (-, c) => VOWELS[c as Symbol]? ? #char("*") : c)'
+"* l**d n**s*"
+--
+
+$ flan --eval 'fn isDigit(c :: Char) => (#char("0") <= c) && (c <= #char("9")); => [..."a57b"].filter(fn (-, c) => isDigit(c)) as String'
+"57"
+--
+
+#
+# A template's `sep` goes between elements, and is a string.
+#
+
+$ flan --eval '`${"abc" as Array, array: { sep: "-" }}`'
+"a-b-c"
+--
+
+$ flan --eval '`${"abc" as Array, array: { sep: #char("-") }}`'
+--
+stderr:
+(program):1:1-47: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `String`; got a value of class `Char`.
+--
+exit 1
