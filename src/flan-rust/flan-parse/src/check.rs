@@ -1466,7 +1466,7 @@ impl<'a> PlainVoids<'a> {
             };
             if matches!(&*call.target, CoreExpr::Intrinsics) {
                 self.holes.insert(std::ptr::from_ref(&**call));
-                for pair in message.args.chunks_exact(2) {
+                for pair in message.args.as_chunks::<2>().0 {
                     if let CoreExpr::Literal(key) = &pair[0]
                         && let Value::Symbol(key) = &key.value
                         && key.as_atom().as_ascii() == Some("keywords")

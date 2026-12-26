@@ -21,8 +21,8 @@ import { Intrinsics } from '#x/Intrinsics';
  * where a value is required (see the manual's page on evaluation): as an
  * argument, an operand, the value of a variable, an unmarked result, and so on.
  * Any such `void` is sure to be an error at run time. This is only of what is
- * written: another expression which produces `void` is an error at run time, and
- * so is such a `void` in a tree which is given as data.
+ * written: another expression which produces `void` is an error at run time,
+ * and so is such a `void` in a tree which is given as data.
  *
  * What the value and the options of a template's hole are is for the
  * interpolator to say, so this passes them over.
@@ -102,8 +102,8 @@ export class PlainVoids {
    * @param {Set<FlanNode>} holes The records of templates' holes, which this
    *   adds to at a template.
    * @param {(node: *, use: string, hint?: string) => void} check Function to
-   *   call with each node which is where a value is required, with what the value
-   *   is for, and with a hint, if any.
+   *   call with each node which is where a value is required, with what the
+   *   value is for, and with a hint, if any.
    */
   static #checkIn(node, holes, check) {
     switch (node.kind) {
