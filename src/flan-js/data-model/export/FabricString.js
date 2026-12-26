@@ -715,8 +715,9 @@ export class FabricString extends BaseFabricValue {
   #part(from, to) {
     const tree = this.#tree;
 
-    if (((to - from) <= FabricString.#SHORT_LENGTH)
-        && (typeof tree !== 'string')) {
+    if (typeof tree === 'string') {
+      return FabricString.#ofTree(tree.slice(from, to));
+    } else if ((to - from) <= FabricString.#SHORT_LENGTH) {
       const { piece, start } = Trees.pieceAt(tree, from);
 
       if ((piece instanceof PointRun)
