@@ -740,7 +740,7 @@ export class ClassExec {
       // static variable gets a deferred `GuardedCell`.
       const slot = v.guarded
         ? GuardedCell.deferred(v.opt, v.unassigned)
-        : new Cell(null, v.unassigned);
+        : new Cell(null, true, v.unassigned);
 
       (v.memberClass ? helpers : slots).set(v.name, slot);
       locals[v.slot] = slot;
@@ -914,7 +914,7 @@ export class ClassExec {
       // the object's state.
       const slot = v.guarded
         ? GuardedCell.deferred(v.opt, v.unassigned)
-        : new Cell(null, v.unassigned);
+        : new Cell(null, true, v.unassigned);
 
       if (!v.memberClass) {
         slots.set(v.name, slot);
