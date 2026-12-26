@@ -16,7 +16,7 @@ use std::rc::Rc;
 use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard, CoreVarDef,
-    CoreVarRef,
+    CoreVarRef, CoreVarSet,
 };
 use flan_ast::{BinaryOp, CLASS_NAME, THIS_NAME, UnaryOp};
 use flan_data_model::Value;
@@ -435,16 +435,9 @@ impl RecordChainStep {
 pub(crate) enum MemberGuardMode {
     /// Store the evaluated guard into a hidden constructor local slot.
     StoreLocal(u32),
-    /// Check the already-bound constructor argument in `level.slots[slot]`
-    /// (for a guarded `const` instance variable).
-    CheckCell { level_slot: u32, check_span: Span },
     /// Install the evaluated guard on the deferred guarded `let` cell in
-    /// `level.slots[slot]`, checking any pending constructor argument if
-    /// `check_span` is `Some`.
-    InitCell {
-        level_slot: u32,
-        check_span: Option<Span>,
-    },
+    /// `level.slots[slot]`, for a variable which is assigned later.
+    InitCell(u32),
     /// Install a static-member-scoped guard on a static method or static helper
     /// function in the current class part's `StaticLevel` (`arg_idx: None` for
     /// the result guard, `Some(i)` for `arg_guards[i]`).
@@ -455,7 +448,9 @@ pub(crate) enum MemberGuardMode {
     },
 }
 
-/// Which kind of variable an assignment targets (controls `void` error wording).
+/// Which kind of variable an assignment targets, for one of a class's variable by the class's
+/// constructor, and [`Self::Local`] for any other. It controls the wording of the error for
+/// `void`, and says whether the assignment may give such a variable its first value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum MemberVarKind {
     Local,
@@ -477,9 +472,6 @@ pub(crate) enum StaticRefContext {
 pub(crate) enum AssignGuardMode {
     /// Standard assignment (uses cell's own guard if present).
     Normal,
-    /// Constructor-argument binding into a deferred guarded `let` cell before
-    /// its declaration position runs (stores without checking yet).
-    PendingGuardedArg,
     /// Guarded `const` instance variable initializer: evaluate `guard` before
     /// RHS, check RHS at `check_span`, then store into cell.
     CheckedConstInit {
@@ -578,7 +570,7 @@ pub(crate) struct CompiledAssign {
     pub(crate) value_span: Span,
     pub(crate) span: Span,
     /// Whether this assignment targets an instance or static variable
-    /// inside its constructor (controls `void` error description).
+    /// inside its constructor.
     pub(crate) member_kind: MemberVarKind,
     pub(crate) guard_mode: AssignGuardMode,
 }
@@ -4726,6 +4718,33 @@ impl<'a> Compiler<'a> {
         }
     }
 
+    /// Compiles an assignment of a class's variable by the class's constructor, leaving its
+    /// value for `expr_work`.
+    fn compile_member_set(
+        &mut self,
+        a: &'a CoreVarSet,
+        member_kind: MemberVarKind,
+        guard_mode: AssignGuardMode,
+        expr_work: &mut Vec<(&'a CoreExpr, ExprId)>,
+    ) -> StmtId {
+        let sid = self.reserve_stmt();
+        let (target, target_opt) = self.resolve_assign(&a.name, sid);
+        let val_id = self.reserve_expr();
+        self.stmts[sid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
+            target,
+            name: a.name.clone(),
+            optional: a.opt,
+            target_opt,
+            value: val_id,
+            value_span: self.resolve_exec_span(&a.expr),
+            span: self.resolve_span(a.span.as_ref()),
+            member_kind,
+            guard_mode,
+        });
+        expr_work.push((&a.expr, val_id));
+        sid
+    }
+
     fn compile_ctor_body(
         &mut self,
         vars: &'a [CoreClassVar],
@@ -4788,10 +4807,7 @@ impl<'a> Compiler<'a> {
                         let level_slot = level_slot_of(&mut self.boundaries, &v.name);
                         self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
                             guard: cg,
-                            mode: MemberGuardMode::InitCell {
-                                level_slot,
-                                check_span: None,
-                            },
+                            mode: MemberGuardMode::InitCell(level_slot),
                         };
                     } else {
                         let slot = self
@@ -4868,187 +4884,79 @@ impl<'a> Compiler<'a> {
 
         let mut compiled_stmts: Vec<StmtId> = Vec::new();
         let mut expr_work: Vec<(&'a CoreExpr, ExprId)> = Vec::new();
-        let mut ctor_arg_bound: HashMap<&FlanStringAtom, Span> = HashMap::new();
         let mut idx = 0usize;
 
-        // 1. Leading constructor-arg -> instance-var assignments (pending guard check).
+        // The assignments of each guarded variable by constructor arguments: one, or in an AST
+        // read as data, maybe more.
+        let mut arg_sets: HashMap<&FlanStringAtom, Vec<(&'a CoreVarSet, Span)>> = vars
+            .iter()
+            .filter(|v| v.guard.is_some())
+            .map(|v| (&v.name, Vec::new()))
+            .collect();
+
+        // 1. Leading constructor-arg -> instance-var assignments, but for those of guarded
+        //    variables, which are where the variables' declarations stand.
         if !is_static {
-            while idx < statements.len() {
-                let CoreBlockStmt::VarSet(a) = &statements[idx] else {
-                    break;
-                };
-                let CoreExpr::VarRef(ref rhs_vr) = *a.expr else {
-                    break;
-                };
-                let Some(arg_span) = ctor_arg_spans.get(&rhs_vr.name) else {
-                    break;
-                };
-                ctor_arg_bound.insert(&a.name, arg_span.clone());
-                let sid = self.reserve_stmt();
-                let (target, target_opt) = self.resolve_assign(&a.name, sid);
-                let val_id = self.reserve_expr();
-                self.stmts[sid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
-                    target,
-                    name: a.name.clone(),
-                    optional: a.opt,
-                    target_opt,
-                    value: val_id,
-                    value_span: self.resolve_exec_span(&a.expr),
-                    span: self.resolve_span(a.span.as_ref()),
-                    member_kind,
-                    guard_mode: AssignGuardMode::PendingGuardedArg,
-                });
-                compiled_stmts.push(sid);
-                expr_work.push((&a.expr, val_id));
+            while let Some(CoreBlockStmt::VarSet(a)) = statements.get(idx)
+                && let CoreExpr::VarRef(ref rhs_vr) = *a.expr
+                && let Some(arg_span) = ctor_arg_spans.get(&rhs_vr.name)
+            {
+                if let Some(of_guarded) = arg_sets.get_mut(&a.name) {
+                    of_guarded.push((a, arg_span.clone()));
+                } else {
+                    compiled_stmts.push(self.compile_member_set(
+                        a,
+                        member_kind,
+                        AssignGuardMode::Normal,
+                        &mut expr_work,
+                    ));
+                }
                 idx += 1;
             }
         }
 
         // 2. Interleave member guards with their initializers in text order.
         for v in vars {
-            if idx < statements.len()
-                && let CoreBlockStmt::VarSet(a) = &statements[idx]
+            let mut guard = v
+                .guard
+                .as_ref()
+                .map(|g| self.resolve_guard_with_wrapper(g, v.span.as_ref()));
+            // What an assignment which evaluates the guard, if it's still to be, does with it.
+            let guard_mode = |guard: Option<CompiledGuardRef>, span: Option<Span>| match guard {
+                None => AssignGuardMode::Normal,
+                Some(guard) => {
+                    let check_span = span
+                        .filter(|sp| sp.start.is_some())
+                        .unwrap_or_else(|| guard.span.clone());
+                    if v.mutable {
+                        AssignGuardMode::InitGuardedCell { guard, check_span }
+                    } else {
+                        AssignGuardMode::CheckedConstInit { guard, check_span }
+                    }
+                }
+            };
+            for (a, arg_span) in arg_sets.remove(&v.name).unwrap_or_default() {
+                let mode = guard_mode(guard.take(), Some(arg_span));
+                compiled_stmts.push(self.compile_member_set(a, member_kind, mode, &mut expr_work));
+            }
+            if let Some(CoreBlockStmt::VarSet(a)) = statements.get(idx)
                 && a.name == v.name
             {
                 idx += 1;
-                let a_span = self.resolve_span(a.span.as_ref());
-                if let Some(ref g) = v.guard {
-                    let cg = self.resolve_guard_with_wrapper(g, v.span.as_ref());
-                    if v.mutable
-                        && let Some(arg_sp) = ctor_arg_bound.get(&v.name)
-                    {
-                        let level_slot = level_slot_of(&mut self.boundaries, &v.name);
-                        let check_span = if arg_sp.start.is_some() {
-                            arg_sp.clone()
-                        } else {
-                            cg.span.clone()
-                        };
-                        let msid = self.reserve_stmt();
-                        self.stmts[msid.0 as usize] = CompiledStmt::MemberGuard {
-                            guard: cg.clone(),
-                            mode: MemberGuardMode::InitCell {
-                                level_slot,
-                                check_span: Some(check_span),
-                            },
-                        };
-                        compiled_stmts.push(msid);
-
-                        let asid = self.reserve_stmt();
-                        let (target, target_opt) = self.resolve_assign(&a.name, asid);
-                        let val_id = self.reserve_expr();
-                        self.stmts[asid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
-                            target,
-                            name: a.name.clone(),
-                            optional: a.opt,
-                            target_opt,
-                            value: val_id,
-                            value_span: self.resolve_exec_span(&a.expr),
-                            span: if a_span.start.is_some() {
-                                a_span
-                            } else {
-                                cg.span.clone()
-                            },
-                            member_kind,
-                            guard_mode: AssignGuardMode::Normal,
-                        });
-                        compiled_stmts.push(asid);
-                        expr_work.push((&a.expr, val_id));
-                    } else {
-                        let guard_mode = if v.mutable {
-                            AssignGuardMode::InitGuardedCell {
-                                check_span: cg.span.clone(),
-                                guard: cg,
-                            }
-                        } else {
-                            AssignGuardMode::CheckedConstInit {
-                                check_span: cg.span.clone(),
-                                guard: cg,
-                            }
-                        };
-                        let asid = self.reserve_stmt();
-                        let (target, target_opt) = self.resolve_assign(&a.name, asid);
-                        let val_id = self.reserve_expr();
-                        self.stmts[asid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
-                            target,
-                            name: a.name.clone(),
-                            optional: a.opt,
-                            target_opt,
-                            value: val_id,
-                            value_span: self.resolve_exec_span(&a.expr),
-                            span: a_span,
-                            member_kind,
-                            guard_mode,
-                        });
-                        compiled_stmts.push(asid);
-                        expr_work.push((&a.expr, val_id));
-                    }
-                } else {
-                    let asid = self.reserve_stmt();
-                    let (target, target_opt) = self.resolve_assign(&a.name, asid);
-                    let val_id = self.reserve_expr();
-                    self.stmts[asid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
-                        target,
-                        name: a.name.clone(),
-                        optional: a.opt,
-                        target_opt,
-                        value: val_id,
-                        value_span: self.resolve_exec_span(&a.expr),
-                        span: a_span,
-                        member_kind,
-                        guard_mode: AssignGuardMode::Normal,
-                    });
-                    compiled_stmts.push(asid);
-                    expr_work.push((&a.expr, val_id));
-                }
-            } else if let Some(ref g) = v.guard {
-                let cg = self.resolve_guard_with_wrapper(g, v.span.as_ref());
+                let mode = guard_mode(guard.take(), None);
+                compiled_stmts.push(self.compile_member_set(a, member_kind, mode, &mut expr_work));
+            } else if let Some(cg) = guard {
                 let sid = self.reserve_stmt();
-                if v.mutable {
-                    let level_slot = level_slot_of(&mut self.boundaries, &v.name);
-                    let check_span = ctor_arg_bound.get(&v.name).map(|sp| {
-                        if sp.start.is_some() {
-                            sp.clone()
-                        } else {
-                            cg.span.clone()
-                        }
-                    });
-                    self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
-                        guard: cg,
-                        mode: MemberGuardMode::InitCell {
-                            level_slot,
-                            check_span,
-                        },
-                    };
-                } else if let Some(arg_sp) = ctor_arg_bound.get(&v.name) {
-                    let level_slot = level_slot_of(&mut self.boundaries, &v.name);
-                    let check_span = if arg_sp.start.is_some() {
-                        arg_sp.clone()
-                    } else {
-                        cg.span.clone()
-                    };
-                    self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
-                        guard: cg,
-                        mode: MemberGuardMode::CheckCell {
-                            level_slot,
-                            check_span,
-                        },
-                    };
+                let mode = if v.mutable {
+                    MemberGuardMode::InitCell(level_slot_of(&mut self.boundaries, &v.name))
                 } else {
-                    let slot = self
-                        .boundaries
-                        .last_mut()
-                        .expect("ctor boundary")
-                        .alloc_slot();
-                    self.boundaries
-                        .last_mut()
-                        .expect("ctor boundary")
-                        .ctor_body_guard_slots
+                    let b = self.boundaries.last_mut().expect("ctor boundary");
+                    let slot = b.alloc_slot();
+                    b.ctor_body_guard_slots
                         .insert(v.name.clone(), (slot, cg.span.clone()));
-                    self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
-                        guard: cg,
-                        mode: MemberGuardMode::StoreLocal(slot),
-                    };
-                }
+                    MemberGuardMode::StoreLocal(slot)
+                };
+                self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard { guard: cg, mode };
                 compiled_stmts.push(sid);
             }
         }

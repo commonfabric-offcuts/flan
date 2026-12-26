@@ -710,7 +710,7 @@ In JavaScript, a `catch` catches everything thrown, and a `finally` runs
 however its `try` is left.
 In Flan, an error past one of the implementation's [limits](../limits.md),
 a failure of the engine (such as running out of stack), a use of an object
-before its construction is complete, and a read of a class's variable before it
+before its construction is complete, and a use of a class's variable before it
 is assigned end the run: no `catch` catches them, and no `finally` runs.
 
 Why: "death before confusion." Past a limit, the program is outside what
@@ -721,7 +721,7 @@ vat, sees the failure, from outside.
 Defined in: [Errors as values](./try-and-throw.md#errors-as-values-try-and-throw),
 [Errors which end the run](./errors.md#errors-which-end-the-run),
 [Readiness](./initialization.md#readiness),
-[Reads before assignment](./initialization.md#reads-before-assignment).
+[Uses before assignment](./initialization.md#uses-before-assignment).
 
 ## Classes and objects
 

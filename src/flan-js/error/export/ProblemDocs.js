@@ -1380,15 +1380,17 @@ export class ProblemDocs {
         doc:
           'A read of an instance variable or a static variable of a '
           + 'user-defined class before it is '
-          + '[assigned](./initialization.md#reads-before-assignment), by code '
+          + '[assigned](./initialization.md#uses-before-assignment), by code '
           + 'of a [member class](./classes.md#member-classes), or by a helper '
           + 'function which such code calls; with _static_ `true`, of a static '
           + 'one. Or, with _memberClass_ `true`, a use of a member class '
-          + 'before it is made. _reference_ is the variable as a program '
-          + 'writes it. Located at the read.',
+          + 'before it is made. With _assignment_ `true`, it is an assignment '
+          + 'of the variable by such code. _reference_ is the variable as a '
+          + 'program writes it. Located at the read or the assignment.',
         forms: [
           {}, { static: true }, { memberClass: true },
-          { memberClass: true, static: true }
+          { memberClass: true, static: true }, { assignment: true },
+          { assignment: true, static: true }
         ]
       }],
 

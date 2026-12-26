@@ -420,12 +420,9 @@ promotes the binding and all of its tracked nodes to `Cell`s. A guarded `let`
     `SimpleConstructor` or `initGuardedCaptureCell`) evaluates the guard,
     evaluates the initializer, and calls
     `cell.initWithValue(guard, value, guardSpan)`.
-  * **Constructor argument:** the leading argument-binding `VarSetExec`
-    (`bindPendingGuardedCaptureCell`) stores the argument via
-    `cell.bindPendingArg(value)`; when the member's declaration is reached,
-    `MemberGuardExec.initCell()` evaluates the guard and calls
-    `cell.initGuard(guard, argSpan)`, checking the pending argument and sealing
-    the guard into the cell.
+  * **Constructor argument:** the argument-binding `VarSetExec`, which leads the
+    constructor's AST, is run where the member's declaration stands, as an
+    initializer's is, and checks at the argument's span.
   * **Constructor body or static block assignment:**
     `MemberGuardExec.initCell()` evaluates the guard at the declaration's
     position and sets `#guard` into the cell; every subsequent write
@@ -567,10 +564,11 @@ their `captures` array without copying it:
   time.
 * **Unassigned variables.** The `Cell` of a class's variable knows that it is
   unassigned until its first assignment, apart from whether it holds `void`, and
-  a read asks it only once it has found no value. So the error for a [read before
-  assignment](../flan/initialization.md#reads-before-assignment) needs no
-  analysis of which reads could come too early, and costs nothing to a read which
-  finds a value. The Rust's cells do the same.
+  a read asks it only once it has found no value. An assignment asks it too, but
+  for one which is a statement of the variable's own constructor. So the errors
+  for a [use before assignment](../flan/initialization.md#uses-before-assignment)
+  need no analysis of which uses could come too early, and cost nothing to a read
+  which finds a value. The Rust's cells do the same.
 * **Class expressions.** A class expression evaluates its `superclass` in the
   outer scope, then reserves a self-capture slot in `classCaptures` if its body
   refers to its own name, filling it with the new `FabricUserClass` before

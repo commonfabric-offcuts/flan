@@ -61,23 +61,22 @@ describe('`::` guards on `let` class members', () => {
       expect(reqCell.guard).toBeNull();
       expect(reqCell.value).toBeNull();
       expect(() => reqCell.setChecked(one, null)).toThrow(FlanInternalError);
-      expect(() => reqCell.bindPendingArg(null)).toThrow(FlanArgError);
+      expect(() => reqCell.initWithValue(intClass, null))
+        .toThrow(FlanArgError);
       expect(() => { reqCell.value = one; }).toThrow(FlanInternalError);
 
-      // Pending arg checked when `initGuard` runs.
-      reqCell.bindPendingArg(bad);
-      expect(reqCell.value).toBe(bad);
-      expect(() => reqCell.initGuard(intClass, null))
+      // Nothing of a value which the guard refuses is kept.
+      expect(() => reqCell.initWithValue(intClass, bad, null))
         .toThrow(FlanRuntimeError);
       expect(reqCell.guard).toBeNull();
+      expect(reqCell.value).toBeNull();
 
-      reqCell.bindPendingArg(one);
-      reqCell.initGuard(intClass, null);
+      reqCell.initGuard(intClass);
       expect(reqCell.guard).toBe(intClass);
+      expect(reqCell.value).toBeNull();
+      expect(() => reqCell.initGuard(intClass)).toThrow(FlanInternalError);
+      reqCell.setChecked(one, null);
       expect(reqCell.value).toBe(one);
-      expect(() => reqCell.initGuard(intClass, null))
-        .toThrow(FlanInternalError);
-      expect(() => reqCell.bindPendingArg(two)).toThrow(FlanInternalError);
 
       reqCell.setChecked(two, null);
       expect(reqCell.value).toBe(two);

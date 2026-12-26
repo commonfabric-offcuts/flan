@@ -57,3 +57,58 @@ on
 Note: Checkpoint restored from before this entry.
 >
 --
+
+# What such an entry changed in a child vat which was made before it stays, though
+# the session's own variables go back. So does what it changed in a child of that
+# one.
+
+$ session flan --tty=none -- \
+  'const child = "let n = 0; fn go() { n += 1; return n }; => go"' Enter \
+  'const v = vats.make(dataFormats.flanCode.parse(child)).init()' Enter \
+  'let m = 0' Enter '{ m = v(); 1 << 600000 }' Enter '[m, v()]' Enter \
+  '{ m = v(); stdout.printStr("on\n"); while (true) { } }' Enter Line:on \
+  Ctrl-C '[m, v()]' Enter Ctrl-D
+> const child = "let n = 0; fn go() { n += 1; return n }; => go"
+> const v = vats.make(dataFormats.flanCode.parse(child)).init()
+> let m = 0
+> { m = v(); 1 << 600000 }
+(entry #4):1:12-22: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> [m, v()]
+[
+  0,
+  2
+]
+> { m = v(); stdout.printStr("on\n"); while (true) { } }
+on
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+> [m, v()]
+[
+  0,
+  4
+]
+>
+--
+
+$ session flan --tty=none -- \
+  'const inner = "let n = 0; => fn () { n += 1; return n }"' Enter \
+  'const outer = "const v = vats.make(code.parse(inner)).init(); let m = 0; => fn () { m += 1; return [m, v()] }"' \
+  Enter 'const code = dataFormats.flanCode' Enter \
+  'const v = vats.make(code.parse(outer), grant: { :code, :inner, :vats }).init()' \
+  Enter '{ v(); 1 << 600000 }' Enter 'v()' Enter Ctrl-D
+> const inner = "let n = 0; => fn () { n += 1; return n }"
+> const outer = "const v = vats.make(code.parse(inner)).init(); let m = 0; => fn
+ () { m += 1; return [m, v()] }"
+> const code = dataFormats.flanCode
+> const v = vats.make(code.parse(outer), grant: { :code, :inner, :vats }).init()
+> { v(); 1 << 600000 }
+(entry #5):1:8-18: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> v()
+[
+  2,
+  2
+]
+>
+--

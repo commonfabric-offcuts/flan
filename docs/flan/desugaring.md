@@ -453,8 +453,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 * An argument of `constructor` named like an instance variable is renamed,
   to a name the text does not write (`arg x` for `x`, or `arg x 2` if
   the text writes `#ident("arg x")`, and so on; a keyword argument keeps its
-  keyword), and the instance variable is assigned from it at
-  the start of the constructor's body, before the initializers. So
+  keyword), and the instance variable is assigned from it at the start of the
+  constructor's body, before the initializers. (One with a guard is only assigned
+  where its declaration stands; see the next bullet.) So
   `class P { const x; const y = 1; constructor(x) { <i>body</i> } }` has the
   constructor that this would have, with _a_ standing for `arg x`:
 
@@ -469,8 +470,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   body's scope, never shadowed by constructor arguments or locals in the AST
   and following the initializer's name rules in text, and required to name an
   [immutable binding](./guards.md#names-in-a-guard)): before its initializer if it
-  has one (checking right away before storing), at its declaration position
-  against the already-bound slot for a constructor argument named like it, or
+  has one (checking right away before storing), before the assignment from a
+  constructor argument named like it, which is made at its declaration's
+  position, likewise, or
   (for a `const` member assigned in the constructor body or static block) into
   a hidden local of the constructor's frame checked when the assignment runs
   (with no per-object or per-class storage). A guarded `let` member keeps its

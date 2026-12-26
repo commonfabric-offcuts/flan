@@ -143,22 +143,19 @@ variables, and (for `instanceConstructor`) whose `result` is present
 
 * **With the initializer-phase shape:** on the instance side, any leading
   `VarSet`s in `statements` whose `expr` is a `VarRef` of one of the
-  constructor's `args` run first to bind those cells (without checking yet).
-  Then `instanceVars` (or `staticVars`) are walked in order: if the next
-  `VarSet` in `statements` assigns that variable, its `guard` is evaluated
-  just before that `VarSet` and checked right away (at `guard`'s span, also
-  setting the guard on a `mutable` member's slot -- and in hand-written AST
-  data where a `mutable` member has both a leading constructor-argument
-  `VarSet` and a matching initializer `VarSet`, `guard` is evaluated once,
-  checks the pending argument at the `Arg`'s span while setting the guard, and
-  then the initializer `VarSet` checks its value through the slot at `guard`'s
-  span); otherwise, if the variable was bound by a leading constructor-argument
-  `VarSet`, its `guard` is evaluated at that position and checked immediately
-  against the cell (at the `Arg`'s span, also setting the guard on a `mutable`
-  member's slot); otherwise, its `guard` is evaluated at that position (into a
-  temporary slot of the constructor's frame for `const`, or into the member's
-  slot for `mutable`) and checked when a later `VarSet` assigns it (at that
-  `VarSet`'s span).
+  constructor's `args` run first, but for those of variables with a `guard`.
+  Then `instanceVars` (or `staticVars`) are walked in order. A variable with a
+  `guard` which such a leading `VarSet` assigns is assigned here: its `guard` is
+  evaluated and checked right away (at the `Arg`'s span, or `guard`'s if that
+  has none). Any more such `VarSet`s of it follow, each checked at its own span.
+  Then, if the next `VarSet` in `statements` assigns the variable, it runs, with
+  `guard` evaluated just before it, unless it already is, and checked right away
+  (at `guard`'s span, or if it already is evaluated, at the `VarSet`'s).
+  Otherwise, a `guard` which isn't evaluated yet is evaluated at that position
+  (into a temporary slot of the constructor's frame for `const`, or into the
+  member's slot for `mutable`) and checked when a later `VarSet` assigns the
+  variable (at that `VarSet`'s span). Wherever a `mutable` member's `guard` is
+  evaluated, its slot has it from then on.
 * **Without the initializer-phase shape** (for example, a hand-written
   `staticConstructor` whose `expr` is a plain static block containing local
   declarations or an `if`, or an `instanceConstructor` whose `expr` directly
