@@ -39,7 +39,7 @@ export class RewindableInputStreamConstructor {
    * RewindableInputStream(stream)`): its one positional argument is an
    * `InputStream`, with no keyword arguments.
    *
-   * @param {Array<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments.
    * @returns {FabricRewindableInputStream} The rewindable wrapper stream.

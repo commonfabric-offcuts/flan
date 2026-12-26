@@ -938,14 +938,14 @@ describe('FabricIntrinsics', () => {
 
   test('the method `array` takes any number of arguments', () => {
     const method = methodOf('array');
-    const result = /** @type {*} */ (method(ONE, TWO, ONE));
+    const result = /** @type {*} */ (method([ONE, TWO, ONE]));
 
     expect(BaseFabricValue.isVariadic(
       /** @type {*} */ (FabricIntrinsics.INSTANCE)._model_array)).toBe(true);
     expect(result.typeName).toBe('array');
     expect(result.length).toBe(3);
     expect(result.size).toBe(3);
-    expect(/** @type {*} */ (method()).length).toBe(0);
+    expect(/** @type {*} */ (method([])).length).toBe(0);
   });
 
   test('the method `array` makes a dense array of its arguments, in order', () => {
@@ -999,7 +999,7 @@ describe('FabricIntrinsics', () => {
   test('the method `record` takes any number of arguments', () => {
     expect(BaseFabricValue.isVariadic(
       /** @type {*} */ (FabricIntrinsics.INSTANCE)._model_record)).toBe(true);
-    expect(/** @type {*} */ (methodOf('record')()).size).toBe(0);
+    expect(/** @type {*} */ (methodOf('record')([])).size).toBe(0);
   });
 
   test('the method `record` is `with` on an empty record', () => {

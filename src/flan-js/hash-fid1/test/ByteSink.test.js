@@ -152,7 +152,7 @@ describe('ByteSink', () => {
     const sink     = new ByteSink(recorder);
     const long     = new FabricBlob(filled(SIZE + 1, 7));
     const other    = new FabricBlob(filled(SIZE + 2, 1));
-    const value    = long._model_concat(new FabricBlob(filled(10, 3)), other);
+    const value    = long._model_concat([new FabricBlob(filled(10, 3)), other]);
 
     sink.appendFabricBlob(value);
 

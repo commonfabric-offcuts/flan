@@ -1,0 +1,54 @@
+let zeros = [0]
+while (zeros.length < 131072) {
+  zeros = zeros.concat(zeros)
+}
+
+// As many numbers, each its own index.
+const nums = zeros.map(fn (i, -) => i)
+
+fn ends(...xs) => [xs.length, xs[0], xs[xs.length - 1]]
+fn withFirst(x, ...xs, k: k) => [x, xs.length, k]
+fn guarded(x :: Int, ...xs :: Array) :: Array => [x, xs.length]
+fn one(x) => x
+
+class Base {
+  const made
+
+  constructor(...xs) {
+    made = ends(...xs)
+  }
+
+  public called(...xs) => ends(...xs)
+
+  public getMade() => made
+
+  static public called(...xs) => ends(...xs)
+}
+
+class Derived extends Base {
+  constructor(...xs) {
+    super(...xs)
+  }
+
+  public called(...xs) => super.called(...xs)
+}
+
+const message    = #."op ()"(...nums)
+const wrongCount = try {
+  => one(...nums)
+} catch (e) {
+  => e.problem
+}
+
+=> [
+  ends(...nums),
+  withFirst(...nums, k: @k),
+  guarded(...nums),
+  ends(*message),
+  new Base(...nums).getMade(),
+  new Base(0).called(...nums),
+  Base.called(...nums),
+  new Derived(...nums).getMade(),
+  new Derived(0).called(...nums),
+  wrongCount
+]

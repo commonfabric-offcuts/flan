@@ -253,7 +253,7 @@ describe('`Fval1Writer`, cutting a value short', () => {
   test('writes a `blob` made of others as it does one made at once', () => {
     const bytes = Uint8Array.from({ length: 3000 }, (_unused, i) => i & 0xff);
     const long  = new FabricBlob(bytes);
-    const made  = long._model_concat(new FabricBlob(Uint8Array.of(5)), long);
+    const made  = long._model_concat([new FabricBlob(Uint8Array.of(5)), long]);
     const whole = new FabricBlob(Uint8Array.from([...bytes, 5, ...bytes]));
 
     for (const maxLength of [10, 3000, 3001, 3010, 6000, 6001, Infinity]) {
@@ -291,7 +291,7 @@ describe('`Fval1Writer`, cutting a value short', () => {
     let blob = new FabricBlob(new Uint8Array(2 ** 16));
 
     while (blob.length < (2 ** 31)) {
-      blob = blob._model_concat(blob);
+      blob = blob._model_concat([blob]);
     }
 
     expect(write(blob, { maxLength: 2 })).toStrictEqual(

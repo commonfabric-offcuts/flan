@@ -36,12 +36,12 @@ export class FabricErrors {
   /**
    * The function `locationOf()`.
    *
-   * @param {BaseFabricValue} span The span, a record of `path`, `start`, and
-   *   `length`, any of which may be absent; or an `Error`.
-   * @param {BaseFabricValue} [text] The source text, if to hand.
+   * @param {ReadonlyArray<BaseFabricValue>} args The span, a record of `path`,
+   *   `start`, and `length`, any of which may be absent, or an `Error`; and
+   *   then, if to hand, the source text.
    * @returns {?FabricString} The location, or `null` (`void`) for none.
    */
-  static #locationOf(span, text = undefined) {
+  static #locationOf([span, text]) {
     const name = 'locationOf';
 
     BaseFabricValue.mustBeValue(span);
@@ -109,10 +109,10 @@ export class FabricErrors {
   /**
    * The function `messageOf()`.
    *
-   * @param {BaseFabricValue} problem The problem, or an `Error`.
+   * @param {ReadonlyArray<BaseFabricValue>} args The problem, or an `Error`.
    * @returns {FabricString} The message.
    */
-  static #messageOf(problem) {
+  static #messageOf([problem]) {
     BaseFabricValue.mustBeValue(problem);
 
     if (problem instanceof FabricError) {
@@ -131,15 +131,16 @@ export class FabricErrors {
    * @param {string} name The function's name.
    * @param {number} arity How many arguments it requires.
    * @param {number} optCount How many optional arguments it takes after them.
-   * @param {(...args: Array<*>) => ?BaseFabricValue} impl What it does.
+   * @param {(args: ReadonlyArray<BaseFabricValue>) => ?BaseFabricValue}
+   *   impl What it does.
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, arity, optCount, impl) {
     return new FabricFunction(
       SystemIotas.sharedExport('core:errors', name), arity,
-      (/** @type {Array<BaseFabricValue>} */ ...args) => {
+      (args) => {
         try {
-          return impl(...args);
+          return impl(args);
         } catch (e) {
           throw FlanRuntimeError.forFunction(e, name, 'core:errors');
         }

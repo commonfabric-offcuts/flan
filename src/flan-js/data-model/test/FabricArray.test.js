@@ -388,7 +388,7 @@ describe('arrays made of others', () => {
         case 'append': {
           const more = Array.from({ length: chance(40) }, (_unused, n) => n);
 
-          made = array._model_append(...more.map(int));
+          made = array._model_append(more.map(int));
           result.push(...more);
           break;
         }
@@ -408,8 +408,8 @@ describe('arrays made of others', () => {
           }
 
           made = (how === 'with')
-            ? array._model_with(...indices.flatMap((n) => [int(n), int(i)]))
-            : array._model_without(...indices.map(int));
+            ? array._model_with(indices.flatMap((n) => [int(n), int(i)]))
+            : array._model_without(indices.map(int));
           break;
         }
 
@@ -421,7 +421,7 @@ describe('arrays made of others', () => {
 
             result[at] = n ?? result[at];
           });
-          made = array._model_overlay(other.array);
+          made = array._model_overlay([other.array]);
           break;
         }
 
@@ -431,7 +431,7 @@ describe('arrays made of others', () => {
           }
 
           if (how === 'concat') {
-            made = array._model_concat(other.array);
+            made = array._model_concat([other.array]);
           } else {
             const builder = new FabricArray.Builder();
 
@@ -470,9 +470,9 @@ describe('arrays made of others', () => {
     expect(whole['_model_op [..!]'](int(0), int(50))).not.toBe(half);
     expect(whole['_model_op [..!]'](int(0), int(100))).toBe(whole);
     expect(whole['_model_op [..!]'](int(0), int(0))).not.toBe(build());
-    expect(whole._model_with(int(40), int(40))).toBe(whole);
-    expect(whole._model_with(int(40), int(41), int(40), int(40))).toBe(whole);
-    expect(whole._model_with(int(40), int(41))).not.toBe(whole);
+    expect(whole._model_with([int(40), int(40)])).toBe(whole);
+    expect(whole._model_with([int(40), int(41), int(40), int(40)])).toBe(whole);
+    expect(whole._model_with([int(40), int(41)])).not.toBe(whole);
   });
 
   test('compare as others do, but without a look at what they share', () => {
@@ -496,18 +496,18 @@ describe('arrays made of others', () => {
     const ints  = Array.from({ length: 10000 }, (_unused, i) =>
       new Counted(BigInt(i)));
     const base  = new FabricArray(ints);
-    const holes = base._model_without(int(5000), int(5001));
+    const holes = base._model_without([int(5000), int(5001)]);
 
     for (const whole of [base, holes]) {
       /** @type {Array<[FabricArray, number]>} */
       const others = [
-        [whole._model_with(int(7001), int(9999)), -1],
-        [whole._model_with(int(7001), int(7)), 1],
-        [whole._model_with(int(7001), int(7), int(9000), int(9001)), 1],
-        [whole._model_with(int(7001), int(7))._model_with(
-          int(7001), int(7001)), 0],
-        [whole._model_without(int(7001)), 1],
-        [whole._model_append(int(1)), -1],
+        [whole._model_with([int(7001), int(9999)]), -1],
+        [whole._model_with([int(7001), int(7)]), 1],
+        [whole._model_with([int(7001), int(7), int(9000), int(9001)]), 1],
+        [whole._model_with([int(7001), int(7)])._model_with(
+          [int(7001), int(7001)]), 0],
+        [whole._model_without([int(7001)]), 1],
+        [whole._model_append([int(1)]), -1],
         [whole['_model_op [..!]'](int(0), int(9990)), 1]
       ];
 
@@ -527,10 +527,10 @@ describe('arrays made of others', () => {
     // Each piece of the one is in the other too, one index further on.
     const ones    = new FabricArray(new Array(100).fill(int(1)));
     const shifted =
-      build(int(1))._model_concat(ones)['_model_op [..!]'](int(0), int(100));
+      build(int(1))._model_concat([ones])['_model_op [..!]'](int(0), int(100));
     const mixed   = arrayOf(Array.from({ length: 100 }, (_unused, i) => i));
     const other   =
-      build(int(0))._model_concat(mixed)['_model_op [..!]'](int(0), int(100));
+      build(int(0))._model_concat([mixed])['_model_op [..!]'](int(0), int(100));
 
     expect(ones.equals(shifted)).toBe(true);
     expect(ones.compare(shifted)).toBe(0);
@@ -576,11 +576,11 @@ describe('arrays made of others', () => {
 
     expect(itemsOf(mid)).toStrictEqual(
       [[0, { holes: run - 999 }], [run - 999, '2']]);
-    expect(itemsOf(array._model_with(int(1e9), int(4)))).toStrictEqual([
+    expect(itemsOf(array._model_with([int(1e9), int(4)]))).toStrictEqual([
       [0, '1'], [1, { holes: 1e9 - 1 }], [1e9, '4'],
       [1e9 + 1, { holes: run - 1e9 }], [run + 1, '2'], [run + 2, '3']
     ]);
-    expect(itemsOf(array._model_without(int(run + 1))))
+    expect(itemsOf(array._model_without([int(run + 1)])))
       .toStrictEqual([[0, '1'], [1, { holes: run + 1 }], [run + 2, '3']]);
     expect(mid._model_locate(int(2)).value).toBe(BigInt(run - 999));
   });
@@ -670,22 +670,22 @@ describe('`append`', () => {
     const array = build(int(1), { holes: 2 });
     const empty = build();
 
-    expect(array._model_append()).toBe(array);
-    expect(empty._model_append()).toBe(empty);
-    expect(array._model_append(int(2))).not.toBe(array);
+    expect(array._model_append([])).toBe(array);
+    expect(empty._model_append([])).toBe(empty);
+    expect(array._model_append([int(2)])).not.toBe(array);
   });
 
   test('adds each argument as an element, after the holes kept', () => {
     const inner  = build(int(3));
     const result = build({ holes: 1 }, int(1), { holes: 2 })
-      ._model_append(int(2), inner);
+      ._model_append([int(2), inner]);
 
     expect(textOf(result)).toBe('[hole,1,hole*2,2,[3]]');
     expect(result.length).toBe(6);
   });
 
   test('appends past a long run without visiting each hole', () => {
-    const result = build({ holes: MAX - 1 })._model_append(int(9));
+    const result = build({ holes: MAX - 1 })._model_append([int(9)]);
 
     expect(result.length).toBe(MAX);
     expect(textOf(result.getElseNull(MAX - 1))).toBe('9');
@@ -694,7 +694,7 @@ describe('`append`', () => {
   test('throws a runtime error for a result past the bound', () => {
     const array = build({ holes: MAX });
 
-    expect(() => array._model_append(int(1))).toThrow(
+    expect(() => array._model_append([int(1)])).toThrow(
       new FlanRuntimeError(
         `Array too long: more than ${MAX} elements.`));
   });
@@ -710,19 +710,19 @@ describe('`concat`', () => {
     const array = build(int(1), { holes: 2 }, str('x'));
     const empty = build();
 
-    expect(array._model_concat()).toBe(array);
-    expect(array._model_concat(empty, build())).toBe(array);
-    expect(empty._model_concat(empty, array, build())).toBe(array);
-    expect(empty._model_concat()).toBe(empty);
-    expect(empty._model_concat(build())).toBe(empty);
-    expect(array._model_concat(array)).not.toBe(array);
+    expect(array._model_concat([])).toBe(array);
+    expect(array._model_concat([empty, build()])).toBe(array);
+    expect(empty._model_concat([empty, array, build()])).toBe(array);
+    expect(empty._model_concat([])).toBe(empty);
+    expect(empty._model_concat([build()])).toBe(empty);
+    expect(array._model_concat([array])).not.toBe(array);
   });
 
   test('keeps holes and joins adjacent runs', () => {
     const a      = build({ holes: 1 }, int(1), { holes: 1 });
     const b      = build({ holes: 2 }, int(2));
     const c      = build({ holes: 1 });
-    const result = a._model_concat(b, c);
+    const result = a._model_concat([b, c]);
 
     expect(textOf(result)).toBe('[hole,1,hole*3,2,hole]');
     expect(result.length).toBe(7);
@@ -731,13 +731,13 @@ describe('`concat`', () => {
 
   test('does not flatten an array within an argument', () => {
     const inner  = build(int(2));
-    const result = build(int(1))._model_concat(build(inner));
+    const result = build(int(1))._model_concat([build(inner)]);
 
     expect(textOf(result)).toBe('[1,[2]]');
   });
 
   test('joins long runs without visiting each hole', () => {
-    const result = build({ holes: MAX - 1 })._model_concat(build(int(9)));
+    const result = build({ holes: MAX - 1 })._model_concat([build(int(9))]);
 
     expect(result.length).toBe(MAX);
     expect(result.size).toBe(1);
@@ -747,7 +747,7 @@ describe('`concat`', () => {
   test('throws a runtime error for an argument that is not an array', () => {
     const array = build(int(1));
 
-    expect(() => array._model_concat(build(int(2)), int(3))).toThrow(
+    expect(() => array._model_concat([build(int(2)), int(3)])).toThrow(
       new FlanRuntimeError(
         'Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.'));
   });
@@ -755,7 +755,7 @@ describe('`concat`', () => {
   test('throws a runtime error for a result past the bound', () => {
     const array = build({ holes: MAX });
 
-    expect(() => array._model_concat(build(int(1)))).toThrow(
+    expect(() => array._model_concat([build(int(1))])).toThrow(
       new FlanRuntimeError(
         `Array too long: more than ${MAX} elements.`));
   });
@@ -769,7 +769,7 @@ describe('`with`', () => {
 
   test('sets each pair, a later pair winning, lengthening with holes', () => {
     const result = build(int(1), int(2))._model_with(
-      int(1), str('a'), int(4), str('b'), int(1), str('c'));
+      [int(1), str('a'), int(4), str('b'), int(1), str('c')]);
 
     expect(textOf(result)).toBe('[1,"c",hole*2,"b"]');
     expect(result.size).toBe(3);
@@ -777,7 +777,7 @@ describe('`with`', () => {
 
   test('fills a hole, and sets within a long run', () => {
     const result = build({ holes: 2 }, int(1), { holes: 1000 })._model_with(
-      int(0), int(7), int(500), int(8));
+      [int(0), int(7), int(500), int(8)]);
 
     expect(textOf(result)).toBe('[7,hole,1,hole*497,8,hole*502]');
   });
@@ -785,23 +785,23 @@ describe('`with`', () => {
   test('takes an index alone as setting nothing', () => {
     const array = build(int(1), int(2));
 
-    expect(array._model_with(int(0))).toBe(array);
-    expect(array._model_with(int(3))).toBe(array);
-    expect(() => array._model_with(int(-1))).toThrow();
-    expect(() => array._model_with(new FabricString('a'))).toThrow();
+    expect(array._model_with([int(0)])).toBe(array);
+    expect(array._model_with([int(3)])).toBe(array);
+    expect(() => array._model_with([int(-1)])).toThrow();
+    expect(() => array._model_with([new FabricString('a')])).toThrow();
   });
 
   test('returns this array, not a copy, where nothing changes', () => {
     const array = build(int(1), { holes: 1 }, int(2));
 
-    expect(array._model_with()).toBe(array);
-    expect(array._model_with(int(0), int(1))).toBe(array);
-    expect(array._model_with(int(1))).toBe(array);
-    expect(array._model_with(int(0), int(2))).not.toBe(array);
+    expect(array._model_with([])).toBe(array);
+    expect(array._model_with([int(0), int(1)])).toBe(array);
+    expect(array._model_with([int(1)])).toBe(array);
+    expect(array._model_with([int(0), int(2)])).not.toBe(array);
   });
 
   test('sets far past a long run without visiting each hole', () => {
-    const result = build(int(1))._model_with(int(MAX - 1), int(9));
+    const result = build(int(1))._model_with([int(MAX - 1), int(9)]);
 
     expect(result.length).toBe(MAX);
     expect(result.size).toBe(2);
@@ -811,16 +811,16 @@ describe('`with`', () => {
   test('throws runtime errors for a bad index or count', () => {
     const array = build(int(1));
 
-    expect(() => array._model_with(int(0), int(1), int(2))).toThrow(
+    expect(() => array._model_with([int(0), int(1), int(2)])).toThrow(
       new FlanRuntimeError('Method `.with()` takes one argument or an'
         + ' even number of them; got 3.'));
-    expect(() => array._model_with(int(-1), int(1))).toThrow(
+    expect(() => array._model_with([int(-1), int(1)])).toThrow(
       new FlanRuntimeError(
         'Argument 1 of `.with()` must not be negative; got `-1`.'));
-    expect(() => array._model_with(int(0), int(1), str('x'), int(1))).toThrow(
+    expect(() => array._model_with([int(0), int(1), str('x'), int(1)])).toThrow(
       new FlanRuntimeError('Argument 3 of `.with()` must be an `Int`; got a'
         + ' value of class `String`.'));
-    expect(() => array._model_with(int(MAX), int(1))).toThrow(
+    expect(() => array._model_with([int(MAX), int(1)])).toThrow(
       new FlanRuntimeError(`Array too long: more than ${MAX} elements.`));
   });
 });
@@ -833,7 +833,7 @@ describe('`without`', () => {
 
   test('puts a hole at each index, lengthening to include it', () => {
     const result = build(int(1), int(2), int(3))._model_without(
-      int(0), int(5), int(0));
+      [int(0), int(5), int(0)]);
 
     expect(textOf(result)).toBe('[hole,2,3,hole*3]');
     expect(result.size).toBe(2);
@@ -842,13 +842,13 @@ describe('`without`', () => {
   test('returns this array, not a copy, where nothing changes', () => {
     const array = build(int(1), { holes: 1 });
 
-    expect(array._model_without()).toBe(array);
-    expect(array._model_without(int(1))).toBe(array);
-    expect(array._model_without(int(0))).not.toBe(array);
+    expect(array._model_without([])).toBe(array);
+    expect(array._model_without([int(1)])).toBe(array);
+    expect(array._model_without([int(0)])).not.toBe(array);
   });
 
   test('throws a runtime error for an index of the wrong class', () => {
-    expect(() => build()._model_without(str('x'))).toThrow(
+    expect(() => build()._model_without([str('x')])).toThrow(
       new FlanRuntimeError('Argument 1 of `.without()` must be an `Int`; got a'
         + ' value of class `String`.'));
   });
@@ -862,7 +862,7 @@ describe('`overlay`', () => {
 
   test('lays elements over, a later array winning, holes laying nothing', () => {
     const result = build(int(1), { holes: 1 }, int(3))._model_overlay(
-      build({ holes: 1 }, int(9)), build({ holes: 1 }, int(8), { holes: 2 }));
+      [build({ holes: 1 }, int(9)), build({ holes: 1 }, int(8), { holes: 2 })]);
 
     expect(textOf(result)).toBe('[1,8,3,hole]');
   });
@@ -872,16 +872,16 @@ describe('`overlay`', () => {
     const holes = build({ holes: 2 });
     const empty = build();
 
-    expect(array._model_overlay()).toBe(array);
-    expect(array._model_overlay(empty, holes)).toBe(array);
-    expect(empty._model_overlay(array)).toBe(array);
-    expect(holes._model_overlay(array)).toBe(array);
-    expect(holes._model_overlay(empty)).toBe(holes);
-    expect(array._model_overlay(build({ holes: 3 }))).not.toBe(array);
+    expect(array._model_overlay([])).toBe(array);
+    expect(array._model_overlay([empty, holes])).toBe(array);
+    expect(empty._model_overlay([array])).toBe(array);
+    expect(holes._model_overlay([array])).toBe(array);
+    expect(holes._model_overlay([empty])).toBe(holes);
+    expect(array._model_overlay([build({ holes: 3 })])).not.toBe(array);
   });
 
   test('throws a runtime error for an argument that is not an array', () => {
-    expect(() => build()._model_overlay(build(), int(3))).toThrow(
+    expect(() => build()._model_overlay([build(), int(3)])).toThrow(
       new FlanRuntimeError('Argument 2 of `.overlay()` must be an `Array`; got'
         + ' a value of class `Int`.'));
   });
@@ -1203,7 +1203,7 @@ describe('`forEach`', () => {
    * @returns {FabricFunction} The function.
    */
   const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, value) => {
+    ([index, value]) => {
       calls.push([textOf(index), textOf(value)]);
       return null;
     });
@@ -1256,7 +1256,7 @@ describe('the model method `map`', () => {
    * @returns {FabricFunction} The function.
    */
   const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, element) => body(
+    ([index, element]) => body(
       Number(/** @type {FabricInt} */ (index).value), element));
 
   /**
@@ -1350,7 +1350,7 @@ describe('the model method `filter`', () => {
    * @returns {FabricFunction} The function.
    */
   const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, element) => body(
+    ([index, element]) => body(
       Number(/** @type {FabricInt} */ (index).value), element));
 
   /**

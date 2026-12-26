@@ -84,10 +84,8 @@ export class GuardUtil {
    */
   static #checkOther(guard, value, span) {
     try {
-      const method = GuardUtil.#ASSERT_ACCEPTS.methodFor(guard, 1);
-
-      Frames.state.callSite = GuardUtil.siteOf(span);
-      method.call(guard, value);
+      GuardUtil.#ASSERT_ACCEPTS.invoke(
+        guard, [value], null, GuardUtil.siteOf(span));
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
     }

@@ -27,8 +27,8 @@ const FRAMES = Frames.state;
  * declared arity. A method whose member the receiver lacks is a runtime
  * error, in the words of the form the method name is the sugar for (a getter
  * call, the bracket form, a slice form, a call, or a method call), as are a
- * wrong count and a receiver which is `void`. Shared by `CallExec` and
- * `ApplyExec`.
+ * wrong count and a receiver which is `void`. {@link #invoke} does all of that
+ * for every kind of method.
  *
  * Which form a method name is the sugar for matters only to the words of an
  * error, so it is worked out from the name only as an error is made (see the
@@ -76,71 +76,41 @@ export class MethodCaller {
   }
 
   /**
-   * Gets the receiver's member for the method, checking that it exists and
-   * that it takes a count of arguments: the member's declared arity (or
-   * within it and the optional arguments its class declares for it), except
-   * for a method which takes any number of arguments
-   * (`BaseFabricValue.isVariadic()`). Where the member is a default
-   * (`BaseFabricValue.isDefaultMethod()`), a user-defined class's method of
-   * the name takes its place.
+   * Calls the method on the receiver. This is the one place which finds a
+   * method, and which knows how each kind takes its arguments:
    *
-   * @param {BaseFabricValue} receiver The receiver.
-   * @param {number} count How many arguments it is to be called with.
-   * @returns {Function} The member, to call with the receiver as `this`.
-   * @throws {FlanRuntimeError} Thrown if the receiver lacks the method or
-   *   the count is wrong.
-   */
-  methodFor(receiver, count) {
-    const method = /** @type {*} */ (receiver)[this.#member];
-
-    // Every member of the model protocol is a method.
-    if ((typeof method !== 'function')
-        || (this.#mayBeDefault && BaseFabricValue.isDefaultMethod(method))) {
-      const user = this.#userMethodElseNull(receiver);
-
-      if (user !== null) {
-        // A user-defined class's method, which checks its own arguments.
-        return (/** @type {Array<*>} */ ...args) => user.call(args);
-      } else if (typeof method === 'function') {
-        // The default itself.
-        this.#checkCount(method, count);
-        return method;
-      } else if (receiver instanceof SuperReceiver) {
-        throw FlanRuntimeError.superLacksMethod(
-          receiver.superclass.classNameString, this.#name);
-      }
-
-      throw this.#missingMethod(receiver);
-    }
-
-    this.#checkCount(method, count);
-
-    return method;
-  }
-
-  /**
-   * Calls the method on the receiver with positional and keyword arguments:
-   * gets the member and checks the positional arguments' count (see
-   * {@link #methodFor}), checks that the member takes keyword arguments and
-   * each keyword given (see `BaseFabricValue.keywordArgsOf()`, which
-   * also describes how they are passed), and calls it. A call with no
-   * keyword arguments (an empty map counting as none) is a plain call.
+   * * A user-defined class's method takes them as `FabricFunction.call()` does,
+   *   and checks them itself. Where the receiver's member is a default (see
+   *   `BaseFabricValue.isDefaultMethod()`), such a method takes its place.
+   * * Any other method is a member of the receiver. One which takes any number
+   *   of arguments (see `BaseFabricValue._prot_variadic()`) takes them as one
+   *   array, and checks their count itself. The rest take each as a JS
+   *   argument, once their count is found to be one that they take. The keyword
+   *   arguments, if any, are checked against those which the member takes (see
+   *   `BaseFabricValue.keywordArgsOf()`), and come last.
+   *
+   * It's all one method, and not one which calls others for its parts, since
+   * every level of a recursion holds it on the engine's stack: see the manual's
+   * limit on recursion depth.
    *
    * @param {BaseFabricValue} receiver The receiver.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
-   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, from each keyword's name to its value.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, from each keyword's name to its value; or `null` (the
+   *   default) for none, as an empty map is.
    * @param {?CallSite} [site] The site to record as the call is made, once the
    *   receiver is found to have the method (see `Frames`), or `null` (the
    *   default) for a caller which records its own.
    * @returns {?BaseFabricValue} What the method returns.
-   * @throws {FlanRuntimeError} Thrown if the receiver lacks the method,
-   *   the count is wrong, the method takes no keyword arguments or not one of
-   *   those given, or by the method.
+   * @throws {FlanRuntimeError} Thrown if the receiver lacks the method, if the
+   *   method doesn't take as many arguments or one of the keywords, or by the
+   *   method.
    */
-  invoke(receiver, args, keywords, site = null) {
-    const member = /** @type {*} */ (receiver)[this.#member];
+  invoke(receiver, args, keywords = null, site = null) {
+    let self   = receiver;
+    let member = /** @type {*} */ (receiver)[this.#member];
 
+    // Every member of the model protocol is a method.
     if ((typeof member !== 'function')
         || (this.#mayBeDefault && BaseFabricValue.isDefaultMethod(member))) {
       const user = this.#userMethodElseNull(receiver);
@@ -152,15 +122,34 @@ export class MethodCaller {
 
         return user.call(args, keywords);
       }
+
+      if (receiver instanceof SuperReceiver) {
+        // One of the methods every value has: `this`'s own. If it's a default,
+        // it's that itself, and not what `this`'s class overrides it with.
+        self   = receiver.self;
+        member = /** @type {*} */ (self)[this.#member];
+      }
+
+      if (typeof member !== 'function') {
+        throw this.#missingMethod(receiver);
+      }
     }
 
-    const method = this.methodFor(receiver, args.length);
+    const isVariadic = BaseFabricValue.isVariadic(member);
+
+    if (!isVariadic) {
+      this.#checkCount(member, args.length);
+    }
 
     if (site !== null) {
       FRAMES.callSite = site;
     }
 
-    return this.#apply(receiver, method, args, keywords);
+    if ((keywords !== null) && (keywords.size !== 0)) {
+      return this.#callWithKeywords(self, member, args, keywords);
+    }
+
+    return isVariadic ? member.call(self, args) : member.apply(self, args);
   }
 
   /**
@@ -194,22 +183,75 @@ export class MethodCaller {
 
   /**
    * Calls a member of the model protocol, its positional arguments' count
-   * checked, with positional and keyword arguments: checks that the member
-   * takes keyword arguments and each keyword given, and calls it.
+   * checked, with keyword arguments, checking that it takes each.
    *
    * @param {BaseFabricValue} receiver The receiver.
-   * @param {Function} method The member.
+   * @param {Function} member The member.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments.
+   *   arguments, at least one.
    * @returns {?BaseFabricValue} What the method returns.
    */
-  #apply(receiver, method, args, keywords) {
-    if (keywords.size === 0) {
-      return method.apply(receiver, args);
+  #callWithKeywords(receiver, member, args, keywords) {
+    this.#checkKeywords(receiver, member, keywords);
+
+    if (BaseFabricValue.isVariadic(member)) {
+      return member.call(receiver, args, keywords);
     }
 
-    const accepted = BaseFabricValue.keywordArgsOf(method);
+    // The keyword arguments come right after the last positional argument, with
+    // `undefined` for each optional one left out.
+    /** @type {Array<*>} */
+    const full  = [...args];
+    const slots = member.length + BaseFabricValue.optArgsOf(member);
+
+    while (full.length < slots) {
+      full.push(undefined);
+    }
+
+    full.push(keywords);
+
+    return member.apply(receiver, full);
+  }
+
+  /**
+   * Checks that a member of the model protocol takes a count of arguments: its
+   * declared arity, or up to as many more as its class says are optional.
+   *
+   * @param {Function} member The member, which doesn't take any number of them.
+   * @param {number} count How many arguments it is to be called with.
+   * @throws {FlanRuntimeError} Thrown if the count is wrong.
+   */
+  #checkCount(member, count) {
+    const arity = member.length;
+
+    if (count === arity) {
+      return;
+    }
+
+    const opt = BaseFabricValue.optArgsOf(member);
+
+    if ((count < arity) || (count > (arity + opt))) {
+      const name = this.#name;
+
+      throw (opt === 0)
+        ? FlanRuntimeError.methodArgCount(name, arity, count)
+        : FlanRuntimeError.methodArgCountRange(name, arity, arity + opt, count);
+    }
+  }
+
+  /**
+   * Checks that a member of the model protocol takes the keyword arguments
+   * given (see `BaseFabricValue.keywordArgsOf()`).
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {Function} member The member.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, at least one.
+   * @throws {FlanRuntimeError} Thrown if it takes none, or not one of those.
+   */
+  #checkKeywords(receiver, member, keywords) {
+    const accepted = BaseFabricValue.keywordArgsOf(member);
 
     if (accepted === undefined) {
       throw this.#noKeyword(receiver,
@@ -220,46 +262,6 @@ export class MethodCaller {
           throw this.#noKeyword(receiver, BaseFabricValue.keysNotTaken(
             keywords.keys(), (k) => accepted.includes(k)));
         }
-      }
-    }
-
-    /** @type {Array<*>} */
-    const full = [...args];
-
-    if (!BaseFabricValue.isVariadic(method)) {
-      // The keyword arguments come right after the last positional
-      // argument, with `undefined` for each optional one left out.
-      const slots = method.length + BaseFabricValue.optArgsOf(method);
-
-      while (full.length < slots) {
-        full.push(undefined);
-      }
-    }
-
-    full.push(keywords);
-
-    return method.apply(receiver, full);
-  }
-
-  /**
-   * Checks that a member of the model protocol takes a count of arguments.
-   *
-   * @param {Function} method The member.
-   * @param {number} count How many arguments it is to be called with.
-   * @throws {FlanRuntimeError} Thrown if the count is wrong.
-   */
-  #checkCount(method, count) {
-    if (!BaseFabricValue.isVariadic(method)) {
-      const arity = method.length;
-      const opt   = BaseFabricValue.optArgsOf(method);
-
-      if ((count < arity) || (count > (arity + opt))) {
-        const name = this.#name;
-
-        throw (opt === 0)
-          ? FlanRuntimeError.methodArgCount(name, arity, count)
-          : FlanRuntimeError.methodArgCountRange(
-            name, arity, arity + opt, count);
       }
     }
   }
@@ -289,7 +291,7 @@ export class MethodCaller {
       const name      = this.#name;
 
       return /** @type {*} */ ({
-        call: (/** @type {Array<BaseFabricValue>} */ args,
+        call: (/** @type {ReadonlyArray<BaseFabricValue>} */ args,
             /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
           forwarder.forward(name, args, keywords ?? MethodCaller.#NO_KEYWORDS)
       });
@@ -301,58 +303,30 @@ export class MethodCaller {
   }
 
   /**
-   * Gets the method a call on `super` calls (see `SuperReceiver`), by this
-   * caller's name: the superclass's construction, for `super(<args>)` (the
-   * method `op new`) in an object's code; the superclass's method for
-   * `this`; or one of the methods every value has, called on `this` itself
-   * (a default as it is, which `this`'s own class may override).
+   * Gets the method of the superclass which a call on `super` calls (see
+   * `SuperReceiver`), by this caller's name: the superclass's construction, for
+   * `super(<args>)` (the method `op new`) in an object's code; or the
+   * superclass's method for `this`. A method which every value has is not one
+   * of these (see {@link #invoke}).
    *
    * @param {SuperReceiver} receiver The receiver.
    * @returns {?import('@this/data-model').FabricFunction} The method (or
-   *   what is called as one), or `null` if there is none.
+   *   what is called as one), or `null` if the superclass has none.
    */
   #superMethodElseNull(receiver) {
     const self = receiver.self;
-    /** @type {ReadonlyMap<string, BaseFabricValue>} */
-    const none = MethodCaller.#NO_KEYWORDS;
 
     if ((this.#name === SuperConstruction.NEW_METHOD)
         && (self instanceof FabricUserObject)) {
       return /** @type {*} */ ({
-        call: (/** @type {Array<BaseFabricValue>} */ args,
+        call: (/** @type {ReadonlyArray<BaseFabricValue>} */ args,
             /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
           SuperConstruction.superConstruct(self, receiver.superclass, args,
-            keywords ?? none)
+            keywords ?? MethodCaller.#NO_KEYWORDS)
       });
     }
 
-    const user = receiver.methodElseNull(this.#name);
-
-    if (user !== null) {
-      return user;
-    }
-
-    const method = /** @type {*} */ (self)[this.#member];
-
-    if (typeof method !== 'function') {
-      return null;
-    } else if (BaseFabricValue.isDefaultMethod(method)) {
-      // A default, which no superclass overrides: itself, not `this`'s own
-      // class's override.
-      return /** @type {*} */ ({
-        call: (/** @type {Array<BaseFabricValue>} */ args,
-            /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) => {
-          this.#checkCount(method, args.length);
-          return this.#apply(self, method, args, keywords ?? none);
-        }
-      });
-    }
-
-    return /** @type {*} */ ({
-      call: (/** @type {Array<BaseFabricValue>} */ args,
-          /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
-        this.invoke(self, args, keywords ?? none)
-    });
+    return receiver.methodElseNull(this.#name);
   }
 
   /**
@@ -381,6 +355,11 @@ export class MethodCaller {
    * @returns {FlanRuntimeError} The error.
    */
   #missingMethod(value) {
+    if (value instanceof SuperReceiver) {
+      return FlanRuntimeError.superLacksMethod(
+        value.superclass.classNameString, this.#name);
+    }
+
     const typeName = value.typeName;
     const form     = MethodCaller.#formOf(this.#name);
 

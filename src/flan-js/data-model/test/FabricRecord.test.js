@@ -237,7 +237,7 @@ describe('`with`', () => {
 
   test('lays the pairs over the properties, a later pair winning', () => {
     const result = rec(['a', 1], ['c', 3])._model_with(
-      sym('b'), int(2), str('a'), int(9), sym('b'), int(4));
+      [sym('b'), int(2), str('a'), int(9), sym('b'), int(4)]);
 
     expect(pairsOf(result)).toStrictEqual([['a', 9], ['b', 4], ['c', 3]]);
   });
@@ -245,32 +245,32 @@ describe('`with`', () => {
   test('returns this record, not a copy, where nothing changes', () => {
     const record = rec(['a', 1], ['b', 2]);
 
-    expect(record._model_with()).toBe(record);
-    expect(record._model_with(sym('a'), int(1))).toBe(record);
-    expect(record._model_with(str('b'), int(2), sym('a'), int(1)))
+    expect(record._model_with([])).toBe(record);
+    expect(record._model_with([sym('a'), int(1)])).toBe(record);
+    expect(record._model_with([str('b'), int(2), sym('a'), int(1)]))
       .toBe(record);
-    expect(record._model_with(sym('a'), int(2))).not.toBe(record);
-    expect(record._model_with(sym('z'), int(1))).not.toBe(record);
+    expect(record._model_with([sym('a'), int(2)])).not.toBe(record);
+    expect(record._model_with([sym('z'), int(1)])).not.toBe(record);
   });
 
   test('takes a key alone as that key with no value: this record', () => {
     const record = rec(['a', 1]);
 
-    expect(record._model_with(sym('a'))).toBe(record);
-    expect(record._model_with(str('z'))).toBe(record);
-    expect(() => record._model_with(int(1))).toThrow(
+    expect(record._model_with([sym('a')])).toBe(record);
+    expect(record._model_with([str('z')])).toBe(record);
+    expect(() => record._model_with([int(1)])).toThrow(
       new FlanRuntimeError('Argument 1 of `.with()` must be a `Symbol` or a'
         + ' `String`; got a value of class `Int`.'));
   });
 
   test('throws a runtime error for an odd number of arguments', () => {
-    expect(() => rec()._model_with(sym('a'), int(1), sym('b'))).toThrow(
+    expect(() => rec()._model_with([sym('a'), int(1), sym('b')])).toThrow(
       new FlanRuntimeError(
         'Method `.with()` takes one argument or an even number of them; got 3.'));
   });
 
   test('throws a runtime error for a key of the wrong class', () => {
-    expect(() => rec()._model_with(sym('a'), int(1), int(2), int(3))).toThrow(
+    expect(() => rec()._model_with([sym('a'), int(1), int(2), int(3)])).toThrow(
       new FlanRuntimeError('Argument 3 of `.with()` must be a `Symbol` or a'
         + ' `String`; got a value of class `Int`.'));
   });
@@ -284,7 +284,7 @@ describe('`without`', () => {
 
   test('leaves out the given keys, absent ones being no matter', () => {
     const result = rec(['a', 1], ['b', 2], ['c', 3])._model_without(
-      sym('a'), str('c'), sym('z'));
+      [sym('a'), str('c'), sym('z')]);
 
     expect(pairsOf(result)).toStrictEqual([['b', 2]]);
   });
@@ -292,13 +292,13 @@ describe('`without`', () => {
   test('returns this record, not a copy, where no key given is present', () => {
     const record = rec(['a', 1]);
 
-    expect(record._model_without()).toBe(record);
-    expect(record._model_without(sym('z'), str('y'))).toBe(record);
-    expect(record._model_without(sym('a'))).not.toBe(record);
+    expect(record._model_without([])).toBe(record);
+    expect(record._model_without([sym('z'), str('y')])).toBe(record);
+    expect(record._model_without([sym('a')])).not.toBe(record);
   });
 
   test('throws a runtime error for a key of the wrong class', () => {
-    expect(() => rec(['a', 1])._model_without(sym('a'), int(1))).toThrow(
+    expect(() => rec(['a', 1])._model_without([sym('a'), int(1)])).toThrow(
       new FlanRuntimeError('Argument 2 of `.without()` must be a `Symbol` or a'
         + ' `String`; got a value of class `Int`.'));
   });
@@ -312,7 +312,7 @@ describe('`overlay`', () => {
 
   test('lays the records over this one in order, a later one winning', () => {
     const result = rec(['a', 1], ['b', 2])._model_overlay(
-      rec(['b', 3], ['c', 4]), rec(['c', 5]), rec());
+      [rec(['b', 3], ['c', 4]), rec(['c', 5]), rec()]);
 
     expect(pairsOf(result)).toStrictEqual([['a', 1], ['b', 3], ['c', 5]]);
   });
@@ -322,17 +322,17 @@ describe('`overlay`', () => {
       const record = rec(['a', 1]);
       const empty  = rec();
 
-      expect(record._model_overlay()).toBe(record);
-      expect(record._model_overlay(empty, rec())).toBe(record);
-      expect(empty._model_overlay(empty, record, rec())).toBe(record);
-      expect(empty._model_overlay()).toBe(empty);
-      expect(record._model_overlay(record)).not.toBe(record);
+      expect(record._model_overlay([])).toBe(record);
+      expect(record._model_overlay([empty, rec()])).toBe(record);
+      expect(empty._model_overlay([empty, record, rec()])).toBe(record);
+      expect(empty._model_overlay([])).toBe(empty);
+      expect(record._model_overlay([record])).not.toBe(record);
     });
 
   test('throws a runtime error for an argument that is not a record', () => {
     const array = new FabricArray([]);
 
-    expect(() => rec()._model_overlay(rec(), array)).toThrow(
+    expect(() => rec()._model_overlay([rec(), array])).toThrow(
       new FlanRuntimeError('Argument 2 of `.overlay()` must be a `Record`; got'
         + ' a value of class `Array`.'));
   });
@@ -342,8 +342,8 @@ describe('`overlay`', () => {
     const long  = new FabricRecord(Array.from({ length: count },
       (_unused, i) => /** @type {[string, FabricInt]} */ ([`k${i}`, int(i)])));
 
-    expect(rec(['a', 1])._model_overlay(long).size).toBe(count + 1);
-    expect(long._model_overlay(rec(['a', 1])).size).toBe(count + 1);
+    expect(rec(['a', 1])._model_overlay([long]).size).toBe(count + 1);
+    expect(long._model_overlay([rec(['a', 1])]).size).toBe(count + 1);
   });
 });
 
@@ -367,7 +367,7 @@ describe('`forEach`', () => {
   test('calls the function with each key and value, in key order', () => {
     const calls = [];
     const fn    = new FabricFunction(new FabricIota(-5n, 'f'), 2,
-      (key, value) => {
+      ([key, value]) => {
         const name = /** @type {FabricSymbol} */ (key).string;
         const n    = /** @type {FabricInt} */ (value).value;
 
@@ -396,7 +396,7 @@ describe('the model method `map`', () => {
    * @returns {FabricFunction} The function.
    */
   const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (key, value) => body(/** @type {FabricSymbol} */ (key).string, value));
+    ([key, value]) => body(/** @type {FabricSymbol} */ (key).string, value));
 
   const record = new FabricRecord([
     ['b', FabricInt.from(2)], ['a', FabricInt.from(1)], ['c', FabricInt.from(3)]
@@ -458,7 +458,7 @@ describe('the model method `filter`', () => {
    * @returns {FabricFunction} The function.
    */
   const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (key, value) => body(/** @type {FabricSymbol} */ (key).string, value));
+    ([key, value]) => body(/** @type {FabricSymbol} */ (key).string, value));
 
   const record = new FabricRecord([
     ['b', FabricInt.from(20)], ['a', FabricInt.from(1)], ['c', FabricInt.from(3)]

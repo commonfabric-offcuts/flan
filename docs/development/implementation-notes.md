@@ -700,6 +700,46 @@ per-value face calls execute per input value) and the `lang-*` evaluation
 benchmarks (`lang-return-eval`, `lang-break-eval`, `lang-fn-eval`,
 `lang-class-*`, and `lang-access-eval`).
 
+### How a call gives its arguments
+
+A program can give a call any number of arguments, by a spread of a long array,
+say. In JS, an argument takes room on the engine's stack, and so do all of those
+of every call in progress. So the arguments of a call are kept in an array, from
+where they are evaluated to where they are used, wherever there may be any
+number of them:
+
+* The parts of a program which make calls (`CallExec`, `ApplyExec`, and
+  `SendExec`) each make the array, and give it to `MethodCaller#invoke()`, which
+  finds the method and calls it. That is the one place which can call any
+  method, with any arguments. What a built-in calls for itself, such as the
+  method which a coercion or an operator stands for, takes just one argument, and
+  so `Coercion` and `FabricIntrinsics` (`@this/std-core`) call that member
+  directly.
+* A built-in method which takes any number of arguments, such as `concat`, takes
+  the array. Its class says that it's such a method, with `_prot_variadic()`.
+  Any other takes its arguments as JS arguments, once their count is known to be
+  right.
+* The body of a function takes the array too, and any keyword arguments after it
+  (`FunctionBody`, of `FabricFunction`), whether the function is a program's or a
+  host's. One with a fixed number of arguments can name them, as
+  `([x, y]) => ...`.
+
+The array may be one which is used for more than one call, as it is where every
+argument is a literal, so nothing changes it.
+
+What is on the engine's stack during a call bounds how deep a program can
+recurse (see [recursion on this engine](../limits.md#recursion-on-this-engine)).
+So `invoke()`, and the method `op ()` of a function, do their work without a
+helper which would be in progress during the call. The reverse goes for what is
+done before the call or only in rare cases, as binding the arguments to
+variables is: that's best in a helper, since the variables of a JS function take
+room in its stack frame for as long as it runs. That has a cost for a function
+which nearly always throws. V8 finds which functions to optimize by their loops
+and their returns, and without the binding's loops, such a function's body has
+neither. So an error which goes through many calls takes a little longer.
+Written out in the body, though, the binding makes a recursion go 3% to 12% less
+deep.
+
 ### The options of evaluation
 
 What a program means depends on two things besides its AST, which whatever
