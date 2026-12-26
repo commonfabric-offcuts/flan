@@ -103,6 +103,12 @@ $ fvi --no-read --load-from=selfMade.flan --write-format=compact
 7
 --
 
+# An instance variable whose initializer is a class with no name.
+
+$ flan --eval "$(cat unnamed.flan)"
+1
+--
+
 # The rest of a member class's code runs when it is called, and may use the
 # object's helper functions and any of its instance variables.
 

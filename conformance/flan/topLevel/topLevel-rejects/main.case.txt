@@ -64,6 +64,13 @@ blobDigits.flan:1:4: Expected `[`.
 --
 exit 2
 
+$ flan operandIdent.flan
+--
+stderr:
+operandIdent.flan:1:4: Expected an expression.
+--
+exit 1
+
 $ flan messageName.flan
 --
 stderr:

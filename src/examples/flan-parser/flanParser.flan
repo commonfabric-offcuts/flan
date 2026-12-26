@@ -4887,7 +4887,7 @@ fn argumentProblemOf(side :: Record) :: ?Record {
     // What runs as the member class is made, in which its own name and those of
     // its static members are its own.
     const own     = expr.payload
-    const ownName = { (own[@name]): true }
+    const ownName = { (own[@name] ?? ANONYMOUS_NAME): true }
     const statics = [...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])]
 
     fn messageOf(name, shown) :: ?String => ?(varsByName[name]?
@@ -10056,7 +10056,7 @@ class Parser {
       parseBlock(place, then)
     } else if (text == "{") {
       parseRecord(then)
-    } else if (isIdentForm(at)) {
+    } else if ((kind != @end) && isIdentForm(at)) {
       go(then, readReference(place))
     } else if (text == "#") {
       parseHashForm(place, then)
