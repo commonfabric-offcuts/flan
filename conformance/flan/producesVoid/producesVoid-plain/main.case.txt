@@ -169,6 +169,8 @@ void :: Int
   (text):1:2: Cannot use an expression which produces `void` as the value which a guard checks.
 `${f(void)}`
   (text):1:6: Cannot use an expression which produces `void` as an argument.
+#char(f(void))
+  (text):1:9: Cannot use an expression which produces `void` as an argument.
 if (false) { void + 1 }
   (text):1:14: Cannot use an expression which produces `void` as an operand.
 fn () => [void + 1]

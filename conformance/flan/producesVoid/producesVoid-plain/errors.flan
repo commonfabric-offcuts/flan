@@ -95,6 +95,7 @@ fn errorOf(text :: String) :: String {
   void :: Int
   (void) :: Int
   `${f(void)}`
+  #char(f(void))
   if (false) { void + 1 }
   fn () => [void + 1]
   class A { static fn h() { f(void) }; static public g() => h() }; A
