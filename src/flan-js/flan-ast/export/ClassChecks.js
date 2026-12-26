@@ -1597,8 +1597,11 @@ export class ClassChecks {
       ...context,
       making:  name,
       helpers: new Map([...context.helpers, ...own]),
-      // Its static initialization is its own code, though it runs here.
+      // Its static initialization is its own code, though it runs here, so its
+      // members' names are its own, if of the wrong side.
       shadow:  new Set([...context.shadow, AstWalk.IN_CLASS, Class.THIS_NAME,
+        ...cls.instanceVars.map((/** @type {*} */ v) => v.name),
+        ...cls.instanceFuncs.map((/** @type {*} */ f) => f.name),
         ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
     };
     for (const [i, v] of cls.staticVars.entries()) {
@@ -1779,7 +1782,8 @@ export class ClassChecks {
           ? {
             message: (ivars.get(n.name).memberClass
               ? template.replace('instance variable', 'member class')
-              : template).replace('%', n.name),
+              : template)
+              .replace('%', () => VarRef.referenceTextOf(n.name)),
             span:    n.span ?? where,
             path:    at
           }

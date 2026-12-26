@@ -244,6 +244,27 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'class A { static class D { let D = 1; static { D = 2 } } }'
+--
+stderr:
+(program):1:48: Cannot use instance variable `D` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { let n = 1; static { n } }; static const n = 1 }'
+--
+stderr:
+(program):1:48: Cannot use instance variable `n` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { const n = Int; static let x :: n = 1 }; static const n = Int }'
+--
+stderr:
+(program):1:59: Cannot use instance variable `n` in the class's static code.
+--
+exit 1
+
 $ flan --eval 'class A { class D { static { super() } } }'
 --
 stderr:
@@ -441,6 +462,20 @@ $ flan --eval 'class A { const x; constructor(x) {}; fn h() { x = 1 } }'
 --
 stderr:
 (program):1:48: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("a b") = 1; fn h() { #ident("a b") = 1 } }'
+--
+stderr:
+(program):1:45: Cannot assign to instance variable `#ident("a b")` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("$&") = 1; static { #ident("$&") = 1 } }'
+--
+stderr:
+(program):1:44: Cannot use instance variable `#ident("$&")` in the class's static code.
 --
 exit 1
 

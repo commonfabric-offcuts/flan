@@ -5909,8 +5909,16 @@ class AssignmentChecker {
       })
     }
 
-    const inClass  = { ...scope, (payload[@name]): true }
-    const withVars = withNames(scope, vars)
+    const inClass = { ...scope, (payload[@name]): true }
+
+    // What is bound in its static initialization, where its members' names are
+    // its own, if of the wrong side.
+    const inner = withNames(
+      { ...scope, this: true },
+      [
+        ...vars, ...(payload[@instanceVars] ?? []),
+        ...(payload[@instanceFuncs] ?? [])
+      ])
 
     checkGuards(
       [
@@ -5925,15 +5933,15 @@ class AssignmentChecker {
       const ?guard = var.payload[@guard]
 
       if (guard?) {
-        checkUses(guard, withVars, startOf(guard), making: name, :words)
+        checkUses(guard, inner, startOf(guard), making: name, :words)
       }
     })
 
     const maker = payload[@staticConstructor]
 
     checkUses(
-      maker.payload[@expr], { ...withVars, this: true }, startOf(maker, here),
-      isNested: true, making: name, :words)
+      maker.payload[@expr], inner, startOf(maker, here), isNested: true,
+      making: name, :words)
   }
 
   ---

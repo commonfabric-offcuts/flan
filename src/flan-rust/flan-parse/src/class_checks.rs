@@ -990,10 +990,10 @@ impl<'a> Checker<'a> {
                                 );
                             }
                         }
-                        MemberKind::InstanceVar { .. } | MemberKind::InstanceHelper => {
-                            self.check_outer_ctor_below(name, span, target, class_idx);
-                        }
-                        MemberKind::StaticVar { .. } => {}
+                        // One of its own, if of the wrong side, as noted above.
+                        MemberKind::InstanceVar { .. }
+                        | MemberKind::InstanceHelper
+                        | MemberKind::StaticVar { .. } => {}
                     }
                 }
             }
@@ -1567,8 +1567,13 @@ impl<'a> Checker<'a> {
 
         // 3a. Static variable guards.
         let svar_mark = self.scope.mark();
-        for v in &mcls.static_vars {
+        for v in mcls.instance_vars.iter().chain(&mcls.static_vars) {
             self.scope.push(v.name.clone(), ScopeBinding::Local);
+        }
+        for f in &mcls.instance_funcs {
+            if let Some(ref fn_name) = f.name {
+                self.scope.push(fn_name.clone(), ScopeBinding::Local);
+            }
         }
         let own_sfuncs: HashSet<&FlanStringAtom> = mcls
             .static_funcs
