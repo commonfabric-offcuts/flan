@@ -3,6 +3,7 @@ class Instances {
   const ?none
   let   ?later
   let   guarded :: Int = 2
+  let   maybe   :: ?Int
   const byArgument
 
   class Before {}
@@ -13,7 +14,7 @@ class Instances {
     static public "get seen"() => seen
 
     public all() => [
-      first, none?, later?, guarded, byArgument, Before.name, helper()
+      first, none?, later?, guarded, maybe?, byArgument, Before.name, helper()
     ]
   }
 

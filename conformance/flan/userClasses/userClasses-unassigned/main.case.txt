@@ -286,6 +286,7 @@ $ flan --eval "$(cat assigned.flan)"
       false,
       false,
       2,
+      false,
       4,
       @Before,
       [
@@ -298,6 +299,7 @@ $ flan --eval "$(cat assigned.flan)"
       false,
       true,
       2,
+      false,
       4,
       @Before,
       [
