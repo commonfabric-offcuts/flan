@@ -12,44 +12,44 @@ value.fval:
 $ fvi '{ (it[0]): 1 }' < value.fval
 --
 stderr:
-(program):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+(stdin): (program):1:1-14: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
-exit 2
+exit 1
 
 $ fvi '{ (it): 1 }' < value.fval
 --
 stderr:
-(program):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Array`.
+(stdin): (program):1:1-11: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Array`.
 --
-exit 2
+exit 1
 
 $ fvi '#(`Abc@${it[0]}`)(1)' < value.fval
 --
 stderr:
-(program):1:3: Pickle tag must be a `Symbol`; got a value of class `String`.
+(stdin): (program):1:1-20: Pickle tag must be a `Symbol`; got a value of class `String`.
 --
-exit 2
+exit 1
 
 $ fvi '#(it[0])(1)' < value.fval
 --
 stderr:
-(program):1:3: Pickle tag must be a `Symbol`; got a value of class `Int`.
+(stdin): (program):1:1-11: Pickle tag must be a `Symbol`; got a value of class `Int`.
 --
-exit 2
+exit 1
 
 $ fvi '[hole * (`${it[0]}`)]' < value.fval
 --
 stderr:
-(program):1:10: Hole count must be a positive integer.
+(stdin): (program):1:1-21: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
 --
-exit 2
+exit 1
 
 $ fvi '[hole * (it[0] as Float)]' < value.fval
 --
 stderr:
-(program):1:10: Hole count must be a positive integer.
+(stdin): (program):1:1-25: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.
 --
-exit 2
+exit 1
 
 $ fvi --no-read '[hole * (0)]'
 []
@@ -58,9 +58,9 @@ $ fvi --no-read '[hole * (0)]'
 $ fvi '[hole * (it[0] - 4)]' < value.fval
 --
 stderr:
-(program):1:10: Hole count must be a positive integer.
+(stdin): (program):1:1-20: Argument 1 of `.emptyArray()` must not be negative; got `-3`.
 --
-exit 2
+exit 1
 
 $ fvi '[(it[5])]' < value.fval
 --
@@ -155,7 +155,7 @@ exit 2
 $ flan --eval 'const r = {}; [1, r[@a], 2]'
 --
 stderr:
-(program):1:5: Cannot use an expression which produces `void` as a method argument.
+(program):1:19-23: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -169,7 +169,7 @@ exit 1
 $ flan --eval 'const r = {}; [0: r[@a]]'
 --
 stderr:
-(program):1:5: Cannot use an expression which produces `void` as a method argument.
+(program):1:19-23: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

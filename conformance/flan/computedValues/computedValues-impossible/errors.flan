@@ -87,3 +87,8 @@ fn errorOf(text :: String) :: String {
 const long = `${"a", minWidth: 1025}`
 
 stdout.printStr(`${errorOf(`{ ("${long}"): 1 }`)}\n`)
+stdout.printStr(`${errorOf(`#.m(("${long}"): 1)`)}\n`)
+
+// A record may do without one which has `delete` or an optional value.
+stdout.printStr(`${errorOf(`{ ("${long}"): delete }`)}\n`)
+stdout.printStr(`${errorOf(`{ ("${long}"): ?x }`)}\n`)

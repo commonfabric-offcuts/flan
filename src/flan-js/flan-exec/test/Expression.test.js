@@ -1059,8 +1059,8 @@ describe('calls', () => {
     ${'pair(1, (value[@x]))'} | ${'`value[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
     ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
     ${'pair([value[@x]], 1)'} | ${'`value[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
-    ${'pair(...1)'}         | ${'`1`: Cannot convert a value of class `Int` to class `Array`.'}
-    ${'pair(...[1, hole])'} | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
+    ${'pair(...(0 + 1))'}   | ${'`0 + 1`: Cannot convert a value of class `Int` to class `Array`.'}
+    ${'pair(...[1, hole, ...[]])'} | ${'`[1, hole, ...[]]`: Arguments must not have holes; index 1 is a hole.'}
     ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of class `Array`.'}
     ${'pair.length'}        | ${'`pair.length`: Cannot get `.length` of `pair`: it has no such getter.'}
     ${'pair[0]'}            | ${'`pair[0]`: Cannot index `pair`: it has no method `op []`.'}
@@ -1272,8 +1272,8 @@ describe('arguments and keys', () => {
       ${'arr.f(...s)'}                  | ${'`s`: Cannot convert a value of class `Symbol` to class `Array`.'}
       ${'arr.hash(...r)'}               | ${'`arr.hash(...r)`: Method `.hash()` takes 1 argument; got 2.'}
       ${'arr.f(...i)'}                  | ${'`i`: Cannot convert a value of class `Int` to class `Array`.'}
-      ${'arr.f(...[hole])'}             | ${'`[hole]`: Arguments must not have holes; index 0 is a hole.'}
-      ${'arr.f(1, ...[1, hole * 9])'}   | ${'`(1, ...[1, hole * 9])`: Arguments must not have holes; index 2 is a hole.'}
+      ${'arr.f(...[...[hole]])'}        | ${'`[...[hole]]`: Arguments must not have holes; index 0 is a hole.'}
+      ${'arr.f(1, ...[1, hole * (9)])'} | ${'`(1, ...[1, hole * (9)])`: Arguments must not have holes; index 2 is a hole.'}
       ${'arr.f(...[...arr, hole])'}     | ${'`[...arr, hole]`: Arguments must not have holes; index 3 is a hole.'}
       ${'arr.f(...arr[@x])'}             | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
       ${'arr.f(...q)'}                  | ${'`q`: Unbound variable: `q`.'}
@@ -1289,10 +1289,10 @@ describe('arguments and keys', () => {
       text                                | message
       ${'arr.f(...arr[@x], arr[@y])'}       | ${'`arr[@x]`:'}
       ${'arr.f(arr[@x], ...arr[@y])'}       | ${'`arr[@x]`:'}
-      ${'arr.f(1, ...[hole], arr[@y])'}    | ${'`arr[@y]`: Index must be an `Int`; got a value of class `Symbol`.'}
-      ${'arr.f(...i, ...[hole])'}         | ${'`i`: Cannot convert a value of class `Int` to class `Array`.'}
+      ${'arr.f(1, ...[...[hole]], arr[@y])'} | ${'`arr[@y]`: Index must be an `Int`; got a value of class `Symbol`.'}
+      ${'arr.f(...i, ...[...[hole]])'}    | ${'`i`: Cannot convert a value of class `Int` to class `Array`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of class `Array`.'}
-      ${'(1).hash(...[1, hole])'}    | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
+      ${'(1).hash(...[1, hole, ...[]])'} | ${'`[1, hole, ...[]]`: Arguments must not have holes; index 1 is a hole.'}
     `('arguments are evaluated in order, then checked, before the call: $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
@@ -1305,7 +1305,7 @@ describe('arguments and keys', () => {
       expect(() => prepare('[1].hash(...big)')
         .evaluate(environment))
         .toThrow('Method `.hash()` takes 1 argument; got 1000000.');
-      expect(() => run('arr.hash(1, ...[hole * 4000000000])', bindings))
+      expect(() => run('arr.hash(1, ...[hole * (4000000000)])', bindings))
         .toThrow('Arguments must not have holes; index 1 is a hole.');
     });
   });

@@ -61,24 +61,24 @@ w
 # `.with()` or `.without()`; so is one that would make the array too long.
 #
 
-$ fvi --no-read '[1, (-1): 2]'
+$ fvi --no-read '[1, (0 - 1): 2]'
 --
 stderr:
-(program):1:1-12: Argument 1 of `.with()` must not be negative; got `-1`.
+(program):1:1-15: Argument 1 of `.with()` must not be negative; got `-1`.
 --
 exit 1
 
-$ fvi --no-read '[1, ("a"): hole]'
+$ fvi --no-read '[1, (`a`): hole]'
 --
 stderr:
 (program):1:1-16: Argument 1 of `.without()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read '[1, (4294967295): 2]'
+$ fvi --no-read '[1, (4294967294 + 1): 2]'
 --
 stderr:
-(program):1:1-20: Array too long: more than 4294967295 elements.
+(program):1:1-24: Array too long: more than 4294967295 elements.
 --
 exit 1
 

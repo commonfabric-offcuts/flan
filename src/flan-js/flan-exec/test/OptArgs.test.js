@@ -207,9 +207,9 @@ describe('calls with spread arguments', () => {
     ${'{}.with(...xs, ...xs)'}             | ${1}
     ${'{}.with(?v(), ...[@a, x], ...xs)'}  | ${3}
     ${'{}.with(?x, 2)'}                    | ${1}
-    ${'{}.with(@a, x, ...[hole], 2)'}      | ${null}
+    ${'{}.with(@a, x, ...[...[hole]], 2)'} | ${null}
   `('locates an error about an argument: $text', ({ text, position }) => {
-    const where   = (position === null) ? '(@a, x, ...[hole], 2)' : text;
+    const where   = (position === null) ? '(@a, x, ...[...[hole]], 2)' : text;
     const prelude = `${markFor('v', text)}fn v() { }; `
       + `${markFor('x', text)}const x = 1; `
       + `${markFor('xs', text)}const xs = [3, 4]; `;

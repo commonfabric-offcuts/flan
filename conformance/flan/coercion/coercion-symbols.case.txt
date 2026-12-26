@@ -195,16 +195,16 @@ exit 1
 $ fvi --no-read '[...@ab]'
 --
 stderr:
-(program):1:5-7: Cannot convert a value of class `Symbol` to class `Array`.
+(program):1:5: Cannot convert a value of class `Symbol` to class `Array`.
 --
-exit 1
+exit 2
 
 $ fvi --no-read '{ ...@ab }'
 --
 stderr:
-(program):1:6-8: Cannot convert a value of class `Symbol` to class `Record`.
+(program):1:6: Cannot convert a value of class `Symbol` to class `Record`.
 --
-exit 1
+exit 2
 
 #
 # The right-hand side is an expression, and not a guard, so it has no `?`.

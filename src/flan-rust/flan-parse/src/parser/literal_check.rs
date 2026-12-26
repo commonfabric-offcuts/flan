@@ -42,7 +42,7 @@ impl Parser<'_> {
                 }
                 CallArg::Keyword(arg) => {
                     if let RecordKey::Computed(key) = &arg.key {
-                        self.check_key(key)?;
+                        self.check_key(key, matches!(arg.value, KeywordArgValue::Expr(_)))?;
                     }
                     if let KeywordArgValue::Expr(value) = &arg.value
                         && is_message
@@ -114,7 +114,7 @@ impl Parser<'_> {
         self.check_not_void(expr, METHOD_ARGUMENT)?;
         match expr.literal_value() {
             Some(value) if !part.types().contains(&value.value_type()) => {
-                Err(self.impossible(part.wrong_class(value.class_name()), expr))
+                Err(self.impossible(*part.wrong_class(value.class_name()), expr))
             }
             _ => Ok(()),
         }
@@ -134,7 +134,7 @@ impl Parser<'_> {
             match entry {
                 RecordEntry::Pair(pair) => {
                     if let RecordKey::Computed(key) = &pair.key {
-                        self.check_key(key)?;
+                        self.check_key(key, matches!(pair.value, RecordValue::Expr(_)))?;
                     }
                     if let RecordValue::Expr(value) = &pair.value {
                         self.check_not_void(value, METHOD_ARGUMENT)?;
@@ -154,7 +154,7 @@ impl Parser<'_> {
         if let Some(value) = &value {
             value
                 .check_converts_to_array()
-                .map_err(|problem| self.impossible(problem, expr))?;
+                .map_err(|problem| self.impossible(*problem, expr))?;
         }
         Ok(value)
     }
@@ -193,18 +193,20 @@ impl Parser<'_> {
                 let problem = Problem::IndexNotInt {
                     class_name: FlanStringAtom::from(other.class_name()),
                 };
-                Err(self.impossible(Box::new(problem), expr))
+                Err(self.impossible(problem, expr))
             }
         }
     }
 
     /// Checks the key of a record's entry, or a keyword, which is an expression in parentheses.
-    fn check_key(&self, expr: &Expr) -> Result<(), ParseError> {
+    /// Unless `is_set`, the entry is one with `delete` or an optional value, and a key which the
+    /// record may not have may be too long for one.
+    fn check_key(&self, expr: &Expr, is_set: bool) -> Result<(), ParseError> {
         self.check_not_void(expr, METHOD_ARGUMENT)?;
         match expr.literal_value() {
             None | Some(Value::Symbol(_)) => Ok(()),
             Some(Value::String(name)) => {
-                if name.code_point_len() <= MAX_SYMBOL_LENGTH {
+                if !is_set || name.code_point_len() <= MAX_SYMBOL_LENGTH {
                     Ok(())
                 } else {
                     Err(self.syn(SyntaxError::symbol_too_long(
@@ -217,7 +219,7 @@ impl Parser<'_> {
                 let problem = Problem::RecordKeyWrongClass {
                     class_name: FlanStringAtom::from(other.class_name()),
                 };
-                Err(self.impossible(Box::new(problem), expr))
+                Err(self.impossible(problem, expr))
             }
         }
     }
@@ -245,7 +247,7 @@ impl Parser<'_> {
             let problem = Problem::VoidUsed {
                 use_desc: FlanStringAtom::from(use_desc),
             };
-            Err(self.impossible(Box::new(problem), expr))
+            Err(self.impossible(problem, expr))
         } else {
             Ok(())
         }
@@ -258,7 +260,7 @@ impl Parser<'_> {
             None => Ok(()),
             Some(value) => value
                 .check_converts_to_record()
-                .map_err(|problem| self.impossible(problem, expr)),
+                .map_err(|problem| self.impossible(*problem, expr)),
         }
     }
 
@@ -271,9 +273,9 @@ impl Parser<'_> {
     }
 
     #[cold]
-    fn impossible(&self, problem: Box<Problem>, expr: &Expr) -> ParseError {
+    fn impossible(&self, problem: Problem, expr: &Expr) -> ParseError {
         self.syn(SyntaxError::impossible_literal(
-            *problem,
+            problem,
             self.loc_of_span(expr.span()),
         ))
     }

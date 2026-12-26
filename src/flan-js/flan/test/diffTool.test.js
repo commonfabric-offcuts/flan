@@ -188,7 +188,9 @@ describe('comparing builds of `flan`', () => {
     const smallest     = await new Minimizer(difference,
       (item, mode) => differ.compareOne(item, mode)).run();
 
-    expect(Utf8.decode(smallest.item.bytes)).toMatch(/^\(?\w+\/0\)?$/);
+    // A division by zero, or a `throw` of the error which one is.
+    expect(Utf8.decode(smallest.item.bytes)).toMatch(
+      /^(?:\(?\w+\/0\)?|throw#core\.problem\.DivisionByZero@1\{\})$/);
     expect(smallest.kind).toBe(difference.kind);
   });
 });

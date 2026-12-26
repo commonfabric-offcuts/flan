@@ -4,10 +4,11 @@
 # `void` is the expression which produces `void` everywhere, a record entry's
 # value included, so where a value is required (inside a part or a payload's
 # parentheses, as a method argument, as a key's part, as a record entry's
-# value) it is the runtime error for an expression which produces none. A
-# hole count has no meaning in a record, so `hole * 2` there stops at the `*`.
-# And a record literal with neither parts nor `delete` entries still has a
-# duplicate key as a syntax error, beside one with a `delete` entry too.
+# value) it is the error for an expression which produces none, and in a literal,
+# a syntax error. A hole count has no meaning in a record, so `hole * 2` there
+# stops at the `*`. And a record literal with neither parts nor `delete` entries
+# still has a duplicate key as a syntax error, beside one with a `delete` entry
+# too.
 #
 
 null.fval:
@@ -17,23 +18,23 @@ null
 $ fvi '{ a: (void) }' < null.fval
 --
 stderr:
-(stdin): (program):1:7-10: Cannot use an expression which produces `void` as a method argument.
+(program):1:7: Cannot use an expression which produces `void` as a method argument.
 --
-exit 1
+exit 2
 
 $ fvi '[(void)]' < null.fval
 --
 stderr:
-(stdin): (program):1:3-6: Cannot use an expression which produces `void` as a method argument.
+(program):1:3: Cannot use an expression which produces `void` as a method argument.
 --
-exit 1
+exit 2
 
 $ fvi '#T@1(void)' < null.fval
 --
 stderr:
-(stdin): (program):1:6-9: Cannot use an expression which produces `void` as a method argument.
+(program):1:6: Cannot use an expression which produces `void` as a method argument.
 --
-exit 1
+exit 2
 
 $ fvi '[1].f(void)' < null.fval
 --
@@ -45,9 +46,9 @@ exit 1
 $ fvi '{ (void): 1 }' < null.fval
 --
 stderr:
-(stdin): (program):1:4-7: Cannot use an expression which produces `void` as a method argument.
+(program):1:4: Cannot use an expression which produces `void` as a method argument.
 --
-exit 1
+exit 2
 
 $ fvi '{ a: hole * 2 }' < null.fval
 --
@@ -71,22 +72,22 @@ stderr:
 exit 2
 
 #
-# `void` as a record entry's value is the expression, so the runtime error.
+# `void` as a record entry's value is the expression, so the same error.
 #
 
 $ fvi '{ a: 1, b: void }' < null.fval
 --
 stderr:
-(stdin): (program):1:12-15: Cannot use an expression which produces `void` as a method argument.
+(program):1:12: Cannot use an expression which produces `void` as a method argument.
 --
-exit 1
+exit 2
 
 $ fvi '{ ...{ a: 1, b: 2 }, b: void }' < null.fval
 --
 stderr:
-(stdin): (program):1:25-28: Cannot use an expression which produces `void` as a method argument.
+(program):1:25: Cannot use an expression which produces `void` as a method argument.
 --
-exit 1
+exit 2
 
 #
 # `delete` anywhere but as a record entry's value is a syntax error.

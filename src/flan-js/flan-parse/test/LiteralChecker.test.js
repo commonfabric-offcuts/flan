@@ -42,6 +42,10 @@ describe('a literal of which no value can be made', () => {
     expect(() => parse(`{ ("${'a'.repeat(1025)}"): 1 }`))
       .toThrow('1:4: `symbol` too long: more than 1024 code points.');
     expect(() => parse(`{ ("${'a'.repeat(1024)}"): 1 }`)).not.toThrow();
+    // The record may be without these.
+    expect(() => parse(`{ ("${'a'.repeat(1025)}"): ?x }`)).not.toThrow();
+    expect(() => parse(`{ ("${'a'.repeat(1025)}"): delete }`)).not.toThrow();
+    expect(() => parse(`f(("${'a'.repeat(1025)}"): ?x)`)).not.toThrow();
   });
 });
 
@@ -52,7 +56,8 @@ describe('a literal whose value can be made, or may be', () => {
     '[hole * 4294967295]', '[4294967294: x]', '[(0): ?void]', '[?void]',
     '[void ?? 1]', '[(void) ?? 1]', '[void?]', '[..."ab"]', '[...{ a: 1 }]',
     '[...#0x[01]]', '{ a: 1, ("a"): 2 }', '{ a: ?void }',
-    '{ ...[{ key: @a, value: 1 }] }', 'f(void)', 'f(...[1])', '`$quote{1}`'
+    '{ ...[{ key: @a, value: 1 }] }', 'f(void)', 'f(...[1])',
+    '[block k {}]', '`$quote{1}`'
   ])('is no syntax error: `%s`', (text) => {
     expect(() => parse(text)).not.toThrow();
   });

@@ -138,6 +138,9 @@ fn () => #quant(m: "x")
 `${1, (3): 1}`
   (text):1:8: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 (text):1:4: `symbol` too long: more than 1024 code points.
+(text):1:6: `symbol` too long: more than 1024 code points.
+none
+none
 --
 
 #

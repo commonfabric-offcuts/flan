@@ -19,10 +19,10 @@ true
 # An argument spread's array may not have holes, for `array` as for any call.
 #
 
-$ fvi --no-read 'intrinsics.array(...[1, hole])'
+$ fvi --no-read 'intrinsics.array(...[1, hole, ...[]])'
 --
 stderr:
-(program):1:21-29: Arguments must not have holes; index 1 is a hole.
+(program):1:21-36: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 

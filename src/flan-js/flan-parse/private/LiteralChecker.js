@@ -65,7 +65,7 @@ export class LiteralChecker {
         const { computedKey, key, value } = arg;
 
         if (computedKey !== null) {
-          this.#checkKey(computedKey);
+          this.#checkKey(computedKey, !(value instanceof OptItem));
         } else if (key === null) {
           this.#checkSpread(value, 'record');
           continue;
@@ -156,7 +156,7 @@ export class LiteralChecker {
       const [key, value] = entry;
 
       if (key instanceof NodeBox) {
-        this.#checkKey(key.node);
+        this.#checkKey(key.node, value instanceof NodeBox);
       }
 
       this.#checkNotVoid((value instanceof NodeBox) ? value.node : value);
@@ -213,15 +213,18 @@ export class LiteralChecker {
    * parentheses.
    *
    * @param {*} node The key's expression.
+   * @param {boolean} isSet Whether the record is sure to have the key, as it is
+   *   not for an entry with `delete` or an optional value. A key which it may
+   *   not have may be too long for one.
    */
-  #checkKey(node) {
+  #checkKey(node, isSet) {
     this.#checkNotVoid(node);
     this.#checkLiteral(node, (value) => {
       const name = FabricRecord.keyNameElseNull(value);
 
       if (name === null) {
         throw FlanRuntimeError.recordKeyWrongClass(value.className);
-      } else if (FabricSymbol.isTooLong(name)) {
+      } else if (isSet && FabricSymbol.isTooLong(name)) {
         throw FlanSyntaxError.symbolTooLong(
           FabricSymbol.MAX_LENGTH, this.#locationOf(node.span));
       }
@@ -258,9 +261,10 @@ export class LiteralChecker {
    * @param {string} [use] What an error says the place is.
    */
   #checkNotVoid(node, use = 'a method argument') {
-    // `void` is the empty block, which nothing else is.
+    // `void` is the empty block, with no breaker.
     if ((node?.kind === 'block') && (node.statements.length === 0)
-        && (node.vars.length === 0) && (node.result === null)) {
+        && (node.vars.length === 0) && (node.funcs.length === 0)
+        && (node.result === null) && (node.breakerName === null)) {
       throw FlanSyntaxError.impossibleLiteral(
         FlanRuntimeError.voidFor(use), this.#locationOf(node.span));
     }

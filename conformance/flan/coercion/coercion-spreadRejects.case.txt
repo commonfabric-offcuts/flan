@@ -72,16 +72,16 @@ exit 1
 $ fvi --no-read '[...(2 + 3)]'
 --
 stderr:
-(program):1:5: Cannot convert a value of class `Int` to class `Array`.
+(program):1:6-10: Cannot convert a value of class `Int` to class `Array`.
 --
-exit 2
+exit 1
 
 $ fvi --no-read '{ ...`x` }'
 --
 stderr:
-(program):1:6: Cannot convert a value of class `String` to class `Record`.
+(program):1:6-8: Cannot convert a value of class `String` to class `Record`.
 --
-exit 2
+exit 1
 
 $ flan --eval 'fn f(...xs) => xs; const s = @sym; => f(...s)'
 --

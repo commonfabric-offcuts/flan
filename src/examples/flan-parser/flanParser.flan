@@ -3751,13 +3751,16 @@ Checks the key of a record's entry, or a keyword, which is in parentheses.
 
 * args:
   * node: Its node.
+  * isSet: Whether the record is sure to have the key, as it is not for an entry
+    with `delete` or an optional value. A key which it may not have may be too
+    long for one.
 ---
-fn checkKey(node :: Pickle) :: void {
+fn checkKey(node :: Pickle, isSet :: Boolean) :: void {
   checkPart(node, fn (key) {
-    // This is an error if a record can have no such key.
+    // This is an error if a key can be of no such class.
     const ?value = {}[key]
 
-    return value ?? intrinsics.record(key, 1)
+    return value ?? (isSet ? intrinsics.record(key, 1) : key)
   })
 }
 
@@ -3789,7 +3792,7 @@ Checks the index of an array's indexed entry, which is in parentheses.
 * args:
   * node: Its node.
 ---
-fn checkIndex(node :: Pickle) :: void {
+fn checkIndex(node :: Pickle, -) :: void {
   checkPart(node, fn (index) {
     // This is an error if the index is not an `int`.
     const ?element = [][index]
@@ -3836,7 +3839,8 @@ part.
 
 * args:
   * item: The item, as `piecesOf()` takes it.
-  * checkKey: What to check the node of its key or its index with.
+  * checkKey: What to check its key or its index with, given its node and whether
+    it has a value which is not an optional one.
   * checkOperand: What to check the node of its operand with, if it is a spread.
   * checkValue: What to check the node of its value with.
 ---
@@ -3861,7 +3865,7 @@ fn checkItem(
       checkOperand(operand)
     }
   } else if ({ optPair: true, pairs: true, removals: true }[kind]?) {
-    checkKey(args[0])
+    checkKey(args[0], kind == @pairs)
 
     if (kind == @pairs) {
       checkValue(args[1])
@@ -10874,6 +10878,7 @@ class Parser {
     }
 
     return {
+      ...rules,
       :atEnd,
       atKeyword:    fn (token, ?key) {
         atEnd()
@@ -10950,6 +10955,7 @@ class Parser {
     }
 
     return {
+      ...rules,
       atEnd:        fn () {
         checkProblem()
 
