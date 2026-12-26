@@ -22,25 +22,25 @@ $ flan order.flan
 # of its stretch, in which every value is evaluated first.
 #
 
-$ flan --eval '{ a: 1, (2): stdout.printStr("x") ?? 3, b: stdout.printStr("y") ?? 4 }'
+$ flan --eval 'const n = 2; { a: 1, (n): stdout.printStr("x") ?? 3, b: stdout.printStr("y") ?? 4 }'
 xy
 -- no-newline
 stderr:
-(program):1:1-70: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:14-83: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
-$ flan --eval '{ a: 1, ...{ b: 2 }, (3): 4 }'
+$ flan --eval 'const n = 3; { a: 1, ...{ b: 2 }, (n): 4 }'
 --
 stderr:
-(program):1:22-27: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:35-40: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
-$ flan --eval '(fn (...: k) => k)(a: 1, (2): 3)'
+$ flan --eval 'const n = 2; (fn (...: k) => k)(a: 1, (n): 3)'
 --
 stderr:
-(program):1:19-32: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:32-45: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -49,31 +49,31 @@ exit 1
 # it goes on, and before any comment which follows it.
 #
 
-$ flan --eval 'const r = {}; { ...r, (5): 1 + 2 }'
+$ flan --eval 'const n = 5; const r = {}; { ...r, (n): 1 + 2 }'
 --
 stderr:
-(program):1:23-32: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:36-45: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
-$ flan --eval 'const r = {}; { ...r, (5): r.size, ...r }'
+$ flan --eval 'const n = 5; const r = {}; { ...r, (n): r.size, ...r }'
 --
 stderr:
-(program):1:23-33: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:36-46: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
-$ flan --eval 'const r = {}; { ...r, a: 1, (5): { b: [1] }[@b] /* one */ .length /* two */ , ...r }'
+$ flan --eval 'const n = 5; const r = {}; { ...r, a: 1, (n): { b: [1] }[@b] /* one */ .length /* two */ , ...r }'
 --
 stderr:
-(program):1:23-65: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:36-78: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
-$ flan --eval 'const r = {}; { ...r, (5): "x" as String }'
+$ flan --eval 'const n = 5; const r = {}; { ...r, (n): "x" as String }'
 --
 stderr:
-(program):1:23-40: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:36-53: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 

@@ -72,8 +72,8 @@ export class CharProgramGenerator extends BaseGenerator {
     'const c = #char("m")',
     'const n = 3',
     'const s = "a\u{1f600}\\u{d83d}"',
-    // The content of a `char` which is a literal must be one of a code point.
-    // One given by this may be any.
+    // What a literal cannot have in it is a syntax error if it is a literal
+    // too. What this gives is not one.
     'fn same(x) => x',
     'fn attempt(f) {',
     '  try {',
@@ -175,7 +175,7 @@ export class CharProgramGenerator extends BaseGenerator {
       () => `[${next()}, ${char()}] ${random.pick(['==', ':<:', ':<=>:'])}`
         + ` [${next()}, ${char()}]`,
       () => `{ a: ${char()} }[${next()}]`,
-      () => `{ (${next()}): ${char()} }`,
+      () => `{ (same(${next()})): ${char()} }`,
       () => `s.${random.pick([
         'locate', 'append', 'startsWith', 'endsWith', 'concat', 'split'
       ])}(${char()})`,

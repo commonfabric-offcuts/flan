@@ -200,17 +200,17 @@ stderr:
 --
 exit 1
 
-$ fvi 'fn zero() => 7; zero(...1)' < value.fval
+$ fvi 'fn zero() => 7; zero(...(0 + 1))' < value.fval
 --
 stderr:
-(stdin): (program):1:25: Cannot convert a value of class `Int` to class `Array`.
+(stdin): (program):1:26-30: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
-$ fvi 'fn zero() => 7; zero(...[1, hole])' < value.fval
+$ fvi 'fn zero() => 7; zero(...[1, hole, ...[]])' < value.fval
 --
 stderr:
-(stdin): (program):1:25-33: Arguments must not have holes; index 1 is a hole.
+(stdin): (program):1:25-40: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
@@ -244,10 +244,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'fn zero() => 7; zero(...[1, hole])'
+$ fvi --no-read 'fn zero() => 7; zero(...[1, hole, ...[]])'
 --
 stderr:
-(program):1:25-33: Arguments must not have holes; index 1 is a hole.
+(program):1:25-40: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 

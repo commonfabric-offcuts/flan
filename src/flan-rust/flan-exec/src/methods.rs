@@ -11,8 +11,9 @@ use std::hash::Hash;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::array::MAX_PIECE;
 use flan_data_model::{
-    FabricArray, FabricArrayBuilder, FabricBlob, FabricChar, IntraCompare, MAX_ARRAY_LENGTH,
-    MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    FabricArray, FabricArrayBuilder, FabricBlob, FabricChar, FormPart, IntraCompare,
+    MAX_ARRAY_LENGTH, MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, PairElement, Problem,
+    QuantNumber, RuntimeError, Value, pair_element_keys,
 };
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
@@ -536,61 +537,35 @@ pub(crate) fn builtin_op_as(
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
             BuiltinClass::Record,
         ) => {
-            let mut seen: HashMap<FlanStringAtom, usize> = HashMap::new();
-            let mut out = BTreeMap::new();
-            let key_sym = FlanStringAtom::from("key");
             let val_sym = FlanStringAtom::from("value");
-            for (i, slot) in ArrayView::of_array(val).dense_elements().enumerate() {
-                let elem = slot
-                    .map_err(|hole| array_as_err("Record", format!("element {hole} is a hole")))?;
-                let (k_val, v_val) = match elem {
-                    ValueRef::Data(Value::Record(r)) if r.len() == 2 => {
-                        match (r.get(&key_sym), r.get(&val_sym)) {
-                            (Some(k), Some(v)) => {
-                                (RuntimeValue::Data(k.clone()), RuntimeValue::Data(v.clone()))
-                            }
-                            _ => {
-                                return Err(array_as_err(
-                                    "Record",
-                                    format!("element {i} is not a `{{ key, value }}` record"),
-                                ));
-                            }
-                        }
+            let mut values = Vec::new();
+            let elements = ArrayView::of_array(val).dense_elements().map(|slot| {
+                let (element, value) = match slot? {
+                    ValueRef::Data(data) => {
+                        let value = match data {
+                            Value::Record(r) => r.get(&val_sym).cloned().map(RuntimeValue::Data),
+                            _ => None,
+                        };
+                        (PairElement::of(data), value)
                     }
                     ValueRef::Runtime(RuntimeValue::RuntimeRecord(r)) if r.len() == 2 => {
-                        match (r.get(&key_sym), r.get(&val_sym)) {
-                            (Some(k), Some(v)) => (k.clone(), v.clone()),
-                            _ => {
-                                return Err(array_as_err(
-                                    "Record",
-                                    format!("element {i} is not a `{{ key, value }}` record"),
-                                ));
+                        let value = r.get(&val_sym).cloned();
+                        let element = match r.get(&FlanStringAtom::from("key")) {
+                            Some(RuntimeValue::Data(Value::Symbol(key))) if value.is_some() => {
+                                PairElement::Pair(key.as_atom().clone())
                             }
-                        }
+                            Some(_) if value.is_some() => PairElement::KeyNotSymbol,
+                            _ => PairElement::NotPair,
+                        };
+                        (element, value)
                     }
-                    _ => {
-                        return Err(array_as_err(
-                            "Record",
-                            format!("element {i} is not a `{{ key, value }}` record"),
-                        ));
-                    }
+                    ValueRef::Runtime(_) => (PairElement::NotPair, None),
                 };
-                let RuntimeValue::Data(Value::Symbol(sym)) = k_val else {
-                    return Err(array_as_err(
-                        "Record",
-                        format!("the `key` of element {i} is not a `symbol`"),
-                    ));
-                };
-                let name = sym.into_atom();
-                if let Some(&first) = seen.get(&name) {
-                    return Err(array_as_err(
-                        "Record",
-                        format!("elements {first} and {i} have the same `key`"),
-                    ));
-                }
-                seen.insert(name.clone(), i);
-                out.insert(name, v_val);
-            }
+                values.extend(value);
+                Ok(element)
+            });
+            let keys = pair_element_keys(elements).map_err(|problem| problem_err(*problem))?;
+            let out = keys.into_iter().zip(values).collect();
             Ok(Some(RuntimeValue::from_record_map(out)?))
         }
         _ => Ok(None),
@@ -1348,7 +1323,7 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 1, Some(1), args.len())?;
             let made = match &args[0] {
                 RuntimeValue::Data(content) => FabricChar::from_content(content),
-                other => Err(FabricChar::content_wrong_class(other.class_name().as_ref())),
+                other => Err(FormPart::CharContent.wrong_class(other.class_name().as_ref())),
             };
             match made {
                 Ok(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
@@ -1358,11 +1333,9 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
-                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("pickle tag"),
-                    expected: vec![FlanStringAtom::from("Symbol")],
-                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
-                })));
+                return Err(EvalError::Runtime(problem_err(
+                    *FormPart::PickleTag.wrong_class(args[0].class_name().as_ref()),
+                )));
             };
             Ok(Some(RuntimeValue::from_pickle(
                 tag.as_atom().clone(),
@@ -1372,21 +1345,17 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Intrinsics { .. }, Some("quantFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref unit)) = args[0] else {
-                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("quant unit"),
-                    expected: vec![FlanStringAtom::from("Symbol")],
-                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
-                })));
+                return Err(EvalError::Runtime(problem_err(
+                    *FormPart::QuantUnit.wrong_class(args[0].class_name().as_ref()),
+                )));
             };
             let qval = match &args[1] {
                 RuntimeValue::Data(Value::Int(n)) => QuantNumber::Int(n.clone()),
                 RuntimeValue::Data(Value::Float(f)) => QuantNumber::Float(*f),
                 other => {
-                    return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                        part: FlanStringAtom::from("quant value"),
-                        expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("Float")],
-                        class_name: FlanStringAtom::from(other.class_name().as_ref()),
-                    })));
+                    return Err(EvalError::Runtime(problem_err(
+                        *FormPart::QuantValue.wrong_class(other.class_name().as_ref()),
+                    )));
                 }
             };
             Ok(Some(RuntimeValue::Data(Value::quant(
@@ -1397,18 +1366,14 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Intrinsics { .. }, Some("hashFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
-                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("hash tag"),
-                    expected: vec![FlanStringAtom::from("Symbol")],
-                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
-                })));
+                return Err(EvalError::Runtime(problem_err(
+                    *FormPart::HashTag.wrong_class(args[0].class_name().as_ref()),
+                )));
             };
             let RuntimeValue::Data(Value::Blob(ref payload)) = args[1] else {
-                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("hash payload"),
-                    expected: vec![FlanStringAtom::from("Blob")],
-                    class_name: FlanStringAtom::from(args[1].class_name().as_ref()),
-                })));
+                return Err(EvalError::Runtime(problem_err(
+                    *FormPart::HashPayload.wrong_class(args[1].class_name().as_ref()),
+                )));
             };
             Ok(Some(RuntimeValue::Data(Value::hash(
                 tag.as_atom().clone(),
@@ -1418,11 +1383,9 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Intrinsics { .. }, Some("message")) => {
             check_arg_count(name, 2, Some(3), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref msg_name)) = args[0] else {
-                return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("message name"),
-                    expected: vec![FlanStringAtom::from("Symbol")],
-                    class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
-                })));
+                return Err(EvalError::Runtime(problem_err(
+                    *FormPart::MessageName.wrong_class(args[0].class_name().as_ref()),
+                )));
             };
             if !matches!(
                 &args[1],

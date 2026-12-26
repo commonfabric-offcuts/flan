@@ -6,80 +6,80 @@
 # positional arguments with a hole.
 #
 
-$ fvi --no-read '#.(1)()'
+$ fvi --no-read '#.(0 + 1)()'
 --
 stderr:
-(program):1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
+(program):1:1-11: Message name must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read '#.("m")()'
+$ fvi --no-read '#.(`m`)()'
 --
 stderr:
 (program):1:1-9: Message name must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read '#.m(void)'
+$ fvi --no-read '#.m({}[@a])'
 --
 stderr:
-(program):1:5-8: Cannot use an expression which produces `void` as a message argument.
+(program):1:5-10: Cannot use an expression which produces `void` as a message argument.
 --
 exit 1
 
-$ fvi --no-read '#.m(k: void)'
+$ fvi --no-read '#.m(k: {}[@a])'
 --
 stderr:
-(program):1:8-11: Cannot use an expression which produces `void` as a keyword argument.
+(program):1:8-13: Cannot use an expression which produces `void` as a keyword argument.
 --
 exit 1
 
-$ fvi --no-read '#.m(...1)'
+$ fvi --no-read '#.m(...(0 + 1))'
 --
 stderr:
-(program):1:8: Cannot convert a value of class `Int` to class `Array`.
+(program):1:9-13: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
-$ fvi --no-read '#.m(...: 1)'
+$ fvi --no-read '#.m(...: (0 + 1))'
 --
 stderr:
-(program):1:10: Cannot convert a value of class `Int` to class `Record`.
+(program):1:11-15: Cannot convert a value of class `Int` to class `Record`.
 --
 exit 1
 
-$ fvi --no-read '#.m((1): 2)'
+$ fvi --no-read '#.m((0 + 1): 2)'
 --
 stderr:
-(program):1:4-11: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
+(program):1:4-15: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read '#.m(1, ...[hole])'
+$ fvi --no-read '#.m(1, ...[hole, ...[]])'
 --
 stderr:
-(program):1:1-17: Arguments must not have holes; index 1 is a hole.
+(program):1:1-24: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
-$ fvi --no-read '#.m(...[hole])'
+$ fvi --no-read '#.m(...[hole, ...[]])'
 --
 stderr:
-(program):1:1-14: Arguments must not have holes; index 0 is a hole.
+(program):1:1-21: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 
-$ fvi --no-read '#.(@m)(1, ...[hole])'
+$ fvi --no-read '#.(@m)(1, ...[hole, ...[]])'
 --
 stderr:
-(program):1:1-20: Arguments must not have holes; index 1 is a hole.
+(program):1:1-27: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
-$ fvi --no-read '#.(@m)(...[hole])'
+$ fvi --no-read '#.(@m)(...[hole, ...[]])'
 --
 stderr:
-(program):1:1-17: Arguments must not have holes; index 0 is a hole.
+(program):1:1-24: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 

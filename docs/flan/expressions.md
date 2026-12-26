@@ -270,6 +270,25 @@ those of the [grammar](./grammar.md#grammar).
   what is in its parentheses is by itself a literal, which must be of one code
   point. A computed value is evaluated left to right; the calls it is made of
   are on [desugaring](./desugaring.md#literals-with-expressions-in-them).
+* A literal with a part which is itself a literal, and is nothing which its
+  place takes, is an **impossible literal**: no value can be made of it,
+  whatever its other parts are. It is a syntax error, and not an error as the
+  program runs: `#quant(m: "x")`, `#char("ab")`, `[hole * "x"]`, `[(-1): 2]`,
+  `{ (3): 1 }`, `[...3]`, `#(f())(void)`. So is one with
+  [`void`](./evaluation.md#producing-void) where a part must be a value, as in
+  that last one, and an array which is too long by its literal parts alone. A
+  message is held to the same, `#.m(...3)`, though it is no literal as a part of
+  another. So are the argument spreads, keyword spreads, and computed keywords
+  of a call, `f(...3)`, but not the rest of one, `f(void)`. The error is located
+  at the part, and its text is that of a runtime error for the same thing, or
+  one which the syntax has (see [errors](./errors.md#syntax-errors)). A literal
+  whose value can be made is no error, though it be an odd one:
+  `{ a: 1, ("a"): 2 }` is a record. And only a part which is a literal by
+  itself, in parentheses or not, is held to this: `#char("a" + 1)` is an error
+  as it runs. A [template](./templates.md) is not a literal, but a call which
+  makes a string. Its holes' keyword spreads and computed keywords are held to
+  the same as a call's, `${1, (3): 1}`, and what else is wrong with a hole is an
+  error as it runs.
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the

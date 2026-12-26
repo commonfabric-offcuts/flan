@@ -171,28 +171,31 @@ message ::= "#." (memberName | part) "(" args? ")"
   into the call.
 * A message whose name is written as a `memberName` and whose arguments are
   plain (no spread, optional argument, computed keyword, or keyword spread) is
-  core: the AST's [`Message`](../../../../../docs/flan/ast/MessageAst.md)
-  node, which makes the message of its name and its arguments' values, the
-  arguments evaluated in order. Any other is the call of the [intrinsics
-  object](./Intrinsics.flan)'s method
-  [`.message()`](./Intrinsics.flan#message) with its name, its positional
-  arguments as an array, and its keyword arguments, if it has any, as a record,
-  each of the last two the [array or record
-  literal](../../../../../docs/flan/desugaring.md) of the same items:
+  core: the AST's [`Message`](../../../../../docs/flan/ast/MessageAst.md) node,
+  which makes the message of its name and its arguments' values, the arguments
+  evaluated in order. Any other is the call of the [intrinsics
+  object](./Intrinsics.flan)'s method [`.message()`](./Intrinsics.flan#message)
+  with its name, its positional arguments as an array, and its keyword
+  arguments, if it has any, as a record, each of the last two the [array or
+  record literal](../../../../../docs/flan/desugaring.md) of the same items:
   `#.m(a, ...xs, k: b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`,
   but with the intrinsics object itself, whatever a program binds the name
   `intrinsics` to. Either way its name is evaluated first, then its arguments,
   in order, and a runtime error in any is located as a call's is. What
   `.message()` itself rejects, a name which is not a `symbol` or positional
-  arguments with a hole, is an error of the call of it, and so is located at
-  the whole message, as the call written out,
-  `intrinsics.message(@m, [1, hole])`, locates it at the whole call: `#.(1)()`,
-  `#.m(1, ...[hole])`, and `#.(@m)(...[hole])` each report theirs at all of
-  their text, where a call, `f(1, ...[hole])`, reports its hole at its
-  argument list.
+  arguments with a hole, is an error of the call of it, and so is located at the
+  whole message, as the call written out, `intrinsics.message(@m, [1, hole])`,
+  locates it at the whole call: where `n` is `1` and `xs` is `[hole]`,
+  `#.(n)()`, `#.m(1, ...xs)`, and `#.(@m)(...xs)` each report theirs at all of
+  their text, where a call, `f(1, ...xs)`, reports its hole at its argument
+  list. With a literal in the place of the variable, each is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions), at the literal.
 * A message is never a literal by itself: even one whose arguments are all
   literals is made as it is evaluated, wherever it is written, an array
-  element or a record value included.
+  element or a record value included. So a message in a place which takes none
+  does not make an [impossible
+  literal](../../../../../docs/flan/expressions.md#expressions):
+  `#quant(m: #.m())` is an error as it runs.
 
 ```console
 $ flan
@@ -216,9 +219,10 @@ $ flan
 > #.m(?void, k: ?void)
 #.m()
 > #.(1)()
-(entry #8):1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
-> #.m(1, ...[hole])
-(entry #9):1:1-17: Arguments must not have holes; index 1 is a hole.
+(entry #8):1:4: Message name must be a `Symbol`; got a value of class `Int`.
+> const holes = [hole]
+> #.m(1, ...holes)
+(entry #10):1:1-16: Arguments must not have holes; index 1 is a hole.
 ```
 
 ## Applying a message

@@ -123,23 +123,24 @@ give produces `void` too.
 
 * At the top level, an expression which produces `void` yields no result:
   a context which writes each result, as `fvi` does, writes nothing for it.
-* Anywhere a value is required, an expression which produces `void` is a
-  runtime error: as the receiver of a getter call, a method call, a bracket
-  form, a slice form, or a call; as an argument, a keyword argument, a bracket
-  key, or a slice bound (each form being the one whose method is called,
-  however the call is written, as [`VoidUsed`](./errors.md#voidused) states,
-  whose entry lists each of these places in the words of its message); as the
-  target or the message of an applied message, or an argument of a message
-  written out; as an array element, a hole count, a record key or value, or a
-  pickle's tag or payload, either part of a `quant` or a `#hash[...]`, or what a
-  `char` is made of; as the operand of a spread entry, and the arguments
-  of a call with an argument spread; as a guard, what a [guard
-  check](./guards.md#guard-checks) checks, a test, a `throw`'s problem,
-  or a class's superclass; and as the value of a `const`, a `let`, an
-  assignment (of an instance or a static variable among them), or an escape,
-  or an unmarked result. It does not make a hole or remove an entry: those are
-  written `hole` and `delete` (so `[hole]` has a hole and `[void]` is the
-  error, and `{ a: delete }` has no `a` and `{ a: void }` is the error).
+* Anywhere a value is required, an expression which produces `void` is a runtime
+  error: as the receiver of a getter call, a method call, a bracket form, a
+  slice form, or a call; as an argument, a keyword argument, a bracket key, or a
+  slice bound (each form being the one whose method is called, however the call
+  is written, as [`VoidUsed`](./errors.md#voidused) states, whose entry lists
+  each of these places in the words of its message); as the target or the
+  message of an applied message, or an argument of a message written out; as an
+  array element, a hole count, a record key or value, or a pickle's tag or
+  payload, either part of a `quant` or a `#hash[...]`, or what a `char` is made
+  of; as the operand of a spread entry, and the arguments of a call with an
+  argument spread; as a guard, what a [guard check](./guards.md#guard-checks)
+  checks, a test, a `throw`'s problem, or a class's superclass; and as the value
+  of a `const`, a `let`, an assignment (of an instance or a static variable
+  among them), or an escape, or an unmarked result. (`void` itself, as a part of
+  a literal, is a [syntax error](./expressions.md#expressions).) It does not
+  make a hole or remove an entry: those are written `hole` and `delete` (so
+  `[hole]` has a hole and `[void]` is the error, and `{ a: delete }` has no `a`
+  and `{ a: void }` is the error).
 * A [`void` wrangler](./operators.md#the-void-wrangler) gives an expression
   which may
   produce `void` an alternative: `a ?? b` is what `a` produces, or else

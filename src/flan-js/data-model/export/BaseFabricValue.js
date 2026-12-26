@@ -184,6 +184,23 @@ export class BaseFabricValue {
   }
 
   /**
+   * Checks that this value, which is no object, converts to a type which has
+   * no conversions of its own to make, such as `array` or `record`, as the
+   * coercion operator does it (`x as Array`).
+   *
+   * @param {string} typeName The type's name.
+   * @throws {FlanRuntimeError} Thrown if it does not: the error which the
+   *   conversion would be.
+   */
+  checkConvertsTo(typeName) {
+    if ((this.typeName !== typeName)
+        && (this['_model_op as'](BaseFabricValue.typeClassOf(typeName)) === null)) {
+      throw FlanRuntimeError.cannotConvert(
+        this.className, BaseFabricValue.classNameForType(typeName));
+    }
+  }
+
+  /**
    * Indicates whether this value is equal to another. This is the one
    * implementation of "are these two values equal," which the intrinsics
    * object's methods `infix :==:` and `infix :!=:` call, and which every type

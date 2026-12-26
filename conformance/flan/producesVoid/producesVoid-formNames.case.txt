@@ -190,10 +190,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read '#.m(?void, void)'
+$ fvi --no-read '#.m(?void, {}[@a])'
 --
 stderr:
-(program):1:12-15: Cannot use an expression which produces `void` as a method argument.
+(program):1:12-17: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -204,10 +204,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'fn f(...r) => r; f(...void)'
+$ fvi --no-read 'fn f(...r) => r; f(...{}[@a])'
 --
 stderr:
-(program):1:23-26: Cannot use an expression which produces `void` as a method argument.
+(program):1:23-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

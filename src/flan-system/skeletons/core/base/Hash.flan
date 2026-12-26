@@ -164,7 +164,9 @@ tag  ::= (component ".")* component ("@" version)? | string
   `#hash[fid1: b]` means `intrinsics.hashFrom(@fid1, b)`, but with the
   intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax). So
   its tag is evaluated before its payload, and a runtime error in either is
-  located as a call's: at the whole form.
+  located as a call's: at the whole form. A tag or a payload which is a literal
+  of another class is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions).
 * FVAL1 does not take this form, and nothing writes a hash in it. The word
   `hash` begins it only where it is the whole of what follows the `#`:
   `#hash@1(1)` and `#"hash"(1)` are pickles.
@@ -181,7 +183,7 @@ true
 > #hash[fid1: #0x[0102]]
 #base64[fid1: AQI]
 > #hash[fid1: "0102"]
-(entry #6):1:1-19: Hash payload must be a `Blob`; got a value of class `String`.
+(entry #6):1:13: Hash payload must be a `Blob`; got a value of class `String`.
 ```
 
 ## What the methods share

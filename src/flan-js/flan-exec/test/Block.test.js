@@ -329,8 +329,7 @@ describe('Block', () => {
     test.each`
     text
     ${'void.class'}
-    ${'[(void)]'}
-    ${'{ a: (void) }'}
+    ${'[void.class]'}
     ${'[1].f(void)'}
     `('is a runtime error where a value is required: `$text`', ({ text }) => {
       expect(() => run(text)).toThrow(FlanRuntimeError);
@@ -349,8 +348,9 @@ describe('Block', () => {
       expect(run('{ a: void ?? 1 }[@a]')).toBe(1n);
     });
 
-    test('is a runtime error as a record value', () => {
-      expect(() => run('{ a: void }')).toThrow(FlanRuntimeError);
+    test('is a syntax error as a record value or an array element', () => {
+      expect(() => run('{ a: void }')).toThrow(FlanSyntaxError);
+      expect(() => run('[(void)]')).toThrow(FlanSyntaxError);
     });
   });
 

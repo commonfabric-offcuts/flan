@@ -215,10 +215,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval '#char(void)'
+$ flan --eval 'const r = {}; #char(r[@c])'
 --
 stderr:
-(program):1:7-10: Cannot use an expression which produces `void` as a method argument.
+(program):1:21-25: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

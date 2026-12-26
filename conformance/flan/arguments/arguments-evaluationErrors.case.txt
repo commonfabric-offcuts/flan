@@ -224,17 +224,17 @@ stderr:
 --
 exit 1
 
-$ fvi 'it[@items]."op []"(...[hole])' < value.fval
+$ fvi 'it[@items]."op []"(...[hole, ...[]])' < value.fval
 --
 stderr:
-(stdin): (program):1:23-28: Arguments must not have holes; index 0 is a hole.
+(stdin): (program):1:23-35: Arguments must not have holes; index 0 is a hole.
 --
 exit 1
 
-$ fvi 'it[@items]."op []"(...[1, hole * 4000000000])' < value.fval
+$ fvi 'it[@items]."op []"(...[1, hole * 4000000000, ...[]])' < value.fval
 --
 stderr:
-(stdin): (program):1:23-44: Arguments must not have holes; index 1 is a hole.
+(stdin): (program):1:23-51: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
@@ -245,10 +245,10 @@ stderr:
 --
 exit 1
 
-$ fvi '{a: 1}.with(@b, ...[hole])' < value.fval
+$ fvi '{a: 1}.with(@b, ...[hole, ...[]])' < value.fval
 --
 stderr:
-(stdin): (program):1:12-26: Arguments must not have holes; index 1 is a hole.
+(stdin): (program):1:12-33: Arguments must not have holes; index 1 is a hole.
 --
 exit 1
 
@@ -307,10 +307,10 @@ stderr:
 --
 exit 1
 
-$ fvi 'it.f(1, ...[hole], it[@items][6])' < value.fval
+$ fvi 'it.f(1, ...[hole, ...[]], it[@items][6])' < value.fval
 --
 stderr:
-(stdin): (program):1:20-32: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:27-39: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

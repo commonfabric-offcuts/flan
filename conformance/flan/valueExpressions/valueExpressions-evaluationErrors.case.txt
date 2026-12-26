@@ -42,7 +42,7 @@ stderr:
 --
 exit 1
 
-$ fvi '[hole * "x"]' < value.fval
+$ fvi '[hole * `x`]' < value.fval
 --
 stderr:
 (stdin): (program):1:1-12: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.

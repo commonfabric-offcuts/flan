@@ -69,31 +69,31 @@ exit 1
 # operand.
 #
 
-$ fvi --no-read '[...5]'
+$ fvi --no-read '[...(2 + 3)]'
 --
 stderr:
-(program):1:5: Cannot convert a value of class `Int` to class `Array`.
+(program):1:6-10: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
-$ fvi --no-read '{ ..."x" }'
+$ fvi --no-read '{ ...`x` }'
 --
 stderr:
 (program):1:6-8: Cannot convert a value of class `String` to class `Record`.
 --
 exit 1
 
-$ flan --eval 'fn f(...xs) => xs; => f(...@sym)'
+$ flan --eval 'fn f(...xs) => xs; const s = @sym; => f(...s)'
 --
 stderr:
-(program):1:28-31: Cannot convert a value of class `Symbol` to class `Array`.
+(program):1:44: Cannot convert a value of class `Symbol` to class `Array`.
 --
 exit 1
 
-$ flan --eval 'fn g(:x) => x; => g(...: [1])'
+$ flan --eval 'fn g(:x) => x; const a = [1]; => g(...: a)'
 --
 stderr:
-(program):1:26-28: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+(program):1:41: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 

@@ -57,10 +57,10 @@ stderr:
 --
 exit 2
 
-$ fvi 'it.f(...void)' < null.fval
+$ fvi 'it.f(...{}[@a])' < null.fval
 --
 stderr:
-(stdin): (program):1:9-12: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:9-14: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

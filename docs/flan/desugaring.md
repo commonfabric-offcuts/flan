@@ -209,7 +209,8 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
 
 A [computed value](./expressions.md#expressions), a literal with an expression,
 a spread, or a `delete` entry in it, is calls of methods, and means the value
-they build:
+they build. (One of which no value can be made is a syntax error; see
+[expressions](./expressions.md#expressions).) The calls are:
 
 * A pickle with anything but a literal payload is
   <code>intrinsics.pickleFrom(<i>tag</i>, <i>payload</i>)</code>, a call of the

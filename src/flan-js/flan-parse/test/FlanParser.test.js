@@ -30,10 +30,10 @@ describe('a `quant` or a `#hash[...]` with expressions', () => {
     text                         | name           | spans
     ${'#quant((@m): 1)'}         | ${'quantFrom'} | ${[[8, 2], [13, 1]]}
     ${'#quant(m: 1 + 2)'}        | ${'quantFrom'} | ${[[7, 1], [10, 5]]}
-    ${'#quant("a b" : "1")'}     | ${'quantFrom'} | ${[[7, 5], [15, 3]]}
+    ${'#quant("a b" : (n))'}     | ${'quantFrom'} | ${[[7, 5], [16, 1]]}
     ${'#hash[(@m): #0x[]]'}      | ${'hashFrom'}  | ${[[7, 2], [12, 5]]}
     ${'#hash[ a.b: (x) ]'}       | ${'hashFrom'}  | ${[[7, 3], [13, 1]]}
-    ${'#hash[a: 1]'}             | ${'hashFrom'}  | ${[[6, 1], [9, 1]]}
+    ${'#hash[a: b]'}             | ${'hashFrom'}  | ${[[6, 1], [9, 1]]}
   `('is a call otherwise: $text', ({ text, name, spans }) => {
     const node = /** @type {*} */ (FlanParser.parseExpression(text));
 

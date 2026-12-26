@@ -101,45 +101,45 @@ $ flan --eval 'dataFormats.flanCode.parse("#hash[fid1: (b)]", form: @expression)
 # The parts are of the classes which the methods take.
 #
 
-$ flan --eval '#quant(m: "1")'
+$ flan --eval 'const s = "1"; #quant(m: s)'
 --
 stderr:
-(program):1:1-14: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+(program):1:16-27: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval '#quant(("m"): 1)'
+$ flan --eval 'const s = "m"; #quant((s): 1)'
 --
 stderr:
-(program):1:1-16: Quant unit must be a `Symbol`; got a value of class `String`.
+(program):1:16-29: Quant unit must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval '[1, #hash[fid1: "0102"]]'
+$ flan --eval 'const s = "0102"; [1, #hash[fid1: s]]'
 --
 stderr:
-(program):1:5-23: Hash payload must be a `Blob`; got a value of class `String`.
+(program):1:23-36: Hash payload must be a `Blob`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval '#hash[(null): #0x[]]'
+$ flan --eval 'const n = null; #hash[(n): #0x[]]'
 --
 stderr:
-(program):1:1-20: Hash tag must be a `Symbol`; got a value of class `Null`.
+(program):1:17-33: Hash tag must be a `Symbol`; got a value of class `Null`.
 --
 exit 1
 
-$ flan --eval '#quant(m: void)'
+$ flan --eval 'const r = {}; #quant(m: r[@m])'
 --
 stderr:
-(program):1:11-14: Cannot use an expression which produces `void` as a method argument.
+(program):1:25-29: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ flan --eval '#hash[(void): #0x[]]'
+$ flan --eval 'const r = {}; #hash[(r[@t]): #0x[]]'
 --
 stderr:
-(program):1:8-11: Cannot use an expression which produces `void` as a method argument.
+(program):1:22-26: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

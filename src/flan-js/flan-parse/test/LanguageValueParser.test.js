@@ -20,7 +20,10 @@ class ValuesParser extends LanguageValueParser {
 
   /** @override */
   _impl_parseBracketExpression() {
-    return Literal.of(/** @type {*} */ (this.parseValue()), null);
+    const start = this._prot_stream.position;
+    const value = /** @type {*} */ (this.parseValue());
+
+    return Literal.of(value, this._prot_spanOf(start));
   }
 }
 

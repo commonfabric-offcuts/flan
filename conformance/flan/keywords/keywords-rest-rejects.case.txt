@@ -55,17 +55,17 @@ exit 1
 # one by `as`, is an error, as a record literal's spread of one is.
 #
 
-$ flan --eval 'fn f(...: r) => r; f(...: 5)'
+$ flan --eval 'fn f(...: r) => r; const n = 5; f(...: n)'
 --
 stderr:
-(program):1:27: Cannot convert a value of class `Int` to class `Record`.
+(program):1:40: Cannot convert a value of class `Int` to class `Record`.
 --
 exit 1
 
-$ flan --eval 'fn f(...: r) => r; f(...: [1])'
+$ flan --eval 'fn f(...: r) => r; const a = [1]; f(...: a)'
 --
 stderr:
-(program):1:27-29: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+(program):1:42: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 

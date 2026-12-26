@@ -1209,6 +1209,10 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         let sep = self.lexer.next_token()?;
         if sep.is_punct(closer) {
+            // A message's are checked with its name.
+            if !matches!(stack.last(), Some(ParseFrame::MessageLiteral { .. })) {
+                self.check_args(&args, false)?;
+            }
             return Ok(Step::Done(Ret::ArgList(args)));
         }
         if !sep.is_punct(",") {

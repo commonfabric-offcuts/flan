@@ -4351,7 +4351,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const open             = this._prot_expectPunctuation('(');
-    const { args, spans }  = this.#parseArgs();
+    const { args, spans }  =
+      this.#parseArgs(')', new ArgRules(), name);
     const keywords         = /** @type {Array<KeywordItem>} */ (
       args.filter((arg) => (arg instanceof KeywordItem)));
     const count            = args.length - keywords.length;
@@ -6226,11 +6227,12 @@ export class LanguageParser extends LanguageValueParser {
       rules.positionalAt('spread', token);
 
       const parsed     = this.parseExpression(false, closer, true);
+      const operand    = this.expressionOf(parsed);
       const spreadSpan = this.#spanOf(token.position);
 
       args.push(new SpreadItem(
-        this._prot_spreadOf(this.expressionOf(parsed), 'array', spreadSpan),
-        spreadSpan));
+        this._prot_spreadOf(operand, 'array', spreadSpan),
+        spreadSpan, operand));
       spans.push(spreadSpan);
 
       // The expression ended at a `,` or the closing delimiter.
@@ -6622,10 +6624,12 @@ export class LanguageParser extends LanguageValueParser {
    *   `}` for a template hole or a braced `throw`.
    * @param {ArgRules} [rules] What the list allows; by default, what a call's
    *   does.
+   * @param {?FlanExpression} [messageName] The expression of a message's name,
+   *   if it is a message's.
    * @returns {{ args: Array<FlanExpression|SpreadItem|OptItem|KeywordItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
-  #parseArgs(closer = ')', rules = new ArgRules()) {
+  #parseArgs(closer = ')', rules = new ArgRules(), messageName = null) {
     const args  = [];
     const spans = [];
 
@@ -6634,6 +6638,8 @@ export class LanguageParser extends LanguageValueParser {
         // @emptyBlock
       }
     }
+
+    this._prot_checkArgs(args, messageName);
 
     return { args, spans };
   }

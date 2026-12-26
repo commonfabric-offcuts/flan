@@ -206,7 +206,9 @@ tag   ::= (component ".")* component ("@" version)? | string
   value: `#quant(m: n * 2)` means `intrinsics.quantFrom(@m, n * 2)`, but with
   the intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax).
   So its unit is evaluated before its value, and a runtime error in either is
-  located as a call's: at the whole `quant`.
+  located as a call's: at the whole `quant`. A unit or a value which is a
+  literal of another class is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions).
 
 ```console
 $ flan
@@ -218,7 +220,7 @@ $ flan
 > #quant((@com.example.furlong): 3.0 / 2.0)
 #quant(com.example.furlong: 1.5)
 > #quant(epochDay: "7")
-(entry #5):1:1-21: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+(entry #5):1:18: Quant value must be an `Int` or a `Float`; got a value of class `String`.
 ```
 
 ## What the methods share

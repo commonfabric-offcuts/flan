@@ -16,6 +16,9 @@ export class SpreadItem {
   /** @type {FlanExpression} The expression. */
   #expression;
 
+  /** @type {?FlanExpression} The operand as written, or `null` for none. */
+  #operand;
+
   /** @type {?TextSpan} The span, from the `...`, or `null` for none. */
   #span;
 
@@ -24,9 +27,12 @@ export class SpreadItem {
    *
    * @param {FlanExpression} expression The expression.
    * @param {?TextSpan} span The span, from the `...`, or `null` for none.
+   * @param {?FlanExpression} [operand] The operand as written, which
+   *   `expression` converts, or `null` if the program writes no spread.
    */
-  constructor(expression, span) {
+  constructor(expression, span, operand = null) {
     this.#expression = expression;
+    this.#operand    = operand;
     this.#span       = span;
     Object.freeze(this);
   }
@@ -34,6 +40,11 @@ export class SpreadItem {
   /** @returns {FlanExpression} The expression. */
   get expression() {
     return this.#expression;
+  }
+
+  /** @returns {?FlanExpression} The operand as written, or `null` for none. */
+  get operand() {
+    return this.#operand;
   }
 
   /** @returns {?TextSpan} The span, from the `...`, or `null` for none. */

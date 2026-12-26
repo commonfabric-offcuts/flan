@@ -194,7 +194,7 @@ fn evaluates_computed_pickle_payload_before_tag_check_and_locates_long_record_ke
             .contains("Pickle tag must be a `Symbol`; got a value of class `String`.")
     );
 
-    let src2 = "#(\"x\")(1 + @a)";
+    let src2 = "#(`x`)(1 + @a)";
     let e2 = session.eval(src2, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&e2, Some(src2), Some("p")),
@@ -202,7 +202,7 @@ fn evaluates_computed_pickle_payload_before_tag_check_and_locates_long_record_ke
     );
 
     let long_key = "x".repeat(1025);
-    let src3 = format!("{{ (\"{long_key}\"): 1 }}");
+    let src3 = format!("{{ (`{long_key}`): 1 }}");
     let e3 = session.eval(&src3, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&e3, Some(&src3), Some("p")),
@@ -336,8 +336,7 @@ fn runtime_array_equality_record_stretches_and_hole_run_spans() {
     );
 
     let long_key = "a".repeat(1025);
-    let rec_side_effect =
-        format!("{{ (\"{long_key}\"): 1, b: {{ stdout.printStr(\"b\"); => 1 }} }}");
+    let rec_side_effect = format!("{{ (`{long_key}`): 1, b: {{ stdout.printStr(\"b\"); => 1 }} }}");
     let (res, printed) = eval_with_out(&rec_side_effect);
     assert_eq!(printed, "b");
     assert_eq!(
@@ -345,14 +344,14 @@ fn runtime_array_equality_record_stretches_and_hole_run_spans() {
         "e:1:1-1071: `symbol` too long: more than 1024 code points."
     );
 
-    let rec_stretch = format!("{{ (\"{long_key}\"): 1, b: 2 }}");
+    let rec_stretch = format!("{{ (`{long_key}`): 1, b: 2 }}");
     let (res, _) = eval_with_out(&rec_stretch);
     assert_eq!(
         res.unwrap_err(),
         "e:1:1-1042: `symbol` too long: more than 1024 code points."
     );
 
-    let rec_pieces = format!("{{ (\"{long_key}\"): 1, ...{{ b: 2 }}, c: 3 }}");
+    let rec_pieces = format!("{{ (`{long_key}`): 1, ...{{ b: 2 }}, c: 3 }}");
     let (res, _) = eval_with_out(&rec_pieces);
     assert_eq!(
         res.unwrap_err(),
@@ -1077,8 +1076,11 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
         Some("[{a:1,b:2},@with,[@b,2],1,true,true]")
     );
     assert_eq!(
-        eval_err_msg("fn f(...xs) => xs; => f(...[1, hole, 2])", ParseMode::Eval),
-        "e:1:28-39: Arguments must not have holes; index 1 is a hole."
+        eval_err_msg(
+            "fn f(...xs) => xs; => f(...[1, hole, ...[2]])",
+            ParseMode::Eval
+        ),
+        "e:1:28-44: Arguments must not have holes; index 1 is a hole."
     );
 }
 
@@ -1701,12 +1703,12 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
 
     for (src, expected) in [
         (
-            "#.m(void)",
-            "program:1:5-8: Cannot use an expression which produces `void` as a message argument.",
+            "#.m({}[@a])",
+            "program:1:5-10: Cannot use an expression which produces `void` as a message argument.",
         ),
         (
-            "#.m(k: void)",
-            "program:1:8-11: Cannot use an expression which produces `void` as a keyword argument.",
+            "#.m(k: {}[@a])",
+            "program:1:8-13: Cannot use an expression which produces `void` as a keyword argument.",
         ),
         (
             "fn f(k: x) => x; const r = {}; => f(k: r[@a])",
@@ -1729,8 +1731,8 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
             "program:1:33-36: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "fn f(...xs) => xs; => f(...void)",
-            "program:1:28-31: Cannot use an expression which produces `void` as a method argument.",
+            "fn f(...xs) => xs; => f(...{}[@a])",
+            "program:1:28-33: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
             "fn f(...: ks) => ks; => f(k: ?void, j: void)",
@@ -1741,12 +1743,12 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
             "program:1:39-42: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "#.m(?void, void)",
-            "program:1:12-15: Cannot use an expression which produces `void` as a method argument.",
+            "#.m(?void, {}[@a])",
+            "program:1:12-17: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "const s = @m; => #.(s)(void)",
-            "program:1:24-27: Cannot use an expression which produces `void` as a method argument.",
+            "const s = @m; => #.(s)({}[@a])",
+            "program:1:24-29: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
             "[1].\"op []\"(void)",
@@ -1785,8 +1787,8 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
             "program:1:1-10: Cannot convert a value of class `String` to class `Int`.",
         ),
         (
-            "(fn f(...xs) => xs)(...[1, hole])",
-            "program:1:24-32: Arguments must not have holes; index 1 is a hole.",
+            "(fn f(...xs) => xs)(...[1, hole, ...[]])",
+            "program:1:24-39: Arguments must not have holes; index 1 is a hole.",
         ),
         (
             "=> block k { => (break k) }",
@@ -2291,32 +2293,32 @@ fn array_and_record_spreads_preserve_same_value_identity() {
 fn spread_conversion_and_void_errors_locate_operand() {
     let (mut s, _) = new_session();
 
-    let src1 = "[...5]";
+    let src1 = "[...(2 + 3)]";
     let err1 = s.eval(src1, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err1, Some(src1), Some("program")),
-        "program:1:5: Cannot convert a value of class `Int` to class `Array`."
+        "program:1:6-10: Cannot convert a value of class `Int` to class `Array`."
     );
 
-    let src2 = "{ ...\"x\" }";
+    let src2 = "{ ...`x` }";
     let err2 = s.eval(src2, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err2, Some(src2), Some("program")),
         "program:1:6-8: Cannot convert a value of class `String` to class `Record`."
     );
 
-    let src3 = "[...void]";
+    let src3 = "[...{}[@a]]";
     let err3 = s.eval(src3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err3, Some(src3), Some("program")),
-        "program:1:5-8: Cannot use an expression which produces `void` as a method argument."
+        "program:1:5-10: Cannot use an expression which produces `void` as a method argument."
     );
 
-    let src4 = "{ ...void }";
+    let src4 = "{ ...{}[@a] }";
     let err4 = s.eval(src4, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&err4, Some(src4), Some("program")),
-        "program:1:6-9: Cannot use an expression which produces `void` as a method argument."
+        "program:1:6-11: Cannot use an expression which produces `void` as a method argument."
     );
 }
 
@@ -3329,36 +3331,36 @@ fn call_spread_arg_errors_locate_at_call_span() {
     // non-callable callbacks/guards, and missing `templateHole` in `messageOf`.
     for (src, expected) in [
         (
-            "const r = {}; => { ...r, a: 1, (1): 2, ...r }",
-            "program:1:26-37: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+            "const r = {}; => { ...r, a: 1, (0 + 1): 2, ...r }",
+            "program:1:26-41: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
         ),
         (
-            "const r = {}; => { ...r, (1): ?2, ...r }",
-            "program:1:26-32: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+            "const r = {}; => { ...r, (0 + 1): ?2, ...r }",
+            "program:1:26-36: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
         ),
         (
-            "const r = {}; => { ...r, (1): delete, ...r }",
-            "program:1:20-36: Argument 1 of `.without()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+            "const r = {}; => { ...r, (0 + 1): delete, ...r }",
+            "program:1:20-40: Argument 1 of `.without()` must be a `Symbol` or a `String`; got a value of class `Int`.",
         ),
         (
-            "const r = []; => [...r, hole * \"a\", ...r]",
+            "const r = []; => [...r, hole * `a`, ...r]",
             "program:1:25-34: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.",
         ),
         (
-            "const r = []; => [...r, 0: 1, (@x): 1, 2: hole]",
-            "program:1:19-37: Argument 3 of `.with()` must be an `Int`; got a value of class `Symbol`.",
+            "const r = []; => [...r, 0: 1, (`x`): 1, 2: hole]",
+            "program:1:19-38: Argument 3 of `.with()` must be an `Int`; got a value of class `String`.",
         ),
         (
-            "`${1, a: 2, (3): 4}`",
-            "program:1:2-19: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+            "`${1, a: 2, (1 + 2): 4}`",
+            "program:1:2-23: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
         ),
         (
-            "`${1, ...: {}, (3): 4}`",
-            "program:1:16-21: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+            "`${1, ...: {}, (1 + 2): 4}`",
+            "program:1:16-25: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.",
         ),
         (
-            "`${1, (3): ?4}`",
-            "program:1:2-14: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
+            "`${1, (1 + 2): ?4}`",
+            "program:1:2-18: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`.",
         ),
         (
             "class Inert {}; => [].map(Inert)",
@@ -4443,32 +4445,35 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         // operand; message literals always locate at the whole literal (as a call
         // of `intrinsics.message(...)`).
         assert_eq!(
-            eval_err_msg("{a:1}.with(@b, ...[hole])", ParseMode::Eval),
-            "e:1:11-25: Arguments must not have holes; index 1 is a hole."
+            eval_err_msg("{a:1}.with(@b, ...[hole, ...[]])", ParseMode::Eval),
+            "e:1:11-32: Arguments must not have holes; index 1 is a hole."
         );
         assert_eq!(
-            eval_err_msg("fn f(a, -) => a; => f(1, ...[hole])", ParseMode::Eval),
-            "e:1:22-35: Arguments must not have holes; index 1 is a hole."
+            eval_err_msg(
+                "fn f(a, -) => a; => f(1, ...[hole, ...[]])",
+                ParseMode::Eval
+            ),
+            "e:1:22-42: Arguments must not have holes; index 1 is a hole."
         );
         assert_eq!(
-            eval_err_msg("#.m(1, ...[hole])", ParseMode::Eval),
-            "e:1:1-17: Arguments must not have holes; index 1 is a hole."
+            eval_err_msg("#.m(1, ...[hole, ...[]])", ParseMode::Eval),
+            "e:1:1-24: Arguments must not have holes; index 1 is a hole."
         );
         assert_eq!(
-            eval_err_msg("#.m(1, 2, ...[3, hole])", ParseMode::Eval),
-            "e:1:1-23: Arguments must not have holes; index 3 is a hole."
+            eval_err_msg("#.m(1, 2, ...[3, hole, ...[]])", ParseMode::Eval),
+            "e:1:1-30: Arguments must not have holes; index 3 is a hole."
         );
         assert_eq!(
-            eval_err_msg("#.m(...[hole])", ParseMode::Eval),
-            "e:1:1-14: Arguments must not have holes; index 0 is a hole."
+            eval_err_msg("#.m(...[hole, ...[]])", ParseMode::Eval),
+            "e:1:1-21: Arguments must not have holes; index 0 is a hole."
         );
         assert_eq!(
-            eval_err_msg("#.(@m)(...[hole])", ParseMode::Eval),
-            "e:1:1-17: Arguments must not have holes; index 0 is a hole."
+            eval_err_msg("#.(@m)(...[hole, ...[]])", ParseMode::Eval),
+            "e:1:1-24: Arguments must not have holes; index 0 is a hole."
         );
         assert_eq!(
-            eval_err_msg("#.(@m)(1, ...[hole])", ParseMode::Eval),
-            "e:1:1-20: Arguments must not have holes; index 1 is a hole."
+            eval_err_msg("#.(@m)(1, ...[hole, ...[]])", ParseMode::Eval),
+            "e:1:1-27: Arguments must not have holes; index 1 is a hole."
         );
         assert_eq!(
             eval_err_msg(
@@ -4519,28 +4524,28 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         // the same entries (`record()`, whole-stretch evaluation order,
         // 1,025-code-point computed key spans, and `?void` omitting length check).
         assert_eq!(
-            eval_err_msg("#.m((@j): 3, (1): 3)", ParseMode::Eval),
-            "e:1:4-20: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+            eval_err_msg("#.m((@j): 3, (0 + 1): 3)", ParseMode::Eval),
+            "e:1:4-24: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
         );
         assert_eq!(
-            eval_err_msg("#.m(k: 1, (1): 1)", ParseMode::Eval),
-            "e:1:4-17: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
+            eval_err_msg("#.m(k: 1, (0 + 1): 1)", ParseMode::Eval),
+            "e:1:4-21: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
         );
         assert_eq!(
-            eval_err_msg("#.m((1): 3, j: (1/0))", ParseMode::Eval),
-            "e:1:17-19: Division by zero."
+            eval_err_msg("#.m((0 + 1): 3, j: (1/0))", ParseMode::Eval),
+            "e:1:21-23: Division by zero."
         );
         let long_key = "a".repeat(1025);
         assert_eq!(
-            eval_err_msg(&format!("#.m((\"{long_key}\"): 1)"), ParseMode::Eval),
+            eval_err_msg(&format!("#.m((`{long_key}`): 1)"), ParseMode::Eval),
             "e:1:4-1037: `symbol` too long: more than 1024 code points."
         );
         assert_eq!(
-            eval_err_msg(&format!("#.m((\"{long_key}\"): 1, k: ?2)"), ParseMode::Eval),
+            eval_err_msg(&format!("#.m((`{long_key}`): 1, k: ?2)"), ParseMode::Eval),
             "e:1:5-1036: `symbol` too long: more than 1024 code points."
         );
         assert_eq!(
-            eval_err_msg(&format!("#.m(k: 1, (\"{long_key}\"): 1)"), ParseMode::Eval),
+            eval_err_msg(&format!("#.m(k: 1, (`{long_key}`): 1)"), ParseMode::Eval),
             "e:1:4-1043: `symbol` too long: more than 1024 code points."
         );
         assert_eq!(

@@ -320,10 +320,14 @@ In the first, the second `k:` can't be right, whatever comes after it. In the
 second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
 that it is a positional argument, and is itself unexpected, and `x` comes first.
 
-Two kinds of errors come later than that:
+Three kinds of errors come later than that:
 
 * A record literal's repeated keys, which are looked for once its `}` is read
   (see `Duplicate key`, [below](#something-present-but-wrong)).
+* An [impossible literal](./expressions.md#expressions), which is looked for
+  once the whole of the literal or the argument list is read: `[...3, 1 2]`
+  reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
+  reported.
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and
@@ -662,11 +666,22 @@ Each of these is located at the start of the offending token.
   written, or in a program, in decimal. Located at the number. One which a
   program makes as it runs is the runtime error
   [`CodePointOutOfRange`](#codepointoutofrange).
-* ``Char content must be an `Int`, a `String`, or a `Symbol`; got a value of
-  class `<class>`.`` -- In a program, a `char` whose content is a literal of
-  another type (`#char([97])`, `#char(1.0)`). Located at the literal. One whose
-  content is another expression is the runtime error
-  [`PartWrongClass`](#partwrongclass).
+* The text of a runtime error, for an [impossible
+  literal](./expressions.md#expressions): one with a part which is itself a
+  literal, or `void`, and is nothing which its place takes. Located at the part.
+  They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
+  a `quant`, a `#hash[...]`, a `char`, or a message;
+  [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a
+  keyword; [`IndexNotInt`](#indexnotint), for an indexed entry's index;
+  [`NotConvertible`](#notconvertible) and
+  [`NotConvertibleExactly`](#notconvertibleexactly), for a spread;
+  [`ArgsHaveHole`](#argshavehole), for a spread among arguments, whose _index_
+  is then the hole's in the array which is spread; and
+  [`VoidUsed`](#voidused), whose _use_ is `an array element`, `an index`, `a
+  count of holes`, `a record key` (a keyword's too), `a record's value`, `the
+  operand of a spread`, `a message argument`, `a keyword argument`, or a part of
+  a form by its name, such as `the quant value`.
+  Where the same thing has a syntax error of its own here, it is that one.
 * ``Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.`` -- A
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)
   whose unit and value are in brackets, as a sequence's elements are. Located at
@@ -694,8 +709,8 @@ Each of these is located at the start of the offending token.
   an expression, at the `:` after it.
 * ``An indexed entry's index must not be negative; got `<index>`.`` -- An
   [indexed entry](./expressions.md#expressions) whose index is a negative `int`
-  literal, as in `[-1: 1]`. A computed one is the runtime error of arrays'
-  `.with()` instead. Located at the index.
+  literal, as in `[-1: 1]` and `[(-1): 1]`. A computed one is the runtime error
+  of arrays' `.with()` instead. Located at the index.
 * ``Cannot use the format prefix `<prefix>` in an expression.`` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal takes no format prefix (recognized or not). _prefix_ is as
@@ -720,8 +735,8 @@ Each of these is located at the start of the offending token.
   `hash` value, taken together across whitespace and comments, with an odd
   count; _run_ is all of them. Located at the first digit.
 * `Hole count must be a positive integer.` -- The _N_ of <code>hole &#42;
-  <i>N</i></code> is not an `int`, or is zero or negative. Located at the start
-  of _N_.
+  <i>N</i></code> is a literal which is not an `int`, or is negative, or is zero
+  with no parentheses around it. Located at the start of _N_.
 * <code>Invalid base64 payload: <i>reason</i></code> -- The base64 digits of a
   `blob` or `hash` value, taken together across whitespace and comments, which
   are not valid unpadded, canonical base64url. Located at the first digit. The

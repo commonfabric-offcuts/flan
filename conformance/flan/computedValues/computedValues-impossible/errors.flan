@@ -1,0 +1,106 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+// The error of each program, which is one of its syntax, so that nothing of it
+// runs. A line here is a program.
+fn errorOf(text :: String) :: String {
+  try {
+    flanCode.parse(text)
+    return "none"
+  } catch (e) {
+    return messageOf(e)
+  }
+}
+
+"""
+  #(3)(1)
+  #("bad tag!")(1)
+  #(void)(1)
+  #T@1(void)
+  #quant(m: "x")
+  #quant(m: [(1)])
+  #quant(m: void)
+  #quant((3): 1)
+  #quant(("m"): 1)
+  #quant(("m"): "x")
+  #quant((x): "x")
+  #quant((3): x)
+  #hash[fid1: "x"]
+  #hash[(3): #0x[01]]
+  #hash[(x): 1]
+  #.(3)(1)
+  #.("m")(1)
+  #.(void)()
+  #.m(void)
+  #.m(x, k: void)
+  #.m(void, ...x)
+  #.m(...3)
+  #.m(...[1, hole])
+  #.m(...: [1])
+  #.m((3): 1)
+  [void]
+  [x, (void)]
+  [hole * "x"]
+  [hole * [1]]
+  [hole * nan]
+  [hole * void]
+  [hole * (-1)]
+  [hole * (1.5)]
+  [("a"): 2]
+  [(1.0): 2]
+  [(-1): 2]
+  [(-1): hole]
+  [(-1): ?x]
+  [(void): 1]
+  [(0): void]
+  [...3]
+  [...null]
+  [...@a]
+  [... ((3))]
+  [...void]
+  [x, ...3, void]
+  { (3): 1 }
+  { ([1]): 1 }
+  { (void): 1 }
+  { (3): ?x }
+  { (3): delete }
+  { a: void }
+  { a: x, (3): 1 }
+  { (x): void }
+  { ...3 }
+  { ..."x" }
+  { ...[1] }
+  { ...[{ key: 3, value: 1 }] }
+  { ...[{ key: @a, value: 1 }, { key: @a, value: 2 }] }
+  { ...[hole] }
+  { ...void }
+  [[1, { a: [...3] }]]
+  if (false) { [...3] }
+  fn () => #quant(m: "x")
+  `${[...3]}`
+  `${1, (3): 1}`
+  `${1, (void): 3}`
+  `${1, ...: 3}`
+  #.(3)(...3)
+  #.(3)(1 2)
+  #(3)(1 2)
+  [...3, 1 2]
+  f(...3, 1 2)
+  -""".split("\n").forEach(fn (-, text) {
+  stdout.printStr(`${text}\n  ${errorOf(text)}\n`)
+})
+
+// A key which is too long for a symbol.
+const long = `${"a", minWidth: 1025}`
+
+stdout.printStr(`${errorOf(`{ ("${long}"): 1 }`)}\n`)
+stdout.printStr(`${errorOf(`#.m(("${long}"): 1)`)}\n`)
+
+// A record may do without one which has `delete` or an optional value, and so
+// may a message's arguments.
+stdout.printStr(`${errorOf(`{ ("${long}"): delete }`)}\n`)
+stdout.printStr(`${errorOf(`{ ("${long}"): ?x }`)}\n`)
+stdout.printStr(`${errorOf(`#.m(("${long}"): ?x)`)}\n`)
+
+// The longest which a key may be.
+stdout.printStr(`${errorOf(`{ ("${long[1..]}"): 1 }`)}\n`)
