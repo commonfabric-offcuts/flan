@@ -49,15 +49,22 @@ export class LiteralChecker {
   //
 
   /**
-   * Checks the arguments of a call or of a message. A call is no literal, but
-   * its spreads and computed keywords are read as a literal's are, and checked
+   * Checks the arguments of a call, or a message's name and arguments. A call is
+   * no literal, but its spreads and computed keywords are read as a literal's are, and checked
    * alike; what else its arguments are is not.
    *
    * @param {Array<*>} args The arguments: each an expression, or a
    *   {@link SpreadItem}, an {@link OptItem}, or a {@link KeywordItem}.
-   * @param {boolean} isMessage Whether they are a message's.
+   * @param {*} messageName The expression of a message's name, or `null` if they
+   *   are a call's.
    */
-  checkArgs(args, isMessage) {
+  checkArgs(args, messageName) {
+    const isMessage = (messageName !== null);
+
+    if (isMessage) {
+      this.checkPart('message name', messageName);
+    }
+
     for (const arg of args) {
       if (arg instanceof SpreadItem) {
         this.#checkSpread(arg.operand, 'array');
@@ -102,13 +109,13 @@ export class LiteralChecker {
         length += LiteralChecker.#lengthOf(item.operand);
       } else if (item instanceof IndexedItem) {
         this.#checkIndex(item.index);
-        this.#checkNotVoid(item.value);
+        this.#checkNotVoid(item.value, 'an array element');
       } else {
         const node  = (item instanceof NodeBox) ? item.node : null;
         const count = holeRuns.get(node) ?? null;
 
         if (count === null) {
-          this.#checkNotVoid(node);
+          this.#checkNotVoid(node, 'an array element');
           length++;
         } else {
           length += this.#checkHoleCount(count);
@@ -131,7 +138,7 @@ export class LiteralChecker {
    *   part which is known to be right.
    */
   checkPart(part, node) {
-    this.#checkNotVoid(node);
+    this.#checkNotVoid(node, `the ${part}`);
     this.#checkLiteral(node, (value) => {
       if (part === 'char content') {
         FabricChar.fromContent(value);
@@ -161,7 +168,8 @@ export class LiteralChecker {
           && (value !== WithoutItem.INSTANCE));
       }
 
-      this.#checkNotVoid((value instanceof NodeBox) ? value.node : value);
+      this.#checkNotVoid((value instanceof NodeBox) ? value.node : value,
+        'a record\'s value');
     }
   }
 
@@ -172,7 +180,7 @@ export class LiteralChecker {
    * @returns {number} The least it may be.
    */
   #checkHoleCount(node) {
-    this.#checkNotVoid(node);
+    this.#checkNotVoid(node, 'a count of holes');
 
     if (node.kind !== 'literal') {
       return 0;
@@ -196,7 +204,7 @@ export class LiteralChecker {
    * @param {*} node The index's expression.
    */
   #checkIndex(node) {
-    this.#checkNotVoid(node);
+    this.#checkNotVoid(node, 'an index');
     this.#checkLiteral(node, (value) => {
       if (!(value instanceof FabricInt)) {
         throw FlanRuntimeError.indexNotInt(value.className);
@@ -220,7 +228,7 @@ export class LiteralChecker {
    *   not have may be too long for one.
    */
   #checkKey(node, isSet) {
-    this.#checkNotVoid(node);
+    this.#checkNotVoid(node, 'a record key');
     this.#checkLiteral(node, (value) => {
       const name = FabricRecord.keyNameElseNull(value);
 
@@ -260,9 +268,9 @@ export class LiteralChecker {
    *
    * @param {*} node The expression, or anything else, which passes, an
    *   {@link OptItem} among them.
-   * @param {string} [use] What an error says the place is.
+   * @param {string} use What an error says the place is.
    */
-  #checkNotVoid(node, use = 'a method argument') {
+  #checkNotVoid(node, use) {
     // `void` is the empty block, with no breaker.
     if ((node?.kind === 'block') && (node.statements.length === 0)
         && (node.vars.length === 0) && (node.funcs.length === 0)
@@ -279,7 +287,7 @@ export class LiteralChecker {
    * @param {string} type The type which it converts to: `array` or `record`.
    */
   #checkSpread(node, type) {
-    this.#checkNotVoid(node);
+    this.#checkNotVoid(node, 'the operand of a spread');
     this.#checkLiteral(node, (value) => value.checkConvertsTo(type));
   }
 

@@ -52,7 +52,7 @@ exit 1
 $ fvi --no-read '[(void)]'
 --
 stderr:
-(program):1:3: Cannot use an expression which produces `void` as a method argument.
+(program):1:3: Cannot use an expression which produces `void` as an array element.
 --
 exit 2
 

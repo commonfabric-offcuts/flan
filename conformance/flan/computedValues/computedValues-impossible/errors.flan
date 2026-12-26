@@ -79,6 +79,13 @@ fn errorOf(text :: String) :: String {
   fn () => #quant(m: "x")
   `${[...3]}`
   `${1, (3): 1}`
+  `${1, (void): 3}`
+  `${1, ...: 3}`
+  #.(3)(...3)
+  #.(3)(1 2)
+  #(3)(1 2)
+  [...3, 1 2]
+  f(...3, 1 2)
   -""".split("\n").forEach(fn (-, text) {
   stdout.printStr(`${text}\n  ${errorOf(text)}\n`)
 })
@@ -89,6 +96,11 @@ const long = `${"a", minWidth: 1025}`
 stdout.printStr(`${errorOf(`{ ("${long}"): 1 }`)}\n`)
 stdout.printStr(`${errorOf(`#.m(("${long}"): 1)`)}\n`)
 
-// A record may do without one which has `delete` or an optional value.
+// A record may do without one which has `delete` or an optional value, and so
+// may a message's arguments.
 stdout.printStr(`${errorOf(`{ ("${long}"): delete }`)}\n`)
 stdout.printStr(`${errorOf(`{ ("${long}"): ?x }`)}\n`)
+stdout.printStr(`${errorOf(`#.m(("${long}"): ?x)`)}\n`)
+
+// The longest which a key may be.
+stdout.printStr(`${errorOf(`{ ("${long[1..]}"): 1 }`)}\n`)

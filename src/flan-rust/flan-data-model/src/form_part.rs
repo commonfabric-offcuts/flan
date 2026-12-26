@@ -26,6 +26,19 @@ pub enum FormPart {
 }
 
 impl FormPart {
+    /// Returns what an error calls the part.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::CharContent => "char content",
+            Self::HashPayload => "hash payload",
+            Self::HashTag => "hash tag",
+            Self::MessageName => "message name",
+            Self::PickleTag => "pickle tag",
+            Self::QuantUnit => "quant unit",
+            Self::QuantValue => "quant value",
+        }
+    }
+
     /// Returns the types the part may be of.
     pub const fn types(self) -> &'static [ValueType] {
         match self {
@@ -41,15 +54,7 @@ impl FormPart {
     /// Returns the problem of a value of a class which the part doesn't take.
     pub fn wrong_class(self, class_name: &str) -> Box<Problem> {
         Box::new(Problem::PartWrongClass {
-            part: FlanStringAtom::from(match self {
-                Self::CharContent => "char content",
-                Self::HashPayload => "hash payload",
-                Self::HashTag => "hash tag",
-                Self::MessageName => "message name",
-                Self::PickleTag => "pickle tag",
-                Self::QuantUnit => "quant unit",
-                Self::QuantValue => "quant value",
-            }),
+            part: FlanStringAtom::from(self.name()),
             expected: self
                 .types()
                 .iter()

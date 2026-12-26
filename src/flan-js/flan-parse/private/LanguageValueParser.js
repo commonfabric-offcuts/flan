@@ -360,11 +360,9 @@ export class LanguageValueParser extends BaseValueParser {
         // `char`.
         const nodes  = parts.map((part) =>
           LanguageValueParser.#nodeOf(part, nextSpan()));
-        const method = /** @type {string} */ (
-          LanguageValueParser.#FORM_METHODS.get(type));
+        const { method, partNames } = LanguageValueParser.#FORMS[type];
 
-        for (const [i, name] of
-          (LanguageValueParser.#FORM_PARTS.get(type) ?? []).entries()) {
+        for (const [i, name] of partNames.entries()) {
           this.#literalChecker.checkPart(name, nodes[i]);
         }
 
@@ -711,6 +709,21 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
+   * Gets the fewest elements and holes which an array's item may add to it: one
+   * for an element, and none for a spread, an optional element, an indexed
+   * entry, or a run of holes counted by an expression.
+   *
+   * @override
+   * @param {*} item The item.
+   * @returns {number} The fewest.
+   */
+  _impl_leastLengthOf(item) {
+    return ((item instanceof NodeBox) && !this.#holeRuns.has(item.node))
+      ? 1
+      : 0;
+  }
+
+  /**
    * Has the form `#hash[...]` (see {@link #_impl_parseSecond}).
    *
    * @override
@@ -721,24 +734,15 @@ export class LanguageValueParser extends BaseValueParser {
   }
 
   /**
-   * Checks the arguments of a call or a message, as {@link LiteralChecker}
-   * checks the parts of a literal.
+   * Checks the arguments of a call or a message, and a message's name, as
+   * {@link LiteralChecker} checks the parts of a literal.
    *
    * @param {Array<*>} args The arguments (see `LiteralChecker.checkArgs()`).
-   * @param {boolean} isMessage Whether they are a message's.
+   * @param {?FlanExpression} messageName The expression of a message's name,
+   *   or `null` if they are a call's.
    */
-  _prot_checkArgs(args, isMessage) {
-    this.#literalChecker.checkArgs(args, isMessage);
-  }
-
-  /**
-   * Checks a message's name, as {@link LiteralChecker} checks the parts of a
-   * literal.
-   *
-   * @param {FlanExpression} name The name's expression.
-   */
-  _prot_checkMessageName(name) {
-    this.#literalChecker.checkPart('message name', name);
+  _prot_checkArgs(args, messageName) {
+    this.#literalChecker.checkArgs(args, messageName);
   }
 
   /**
@@ -1251,27 +1255,19 @@ export class LanguageValueParser extends BaseValueParser {
   static #EMPTY_ARRAY_METHOD = 'emptyArray';
 
   /**
-   * @type {ReadonlyMap<string, string>} The name of the intrinsics object's
-   * method which a `char`, a `hash`, a pickle, or a `quant` which is not a
-   * literal desugars to a call of, by its type.
+   * @type {Record<string, { method: string, partNames: Array<string> }>} The
+   * forms of one part or two, by type. Of each, the name of the intrinsics
+   * object's method which one that is not a literal desugars to a call of, and
+   * what an error calls each of its parts.
    */
-  static #FORM_METHODS = new Map([
-    ['char',   'charFrom'],
-    ['hash',   'hashFrom'],
-    ['pickle', 'pickleFrom'],
-    ['quant',  'quantFrom']
-  ]);
-
-  /**
-   * @type {ReadonlyMap<string, ReadonlyArray<string>>} What an error calls each
-   * part of each of the forms in {@link #FORM_METHODS}.
-   */
-  static #FORM_PARTS = new Map([
-    ['char',   ['char content']],
-    ['hash',   ['hash tag', 'hash payload']],
-    ['pickle', ['pickle tag', 'pickle payload']],
-    ['quant',  ['quant unit', 'quant value']]
-  ]);
+  static #FORMS = Object.freeze({
+    char:   { method: 'charFrom', partNames: ['char content'] },
+    hash:   { method: 'hashFrom', partNames: ['hash tag', 'hash payload'] },
+    pickle: {
+      method: 'pickleFrom', partNames: ['pickle tag', 'pickle payload']
+    },
+    quant:  { method: 'quantFrom', partNames: ['quant unit', 'quant value'] }
+  });
 
   /**
    * @type {string} The name of records' method which joins records, in the

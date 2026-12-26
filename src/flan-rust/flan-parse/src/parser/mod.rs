@@ -455,6 +455,15 @@ enum ArrayEntry {
     Expr(ArrayItem),
 }
 
+impl ArrayEntry {
+    fn span(&self) -> &Span {
+        match self {
+            Self::LitValue(_, span) | Self::LitHoles(_, span) => span,
+            Self::Expr(item) => item.span(),
+        }
+    }
+}
+
 enum RecEntryVal {
     Lit(Value, Span),
     Computed(RecordValue),

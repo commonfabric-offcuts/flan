@@ -17,10 +17,10 @@ use flan_fval1::SyntaxError;
 use flan_util::{FlanStringAtom, Span};
 use num_bigint::{BigInt, Sign};
 
-use super::{ParseError, Parser};
+use super::{ArrayEntry, ParseError, Parser};
 
-/// What an error says the place of a part of a literal is, where it's given `void`.
-const METHOD_ARGUMENT: &str = "a method argument";
+/// What an error says the operand of a spread is, where it's `void`.
+const SPREAD_OPERAND: &str = "the operand of a spread";
 
 impl Parser<'_> {
     /// Checks the arguments of a call or of a message. A call is no literal, but its spreads and
@@ -58,12 +58,12 @@ impl Parser<'_> {
 
     /// Checks the items of an array literal.
     pub(super) fn check_array(&self, items: &[ArrayItem]) -> Result<(), ParseError> {
-        // How long the array is at least, by its literal parts.
+        // How long the array is at least, by its elements and its literal parts.
         let mut length = 0usize;
         for item in items {
             match item {
                 ArrayItem::Element { expr, .. } => {
-                    self.check_not_void(expr, METHOD_ARGUMENT)?;
+                    self.check_not_void(expr, "an array element")?;
                     length += 1;
                 }
                 ArrayItem::OptionalElement { .. } => {}
@@ -81,7 +81,7 @@ impl Parser<'_> {
                 ArrayItem::Indexed(entry) => {
                     self.check_index(&entry.index)?;
                     if let ArrayIndexedValue::Expr(value) = &entry.value {
-                        self.check_not_void(value, METHOD_ARGUMENT)?;
+                        self.check_not_void(value, "an array element")?;
                     }
                 }
             }
@@ -90,6 +90,19 @@ impl Parser<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Checks that an array being read isn't sure to be too long yet, given the least that its
+    /// length may be with the last of its items.
+    pub(super) fn check_array_length(
+        &self,
+        length: usize,
+        items: &[ArrayEntry],
+    ) -> Result<(), ParseError> {
+        match items.last() {
+            Some(item) if length > MAX_ARRAY_LENGTH => Err(self.array_too_long_at(item.span())),
+            _ => Ok(()),
+        }
     }
 
     /// Checks the tag and the second part of a `quant` or a `hash`.
@@ -111,7 +124,7 @@ impl Parser<'_> {
 
     /// Checks a part of a value form.
     pub(super) fn check_part(&self, part: FormPart, expr: &Expr) -> Result<(), ParseError> {
-        self.check_not_void(expr, METHOD_ARGUMENT)?;
+        self.check_not_void(expr, &format!("the {}", part.name()))?;
         match expr.literal_value() {
             Some(value) if !part.types().contains(&value.value_type()) => {
                 Err(self.impossible(*part.wrong_class(value.class_name()), expr))
@@ -125,7 +138,7 @@ impl Parser<'_> {
         if let PickleTag::Computed(tag) = tag {
             self.check_part(FormPart::PickleTag, tag)?;
         }
-        self.check_not_void(payload, METHOD_ARGUMENT)
+        self.check_not_void(payload, "the pickle payload")
     }
 
     /// Checks the entries of a record literal.
@@ -137,7 +150,7 @@ impl Parser<'_> {
                         self.check_key(key, matches!(pair.value, RecordValue::Expr(_)))?;
                     }
                     if let RecordValue::Expr(value) = &pair.value {
-                        self.check_not_void(value, METHOD_ARGUMENT)?;
+                        self.check_not_void(value, "a record's value")?;
                     }
                 }
                 RecordEntry::Spread { expr, .. } => self.check_record_spread(expr)?,
@@ -149,7 +162,7 @@ impl Parser<'_> {
     /// Checks the operand of a spread into an array, which must convert to one, and returns its
     /// value if it's a literal.
     fn check_array_spread(&self, expr: &Expr) -> Result<Option<Value>, ParseError> {
-        self.check_not_void(expr, METHOD_ARGUMENT)?;
+        self.check_not_void(expr, SPREAD_OPERAND)?;
         let value = expr.literal_value();
         if let Some(value) = &value {
             value
@@ -161,7 +174,7 @@ impl Parser<'_> {
 
     /// Checks the count of a run of holes, and returns the least which it may be.
     fn check_hole_count(&self, expr: &Expr) -> Result<usize, ParseError> {
-        self.check_not_void(expr, METHOD_ARGUMENT)?;
+        self.check_not_void(expr, "a count of holes")?;
         match expr.literal_value() {
             None => Ok(0),
             Some(Value::Int(n)) if n.sign() != Sign::Minus => usize::try_from(n.as_bigint())
@@ -176,7 +189,7 @@ impl Parser<'_> {
 
     /// Checks the index of an array literal's indexed entry.
     fn check_index(&self, expr: &Expr) -> Result<(), ParseError> {
-        self.check_not_void(expr, METHOD_ARGUMENT)?;
+        self.check_not_void(expr, "an index")?;
         match expr.literal_value() {
             None => Ok(()),
             Some(Value::Int(n)) if n.sign() == Sign::Minus => Err(self.syn(
@@ -202,7 +215,7 @@ impl Parser<'_> {
     /// Unless `is_set`, the entry is one with `delete` or an optional value, and a key which the
     /// record may not have may be too long for one.
     fn check_key(&self, expr: &Expr, is_set: bool) -> Result<(), ParseError> {
-        self.check_not_void(expr, METHOD_ARGUMENT)?;
+        self.check_not_void(expr, "a record key")?;
         match expr.literal_value() {
             None | Some(Value::Symbol(_)) => Ok(()),
             Some(Value::String(name)) => {
@@ -255,7 +268,7 @@ impl Parser<'_> {
 
     /// Checks the operand of a spread into a record, which must convert to one.
     fn check_record_spread(&self, expr: &Expr) -> Result<(), ParseError> {
-        self.check_not_void(expr, METHOD_ARGUMENT)?;
+        self.check_not_void(expr, SPREAD_OPERAND)?;
         match expr.literal_value() {
             None => Ok(()),
             Some(value) => value

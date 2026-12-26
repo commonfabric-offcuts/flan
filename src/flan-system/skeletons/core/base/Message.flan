@@ -192,7 +192,10 @@ message ::= "#." (memberName | part) "(" args? ")"
   error](../../../../../docs/flan/expressions.md#expressions), at the literal.
 * A message is never a literal by itself: even one whose arguments are all
   literals is made as it is evaluated, wherever it is written, an array
-  element or a record value included.
+  element or a record value included. So a message in a place which takes none
+  does not make an [impossible
+  literal](../../../../../docs/flan/expressions.md#expressions):
+  `#quant(m: #.m())` is an error as it runs.
 
 ```console
 $ flan

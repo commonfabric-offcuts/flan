@@ -4340,7 +4340,6 @@ export class LanguageParser extends LanguageValueParser {
     if (first.isPunctuation('(')) {
       name = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
-      this._prot_checkMessageName(name);
 
       if (inList) {
         this._prot_endAtLineBreaks();
@@ -4353,7 +4352,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const open             = this._prot_expectPunctuation('(');
     const { args, spans }  =
-      this.#parseArgs(')', new ArgRules(), true);
+      this.#parseArgs(')', new ArgRules(), name);
     const keywords         = /** @type {Array<KeywordItem>} */ (
       args.filter((arg) => (arg instanceof KeywordItem)));
     const count            = args.length - keywords.length;
@@ -6625,11 +6624,12 @@ export class LanguageParser extends LanguageValueParser {
    *   `}` for a template hole or a braced `throw`.
    * @param {ArgRules} [rules] What the list allows; by default, what a call's
    *   does.
-   * @param {boolean} [isMessage] Whether it is a message's.
+   * @param {?FlanExpression} [messageName] The expression of a message's name,
+   *   if it is a message's.
    * @returns {{ args: Array<FlanExpression|SpreadItem|OptItem|KeywordItem>,
    *   spans: Array<?TextSpan> }} The arguments, and their spans as written.
    */
-  #parseArgs(closer = ')', rules = new ArgRules(), isMessage = false) {
+  #parseArgs(closer = ')', rules = new ArgRules(), messageName = null) {
     const args  = [];
     const spans = [];
 
@@ -6639,7 +6639,7 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    this._prot_checkArgs(args, isMessage);
+    this._prot_checkArgs(args, messageName);
 
     return { args, spans };
   }

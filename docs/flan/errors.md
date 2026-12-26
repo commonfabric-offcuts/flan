@@ -320,10 +320,14 @@ In the first, the second `k:` can't be right, whatever comes after it. In the
 second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
 that it is a positional argument, and is itself unexpected, and `x` comes first.
 
-Two kinds of errors come later than that:
+Three kinds of errors come later than that:
 
 * A record literal's repeated keys, which are looked for once its `}` is read
   (see `Duplicate key`, [below](#something-present-but-wrong)).
+* An [impossible literal](./expressions.md#expressions), which is looked for
+  once the whole of the literal or the argument list is read: `[...3, 1 2]`
+  reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
+  reported.
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and
@@ -672,7 +676,11 @@ Each of these is located at the start of the offending token.
   [`NotConvertible`](#notconvertible) and
   [`NotConvertibleExactly`](#notconvertibleexactly), for a spread;
   [`ArgsHaveHole`](#argshavehole), for a spread among arguments, whose _index_
-  is then the hole's in the array which is spread; and [`VoidUsed`](#voidused).
+  is then the hole's in the array which is spread; and
+  [`VoidUsed`](#voidused), whose _use_ is `an array element`, `an index`, `a
+  count of holes`, `a record key` (a keyword's too), `a record's value`, `the
+  operand of a spread`, `a message argument`, `a keyword argument`, or a part of
+  a form by its name, such as `the quant value`.
   Where the same thing has a syntax error of its own here, it is that one.
 * ``Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.`` -- A
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)
