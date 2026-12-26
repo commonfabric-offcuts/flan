@@ -673,14 +673,14 @@ with the message of the error which making it is.
 
 * args:
   * make: Makes the value.
-  * start: Where what the message is about is.
+  * node: The node of the part which decides whether it can be made.
 * returns: The value.
 ---
-fn madeValue(make :: Function, start :: Int) {
+fn madeValue(make :: Function, node :: Pickle) {
   try {
     return make()
   } catch (e) {
-    stop(messageOf(e), start)
+    stop(messageOf(e), node.payload[@span][@start])
   }
 }
 
@@ -10498,13 +10498,10 @@ class Parser {
     }
 
     expect("(", :place)
-
-    const contentStart = tokens[at][@start]
-
     parseExpression(IN_PARENTHESES, fn (content) {
       const ?made = (isLiteral(content)
-        ? madeValue(
-          fn () => intrinsics.charFrom(content.payload[@value]), contentStart)
+        ? madeValue(fn () => intrinsics.charFrom(content.payload[@value]),
+          content)
         : void)
 
       expect(")")

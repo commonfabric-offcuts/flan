@@ -385,7 +385,6 @@ impl<'a> Parser<'a> {
         stack.push(ParseFrame::ValueChar {
             open_pos,
             open_paren_pos: open_paren.pos,
-            content_pos: self.lexer.inner().pos(),
         });
         Ok(Step::Call(Task::Expr {
             in_list: false,
@@ -401,7 +400,6 @@ impl<'a> Parser<'a> {
         &mut self,
         open_pos: usize,
         open_paren_pos: usize,
-        content_pos: usize,
         ret: Ret,
     ) -> Result<Step, ParseError> {
         let Ret::Expr(content) = ret else {
@@ -413,9 +411,9 @@ impl<'a> Parser<'a> {
                 .literal_class_name()
                 .map(|name| Err(FabricChar::content_wrong_class(name))),
         };
-        let literal = made
-            .transpose()
-            .map_err(|problem| SyntaxError::impossible_literal(*problem, self.loc(content_pos)))?;
+        let literal = made.transpose().map_err(|problem| {
+            SyntaxError::impossible_literal(*problem, self.loc_of_span(content.expr.span()))
+        })?;
         self.expect_punct(")", None)?;
         self.lexer.resume_at_line_breaks(open_paren_pos);
 

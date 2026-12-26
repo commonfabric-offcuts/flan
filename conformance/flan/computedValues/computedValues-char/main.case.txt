@@ -80,7 +80,7 @@ exit 1
 $ flan --eval '#char(("ab"))'
 --
 stderr:
-(program):1:7: A `char` must be one code point; got a `string` of 2 code points.
+(program):1:8: A `char` must be one code point; got a `string` of 2 code points.
 --
 exit 1
 

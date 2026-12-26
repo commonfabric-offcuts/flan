@@ -1009,7 +1009,6 @@ enum ParseFrame {
     ValueChar {
         open_pos: usize,
         open_paren_pos: usize,
-        content_pos: usize,
     },
     ValueParenEntry,
     ValueExprEntry,
@@ -1320,6 +1319,16 @@ impl<'a> Parser<'a> {
     #[cold]
     fn loc(&self, offset: usize) -> SyntaxLocation {
         self.lexer.location_at(offset)
+    }
+
+    /// Returns the location where a span begins.
+    #[cold]
+    fn loc_of_span(&self, span: &Span) -> SyntaxLocation {
+        let start = span.start.unwrap_or(0);
+        self.loc(match &self.cp_offsets {
+            None => start,
+            Some(tbl) => tbl.partition_point(|&cp| cp < start),
+        })
     }
 
     #[cold]
@@ -2331,8 +2340,7 @@ impl<'a> Parser<'a> {
             ParseFrame::ValueChar {
                 open_pos,
                 open_paren_pos,
-                content_pos,
-            } => self.resume_value_char(open_pos, open_paren_pos, content_pos, ret),
+            } => self.resume_value_char(open_pos, open_paren_pos, ret),
 
             ParseFrame::ValueParenEntry => {
                 let Ret::Expr(pe) = ret else {
@@ -2545,7 +2553,11 @@ mod tests {
             ),
             (
                 "#char( (0x110000) )",
-                "test:1:8: Code point out of range: `1114112`.",
+                "test:1:9: Code point out of range: `1114112`.",
+            ),
+            (
+                "\"\u{e9}\u{1f600}\"; #char(\"\u{e9}b\")",
+                "test:1:13: A `char` must be one code point; got a `string` of 2 code points.",
             ),
             (
                 "#char([1])",

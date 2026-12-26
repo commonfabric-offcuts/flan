@@ -613,7 +613,7 @@ export class LanguageValueParser extends BaseValueParser {
 
     if ((type === 'char') && (expression instanceof Literal)) {
       return this.#made(
-        () => FabricChar.fromContent(expression.value), start);
+        () => FabricChar.fromContent(expression.value), expression.span, start);
     }
 
     const value = (!isComputed && (expression instanceof Literal))
@@ -1179,13 +1179,14 @@ export class LanguageValueParser extends BaseValueParser {
    *
    * @template {BaseFabricValue} T
    * @param {() => T} make Makes it, as evaluating the form would.
-   * @param {number} start The position of the part which decides whether it can
-   *   be made.
+   * @param {?TextSpan} span The span of the literal which decides whether it
+   *   can be made, or `null` if it has none.
+   * @param {number} start The position to give for one with no span.
    * @returns {T} The value.
    * @throws {FlanSyntaxError} Thrown if no value can be made: the error is the
    *   one which evaluating the form would be.
    */
-  #made(make, start) {
+  #made(make, span, start) {
     try {
       return make();
     } catch (e) {
@@ -1193,8 +1194,9 @@ export class LanguageValueParser extends BaseValueParser {
         throw e;
       }
 
-      throw FlanSyntaxError.impossibleLiteral(
-        e, this._prot_stream.locationAt(start));
+      throw FlanSyntaxError.impossibleLiteral(e, (span === null)
+        ? this._prot_stream.locationAt(start)
+        : this.locationOfSpan(span));
     }
   }
 
