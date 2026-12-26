@@ -54,10 +54,11 @@ export class FlanText {
       : (text) => !/[\ud800-\udfff]/u.test(text);
 
   /**
-   * @type {number} The most code units of which {@link #ofPoints} makes a
-   * string at a time, since a call can have only so many arguments.
+   * @type {Uint16Array} Scratch space in which {@link #ofPoints} writes code
+   * units, to make a string of as many as it holds at a time, since a call can
+   * have only so many arguments.
    */
-  static #PIECE_LENGTH = 4096;
+  static #UNITS = new Uint16Array(4096);
 
   /** @type {RegExp} Matcher for a split pair. */
   static #SPLIT_PAIR = /[\ud800-\udbff]\uffff[\udc00-\udfff]/;
@@ -301,12 +302,9 @@ export class FlanText {
    * @returns {string} The text.
    */
   static ofPoints(points) {
-    // Each code point is two units at most: a pair, or a mark and a surrogate.
-    const units = new Uint16Array(
-      Math.min(points.length * 2, FlanText.#PIECE_LENGTH));
-
-    let result = '';
-    let at     = 0;
+    const units  = FlanText.#UNITS;
+    let   result = '';
+    let   at     = 0;
 
     // Whether what is before ends with a lead surrogate, or one and then
     // `U+FFFF`s: see `endsOpen()`.
@@ -315,6 +313,7 @@ export class FlanText {
     for (let i = 0; i < points.length; i++) {
       const point = points[i];
 
+      // A code point is two units at most: a pair, or a mark and a surrogate.
       if ((at + 2) > units.length) {
         result += String.fromCharCode.apply(
           null, /** @type {*} */ (units.subarray(0, at)));
