@@ -145,7 +145,7 @@ export class FviHost {
      */
     const hostFunction = (name, count, func) => [name,
       new FabricFunction(iotas.makeIota(name), count,
-        (...args) => func(...args) ?? null)];
+        (args) => func(...args) ?? null)];
 
     const grant = new FabricRecord([
       ...vat.grant.entries(),

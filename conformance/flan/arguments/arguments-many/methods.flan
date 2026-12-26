@@ -1,0 +1,29 @@
+// An array of a value, over and over: 131,072 of it.
+fn many(x) {
+  let all = [x]
+  while (all.length < 131072) {
+    all = all.concat(all)
+  }
+
+  return all
+}
+
+const nums = many(0).map(fn (i, -) => i)
+const keys = many(@k)
+
+=> [
+  [].append(...nums) == nums,
+  [].concat(...many([1, 2])).length,
+  [].overlay(...many([1, hole, 2]), [hole, 3]),
+  [].with(...nums, ...nums).length,
+  nums.without(...nums) == intrinsics.emptyArray(nums.length),
+  intrinsics.array(...nums) == nums,
+  "".append(...many(#char("a"))).length,
+  "".concat(...many("ab")).length,
+  #0x[].append(...many(1)).length,
+  #0x[].concat(...many(#0x[0102])).length,
+  {}.overlay(...many({ k: 1 }), { k: 2 }),
+  { j: 1 }.with(...keys, ...keys),
+  { j: 1, k: 2 }.without(...keys),
+  intrinsics.record(...keys, ...keys)
+]

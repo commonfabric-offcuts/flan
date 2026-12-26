@@ -217,23 +217,19 @@ export class FabricClass extends FabricObject {
    * takes any arguments and any keyword arguments, which the constructor
    * checks.
    *
-   * @param {...*} args The positional arguments, and then, if there are
-   *   any keyword arguments, a map of them (see
-   *   `BaseFabricValue.keywordArgsOf()`).
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none.
    * @returns {BaseFabricValue} The new instance.
    */
-  ['_model_op new'](...args) {
+  ['_model_op new'](args, keywords = null) {
     const construct = FabricClass.#constructors.get(this);
 
     if (construct === undefined) {
       throw FlanRuntimeError.notConstructable(this.#className);
     }
 
-    const keywords = (args.at(-1) instanceof Map)
-      ? /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop())
-      : FabricClass.#NO_KEYWORDS;
-
-    return construct(args, keywords);
+    return construct(args, keywords ?? FabricClass.#NO_KEYWORDS);
   }
 
   /**
@@ -303,7 +299,7 @@ export class FabricClass extends FabricObject {
   static CLASS_NAME = 'Class';
 
   /**
-   * @type {Map<FabricClass, (args: Array<BaseFabricValue>,
+   * @type {Map<FabricClass, (args: ReadonlyArray<BaseFabricValue>,
    *   keywords: ReadonlyMap<string, BaseFabricValue>) => BaseFabricValue>}
    * The constructors of the constructable classes, by class.
    */
@@ -419,7 +415,7 @@ export class FabricClass extends FabricObject {
    * package does not hold. A class's constructor is registered once.
    *
    * @param {FabricClass} cls The class.
-   * @param {(args: Array<BaseFabricValue>,
+   * @param {(args: ReadonlyArray<BaseFabricValue>,
    *   keywords: ReadonlyMap<string, BaseFabricValue>) => BaseFabricValue}
    *   construct The constructor.
    */

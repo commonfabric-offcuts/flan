@@ -285,6 +285,17 @@ $ fvi --no-read --write-format=compact --load-from=guards.flan
 --
 
 #
+# The function's frame is at the guard in its declaration, whether the guard is
+# an object of the program's own (`Odd`) or one of `core:guards` which calls a
+# function of the program's (`Predicate`).
+#
+
+$ fvi --no-read --write-format=compact --load-from=guardStack.flan
+[[@assertAccepts,117,21],[@makeOdd,280,3],[@none,758,10],[@framesOf,524,5],[@none,724,47]]
+[[@none,217,23],[@assertAccepts,@builtIn],[@makeAny,306,9],[@none,806,10],[@framesOf,524,5],[@none,772,47]]
+--
+
+#
 # Non-guard and `void` guard errors report at the result guard.
 #
 

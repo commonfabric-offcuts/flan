@@ -38,3 +38,10 @@ $ fvi --no-read --write-format=compact 'fn down(n) { if (n != 0) { const m = n -
 $ fvi --no-read --write-format=compact 'fn down(n) { while (true) { if (n == 0) { return @bottom }; return down(n - 1) } }; down(256)'
 @bottom
 --
+
+# The same by `flan`, which goes less deep in this shape than `fvi` does. It's
+# the one which comes nearest to the guarantee.
+
+$ flan --eval 'fn down(n) { while (true) { if (n == 0) { return @bottom }; return down(n - 1) } }; => down(256)'
+@bottom
+--

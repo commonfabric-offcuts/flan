@@ -47,7 +47,7 @@ import { SuperConstruction } from '#p/SuperConstruction';
  * @typedef {{ cls: FabricUserClass,
  *   slots: ReadonlyMap<string, Cell|GuardedCell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
- *   run: (args: Array<BaseFabricValue>,
+ *   run: (args: ReadonlyArray<BaseFabricValue>,
  *     keywords: ReadonlyMap<string, BaseFabricValue>) => void,
  *   check: () => void }} Level
  * A class's part of an object being made (see `FabricUserClass`), with what
@@ -447,7 +447,7 @@ export class ClassExec {
     let   cls         = null;
 
     const construct = (
-        /** @type {Array<BaseFabricValue>} */ args,
+        /** @type {ReadonlyArray<BaseFabricValue>} */ args,
         /** @type {ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
       self.#makeObject(/** @type {FabricUserClass} */ (cls), captures,
         classGuards, iotaFactory, args, keywords);
@@ -952,7 +952,7 @@ export class ClassExec {
    * @param {ExecFrame} frame The transient level frame of the class's part.
    * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {FabricUserObject} obj The object.
-   * @param {Array<BaseFabricValue>} args The arguments.
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments.
    */
@@ -1080,7 +1080,8 @@ export class ClassExec {
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
    * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {IotaFactory} iotaFactory The vat's identities.
-   * @param {Array<BaseFabricValue>} args The positional arguments of `new`.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments of
+   *   `new`.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments of `new`.
    * @returns {FabricUserObject} The object.

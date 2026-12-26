@@ -586,7 +586,7 @@ describe('variables', () => {
     const iota        = new FabricIota(7n);
     const environment = new Vat(ImportSources.CORE).globalEnvironment
       .with('a b', Fval1Parser.parseOne('[10, 20]'))
-      .with('f', new FabricFunction(iota, 1, (x) => x));
+      .with('f', new FabricFunction(iota, 1, ([x]) => x));
     const is = (text, want) => {
       const got = prepare(text).evaluate(environment);
 
@@ -932,8 +932,8 @@ describe('calls', () => {
    */
   const callEnv = () => {
     const pair = new FabricFunction(new FabricIota(-1n, 'pair'), 2,
-      (a, b) => new FabricArray([a, b]));
-    const note = new FabricFunction(new FabricIota(-2n, 'note'), 1, (a) => {
+      ([a, b]) => new FabricArray([a, b]));
+    const note = new FabricFunction(new FabricIota(-2n, 'note'), 1, ([a]) => {
       calls.push(Fval1Stringifier.stringify(a, Fval1Stringifier.COMPACT));
       return a;
     });

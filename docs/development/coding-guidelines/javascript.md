@@ -443,18 +443,21 @@ outside could tell, and the code does neither.
   exactly the arguments Flan's method takes, since the runtime takes the arity
   from the function's `length`. A Flan optional argument is a JS argument with
   a default of `null`, declared to the base class with `_prot_optArgs()`;
-  keyword arguments, which the member receives as a `Map` after its
-  positional arguments, are declared with `_prot_keywordArgs()` and taken by
-  a last argument with a default of `null`; and a member returns `null` when
-  its method produces `void`. The kinds of
+  a Flan rest argument is one JS argument, an array of all the positional
+  arguments, declared with `_prot_variadic()`, and never a JS rest argument,
+  since each of those takes room on the engine's stack, and a program may give
+  a million of them; keyword arguments, which the member receives as a `Map`
+  after its positional arguments, are declared with `_prot_keywordArgs()` and
+  taken by a last argument with a default of `null`; and a member returns `null`
+  when its method produces `void`. The kinds of
   `object` are subclasses of `FabricObject`, each defining its kind's
   methods, and all of the one type. A method's name is any text, so most of these members
   have computed names: the method `get length`, which the getter call
   `.length` calls, is `['_model_get length']()`; the method `op []`, which the bracket
   form calls, is `['_model_op []'](key)`, on the types that have it; the
   method `hash` is `_model_hash(algorithm)`; and the method `op ()`, which a
-  call calls, is `['_model_op ()'](...args)`, which alone takes a rest
-  argument and checks the argument count itself. `BaseFabricValue` defines
+  call calls, is `['_model_op ()'](args, keywords)`, which checks the arguments
+  itself, since which it takes depends on the function. `BaseFabricValue` defines
   only `['_model_get class']()`, `_model_hash()`, `['_model_op :==:']()`,
   `['_model_op :<=>:']()`, `['_model_op ==']()`, `['_model_op <=>']()`, and
   `['_model_op as']()`, which every value has; the last is a default

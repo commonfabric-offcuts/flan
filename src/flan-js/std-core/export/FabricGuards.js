@@ -185,11 +185,12 @@ export class FabricGuards {
   /**
    * The function `exact(value, name: ?name, span: ?span)`.
    *
-   * @param {BaseFabricValue} value The value to match by `:==:`.
+   * @param {ReadonlyArray<BaseFabricValue>} args The value to match by
+   *   `:==:`.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @returns {FabricGuard} The guard.
    */
-  static #exact(value, keywords) {
+  static #exact([value], keywords) {
     const { name, span } = FabricGuards.#parseKeywords(keywords);
 
     return FabricGuard.exact(FabricGuards.#iotaFactory(), value, name, span);
@@ -198,15 +199,12 @@ export class FabricGuards {
   /**
    * The function `union(...members, name: ?name, span: ?span)`.
    *
-   * @param {...*} args The member guards (at least one), followed by the
-   *   checked keyword map.
+   * @param {ReadonlyArray<BaseFabricValue>} members The member guards, at
+   *   least one.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @returns {BaseFabricValue} The union guard, or the lone member.
    */
-  static #union(...args) {
-    const keywords = /** @type {ReadonlyMap<string, BaseFabricValue>} */ (
-      args.pop());
-    const members  = /** @type {Array<BaseFabricValue>} */ (args);
-
+  static #union(members, keywords) {
     for (let i = 0; i < members.length; i++) {
       const member = members[i];
 
@@ -224,14 +222,11 @@ export class FabricGuards {
   /**
    * The function `oneOf(...values, name: ?name, span: ?span)`.
    *
-   * @param {...*} args The values (at least one), followed by the checked
-   *   keyword map.
+   * @param {ReadonlyArray<BaseFabricValue>} values The values, at least one.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @returns {FabricGuard} The guard.
    */
-  static #oneOf(...args) {
-    const keywords = /** @type {ReadonlyMap<string, BaseFabricValue>} */ (
-      args.pop());
-    const values   = /** @type {Array<BaseFabricValue>} */ (args);
+  static #oneOf(values, keywords) {
     const { name, span } = FabricGuards.#parseKeywords(keywords);
 
     return FabricGuard.oneOf(FabricGuards.#iotaFactory(), values, name, span);
@@ -240,11 +235,11 @@ export class FabricGuards {
   /**
    * The function `arrayOf(element, name: ?name, span: ?span)`.
    *
-   * @param {BaseFabricValue} element The element guard.
+   * @param {ReadonlyArray<BaseFabricValue>} args The element guard.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @returns {FabricGuard} The guard.
    */
-  static #arrayOf(element, keywords) {
+  static #arrayOf([element], keywords) {
     if (!FabricGuard.isGuard(element)) {
       throw FlanRuntimeError.methodArgValue('arrayOf', 1, 'a guard',
         `a value of class \`${MessageText.contentOf(element.className)}\``);
@@ -259,11 +254,11 @@ export class FabricGuards {
   /**
    * The function `from(predicate, name: ?name, span: ?span)`.
    *
-   * @param {BaseFabricValue} predicate The predicate callable.
+   * @param {ReadonlyArray<BaseFabricValue>} args The predicate callable.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @returns {FabricGuard} The guard.
    */
-  static #from(predicate, keywords) {
+  static #from([predicate], keywords) {
     const caller = FabricObject.callerForLater('from', 1, predicate);
     const { name, span } = FabricGuards.#parseKeywords(keywords);
 
@@ -278,15 +273,18 @@ export class FabricGuards {
    * @param {number} arity How many positional arguments it requires.
    * @param {boolean} hasRest Whether it accepts extra positional arguments.
    * @param {?ReadonlyArray<KeywordArg>} keywords Declared keywords, or `null`.
-   * @param {(...args: Array<*>) => ?BaseFabricValue} impl What it does.
+   * @param {(args: ReadonlyArray<BaseFabricValue>,
+   *   keywords: ReadonlyMap<string, BaseFabricValue>) => ?BaseFabricValue}
+   *   impl What it does.
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, arity, hasRest, keywords, impl) {
     return new FabricFunction(
       SystemIotas.sharedExport('core:guards', name), arity,
-      (/** @type {Array<*>} */ ...args) => {
+      (args, given) => {
         try {
-          return impl(...args);
+          return impl(args,
+            /** @type {ReadonlyMap<string, BaseFabricValue>} */ (given));
         } catch (e) {
           throw FlanRuntimeError.forFunction(e, name, 'core:guards');
         }

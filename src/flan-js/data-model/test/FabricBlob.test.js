@@ -287,7 +287,7 @@ describe('the model methods `keys` and `forEach`', () => {
    * @returns {FabricFunction} The function.
    */
   const recorder = (calls) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, value) => {
+    ([index, value]) => {
       calls.push([
         /** @type {FabricInt} */ (index).value,
         /** @type {FabricInt} */ (value).value
@@ -347,7 +347,7 @@ describe('the model method `map`', () => {
    * @returns {FabricFunction} The function.
    */
   const fn = (body) => new FabricFunction(new FabricIota(-5n, 'f'), 2,
-    (index, byte) => body(
+    ([index, byte]) => body(
       Number(/** @type {FabricInt} */ (index).value),
       Number(/** @type {FabricInt} */ (byte).value)));
 
@@ -400,39 +400,39 @@ describe('FabricBlob `append` and `concat`', () => {
   const int  = (n) => FabricInt.from(n);
 
   test('join what they are given, in order', () => {
-    expect(blob(1)._model_append(int(2), int(255))).toStrictEqual(
+    expect(blob(1)._model_append([int(2), int(255)])).toStrictEqual(
       blob(1, 2, 255));
-    expect(blob(1)._model_concat(blob(2, 3), blob(), blob(4))).toStrictEqual(
+    expect(blob(1)._model_concat([blob(2, 3), blob(), blob(4)])).toStrictEqual(
       blob(1, 2, 3, 4));
   });
 
   test('with nothing to add, are the blob itself', () => {
     const one = blob(1, 2);
 
-    expect(one._model_append()).toBe(one);
-    expect(one._model_concat()).toBe(one);
-    expect(one._model_concat(blob(), blob())).toBe(one);
+    expect(one._model_append([])).toBe(one);
+    expect(one._model_concat([])).toBe(one);
+    expect(one._model_concat([blob(), blob()])).toBe(one);
   });
 
   test('leave the blobs which they join as they were', () => {
     const a = blob(1, 2);
     const b = blob(3);
 
-    a._model_concat(b, b);
-    a._model_append(int(4));
+    a._model_concat([b, b]);
+    a._model_append([int(4)]);
 
     expect(a).toStrictEqual(blob(1, 2));
     expect(b).toStrictEqual(blob(3));
   });
 
   test('say which argument is wrong', () => {
-    expect(() => blob()._model_append(int(1), int(256))).toThrow(
+    expect(() => blob()._model_append([int(1), int(256)])).toThrow(
       new FlanRuntimeError(
         'Argument 2 of `.append()` must be from 0 to 255; got `256`.'));
-    expect(() => blob()._model_append(int(1), new FabricString('a'))).toThrow(
+    expect(() => blob()._model_append([int(1), new FabricString('a')])).toThrow(
       new FlanRuntimeError('Argument 2 of `.append()` must be an `Int`; '
         + 'got a value of class `String`.'));
-    expect(() => blob()._model_concat(blob(), int(1))).toThrow(
+    expect(() => blob()._model_concat([blob(), int(1)])).toThrow(
       new FlanRuntimeError('Argument 2 of `.concat()` must be a `Blob`; '
         + 'got a value of class `Int`.'));
   });
@@ -441,20 +441,20 @@ describe('FabricBlob `append` and `concat`', () => {
     let half = new FabricBlob(new Uint8Array(2 ** 16));
 
     while (half.length < (2 ** 31)) {
-      half = half._model_concat(half);
+      half = half._model_concat([half]);
     }
 
     const rest  = half['_model_op [..]'](int(1));
-    const most  = half._model_concat(rest);
+    const most  = half._model_concat([rest]);
     const error = FlanRuntimeError.blobTooLong(FabricBlob.MAX_LENGTH);
 
     expect(most.length).toBe(FabricBlob.MAX_LENGTH);
     expect(most['_model_op []'](int(FabricBlob.MAX_LENGTH - 1))?.value)
       .toBe(0n);
-    expect(most._model_concat(blob()).length).toBe(FabricBlob.MAX_LENGTH);
-    expect(() => half._model_concat(half)).toThrow(error);
-    expect(() => half._model_concat(rest, blob(1))).toThrow(error);
-    expect(() => most._model_append(int(1))).toThrow(error);
+    expect(most._model_concat([blob()]).length).toBe(FabricBlob.MAX_LENGTH);
+    expect(() => half._model_concat([half])).toThrow(error);
+    expect(() => half._model_concat([rest, blob(1)])).toThrow(error);
+    expect(() => most._model_append([int(1)])).toThrow(error);
   });
 });
 
@@ -514,7 +514,7 @@ describe('a blob made of others', () => {
     check('copy', isSame(target.slice(1, length + 1), bytes), true);
 
     blob._model_forEach(new FabricFunction(new FabricIota(-5n, 'f'), 2,
-      (index, byte) => {
+      ([index, byte]) => {
         check('index', Number(/** @type {FabricInt} */ (index).value),
           seen.length);
         seen.push(Number(/** @type {FabricInt} */ (byte).value));
@@ -627,7 +627,7 @@ describe('a blob made of others', () => {
           const byte = chance(3);
 
           made = {
-            blob:  one.blob._model_append(int(byte), int(1)),
+            blob:  one.blob._model_append([int(byte), int(1)]),
             bytes: Uint8Array.from([...one.bytes, byte, 1])
           };
           break;
@@ -635,7 +635,7 @@ describe('a blob made of others', () => {
 
         default: {
           made = {
-            blob:  one.blob._model_concat(two.blob),
+            blob:  one.blob._model_concat([two.blob]),
             bytes: Uint8Array.from([...one.bytes, ...two.bytes])
           };
           break;
@@ -688,9 +688,9 @@ describe('a blob made of others', () => {
     const one = new FabricBlob(Uint8Array.of(1));
 
     for (const add of [
-      (blob) => blob._model_concat(one),
-      (blob) => one._model_concat(blob),
-      (blob) => blob._model_append(int(1))
+      (blob) => blob._model_concat([one]),
+      (blob) => one._model_concat([blob]),
+      (blob) => blob._model_append([int(1)])
     ]) {
       let blob = new FabricBlob(new Uint8Array(0));
 
@@ -706,12 +706,12 @@ describe('a blob made of others', () => {
 
   test('maps to itself, or to one with what differs', () => {
     const long = new FabricBlob(new Uint8Array(3000));
-    const made = long._model_concat(long);
+    const made = long._model_concat([long]);
     const last = made.length - 1;
 
     /** @type {(changed: number) => FabricBlob} */
     const mapped = (changed) => made._model_map(
-      new FabricFunction(new FabricIota(-5n, 'f'), 2, (index, byte) =>
+      new FabricFunction(new FabricIota(-5n, 'f'), 2, ([index, byte]) =>
         (Number(/** @type {FabricInt} */ (index).value) === changed)
           ? int(9)
           : byte));
@@ -726,7 +726,7 @@ describe('a blob made of others', () => {
 
   test('shares long pieces, and copies little', () => {
     const long  = new FabricBlob(new Uint8Array(100000));
-    const made  = long._model_concat(new FabricBlob(Uint8Array.of(1)), long);
+    const made  = long._model_concat([new FabricBlob(Uint8Array.of(1)), long]);
     const lent  = long._unsafe_borrowBuffer();
     const lents = made._unsafe_borrowPieces();
 
@@ -737,7 +737,7 @@ describe('a blob made of others', () => {
 
   test('has no more in memory than twice what it shows', () => {
     const long = new FabricBlob(new Uint8Array(5000));
-    let   rest = long._model_concat(long);
+    let   rest = long._model_concat([long]);
 
     while (rest.length > MAX_PIECE) {
       for (const piece of rest._unsafe_borrowPieces()) {
@@ -751,7 +751,7 @@ describe('a blob made of others', () => {
   test('lends a range of its bytes with no copy, if one piece has them', () => {
     const long = new FabricBlob(
       Uint8Array.from({ length: 3000 }, (_unused, i) => i & 0xff));
-    const made = long._model_concat(long);
+    const made = long._model_concat([long]);
     const lent = long._unsafe_borrowBuffer();
 
     /** @type {Array<[number, number, boolean]>} */

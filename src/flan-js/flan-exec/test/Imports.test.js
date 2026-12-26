@@ -396,15 +396,14 @@ describe('the intrinsics, as an evaluation option', () => {
     const seen  = [];
     const std   = /** @type {*} */ (FabricIntrinsics.STANDARD);
     const SPY   = FabricIntrinsics.STANDARD.withOverrides({
-      array: (/** @type {Array<BaseFabricValue>} */ ...items) => {
+      array: (/** @type {ReadonlyArray<BaseFabricValue>} */ items) => {
         seen.push(items.length);
-        return std._model_array(...items);
+        return std._model_array(items);
       }
     });
     const block = parse('const ?v = 1\n=> [?v, 2].length');
     const fn    = new FabricFunction(new FabricIota(-98n, 'f'), 0,
-      (/** @type {Array<BaseFabricValue>} */ ...args) =>
-        new FabricInt(BigInt(args.length)), true);
+      (args) => new FabricInt(BigInt(args.length)), true);
     const env   = coreVat.globalEnvironment.with('f', fn);
     const call  = parse('const ?v = 1\n=> f(?v, 2)');
 

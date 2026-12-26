@@ -90,7 +90,7 @@ describe('FabricClass', () => {
     let error = null;
 
     try {
-      FabricClass.ANY.metaclass['_model_op new']();
+      FabricClass.ANY.metaclass['_model_op new']([]);
     } catch (e) {
       error = e;
     }
@@ -306,7 +306,7 @@ describe('FabricClass', () => {
     let error = null;
 
     try {
-      int['_model_op new']();
+      int['_model_op new']([]);
     } catch (e) {
       error = e;
     }
@@ -329,8 +329,8 @@ describe('FabricClass', () => {
     const one = new FabricInt(1n);
     const kws = new Map([['k', one]]);
 
-    expect(cls['_model_op new'](one)).toBe(FabricNull.INSTANCE);
-    expect(cls['_model_op new'](one, kws)).toBe(FabricNull.INSTANCE);
+    expect(cls['_model_op new']([one])).toBe(FabricNull.INSTANCE);
+    expect(cls['_model_op new']([one], kws)).toBe(FabricNull.INSTANCE);
     expect(calls[0][0]).toEqual([one]);
     expect(calls[0][1].size).toBe(0);
     expect(calls[1][0]).toEqual([one]);

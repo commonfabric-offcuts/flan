@@ -74,16 +74,16 @@ describe('FabricUserClass', () => {
     expect(cls.iota.name).toBe('P');
   });
 
-  test('`op new` calls what makes an object, with keywords split off', () => {
+  test('`op new` calls what makes an object, with the keywords, if any', () => {
     const calls = [];
     const cls   = pointClass(calls);
     const kw    = new Map([['k', TWO]]);
-    const obj   = cls['_model_op new'](ONE, kw);
+    const obj   = cls['_model_op new']([ONE], kw);
 
     expect(obj).toBeInstanceOf(FabricUserObject);
     expect(calls).toStrictEqual([[[ONE], kw]]);
 
-    cls['_model_op new'](TWO);
+    cls['_model_op new']([TWO]);
     expect(calls[1][0]).toStrictEqual([TWO]);
     expect(calls[1][1].size).toBe(0);
   });
@@ -175,7 +175,7 @@ describe('FabricUserClass', () => {
     expect(meta.methodElseNull('m')).toBeNull();
     expect(meta.stateEntries).toBeUndefined();
     expect(() => meta.metaclassObject).toThrow(FlanInternalError);
-    expect(() => meta['_model_op new']()).toThrow(
+    expect(() => meta['_model_op new']([])).toThrow(
       'Cannot make an instance of class `metaclass P` with `new`.');
   });
 
@@ -277,7 +277,7 @@ describe('FabricUserClass', () => {
 describe('FabricUserObject', () => {
   test('is an object of its class, its state its slots', () => {
     const cls = pointClass();
-    const obj = /** @type {FabricUserObject} */ (cls['_model_op new'](ONE));
+    const obj = /** @type {FabricUserObject} */ (cls['_model_op new']([ONE]));
 
     expect(obj).toBeInstanceOf(FabricObject);
     expect(obj.typeName).toBe('object');

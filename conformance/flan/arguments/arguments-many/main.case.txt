@@ -1,0 +1,106 @@
+#
+# Calls with a great many arguments, 131,072 or more of them, each given by a
+# spread of a long array: there may be as many as an array has elements.
+#
+
+# Functions, methods, static methods, and constructors with a rest argument,
+# `super`, an applied message, and the error for too many arguments.
+
+$ flan --eval "$(cat functions.flan)"
+[
+  [
+    131072,
+    0,
+    131071
+  ],
+  [
+    0,
+    131071,
+    @k
+  ],
+  [
+    0,
+    131071
+  ],
+  [
+    131072,
+    0,
+    131071
+  ],
+  [
+    131072,
+    0,
+    131071
+  ],
+  [
+    131072,
+    0,
+    131071
+  ],
+  [
+    131072,
+    0,
+    131071
+  ],
+  [
+    131072,
+    0,
+    131071
+  ],
+  [
+    131072,
+    0,
+    131071
+  ],
+  #core.problem.ArgCount@1 {
+    actual: 131072,
+    callee: @function,
+    max: 1,
+    min: 1,
+    name: @one
+  }
+]
+--
+
+# Built-in methods which take any number of arguments.
+
+$ flan --eval "$(cat methods.flan)"
+[
+  true,
+  262144,
+  [
+    1,
+    3,
+    2
+  ],
+  131071,
+  true,
+  true,
+  131072,
+  262144,
+  131072,
+  262144,
+  {
+    k: 2
+  },
+  {
+    j: 1,
+    k: @k
+  },
+  {
+    j: 1
+  },
+  {
+    k: @k
+  }
+]
+--
+
+# A call into another vat, and its initialization.
+
+$ flan --eval "$(cat vats.flan)"
+[
+  131072,
+  131072
+]
+--

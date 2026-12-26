@@ -364,7 +364,7 @@ const readValue = (stream, options = null) => {
       }
 
       rest = parsed._model_without(
-        new FabricSymbol('format'), new FabricSymbol('toEnd'));
+        [new FabricSymbol('format'), new FabricSymbol('toEnd')]);
     } else {
       rest = parsed;
     }
@@ -402,7 +402,7 @@ const readValues = (stream, options = null) => {
         format = /** @type {*} */ (name).string;
       }
 
-      rest = parsed._model_without(new FabricSymbol('format'));
+      rest = parsed._model_without([new FabricSymbol('format')]);
     } else {
       rest = parsed;
     }

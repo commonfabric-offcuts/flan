@@ -71,7 +71,7 @@ describe('callerElseNull()', () => {
   });
 
   test('calls a function as a call of it does', () => {
-    const func   = new FabricFunction(new FabricIota(-5n, 'f'), 1, (x) => x);
+    const func   = new FabricFunction(new FabricIota(-5n, 'f'), 1, ([x]) => x);
     const caller = /** @type {*} */ (func.callerElseNull());
 
     expect(caller([ONE])).toBe(ONE);
