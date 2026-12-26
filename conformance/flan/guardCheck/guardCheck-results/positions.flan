@@ -1,0 +1,71 @@
+// A guard check in each position which takes an expression. Each row has what
+// the position gives with a value which the guard accepts, `5`, and the error
+// with one which it does not.
+
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+fn args(...xs, ...: kws) :: Array => [xs, kws]
+
+class Holder {
+  const v
+  constructor(x) { v = x :: Int }
+  public "get v"() => v
+}
+
+const uses = {
+  argument:       fn (x) => args(x :: Int, 1),
+  spread:         fn (x) => args(...[x :: Int] :: Array),
+  keyword:        fn (x) => args(k: x :: Int),
+  computedKey:    fn (x) => args((@k :: Symbol): x :: Int),
+  keywordSpread:  fn (x) => args(...: { k: x :: Int } :: Record),
+  newArgument:    fn (x) => new Holder(x :: Int).v,
+  message:        fn (x) => args(*#."op ()"(x :: Int) :: Message),
+  element:        fn (x) => [x :: Int, 1],
+  indexedElement: fn (x) => [2: x :: Int],
+  arraySpread:    fn (x) => [...[x :: Int] :: Array],
+  holeCount:      fn (x) => [hole * x :: Int],
+  entry:          fn (x) => { a: x :: Int, "b": 1 },
+  computedEntry:  fn (x) => { (@a :: Symbol): x :: Int },
+  recordSpread:   fn (x) => { ...{ a: x :: Int } :: Record },
+  pickle:         fn (x) => #Tag@1(x :: Int),
+  quant:          fn (x) => #quant(day: x :: Int),
+  bracketKey:     fn (x) => [0, 1, 2, 3, 4, 6][x :: Int],
+  sliceStart:     fn (x) => "abcdefg"[x :: Int..],
+  sliceEnd:       fn (x) => "abcdefg"[0 :: Int..x :: Int],
+  exclusiveEnd:   fn (x) => "abcdefg"[..!x :: Int],
+  templateHole:   fn (x) => `<${x :: Int}>`,
+  parentheses:    fn (x) => (x :: Int) + 1,
+  arrowResult:    fn (x) => x :: Int,
+  blockResult:    fn (x) => { args(x); => x :: Int },
+  returned:       fn (x) { return x :: Int },
+  broken:         fn (x) => block k { break k x :: Int },
+  brokenLoop:     fn (x) => while (true) { break x :: Int },
+  ifTest:         fn (x) => if (x :: Boolean) { => 1 },
+  conditional:    fn (x) => (x :: Boolean) ? 1 : 2,
+  whileTest:      fn (x) => while (x :: Boolean) { break 1 },
+  thrown:         fn (x) => try { throw x :: Pickle } catch (e) {
+    => e.problem
+  },
+  assigned:       fn (x) { let y = 0; y = x :: Int; return y },
+  compoundAssigned: fn (x) { let y = 1; y += x :: Int; return y },
+  constValue:     fn (x) { const y = x :: Int; return y },
+  guardedConst:   fn (x) { const y :: Value = x :: Int; return y },
+  letValue:       fn (x) { let y = x :: Int; return y },
+  assignedMember: fn (x) => new Holder(x).v,
+  memberValue:    fn (x) => new (class {
+    const y = x :: Int
+    public "get y"() => y
+  })().y
+}
+
+const goodOnes = {
+  conditional: true, ifTest: true, thrown: #Tag@1(5), whileTest: true
+}
+
+uses.forEach(fn (name, use) {
+  const failed = try { => use("no") } catch (e) { => messageOf(e) }
+  const row    = [name, use(goodOnes[name] ?? 5), failed]
+
+  fval1.write(stdout, row, layout: @compact)
+})

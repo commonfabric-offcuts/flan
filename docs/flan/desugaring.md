@@ -36,6 +36,11 @@ These are core too, each a node of the AST with a meaning of its own:
   what `a` produces if that is a value, and otherwise what `b` produces, and
   it cannot be a call of a method of `a`, since where `a` produces `void`
   there is no receiver to call one on.
+* The [guard check](./guards.md#guard-checks), `x :: G`. It is what `x`
+  produces, once `G.assertAccepts()` has been called with it. It cannot be a
+  block with a guarded `const`, which evaluates its guard first, nor a call with
+  `G` as an argument, since `G` must be the name of an [immutable
+  binding](./guards.md#names-in-a-guard).
 * The forms that direct evaluation: a [block](./blocks.md#blocks), an
   [`if`](./blocks.md#if), a [function](./functions.md#functions), the loop
   that a [`while`](./blocks.md#while) is made of, a `try` and a `throw`

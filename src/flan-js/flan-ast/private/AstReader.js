@@ -16,6 +16,7 @@ import { ClassChecks } from '#x/ClassChecks';
 import { ClassVar } from '#x/ClassVar';
 import { FreeVariables } from '#x/FreeVariables';
 import { Function } from '#x/Function';
+import { GuardCheck } from '#x/GuardCheck';
 import { If } from '#x/If';
 import { IgnoredResults } from '#x/IgnoredResults';
 import { Import } from '#x/Import';
@@ -48,14 +49,15 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'resultGuard'
- *   |'namedFunction'|'unnamedFunction'|'definition'|'import'|'program'|'arg'
- *   |'classVar'}
+ *   |'checkGuard'|'namedFunction'|'unnamedFunction'|'definition'|'import'
+ *   |'program'|'arg'|'classVar'}
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
  * `VarDef`; a `VarRef` (an argument's guard, or the one in an
  * `OptionalGuard`); a `VarRef`, an `OptionalGuard`, or a `VoidGuard` (a
- * function's result guard); a `Function` with a `name` (a
+ * function's result guard); a `VarRef` or an `OptionalGuard` (a
+ * `GuardCheck`'s guard); a `Function` with a `name` (a
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
  * `Import` (a program's `imports`); a `Program` (the root of a program to
@@ -98,6 +100,7 @@ export class AstReader {
       + 'staticFinalMethodNames? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
       'name? args resultGuard? expr doc? resultDoc? resultOpt? unused?')],
+    ['GuardCheck',   AstReader.#type('guardCheck', 'expr guard')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -696,6 +699,14 @@ export class AstReader {
         break;
       }
 
+      case 'checkGuard': {
+        if (!GuardCheck.GUARD_KINDS.includes(kind)) {
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `VarRef` or an `OptionalGuard`', typeName);
+        }
+        break;
+      }
+
       case 'arg': {
         if (kind !== 'arg') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
@@ -1081,6 +1092,14 @@ export class AstReader {
           guard, opt, mutable, memberClass,
           unused: flag('unused'), doc: doc(), span
         });
+      }
+
+      case 'GuardCheck': {
+        const checked = expr('expr');
+        const guard   = /** @type {VarRef|OptionalGuard} */ (AstReader.#node(
+          req('guard'), at('guard'), 'checkGuard'));
+
+        return GuardCheck.of(checked, guard, span);
       }
 
       case 'If': {

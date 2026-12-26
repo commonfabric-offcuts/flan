@@ -1,11 +1,11 @@
 Guards
 ======
 
-A **guard** is an object which decides what values may be bound. Written after
-`::` where a name is declared, or where a function's result is, it states a
-rule for the value there, and the rule is enforced: a value which the guard does
-not accept is never bound or returned, and the program fails at that point
-instead.
+A **guard** is an object which decides what values may be used somewhere.
+Written after `::` where a name is declared, where a function's result is, or
+after an expression, it states a rule for the value there, and the rule is
+enforced: a value which the guard does not accept is never bound, returned, or
+passed on, and the program fails at that point instead.
 
 ```scala
 import { from, oneOf } from core:guards
@@ -50,9 +50,48 @@ Each of these takes a guard, written `::` and a name:
   [instance variable](./classes.md#instance-variables) or
   [static variable](./classes.md#static-variables). A guard on a `let` checks
   every later assignment too.
+* A [guard check](#guard-checks), on the value of an expression:
+  `foo.bar(baz.florp() :: String)`.
 
 Where what has the guard may be `void` instead of a value, the guard has a
 [`?`](#guards-which-allow-void) before it.
+
+## Guard checks
+
+A **guard check**, <code><i>expr</i> :: <i>guard</i></code>, checks a value in
+the middle of an expression. Its value is that of the expression before the
+`::`, if the guard accepts it, and otherwise it is the error which the guard's
+`.assertAccepts()` throws. So it states what a value is where nothing binds it
+to a name. As a statement by itself, it is an assertion.
+
+What is checked is an expression with no operator, such as a variable, a call,
+or a literal (`-1` being one), or any expression in parentheses. The guard check
+is an expression itself, and goes wherever one does. With an operator on either
+side, [parentheses](./operators.md#guard-checks-and-operators) say what it
+applies to. A `::` after the name in a shorthand (`f(:x :: Int)`, `{ :x :: Int
+}`) is a syntax error: write `f(x: x :: Int)`.
+
+```console
+$ flan
+> import { from } from core:guards
+> const Even = from(fn (n) => (n % 2) == 0, name: @Even)
+> [1 :: Int, (1 + 1) :: Even]
+[
+  1,
+  2
+]
+> const half = (6 :: Even) / 2
+> half
+3
+> "abcd"[half :: Even]
+(entry #6):1:8-19: The value must be accepted by `Even`; got a value of class `Int`.
+> half :: Int
+3
+```
+
+The error of a value which is not accepted is located at the guard check as a
+whole, unless it is one which a guard of the program's own throws, which has its
+place already.
 
 ## Guards which allow `void`
 
@@ -69,6 +108,11 @@ The `?` applies to the whole of the guard after it.
   expression after the `=` has no `?` of its own.
 * `fn f() :: ?Int`: a function which may produce `void` (see [optional result
   guards](./functions.md#optional-result-guards)).
+* `x :: ?Int`, within an expression: a guard check which produces what `x` does,
+  `void` included. It says nothing for the place it is in, which accepts a
+  `void` or does not as it does [any other](./evaluation.md#producing-void):
+  `(find(xs) :: ?Int) ?? 0`, or `f(?(find(xs) :: ?Int))`. Without the `?`, an
+  `x` which produces `void` is an error, located at `x`.
 
 An argument or a declaration with no guard has its `?` before its name instead:
 `?x`, `?-`, `k: ?x`, `:?label`, `const ?x = y`, `let ?x`. The two mean the same
@@ -78,7 +122,8 @@ not (`?x :: Int`).
 
 Two more things are syntax errors. The guard of a rest argument (`...xs ::
 Array`, `...: opts :: Record`) takes no `?`, since a rest argument is never
-`void`. And `void` is no guard, so there is no `:: ?void`.
+`void`. And `void` is no guard, so there is no `:: ?void`, nor an `x :: void`
+within an expression.
 
 ```console
 $ flan
@@ -150,6 +195,9 @@ when the value exists:
   functions, guards naming that class's own `static const` variables or static
   member classes are evaluated once per class part at the end of the static
   declaration phase, just before the static block.
+* In a [guard check](#guard-checks), the expression is evaluated, then the
+  guard, whether or not there is a value to check, and then the value is
+  checked: each time the guard check is evaluated.
 
 ## Where guards come from
 

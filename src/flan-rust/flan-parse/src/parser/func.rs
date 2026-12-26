@@ -532,7 +532,12 @@ impl<'a> Parser<'a> {
         })))
     }
 
-    fn parse_result_guard(&mut self, in_list: bool) -> Result<ResultGuard, ParseError> {
+    /// Parses the `?` which may begin what follows the `::` of a guard, a
+    /// function's result's or an expression's.
+    pub(super) fn parse_guard_mark(
+        &mut self,
+        in_list: bool,
+    ) -> Result<Option<FlanToken>, ParseError> {
         if in_list {
             self.lexer.end_at_line_breaks();
         }
@@ -540,6 +545,11 @@ impl<'a> Parser<'a> {
         if mark.is_some() && in_list {
             self.lexer.end_at_line_breaks();
         }
+        Ok(mark)
+    }
+
+    fn parse_result_guard(&mut self, in_list: bool) -> Result<ResultGuard, ParseError> {
+        let mark = self.parse_guard_mark(in_list)?;
         let next = self.lexer.peek_token();
         if next.is_word(self.src(), "void") {
             if mark.is_some() {

@@ -852,6 +852,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * `void` written as the guard of an expression, `x :: void` or
+   * `x :: ?void`, where only a guard's name is allowed.
+   *
+   * @param {object} location Where `void` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static voidCheckGuard(location) {
+    return new FlanSyntaxError(
+      'Cannot use `void` as the guard of an expression.', location);
+  }
+
+  /**
    * A second static block in a class's body: a class has at most one.
    *
    * @param {object} location Where the second is.
@@ -1277,7 +1289,9 @@ export class FlanSyntaxError extends FlanError {
   /**
    * Two binary operators of different clusters in one expression, with no
    * parentheses to say which operands each takes: there is no precedence
-   * between clusters.
+   * between clusters. The `::` of a guard check is as an operator of a cluster
+   * by itself, which does not chain, and which mixes with no prefix operator,
+   * presence test, or conditional either.
    *
    * @param {string} first The expression's first operator, as written.
    * @param {string} second The other operator, as written.

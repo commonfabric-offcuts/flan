@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan_ast::ImportDecl;
 use flan_ast::core_ast::{
-    AstError, CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreProgram,
-    CoreVarDef, core_program_to_value,
+    AstError, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreExpr, CoreFunction,
+    CoreProgram, CoreVarDef, core_program_to_value,
 };
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
@@ -1439,6 +1439,7 @@ fn first_var_ref_span(program: &CoreProgram, target: &FlanStringAtom) -> Option<
         VarDef(&'a CoreVarDef),
         BlockDef(&'a CoreBlockDef),
         Stmt(&'a CoreBlockStmt),
+        CheckGuard(&'a CoreCheckGuard),
         PopSpan,
     }
 
@@ -1457,6 +1458,14 @@ fn first_var_ref_span(program: &CoreProgram, target: &FlanStringAtom) -> Option<
         match item {
             Work::PopSpan => {
                 span_stack.pop();
+            }
+            Work::CheckGuard(cg) => {
+                let g = cg.var_ref();
+                if &g.name == target {
+                    let cur = span_stack.last().and_then(Option::as_ref);
+                    let around = locating_span(cg.optional_span(), cur);
+                    return locating_span(g.span.as_ref(), around.as_ref());
+                }
             }
             Work::Expr(expr) => match expr {
                 CoreExpr::VarRef(vr) => {
@@ -1535,6 +1544,11 @@ fn first_var_ref_span(program: &CoreProgram, target: &FlanStringAtom) -> Option<
                 CoreExpr::IsVoid(iv) => {
                     push_span(iv.span.as_ref(), &mut span_stack, &mut stack);
                     stack.push(Work::Expr(&iv.expr));
+                }
+                CoreExpr::GuardCheck(gc) => {
+                    push_span(gc.span.as_ref(), &mut span_stack, &mut stack);
+                    stack.push(Work::CheckGuard(&gc.guard));
+                    stack.push(Work::Expr(&gc.expr));
                 }
                 CoreExpr::StaticRef(sr) => {
                     push_span(sr.span.as_ref(), &mut span_stack, &mut stack);

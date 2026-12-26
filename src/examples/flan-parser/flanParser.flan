@@ -305,6 +305,9 @@ The binary operators, by their text. Each has:
 * `level`: How tightly it binds, among those of its group.
 * `isComparison`: Whether it is a comparison, two of which do not chain.
 * `isFromRight`: Whether it joins from the right.
+
+The `::` of a guard check is here too. It is no operator, but it is read as one
+in a group by itself, so that no operator stands beside it.
 ---
 const BINARY_OPERATORS = {
   "!=":       { group: @logic, isComparison: true, level: 3 },
@@ -316,6 +319,7 @@ const BINARY_OPERATORS = {
   "+":        { group: @arithmetic, level: 1 },
   "-":        { group: @arithmetic, level: 1 },
   "/":        { group: @arithmetic, level: 2 },
+  "::":       { group: @guard, level: 1 },
   ":!=:":     { group: @logic, isComparison: true, level: 3 },
   ":<:":      { group: @logic, isComparison: true, level: 3 },
   ":<=:":     { group: @logic, isComparison: true, level: 3 },
@@ -487,6 +491,7 @@ const PART_FIELDS = {
   core.flan.ast.Arg@1:            [@guard],
   core.flan.ast.Call@1:           [@target, @message],
   core.flan.ast.ClassVar@1:       [@guard],
+  core.flan.ast.GuardCheck@1:     [@expr, @guard],
   core.flan.ast.If@1:             [@test, @then, @else],
   core.flan.ast.IsVoid@1:         [@expr],
   core.flan.ast.Loop@1:           [@expr],
@@ -848,6 +853,7 @@ record of:
 * `takesComma`: Whether a `,` does.
 * `stops`: The tokens which end it, as the keys of a record.
 * `ends`: What a message says is wanted where something else goes on with it.
+* `onlyEnds`: The same, after what no operator may go on with.
 * `inner`: For one which is a whole statement, the place of the expressions
   which are parts of it after a word or an operator. It has none otherwise.
 
@@ -868,11 +874,15 @@ fn placeOf(
   const endsLine = isLine ?? false
   const hasComma = takesComma ?? false
   const shown    = closer? ? `$`${closer}$`` : ""
+  const enders   = `${hasComma ? "`,` or " : ""}${shown}`
   const ends     = (endsLine
     ? (closer?
       ? `an expression operator, end of statement, or ${shown}`
       : "an expression operator or end of statement")
-    : `${hasComma ? "`,` or " : ""}${shown}`)
+    : enders)
+  const onlyEnds = (endsLine
+    ? `end of statement${closer? ? ` or ${shown}` : ""}`
+    : enders)
 
   return {
     :?closer,
@@ -881,6 +891,7 @@ fn placeOf(
       ? placeOf(:?closer, :?isLine, :?takesComma)
       : void),
     isLine:     endsLine,
+    :onlyEnds,
     stops:      {
       ...(endsLine ? { ";": true } : {}),
       ...(hasComma ? { ",": true } : {}),
@@ -7843,6 +7854,24 @@ class Parser {
       : referenceTo(name, start))
   }
 
+  ---
+  Reads the name of a guard which may have had a `?` before it.
+
+  * args:
+    * place: Where it stands.
+    * mark: The token of the `?`, if there was one.
+  * returns: The guard's node, which says whether there was.
+  ---
+  fn readMarkedGuard(place :: Record, mark :: ?Record) :: Pickle {
+    const node = readGuardName(place)
+
+    return (mark?
+      ? #core.flan.ast.OptionalGuard@1 {
+        guard: node, span: spanFrom(mark[@start])
+      }
+      : node)
+  }
+
   // Forms which begin with a word, and blocks.
 
   ---
@@ -8623,13 +8652,7 @@ class Parser {
     const token = peek(place)
 
     if (token[@text] != "void") {
-      const node = readGuardName(place)
-
-      return (mark?
-        ? #core.flan.ast.OptionalGuard@1 {
-          guard: node, span: spanFrom(mark[@start])
-        }
-        : node)
+      return readMarkedGuard(place, ?mark)
     } else if (mark?) {
       stop(
         """
@@ -9231,8 +9254,7 @@ class Parser {
   }
 
   ---
-  Parses an expression which may not be one of the forms of `parseForm()`, such
-  as a part of a conditional.
+  Parses an expression which is not one of the forms of `parseForm()`.
 
   * args:
     * place: Where it stands.
@@ -9288,6 +9310,11 @@ class Parser {
 
     if (info?) {
       checkOperator(token, info, operand, ?waiting)
+    }
+
+    if (operator == "::") {
+      parseGuardCheck(place, operand, then)
+      return
     }
 
     let left  = operand
@@ -9352,21 +9379,15 @@ class Parser {
     const operator     = token[@text]
     const prefix       = operand[@prefix]
 
-    fn failMix(other :: String) :: void {
-      stop(
-        `Cannot mix $`${other}$` with $`${operator}$` without parentheses.`,
-        token[@start])
-    }
-
     if (waiting? && (waiting[@group] != group)) {
-      failMix(waiting[@first])
+      failMix(waiting[@first], token)
     } else if (isComparison && waiting?
         && (waiting[@info][@isComparison] ?? false)) {
       stop("Cannot chain comparison operators.", token[@start])
-    } else if (((group == @void) && (prefix != ""))
+    } else if ((((group == @void) || (group == @guard)) && (prefix != ""))
         || ((isComparison || (group == @coercion))
           && (prefix != "") && (prefix != "?"))) {
-      failMix(prefix)
+      failMix(prefix, token)
     } else if ((operator == "**") && operand[@isSigned]) {
       stop(
         """
@@ -9374,6 +9395,59 @@ class Parser {
           -""",
         token[@start])
     }
+  }
+
+  ---
+  Stops for two operators which may not stand beside each other.
+
+  * args:
+    * first: The first of the two.
+    * token: The token of the other.
+  ---
+  fn failMix(first :: String, token :: Record) :: void {
+    stop(
+      `Cannot mix $`${first}$` with $`${
+        token[@text]}$` without parentheses.`,
+      token[@start])
+  }
+
+  ---
+  Parses the rest of a guard check, from its `::`: the guard, and nothing more
+  of the expression.
+
+  * args:
+    * place: Where the expression stands.
+    * operand: The operand whose value is checked, as `parseOperand()` gives it.
+    * then: What to do with the expression's node.
+  ---
+  fn parseGuardCheck(
+    place   :: Record,
+    operand :: Record,
+    then    :: Function
+  ) :: void {
+    at += 1
+
+    const ?mark = readMark(place)
+    const word  = peek(place)
+
+    if (word[@text] == "void") {
+      stop("Cannot use `void` as the guard of an expression.", word[@start])
+    }
+
+    const guard = readMarkedGuard(place, ?mark)
+    const span  = spanFrom(operand[@start])
+    const token = peek(place)
+    const text  = token[@text]
+
+    if ((text == "?") || BINARY_OPERATORS[text]?) {
+      failMix("::", token)
+    } else if (!isEndOf(place, token)) {
+      failAfter(place, token, place[@onlyEnds])
+    }
+
+    go(then, #core.flan.ast.GuardCheck@1 {
+      expr: operand[@node], :guard, :span
+    })
   }
 
   ---
@@ -9435,13 +9509,33 @@ class Parser {
       takesComma: place[@takesComma])
 
     go(fn (-) {
-      parseOperation(inThen, fn (yes) {
+      parsePart(inThen, fn (yes) {
         expect(":", :place)
-        parseOperation(place, fn (no) {
+        parsePart(place, fn (no) {
           go(then, ifNode(test[@node], yes, no, spanFrom(test[@start])))
         })
       })
     }, null)
+  }
+
+  ---
+  Parses the second or third part of a conditional, which may be a guard check
+  no more than the first may.
+
+  * args:
+    * place: Where it stands.
+    * then: What to do with its node.
+  ---
+  fn parsePart(place :: Record, then :: Function) :: void {
+    parseOperand(place, fn (operand) {
+      const token = peek(place)
+
+      if (token[@text] == "::") {
+        failMix((operand[@prefix] == "") ? "?" : operand[@prefix], token)
+      }
+
+      parseOperators(place, operand, then)
+    })
   }
 
   ---
@@ -9722,8 +9816,9 @@ class Parser {
   * args:
     * place: Where the expression stands.
     * token: The token after it.
+    * ends: What to say is wanted. By default, it is the place's `ends`.
   ---
-  fn failAfter(place :: Record, token :: Record) :: void {
+  fn failAfter(place :: Record, token :: Record, ends :: ?String) :: void {
     const start = token[@start]
     const text  = token[@text]
 
@@ -9739,7 +9834,7 @@ class Parser {
       stop(`Unmatched $`${text}$`.`, start)
     }
 
-    fail(token, place[@ends])
+    fail(token, ends ?? place[@ends])
   }
 
   ---

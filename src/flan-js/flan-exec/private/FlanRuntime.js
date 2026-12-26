@@ -12,6 +12,7 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
+/** @typedef {import('@this/flan-ast').GuardCheck} GuardCheck */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -59,9 +60,9 @@ export class FlanRuntime {
    * imports (only a `Program` has).
    *
    * @param {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
-   *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
-   *   expression The expression, an expression node, as
-   *   `FlanParser.parseExpression()` gives it.
+   *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
+   *   |SuperConstruct|StaticRef} expression The expression, an expression
+   *   node, as `FlanParser.parseExpression()` gives it.
    * @param {PrepareOptions} [options] The options of evaluation.
    * @returns {PreparedExpression} The expression, ready to evaluate.
    */
@@ -69,7 +70,7 @@ export class FlanRuntime {
     if (!FlanAst.isExpression(expression)) {
       throw FlanArgError.mustBe('expression',
         'Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If|Loop'
-        + '|Function|IsVoid');
+        + '|Function|IsVoid|GuardCheck');
     }
 
     return new PreparedExpression(expression,

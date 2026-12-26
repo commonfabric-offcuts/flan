@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::{
-    CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreVarDef,
+    CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreVarDef, CoreVarRef,
 };
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
@@ -1308,11 +1308,17 @@ fn first_var_ref_span_in_expr(root: &CoreExpr, target: &FlanStringAtom) -> Optio
         VarDef(&'a CoreVarDef),
         BlockDef(&'a CoreBlockDef),
         Stmt(&'a CoreBlockStmt),
+        GuardRef(&'a CoreVarRef),
     }
 
     let mut stack = vec![Work::Expr(root)];
     while let Some(item) = stack.pop() {
         match item {
+            Work::GuardRef(g) => {
+                if &g.name == target && g.span.is_some() {
+                    return g.span.clone();
+                }
+            }
             Work::Expr(expr) => match expr {
                 CoreExpr::VarRef(vr) => {
                     if &vr.name == target && vr.span.is_some() {
@@ -1375,6 +1381,10 @@ fn first_var_ref_span_in_expr(root: &CoreExpr, target: &FlanStringAtom) -> Optio
                     stack.push(Work::Expr(&t.problem));
                 }
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
+                CoreExpr::GuardCheck(gc) => {
+                    stack.push(Work::GuardRef(gc.guard.var_ref()));
+                    stack.push(Work::Expr(&gc.expr));
+                }
                 CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
                 CoreExpr::SuperConstruct(sc) => {
                     if let Some(ref kw) = sc.keywords {

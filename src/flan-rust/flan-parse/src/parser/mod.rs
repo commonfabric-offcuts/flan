@@ -768,6 +768,9 @@ enum OpCluster {
     Arithmetic,
     Bitwise,
     Coercion,
+    /// The `::` of a guard check, which is no operator, but which the parser
+    /// takes for one in a cluster by itself, so that it mixes with no other.
+    GuardCheck,
 }
 
 #[derive(Clone, Copy)]
@@ -2428,6 +2431,9 @@ mod tests {
                 let ternaries = format!("{}{}{}", "true ? ".repeat(1024), "1", " : 2".repeat(1024));
                 assert!(parse_eval(&ternaries).is_ok());
 
+                let checks = format!("{}{}{}", "(".repeat(2048), "1", " :: x)".repeat(2048));
+                assert!(parse_eval(&checks).is_ok());
+
                 let wranglers = format!("x{}", " ?? x".repeat(2048));
                 assert!(parse_eval(&wranglers).is_ok());
 
@@ -2459,6 +2465,41 @@ mod tests {
         // Unterminated doc comment lexed immediately at `---` (inside `[...]` where line mode is off).
         let e = parse_eval("[a.\n---\nhello\n]").unwrap_err();
         assert_eq!(e.to_string(), "test:4:2: Unterminated doc comment.");
+
+        // A guard check mixes with nothing, and nothing but the end of the expression follows it.
+        for (src, expected) in [
+            (
+                "x ?? y :: z",
+                "test:1:8: Cannot mix `??` with `::` without parentheses.",
+            ),
+            (
+                "-x :: y",
+                "test:1:4: Cannot mix `-` with `::` without parentheses.",
+            ),
+            (
+                "a ? b :: c : d",
+                "test:1:7: Cannot mix `?` with `::` without parentheses.",
+            ),
+            (
+                "(x :: y? )",
+                "test:1:8: Cannot mix `::` with `?` without parentheses.",
+            ),
+            (
+                "x :: y z",
+                "test:1:8: Unexpected token `z`; expected end of statement.",
+            ),
+            (
+                "{ x :: y z }",
+                "test:1:10: Unexpected token `z`; expected end of statement or `}`.",
+            ),
+            (
+                "[x :: void]",
+                "test:1:7: Cannot use `void` as the guard of an expression.",
+            ),
+            ("[x :: y", "test:1:8: Expected `,` or `]`."),
+        ] {
+            assert_eq!(parse_eval(src).unwrap_err().to_string(), expected, "{src}");
+        }
 
         // `*` in call args and method calls.
         let e = parse_eval("f(1, *m)").unwrap_err();

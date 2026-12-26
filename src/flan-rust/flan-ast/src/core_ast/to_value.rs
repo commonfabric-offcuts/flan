@@ -10,14 +10,14 @@ use flan_util::{FlanStringAtom, Span};
 
 use super::schema::{FieldSpec, FieldType, NodeKind, NodeSpec};
 use super::{
-    CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
-    CoreFunction, CoreIf, CoreImport, CoreImportBinding, CoreIsVoid, CoreLiteral, CoreLoop,
-    CoreMessage, CoreNode, CoreOptionalGuard, CoreProgram, CoreResultGuard, CoreStaticRef,
-    CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet,
-    CoreVoidGuard, CoreVoidWrangler,
+    CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard, CoreClass,
+    CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport, CoreImportBinding,
+    CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreNode, CoreOptionalGuard, CoreProgram,
+    CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef,
+    CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
 };
 
-/// Borrowed reference to any of the 25 canonical AST nodes.
+/// Borrowed reference to any of the 26 canonical AST nodes.
 #[derive(Clone, Copy)]
 enum NodeRef<'a> {
     Program(&'a CoreProgram),
@@ -40,6 +40,7 @@ enum NodeRef<'a> {
     Function(&'a CoreFunction),
     Class(&'a CoreClass),
     IsVoid(&'a CoreIsVoid),
+    GuardCheck(&'a CoreGuardCheck),
     Try(&'a CoreTry),
     Throw(&'a CoreThrow),
     Super(&'a CoreSuper),
@@ -62,6 +63,7 @@ impl<'a> NodeRef<'a> {
             CoreExpr::Function(n) => Self::Function(n),
             CoreExpr::Class(n) => Self::Class(n),
             CoreExpr::IsVoid(n) => Self::IsVoid(n),
+            CoreExpr::GuardCheck(n) => Self::GuardCheck(n),
             CoreExpr::Try(n) => Self::Try(n),
             CoreExpr::Throw(n) => Self::Throw(n),
             CoreExpr::Super(n) => Self::Super(n),
@@ -89,6 +91,13 @@ impl<'a> NodeRef<'a> {
             CoreResultGuard::VarRef(v) => Self::VarRef(v),
             CoreResultGuard::OptionalGuard(o) => Self::OptionalGuard(o),
             CoreResultGuard::VoidGuard(v) => Self::VoidGuard(v),
+        }
+    }
+
+    fn from_check_guard(cg: &'a CoreCheckGuard) -> Self {
+        match cg {
+            CoreCheckGuard::VarRef(v) => Self::VarRef(v),
+            CoreCheckGuard::OptionalGuard(o) => Self::OptionalGuard(o),
         }
     }
 
@@ -128,6 +137,7 @@ impl<'a> NodeRef<'a> {
             Self::Function(_) => NodeKind::Function,
             Self::Class(_) => NodeKind::Class,
             Self::IsVoid(_) => NodeKind::IsVoid,
+            Self::GuardCheck(_) => NodeKind::GuardCheck,
             Self::Try(_) => NodeKind::Try,
             Self::Throw(_) => NodeKind::Throw,
             Self::Super(_) => NodeKind::Super,
@@ -158,6 +168,7 @@ impl<'a> NodeRef<'a> {
             Self::Function(n) => n.span.as_ref(),
             Self::Class(n) => n.span.as_ref(),
             Self::IsVoid(n) => n.span.as_ref(),
+            Self::GuardCheck(n) => n.span.as_ref(),
             Self::Try(n) => n.span.as_ref(),
             Self::Throw(n) => n.span.as_ref(),
             Self::Super(n) => n.span.as_ref(),
@@ -270,6 +281,10 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::If(n), "test") => FieldValue::Child(NodeRef::from_expr(&n.test)),
         (NodeRef::If(n), "then") => FieldValue::Child(NodeRef::from_expr(&n.then_branch)),
         (NodeRef::If(n), "else") => opt_child(n.else_branch.as_deref().map(NodeRef::from_expr)),
+
+        // GuardCheck
+        (NodeRef::GuardCheck(n), "expr") => FieldValue::Child(NodeRef::from_expr(&n.expr)),
+        (NodeRef::GuardCheck(n), "guard") => FieldValue::Child(NodeRef::from_check_guard(&n.guard)),
 
         // Import
         (NodeRef::Import(n), "source") => FieldValue::String(&n.source),

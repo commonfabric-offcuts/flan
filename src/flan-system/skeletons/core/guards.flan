@@ -1,15 +1,16 @@
 ---
 Constructors of guards, the values which a program names after `::` to check an
-argument, a result, or a variable. The page on
+argument, a result, a variable, or the value of an expression. The page on
 [guards](../../../../docs/flan/guards.md) covers where a guard is written and
 when it is checked.
 
 A guard after `::` is a bare name, so a guard made here is bound with `const`
 and then named in an [argument
 guard](../../../../docs/flan/functions.md#argument-guards), [result
-guard](../../../../docs/flan/functions.md#result-guards), or [declaration
-guard](../../../../docs/flan/guards.md#where-a-guard-is-written). Except for
-some results of [`union()`](#union), it is an object of the class
+guard](../../../../docs/flan/functions.md#result-guards), [declaration
+guard](../../../../docs/flan/guards.md#where-a-guard-is-written), or [guard
+check](../../../../docs/flan/guards.md#guard-checks). Except for some results
+of [`union()`](#union), it is an object of the class
 [`Guard`](./base/Guard.flan), whose `.accepts()` and `.assertAccepts()` check a
 value directly.
 

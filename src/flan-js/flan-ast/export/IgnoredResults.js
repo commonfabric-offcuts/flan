@@ -439,6 +439,7 @@ export class IgnoredResults {
             : visit(node.else, branch, scope, 'else'));
       }
 
+      case 'guardCheck':
       case 'isVoid':
       case 'varDef':
       case 'varSet': {

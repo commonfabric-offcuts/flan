@@ -59,8 +59,9 @@ arguments](../functions.md#argument-guards) and
 [`const`](../declarations.md#const-declarations) and
 [`let`](../declarations.md#let-declarations-and-assignments) declarations with a
 single guard name, which may have a [`?`](../guards.md#guards-which-allow-void)
-before it, and on [function results](../functions.md#result-guards) with the
-same or `void`; the documentation keeps `type Name = ...` and the word "type"
+before it, [within an expression](../guards.md#guard-checks) with the same, and
+on [function results](../functions.md#result-guards) with the same or `void`;
+the documentation keeps `type Name = ...` and the word "type"
 here for programmer familiarity and precedent with TypeScript). A type's name is
 its tag's name followed by `Ast`, and a node of it is called by its tag's name:
 a node of the type `IfAst` is an `If`. Each type's payload has exactly the
@@ -71,13 +72,15 @@ These unions name the types of nodes which may stand in the same places:
 
 ```ts
 type ExpressionAst =
-  BlockAst | CallAst | ClassAst | FunctionAst | IfAst | IntrinsicsAst
-  | IsVoidAst | LiteralAst | LoopAst | MessageAst | ThrowAst | TryAst
-  | VarRefAst | VoidWranglerAst | ClassCodeExpressionAst
+  BlockAst | CallAst | ClassAst | FunctionAst | GuardCheckAst | IfAst
+  | IntrinsicsAst | IsVoidAst | LiteralAst | LoopAst | MessageAst | ThrowAst
+  | TryAst | VarRefAst | VoidWranglerAst | ClassCodeExpressionAst
 
 type ClassCodeExpressionAst = StaticRefAst | SuperAst | SuperConstructAst
 
-type ResultGuardAst = VarRefAst | OptionalGuardAst | VoidGuardAst
+type CheckGuardAst = VarRefAst | OptionalGuardAst
+
+type ResultGuardAst = CheckGuardAst | VoidGuardAst
 ```
 
 An **expression**, an `ExpressionAst`, is a node which evaluates to a value
@@ -86,7 +89,8 @@ expression stands is a class expression, and among a block's `funcs` a class
 statement. A `ClassCodeExpressionAst` stands only in a class's code, where
 the rules of [classes](../classes.md) let it (see [`Class`](./ClassAst.md)): a
 `Super` only as the `target` of a `Call`, and a `SuperConstruct` only as a
-statement of an `instanceConstructor`. A `ResultGuardAst` stands as a
+statement of an `instanceConstructor`. A `CheckGuardAst` stands as a
+[`GuardCheck`](./GuardCheckAst.md)'s `guard`, and a `ResultGuardAst` as a
 [`Function`](./FunctionAst.md)'s `resultGuard` (and an
 [`OptionalGuard`](./OptionalGuardAst.md) or a [`VoidGuard`](./VoidGuardAst.md)
 nowhere else). Each of the other types stands only where a shape names it, and a
@@ -100,6 +104,7 @@ The types, each on a page of its own:
 * [`ClassAst`](./ClassAst.md)
 * [`ClassVarAst`](./ClassVarAst.md)
 * [`FunctionAst`](./FunctionAst.md)
+* [`GuardCheckAst`](./GuardCheckAst.md)
 * [`IfAst`](./IfAst.md)
 * [`ImportAst`](./ImportAst.md)
 * [`IntrinsicsAst`](./IntrinsicsAst.md)

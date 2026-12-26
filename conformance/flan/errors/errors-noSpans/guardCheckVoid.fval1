@@ -1,0 +1,20 @@
+fval1: #core.flan.ast.Program@1 {
+  span: { path: "nowhere", start: 0, length: 90 },
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:base",
+      bindings: [{ key: @Int, name: @Int }]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    span: { start: 7, length: 20 },
+    statements: [],
+    result: #core.flan.ast.GuardCheck@1 {
+      expr: #core.flan.ast.Block@1 { statements: [] },
+      guard: #core.flan.ast.VarRef@1 {
+        span: { start: 40, length: 3 },
+        name: @Int
+      }
+    }
+  }
+}

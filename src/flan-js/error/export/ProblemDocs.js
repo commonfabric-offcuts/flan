@@ -562,7 +562,8 @@ export class ProblemDocs {
           + '`core:guards`\' `from()`), which is not what it needs of it. For '
           + 'a method, located at the method\'s call; for `from()`, located '
           + 'where the guard is used (at `.accepts()`, `.assertAccepts()`, or '
-          + 'the guarded call, result guard, declaration, or assignment). '
+          + 'the guarded call, result guard, declaration, assignment, or guard '
+          + 'check). '
           + '_what_ is `` `void` ``, ``a value of class `<class>` ``, a '
           + 'string\'s length, or an out-of-range `int` in plain decimal. A '
           + 'string\'s and a `blob`\'s `.map()` need an element of their own: '
@@ -715,7 +716,7 @@ export class ProblemDocs {
           + 'which is not what the protocol requires. _actual_ is `` `void` `` '
           + 'or ``a value of class `<class>` ``. Located where the guard is '
           + 'used (at `.accepts()`, `.assertAccepts()`, or the guarded call, '
-          + 'result guard, declaration, or assignment).'
+          + 'result guard, declaration, assignment, or guard check).'
       }],
 
       ['MutableGuard', {
@@ -1430,7 +1431,9 @@ export class ProblemDocs {
           + 'and ``the keyword arguments of a `throw` `` (the expression of a '
           + 'braced `throw`\'s keyword arguments, which produces `void` only '
           + 'in an AST made otherwise than by parsing); `a class\'s '
-          + 'superclass`, the expression after `extends`; and, from the '
+          + 'superclass`, the expression after `extends`; `the value which a '
+          + 'guard checks`, the expression of a [guard '
+          + 'check](./guards.md#guard-checks); and, from the '
           + 'library\'s `evaluate()`, `a result`. (The operands of a '
           + 'comparison operator, a pickle\'s tag and payload, an array '
           + 'literal\'s elements, spreads\' operands, and hole counts, and a '

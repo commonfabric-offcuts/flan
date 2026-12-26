@@ -52,7 +52,8 @@ $ flan --eval 'const n = 3; => n * n'
 * **A short block may be one line,** with a space inside each brace:
   `{ => x }`, `if (n < 0) { return @negative }`.
 * **Lines are at most 80 columns,** comments included.
-* **Spaces:** one around each binary operator (`a + b`, `x ?? 0`), after
+* **Spaces:** one around each binary operator (`a + b`, `x ?? 0`) and each `::`
+  (`n :: Int`), after
   each comma, and after the `:` of a record entry or a keyword argument
   (`{ a: 1 }`, `f(unit: @cm)`); none after a prefix operator (`!done`,
   `-n`), none between a function's name and its `(`, and none inside the

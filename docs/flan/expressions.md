@@ -8,13 +8,13 @@ forms](./blocks.md#keyword-forms) (a block, an `if`, a named block, a
 it is an expression followed by a getter call, a method call, a bracket
 form, or a call, which applies to the value of the expression before it, its
 **receiver**; or it is a [prefix operator](./operators.md#prefix-operators) and
-the
-expression after it, its operand; or it is two or more of those with binary
+the expression after it, its operand; or it is two or more of those with binary
 operators between each and the next, as the
 [operator clusters](./operators.md#operator-clusters) allow; or it is a
-[conditional](./operators.md#the-conditional-operator), `c ? a : b`. The names
-in
-backticks below are those of the [grammar](./grammar.md#grammar).
+[conditional](./operators.md#the-conditional-operator), `c ? a : b`; or it is an
+expression and the guard which checks its value, a [guard
+check](./guards.md#guard-checks), `x :: Int`. The names in backticks below are
+those of the [grammar](./grammar.md#grammar).
 
 * A `variable` is an [identifier](./values.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,
@@ -569,11 +569,14 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   name of a [shorthand
   entry](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
   or of a keyword argument's shorthand (`{ :if }`, `f(:if)`); after `breaker`
-  or a named `break` (`breaker if`); and as the name of an [argument
-  guard](./functions.md#argument-guards), a [result
-  guard](./functions.md#result-guards), or a [declaration
-  guard](./guards.md#where-a-guard-is-written) (`fn f(x :: this)`,
-  `fn f() :: this => 1`, `const x :: this = 1`). Located at the word.
+  or a named `break` (`breaker if`); and as the name of a
+  [guard](./guards.md#where-a-guard-is-written), wherever it is written
+  (`fn f(x :: this)`, `fn f() :: this => 1`, `const x :: this = 1`,
+  `x :: this`). Located at the word.
+* ``Cannot use `void` as the guard of an expression.`` -- A [guard
+  check](./guards.md#guard-checks) whose guard is written as `void`, with a `?`
+  before it or not (`x :: void`, `x :: ?void`). To allow `void`, write a guard
+  with a `?` before it (`x :: ?Int`). Located at the `void`.
 * ``Cannot apply a message in a method call: to apply one to the value of
   a getter, write `(<target>.<name>)(*<message>)`.`` -- A method call whose
   arguments begin with `*` (`it.m(*msg)`), where only a

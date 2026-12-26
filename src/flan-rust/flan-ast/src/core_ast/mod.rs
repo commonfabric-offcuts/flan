@@ -1,4 +1,4 @@
-//! Canonical 25-node Flan AST (`core.flan.ast.*@1`) types, single-source
+//! Canonical 26-node Flan AST (`core.flan.ast.*@1`) types, single-source
 //! schema, iterative drop, and iterative `CoreAst -> Value` serialization.
 
 pub mod from_value;
@@ -171,6 +171,15 @@ pub enum CoreResultGuard {
     OptionalGuard(CoreOptionalGuard),
     /// `:: void`
     VoidGuard(CoreVoidGuard),
+}
+
+/// Guard of a [`CoreGuardCheck`].
+#[derive(Clone, Debug)]
+pub enum CoreCheckGuard {
+    /// `:: Name`
+    VarRef(CoreVarRef),
+    /// `:: ?Name`
+    OptionalGuard(CoreOptionalGuard),
 }
 
 /// `core.flan.ast.VarDef@1`.
@@ -359,6 +368,17 @@ pub struct CoreIsVoid {
     pub span: Option<Span>,
 }
 
+/// `core.flan.ast.GuardCheck@1`.
+#[derive(Clone, Debug)]
+pub struct CoreGuardCheck {
+    /// Checked expression.
+    pub expr: Box<CoreExpr>,
+    /// Guard.
+    pub guard: CoreCheckGuard,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
 /// `core.flan.ast.Literal@1`.
 #[derive(Clone, Debug)]
 pub struct CoreLiteral {
@@ -453,7 +473,7 @@ pub struct CoreProgram {
     pub deferred_unused_problem: Option<(usize, String)>,
 }
 
-/// One of the 17 canonical expression AST nodes.
+/// One of the 18 canonical expression AST nodes.
 #[derive(Clone, Debug)]
 pub enum CoreExpr {
     /// `core.flan.ast.Literal@1`
@@ -480,6 +500,8 @@ pub enum CoreExpr {
     Class(Box<CoreClass>),
     /// `core.flan.ast.IsVoid@1`
     IsVoid(Box<CoreIsVoid>),
+    /// `core.flan.ast.GuardCheck@1`
+    GuardCheck(Box<CoreGuardCheck>),
     /// `core.flan.ast.Try@1`
     Try(Box<CoreTry>),
     /// `core.flan.ast.Throw@1`
@@ -492,7 +514,7 @@ pub enum CoreExpr {
     StaticRef(Box<CoreStaticRef>),
 }
 
-/// Any of the 25 canonical Flan AST nodes.
+/// Any of the 26 canonical Flan AST nodes.
 #[derive(Clone, Debug)]
 pub enum CoreNode {
     /// `core.flan.ast.Program@1`
@@ -511,7 +533,7 @@ pub enum CoreNode {
     OptionalGuard(Box<CoreOptionalGuard>),
     /// `core.flan.ast.VoidGuard@1`
     VoidGuard(Box<CoreVoidGuard>),
-    /// One of the 17 expression nodes.
+    /// One of the 18 expression nodes.
     Expr(CoreExpr),
 }
 
@@ -531,6 +553,7 @@ impl CoreExpr {
             Self::Function(_) => NodeKind::Function,
             Self::Class(_) => NodeKind::Class,
             Self::IsVoid(_) => NodeKind::IsVoid,
+            Self::GuardCheck(_) => NodeKind::GuardCheck,
             Self::Try(_) => NodeKind::Try,
             Self::Throw(_) => NodeKind::Throw,
             Self::Super(_) => NodeKind::Super,
@@ -554,6 +577,7 @@ impl CoreExpr {
             Self::Function(n) => n.span.as_ref(),
             Self::Class(n) => n.span.as_ref(),
             Self::IsVoid(n) => n.span.as_ref(),
+            Self::GuardCheck(n) => n.span.as_ref(),
             Self::Try(n) => n.span.as_ref(),
             Self::Throw(n) => n.span.as_ref(),
             Self::Super(n) => n.span.as_ref(),
@@ -619,6 +643,7 @@ impl CoreExpr {
             Self::Function(n) => n.span = s,
             Self::Class(n) => n.span = s,
             Self::IsVoid(n) => n.span = s,
+            Self::GuardCheck(n) => n.span = s,
             Self::Try(n) => n.span = s,
             Self::Throw(n) => n.span = s,
             Self::Super(n) => n.span = s,
@@ -755,6 +780,31 @@ impl CoreResultGuard {
             Self::OptionalGuard(og) => og.span.as_ref(),
             Self::VoidGuard(vg) => vg.span.as_ref(),
         }
+    }
+}
+
+impl CoreCheckGuard {
+    /// Returns the inner [`CoreVarRef`].
+    pub fn var_ref(&self) -> &CoreVarRef {
+        match self {
+            Self::VarRef(v) => v,
+            Self::OptionalGuard(og) => &og.guard,
+        }
+    }
+
+    /// Returns the `OptionalGuard`, if this is one.
+    pub fn optional(&self) -> Option<&CoreOptionalGuard> {
+        match self {
+            Self::VarRef(_) => None,
+            Self::OptionalGuard(og) => Some(og),
+        }
+    }
+
+    /// Returns the span of the `OptionalGuard`, if this is one and it has a
+    /// span. It is the nearest around the [`CoreVarRef`], inside of the
+    /// [`CoreGuardCheck`]'s.
+    pub fn optional_span(&self) -> Option<&Span> {
+        self.optional().and_then(|og| og.span.as_ref())
     }
 }
 
@@ -1034,6 +1084,9 @@ fn take_core_expr_children(expr: &mut CoreExpr, stack: &mut Vec<CoreExpr>) {
         CoreExpr::IsVoid(iv) => {
             stack.push(mem::replace(iv.expr.as_mut(), CoreExpr::Intrinsics));
         }
+        CoreExpr::GuardCheck(gc) => {
+            stack.push(mem::replace(gc.expr.as_mut(), CoreExpr::Intrinsics));
+        }
         CoreExpr::Try(t) => {
             stack.push(mem::replace(t.body.as_mut(), CoreExpr::Intrinsics));
             if let Some(mut h) = t.handler.take() {
@@ -1079,13 +1132,13 @@ mod tests {
     use flan_util::Span;
 
     use super::{
-        AST_SCHEMA, CoreBlock, CoreCall, CoreExpr, CoreLiteral, CoreMessage, CoreProgram, NodeKind,
-        core_program_to_value,
+        AST_SCHEMA, CoreBlock, CoreCall, CoreCheckGuard, CoreExpr, CoreGuardCheck, CoreLiteral,
+        CoreMessage, CoreProgram, CoreVarRef, NodeKind, core_program_to_value,
     };
 
     #[test]
-    fn schema_covers_all_25_nodes_uniquely_and_accurately() {
-        assert_eq!(AST_SCHEMA.len(), 25);
+    fn schema_covers_all_26_nodes_uniquely_and_accurately() {
+        assert_eq!(AST_SCHEMA.len(), 26);
         let mut tags = HashSet::new();
         let mut expr_count = 0usize;
         let mut stmt_count = 0usize;
@@ -1108,8 +1161,8 @@ mod tests {
                 assert_eq!(spec.kind, NodeKind::Intrinsics);
             }
         }
-        assert_eq!(expr_count, 17);
-        assert_eq!(stmt_count, 18);
+        assert_eq!(expr_count, 18);
+        assert_eq!(stmt_count, 19);
         assert_eq!(null_count, 1);
     }
 
@@ -1163,6 +1216,31 @@ mod tests {
                 assert!(matches!(val, Value::Pickle(_)));
                 drop(val);
                 drop(prog);
+            })
+            .expect("spawn 1 MiB stack thread");
+        handle.join().expect("1 MiB stack thread succeeded");
+    }
+
+    #[test]
+    fn drops_deep_guard_checks_iteratively_on_1mib_stack() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let mut expr = CoreExpr::Literal(Box::new(CoreLiteral {
+                    value: Value::int(1i64),
+                    span: None,
+                }));
+                for _ in 0..200_000 {
+                    expr = CoreExpr::GuardCheck(Box::new(CoreGuardCheck {
+                        expr: Box::new(expr),
+                        guard: CoreCheckGuard::VarRef(CoreVarRef {
+                            name: "Int".into(),
+                            span: None,
+                        }),
+                        span: None,
+                    }));
+                }
+                drop(expr);
             })
             .expect("spawn 1 MiB stack thread");
         handle.join().expect("1 MiB stack thread succeeded");
