@@ -1,0 +1,27 @@
+// Nor here, as the function may be called later.
+
+fn keep(value) => value
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+
+      block k {
+        try {
+          keep(fn () { break k })
+        } finally {
+          throw #Stopped@1(null)
+        }
+      }
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

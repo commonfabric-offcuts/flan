@@ -135,6 +135,13 @@ missing.flan:6:3: Instance variable `x` is not assigned on every path through th
 --
 exit 1
 
+$ flan missingAtEnd.flan
+--
+stderr:
+missingAtEnd.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
 $ flan missingInLoop.flan
 --
 stderr:
@@ -156,10 +163,38 @@ missingInTry.flan:6:3: Instance variable `x` is not assigned on every path throu
 --
 exit 1
 
+$ flan missingInTest.flan
+--
+stderr:
+missingInTest.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingInAssignment.flan
+--
+stderr:
+missingInAssignment.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingInFunction.flan
+--
+stderr:
+missingInFunction.flan:7:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
 $ flan missingSuper.flan
 --
 stderr:
 missingSuper.flan:6:3: The constructor does not call `super(...)` on every path.
+--
+exit 1
+
+$ flan missingInArgument.flan
+--
+stderr:
+missingInArgument.flan:8:3: The constructor does not call `super(...)` on every path.
 --
 exit 1
 
@@ -195,6 +230,34 @@ $ flan twiceWhile.flan
 --
 stderr:
 twiceWhile.flan:12:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceFalse.flan
+--
+stderr:
+twiceFalse.flan:13:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceHeld.flan
+--
+stderr:
+twiceHeld.flan:21:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceInFunction.flan
+--
+stderr:
+twiceInFunction.flan:21:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceDeclared.flan
+--
+stderr:
+twiceDeclared.flan:18:5: Cannot assign instance variable `x` twice.
 --
 exit 1
 

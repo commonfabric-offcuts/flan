@@ -1,0 +1,13 @@
+// So is the superclass's constructor, by one in the arguments of `super(...)`.
+
+class A {
+  constructor(unused x) {}
+}
+
+class B extends A {
+  constructor(z) {
+    super(z ?? { return })
+  }
+}
+
+=> new B(1)

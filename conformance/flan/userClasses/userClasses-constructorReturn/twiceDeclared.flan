@@ -1,0 +1,24 @@
+// Nor here, as the `break` is not of a block, but of a variable with the name of
+// one.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+
+      block k { break k }
+
+      const #ident("break k") = z
+
+      #ident("break k").break()
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

@@ -1,0 +1,19 @@
+// Nor here, whatever other word is there.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+
+      while (false) { return }
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

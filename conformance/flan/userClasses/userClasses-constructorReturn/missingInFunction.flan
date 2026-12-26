@@ -1,0 +1,26 @@
+// A function may end the constructor whenever it is called, by the name of what
+// `return` calls.
+
+class A {
+  let x
+
+  constructor(z) {
+    fn end() { #ident("break return").break() }
+
+    if (z) {
+      end()
+    }
+
+    x = 1
+
+    if (z) {
+      return
+    }
+
+    z.class
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()
