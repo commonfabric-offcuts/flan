@@ -4275,6 +4275,7 @@ impl<'a> Compiler<'a> {
                 if msg.args.is_empty() {
                     let cls = match msg.name.as_ascii() {
                         Some("get Array") => Some(BuiltinClass::Array),
+                        Some("get Char") => Some(BuiltinClass::Char),
                         Some("get Record") => Some(BuiltinClass::Record),
                         _ => None,
                     };

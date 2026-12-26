@@ -1,9 +1,9 @@
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricChar,
-  FabricClass, FabricFloat, FabricFunction, FabricHash, FabricInt,
-  FabricMessage, FabricObject, FabricPickle, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUserClass, FabricUserObject, FormPart,
-  IotaFactory, SystemIotas
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
+  FabricFloat, FabricFunction, FabricHash, FabricInt, FabricMessage,
+  FabricObject, FabricPickle, FabricQuant, FabricRecord, FabricString,
+  FabricSymbol, FabricUserClass, FabricUserObject, FormPart, IotaFactory,
+  SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -25,8 +25,8 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * not to collide with the universal methods `op ==` and `op <=>`, which every
  * value has, this object included; an arithmetic or bitwise one calls the first
  * operand's method `op ` and the operator with the second); `pickleFrom`,
- * `quantFrom`, `hashFrom`, and `charFrom`, which a pickle, a `quant`, a `hash`,
- * and a `char` with an expression in it parse to calls of; `array` and
+ * `quantFrom`, and `hashFrom`, which a pickle, a `quant`, and a `hash` with an
+ * expression in it parse to calls of; `array` and
  * `emptyArray`, which make arrays; and `record`, which makes records. A Flan
  * AST's `Intrinsics` node evaluates to it, and so does the universal prelude's
  * `intrinsics`; the import source `core:intrinsics` holds the standard set, as
@@ -644,19 +644,6 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * The method `charFrom`: makes a `char` from an `int`, which must be a code
-   * point, or from a `string` or a `symbol` of one code point.
-   *
-   * @param {BaseFabricValue} content The `int`, the `string`, or the `symbol`.
-   * @returns {FabricChar} The `char`.
-   * @throws {FlanRuntimeError} Thrown if the content is none of them, or is not
-   *   one code point.
-   */
-  _model_charFrom(content) {
-    return FabricChar.fromContent(content);
-  }
-
-  /**
    * The method `emptyArray`: makes an array of the given length, every
    * element of it a hole.
    *
@@ -821,6 +808,14 @@ export class FabricIntrinsics extends FabricObject {
    */
   ['_model_get Breaker']() {
     return FabricBreaker.CLASS;
+  }
+
+  /**
+   * @returns {FabricClass} The model method `get Char`: the class of `char`s,
+   * which the form `#char(...)` converts to.
+   */
+  ['_model_get Char']() {
+    return /** @type {FabricClass} */ (BaseFabricValue.typeClassOf('char'));
   }
 
   /**

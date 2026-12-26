@@ -144,17 +144,20 @@ Flan extends the FVAL1 syntax of a `char` in what is between its parentheses:
 char ::= "#" "char" "(" expression ")"
 ```
 
-* It is an expression, which must give an [`int`](./Int.flan) which is a code
-  point, or a [`string`](./String.flan) or a [`symbol`](./Symbol.flan) of just
-  one: `#char(n + 1)`. One which is a literal by itself, in parentheses or not,
-  must be of such a value, and the whole is then a value, as in FVAL1:
-  `#char("a")` and `#char((@a))` are values, and `#char("ab")`, `#char(-1)`, and
-  `#char([97])` are syntax errors.
-* Any other is a call of the [intrinsics object](./Intrinsics.flan)'s method
-  [`.charFrom()`](./Intrinsics.flan#charfrom): `#char(n + 1)` means
-  `intrinsics.charFrom(n + 1)`, but with the intrinsics object itself, as for a
-  [`pickle`](./Pickle.flan#flan-syntax). So one which gives no `char` is an
-  error when it runs, located as a call's is, at the whole `char`.
+* The argument is an expression, whose value is converted to a `char`, just as
+  [`as Char`](../../../../../docs/flan/operators.md#the-coercion-operator-as)
+  converts it: `#char(n + 1)` means `(n + 1) as Char`. So it may be an
+  [`int`](./Int.flan) which is a code point, a [`string`](./String.flan) or a
+  [`symbol`](./Symbol.flan) of just one, a `char`, which is itself the result,
+  or an [`object`](./Object.flan) whose own method `op as` gives a `char`. Any
+  other is an error at run time, the one which `as` gives, located at the whole
+  form.
+* It means the class `Char` whatever that name is bound to in the program, as it
+  is a call of the [intrinsics object](./Intrinsics.flan)'s methods (see
+  [desugaring](../../../../../docs/flan/desugaring.md#literals-with-expressions-in-them)).
+* Where the argument is a literal by itself, in parentheses or not, the whole is
+  a value, as in FVAL1: `#char("a")` and `#char((@a))` are values. An invalid
+  one is a syntax error: `#char("ab")`, `#char(-1)`, `#char([97])`.
 
 ```console
 $ flan
@@ -163,12 +166,14 @@ $ flan
 #char("b")
 > #char("abc"[2..])
 #char("c")
+> #char("abc"[2])
+#char("c")
 > #char(n - 98)
-(entry #4):1:1-13: Code point out of range: `-1`.
+(entry #5):1:1-13: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
 > #char("ab")
-(entry #5):1:7: A `char` must be one code point; got a `string` of 2 code points.
+(entry #6):1:7: A `char` must be one code point; got a `string` of 2 code points.
 > #char([97])
-(entry #6):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+(entry #7):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
 ```
 
 ## In a template

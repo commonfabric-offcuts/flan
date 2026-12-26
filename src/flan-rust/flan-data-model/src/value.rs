@@ -16,7 +16,6 @@ use crate::array::{
     ArrayElements, ArrayItem, ArrayPiece, FabricArray, PairElement, pair_element_keys,
 };
 use crate::blob::FabricBlob;
-use crate::form_part::FormPart;
 use crate::message::{FabricMessage, MessageInner};
 use crate::pickle::{FabricPickle, PickleInner};
 use crate::problem::{MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
@@ -208,32 +207,6 @@ impl FabricChar {
             Self::new(text.code_point_at(0)?)
         } else {
             None
-        }
-    }
-
-    /// Creates the [`FabricChar`] of what the form `#char(...)` has in its parentheses: an `int`
-    /// which is a code point, or a `string` or a `symbol` of just one. Of anything else, returns
-    /// the problem which it is.
-    pub fn from_content(content: &Value) -> Result<Self, Box<Problem>> {
-        let wrong_length = |type_name: &str, length: usize| {
-            Box::new(Problem::CharWrongLength {
-                type_name: FlanStringAtom::from(type_name),
-                length: BigInt::from(length),
-            })
-        };
-        match content {
-            Value::Int(n) => Self::from_int(n).ok_or_else(|| {
-                Box::new(Problem::CodePointOutOfRange {
-                    value: n.as_bigint().clone(),
-                })
-            }),
-            Value::String(s) => {
-                Self::from_text(s).ok_or_else(|| wrong_length("string", s.code_point_len()))
-            }
-            Value::Symbol(s) => {
-                Self::from_text(s).ok_or_else(|| wrong_length("symbol", s.code_point_len()))
-            }
-            other => Err(FormPart::CharContent.wrong_class(other.class_name())),
         }
     }
 

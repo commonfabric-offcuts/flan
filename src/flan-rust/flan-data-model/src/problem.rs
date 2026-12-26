@@ -1045,23 +1045,6 @@ define_problems! {
         },
     },
 
-    /// A `string` or a `symbol` which is to be a `char` isn't one code point.
-    CharWrongLength {
-        fields: {
-            /// Which of the two it is, by its type's name.
-            type_name: Symbol = "typeName",
-            /// How many code points it has.
-            length: Int = "length",
-        },
-        render: |f, out| {
-            out.push_str("A `char` must be one code point; got a `");
-            out.push_str(&content_of_string(f.type_name));
-            out.push_str("` of ");
-            out.push_str(&f.length.to_string());
-            out.push_str(" code points.");
-        },
-    },
-
     /// An `int` which is to be a `char`, or the result of an operator on one, isn't a code point.
     CodePointOutOfRange {
         fields: {

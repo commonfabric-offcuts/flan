@@ -927,6 +927,9 @@ pub(crate) fn builtin_getter(
         (RuntimeValue::Intrinsics { .. }, Some("Breaker")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Breaker),
         ))),
+        (RuntimeValue::Intrinsics { .. }, Some("Char")) => Ok(Some(RuntimeValue::Class(
+            ClassObject::Class(BuiltinClass::Char),
+        ))),
         (RuntimeValue::Intrinsics { .. }, Some("Class")) => Ok(Some(RuntimeValue::Class(
             ClassObject::Class(BuiltinClass::Class),
         ))),
@@ -1314,17 +1317,6 @@ pub(crate) fn builtin_method(
                 builder.insert(key, chunk[1].clone());
             }
             Ok(Some(builder.finish()?))
-        }
-        (RuntimeValue::Intrinsics { .. }, Some("charFrom")) => {
-            check_arg_count(name, 1, Some(1), args.len())?;
-            let made = match &args[0] {
-                RuntimeValue::Data(content) => FabricChar::from_content(content),
-                other => Err(FormPart::CharContent.wrong_class(other.class_name().as_ref())),
-            };
-            match made {
-                Ok(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
-                Err(problem) => Err(EvalError::Runtime(problem_err(*problem))),
-            }
         }
         (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;

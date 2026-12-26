@@ -218,12 +218,16 @@ they build. (One of which no value can be made is a syntax error; see
   [`.pickleFrom()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
 * A [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)
   with anything but a literal unit and a literal number is, likewise,
-  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>; a
+  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>; and a
   [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
   with anything but a literal tag and a literal `blob` is
-  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>; and a
-  [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax) with
-  anything but a literal is <code>intrinsics.charFrom(<i>content</i>)</code>.
+  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>.
+* A [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax)
+  with anything but a literal converts its argument as
+  [`as`](./operators.md#the-coercion-operator-as) does: `#char(x)` is
+  `intrinsics."infix as"(x, intrinsics.Char)`, `intrinsics.Char` being the class
+  `Char`. So it means that class whatever the name `Char` is bound to, and is
+  otherwise the same as `x as Char`.
 * A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
   whose name is computed or whose arguments are not plain (see [the

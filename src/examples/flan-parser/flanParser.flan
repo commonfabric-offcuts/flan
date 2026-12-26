@@ -970,6 +970,12 @@ const BAD_INDEX = """
   -"""
 
 ---
+The message for the content of a `char` which is of no class that it may be.
+---
+const BAD_CHAR_CONTENT =
+  "Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`"
+
+---
 The message for a run of holes whose count is none.
 ---
 const BAD_HOLE_COUNT = "Hole count must be a positive integer."
@@ -2843,10 +2849,26 @@ fn spreadNode(node :: Pickle, type :: Symbol) :: Pickle {
     return node
   }
 
-  const target = intrinsicNode(`get ${type.string}` as Symbol, [])
-
-  return intrinsicNode(@"infix as", [node, target], node.payload[@span])
+  return conversionNode(node, type, node.payload[@span])
 }
+
+---
+Makes the node which converts a value to a built-in class, as `as` does, but
+with the class from the intrinsics object, whatever its name is bound to in the
+program.
+
+* args:
+  * node: The value's node.
+  * type: The class's name.
+  * span: The conversion's span.
+* returns: The node.
+---
+fn conversionNode(
+  node :: Pickle,
+  type :: Symbol,
+  span :: ?Record
+) :: Pickle => intrinsicNode(@"infix as",
+  [node, intrinsicNode(`get ${type.string}` as Symbol, [])], ?span)
 
 ---
 Joins the items of a literal, or of a call's arguments, into pieces, each a
@@ -3774,6 +3796,48 @@ fn checkPart(node :: Pickle, use :: String, make :: Function) :: void {
 
   if (isLiteral(node)) {
     madeValue(fn () => make(node.payload[@value]), node)
+  }
+}
+
+---
+Makes the `char` of what `#char(...)` has in its parentheses, if it is a
+literal. Stops if it is one which converts to no `char`, or is `void`.
+
+* args:
+  * node: Its node.
+* returns: The `char`, or `void` if it is not a literal.
+---
+fn charOf(node :: Pickle) :: ?Char {
+  checkNotVoid(node, "the char content")
+
+  if (!isLiteral(node)) {
+    return void
+  }
+
+  const value = node.payload[@value]
+  const start = node.payload[@span][@start]
+
+  if (!([Char, Int, String, Symbol].locate(value.class)?)) {
+    const className = value.class.name.string
+
+    stop(`${BAD_CHAR_CONTENT}; got a value of class $`${className}$`.`, start)
+  }
+
+  try {
+    return value as Char
+  } catch {
+    if (value instanceof Int) {
+      stop(`Code point out of range: $`${value}$`.`, start)
+    }
+
+    const isString = value instanceof String
+    const type     = isString ? "string" : "symbol"
+    const count    = (value as String).length
+
+    stop(
+      `A $`char$` must be one code point; got a $`${type}$` of ${
+        count} code points.`,
+      start)
   }
 }
 
@@ -10700,12 +10764,7 @@ class Parser {
 
     expect("(", :place)
     parseExpression(IN_PARENTHESES, fn (content) {
-      checkNotVoid(content, "the char content")
-
-      const ?made = (isLiteral(content)
-        ? madeValue(fn () => intrinsics.charFrom(content.payload[@value]),
-          content)
-        : void)
+      const ?made = charOf(content)
 
       expect(")")
 
@@ -10713,7 +10772,7 @@ class Parser {
 
       go(then, (made?
         ? literalNode(made, span)
-        : intrinsicNode(@charFrom, [content], span)))
+        : conversionNode(content, @Char, span)))
     })
   }
 

@@ -292,18 +292,6 @@ export class ProblemDocs {
         ]
       }],
 
-      ['CharWrongLength', {
-        doc:
-          'A [`char`](../../src/flan-system/skeletons/core/base/Char.flan) '
-          + 'given as a `string` or a `symbol` which is not one code point, '
-          + 'by an expression in the form `#char(...)` or by a call of the '
-          + 'method '
-          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom). '
-          + '_typeName_ is which of the two it is (`@string` or `@symbol`), '
-          + 'and _length_ is how many it has. A literal one in the form is a '
-          + 'syntax error with the same text.'
-      }],
-
       ['ClassLacksGetter', {
         doc:
           'A getter call on a value whose class has no getter of that _name_: '
@@ -345,14 +333,10 @@ export class ProblemDocs {
 
       ['CodePointOutOfRange', {
         doc:
-          'An `int` which is not a code point, where a '
-          + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) is '
-          + 'made of it: by an expression in the form `#char(...)`, or by a '
-          + 'call of the method '
-          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom); '
-          + 'and an operator, `+` or `-`, whose result would be such a `char`. '
-          + '_value_ is the `int`, or the result. A literal one in the form is '
-          + 'a syntax error with the same text.'
+          'A `+` or a `-` of a '
+          + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) and '
+          + 'an `int` whose result would be no code point. _value_ is the '
+          + 'number which it would be.'
       }],
 
       ['CommandOptionNeedsValue', {
@@ -1042,11 +1026,9 @@ export class ProblemDocs {
           + 'tag`, at the call: `#(n)(2)` reports `` Pickle tag must be a '
           + '`Symbol`; got a value of class `Int`. `` So do the methods '
           + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom), '
-          + 'whose parts are `Quant unit` and `Quant value`, '
+          + 'whose parts are `Quant unit` and `Quant value`, and '
           + '[`hashFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom), '
-          + 'whose parts are `Hash tag` and `Hash payload`, and '
-          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom), '
-          + 'whose one part is `Char content`. So does the [method '
+          + 'whose parts are `Hash tag` and `Hash payload`. So does the [method '
           + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
           + 'a name which is not a `symbol`, as `Message name`: `#.(n)()` '
           + 'reports `` Message name must be a `Symbol`; got a value of class '

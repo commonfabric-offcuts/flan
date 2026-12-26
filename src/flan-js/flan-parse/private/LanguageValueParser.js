@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricChar, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricArray, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { Call, FlanAst, Intrinsics, Literal, VarRef } from '@this/flan-ast';
@@ -307,9 +307,9 @@ export class LanguageValueParser extends BaseValueParser {
    * over, with a span for it and for each node in it which the base class's
    * positions give one to. A pickle is a call of the intrinsics object's method
    * `pickleFrom` with its tag and payload, a `quant` and a `hash` are such
-   * calls of `quantFrom` and `hashFrom`, and a `char` is one of `charFrom` with
-   * its content. An array and a record are the calls they desugar to (see
-   * {@link #_prot_arrayNodeOf} and {@link #recordNodeOf}).
+   * calls of `quantFrom` and `hashFrom`, and a `char` is the conversion of its
+   * argument (see {@link #conversionOf}). An array and a record are the calls
+   * they desugar to (see {@link #_prot_arrayNodeOf} and {@link #recordNodeOf}).
    *
    * @override
    * @param {string} type The type.
@@ -355,9 +355,13 @@ export class LanguageValueParser extends BaseValueParser {
         return new NodeBox(this.#recordNodeOf(parts, positions, span));
       }
 
+      case 'char': {
+        return new NodeBox(LanguageValueParser.#conversionOf(
+          LanguageValueParser.#nodeOf(parts[0], nextSpan()), 'Char', span));
+      }
+
       default: {
-        // One of two parts, a `pickle`, a `quant`, or a `hash`; or of one, a
-        // `char`.
+        // One of two parts: a `pickle`, a `quant`, or a `hash`.
         const nodes  = parts.map((part) =>
           LanguageValueParser.#nodeOf(part, nextSpan()));
         const { method, partNames } = LanguageValueParser.#FORMS[type];
@@ -620,9 +624,9 @@ export class LanguageValueParser extends BaseValueParser {
       ? this._impl_parseBracketExpression()
       : this._impl_parseExpression();
 
-    if ((type === 'char') && (expression instanceof Literal)) {
-      this.#literalChecker.checkPart('char content', expression);
-      return FabricChar.fromContent(expression.value);
+    if (type === 'char') {
+      return this.#literalChecker.charOfElseNull(expression)
+        ?? new NodeBox(expression);
     }
 
     const value = (!isComputed && (expression instanceof Literal))
@@ -919,12 +923,9 @@ export class LanguageValueParser extends BaseValueParser {
       return expression;
     }
 
-    const className = LanguageValueParser.#SPREAD_CLASSES.get(type);
-    const target    = Call.of(Intrinsics.of(),
-      `${Call.GETTER_PREFIX}${className}`, []);
-
-    return Call.of(Intrinsics.of(), Intrinsics.AS_METHOD,
-      [expression, target], expression.span ?? span);
+    return LanguageValueParser.#conversionOf(expression,
+      /** @type {string} */ (LanguageValueParser.#SPREAD_CLASSES.get(type)),
+      /** @type {?TextSpan} */ (expression.span ?? span));
   }
 
   /**
@@ -1256,12 +1257,11 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * @type {Record<string, { method: string, partNames: Array<string> }>} The
-   * forms of one part or two, by type. Of each, the name of the intrinsics
+   * forms of two parts, by type. Of each, the name of the intrinsics
    * object's method which one that is not a literal desugars to a call of, and
    * what an error calls each of its parts.
    */
   static #FORMS = Object.freeze({
-    char:   { method: 'charFrom', partNames: ['char content'] },
     hash:   { method: 'hashFrom', partNames: ['hash tag', 'hash payload'] },
     pickle: {
       method: 'pickleFrom', partNames: ['pickle tag', 'pickle payload']
@@ -1295,6 +1295,25 @@ export class LanguageValueParser extends BaseValueParser {
    * desugars to.
    */
   static #WITHOUT_METHOD = 'without';
+
+  /**
+   * Gets the expression which converts another's value to a built-in class, as
+   * `<expression> as <class>` does, but with the class from the intrinsics
+   * object, whatever its name is bound to in the program:
+   * `intrinsics."infix as"(<expression>, intrinsics.<class>)`.
+   *
+   * @param {FlanExpression} expression The expression.
+   * @param {string} className The class's name.
+   * @param {?TextSpan} span The span of the conversion.
+   * @returns {Call} The expression.
+   */
+  static #conversionOf(expression, className, span) {
+    const target = Call.of(Intrinsics.of(),
+      `${Call.GETTER_PREFIX}${className}`, []);
+
+    return Call.of(Intrinsics.of(), Intrinsics.AS_METHOD,
+      [expression, target], span);
+  }
 
   /**
    * Adds a record literal's entry or an array literal's indexed entry to the

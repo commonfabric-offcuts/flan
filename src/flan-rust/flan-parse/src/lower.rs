@@ -1277,12 +1277,8 @@ impl Lowerer {
 
                 LowerWork::FinishChar { span } => {
                     let content = self.expr_results.pop().expect("char content");
-                    self.expr_results.push(call_of(
-                        CoreExpr::Intrinsics,
-                        FlanStringAtom::from("charFrom"),
-                        vec![content],
-                        span,
-                    ));
+                    self.expr_results
+                        .push(conversion_of(content, "get Char", span));
                 }
 
                 LowerWork::FinishArray { items_meta, span } => {
@@ -3518,6 +3514,13 @@ fn spread_of(expr: CoreExpr, kind: SpreadKind, span: Option<Span>) -> CoreExpr {
         SpreadKind::Record => "get Record",
     };
     let call_span = expr.span().cloned().or(span);
+    conversion_of(expr, class_getter, call_span)
+}
+
+/// Returns the expression which converts another's value to a built-in class, as `as` does, but
+/// with the class from the intrinsics object, by its getter, whatever its name is bound to in the
+/// program.
+fn conversion_of(expr: CoreExpr, class_getter: &str, span: Option<Span>) -> CoreExpr {
     let target = call_of(
         CoreExpr::Intrinsics,
         FlanStringAtom::from(class_getter),
@@ -3528,7 +3531,7 @@ fn spread_of(expr: CoreExpr, kind: SpreadKind, span: Option<Span>) -> CoreExpr {
         CoreExpr::Intrinsics,
         FlanStringAtom::from("infix as"),
         vec![expr, target],
-        call_span,
+        span,
     )
 }
 

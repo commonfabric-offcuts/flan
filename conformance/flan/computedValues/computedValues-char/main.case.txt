@@ -1,6 +1,7 @@
 #
 # A `char` with an expression in it, `#char(n + 1)`. One of a literal which is
-# one code point is a literal itself, and any other is a call.
+# one code point is a literal itself, and any other is a call, which converts its
+# argument as `as Char` does.
 #
 
 $ flan literals.flan
@@ -13,6 +14,7 @@ $ flan literals.flan
 ["#char ( /* a */ \"a\" )",@core.flan.ast.Literal@1,#char("a")]
 ["[#char((97))]",@core.flan.ast.Literal@1,[#char("a")]]
 ["#T@1(#char(\"a\"))",@core.flan.ast.Literal@1,#T@1(#char("a"))]
+["#char(#char(\"a\"))",@core.flan.ast.Literal@1,#char("a")]
 ["#char(n)",@core.flan.ast.Call@1,@none]
 ["#char(\"abc\"[1])",@core.flan.ast.Call@1,@none]
 ["#char(90 + 7)",@core.flan.ast.Call@1,@none]
@@ -20,7 +22,7 @@ $ flan literals.flan
 --
 
 $ flan values.flan
-[true,true,true,true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,true,true,true,true,true]
 [#char("a"),{a:#char("a")},#T@1(#char("a")),#.m(#char("a"))]
 [#char("a"),5]
 --
@@ -39,9 +41,16 @@ $ flan --eval 'dataFormats.flanCode.parse("#char(n)", form: @expression).payload
           length: 1,
           start: 6
         }
+      },
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [],
+          name: @"get Char"
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
       }
     ],
-    name: @charFrom
+    name: @"infix as"
   },
   span: {
     length: 8,
@@ -52,8 +61,8 @@ $ flan --eval 'dataFormats.flanCode.parse("#char(n)", form: @expression).payload
 --
 
 #
-# A literal in the parentheses which gives no `char` is a syntax error, located
-# at the literal, though nothing would run it.
+# An invalid argument which is a literal is a syntax error, located at the literal,
+# even where it would never run.
 #
 
 $ flan --eval '#char("")'
@@ -101,7 +110,7 @@ exit 1
 $ flan --eval '#char(1.0)'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Float`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Float`.
 --
 exit 1
 
@@ -122,42 +131,35 @@ exit 1
 $ flan --eval '#char(null)'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Null`.
---
-exit 1
-
-$ flan --eval '#char(#char("a"))'
---
-stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Char`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Null`.
 --
 exit 1
 
 $ flan --eval '#char([97])'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
 --
 exit 1
 
 $ flan --eval '#char([(97)])'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
 --
 exit 1
 
 $ flan --eval '#char({ (@a): (1) })'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Record`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Record`.
 --
 exit 1
 
 $ flan --eval '#char(#T@1(97))'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Pickle`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Pickle`.
 --
 exit 1
 
@@ -176,42 +178,42 @@ stderr:
 exit 1
 
 #
-# Any other expression which gives none is an error when it runs, located at the
-# whole form, but an error of the expression's own at the expression.
+# Any other invalid argument is an error at run time, the one which `as` gives,
+# located at the whole form. An error of the argument's own is located at it.
 #
 
 $ flan --eval '#char("abc"[..!2])'
 --
 stderr:
-(program):1:1-18: A `char` must be one code point; got a `string` of 2 code points.
+(program):1:1-18: Cannot convert a value of class `String` to class `Char`: it is not one code point.
 --
 exit 1
 
 $ flan --eval '#char([@ab][0])'
 --
 stderr:
-(program):1:1-15: A `char` must be one code point; got a `symbol` of 2 code points.
+(program):1:1-15: Cannot convert a value of class `Symbol` to class `Char`: it is not one code point.
 --
 exit 1
 
 $ flan --eval '1; #char(1 - 2)'
 --
 stderr:
-(program):1:4-15: Code point out of range: `-1`.
+(program):1:4-15: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
 --
 exit 1
 
 $ flan --eval '#char(-(1))'
 --
 stderr:
-(program):1:1-11: Code point out of range: `-1`.
+(program):1:1-11: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
 --
 exit 1
 
 $ flan --eval '#char([1 + 1])'
 --
 stderr:
-(program):1:1-14: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+(program):1:1-14: Cannot convert a value of class `Array` to class `Char`.
 --
 exit 1
 
@@ -232,23 +234,87 @@ exit 1
 $ flan --eval '[1, #char(1 - 2)]'
 --
 stderr:
-(program):1:5-16: Code point out of range: `-1`.
+(program):1:5-16: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
 --
 exit 1
 
 $ flan --eval '#char([(97), hole * 2])'
 --
 stderr:
-(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+(program):1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
 --
 exit 1
 
 $ flan --eval '#char({ ("a"): 1 })'
 --
 stderr:
-(program):1:1-19: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Record`.
+(program):1:1-19: Cannot convert a value of class `Record` to class `Char`.
 --
 exit 1
+
+$ flan --eval '#char(stdout)'
+--
+stderr:
+(program):1:1-13: Cannot convert a value of class `OutputStream` to class `Char`.
+--
+exit 1
+
+#
+# It is what `as Char` is, for whatever its argument is, an object with its own
+# `op as` among them. The name `Char` has no bearing on it.
+#
+
+$ flan as.flan
+a true
+􏿿 true
+Cannot convert a value of class `Int` to class `Char`: it is not a code point. true
+Cannot convert a value of class `Int` to class `Char`: it is not a code point. true
+a true
+Cannot convert a value of class `String` to class `Char`: it is not one code point. true
+Cannot convert a value of class `String` to class `Char`: it is not one code point. true
+a true
+Cannot convert a value of class `Symbol` to class `Char`: it is not one code point. true
+Cannot convert a value of class `Symbol` to class `Char`: it is not one code point. true
+a true
+Cannot convert a value of class `Float` to class `Char`. true
+Cannot convert a value of class `Null` to class `Char`. true
+Cannot convert a value of class `Array` to class `Char`. true
+Cannot convert a value of class `Array` to class `Char`. true
+Cannot convert a value of class `Record` to class `Char`. true
+Cannot convert a value of class `Blob` to class `Char`. true
+Cannot convert a value of class `Pickle` to class `Char`. true
+Cannot convert a value of class `metaclass Char` to class `Char`. true
+Cannot convert a value of class `OutputStream` to class `Char`. true
+z true
+The method `"op as"` converting to class `Char` produced a value of class `Int`. true
+The method `"op as"` converting to class `Char` produced a value of class `String`. true
+--
+
+$ flan --eval 'class A { public "op as"(unused cls) => 5 }; => #char(new A())'
+--
+stderr:
+(program):1:49-62: The method `"op as"` converting to class `Char` produced a value of class `Int`.
+--
+exit 1
+
+$ flan forwarded.flan
+[#char("z"),#char("z")]
+--
+
+$ flan --eval 'fn f(Char) => [#char(90 + 7), Char]; => f(5)'
+[
+  #char("a"),
+  5
+]
+--
+
+$ flan --eval '[intrinsics.Char == Char, intrinsics.Array == Array, intrinsics.Record == Record]'
+[
+  true,
+  true,
+  true
+]
+--
 
 #
 # The names in it are found as in any other expression, in a class's code too.
