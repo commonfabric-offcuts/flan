@@ -9,6 +9,7 @@ import { KeywordItem } from '#p/KeywordItem';
 import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
+import { WithoutItem } from '#p/WithoutItem';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -156,7 +157,8 @@ export class LiteralChecker {
       const [key, value] = entry;
 
       if (key instanceof NodeBox) {
-        this.#checkKey(key.node, value instanceof NodeBox);
+        this.#checkKey(key.node, !(value instanceof OptItem)
+          && (value !== WithoutItem.INSTANCE));
       }
 
       this.#checkNotVoid((value instanceof NodeBox) ? value.node : value);
