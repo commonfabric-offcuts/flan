@@ -8,7 +8,7 @@ use flan_ast::{
     RecordEntry, RecordKey, RecordPair, RecordValue,
 };
 use flan_data_model::{
-    FabricArrayBuilder, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Value,
+    FabricArrayBuilder, FabricChar, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Value,
 };
 use flan_fval1::internal::{
     NumberValue, TagKind, is_word_byte, parse_base64_form_broad_with, parse_broad_tag,
@@ -220,6 +220,13 @@ impl<'a> Parser<'a> {
                         let val = self.parse_base64_form_with_line_mode()?;
                         return Ok(Step::Done(Ret::Value(ValueItem::Lit(val))));
                     }
+                    if word_form_ahead(self.lexer.inner(), "char") {
+                        assert!(
+                            self.lexer.inner_mut().try_advance("char".len()),
+                            "expected `char` word"
+                        );
+                        return self.begin_char(token.pos, stack);
+                    }
                     if word_form_ahead(self.lexer.inner(), "quant") {
                         assert!(
                             self.lexer.inner_mut().try_advance("quant".len()),
@@ -362,6 +369,64 @@ impl<'a> Parser<'a> {
         let val = parse_base64_form_broad_with(self.lexer.inner_mut(), &mut fallback)?;
         self.lexer.mark_operand_end();
         Ok(val)
+    }
+
+    fn begin_char(
+        &mut self,
+        open_pos: usize,
+        stack: &mut Vec<ParseFrame>,
+    ) -> Result<Step, ParseError> {
+        let next = self.lexer.peek_token();
+        if next.is_punct("[") {
+            return Err(SyntaxError::char_in_brackets(self.loc(next.pos)).into());
+        }
+        let open_paren = self.expect_punct("(", None)?;
+        self.lexer.skip_whitespace()?;
+        stack.push(ParseFrame::ValueChar {
+            open_pos,
+            open_paren_pos: open_paren.pos,
+        });
+        Ok(Step::Call(Task::Expr {
+            in_list: false,
+            closer: Some(")"),
+            comma_ends: false,
+            given: None,
+        }))
+    }
+
+    /// Finishes a `char`, whose content is a literal, which must be one that a
+    /// `char` can be made of, or another expression.
+    pub(super) fn resume_value_char(
+        &mut self,
+        open_pos: usize,
+        open_paren_pos: usize,
+        ret: Ret,
+    ) -> Result<Step, ParseError> {
+        let Ret::Expr(content) = ret else {
+            unreachable!();
+        };
+        let made = match &content.expr {
+            Expr::Literal { value, .. } => Some(FabricChar::from_content(value)),
+            other => other
+                .literal_class_name()
+                .map(|name| Err(FabricChar::content_wrong_class(name))),
+        };
+        let literal = made.transpose().map_err(|problem| {
+            SyntaxError::impossible_literal(*problem, self.loc_of_span(content.expr.span()))
+        })?;
+        self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open_paren_pos);
+
+        Ok(Step::Done(Ret::Value(match literal {
+            Some(c) => ValueItem::Lit(Value::Char(c)),
+            None => ValueItem::Expr {
+                expr: Expr::Char {
+                    content: Box::new(content.expr),
+                    span: self.span_from(open_pos),
+                },
+                parenthesized: false,
+            },
+        })))
     }
 
     fn begin_pair_form(

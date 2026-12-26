@@ -39,8 +39,8 @@ export class UniversalPrelude {
    */
   static CLASS_NAMES = Object.freeze([
     'Any', 'Value', 'Object',
-    'Array', 'Blob', 'Boolean', 'Float', 'Hash', 'Int', 'Message', 'Null',
-    'Pickle', 'Quant', 'Record', 'String', 'Symbol', 'Undefined',
+    'Array', 'Blob', 'Boolean', 'Char', 'Float', 'Hash', 'Int', 'Message',
+    'Null', 'Pickle', 'Quant', 'Record', 'String', 'Symbol', 'Undefined',
     'Error', 'Function'
   ]);
 

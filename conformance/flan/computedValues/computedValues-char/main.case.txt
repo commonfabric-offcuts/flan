@@ -1,0 +1,398 @@
+#
+# A `char` with an expression in it, `#char(n + 1)`. One of a literal which is
+# one code point is a literal itself, and any other is a call.
+#
+
+$ flan literals.flan
+["#char(\"a\")",@core.flan.ast.Literal@1,#char("a")]
+["#char(@a)",@core.flan.ast.Literal@1,#char("a")]
+["#char(@\"\\n\")",@core.flan.ast.Literal@1,#char("\n")]
+["#char(97)",@core.flan.ast.Literal@1,#char("a")]
+["#char(0x61)",@core.flan.ast.Literal@1,#char("a")]
+["#char((\"a\"))",@core.flan.ast.Literal@1,#char("a")]
+["#char ( /* a */ \"a\" )",@core.flan.ast.Literal@1,#char("a")]
+["[#char((97))]",@core.flan.ast.Literal@1,[#char("a")]]
+["#T@1(#char(\"a\"))",@core.flan.ast.Literal@1,#T@1(#char("a"))]
+["#char(n)",@core.flan.ast.Call@1,@none]
+["#char(\"abc\"[1])",@core.flan.ast.Call@1,@none]
+["#char(90 + 7)",@core.flan.ast.Call@1,@none]
+["[#char(n)]",@core.flan.ast.Call@1,@none]
+--
+
+$ flan values.flan
+[true,true,true,true,true,true,true,true,true,true,true]
+[#char("a"),{a:#char("a")},#T@1(#char("a")),#.m(#char("a"))]
+[#char("a"),5]
+--
+
+#
+# The call which it is, and its spans.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse("#char(n)", form: @expression).payload[@body]'
+#core.flan.ast.Call@1 {
+  message: #core.flan.ast.Message@1 {
+    args: [
+      #core.flan.ast.VarRef@1 {
+        name: @n,
+        span: {
+          length: 1,
+          start: 6
+        }
+      }
+    ],
+    name: @charFrom
+  },
+  span: {
+    length: 8,
+    start: 0
+  },
+  target: #core.flan.ast.Intrinsics@1(null)
+}
+--
+
+#
+# A literal in the parentheses which gives no `char` is a syntax error, located
+# at the literal, though nothing would run it.
+#
+
+$ flan --eval '#char("")'
+--
+stderr:
+(program):1:7: A `char` must be one code point; got a `string` of 0 code points.
+--
+exit 1
+
+$ flan --eval '1; #char("ab")'
+--
+stderr:
+(program):1:10: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char("\u{d83d, de00}")'
+--
+stderr:
+(program):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char(("ab"))'
+--
+stderr:
+(program):1:8: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char(-1)'
+--
+stderr:
+(program):1:7: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char(0x110000)'
+--
+stderr:
+(program):1:7: Code point out of range: `1114112`.
+--
+exit 1
+
+$ flan --eval '#char(1.0)'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Float`.
+--
+exit 1
+
+$ flan --eval '#char( /* a */ @ab)'
+--
+stderr:
+(program):1:16: A `char` must be one code point; got a `symbol` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char(@"")'
+--
+stderr:
+(program):1:7: A `char` must be one code point; got a `symbol` of 0 code points.
+--
+exit 1
+
+$ flan --eval '#char(null)'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Null`.
+--
+exit 1
+
+$ flan --eval '#char(#char("a"))'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char([97])'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+--
+exit 1
+
+$ flan --eval '#char([(97)])'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+--
+exit 1
+
+$ flan --eval '#char({ (@a): (1) })'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Record`.
+--
+exit 1
+
+$ flan --eval '#char(#T@1(97))'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'fn f() => { a: #char("ab") }'
+--
+stderr:
+(program):1:22: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval 'if (false) { [#char("ab")] }'
+--
+stderr:
+(program):1:21: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+#
+# Any other expression which gives none is an error when it runs, located at the
+# whole form, but an error of the expression's own at the expression.
+#
+
+$ flan --eval '#char("abc"[..!2])'
+--
+stderr:
+(program):1:1-18: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char([@ab][0])'
+--
+stderr:
+(program):1:1-15: A `char` must be one code point; got a `symbol` of 2 code points.
+--
+exit 1
+
+$ flan --eval '1; #char(1 - 2)'
+--
+stderr:
+(program):1:4-15: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char(-(1))'
+--
+stderr:
+(program):1:1-11: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char([1 + 1])'
+--
+stderr:
+(program):1:1-14: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+--
+exit 1
+
+$ flan --eval '#char(void)'
+--
+stderr:
+(program):1:7-10: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval '#char(1 / 0)'
+--
+stderr:
+(program):1:7-11: Division by zero.
+--
+exit 1
+
+$ flan --eval '[1, #char(1 - 2)]'
+--
+stderr:
+(program):1:5-16: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char([(97), hole * 2])'
+--
+stderr:
+(program):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+--
+exit 1
+
+$ flan --eval '#char({ ("a"): 1 })'
+--
+stderr:
+(program):1:1-19: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Record`.
+--
+exit 1
+
+#
+# The names in it are found as in any other expression, in a class's code too.
+#
+
+$ flan --eval 'class A { static let x = 97; public g() => #char(class.x) }; => new A().g()'
+#char("a")
+--
+
+$ flan --eval 'class A { const c = #char(n); constructor(n) { stdout.printStr(`${n}\n`) }; public g() => c }; => new A(97).g()'
+--
+stderr:
+(program):1:27: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+#
+# Syntax errors: the form has one expression in it, in parentheses, and none of
+# what a call's arguments may have.
+#
+
+$ flan --eval '#char["a"]'
+--
+stderr:
+(program):1:6: Cannot use a `[` after `#char`: write `#char(<value>)`.
+--
+exit 1
+
+$ flan --eval '#char'
+--
+stderr:
+(program):1:6: Expected `(`.
+--
+exit 1
+
+$ flan --eval '#char "a"'
+--
+stderr:
+(program):1:7: Unexpected token `"a"`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#char a.b'
+--
+stderr:
+(program):1:7: Unexpected token `a`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#char()'
+--
+stderr:
+(program):1:7: Unexpected token `)`; expected an expression.
+--
+exit 1
+
+$ flan --eval '#char("a", "b")'
+--
+stderr:
+(program):1:10: Unexpected token `,`; expected `)`.
+--
+exit 1
+
+$ flan --eval '#char("a" "b")'
+--
+stderr:
+(program):1:11: Unexpected token `"b"`; expected `)`.
+--
+exit 1
+
+$ flan --eval '#char(...["a"])'
+--
+stderr:
+(program):1:7: Unexpected token `...`; expected an expression.
+--
+exit 1
+
+$ flan --eval '#char(?"a")'
+--
+stderr:
+(program):1:7: Unexpected token `?`; expected an expression.
+--
+exit 1
+
+$ flan --eval '#char(x: "a")'
+--
+stderr:
+(program):1:7: Cannot use the format prefix `x:` in an expression.
+--
+exit 1
+
+$ flan --eval '#char("a"'
+--
+stderr:
+(program):1:10: Expected `)`.
+--
+exit 1
+
+$ flan --eval '#Char("a")'
+--
+stderr:
+(program):1:2: The pickle tag `Char` must be quoted: write `#"Char"`.
+--
+exit 1
+
+$ flan --eval '# char("a")'
+--
+stderr:
+(program):1:2: Expected a tag.
+--
+exit 1
+
+$ flan --eval '#char("a")#char("b")'
+--
+stderr:
+(program):1:11: Unexpected token `#`; expected an expression operator or end of statement.
+--
+exit 1
+
+#
+# A tag which is `char` and more is a pickle's, and so is `char` quoted.
+#
+
+$ flan --eval '[#char@1(1), #char.x(1), #"char"(1), #("char" as Symbol)(1)]'
+[
+  #char@1(1),
+  #char.x(1),
+  #"char"(1),
+  #"char"(1)
+]
+--
+
+#
+# A line break after the word, at the top of a program, ends the statement, as
+# after any other. One in the parentheses does not.
+#
+
+$ flan breakAfterWord.flan
+--
+stderr:
+breakAfterWord.flan:1:6: Expected `(`.
+--
+exit 1
+
+$ flan breaksInside.flan
+[#char("a"),#char("b")]
+--

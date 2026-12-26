@@ -4,11 +4,12 @@ Hashing
 Every value has a hash: a
 [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) value which
 identifies it by content. Two values that are
-[equal](../flan/comparing.md#equality) have the same hash, whatever
-their source text looked like, and a hash depends on nothing but the value. Flan
-defines three hash algorithms: `fid1`, which hashes every value which the Common
-Fabric [`labs`](https://github.com/commonfabric/labs) project's data model has
-too; `flan`, which hashes every value; and `sha256`, which hashes a
+[equal](../flan/comparing.md#equality) have the same hash, whatever their source
+text looked like, and a hash depends on nothing but the value. Flan defines
+three hash algorithms: `fid1`, which hashes every value which the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model has too, and
+also a [`char`](#chars); `flan`, which hashes every value; and `sha256`, which
+hashes a
 [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) value's content
 alone.
 
@@ -88,6 +89,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `string`       | `24` or `f0` | the string, as above                                 | 4.4     |
 | `blob`         | `25` | the byte count as a length, then the bytes                   | 4.8     |
 | `int`          | `26` | the integer payload                                          | 4.5     |
+| `char`         | `82` | the integer payload of its code point's number               | none; see [`char`s](#chars) |
 | `hash`         | `29` | `.tag.string` as a string, then `.blob` as a length and the bytes | 4.11 |
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
 | `array`        | `10` | each element as a complete value, in order, then `00`        | 4.12    |
@@ -137,8 +139,8 @@ and refusals ([section
 8](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#8-rejected-values))
 do not arise: a value in this language is a tree.
 
-`fid1` hashes data which `labs` can represent, and so refuses two things. A
-string or a name with a [split surrogate
+But for a [`char`](#chars), `fid1` hashes data which `labs` can represent, and
+so refuses two things. A string or a name with a [split surrogate
 pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
 anywhere in the value, is a runtime error (see [stream
 conventions](#stream-conventions)). And an [identity-bearing
@@ -226,6 +228,30 @@ as this one does a pickle, so that its hash is not the message's.
 $ flan
 > #.m(1).hash(@fid1)
 #base64[fid1: Hks9Hrl19LAo6R1orLfwRahpos9a-Rakp8RuhoWm8OU]
+```
+
+### `char`s
+
+The hash byte format has nothing for a
+[`char`](../../src/flan-system/skeletons/core/base/Char.flan), since the data
+model of `labs` has no such type. So a `char` is fed under a tag byte which is
+**this project's own**, `82`, and not one of the format's, followed by the
+number of its code point as an [integer payload](#stream-conventions):
+`#char("a")` is `82 01 61`, and `#char(0x1f389)` is `82 03 01 f3 89`. Half of a
+surrogate pair is a number like any other, so every `char` has a hash.
+
+The byte cannot be taken for any which the format uses. Those are from `00`
+through `30`, and `f0`, and the format goes on from `30` when it needs more for
+values like this one. This project takes its own from `80` up, as the [`flan`
+algorithm](#the-flan-algorithm) does the two for what is not data. So the hash
+of a `char`, or of a value with one in it, is one which only Flan computes, and
+it will change if the format comes to have a `char` of its own, under a byte
+which it assigns.
+
+```console
+$ flan
+> #char("a").hash(@fid1)
+#base64[fid1: ASRcOuK1eSj6YpLGQz9T11cBQDRt6jg_uY_zvkxVu2Q]
 ```
 
 ### Examples

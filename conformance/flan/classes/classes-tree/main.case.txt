@@ -9,8 +9,8 @@
 # The class of a value of each data type, and of an `iota`.
 #
 
-$ fvi --no-read --write-format=debug:compact '[[1, 2], #0x[01], true, 1.0, 1, null, #t@1(1), #quant(m: 1), {}, "s", @s, undefined].map(fn (-, v) => v.class)'
-[#Class(Array),#Class(Blob),#Class(Boolean),#Class(Float),#Class(Int),#Class(Null),#Class(Pickle),#Class(Quant),#Class(Record),#Class(String),#Class(Symbol),#Class(Undefined)]
+$ fvi --no-read --write-format=debug:compact '[[1, 2], #0x[01], true, #char("a"), 1.0, 1, null, #t@1(1), #quant(m: 1), {}, "s", @s, undefined].map(fn (-, v) => v.class)'
+[#Class(Array),#Class(Blob),#Class(Boolean),#Class(Char),#Class(Float),#Class(Int),#Class(Null),#Class(Pickle),#Class(Quant),#Class(Record),#Class(String),#Class(Symbol),#Class(Undefined)]
 --
 
 $ fvi --no-read --write-format=debug:compact '[#0x[01].hash(@sha256).class, intrinsics.iota().class, stdin.iota.class]'
@@ -35,8 +35,8 @@ $ fvi --no-read --write-format=compact '[#a@1(1).class == Pickle, #b.c@2{ x: 1 }
 # data types' classes under `Value`; the classes of objects under `Object`.
 #
 
-$ fvi --no-read --write-format=compact '[Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined].map(fn (-, c) => c.superclass == Value); [Value.superclass == Any, Any.superclass ?? @none]'
-[true,true,true,true,true,true,true,true,true,true,true,true,true]
+$ fvi --no-read --write-format=compact '[Array, Blob, Boolean, Char, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined].map(fn (-, c) => c.superclass == Value); [Value.superclass == Any, Any.superclass ?? @none]'
+[true,true,true,true,true,true,true,true,true,true,true,true,true,true]
 [true,@none]
 --
 

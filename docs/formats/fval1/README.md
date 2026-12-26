@@ -24,15 +24,15 @@ FVAL1 is a syntax for values only. Navigating within a value, computing a
 value, and referring to a variable belong to [Flan](../../flan/README.md),
 which extends FVAL1.
 
-FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
-intentional. The differences are intentional too. This syntax is its own
-thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `hole` for an array's holes, `#`-tagged pickles, the
-`#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant(...)`
-form of a `quant`), the divergence is by design rather than by accident.
-The [differences from JavaScript and
-TypeScript](../../flan/differences-from-javascript.md) page collects the
-main ones, and Flan's own, with the reason for each.
+FVAL1 looks a lot like JSON and JavaScript, and the resemblance is intentional.
+The differences are intentional too. This syntax is its own thing, and where it
+diverges (for example, `\u{...}` string escapes, `_` spacing in numbers, `hole`
+for an array's holes, `#`-tagged pickles, the `#0x[...]` and `#base64[...]`
+forms of blobs and hashes, or the `#quant(...)` and `#char(...)` forms of a
+`quant` and a `char`), the divergence is by design rather than by accident. The
+[differences from JavaScript and
+TypeScript](../../flan/differences-from-javascript.md) page collects the main
+ones, and Flan's own, with the reason for each.
 
 ## Documents
 
@@ -132,8 +132,9 @@ and in Flan alike:
 * **Braces**, `{` and `}`, are for entries which each have a key: a record's.
 * **Parentheses**, `(` and `)`, are for the parts of a thing which each have a
   place of their own: a message's arguments, the one unit and the one number of
-  a `quant`, and a pickle's payload. A payload which is an array or a record may
-  go without them, since it has its own brackets or braces.
+  a `quant`, the one code point of a `char`, and a pickle's payload. A payload
+  which is an array or a record may go without them, since it has its own
+  brackets or braces.
 
 ## Output forms
 
@@ -232,8 +233,8 @@ of productions comes from, listed after the grammar.
 document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
 value         ::= null | undefined | boolean | int | float | string
-                | symbol | blob | hash | quant | array | record
-                | pickle | message
+                | symbol | blob | hash | quant | char | array
+                | record | pickle | message
 
 identifier    ::= (alpha | "_") (alpha | digit | "_")*
                                                 (at most 100 characters)
@@ -294,6 +295,8 @@ base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"
 quant         ::= "#" "quant" "(" tag ":" number ")"
 number        ::= int | float
 
+char          ::= "#" "char" "(" (string | symbol | int) ")"
+
 array         ::= "[" "]" | "[" element ("," element)* "]"
 element       ::= value | hole
 hole          ::= "hole" | "hole" "*" int
@@ -338,6 +341,8 @@ Where each group's productions and rules are defined:
   the tag, its `:`, and telling a hash from a `blob`.
 * [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax):
   the word `quant`, the unit, and the one number.
+* [`char`](../../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax):
+  the word `char`, and what the string, the symbol, or the number may be.
 * [`array`](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax):
   elements and holes.
 * [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax):

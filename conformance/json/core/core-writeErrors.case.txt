@@ -39,6 +39,20 @@ stderr:
 --
 exit 1
 
+$ fvi --write-format=json --read-value='#char("a")'
+--
+stderr:
+(value #1): Cannot write a value of class `Char` as JSON.
+--
+exit 1
+
+$ fvi --write-format=jsonc --read-value='[1.0, #char("a")]'
+--
+stderr:
+(value #1): Cannot write a value of class `Char` as JSON.
+--
+exit 1
+
 $ fvi --write-format=json --read-value='#0x [01]'
 --
 stderr:

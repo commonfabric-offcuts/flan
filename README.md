@@ -23,12 +23,12 @@ not entirely a coincidence.
 
 A `FabricValue` covers everything representable in JSON, a set of additional
 types to cover further territory available in JavaScript (such as `undefined`,
-symbols, byte arrays, and arbitrary-precision integers), a "quant" type for
-a number with a unit, a "message" type for a method call with its target
-taken away, and a general "pickle" type for type-tagged data. It has
-its own text syntax, the Fabric Value syntax (FVAL, files `.fval`), which
-resembles JSON and JavaScript where that is convenient and deliberately
-diverges where it isn't (see [differences from JavaScript and
+symbols, byte arrays, and arbitrary-precision integers), a "quant" type for a
+number with a unit, a "message" type for a method call with its target taken
+away, a "char" type for a single character, and a general "pickle" type for
+type-tagged data. It has its own text syntax, the Fabric Value syntax (FVAL,
+files `.fval`), which resembles JSON and JavaScript where that is convenient and
+deliberately diverges where it isn't (see [differences from JavaScript and
 TypeScript](./docs/flan/differences-from-javascript.md)). The syntax, the
 canonical output forms, and the language, Flan, are all specified in the manual.
 

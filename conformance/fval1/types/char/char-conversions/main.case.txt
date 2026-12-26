@@ -1,0 +1,56 @@
+#
+# Non-canonical ways to write a `char`, and the canonical text of each: by a
+# string or a symbol, in any of its forms and with any of its escapes, and by a
+# number, in any of its forms, from `0` through `0x10ffff`, half of a surrogate
+# pair included.
+#
+
+$ fvi < strings.fval
+#char("a")
+#char("a")
+#char("􏿿")
+#char("😀")
+#char("\n")
+#char("\"")
+#char("a")
+#char("\n")
+#char("a")
+#char("a")
+--
+
+$ fvi < symbols.fval
+#char("a")
+#char("_")
+#char("a")
+#char("\n")
+#char(")")
+#char("😀")
+#char("\u{d800}")
+#char("a")
+[
+  #char("a"),
+  {
+    a: #char("b")
+  },
+  #T@1(#char("c"))
+]
+--
+
+$ fvi < numbers.fval
+#char("a")
+#char("a")
+#char("a")
+#char("a")
+#char("a")
+#char("\u{0}")
+#char("\u{0}")
+#char("Ϩ")
+#char("퟿")
+#char("\u{d800}")
+#char("\u{dfff}")
+#char("")
+#char("￿")
+#char("𐀀")
+#char("😀")
+#char("􏿿")
+--

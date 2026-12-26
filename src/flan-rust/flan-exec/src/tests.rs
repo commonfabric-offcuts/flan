@@ -3261,7 +3261,7 @@ fn template_directive_and_print_option_errors() {
     let e4 = s.eval(s4, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e4, Some(s4), Some("program")),
-        "program:1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`."
+        "program:1:1-11: Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of class `Int`."
     );
 
     let s5 = "`a $fval1{1, width: 4} b`";

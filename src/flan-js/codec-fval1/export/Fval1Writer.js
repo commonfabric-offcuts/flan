@@ -15,6 +15,7 @@ import { IntfObjectWalk } from '#x/IntfObjectWalk';
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
+/** @typedef {import('@this/data-model').FabricChar} FabricChar */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
 /**
@@ -748,6 +749,15 @@ export class Fval1Writer {
         return;
       }
 
+      case 'char': {
+        const { text } = /** @type {FabricChar} */ (value);
+        out.emit(SpanKind.KEYWORD, Fval1Writer.#CHAR_MARKER);
+        out.emit(SpanKind.DELIMITER, '(');
+        out.emit(SpanKind.STRING, Fval1Writer.#stringText(text, spaced));
+        out.emit(SpanKind.DELIMITER, ')');
+        return;
+      }
+
       case 'float': {
         out.emit(SpanKind.FLOAT, Fval1Writer.#floatText(value.value));
         return;
@@ -1078,6 +1088,9 @@ export class Fval1Writer {
 
   /** @type {string} What a part which is cut begins with. */
   static #CUT = '...';
+
+  /** @type {string} The `#` and word with which a `char` value is written. */
+  static #CHAR_MARKER = '#char';
 
   /** @type {string} The `#` and word with which a `quant` value is written. */
   static #QUANT_MARKER = '#quant';

@@ -5,11 +5,13 @@ The **interchange data model** is the set of values that the `flan` library and
 the `fvi` tool read, write, and compute with. A value of the model is a
 `FabricValue`: a piece of data drawn from a fixed set of types, each of which
 has a page of its own, its class's page in the
-[reference](../../src/flan-system/skeletons/core/base.flan). The model
-follows the data model of the Common Fabric
+[reference](../../src/flan-system/skeletons/core/base.flan). The model follows
+the data model of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project
 ([`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md)),
-and each type's page names the part of that model it corresponds to.
+and each type's page names the part of that model it corresponds to. One type,
+[`char`](../../src/flan-system/skeletons/core/base/Char.flan), corresponds to
+nothing in it.
 
 [FVAL1](../formats/fval1/README.md) is the model's native textual
 representation, and each type's page states its syntax and output in its terms.
@@ -99,6 +101,8 @@ differs where data is required:
   zero or more bytes. An example: `#0x[01ab9927 5678]`.
 * [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan): One of
   the two truth values, `true` and `false`. An example: `true`.
+* [`char`](../../src/flan-system/skeletons/core/base/Char.flan): One Unicode
+  code point. An example: `#char("a")`.
 * [`float`](../../src/flan-system/skeletons/core/base/Float.flan): An IEEE 754
   64-bit floating-point number, the infinities and `nan` included. An example:
   `3.14159`.
@@ -139,8 +143,9 @@ Taken together, these cover:
 * A general `pickle` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), a `hash` type for the
   common special case of a tagged digest, a `quant` type for a number
-  with a unit, and a `message` type for a method call with its target taken
-  away.
+  with a unit, a `message` type for a method call with its target taken
+  away, and a `char` type for a single code point, which is neither a text nor a
+  number.
 * The other kinds of value of the Fabric data model: the temporal quantities,
   each as a `quant` under one of the [standard quant
   units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics)

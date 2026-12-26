@@ -222,9 +222,9 @@ no program can reach.
 $ flan
 > [Any, Any.class, Array].map(fn (-, c) => c.iota.sequence)
 [
-  -105,
-  -104,
-  -103
+  -107,
+  -106,
+  -105
 ]
 > import { parse } from core:options
 > parse.iota.sequence

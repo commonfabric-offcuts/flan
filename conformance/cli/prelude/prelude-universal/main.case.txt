@@ -12,8 +12,8 @@
 #
 # Each name, in a one-liner, with no import.
 #
-$ fvi --no-read --write-format=compact '[Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error, Function].map(fn (-, c) => c.name)'
-[@Any,@Value,@Object,@Array,@Blob,@Boolean,@Float,@Hash,@Int,@Null,@Pickle,@Quant,@Record,@String,@Symbol,@Undefined,@Error,@Function]
+$ fvi --no-read --write-format=compact '[Any, Value, Object, Array, Blob, Boolean, Char, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined, Error, Function].map(fn (-, c) => c.name)'
+[@Any,@Value,@Object,@Array,@Blob,@Boolean,@Char,@Float,@Hash,@Int,@Null,@Pickle,@Quant,@Record,@String,@Symbol,@Undefined,@Error,@Function]
 --
 
 #

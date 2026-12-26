@@ -1,4 +1,4 @@
-//! The Flan interchange data model: all 14 `FabricValue` types, equality,
+//! The Flan interchange data model: all 15 `FabricValue` types, equality,
 //! total order, intra-type comparisons, structured problems, and canonical
 //! ECMA-262 float formatting.
 
@@ -29,4 +29,4 @@ pub use problem::{
 };
 pub use record::FabricRecord;
 pub use sha256::Sha256;
-pub use value::{FabricInt, FabricSymbol, IntraCompare, QuantNumber, Value, ValueType};
+pub use value::{FabricChar, FabricInt, FabricSymbol, IntraCompare, QuantNumber, Value, ValueType};

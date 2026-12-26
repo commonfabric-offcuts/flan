@@ -73,6 +73,9 @@ pub mod tags {
     pub const IOTA: u8 = 0x80;
     /// `flan`-only `object`: followed by its `iota` encoding (`0x80 ...`).
     pub const OBJECT: u8 = 0x81;
+    /// `char`: unsigned LEB128 byte length + minimal two's-complement code point. Like the two
+    /// before it, it's a value of this project's own, which the format leaves unassigned.
+    pub const CHAR: u8 = 0x82;
     /// Hashed `string` (`> 64` WTF-8 bytes): 32-byte SHA-256 digest of WTF-8 bytes.
     pub const STRING_HASH: u8 = 0xf0;
 }
@@ -375,6 +378,9 @@ impl<T: ByteTarget> Fid1Writer<T> {
                         self.write_byte(tags::BOOLEAN);
                         self.write_byte(u8::from(*b));
                     }
+                    Value::Char(c) => {
+                        self.write_tagged_i64(tags::CHAR, i64::from(c.code_point()));
+                    }
                     Value::Int(n) => self.write_tagged_bigint(tags::INT, n.as_bigint()),
                     Value::Float(f) => {
                         self.write_byte(tags::FLOAT);
@@ -589,6 +595,17 @@ mod tests {
         assert_eq!(to_hex(&fid1_stream(&Value::int(-1)).unwrap()), "2601ff");
         assert_eq!(to_hex(&fid1_stream(&Value::int(-128)).unwrap()), "260180");
         assert_eq!(to_hex(&fid1_stream(&Value::int(-129)).unwrap()), "2602ff7f");
+
+        // A `char` by its number, under a tag byte of its own.
+        for (cp, hex) in [
+            (0, "820100"),
+            (0x61, "820161"),
+            (0xd800, "820300d800"),
+            (0x1f389, "820301f389"),
+        ] {
+            let c = Value::Char(crate::FabricChar::new(cp).unwrap());
+            assert_eq!(to_hex(&fid1_stream(&c).unwrap()), hex);
+        }
 
         // Float NaN canonicalization and signed zero.
         let weird_nan = f64::from_bits(0xfff8_0000_0000_1234);

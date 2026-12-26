@@ -8,7 +8,7 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   and strict hex and unpadded base64url codecs).
 * `flan-text-width/`: pure-Rust monospace display-width measurement for
   extended grapheme clusters, Flan strings, and ECMA-48 escape sequences.
-* `flan-data-model/`: all 14 interchange `FabricValue` types, iterative
+* `flan-data-model/`: all 15 interchange `FabricValue` types, iterative
   data-model equality, total order, and container drop, intra-type comparisons,
   structured catalog problems, and ECMA-262 `float` formatting.
 * `flan-fval1/`: FVAL1 reader (single-value and series, 512-level nesting

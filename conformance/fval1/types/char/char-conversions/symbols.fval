@@ -1,0 +1,9 @@
+#char(@a)
+#char(@_)
+#char(@"a")
+#char(@"\n")
+#char(@")")
+#char(@"\u{1f600}")
+#char(@"\u{d800}")
+#char ( /* a */ @a )
+[#char(@a), {a: #char(@b)}, #T@1(#char(@c))]

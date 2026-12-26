@@ -1516,20 +1516,19 @@ stream, tokens, and tokenizer base; `@this/fval-syntax` for FVAL;
   payload in groups reads at nearly the speed of one unbroken run; a run the
   buffer cuts off, a comment, and anything not a digit are left to the
   token-at-a-time path, which reports every error as it always does.
-* One place chooses a tokenizer by what follows a `#`: a digit begins a
-  `blob` or `hash` value in hex, whose base `0x` is read from the text itself,
-  and the word `base64` (one of the words that begin a form of their own, with
-  `quant`) begins one in base64. The base chooses the tokenizer for what is
+* One place chooses a tokenizer by what follows a `#`: a digit begins a `blob`
+  or `hash` value in hex, whose base `0x` is read from the text itself, and the
+  word `base64` (one of the words that begin a form of their own, with `char`
+  and `quant`) begins one in base64. The base chooses the tokenizer for what is
   inside the brackets. That tokenizer reads the first token there
-  (`nextLead()`), whose first run takes in a `.` or `@` and what follows, as
-  a tag may; a string is a tag, and a run is one if a `:` follows it (after
-  any whitespace and comments, skipped at the character level), and is
-  otherwise the first run of digits, read no further than it has been. So
-  telling a hash from a `blob` takes one token of lookahead and reads no text
-  twice, however long the first run. Beyond that, the parser reads tokens in
-  order, with one-token lookahead (scan and rewind) in a few places, one of
-  them the check that a pickle's tag begins right after its `#` (by the
-  two tokens' positions).
+  (`nextLead()`), whose first run takes in a `.` or `@` and what follows, as a
+  tag may; a string is a tag, and a run is one if a `:` follows it (after any
+  whitespace and comments, skipped at the character level), and is otherwise the
+  first run of digits, read no further than it has been. So telling a hash from
+  a `blob` takes one token of lookahead and reads no text twice, however long
+  the first run. Beyond that, the parser reads tokens in order, with one-token
+  lookahead (scan and rewind) in a few places, one of them the check that a
+  pickle's tag begins right after its `#` (by the two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
   syntax error) and Flan's literals (`LanguageValueParser`, which admits the
@@ -1589,20 +1588,20 @@ Lexical points worth knowing when writing another implementation:
   so is a record key with one; elsewhere such a word is simply not a valid
   keyword or identifier.
 * In a tag's place, a word may also be hierarchical: each `.` that a word
-  character follows continues it, so `a.b.C@2` is one token, while `a .b@2`
-  and `a. b@2` are not. A tag's place is the token which begins right after
-  `#`, with nothing between them, which the tokenizer notes itself, and a
-  record key's (after `{` and after each `,` in a record) and a `quant`'s
-  unit's, which the parser marks by calling `ValueTokenizer.expectTag()`
-  just before reading the key or the unit. Either way the place is keyed by
-  the token's position, so a peek and the read after it scan the token
-  alike, and it lasts for that one token: the value after a key's `:` is
-  read as usual. Since the place after a `#` is the position right after it,
-  the token after text which the parser reads past the `#` itself (the base
-  `0x` or `base64`, the word `quant` or `hash`, a message's `.`) is in no tag's place:
-  in `#base64 a.b`, the token where the `[` is required is `a`, as in
-  `#T@1 a.b` it is where the payload begins. Elsewhere a `.` after a word is
-  its own token, as in an expression's getter call.
+  character follows continues it, so `a.b.C@2` is one token, while `a .b@2` and
+  `a. b@2` are not. A tag's place is the token which begins right after `#`,
+  with nothing between them, which the tokenizer notes itself, and a record
+  key's (after `{` and after each `,` in a record) and a `quant`'s unit's, which
+  the parser marks by calling `ValueTokenizer.expectTag()` just before reading
+  the key or the unit. Either way the place is keyed by the token's position, so
+  a peek and the read after it scan the token alike, and it lasts for that one
+  token: the value after a key's `:` is read as usual. Since the place after a
+  `#` is the position right after it, the token after text which the parser
+  reads past the `#` itself (the base `0x` or `base64`, the word `char`,
+  `quant`, or `hash`, a message's `.`) is in no tag's place: in `#base64 a.b`,
+  the token where the `[` is required is `a`, as in `#T@1 a.b` it is where the
+  payload begins. Elsewhere a `.` after a word is its own token, as in an
+  expression's getter call.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is

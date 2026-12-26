@@ -1,6 +1,8 @@
 import { ArrayGenerator } from './ArrayGenerator.js';
 import { BlobGenerator } from './BlobGenerator.js';
 import { CallGenerator } from './CallGenerator.js';
+import { CharGenerator } from './CharGenerator.js';
+import { CharProgramGenerator } from './CharProgramGenerator.js';
 import { ClassGenerator } from './ClassGenerator.js';
 import { CollectionGenerator } from './CollectionGenerator.js';
 import { ControlGenerator } from './ControlGenerator.js';
@@ -40,6 +42,7 @@ export class Generators {
     new ScalarGenerator(),
     new IntGenerator(),
     new FloatGenerator(),
+    new CharGenerator(),
     new StringGenerator(),
     new BlobGenerator(),
     new HashGenerator(),
@@ -58,6 +61,7 @@ export class Generators {
     new FunctionGenerator(),
     new ControlGenerator(),
     new CollectionGenerator(),
+    new CharProgramGenerator(),
     new TextGenerator(),
     new ClassGenerator(),
     new DocCommentGenerator(),

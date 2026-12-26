@@ -121,9 +121,10 @@ itself, written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
 * A `#` followed by a digit begins a
   [`blob`](./Blob.flan) or [`hash`](./Hash.flan) value in hex (`#0x[01]`), since
   a tag begins with a letter or `_`, and one followed by a `.` (but for `..`)
-  begins a [`message`](./Message.flan) (`#.size()`). Two words right after a `#`
-  begin forms of their own, never a pickle: `base64` begins a `blob` or `hash`
-  value in base64 (`#base64[AQID]`), and `quant` a [`quant`](./Quant.flan) value
+  begins a [`message`](./Message.flan) (`#.size()`). Three words right after a
+  `#` begin forms of their own, never a pickle: `base64` begins a `blob` or
+  `hash` value in base64 (`#base64[AQID]`), `char` a [`char`](./Char.flan) value
+  (`#char("a")`), and `quant` a [`quant`](./Quant.flan) value
   (`#quant(epochDay: 7)`).
 
 Examples:
@@ -209,8 +210,8 @@ tag         ::= (component ".")+ component ("@" version)?
   syntax](../../../../../docs/flan/values.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
-  followed by an identifier other than `base64`, `hash`, and `quant` (which
-  begin forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget`
+  followed by an identifier other than `base64`, `char`, `hash`, and `quant`
+  (which begin forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget`
   alone, is a syntax error, whatever follows it
   (``The pickle tag `widget` must be quoted: write `#"widget"`.``). Such a
   tag is written quoted: `#"widget"(1)`.

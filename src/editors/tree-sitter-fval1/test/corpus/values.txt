@@ -98,7 +98,7 @@ fval1: { fval1: 1, true: 2, 10: "ten", Tag@1: 3, "a b": 4 } // trailing
   (line_comment))
 
 ==================
-Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
+Strings, symbols, blobs, hashes, chars, quants, pickles, messages, and holes
 ==================
 
 "a\n\u{1b, 5b}"
@@ -108,6 +108,7 @@ Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
   -"""
 [@sym, @Tag@1, @"a b"]
 [#0x[], #0x[01ab 99], #base64[AQID], #0x[fid1: 0102], #base64[com.example.digest@2: AQ]]
+[#char("a"), #char("\u{d800}"), #char(@a), #char(0x61)]
 [#quant(epochDay: 20000), #quant(si.meter@1: -1_000.5)]
 [#Tag@1(1), #Tag@2 [hole, hole * 3], #com.example.Widget@2 { x: 1 }]
 [#.size(), #.if(null: true), #."op +"(1, "a b": 2)]
@@ -153,6 +154,22 @@ Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
         (byte_prefix)
         tag: (hash_tag)
         (base64_digits))))
+  (top_value
+    (array_literal
+      (char_literal
+        (char_prefix)
+        content: (string
+          (string_content)))
+      (char_literal
+        (char_prefix)
+        content: (string
+          (escape_sequence)))
+      (char_literal
+        (char_prefix)
+        content: (symbol_literal))
+      (char_literal
+        (char_prefix)
+        content: (int_literal))))
   (top_value
     (array_literal
       (quant_literal

@@ -1006,6 +1006,10 @@ enum ParseFrame {
         open_bracket_pos: usize,
         state: PairFormState,
     },
+    ValueChar {
+        open_pos: usize,
+        open_paren_pos: usize,
+    },
     ValueParenEntry,
     ValueExprEntry,
     ValueOptionalEntry,
@@ -1315,6 +1319,16 @@ impl<'a> Parser<'a> {
     #[cold]
     fn loc(&self, offset: usize) -> SyntaxLocation {
         self.lexer.location_at(offset)
+    }
+
+    /// Returns the location where a span begins.
+    #[cold]
+    fn loc_of_span(&self, span: &Span) -> SyntaxLocation {
+        let start = span.start.unwrap_or(0);
+        self.loc(match &self.cp_offsets {
+            None => start,
+            Some(tbl) => tbl.partition_point(|&cp| cp < start),
+        })
     }
 
     #[cold]
@@ -2323,6 +2337,11 @@ impl<'a> Parser<'a> {
                 state,
             } => self.resume_value_pair_form(kind, open_pos, open_bracket_pos, state, ret, stack),
 
+            ParseFrame::ValueChar {
+                open_pos,
+                open_paren_pos,
+            } => self.resume_value_char(open_pos, open_paren_pos, ret),
+
             ParseFrame::ValueParenEntry => {
                 let Ret::Expr(pe) = ret else {
                     unreachable!();
@@ -2450,6 +2469,9 @@ mod tests {
                 let wranglers = format!("x{}", " ?? x".repeat(2048));
                 assert!(parse_eval(&wranglers).is_ok());
 
+                let chars = format!("{}n{}", "#char(".repeat(100_000), ")".repeat(100_000));
+                assert!(parse_eval(&chars).is_ok());
+
                 let lit_ok = format!("{}{}{}", "[".repeat(512), "1", "]".repeat(512));
                 assert!(parse_eval(&lit_ok).is_ok());
 
@@ -2525,6 +2547,29 @@ mod tests {
             e.to_string()
                 .contains("Cannot apply a message in a method call")
         );
+
+        // A literal which no `char` can be made of is refused at the literal.
+        for (src, expected) in [
+            (
+                "#char(\"ab\")",
+                "test:1:7: A `char` must be one code point; got a `string` of 2 code points.",
+            ),
+            (
+                "#char( (0x110000) )",
+                "test:1:9: Code point out of range: `1114112`.",
+            ),
+            (
+                "\"\u{e9}\u{1f600}\"; #char(\"\u{e9}b\")",
+                "test:1:13: A `char` must be one code point; got a `string` of 2 code points.",
+            ),
+            (
+                "#char([1])",
+                "test:1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value \
+                 of class `Array`.",
+            ),
+        ] {
+            assert_eq!(parse_eval(src).unwrap_err().to_string(), expected, "{src}");
+        }
 
         // `#0x[...]` uses Flan fallback tokens (`<`, backtick) for unexpected-token errors,
         // and signs after a quoted hash tag are operators whereas signs among digits begin numbers.

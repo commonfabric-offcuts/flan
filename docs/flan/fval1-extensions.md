@@ -54,20 +54,19 @@ chapter specifies them. The additions:
   it; the [`debug` form](../formats/debug.md) can.
 * **Computed values.** Inside a compound literal, an array element, a record
   value, and the count of a hole run each hold an expression, written as it
-  stands: `[it, 1]`, `{ n: it.length }`, `[hole * n]`. A record key and
-  a pickle's tag hold an expression only in parentheses, `{ (k): 1 }`,
-  `#(t)(1)`, since a word there is the key or the tag itself; and the
-  parentheses of the payload of a pickle hold an expression
-  (`#Tag@1(it.length)`, `#EpochDay@1(it[@day])`). So does what follows the `:`
-  of a `quant`, whose unit may be an expression in parentheses
-  (`#quant((u): n * 2)`). A literal with any
-  expression in it other than a literal value is a **computed value**, which
-  builds its value each time it is evaluated. In FVAL1, a word other than the
-  reserved ones is a syntax error inside a literal, nothing follows a value
-  there but a `,` or the closing bracket, a `(` in any of these places is a
-  syntax error, and a
-  payload's parentheses hold only a value. Each type's page states what each
-  of its positions takes. A
+  stands: `[it, 1]`, `{ n: it.length }`, `[hole * n]`. A record key and a
+  pickle's tag hold an expression only in parentheses, `{ (k): 1 }`, `#(t)(1)`,
+  since a word there is the key or the tag itself; and the parentheses of the
+  payload of a pickle hold an expression (`#Tag@1(it.length)`,
+  `#EpochDay@1(it[@day])`). So does what follows the `:` of a `quant`, whose
+  unit may be an expression in parentheses (`#quant((u): n * 2)`), and so do the
+  parentheses of a `char` (`#char(n + 1)`). A literal with any expression in it
+  other than a literal value is a **computed value**, which builds its value
+  each time it is evaluated. In FVAL1, a word other than the reserved ones is a
+  syntax error inside a literal, nothing follows a value there but a `,` or the
+  closing bracket, a `(` in any of these places is a syntax error, and a
+  payload's parentheses hold only a value. Each type's page states what each of
+  its positions takes. A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)'s
   arguments are written as a call's, and hold expressions, so a message is
   always made as it is evaluated (`#.m(it)`, `#.(name)(...args, (k): 1)`).

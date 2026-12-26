@@ -4,7 +4,7 @@
 import { Class } from core:base
 import { arrayOf, from, union } from core:guards
 
-const Converted = union(Array, Symbol)
+const Converted = union(Array, Char, Symbol)
 const Ints      = arrayOf(Int)
 const Strings   = arrayOf(String)
 
@@ -19,7 +19,7 @@ A `string`, a sequence of zero or more Unicode code points.
 
 A program writes one as a literal, `"like this"`, or makes one with a
 [template](../../../../../docs/flan/templates.md), or with `as String`, of a
-symbol or of an array of one-code-point strings.
+symbol, of a `char`, or of an array of one-code-point strings.
 
 ## Overview and semantics
 
@@ -908,18 +908,20 @@ export final class String extends Value {
   }
 
   ---
-  Converts the string to an array of its code points, or to a `symbol`. The
-  [coercion
+  Converts the string to an array of its code points, to a `symbol`, or to a
+  `char`. The [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  calls this, as `x as Array` and `x as Symbol`. A
+  calls this, as `x as Array`, `x as Symbol`, and `x as Char`. A
   [spread](../../../../../docs/flan/operators.md#spreads-and-as) of a string
-  uses `as Array`. Each of the two converts back with `as String`: see
-  [`Array`](./Array.flan#coercion-operator-x-as-c) and
-  [`Symbol`](./Symbol.flan#coercion-operator-x-as-c).
+  uses `as Array`. Each of the three converts back with `as String`: see
+  [`Array`](./Array.flan#coercion-operator-x-as-c),
+  [`Symbol`](./Symbol.flan#coercion-operator-x-as-c), and
+  [`Char`](./Char.flan#coercion-operator-x-as-c).
 
   Any string of at most 1024 code points converts to a symbol, whether or not it
   is an identifier. A longer one is an error, as [making such a
-  symbol](./Symbol.flan#overview-and-semantics) always is.
+  symbol](./Symbol.flan#overview-and-semantics) always is. Only a string of just
+  one code point converts to a `char`, and any other is an error.
 
   ```console
   $ flan
@@ -940,13 +942,17 @@ export final class String extends Value {
     @foo,
     @"a b"
   ]
+  > "a" as Char
+  #char("a")
+  > "ab" as Char
+  (entry #5):1:1-12: Cannot convert a value of class `String` to class `Char`: it is not one code point.
   ```
 
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the code points, in order, each a
-    string. Where it is `Symbol`, the symbol whose string is this one. Otherwise
-    `void`, which is no answer.
+    string. Where it is `Symbol`, the symbol whose string is this one. Where it
+    is `Char`, the one code point. Otherwise `void`, which is no answer.
   ---
   public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}

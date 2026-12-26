@@ -340,6 +340,7 @@ export class FabricClass extends FabricObject {
     ['array',     'Array'],
     ['blob',      'Blob'],
     ['boolean',   'Boolean'],
+    ['char',      'Char'],
     ['float',     'Float'],
     ['hash',      'Hash'],
     ['int',       'Int'],

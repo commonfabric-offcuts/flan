@@ -20,6 +20,7 @@ $ fvi --write-format=compact 'it.hash(@flan)' < values.fval
 #base64[flan:Wuo3d4w696dqnnmet3C9hkhBZMi3OwzbBj6L0UgH6cE]
 #base64[flan:PxEvCZEkGQkofkO7b5sx3CRyq0TEhPsZJCKE2_x6nWo]
 #base64[flan:1_tokj3Wb-Hx76irtiEegYoan_2LLVs8PDh-56y_23c]
+#base64[flan:HkopWf5IRGQ6N6cDTQppUzKn3fmr-QFpQYYkvb-bqxY]
 --
 
 $ fvi --write-format=compact 'it.hash(@fid1)' < values.fval
@@ -35,6 +36,7 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < values.fval
 #base64[fid1:fKd6j7tzfXmbeYgRJvZ6Zj_5Fzt574smGLO-Nh4rm9Q]
 #base64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 #base64[fid1:Cu6aizS6BvOkBPCql-GUMK_yk0FKe8zIdPWZu6d1V50]
+#base64[fid1:ASRcOuK1eSj6YpLGQz9T11cBQDRt6jg_uY_zvkxVu2Q]
 --
 
 #

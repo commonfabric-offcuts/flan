@@ -1,0 +1,54 @@
+#
+# The hash of a `char` is of a form which is this project's own: its tag byte,
+# `82`, which the hash byte format gives to nothing, and the number of its code
+# point, as an `int`'s is fed. The two ways to write one `char` have one hash.
+#
+
+$ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
+#base64[fid1:ASRcOuK1eSj6YpLGQz9T11cBQDRt6jg_uY_zvkxVu2Q]
+#base64[fid1:ASRcOuK1eSj6YpLGQz9T11cBQDRt6jg_uY_zvkxVu2Q]
+#base64[fid1:YdoWA5qAKClglHBumv4CSyiX782_zRz-jWQAo-LFlx8]
+#base64[fid1:hLhVvmKEFIiqpxw9HnqbJOzQM1rGIFt7jTdoGo8P2g0]
+#base64[fid1:2g7wJTHTEISl8kBaVioYqSfayAyKKnKSii19nOwJUAc]
+#base64[fid1:H7crLAQ6WCm2LpD-4GMBs_kHWLJ7B7xkQWs5WvWsPDA]
+#base64[fid1:S_HtyA0m7QAWydRO023i9hAzMIxRuk5Bscdxl6CLGbI]
+#base64[fid1:qrd0Cfn_WcMMv8bue9n6RsRLlc-3J6jsHILBR-Wb8RE]
+#base64[fid1:28-os8jlPVNsZhLIn2vxkFSR8OaTsGhtrEBKnmK4ZIs]
+--
+
+#
+# That it is of just those bytes: the SHA-256 of `82 01 61`, and of
+# `82 03 01 f3 89`.
+#
+
+$ fvi --no-read --write-format=compact '#0x[82 01 61].hash(@sha256).blob == #char("a").hash(@fid1).blob; #0x[82 03 01 f3 89].hash(@sha256).blob == #char(0x1f389).hash(@fid1).blob'
+true
+true
+--
+
+#
+# None of them is the hash of what is like it of another type.
+#
+
+$ fvi --write-format=compact 'it.hash(@fid1)' < unlike.fval
+#base64[fid1:uamYRl940eg8RwlTW1_CBWUNlnh7DLcLfWAXEB29rtM]
+#base64[fid1:Ak3zUZjsb0tAFyqWWM8hSTODM_1thkGxJujFX2Ic4hA]
+#base64[fid1:62z35PZCDgkkzK1CeVZ4O78BP7sUurqFY3lSeXC8Juk]
+#base64[fid1:TJ4dnkMKFCmIBguhyHFIOl_DFCQ4CSF13ZpdW6cGnbg]
+--
+
+#
+# `flan` hashes the same bytes, after its own, and `sha256` only a `blob`.
+#
+
+$ fvi --no-read --write-format=compact '#char("a").hash(@flan); #0x[66 6c 61 6e 3a 82 01 61].hash(@sha256).blob == #char("a").hash(@flan).blob'
+#base64[flan:HkopWf5IRGQ6N6cDTQppUzKn3fmr-QFpQYYkvb-bqxY]
+true
+--
+
+$ fvi --no-read '#char("a").hash(@sha256)'
+--
+stderr:
+(program):1:1-24: Cannot hash a value of class `Char` with `sha256`.
+--
+exit 1

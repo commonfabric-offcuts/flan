@@ -420,7 +420,7 @@ may use. A program's AST has it with the bindings which the program uses.
 ---
 const UNIVERSAL_PRELUDE = #core.flan.ast.Import@1 {
   bindings: [
-    @Any, @Value, @Object, @Array, @Blob, @Boolean, @Float, @Hash, @Int,
+    @Any, @Value, @Object, @Array, @Blob, @Boolean, @Char, @Float, @Hash, @Int,
     @Message, @Null, @Pickle, @Quant, @Record, @String, @Symbol, @Undefined,
     @Error, @Function
   ].map(fn (-, name) => { key: name, :name }),
@@ -665,6 +665,23 @@ Stops the parse at text which is not well-formed.
 ---
 fn stop(message :: String, start :: ?Int) :: void {
   throw #examples.flanParser.SyntaxError@1 { :message, :?start }
+}
+
+---
+Makes the value of a literal, or stops the parse, if no value can be made of it,
+with the message of the error which making it is.
+
+* args:
+  * make: Makes the value.
+  * node: The node of the part which decides whether it can be made.
+* returns: The value.
+---
+fn madeValue(make :: Function, node :: Pickle) {
+  try {
+    return make()
+  } catch (e) {
+    stop(messageOf(e), node.payload[@span][@start])
+  }
 }
 
 ---
@@ -10368,7 +10385,7 @@ class Parser {
 
   ---
   Parses what a `#` begins, but for a `#ident(...)`, a `blob`, and a `hash`: a
-  message, a `quant`, or a pickle.
+  message, a `char`, a `quant`, or a pickle.
 
   * args:
     * place: Where the expression stands.
@@ -10388,6 +10405,8 @@ class Parser {
 
     if (text == ".") {
       parseMessage(place, start, then)
+    } else if ((kind == @tag) && (text == "char")) {
+      parseChar(place, start, then)
     } else if ((kind == @tag) && ((text == "quant") || (text == "hash"))) {
       parsePair(place, start, then)
     } else if (text == "(") {
@@ -10458,6 +10477,41 @@ class Parser {
     } else {
       fail(token, "`(`, `[`, or `{`")
     }
+  }
+
+  ---
+  Parses a `char`, whose word is next.
+
+  * args:
+    * place: Where it stands.
+    * start: Where its `#` is.
+    * then: What to do with its node.
+  ---
+  fn parseChar(place :: Record, start :: Int, then :: Function) :: void {
+    at += 1
+
+    const opener = peek(place)
+
+    if (opener[@text] == "[") {
+      stop("Cannot use a `[` after `#char`: write `#char(<value>)`.",
+        opener[@start])
+    }
+
+    expect("(", :place)
+    parseExpression(IN_PARENTHESES, fn (content) {
+      const ?made = (isLiteral(content)
+        ? madeValue(fn () => intrinsics.charFrom(content.payload[@value]),
+          content)
+        : void)
+
+      expect(")")
+
+      const span = spanFrom(start)
+
+      go(then, (made?
+        ? literalNode(made, span)
+        : intrinsicNode(@charFrom, [content], span)))
+    })
   }
 
   ---

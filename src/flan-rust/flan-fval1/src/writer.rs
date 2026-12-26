@@ -681,6 +681,15 @@ fn write_one<'a>(
         Value::Null => sink.emit(SpanKind::Null, "null"),
         Value::Undefined => sink.emit(SpanKind::Null, "undefined"),
         Value::Boolean(b) => sink.emit(SpanKind::Boolean, if *b { "true" } else { "false" }),
+        Value::Char(c) => {
+            sink.emit(SpanKind::Keyword, "#char");
+            sink.emit(SpanKind::Delimiter, "(");
+            sink.emit(
+                SpanKind::String,
+                &format_quoted_string(&c.to_text(), indented),
+            );
+            sink.emit(SpanKind::Delimiter, ")");
+        }
         Value::Int(n) => sink.emit(SpanKind::Int, &n.to_string()),
         Value::Float(x) => sink.emit(SpanKind::Float, &format_float(*x)),
         Value::String(s) => {
@@ -1453,7 +1462,7 @@ mod tests {
             check_case(&case.mode, &case.src, &case.expected);
             checked += 1;
         }
-        assert_eq!(checked, 204);
+        assert_eq!(checked, 222);
     }
 
     #[test]

@@ -1,0 +1,7 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const code = flanCode.parse("""
+  fn main(c) => [c, c == #char("a"), c + 1, { k: [c] }]
+  """)
+
+fval1.write(stdout, vats.make(code).init(#char("a")), layout: @compact)

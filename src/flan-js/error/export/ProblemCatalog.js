@@ -374,9 +374,14 @@ export class ProblemCatalog {
     const value  = (f) => `a value of class \`${text(f.className)}\``;
 
     // A class named with its article, as a message names a value of it
-    // (`an \`Int\``); and a list of them joined by `or`.
+    // (`an \`Int\``); and a list of them, joined as a sentence does, by `or`.
     const aClass  = (c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${text(c)}\``;
-    const classes = (names) => names.map((c) => aClass(c)).join(' or ');
+    const classes = (names) => {
+      const all  = names.map((c) => aClass(c));
+      const last = all.slice(-2).join((all.length > 2) ? ', or ' : ' or ');
+
+      return [...all.slice(0, -2), last].join(', ');
+    };
     const subject = (f) => ProblemCatalog.#subjectOf(f);
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
 
@@ -512,6 +517,10 @@ export class ProblemCatalog {
           : `Cannot use an object of class \`${text(f.className)}\` before`
             + ' its construction is complete.'],
 
+      ['CharWrongLength', 'typeName:symbol length:int',
+        (f) => 'A `char` must be one code point; got a'
+          + ` \`${text(f.typeName)}\` of ${f.length} code points.`],
+
       ['ClassLacksGetter', 'name:symbol className:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of ${value(f)}.`],
 
@@ -520,6 +529,9 @@ export class ProblemCatalog {
 
       ['ClassNotWritable', 'formatName:symbol+ className:symbol',
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
+
+      ['CodePointOutOfRange', 'value:int',
+        (f) => `Code point out of range: \`${f.value}\`.`],
 
       ['ColorUnknown', 'subject:symbol+ name:symbol',
         (f) => `Unknown ${optWord(f)}color: \`${text(f.name)}\`.`],
@@ -1000,8 +1012,8 @@ export class ProblemCatalog {
           + ` \`minWidth\` (\`${f.min}\`); got \`${f.max}\`.`],
 
       ['TemplateQuoteNotString', 'templateHole:int className:symbol',
-        (f) => `${hole(f)} directive \`quote\` needs a \`String\`; got`
-          + ` ${value(f)}.`],
+        (f) => `${hole(f)} directive \`quote\` needs a \`String\` or a \`Char\`;`
+          + ` got ${value(f)}.`],
 
       ['TemplateUnknownDirective', 'templateHole:int directive:symbol',
         (f) => `${hole(f)} unknown directive \`${text(f.directive)}\`.`],

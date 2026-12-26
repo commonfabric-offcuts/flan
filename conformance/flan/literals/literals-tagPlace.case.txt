@@ -65,6 +65,13 @@ stderr:
 --
 exit 2
 
+$ fvi --no-read '#char a.b'
+--
+stderr:
+(program):1:7: Unexpected token `a`; expected `(`.
+--
+exit 2
+
 $ fvi --no-read '#T@1 a.b'
 --
 stderr:

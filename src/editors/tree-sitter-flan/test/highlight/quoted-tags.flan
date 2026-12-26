@@ -34,3 +34,6 @@ const n = #hash[(t): x];
 //               ^ variable
 const s = "a b";
 //         ^ string
+const t = #char("a");
+//        ^ punctuation.special
+//               ^ string

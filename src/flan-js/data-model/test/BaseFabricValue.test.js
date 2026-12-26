@@ -34,7 +34,7 @@ const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3.0, true, null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant(u: 1), #.m(1, k: 2)]');
+const sample = () => parse('[1, "two", 3.0, true, #char("c"), null, undefined, [hole], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant(u: 1), #.m(1, k: 2)]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -46,11 +46,11 @@ describe('BaseFabricValue', () => {
     expect(() => new BaseFabricValue()).toThrow(FlanArgError);
   });
 
-  test('knows all sixteen types', () => {
+  test('knows all seventeen types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
-      'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'message',
-      'null', 'object', 'pickle', 'quant', 'record', 'string', 'symbol',
-      'undefined'
+      'array', 'blob', 'boolean', 'char', 'float', 'hash', 'int', 'iota',
+      'message', 'null', 'object', 'pickle', 'quant', 'record', 'string',
+      'symbol', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FlanArgError);

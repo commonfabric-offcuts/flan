@@ -4,6 +4,7 @@
 import { Breaker, Class, Forwarder, Iota } from core:base
 import { arrayOf, oneOf, union } from core:guards
 
+const CharContent      = union(Int, String, Symbol)
 const ClassOrForwarder = union(Class, Forwarder)
 const IntOrFloat       = union(Int, Float)
 const Ordering         = oneOf(@"<", @"==", @">")
@@ -33,17 +34,17 @@ the [coercion
 operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) `as`,
 is a call of one of its methods, and so is each
 [template](../../../../../docs/flan/templates.md#templates), each
-[pickle](./Pickle.flan#flan-syntax), [`quant`](./Quant.flan#flan-syntax), and
-[`hash`](./Hash.flan#flan-syntax) literal with an expression in it, each
-[message](./Message.flan#flan-syntax), and each array and record literal with an
-expression, a spread, or a `delete` entry in it begins with a call of its
-methods that make arrays and records.
+[pickle](./Pickle.flan#flan-syntax), [`quant`](./Quant.flan#flan-syntax),
+[`hash`](./Hash.flan#flan-syntax), and [`char`](./Char.flan#flan-syntax) literal
+with an expression in it, each [message](./Message.flan#flan-syntax), and each
+array and record literal with an expression, a spread, or a `delete` entry in it
+begins with a call of its methods that make arrays and records.
 [Desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
 has the call which each form is. The object is a [built-in
-object](../../../../../docs/flan/grant.md):
-apart from `iota` and `exit`, it is the system's object for the calls that
-parsing generates, not for general use. What is for general use is in the
-[`core:` sources](../../../../../docs/flan/imports.md#core).
+object](../../../../../docs/flan/grant.md): apart from `iota` and `exit`, it is
+the system's object for the calls that parsing generates, not for general use.
+What is for general use is in the [`core:`
+sources](../../../../../docs/flan/imports.md#core).
 
 The intrinsics are an **option of evaluation**: whatever prepares a program for
 evaluation gives them, and every form above calls the ones it gives, bound when
@@ -84,13 +85,13 @@ true
 
 ## The operators call it directly
 
-An operator, a template, a spread, or a compound, `quant`, or `hash` literal
-with an expression in it, calls the intrinsics object's method without looking
-up any variable, so what a program binds the name `intrinsics` to in an inner
-scope (or any other name) has no bearing on what the operator does. (At a program's top,
-`intrinsics` is the prelude's, and may not be declared again.) In a program's
-[AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of such a call
-is an `Intrinsics` node, which stands for the object itself.
+An operator, a template, a spread, or a compound, `quant`, `hash`, or `char`
+literal with an expression in it, calls the intrinsics object's method without
+looking up any variable, so what a program binds the name `intrinsics` to in an
+inner scope (or any other name) has no bearing on what the operator does. (At a
+program's top, `intrinsics` is the prelude's, and may not be declared again.) In
+a program's [AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of
+such a call is an `Intrinsics` node, which stands for the object itself.
 
 ```console
 $ flan
@@ -109,7 +110,8 @@ The methods are of these kinds:
   the comparison methods do.
 * What the other forms call: [`.interpolate()`](#interpolate),
   [`.pickleFrom()`](#picklefrom), [`.quantFrom()`](#quantfrom),
-  [`.hashFrom()`](#hashfrom), [`.message()`](#message), [`.array()`](#array-1),
+  [`.hashFrom()`](#hashfrom), [`.charFrom()`](#charfrom),
+  [`.message()`](#message), [`.array()`](#array-1),
   [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
@@ -207,6 +209,33 @@ export final class Intrinsics extends Object {
   ```
   ---
   public "get Breaker"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a [`char`](./Char.flan) of a code point's number, or of a string or a
+  symbol of just that code point. It is what a [`char` with an expression in
+  it](./Char.flan#flan-syntax) calls: `#char(n + 1)` is
+  `intrinsics.charFrom(n + 1)`.
+
+  ```console
+  $ flan
+  > intrinsics.charFrom(97)
+  #char("a")
+  > intrinsics.charFrom("abc"[1])
+  #char("b")
+  > intrinsics.charFrom(@c)
+  #char("c")
+  > intrinsics.charFrom("abc")
+  (entry #4):1:1-26: A `char` must be one code point; got a `string` of 3 code points.
+  ```
+
+  * args:
+    * content: The number, from `0` through `0x10ffff`, the string, or the
+      symbol.
+  * returns: The `char`.
+  ---
+  public charFrom(unused content :: CharContent) :: Char {
     throw #core.DocSkeleton@1 {}
   }
 

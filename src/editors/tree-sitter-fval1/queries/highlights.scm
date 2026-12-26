@@ -45,6 +45,7 @@
 (pickle_literal "#" @type tag: (quoted_tag))
 
 (byte_prefix) @punctuation.special
+(char_prefix) @punctuation.special
 (quant_prefix) @punctuation.special
 (message_prefix) @punctuation.special
 

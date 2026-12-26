@@ -446,6 +446,48 @@ impl SyntaxError {
         )
     }
 
+    /// A `char` whose content is in brackets.
+    #[doc(hidden)]
+    pub fn char_in_brackets(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Cannot use a `[` after `#char`: write `#char(<value>)`.",
+            location,
+        )
+    }
+
+    /// A literal in a program, of which no value can be made whatever runs. The
+    /// error is what making it would be, `problem`, and has its message.
+    #[doc(hidden)]
+    pub fn impossible_literal(problem: Problem, location: SyntaxLocation) -> Self {
+        let err = match RuntimeError::try_new(problem) {
+            Ok(err) => err,
+            Err(ProblemError::SymbolTooLong) => RuntimeError::symbol_too_long(),
+            Err(ProblemError::IntTooLarge) => RuntimeError::int_too_large(),
+            Err(ProblemError::EmptyField(field)) => {
+                unreachable!("empty problem field `{field}`")
+            }
+        };
+        let message = err.message().expect("a catalogued problem has a message");
+        Self::new(message.to_string_lossy(), location)
+    }
+
+    pub(crate) fn char_out_of_range(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(format!("Code point out of range: `{text}`."), location)
+    }
+
+    pub(crate) fn char_wrong_length(
+        type_name: &str,
+        length: usize,
+        location: SyntaxLocation,
+    ) -> Self {
+        Self::new(
+            format!(
+                "A `char` must be one code point; got a `{type_name}` of {length} code points."
+            ),
+            location,
+        )
+    }
+
     /// A `quant` whose unit and value are in brackets.
     #[doc(hidden)]
     pub fn quant_in_brackets(location: SyntaxLocation) -> Self {

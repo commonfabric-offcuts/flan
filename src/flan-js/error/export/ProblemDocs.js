@@ -293,6 +293,18 @@ export class ProblemDocs {
         ]
       }],
 
+      ['CharWrongLength', {
+        doc:
+          'A [`char`](../../src/flan-system/skeletons/core/base/Char.flan) '
+          + 'given as a `string` or a `symbol` which is not one code point, '
+          + 'by an expression in the form `#char(...)` or by a call of the '
+          + 'method '
+          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom). '
+          + '_typeName_ is which of the two it is (`@string` or `@symbol`), '
+          + 'and _length_ is how many it has. A literal one in the form is a '
+          + 'syntax error with the same text.'
+      }],
+
       ['ClassLacksGetter', {
         doc:
           'A getter call on a value whose class has no getter of that _name_: '
@@ -330,6 +342,18 @@ export class ProblemDocs {
           + 'options are of (see [the problems of options and '
           + 'I/O](#the-problems-of-options-and-io)).',
         forms: [{ subject: 'print' }]
+      }],
+
+      ['CodePointOutOfRange', {
+        doc:
+          'An `int` which is not a code point, where a '
+          + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) is '
+          + 'made of it: by an expression in the form `#char(...)`, or by a '
+          + 'call of the method '
+          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom); '
+          + 'and an operator, `+` or `-`, whose result would be such a `char`. '
+          + '_value_ is the `int`, or the result. A literal one in the form is '
+          + 'a syntax error with the same text.'
       }],
 
       ['CommandOptionNeedsValue', {
@@ -823,7 +847,9 @@ export class ProblemDocs {
           'A coercion between `int` and `float` which is not exact: a '
           + '`float` which is not integral, or is `nan` or an infinity, to '
           + '`int`; or an `int` which a `float` does not hold exactly, to '
-          + '`float`.'
+          + '`float`. A coercion to `char` of an `int` which is not a code '
+          + 'point, or of a `string` or a `symbol` which is not one code point, '
+          + 'is reported the same way.'
       }],
 
       ['NotAChildVat', {
@@ -920,8 +946,9 @@ export class ProblemDocs {
           + '(`+`, `-`, `*`, `/`, `%`, or `**`, which call the intrinsics '
           + 'object\'s methods of those names with `infix ` before them, and '
           + 'so the first operand\'s method `op +`, `op -`, `op *`, `op /`, '
-          + '`op %`, or `op **`) of two values of different classes, the first '
-          + 'operand\'s class named first: _verb_ is `add`, `subtract`, '
+          + '`op %`, or `op **`) of two values whose classes it does not '
+          + 'combine, which are different ones, or are both `Char`. The first '
+          + 'operand\'s class is named first: _verb_ is `add`, `subtract`, '
           + '`multiply`, `divide`, `take the remainder of`, or `exponentiate`. '
           + 'A [bitwise operator](./operators.md#bitwise-operators) (`<<`, '
           + '`>>`, `&`, `^`, or `|`) reports the same way, _verb_ being '
@@ -1016,9 +1043,11 @@ export class ProblemDocs {
           + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
           + '`Symbol`; got a value of class `Int`. `` So do the methods '
           + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom), '
-          + 'whose parts are `Quant unit` and `Quant value`, and '
+          + 'whose parts are `Quant unit` and `Quant value`, '
           + '[`hashFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom), '
-          + 'whose parts are `Hash tag` and `Hash payload`. So does the [method '
+          + 'whose parts are `Hash tag` and `Hash payload`, and '
+          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom), '
+          + 'whose one part is `Char content`. So does the [method '
           + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
           + 'a name which is not a `symbol`, as `Message name`: `#.(1)()` '
           + 'reports `` Message name must be a `Symbol`; got a value of class '
@@ -1258,8 +1287,8 @@ export class ProblemDocs {
 
       ['TemplateQuoteNotString', {
         doc:
-          'A template hole with the directive `quote` whose value is not a '
-          + '`string`.'
+          'A template hole with the directive `quote` whose value is neither '
+          + 'a `string` nor a `char`.'
       }],
 
       ['TemplateUnknownDirective', {

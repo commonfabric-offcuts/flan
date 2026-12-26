@@ -68,12 +68,17 @@ $ fvi --no-read --write-format=compact --load-from=arith.flan
 [#core.problem.NotConvertible@1{className:@OutputStream,toClassName:@Int},"Cannot convert a value of class `OutputStream` to class `Int`."]
 [#core.problem.NotConvertible@1{className:@Int,toClassName:@Function},"Cannot convert a value of class `Int` to class `Function`."]
 [#core.problem.NotConvertibleExactly@1{className:@Float,toClassName:@Int,why:"it is not integral"},"Cannot convert a value of class `Float` to class `Int`: it is not integral."]
+[#core.problem.NotConvertibleExactly@1{className:@String,toClassName:@Char,why:"it is not one code point"},"Cannot convert a value of class `String` to class `Char`: it is not one code point."]
+[#core.problem.CharWrongLength@1{length:2,typeName:@string},"A `char` must be one code point; got a `string` of 2 code points."]
+[#core.problem.CharWrongLength@1{length:2,typeName:@symbol},"A `char` must be one code point; got a `symbol` of 2 code points."]
+[#core.problem.CodePointOutOfRange@1{value:-1},"Code point out of range: `-1`."]
+[#core.problem.CodePointOutOfRange@1{value:-1},"Code point out of range: `-1`."]
 [#core.problem.NotConvertibleExactly@1{className:@Array,toClassName:@String,why:"element 0 is not a one-code-point `string`"},"Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`."]
 [#core.problem.AsTargetNotClass@1{className:@Int},"The target of an `as` must be a class; got a value of class `Int`."]
 [#core.problem.TemplateKeywordUnknown@1{keys:[@florp],templateHole:1},"Template hole 1: a hole without a directive takes no keyword argument `florp`."]
 [#core.problem.TemplateUnknownDirective@1{directive:@nope,templateHole:1},"Template hole 1: unknown directive `nope`."]
 [#core.problem.TemplateMaxBelowMin@1{max:2,min:5,templateHole:1},"Template hole 1: keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."]
-[#core.problem.TemplateQuoteNotString@1{className:@Int,templateHole:1},"Template hole 1: directive `quote` needs a `String`; got a value of class `Int`."]
+[#core.problem.TemplateQuoteNotString@1{className:@Int,templateHole:1},"Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of class `Int`."]
 [#core.problem.TemplateHoleCount@1{holes:1,pieces:1},"Method `.interpolate()` needs one more piece than holes; got 1 and 1."]
 --
 

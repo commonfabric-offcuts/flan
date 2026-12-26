@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash, FabricInt,
-  FabricNull, FabricPickle, FabricQuant, FabricRecord, FabricString,
+  FabricArray, FabricBlob, FabricBoolean, FabricChar, FabricFloat, FabricHash,
+  FabricInt, FabricNull, FabricPickle, FabricQuant, FabricRecord, FabricString,
   FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
@@ -507,6 +507,46 @@ describe('`blob` and `hash` values', () => {
     expect(readSplit('#base64[fid1 /* c */ : AQI]')).toBe('#base64[fid1:AQI]');
     expect(readSplit('#base64[fid1 /* c */ AQI]')).toBe('#0x[7e27750102]');
     expect(readSplit('#0x[a.b@1\n:01]')).toBe('#base64[a.b@1:AQ]');
+  });
+});
+
+describe('`char` values', () => {
+  test.each`
+    text                           | value
+    ${'#char("a")'}                | ${0x61}
+    ${'#char ( "a" )'}             | ${0x61}
+    ${'#char/*c*/(//c\n97/*c*/)'}  | ${0x61}
+    ${'#char(0x1_f600)'}           | ${0x1f600}
+    ${'#char("\u{1f600}")'}        | ${0x1f600}
+    ${'#char("\\u{d83d}")'}        | ${0xd83d}
+    ${'#char("""\n\n""")'}         | ${0x0a}
+    ${'#char(@a)'}                 | ${0x61}
+    ${'#char(@"\\u{d83d}")'}       | ${0xd83d}
+  `('reads $text, by itself and in an array', ({ text, value }) => {
+    const expected = new FabricChar(value);
+
+    expect(Fval1Parser.parseOne(text).equals(expected)).toBe(true);
+    expect(Fval1Parser.parseOne(`[${text}]`)
+      .equals(new FabricArray([expected]))).toBe(true);
+  });
+
+  test.each`
+    text                 | message
+    ${'#char["a"]'}      | ${'1:6: Cannot use a `[` after `#char`: write `#char(<value>)`.'}
+    ${'#char {}'}        | ${'1:7: Unexpected token `{`; expected `(`.'}
+    ${'#char("")'}       | ${'1:7: A `char` must be one code point; got a `string` of 0 code points.'}
+    ${'#char(0x110000)'} | ${'1:7: Code point out of range: `0x110000`.'}
+    ${'#char(@ab)'}      | ${'1:7: A `char` must be one code point; got a `symbol` of 2 code points.'}
+    ${'#char(1.0)'}      | ${'1:7: Unexpected token `1.0`; expected a string, a symbol, or an `int`.'}
+    ${'#char("a" 1)'}    | ${'1:11: Unexpected token `1`; expected `)`.'}
+  `('throws a syntax error for $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FlanSyntaxError);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test('reads `#char@1` and `#char.x@1` as pickles', () => {
+    expect(Fval1Parser.parseOne('#char@1(1)').typeName).toBe('pickle');
+    expect(Fval1Parser.parseOne('#char.x@1(1)').typeName).toBe('pickle');
   });
 });
 

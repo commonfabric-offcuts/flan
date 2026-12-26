@@ -14,6 +14,7 @@ export class ProgramValues {
     Array:    ['[]', '[1, 2]', '[hole, 3]', '[[1], "a"]', '[1, 2, 1, 2, 3]'],
     Blob:     ['#0x[01 ff]', '#0x[]', '#0x[01 02 01 02]'],
     Boolean:  ['true', 'false'],
+    Char:     ['#char("a")', '#char(0x1f600)', '#char("\\u{d83d}")', '#char(0)'],
     Class:    ['Int', 'String', 'Function'],
     Float:    ['1.5', '-0.0', 'nan', 'infinity', '0.1', '1e300'],
     Int:      ['0', '1', '-2', '7', '2 ** 70', '-(2 ** 63)', '0x7f'],

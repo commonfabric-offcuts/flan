@@ -1,8 +1,8 @@
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricHash, FabricInt, FabricIota, FabricMessage, FabricNull,
-  FabricPickle, FabricQuant, FabricRecord, FabricString, FabricSymbol,
-  FabricUndefined
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricChar,
+  FabricFloat, FabricFunction, FabricHash, FabricInt, FabricIota,
+  FabricMessage, FabricNull, FabricPickle, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -209,6 +209,17 @@ describe('Fid1', () => {
     expect(() => Fid1.streamOf('hello')).toThrow(FlanArgError);
     // @ts-expect-error: `null` for a value, on purpose
     expect(() => Fid1.hash(null)).toThrow(FlanArgError);
+  });
+
+  test.each`
+    value       | bytes
+    ${0}        | ${'82 01 00'}
+    ${0x61}     | ${'82 01 61'}
+    ${0x80}     | ${'82 02 00 80'}
+    ${0xd800}   | ${'82 03 00 d8 00'}
+    ${0x10ffff} | ${'82 03 10 ff ff'}
+  `('hashes the `char` of $value by its number, under a tag byte of its own', ({ value, bytes }) => {
+    expect(stream(new FabricChar(value))).toBe(bytes);
   });
 
   test('hashes a `quant` under a standard quant unit with an `int` value in its unit\'s form', () => {

@@ -20,7 +20,7 @@ exit 1
 $ flan --eval '`$quote{"a"}$quote{"b"}$quote{3}$quote{4}`'
 --
 stderr:
-(program):1:1-42: Template hole 3: directive `quote` needs a `String`; got a value of class `Int`.
+(program):1:1-42: Template hole 3: directive `quote` needs a `String` or a `Char`; got a value of class `Int`.
 --
 exit 1
 
@@ -60,7 +60,7 @@ exit 1
 $ flan lines.flan
 --
 stderr:
-lines.flan:3:1-7:3: Template hole 4: directive `quote` needs a `String`; got a value of class `Int`.
+lines.flan:3:1-7:3: Template hole 4: directive `quote` needs a `String` or a `Char`; got a value of class `Int`.
 --
 exit 1
 

@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricInt, FabricObject, FabricRecord,
-  FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricChar, FabricInt, FabricObject,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
@@ -555,9 +555,10 @@ export class TemplateRenderer {
   /**
    * Renders a hole's value by its directive, before the widths apply: with
    * none, a `string` as its content and anything else in the `debug` form,
-   * compact; with `quote`, a `string` as an FVAL1 string literal; with a
-   * data format's name, as that format writes it, compact unless a `layout`
-   * says otherwise. A hole with no value renders as nothing.
+   * compact; with `quote`, a `string` as an FVAL1 string literal; in either of
+   * those, a `char` as the string of just it; with a data format's name, as
+   * that format writes it, compact unless a `layout` says otherwise. A hole
+   * with no value renders as nothing.
    *
    * @param {?BaseFabricValue} value The value, or `null` for none.
    * @param {?string} name The directive, or `null` for none.
@@ -571,6 +572,10 @@ export class TemplateRenderer {
 
     if (value === null) {
       return '';
+    } else if ((value instanceof FabricChar)
+        && ((name === null) || (name === TemplateRenderer.#QUOTE))) {
+      return TemplateRenderer.#textOf(
+        new FabricString(value.text), name, options, number);
     } else if (name === null) {
       return (value instanceof FabricString)
         ? value.text

@@ -195,6 +195,7 @@
 (template_directive) @attribute
 
 (byte_prefix) @punctuation.special
+(char_prefix) @punctuation.special
 (quant_prefix) @punctuation.special
 (hash_prefix) @punctuation.special
 (message_prefix) @punctuation.special

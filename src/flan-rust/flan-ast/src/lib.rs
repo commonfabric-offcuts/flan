@@ -936,8 +936,8 @@ pub struct ThrowExpr {
 /// A Flan expression.
 pub enum Expr {
     /// A pre-parsed data literal (`null`, `undefined`, `boolean`, `int`,
-    /// `float`, `string`, `symbol`, `blob`, `hash`, `quant`, or pure compound
-    /// literal).
+    /// `float`, `char`, `string`, `symbol`, `blob`, `hash`, `quant`, or pure
+    /// compound literal).
     Literal {
         /// The literal value.
         value: Value,
@@ -987,6 +987,13 @@ pub enum Expr {
         tag: PickleTag,
         /// Value expression.
         value: Box<Expr>,
+        /// Span in source.
+        span: Span,
+    },
+    /// A computed `#char(expr)` form.
+    Char {
+        /// Content expression.
+        content: Box<Expr>,
         /// Span in source.
         span: Span,
     },
@@ -1174,6 +1181,38 @@ pub enum Expr {
 }
 
 impl Expr {
+    /// Returns the name of the class of the value this expression is, if it's a literal by itself: a
+    /// [`Expr::Literal`], or an array or a record of nothing but literals, some in parentheses
+    /// (`[(1)]`), which lowering makes a literal of.
+    pub fn literal_class_name(&self) -> Option<&'static str> {
+        let is_literal = |expr: &Self| expr.literal_class_name().is_some();
+        match self {
+            Self::Literal { value, .. } => Some(value.class_name()),
+            Self::Array { items, .. } => items
+                .iter()
+                .all(|item| match item {
+                    ArrayItem::Element { expr, .. } => is_literal(expr),
+                    ArrayItem::LitHoles { .. } => true,
+                    _ => false,
+                })
+                .then_some("Array"),
+            Self::Record { entries, .. } => entries
+                .iter()
+                .all(|entry| {
+                    let RecordEntry::Pair(pair) = entry else {
+                        return false;
+                    };
+                    let is_key = match &pair.key {
+                        RecordKey::Static(_) => true,
+                        RecordKey::Computed(key) => key.literal_class_name() == Some("Symbol"),
+                    };
+                    is_key && matches!(&pair.value, RecordValue::Expr(value) if is_literal(value))
+                })
+                .then_some("Record"),
+            _ => None,
+        }
+    }
+
     /// Returns the source [`Span`] of this expression.
     pub const fn span(&self) -> &Span {
         match self {
@@ -1184,6 +1223,7 @@ impl Expr {
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
             | Self::PairForm { span, .. }
+            | Self::Char { span, .. }
             | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
@@ -1219,6 +1259,7 @@ impl Expr {
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
             | Self::PairForm { span, .. }
+            | Self::Char { span, .. }
             | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
@@ -1394,7 +1435,10 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                 take_call_arg_children(arg, stack);
             }
         }
-        Expr::Unary { operand, .. } => {
+        Expr::Char {
+            content: operand, ..
+        }
+        | Expr::Unary { operand, .. } => {
             stack.push(mem::replace(operand.as_mut(), dummy_expr()));
         }
         Expr::Binary { left, right, .. } => {

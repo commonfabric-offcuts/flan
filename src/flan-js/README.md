@@ -68,18 +68,20 @@ order, each depending only on those before it:
   `BaseFabricValue` is the abstract base of every value. Each class defines the
   manual's methods its type has as the model protocol,
   <code>&#95;model&#95;<i>name</i>()</code> (see "Value model" in the
-  [implementation notes](../../docs/development/implementation-notes.md#value-model)).
-  The implementation API is `typeName`,
-  `equals()`, and each class's plain-named getters returning natural JS values.
-  The fourteen datatypes are its concrete subclasses, `FabricArray` through
-  `FabricUndefined`. Beside them are the identity-bearing objects:
-  `FabricObject`, their base; `FabricIota`; `FabricFunction`; `FabricClass`,
-  the class of classes, with `FabricUserClass` for a class a program defines
-  and `FabricUserObject` for its instances; `IotaFactory`, the maker of a vat's
-  `iota`s; and `SystemIotas`, those which are numbered outside a vat's sequence.
-  The base also holds the registry of hash algorithms that `hash()` looks up by
-  name; `registerHashAlgorithm()` fills it. `JsValueUtil` converts between plain JS values and Fabric values, for the
-  implementation's JS code which hands data to Flan code and takes it back.
+  [implementation
+  notes](../../docs/development/implementation-notes.md#value-model)). The
+  implementation API is `typeName`, `equals()`, and each class's plain-named
+  getters returning natural JS values. The fifteen datatypes are its concrete
+  subclasses, `FabricArray` through `FabricUndefined`. Beside them are the
+  identity-bearing objects: `FabricObject`, their base; `FabricIota`;
+  `FabricFunction`; `FabricClass`, the class of classes, with `FabricUserClass`
+  for a class a program defines and `FabricUserObject` for its instances;
+  `IotaFactory`, the maker of a vat's `iota`s; and `SystemIotas`, those which
+  are numbered outside a vat's sequence. The base also holds the registry of
+  hash algorithms that `hash()` looks up by name; `registerHashAlgorithm()`
+  fills it. `JsValueUtil` converts between plain JS values and Fabric values,
+  for the implementation's JS code which hands data to Flan code and takes it
+  back.
 * `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
   value production, with the tag check (`_impl_checkTag()`) left to a subclass.

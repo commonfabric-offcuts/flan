@@ -2074,26 +2074,27 @@ one before it counts once:
   left out, with a note.
 * The files under <code>--corpus=<i>dir</i></code>, each read in the format its
   extension names, or all in `--read-format`.
-* Generated items, from each generator `--generate` names (`all` for every
-  one): each generator's fixed items, and `--count` (default 20) more made
-  from `--seed` (default 1). The generators are `scalars` (`null`,
-  `undefined`, the booleans, symbols at their limits, the `fval1:` prefix),
-  `ints` (around 2^53, ±2^63, 2^64, and 2^256, of thousands of digits, every
-  literal form), `floats` (`-0.0`, subnormals, the ends of the range, powers of
-  ten around the switch to exponent notation, `nan`, the infinities),
-  `strings` (every escape class, control characters, lone surrogates,
-  characters of every width, multi-line strings), `blobs` (0, 1, 32, 33, and many bytes, base64
+* Generated items, from each generator `--generate` names (`all` for every one):
+  each generator's fixed items, and `--count` (default 20) more made from
+  `--seed` (default 1). The generators are `scalars` (`null`, `undefined`, the
+  booleans, symbols at their limits, the `fval1:` prefix), `ints` (around 2^53,
+  ±2^63, 2^64, and 2^256, of thousands of digits, every literal form), `floats`
+  (`-0.0`, subnormals, the ends of the range, powers of ten around the switch to
+  exponent notation, `nan`, the infinities), `chars` (by strings and by numbers,
+  of every kind of character, with every escape and form of a number), `strings`
+  (every escape class, control characters, lone surrogates, characters of every
+  width, multi-line strings), `blobs` (0, 1, 32, 33, and many bytes, base64
   digits that begin `0x`, `0X`, or `base64`), `hashes` (several tags, empty and
-  of 32 bytes, the same base64 digits), `quants` (the standard quant units
-  with `int` and `float` values, other units, every number form, and
-  pickles under the standard units' FVJ1 tags), `arrays` (holes singly and
-  in runs, up to 2^32 - 1), `records` (keys in and out of identifier and tag
-  form), `pickles` (the two standard pickle tags with valid and malformed
-  payloads, and other tags), `nesting` (to the limit of 512 levels, past it,
-  and far past it), `documents` (the bench documents, and smaller ones of
-  their shapes), and `malformed` (valid texts of the others, truncated or with
-  one character replaced). Beside each valid form, a generator makes the
-  malformed forms near it, so that errors are compared too.
+  of 32 bytes, the same base64 digits), `quants` (the standard quant units with
+  `int` and `float` values, other units, every number form, and pickles under
+  the standard units' FVJ1 tags), `arrays` (holes singly and in runs, up to
+  2^32 - 1), `records` (keys in and out of identifier and tag form), `pickles` (the
+  two standard pickle tags with valid and malformed payloads, and other tags),
+  `nesting` (to the limit of 512 levels, past it, and far past it), `documents`
+  (the bench documents, and smaller ones of their shapes), and `malformed`
+  (valid texts of the others, truncated or with one character replaced). Beside
+  each valid form, a generator makes the malformed forms near it, so that errors
+  are compared too.
 
 Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 `fval1-prefixed`, `fvj1`, `json`, `json-compact`, `jsonc`, `jsonc-compact`,
@@ -2225,6 +2226,7 @@ With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
   arguments of every form), `functions` (functions of every form, and calls of
   them), `control` (nested blocks, loops, `try`s, `throw`s, and imports),
   `collections` (templates, spreads, slices, and the collections' methods),
+  `char-programs` (`char`s with every operator, conversions, and templates),
   `texts` (each way of making text of text, with split surrogate pairs), and
   `malformed-programs` (programs of the others with a token or two changed,
   and programs with two errors, so that which one is reported is compared).

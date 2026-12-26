@@ -45,11 +45,12 @@ export class SpanKind {
   static PUNCTUATION = new SpanKind('punctuation');
 
   /**
-   * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
-   * of a `blob` or `hash` value), or a parenthesis, around the payload of a
+   * @type {SpanKind} A delimiter: a bracket or brace (including the brackets of
+   * a `blob` or `hash` value), or a parenthesis, around the payload of a
    * pickle, around the arguments of a message, around the unit and the value of
-   * a `quant`, or in the `debug` form, around what tells an identity-bearing
-   * value from others of its class; in FVJ1 and JSON, a bracket or brace.
+   * a `quant`, around the string of a `char`, or in the `debug` form, around
+   * what tells an identity-bearing value from others of its class; in FVJ1 and
+   * JSON, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 
@@ -63,7 +64,7 @@ export class SpanKind {
    * @type {SpanKind} A string, quotes included; for a multi-line string,
    * each of its lines which has text: the opening run of quotes, each content
    * line after its indentation, and the closing run, with the `-` before it
-   * if there is one.
+   * if there is one. The string within a `char` too.
    */
   static STRING = new SpanKind('string');
 
@@ -93,7 +94,7 @@ export class SpanKind {
   /**
    * @type {SpanKind} A keyword of FVAL: `hole`, alone or in a hole run; the
    * `#` and base that begin a `blob` or `hash` value (`#0x`, `#base64`); and
-   * the `#quant` that begins a `quant` value.
+   * the `#char` and `#quant` that begin a `char` and a `quant` value.
    */
   static KEYWORD = new SpanKind('keyword');
 

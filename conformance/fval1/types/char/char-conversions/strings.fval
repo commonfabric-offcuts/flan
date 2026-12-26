@@ -1,0 +1,16 @@
+#char("\u{61}")
+#char("\u{000061}")
+#char("\u{10FFFF}")
+#char("\u{1F600}")
+#char("\u{a}")
+#char("\u{22}")
+#char("""
+  a
+  -""")
+#char("""
+
+""")
+#char ( "a" )
+#char/* a */( // b
+  "a" /* c */
+)

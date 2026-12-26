@@ -127,7 +127,10 @@ those of the [grammar](./grammar.md#grammar).
   of the form
   [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
   is an expression, written as it stands, which ends at the `)` or the `]`:
-  `#quant(epochDay: day + 1)`, `#hash[fid1: b[..!32]]`.
+  `#quant(epochDay: day + 1)`, `#hash[fid1: b[..!32]]`. So it is in the
+  parentheses of a
+  [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax):
+  `#char(n + 1)`.
 * The **arguments** of a method call or a call, and the key of a bracket
   form, each hold an expression (or, among arguments, a spread entry, an
   optional argument, or a keyword argument, below),
@@ -153,18 +156,18 @@ those of the [grammar](./grammar.md#grammar).
   [standard pickle tag](./standard-pickle-tags.md) as under
   any other.
 * A **spread entry** is `...` and an expression, as an element of an array
-  literal or an entry of a record literal, anywhere among them and any number
-  of times: `[...it, 1, ...it]`, `{ a: 1, ...it[@b], c: 2 }`. The
-  `...` is one token, three dots with nothing between them, and whitespace and
-  comments may follow it. Its expression ends as an element's does. A spread
-  entry stands only among an array's elements or a record's entries, a
-  pickle's array or record payload written directly included
-  (`#Tag@1 [...it]`), and among a method call's or a call's arguments: not
-  as a record's key or value (`{ a: ...it }` is a syntax error), not in a
-  hole count, not between the parentheses of a pickle's payload, not in a
-  `blob`, `hash`, or `quant`, not as an expression of its own, and not in a
-  bracket form, whose brackets hold one expression (`it[...k]` is a
-  syntax error; the method call takes a spread, `it."op []"(...k)`).
+  literal or an entry of a record literal, anywhere among them and any number of
+  times: `[...it, 1, ...it]`, `{ a: 1, ...it[@b], c: 2 }`. The `...` is one
+  token, three dots with nothing between them, and whitespace and comments may
+  follow it. Its expression ends as an element's does. A spread entry stands
+  only among an array's elements or a record's entries, a pickle's array or
+  record payload written directly included (`#Tag@1 [...it]`), and among a
+  method call's or a call's arguments: not as a record's key or value
+  (`{ a: ...it }` is a syntax error), not in a hole count, not between the
+  parentheses of a pickle's payload, not in a `blob`, `hash`, `quant`, or
+  `char`, not as an expression of its own, and not in a bracket form, whose
+  brackets hold one expression (`it[...k]` is a syntax error; the method call
+  takes a spread, `it."op []"(...k)`).
 * Among a method call's or a call's arguments, a spread entry is an
   **argument spread**, anywhere among them and any number of times:
   `it.f(...args)`, `it.f(1, ...a, 2, ...b)`. It spreads an array: its
@@ -263,16 +266,17 @@ those of the [grammar](./grammar.md#grammar).
   parentheses being syntax only), and any other makes the pickle a computed
   value. A `quant` and a `#hash[...]` are the same: a value if what is after the
   `:` is by itself a literal of a number, or of a `blob`, and the unit or the
-  tag is no part, and otherwise a computed value. A computed value is evaluated
-  left to right; the calls it is made of
+  tag is no part, and otherwise a computed value. So is a `char`, a value if
+  what is in its parentheses is by itself a literal, which must be of one code
+  point. A computed value is evaluated left to right; the calls it is made of
   are on [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the
   `)` applies to that: `(it[@a]).length`, `((1)).class`. Inside the parentheses,
   a variable is the reference it is anywhere else. Where an expression may
-  begin, a `(` always opens a parenthesized expression; a pickle and a
-  `blob`, `hash`, or `quant` value begin with a `#`, so a lone `[` there always
+  begin, a `(` always opens a parenthesized expression; a pickle and a `blob`,
+  `hash`, `quant`, or `char` value begin with a `#`, so a lone `[` there always
   begins an array. A `/` begins nothing but a comment.
 * What follows a literal applies to the literal's value, as a whole: after a
   pickle with an array or record payload, a getter call applies to the

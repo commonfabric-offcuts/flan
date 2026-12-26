@@ -21,7 +21,7 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
   `FlanRuntimeError`, `FlanAstError`, `FlanArgError`, and `FlanInternalError`;
   `SpanText`, the text of where a span is, as error messages give it.
 * Values: `BaseFabricValue`, and the datatypes' classes, `FabricArray`,
-  `FabricBlob`, `FabricBoolean`, `FabricFloat`, `FabricHash`, `FabricInt`,
+  `FabricBlob`, `FabricBoolean`, `FabricChar`, `FabricFloat`, `FabricHash`, `FabricInt`,
   `FabricMessage`, `FabricNull`, `FabricPickle`, `FabricQuant`, `FabricRecord`,
   `FabricString`, `FabricSymbol`, and `FabricUndefined`; and `FlanText`, the
   form in which the text of a string or a name is held as a JS string.

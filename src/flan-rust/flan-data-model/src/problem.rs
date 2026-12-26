@@ -240,7 +240,11 @@ fn push_member_name(out: &mut FlanStringAtomBuf, name: &FlanStringAtom) {
 fn push_classes(out: &mut FlanStringAtomBuf, names: &[&FlanStringAtom]) {
     for (i, c) in names.iter().enumerate() {
         if i != 0 {
-            out.push_str(" or ");
+            out.push_str(match (i + 1 == names.len(), names.len()) {
+                (true, 2) => " or ",
+                (true, _) => ", or ",
+                (false, _) => ", ",
+            });
         }
         let first = c.code_point_at(0).and_then(char::from_u32);
         let article = if matches!(first, Some('A' | 'E' | 'I' | 'O' | 'U')) {
@@ -1038,6 +1042,36 @@ define_problems! {
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_char('.');
+        },
+    },
+
+    /// A `string` or a `symbol` which is to be a `char` isn't one code point.
+    CharWrongLength {
+        fields: {
+            /// Which of the two it is, by its type's name.
+            type_name: Symbol = "typeName",
+            /// How many code points it has.
+            length: Int = "length",
+        },
+        render: |f, out| {
+            out.push_str("A `char` must be one code point; got a `");
+            out.push_str(&content_of_string(f.type_name));
+            out.push_str("` of ");
+            out.push_str(&f.length.to_string());
+            out.push_str(" code points.");
+        },
+    },
+
+    /// An `int` which is to be a `char`, or the result of an operator on one, isn't a code point.
+    CodePointOutOfRange {
+        fields: {
+            /// The `int`.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            out.push_str("Code point out of range: `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
         },
     },
 
@@ -2981,7 +3015,7 @@ define_problems! {
         render: |f, out| {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
-            out.push_str(": directive `quote` needs a `String`; got a value of class `");
+            out.push_str(": directive `quote` needs a `String` or a `Char`; got a value of class `");
             out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },

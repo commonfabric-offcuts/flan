@@ -9,6 +9,7 @@ import { SliceSharing } from '#p/SliceSharing';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
+import { FabricChar } from '#x/FabricChar';
 import { FabricInt } from '#x/FabricInt';
 import { FabricObject } from '#x/FabricObject';
 import { FabricSymbol } from '#x/FabricSymbol';
@@ -492,18 +493,20 @@ export class FabricString extends BaseFabricValue {
    * The method `op as`, a string's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the string as an `array` of its code
    * points, each a one-code-point `string`, as `[i]` and `forEach` give them
-   * (an unpaired surrogate is one), or as the `symbol` whose string it is. Any
-   * other target is no answer.
+   * (an unpaired surrogate is one), as the `char` which is the whole of it, or
+   * as the `symbol` whose string it is. Any other target is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
    *   no answer.
-   * @throws {FlanRuntimeError} Thrown if the target is the class of `symbol`
-   *   but this string is longer than a symbol's may be.
+   * @throws {FlanRuntimeError} Thrown if the target is the class of `char`
+   *   but this string is not one code point, or if it is that of `symbol` but
+   *   this string is longer than a symbol's may be.
    */
   ['_model_op as'](cls) {
     switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
       case 'array':  return this.#asArray();
+      case 'char':   return FabricChar.forAs(this, this.text);
       case 'symbol': return new FabricSymbol(this.text);
       default:       return null;
     }

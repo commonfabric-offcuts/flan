@@ -230,18 +230,22 @@ its operands, and each a call of the first operand's method for the operator
 
 `int` and `float` have the methods (see the classes
 [`Int`](../../src/flan-system/skeletons/core/base/Int.flan#operators) and
-[`Float`](../../src/flan-system/skeletons/core/base/Float.flan#operators)).
-The two operands must be of one class: an `int` and a `float`, or either with a
-value of another class, are a runtime error (``Cannot add a value of class `Int`
-and one of class `Float`.``), and a first operand whose class has no such method
-is the runtime error of a method call of a method its class does not have. On
-`int`s, a result too large is a runtime error, as a literal too large is a
-syntax error (see [limits](../limits.md)). On `float`s, the operators follow
-IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an infinity
-or `nan` (and a remainder by zero, `nan`), a result too large gives an infinity,
-`-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is `0.5`). Each
-result is exact, the one `float` its rule defines, a power's included (see
-[exact
+[`Float`](../../src/flan-system/skeletons/core/base/Float.flan#operators)), and
+`char` has those of `+` and `-` (see
+[`Char`](../../src/flan-system/skeletons/core/base/Char.flan#operators)), which
+count along the code points: `#char("a") + 1` is `#char("b")`, and
+`#char("c") - #char("a")` is `2`. But for the `int` which is added to a `char`
+or subtracted from one, the two operands must be of one class: an `int` and a
+`float`, or either with a value of another class, are a runtime error (``Cannot
+add a value of class `Int` and one of class `Float`.``), and a first operand
+whose class has no such method is the runtime error of a method call of a method
+its class does not have. On `int`s, a result too large is a runtime error, as a
+literal too large is a syntax error (see [limits](../limits.md)). On `float`s,
+the operators follow IEEE 754, as JS's do, so nothing is an error: dividing by
+zero gives an infinity or `nan` (and a remainder by zero, `nan`), a result too
+large gives an infinity, `-0.0` is kept, and `**` takes any exponent
+(`2.0 ** -1.0` is `0.5`). Each result is exact, the one `float` its rule
+defines, a power's included (see [exact
 results](../../src/flan-system/skeletons/core/base/Float.flan#exact-results)).
 
 * `**` binds tightest, then `*`, `/`, and `%`, then `+` and `-`. Operators
@@ -496,10 +500,16 @@ its own error. The built-in conversions are:
   longer than a symbol's may be does not convert (see the
   [`string`](../../src/flan-system/skeletons/core/base/String.flan#coercion-operator-x-as-c)
   and [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan) pages).
+* Between `char` and each of `int`, `string`, and `symbol`: a `char` converts to
+  the number of its code point, and to the `string` or the `symbol` of just that
+  code point. An `int` which is no code point, and a `string` or a `symbol`
+  which is not one code point, do not convert back (see the
+  [`char`](../../src/flan-system/skeletons/core/base/Char.flan) page).
 * Between arrays and the types whose elements or entries an array can hold (see
   [spreads and `as`](#spreads-and-as)).
 
-Converting between text and numbers is not coercion, and `as` does not do it.
+Converting between a number and the text of its digits is not coercion, and `as`
+does not do it.
 
 Nor is checking. `x as Int` converts `x`, and its result may be another value
 than `x`. A [guard check](./guards.md#guard-checks), `x :: Int`, only checks:
@@ -532,6 +542,8 @@ $ flan
 @foo
 > @foo as String
 "foo"
+> #char("a") as Int
+97
 ```
 
 ### Spreads and `as`
@@ -663,9 +675,11 @@ operator](#the--operator).)
   and
   [`Float`](../../src/flan-system/skeletons/core/base/Float.flan#minus-operators--x-and-x---y)).
 
-No other class has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
-errors, of a method call of a method the receiver's class does not have, which
-name the method, `op` and the operator. An object's
+No other class has any of these methods, so `!1`, `~true`, and `-"a"` are
+runtime errors, of a method call of a method the receiver's class does not have,
+which name the method, `op` and the operator. But for `char`: its `op +` and
+`op -` are the binary operators' alone, and take an argument, so `-#char("a")`
+is the runtime error of a call of one with none. An object's
 [class](./classes.md#getters-and-operators) may define any of the four, as it
 may the binary operators' methods.
 

@@ -90,6 +90,14 @@ describe('the edge cases', () => {
     }
   });
 
+  test('`chars` has the ends of the range, and both halves of a pair', () => {
+    const texts = textsNamed('chars');
+
+    for (const content of ['0', '1114111', '"\\u{d800}"', '"\\u{dfff}"']) {
+      expect(texts).toContain(`fval1 char #char(${content})`);
+    }
+  });
+
   test('`hashes` has base64 digits beginning `0x`, `0X`, and `base64`', () => {
     const texts = textsNamed('hashes');
 

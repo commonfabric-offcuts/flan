@@ -54,23 +54,22 @@ message written out, `t(*#.m(a))`, is the same `Call` as `t.m(a)`.
 A [comparison operator](../operators.md#comparison-operators), `a == b` for
 instance, an [arithmetic operator](../operators.md#arithmetic-operators),
 `a + b`, a [bitwise operator](../operators.md#bitwise-operators), `a & b`, the
-[coercion
-operator](../operators.md#the-coercion-operator-as), `x as T`, or the
+[coercion operator](../operators.md#the-coercion-operator-as), `x as T`, or the
 [instance-test operator](../operators.md#the-instance-test-operator-instanceof),
 `x instanceof C`, is the call of the [intrinsics
 object](./intrinsics-object.md)'s method for the operator: a `Call` whose
-`target` is an `Intrinsics` node, whose message's `name` is `@"infix "` and
-then the operator (`@"infix =="`), and whose message's `args` are the two
-operands. A pickle literal with an expression in it, `#Tag@1(e)` or
-`#(t) [e]`, is likewise the call of the intrinsics object's method `pickleFrom`:
-a `Call` whose `target` is an `Intrinsics` node, whose message's `name` is
-`@pickleFrom`, and whose message's `args` are the tag and the payload. A `quant` and
-a `#hash[...]` with an expression in them are such calls too, of `quantFrom` and
-of `hashFrom`, whose `args` are the unit and the value, or the tag and the
-`blob`. An array
-or record literal with an expression in it is calls too, as in
-[arrays](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`, the `Call`
-of `@"op []"` has as its `target` the `Call` of `@"get a"`.
+`target` is an `Intrinsics` node, whose message's `name` is `@"infix "` and then
+the operator (`@"infix =="`), and whose message's `args` are the two operands. A
+pickle literal with an expression in it, `#Tag@1(e)` or `#(t) [e]`, is likewise
+the call of the intrinsics object's method `pickleFrom`: a `Call` whose `target`
+is an `Intrinsics` node, whose message's `name` is `@pickleFrom`, and whose
+message's `args` are the tag and the payload. A `quant`, a `#hash[...]`, and a
+`char` with an expression in them are such calls too, of `quantFrom`,
+`hashFrom`, and `charFrom`, whose `args` are the unit and the value, the tag and
+the `blob`, or the one expression. An array or record literal with an expression
+in it is calls too, as in [arrays](./from-text.md#arrays). A chain of forms
+nests: in `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
+`@"get a"`.
 
 ## Calls whose message is made as they run
 

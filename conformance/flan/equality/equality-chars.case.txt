@@ -1,0 +1,72 @@
+#
+# Comparing `char`s. By the intra-type operators, only with another `char`: by
+# code point, a surrogate being one like any other.
+#
+
+$ fvi --no-read --write-format=compact 'const a = #char("a"); const b = #char("b"); [a == a, a == b, a != b, a < b, a <= a, a > b, a >= b, a <=> b, a <=> a, b <=> a]'
+[true,false,true,true,true,false,false,@"<",@"==",@">"]
+--
+
+$ fvi --no-read --write-format=compact '[#char("Z") < #char("a"), #char("\u{ffff}") < #char("😀"), #char("\u{d83d}") < #char("\u{e000}"), #char("é") == #char(0xe9)]'
+[true,true,true,true]
+--
+
+$ flan --eval '#char("a") == "a"'
+--
+stderr:
+(program):1:1-17: Cannot compare a value of class `Char` with one of class `String`.
+--
+exit 1
+
+$ flan --eval '"a" == #char("a")'
+--
+stderr:
+(program):1:1-17: Cannot compare a value of class `String` with one of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") != 97'
+--
+stderr:
+(program):1:1-16: Cannot compare a value of class `Char` with one of class `Int`.
+--
+exit 1
+
+$ flan --eval '#char("a") < "b"'
+--
+stderr:
+(program):1:1-16: Cannot compare a value of class `Char` with one of class `String`.
+--
+exit 1
+
+$ flan --eval '97 <= #char("a")'
+--
+stderr:
+(program):1:1-16: Cannot compare a value of class `Int` with one of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") <=> @a'
+--
+stderr:
+(program):1:1-17: Cannot compare a value of class `Char` with one of class `Symbol`.
+--
+exit 1
+
+#
+# By the inter-type operators, with anything, and equal to nothing but a `char`.
+# So the parts of two values are compared without an error.
+#
+
+$ fvi --no-read --write-format=compact 'const a = #char("a"); [a :==: #char(97), a :==: "a", a :==: 97, a :==: @a, a :!=: "a", [a] == ["a"], [a] == [#char(97)], { k: a } == { k: 97 }]'
+[true,false,false,false,true,false,true,false]
+--
+
+$ fvi --no-read --write-format=compact 'const a = #char("z"); [true :<: a, a :<: 1.0, a :<: "a", a :<: 0, a :>: [1], a :<=>: "z", a :<=>: a, [a] :<: ["a"]]'
+[true,true,true,true,true,@"<",@"==",true]
+--
+
+$ fvi --no-read --write-format=compact '["a", #char("b"), #char("a"), 97].locate(#char("a")); ["a"].locate(#char("a")) ?? @none'
+2
+@none
+--

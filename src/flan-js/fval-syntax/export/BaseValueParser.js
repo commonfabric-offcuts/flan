@@ -1,10 +1,10 @@
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricInt, FabricMessage, FabricNull, FabricPickle, FabricQuant,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricChar,
+  FabricFloat, FabricHash, FabricInt, FabricMessage, FabricNull, FabricPickle,
+  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
-import { IdentifierUtil } from '@this/text-syntax';
+import { FlanText, IdentifierUtil } from '@this/text-syntax';
 import { FormatLimits, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlPayload } from '#p/Base64UrlPayload';
@@ -20,10 +20,10 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 /**
- * @typedef {(parser: BaseValueParser, hash: Token)
- *   => (FabricBlob|FabricHash|FabricQuant|object)} WordFormParser Function
- *   that parses the rest of a form that a `#` and a word begin, after the word,
- *   given the `#`'s token: a value, or a computed value.
+ * @typedef {(parser: BaseValueParser, hash: Token) =>
+ *   (FabricBlob|FabricChar|FabricHash|FabricQuant|object)} WordFormParser
+ *   Function that parses the rest of a form that a `#` and a word begin, after
+ *   the word, given the `#`'s token: a value, or a computed value.
  */
 
 /**
@@ -44,13 +44,13 @@ import { ValueTokenizer } from '#x/ValueTokenizer';
  *
  * Ordinary syntax comes from the base class's tokenizer. The content of a
  * digits form (`#<base>[...]`, the form of a `blob` or `hash` value) has
- * tokenizers of its own on the same stream, one per base:
- * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
- * Just after a `#`, the parser looks at the stream itself: for a digit, which
- * begins the hex base `0x`; for a `.`, which begins a message; and otherwise
- * for one of the words that begin a form of their own (`base64`, `quant`, and,
- * in a grammar which has its form, `hash`; see {@link #WORD_FORMS}). Anything
- * else after a `#` begins a pickle.
+ * tokenizers of its own on the same stream, one per base: {@link HexTokenizer}
+ * for hex and {@link Base64UrlTokenizer} for base64. Just after a `#`, the
+ * parser looks at the stream itself: for a digit, which begins the hex base
+ * `0x`; for a `.`, which begins a message; and otherwise for one of the words
+ * that begin a form of their own (`base64`, `char`, `quant`, and, in a grammar
+ * which has its form, `hash`; see {@link #WORD_FORMS}). Anything else after a
+ * `#` begins a pickle.
  *
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
@@ -198,19 +198,20 @@ export class BaseValueParser extends BaseParser {
    * * `quant` and `hash`: `[unit, value]` and `[tag, payload]`, the unit or
    *   the tag a symbol or a part, and the other what {@link
    *   #_impl_parseSecond} gives for it.
+   * * `char`: `[content]`, what {@link #_impl_parseSecond} gives for it.
    *
    * If the grammar asks for item positions (see
-   * {@link #_impl_wantsItemPositions}), this class gives the positions too,
-   * as the stream counts them: the computed value's own, from its opening
-   * token (the `[`, the `{`, or the pickle's `#`) through its closing one,
-   * and a start and an end (exclusive) for each item, flattened into one
-   * array, in order: for an array, one pair per item, a run of holes
-   * included (from its `hole` through its count), with each run written as
-   * its own item, never merged with the next; for a record, one per
-   * `[key, value]` pair, for its value (none for a spread entry); and for a
-   * pickle, a `quant`, or a `hash`, one for each of its two parts. Each item's
-   * range runs from its first token through its last. For an array, also a
-   * start and an end for the count of each run of holes whose count is a
+   * {@link #_impl_wantsItemPositions}), this class gives the positions too, as
+   * the stream counts them: the computed value's own, from its opening token
+   * (the `[`, the `{`, or the pickle's `#`) through its closing one, and a
+   * start and an end (exclusive) for each item, flattened into one array, in
+   * order: for an array, one pair per item, a run of holes included (from its
+   * `hole` through its count), with each run written as its own item, never
+   * merged with the next; for a record, one per `[key, value]` pair, for its
+   * value (none for a spread entry); for a pickle, a `quant`, or a `hash`, one
+   * for each of its two parts; and for a `char`, one for its content. Each
+   * item's range runs from its first token through its last. For an array, also
+   * a start and an end for the count of each run of holes whose count is a
    * number, flattened in the same way (`counts`): the count's own token, or
    * `-1` and `-1` for a `hole` with no count written. For a record, also a
    * start and an end for the key of each `[key, value]` pair, flattened in the
@@ -219,7 +220,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @abstract
    * @param {string} type_unused The type: `array`, `record`, `pickle`,
-   *   `quant`, or `hash`.
+   *   `quant`, `hash`, or `char`.
    * @param {Array<*>} parts_unused The parts, as above.
    * @param {?{ start: number, end: number, items: Array<number>,
    *   counts: Array<number>, keys: Array<number> }} positions_unused The
@@ -372,20 +373,22 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses what the grammar admits, beyond FVAL1, after the `:` of a `quant`
-   * or of the form `#hash[<tag>: <blob>]` (see {@link #_impl_wantsHashForm}),
-   * up to the `)` or the `]` that ends it, which is left unconsumed. A grammar
-   * which admits nothing more leaves this unimplemented: this default returns
-   * `null`, and a number is then required, as in FVAL1.
+   * Parses what the grammar admits, beyond FVAL1, after the `:` of a `quant` or
+   * of the form `#hash[<tag>: <blob>]` (see {@link #_impl_wantsHashForm}), or
+   * after the `(` of a `char`, up to the `)` or the `]` that ends it, which is
+   * left unconsumed. A grammar which admits nothing more leaves this
+   * unimplemented: this default returns `null`, and what FVAL1 has there is
+   * then required: a number, or for a `char`, a string, a symbol, or an
+   * `int`.
    *
-   * @param {string} type_unused The type: `quant` or `hash`.
+   * @param {string} type_unused The type: `quant`, `hash`, or `char`.
    * @param {boolean} isComputed_unused Whether the whole is a computed value
    *   whatever this is, its unit or tag being a part.
    * @returns {?BaseFabricValue|object} A value, if what was read denotes, as it
-   *   stands, one which the type takes there, and the whole may be a value;
-   *   else a part (see {@link #_impl_parsePart}), which makes the whole a
-   *   computed value. Or `null` if the grammar admits nothing more, with
-   *   nothing consumed.
+   *   stands, one which the type takes there (for a `char`, the `char` itself),
+   *   and the whole may be a value; else a part (see {@link #_impl_parsePart}),
+   *   which makes the whole a computed value. Or `null` if the grammar admits
+   *   nothing more, with nothing consumed.
    */
   _impl_parseSecond(type_unused, isComputed_unused) {
     return null;
@@ -1548,6 +1551,88 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses the rest of a `char` value, `#char(<string, symbol, or int>)`, after
+   * its `#` and the word: the `(` (after any whitespace and comments), what the
+   * grammar admits after that (see {@link #_impl_parseSecond}) or, in a grammar
+   * which admits nothing more, a string or a symbol of one code point or an
+   * `int` which is one; and the `)`. The form is no level of nesting.
+   *
+   * @param {Token} hash The `#` token.
+   * @returns {FabricChar|object} The value, or the computed value.
+   */
+  #parseCharRest(hash) {
+    const opener = this._prot_next();
+
+    if (opener.isPunctuation('[')) {
+      throw FlanSyntaxError.charInBrackets(opener.location);
+    } else if (!opener.isPunctuation('(')) {
+      throw this._prot_mismatch(opener, '`(`');
+    }
+
+    this._prot_skipWhitespace();
+
+    const stream     = this._prot_stream;
+    const start      = stream.position;
+    const content    =
+      this._impl_parseSecond('char', false) ?? this.#charContent();
+    const contentEnd = stream.position;
+
+    this._prot_expectPunctuation(')');
+
+    if (content instanceof FabricChar) {
+      return content;
+    }
+
+    this.#nonValueCount++;
+
+    return this._impl_construct('char', [content], this.#itemPositions
+      ? {
+        start:  hash.position,
+        end:    stream.position,
+        items:  [start, contentEnd],
+        counts: [],
+        keys:   []
+      }
+      : null);
+  }
+
+  /**
+   * Parses the content of a `char` in FVAL1: a string or a symbol of one code
+   * point, or an `int` which is one.
+   *
+   * @returns {FabricChar} The `char`.
+   */
+  #charContent() {
+    const token = this._prot_next();
+
+    if ((token.kind === 'string') || (token.kind === 'symbol')) {
+      const text   = /** @type {string} */ (token.value);
+      const result = FabricChar.fromTextElseNull(text);
+
+      if (result === null) {
+        throw FlanSyntaxError.charWrongLength(
+          token.kind, FlanText.lengthOf(text), token.location);
+      }
+
+      return result;
+    } else if (token.kind === 'number') {
+      const value = BaseValueParser.#valueFromNumber(token);
+
+      if (value instanceof FabricInt) {
+        const result = FabricChar.fromIntElseNull(value.value);
+
+        if (result === null) {
+          throw FlanSyntaxError.charOutOfRange(token.text, token.location);
+        }
+
+        return result;
+      }
+    }
+
+    throw this._prot_mismatch(token, 'a string, a symbol, or an `int`');
+  }
+
+  /**
    * Parses the rest of a `quant` value, `#quant(<unit>: <number>)`, or of a
    * `hash` value in the form `#hash[<tag>: <blob>]`, after its `#` and the
    * word: the `(` or the `[` (after any whitespace and comments), the unit or
@@ -2518,15 +2603,16 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * @type {Map<string, WordFormParser>} The words which, right after a `#`,
-   * begin a form other than a pickle, each with the function that parses
-   * the rest of its form, after the word: `base64` begins a `blob` or
-   * `hash` value in base64, `quant` a `quant` value, and `hash`, in a grammar
-   * which has the form (see {@link #_impl_wantsHashForm}), a `hash` value of a
-   * tag and a `blob`. Any other word after a `#` is a pickle's tag.
+   * begin a form other than a pickle, each with the function that parses the
+   * rest of its form, after the word: `base64` begins a `blob` or `hash` value
+   * in base64, `char` a `char` value, `quant` a `quant` value, and `hash`, in a
+   * grammar which has the form (see {@link #_impl_wantsHashForm}), a `hash`
+   * value of a tag and a `blob`. Any other word after a `#` is a pickle's tag.
    */
   static #WORD_FORMS = new Map(
     /** @type {Array<[string, WordFormParser]>} */ ([
       ['base64', (parser) => parser.#parseBase64FormRest()],
+      ['char',   (parser, hash) => parser.#parseCharRest(hash)],
       ['hash',   (parser, hash) => parser.#parsePairRest(hash, 'hash')],
       ['quant',  (parser, hash) => parser.#parsePairRest(hash, 'quant')]
     ]));

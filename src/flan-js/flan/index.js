@@ -5,10 +5,10 @@ export { CutLimits, Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 export { Fvj1Guarantees, Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 export { JsonParser, JsonStringifier, JsoncParser } from '@this/codec-json';
 export {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
-  FabricFloat, FabricFunction, FabricHash, FabricInt, FabricIota, FabricMessage,
-  FabricNull, FabricObject, FabricPickle, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined, IotaFactory
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricChar,
+  FabricClass, FabricFloat, FabricFunction, FabricHash, FabricInt, FabricIota,
+  FabricMessage, FabricNull, FabricObject, FabricPickle, FabricQuant,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined, IotaFactory
 } from '@this/data-model';
 export {
   FlanArgError, FlanAstError, FlanError, FlanInternalError, FlanRuntimeError,

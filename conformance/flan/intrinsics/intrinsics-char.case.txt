@@ -1,0 +1,100 @@
+#
+# The intrinsics object's method that makes a `char` of its content:
+# `charFrom(<content>)`, which the form `#char(...)` calls (see
+# `computedValues-char`).
+#
+
+$ flan --eval '[intrinsics.charFrom(97), intrinsics.charFrom("a"), intrinsics.charFrom(0), intrinsics.charFrom(0x10ffff), intrinsics.charFrom("\u{d800}"), intrinsics.charFrom("😀")]'
+[
+  #char("a"),
+  #char("a"),
+  #char("\u{0}"),
+  #char("􏿿"),
+  #char("\u{d800}"),
+  #char("😀")
+]
+--
+
+$ flan --eval 'intrinsics.charFrom("")'
+--
+stderr:
+(program):1:1-23: A `char` must be one code point; got a `string` of 0 code points.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom("abc")'
+--
+stderr:
+(program):1:1-26: A `char` must be one code point; got a `string` of 3 code points.
+--
+exit 1
+
+$ flan --eval '[intrinsics.charFrom(@a), intrinsics.charFrom(@"\n")]'
+[
+  #char("a"),
+  #char("\n")
+]
+--
+
+$ flan --eval 'intrinsics.charFrom(@"")'
+--
+stderr:
+(program):1:1-24: A `char` must be one code point; got a `symbol` of 0 code points.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(@ab)'
+--
+stderr:
+(program):1:1-24: A `char` must be one code point; got a `symbol` of 2 code points.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(1114112)'
+--
+stderr:
+(program):1:1-28: Code point out of range: `1114112`.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(-(2 ** 70))'
+--
+stderr:
+(program):1:1-31: Code point out of range: `-1180591620717411303424`.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(#.m())'
+--
+stderr:
+(program):1:1-26: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Message`.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(#char("a"))'
+--
+stderr:
+(program):1:1-31: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Char`.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom()'
+--
+stderr:
+(program):1:1-21: Method `.charFrom()` takes 1 argument; got 0.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom("a", 1)'
+--
+stderr:
+(program):1:1-27: Method `.charFrom()` takes 1 argument; got 2.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(content: "a")'
+--
+stderr:
+(program):1:1-33: Method `.charFrom()` takes 1 argument; got 0.
+--
+exit 1

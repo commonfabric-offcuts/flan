@@ -1,0 +1,43 @@
+#
+# FVJ1 has no type for a `char`, so writing one, or a value with one in it, is an
+# error. The one-character string is a value of another type.
+#
+
+$ fvi --write-format=fvj1 --read-value='#char("a")'
+--
+stderr:
+(value #1): Cannot write a value of class `Char` as FVJ1.
+--
+exit 1
+
+$ fvi --write-format=fvj1 --read-value='[1, #char("a")]'
+--
+stderr:
+(value #1): Cannot write a value of class `Char` as FVJ1.
+--
+exit 1
+
+$ fvi --write-format=fvj1 --read-value='{ "/a": #char("a") }'
+--
+stderr:
+(value #1): Cannot write a value of class `Char` as FVJ1.
+--
+exit 1
+
+$ fvi --write-format=fvj1 --read-value='#T@1(#char("a"))'
+--
+stderr:
+(value #1): Cannot write a value of class `Char` as FVJ1.
+--
+exit 1
+
+$ fvi --write-format=fvj1 --read-value='"a"'
+fvj1:"a"
+--
+
+$ fvi --no-read 'dataFormats.fvj1.write(stdout, #char("a"))'
+--
+stderr:
+(program):1:1-42: Cannot write a value of class `Char` as FVJ1.
+--
+exit 1

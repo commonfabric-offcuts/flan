@@ -1,0 +1,9 @@
+#char("a")
+#char(97)
+#char(0)
+#char(0x7f)
+#char(0x80)
+#char(0xd800)
+#char(0x1f389)
+#char(0x10ffff)
+[#char("a")]

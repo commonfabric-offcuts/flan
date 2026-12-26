@@ -611,6 +611,12 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Null, "null");
                         sink.emit(SpanKind::Delimiter, "}");
                     }
+                    ValRef::Data(Value::Char(_)) => {
+                        return Err(problem_err(Problem::ClassNotWritable {
+                            format_name: FlanStringAtom::from("fvj1"),
+                            class_name: FlanStringAtom::from("Char"),
+                        }));
+                    }
                     ValRef::Data(Value::Symbol(sym)) => {
                         emit_open_tagged(sink, "Symbol@1");
                         sink.emit(SpanKind::Symbol, &json_string_text(sym.as_atom(), "fvj1")?);

@@ -1,0 +1,286 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+import { union } from core:guards
+
+const CharOrInt = union(Char, Int)
+const Converted = union(Int, String, Symbol)
+
+---
+A `char` ("character"), one Unicode code point.
+
+A program writes one as a literal, by a string or a symbol of just that one, as
+in `#char("a")` or `#char(@a)`, or by its number, as in `#char(0x61)`; or with
+an expression for any of those, as in `#char(n + 1)` (see [Flan
+syntax](#flan-syntax)). It also converts an `int`, a `string`, or a `symbol` to
+one with `as Char`.
+
+## Overview and semantics
+
+A `char` is one Unicode code point, from `0` through `0x10ffff`. Any of them is
+allowed, _including half of a surrogate pair_ (`0xd800` through `0xdfff`), as in
+a [`string`](./String.flan). What a reader takes for one character may be
+several code points, such as a letter and the combining accent after it, and
+that is no `char`.
+
+A `char` is neither the `string` of just that code point nor the `int` which is
+its number: `#char("a")`, `"a"`, and `97` are different values, of three types.
+Each converts to another only by [`as`](#coercion-operator-x-as-c).
+
+Two `char`s are [equal](../../../../../docs/flan/comparing.md#equality) when
+they are the same code point, with nothing normalized.
+
+Two `char`s are [ordered](../../../../../docs/flan/comparing.md#order) by the
+numbers of their code points, which is also how two strings are ordered by the
+first code point at which they differ.
+
+The data model of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project has no such type. So
+[FVJ1](../../../../../docs/formats/fvj1.md#writing), whose values are those of
+that model, has no form for a `char`, and writing one is an error, as it is in
+[JSON](../../../../../docs/formats/json.md#writing). The hash of one by
+[`fid1`](../../../../../docs/formats/hashing.md#chars) is of a form which is
+this project's own.
+
+```console
+$ flan
+> #char("a") == #char(97)
+true
+> #char("a") == "a"
+(entry #2):1:1-17: Cannot compare a value of class `Char` with one of class `String`.
+> #char("Z") < #char("a")
+true
+> const isDigit = fn (c :: Char) => (#char("0") <= c) && (c <= #char("9"))
+> [isDigit(#char("5")), isDigit(#char("x"))]
+[
+  true,
+  false
+]
+```
+
+## FVAL1 syntax
+
+```
+char ::= "#" "char" "(" (string | symbol | int) ")"
+```
+
+A `char` is written as a `#`, the word `char`, and in parentheses, what it is:
+`#char("a")`, `#char(@a)`, or `#char(97)`.
+
+* The word `char` is in lowercase, and immediately follows the `#`, with no
+  whitespace or comment between, as a pickle's tag follows its `#`. `#char`
+  followed by anything other than a `(` (after any whitespace and comments) is a
+  syntax error. Any other word after a `#` which begins no form of its own
+  (`#Char`, `#chars`) is a pickle's tag, and so is `char` with a version
+  (`#char@1`).
+* A [`string`](./String.flan#fval1-syntax) in the parentheses, in either of its
+  forms and with any of its escapes, must be exactly one code point. So
+  `#char("")`, `#char("ab")`, and `#char("\u{d83d, de00}")` are syntax errors,
+  the last being the two halves of a surrogate pair, each a code point of its
+  own.
+* A [`symbol`](./Symbol.flan#fval1-syntax) in the parentheses, quoted or not,
+  must likewise be exactly one code point: `#char(@a)`, `#char(@"\n")`.
+* An [`int`](./Int.flan#fval1-syntax) in the parentheses, in any of its forms,
+  is the number of the code point, and must be from `0` through `0x10ffff`.
+* Whitespace and comments may come between the `char` and the `(`, and anywhere
+  among the parentheses and what is in them.
+
+Examples:
+
+```json5
+#char("a")
+#char("é")
+#char("\n")
+#char("\u{d800}")
+#char(@a)
+#char(@"\n")
+#char(97)
+#char(0x1f389)
+#char ( "a" )
+```
+
+```console
+$ fvi <<<'#char("ab")'
+(stdin):1:7: A `char` must be one code point; got a `string` of 2 code points.
+
+$ fvi <<<'#char(0x110000)'
+(stdin):1:7: Code point out of range: `0x110000`.
+
+$ fvi <<<'#char["a"]'
+(stdin):1:6: Cannot use a `[` after `#char`: write `#char(<value>)`.
+```
+
+## Canonical output syntax
+
+A `char` is written the same way in every output form: `#char(`, the
+[single-line string](./String.flan#canonical-output-syntax) of just that code
+point, with the escapes which such a string has, and `)`. That is so whichever
+way it was written, and for every `char`, a newline and half of a surrogate pair
+included.
+
+```console
+$ fvi <<<'#char(0x61)'
+#char("a")
+
+$ fvi <<<'#char(@a)'
+#char("a")
+
+$ fvi <<<'[#char(10), #char(0), #char(0x1f389), #char(0xd800)]'
+[
+  #char("\n"),
+  #char("\u{0}"),
+  #char("🎉"),
+  #char("\u{d800}")
+]
+```
+
+## Flan syntax
+
+Flan extends the FVAL1 syntax of a `char` in what is between its parentheses:
+
+```
+char ::= "#" "char" "(" expression ")"
+```
+
+* It is an expression, which must give an [`int`](./Int.flan) which is a code
+  point, or a [`string`](./String.flan) or a [`symbol`](./Symbol.flan) of just
+  one: `#char(n + 1)`. One which is a literal by itself, in parentheses or not,
+  must be of such a value, and the whole is then a value, as in FVAL1:
+  `#char("a")` and `#char((@a))` are values, and `#char("ab")`, `#char(-1)`, and
+  `#char([97])` are syntax errors.
+* Any other is a call of the [intrinsics object](./Intrinsics.flan)'s method
+  [`.charFrom()`](./Intrinsics.flan#charfrom): `#char(n + 1)` means
+  `intrinsics.charFrom(n + 1)`, but with the intrinsics object itself, as for a
+  [`pickle`](./Pickle.flan#flan-syntax). So one which gives no `char` is an
+  error when it runs, located as a call's is, at the whole `char`.
+
+```console
+$ flan
+> const n = 97
+> #char(n + 1)
+#char("b")
+> #char("abc"[2])
+#char("c")
+> #char(n - 98)
+(entry #4):1:1-13: Code point out of range: `-1`.
+> #char("ab")
+(entry #5):1:7: A `char` must be one code point; got a `string` of 2 code points.
+> #char([97])
+(entry #6):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
+```
+
+## In a template
+
+A [template](../../../../../docs/flan/templates.md)'s hole renders a `char` as
+it does the `string` of just that code point: its bare contents, or with the
+directive `quote`, a string literal.
+
+```console
+$ flan
+> const c = #char("a")
+> `${c} $quote{c} $fval1{c}`
+"a \"a\" #char(\"a\")"
+```
+
+## What the methods share
+
+Every value of type `char` is of the [class](./Class.flan) `Char`, which is
+under `Value`. Besides the [universal methods](./Any.flan), a `char` has the
+ones on this page, which are what the operators
+[`+` and `-`](../../../../../docs/flan/operators.md#arithmetic-operators) and
+the [coercion
+operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) call.
+The first two count along the code points: the `char` is what is moved, and an
+`int` is by how far, so an `int` is never first. There is no other arithmetic on
+a `char`, and it has no `.length` or bracket form.
+
+## References
+
+* The Unicode Standard: code points and surrogate code points.
+---
+export final class Char extends Value {
+  ---
+  Moves along the code points by a number of them. The [arithmetic
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators) `+`
+  calls this, as `x + y`.
+
+  ```console
+  $ flan
+  > #char("a") + 2
+  #char("c")
+  > #char("a") + -97
+  #char("\u{0}")
+  > #char("a") + 0x110000
+  (entry #3):1:1-21: Code point out of range: `1114209`.
+  > 2 + #char("a")
+  (entry #4):1:1-14: Cannot add a value of class `Int` and one of class `Char`.
+  ```
+
+  * args:
+    * other: How far, negative to go back.
+  * returns: The `char` which is that far after this one. If that is past either
+    end of the code points, it is an error.
+  ---
+  public "op +"(unused other :: Int) :: Char {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Moves back along the code points by a number of them, or tells how far the
+  `char` is after another. The [arithmetic
+  operator](../../../../../docs/flan/operators.md#arithmetic-operators) `-`
+  calls this, as `x - y`.
+
+  ```console
+  $ flan
+  > #char("c") - 2
+  #char("a")
+  > #char("c") - #char("a")
+  2
+  > #char("7") - #char("0")
+  7
+  ```
+
+  * args:
+    * other: How far, negative to go forward; or the other `char`.
+  * returns: Given an `int`, the `char` which is that far before this one. If
+    that is past either end of the code points, it is an error. Given a `char`,
+    the difference of the two code points' numbers, an `int`, which is negative
+    if this one is before that one.
+  ---
+  public "op -"(unused other :: CharOrInt) :: CharOrInt {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts the `char` to the number of its code point, or to the text of just
+  that code point. The [coercion
+  operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
+  calls this, as `x as Int`. Each result converts back with `as Char`: see
+  [that of an `int`](./Int.flan#coercion-operator-x-as-c), [of a
+  `string`](./String.flan#coercion-operator-x-as-c), and [of a
+  `symbol`](./Symbol.flan#coercion-operator-x-as-c).
+
+  ```console
+  $ flan
+  > #char("a") as Int
+  97
+  > #char("a") as String
+  "a"
+  > #char("a") as Symbol
+  @a
+  > #char("a") as Int as Char
+  #char("a")
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: Where `target` is `Int`, the number; where it is `String` or
+    `Symbol`, the `string` or the `symbol` of just that code point. Otherwise
+    `void`, which is no answer.
+  ---
+  public "op as"(unused target :: Class) :: ?Converted {
+    throw #core.DocSkeleton@1 {}
+  }
+}

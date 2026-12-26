@@ -677,6 +677,13 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(", value: "));
                     stack.push(AstDebugTask::PickleTag(tag));
                 }
+                Expr::Char { content, span } => {
+                    f.write_str("Char { content: ")?;
+                    stack.push(AstDebugTask::Str(" }"));
+                    stack.push(AstDebugTask::Span(span));
+                    stack.push(AstDebugTask::Str(", span: "));
+                    stack.push(AstDebugTask::Expr(content));
+                }
                 Expr::MessageLiteral {
                     name, args, span, ..
                 } => {

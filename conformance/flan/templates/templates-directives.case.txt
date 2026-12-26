@@ -134,7 +134,7 @@ exit 1
 $ fvi --no-read '`a $quote{5} b`'
 --
 stderr:
-(program):1:1-15: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
+(program):1:1-15: Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of class `Int`.
 --
 exit 1
 

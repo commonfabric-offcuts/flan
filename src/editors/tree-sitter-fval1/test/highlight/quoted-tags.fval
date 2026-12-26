@@ -24,6 +24,9 @@
 //         ^ type
     #"a\tb"(1),
 //      ^ type
+    #char("a"),
+//  ^ punctuation.special
+//         ^ string
     "a b"
 //   ^ string
 ]
