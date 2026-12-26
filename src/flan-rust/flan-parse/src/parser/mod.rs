@@ -2470,6 +2470,9 @@ mod tests {
                 let wranglers = format!("x{}", " ?? x".repeat(2048));
                 assert!(parse_eval(&wranglers).is_ok());
 
+                let chars = format!("{}n{}", "#char(".repeat(100_000), ")".repeat(100_000));
+                assert!(parse_eval(&chars).is_ok());
+
                 let lit_ok = format!("{}{}{}", "[".repeat(512), "1", "]".repeat(512));
                 assert!(parse_eval(&lit_ok).is_ok());
 
@@ -2590,7 +2593,7 @@ mod tests {
             ),
             (
                 "#char([1])",
-                "test:1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value \
+                "test:1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value \
                  of class `Array`.",
             ),
         ] {

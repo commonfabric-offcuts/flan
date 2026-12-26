@@ -457,3 +457,14 @@ accept-1.fval:
 $ fvi --read-format=fval1:whole-file < accept-1.fval
 #char@1("a")
 --
+
+#
+# A symbol which is longer than any may be.
+#
+
+$ printf '#char(@"%01025d")' 0 | fvi --read-format=fval1:whole-file
+--
+stderr:
+(stdin):1:7: `symbol` too long: more than 1024 code points.
+--
+exit 1

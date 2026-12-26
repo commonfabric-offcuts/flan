@@ -675,9 +675,11 @@ operator](#the--operator).)
   and
   [`Float`](../../src/flan-system/skeletons/core/base/Float.flan#minus-operators--x-and-x---y)).
 
-No other class has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
-errors, of a method call of a method the receiver's class does not have, which
-name the method, `op` and the operator. An object's
+No other class has any of these methods, so `!1`, `~true`, and `-"a"` are
+runtime errors, of a method call of a method the receiver's class does not have,
+which name the method, `op` and the operator. But for `char`: its `op +` and
+`op -` are the binary operators' alone, and take an argument, so `-#char("a")`
+is the runtime error of a call of one with none. An object's
 [class](./classes.md#getters-and-operators) may define any of the four, as it
 may the binary operators' methods.
 

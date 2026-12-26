@@ -1,7 +1,7 @@
 import {
-  FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash, FabricInt,
-  FabricMessage, FabricNull, FabricPickle, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined
+  FabricArray, FabricBlob, FabricBoolean, FabricChar, FabricFloat, FabricHash,
+  FabricInt, FabricMessage, FabricNull, FabricPickle, FabricQuant,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -119,6 +119,17 @@ export class ModelValue {
   static boolean(value) {
     return new ModelValue('Boolean', value, FabricBoolean.from(value),
       `${value}`);
+  }
+
+  /**
+   * Makes a `char`.
+   *
+   * @param {number} value The code point.
+   * @returns {ModelValue} The value.
+   */
+  static char(value) {
+    return new ModelValue('Char', value, new FabricChar(value),
+      `char(${value})`);
   }
 
   /**

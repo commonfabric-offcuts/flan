@@ -168,7 +168,7 @@ $ flan
 > #char("ab")
 (entry #5):1:7: A `char` must be one code point; got a `string` of 2 code points.
 > #char([97])
-(entry #6):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Array`.
+(entry #6):1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.
 ```
 
 ## In a template

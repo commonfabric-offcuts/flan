@@ -884,7 +884,7 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.charFrom(@ab)',
       'A `char` must be one code point; got a `symbol` of 2 code points.'],
     ['intrinsics.charFrom([97])',
-      'Char content must be an `Int` or a `String` or a `Symbol`; got a value '
+      'Char content must be an `Int`, a `String`, or a `Symbol`; got a value '
       + 'of class `Array`.'],
     ['intrinsics.charFrom()', 'Method `.charFrom()` takes 1 argument; got 0.']
   ])('`%s` is an error', (call, message) => {

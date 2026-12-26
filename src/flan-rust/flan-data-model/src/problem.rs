@@ -240,7 +240,11 @@ fn push_member_name(out: &mut FlanStringAtomBuf, name: &FlanStringAtom) {
 fn push_classes(out: &mut FlanStringAtomBuf, names: &[&FlanStringAtom]) {
     for (i, c) in names.iter().enumerate() {
         if i != 0 {
-            out.push_str(" or ");
+            out.push_str(match (i + 1 == names.len(), names.len()) {
+                (true, 2) => " or ",
+                (true, _) => ", or ",
+                (false, _) => ", ",
+            });
         }
         let first = c.code_point_at(0).and_then(char::from_u32);
         let article = if matches!(first, Some('A' | 'E' | 'I' | 'O' | 'U')) {
