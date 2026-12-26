@@ -1525,9 +1525,9 @@ export class Translator {
    *
    * * Initializer: evaluate the guard before the initializer expression and
    *   check right away (at the guard's span).
-   * * Constructor argument bound to an instance variable: bind the cell on
-   *   entry without checking, then evaluate the guard and check the cell at
-   *   the member's declaration position (at the argument's span).
+   * * Constructor argument bound to an instance variable: assign it at the
+   *   member's declaration position, as an initializer would (checking at the
+   *   argument's span).
    * * Constructor-body or static-block assignment: evaluate the guard at the
    *   member's declaration position into a hidden local slot of the
    *   constructor's frame, and check against that slot when the assignment
@@ -1585,8 +1585,7 @@ export class Translator {
 
     const translateInitSet = (/** @type {VarSet} */ st,
         /** @type {?ExpressionExec} */ guardExec,
-        /** @type {?FlanSpan} */ checkSpan = null,
-        pendingGuardedArg = false) => {
+        /** @type {?FlanSpan} */ checkSpan = null) => {
       const setSpan  = Translator.#spanOf(st, innerPath);
       const rhs      = this.#translateExpression(st.expr,
         setSpan?.path ?? innerPath, fnScope);
@@ -1595,8 +1594,7 @@ export class Translator {
         ?? ((guardExec === null) ? null : guardExec.span);
 
       return new VarSetExec(st.name, slotRef, rhs, setSpan, st.opt,
-        this.#memberSets.get(st) ?? null, guardExec, checkSpn, -1,
-        pendingGuardedArg);
+        this.#memberSets.get(st) ?? null, guardExec, checkSpn);
     };
 
     /** @type {Map<string, { slot: number, guardSpan: ?FlanSpan }>} */
@@ -1615,7 +1613,7 @@ export class Translator {
             const cellRef = fnScope.resolveOuter(v.name);
 
             preamble.push(
-              MemberGuardExec.initCell(guardExec, cellRef.slot, null));
+              MemberGuardExec.initCell(guardExec, cellRef.slot));
           } else {
             const slot = fnScope.allocateAnonymousSlot();
 
@@ -1645,9 +1643,12 @@ export class Translator {
     const translated = [];
     /** @type {Array<boolean>} */
     const checks = [];
-    /** @type {Map<string, ?FlanSpan>} */
-    const ctorArgBound = new Map();
-    let   idx          = 0;
+    // The assignments of guarded members by constructor arguments.
+    /** @type {Map<string, VarSet>} */
+    const argSets = new Map();
+    const guarded = new Set(
+      vars.filter((v) => v.guard !== null).map((v) => v.name));
+    let   idx     = 0;
 
     if (ctorArgSpans !== null) {
       while ((idx < stmts.length) && (stmts[idx].kind === 'varSet')) {
@@ -1657,58 +1658,55 @@ export class Translator {
           break;
         }
 
-        ctorArgBound.set(st.name, ctorArgSpans.get(st.expr.name) ?? null);
-        translated.push(translateInitSet(st, null, null, true));
-        checks.push(this.#onBreakPath.has(st));
+        if (guarded.has(st.name)) {
+          argSets.set(st.name, st);
+        } else {
+          translated.push(translateInitSet(st, null));
+          checks.push(this.#onBreakPath.has(st));
+        }
+
         idx++;
       }
     }
 
     for (const v of vars) {
+      const argSet = argSets.get(v.name);
+
+      // Whether the guard is evaluated, and its cell, if any, has it.
+      let hasGuard = (v.guard === null);
+
+      if (argSet !== undefined) {
+        const guardExec = guardExecOf(v);
+        const argName   = /** @type {VarRef} */ (argSet.expr).name;
+
+        translated.push(translateInitSet(argSet, guardExec,
+          ctorArgSpans?.get(argName) ?? guardExec.span));
+        checks.push(this.#onBreakPath.has(argSet));
+        hasGuard = true;
+      }
+
       if ((idx < stmts.length) && (stmts[idx].kind === 'varSet')
           && (/** @type {VarSet} */ (stmts[idx]).name === v.name)) {
         const st        = /** @type {VarSet} */ (stmts[idx++]);
-        const guardExec = (v.guard === null) ? null : guardExecOf(v);
+        const guardExec = hasGuard ? null : guardExecOf(v);
 
-        if ((guardExec !== null) && v.mutable && ctorArgBound.has(v.name)) {
-          const cellRef   = fnScope.resolveOuter(v.name);
-          const checkSpan = ctorArgBound.get(v.name) ?? guardExec.span;
-
-          translated.push(
-            MemberGuardExec.initCell(guardExec, cellRef.slot, checkSpan));
-          checks.push(false);
-          translated.push(translateInitSet(st, null, guardExec.span));
-          checks.push(this.#onBreakPath.has(st));
-        } else {
-          translated.push(translateInitSet(st, guardExec));
-          checks.push(this.#onBreakPath.has(st));
-        }
-      } else if (v.guard !== null) {
+        translated.push(translateInitSet(st, guardExec));
+        checks.push(this.#onBreakPath.has(st));
+      } else if (!hasGuard) {
         const guardExec = guardExecOf(v);
 
         if (v.mutable) {
-          const cellRef   = fnScope.resolveOuter(v.name);
-          const checkSpan = ctorArgBound.has(v.name)
-            ? (ctorArgBound.get(v.name) ?? guardExec.span)
-            : null;
+          const cellRef = fnScope.resolveOuter(v.name);
 
-          translated.push(
-            MemberGuardExec.initCell(guardExec, cellRef.slot, checkSpan));
-          checks.push(false);
-        } else if (ctorArgBound.has(v.name)) {
-          const cellRef   = fnScope.resolveOuter(v.name);
-          const checkSpan = ctorArgBound.get(v.name) ?? guardExec.span;
-
-          translated.push(
-            MemberGuardExec.checkCell(guardExec, cellRef.slot, checkSpan));
-          checks.push(false);
+          translated.push(MemberGuardExec.initCell(guardExec, cellRef.slot));
         } else {
           const slot = fnScope.allocateAnonymousSlot();
 
           translated.push(MemberGuardExec.store(guardExec, slot));
-          checks.push(false);
           bodyGuardSlots.set(v.name, { slot, guardSpan: guardExec.span });
         }
+
+        checks.push(false);
       }
     }
 

@@ -1,7 +1,7 @@
+import { GuardedCell } from '#p/GuardedCell';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Cell').Cell} Cell */
-/** @typedef {import('#p/GuardedCell').GuardedCell} GuardedCell */
-/** @typedef {import('#p/Unassigned').Unassigned} Unassigned */
 
 /**
  * Per-session undo log for interactive REPL checkpointing: while an entry is
@@ -30,9 +30,8 @@ export class UndoLog {
   #seen = new Set();
 
   /**
-   * @type {Array<{ cell: Cell|GuardedCell, value: ?BaseFabricValue,
-   *   unassigned: ?Unassigned }>} What each held before the entry, in order of
-   *   first mutation.
+   * @type {Array<{ cell: Cell|GuardedCell, value: ?BaseFabricValue }>} Saved
+   * pre-entry values in order of first mutation.
    */
   #entries = [];
 
@@ -89,8 +88,7 @@ export class UndoLog {
 
     if (!this.#seen.has(cell)) {
       this.#seen.add(cell);
-      this.#entries.push(
-        { cell, value: cell.value, unassigned: cell.unassigned });
+      this.#entries.push({ cell, value: cell.value });
     }
   }
 
@@ -104,9 +102,13 @@ export class UndoLog {
     this.#lastCell = null;
 
     for (let i = this.#entries.length - 1; i >= 0; i--) {
-      const { cell, value, unassigned } = this.#entries[i];
+      const { cell, value } = this.#entries[i];
 
-      cell.restoreValue(value, unassigned);
+      if (cell instanceof GuardedCell) {
+        cell.restoreValue(value);
+      } else {
+        cell.value = value;
+      }
     }
 
     this.#seen.clear();

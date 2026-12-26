@@ -4,7 +4,7 @@ use flan_util::Span;
 
 use crate::compile::{
     AssignGuardMode, ClassCodeId, CodeUnit, CompiledAssign, CompiledConst, CompiledLet,
-    CompiledStmt, ExprId, FuncCodeId, MemberGuardMode, StmtId,
+    CompiledStmt, ExprId, FuncCodeId, StmtId,
 };
 use crate::source::{NO_SPAN, span_or};
 
@@ -77,15 +77,6 @@ impl CompiledStmt {
                     | AssignGuardMode::SlotChecked { check_span, .. },
                 ..
             }) => span_or(check_span, self.span()),
-            Self::MemberGuard {
-                mode:
-                    MemberGuardMode::CheckCell { check_span, .. }
-                    | MemberGuardMode::InitCell {
-                        check_span: Some(check_span),
-                        ..
-                    },
-                ..
-            } => check_span,
             _ => self.span(),
         }
     }

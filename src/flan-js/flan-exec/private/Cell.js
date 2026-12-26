@@ -77,17 +77,6 @@ export class Cell {
     }
   }
 
-  /**
-   * Restores what the cell held during REPL checkpoint rollback.
-   *
-   * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
-   * @param {?Unassigned} unassigned What {@link #unassigned} was.
-   */
-  restoreValue(value, unassigned) {
-    this.#value = value;
-    this.#opt   = unassigned ?? this.#opt;
-  }
-
   //
   // Static members
   //

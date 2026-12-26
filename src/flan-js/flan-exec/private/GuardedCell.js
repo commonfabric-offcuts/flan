@@ -19,9 +19,7 @@ import { GuardUtil } from '#p/GuardUtil';
  * ({@link GuardedCell.deferred}) whose guard is `null` until its declaration
  * runs in text order -- keeping "guard not yet set" distinct from whether the
  * member was declared optional (`#opt`). Any {@link #setChecked} call before
- * the guard is set fails as an internal error; a constructor argument bound
- * before the initializer phase uses {@link #bindPendingArg} and is checked
- * when {@link #initGuard} sets the guard.
+ * the guard is set fails as an internal error.
  *
  * Kept separate from {@link import('#p/Cell').Cell} so unguarded cells stay
  * monomorphic and guarded reads/writes touch `#value` directly with no `super`
@@ -106,57 +104,24 @@ export class GuardedCell {
   }
 
   /**
-   * Stores a constructor argument's value on a deferred member cell before its
-   * declaration runs and sets its guard. The stored value is checked as soon
-   * as {@link #initGuard} runs at the member's declaration position.
-   *
-   * @param {?BaseFabricValue} value The constructor argument's value, or
-   *   `null` for `void` (allowed only when this cell is optional).
-   */
-  bindPendingArg(value) {
-    if (this.#guard !== null) {
-      throw FlanInternalError.unexpectedState(
-        'cannot bind pending argument on a `GuardedCell` whose guard is '
-        + 'already set');
-    }
-
-    if (value === null) {
-      if (!this.#opt) {
-        throw FlanArgError.mustBe('value', 'a value');
-      }
-    } else {
-      BaseFabricValue.mustBeValue(value);
-    }
-
-    this.#store(value);
-  }
-
-  /**
-   * Sets the guard on a deferred member cell, checking any non-`void` pending
-   * constructor argument value already stored in it at `span`.
+   * Sets the guard on a deferred member cell, which is assigned later.
    *
    * @param {BaseFabricValue} guard The evaluated guard.
-   * @param {?FlanSpan} [span] The span to locate any check error on a pending
-   *   constructor argument, or `null` (the default) for none.
    */
-  initGuard(guard, span = null) {
+  initGuard(guard) {
     if (this.#guard !== null) {
       throw FlanInternalError.unexpectedState(
         'guard already set on `GuardedCell`');
     }
 
     BaseFabricValue.mustBeValue(guard);
-
-    if (this.#value !== null) {
-      GuardUtil.check(guard, this.#value, span);
-    }
-
     this.#guard = guard;
   }
 
   /**
    * Sets the guard and initial value on a deferred member cell (for a guarded
-   * `let` member with an initializer), checking any non-`void` value against
+   * `let` member which an initializer or a constructor argument assigns),
+   * checking any non-`void` value against
    * `guard` at `span` before updating the cell.
    *
    * @param {BaseFabricValue} guard The evaluated guard.
@@ -192,11 +157,9 @@ export class GuardedCell {
    * it was stored).
    *
    * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
-   * @param {?Unassigned} unassigned What {@link #unassigned} was.
    */
-  restoreValue(value, unassigned) {
-    this.#value      = value;
-    this.#unassigned = unassigned ?? this.#unassigned;
+  restoreValue(value) {
+    this.#value = value;
   }
 
   /**
