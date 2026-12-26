@@ -821,7 +821,9 @@ export class ProblemDocs {
           + 'method `op as from` converts the value; and a spread of a value '
           + 'which does not convert to an `array` (or, for a record or keyword '
           + 'spread, a `record`), located at the spread\'s expression (see '
-          + '[spreads and `as`](./operators.md#spreads-and-as)): ``Cannot '
+          + '[spreads and `as`](./operators.md#spreads-and-as)). The form '
+          + '[`#char(...)`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax) '
+          + 'converts its argument the same way. An example: ``Cannot '
           + 'convert a value of class `String` to class `Int`.``'
       }],
 
@@ -830,9 +832,10 @@ export class ProblemDocs {
           'A coercion between `int` and `float` which is not exact: a '
           + '`float` which is not integral, or is `nan` or an infinity, to '
           + '`int`; or an `int` which a `float` does not hold exactly, to '
-          + '`float`. A coercion to `char` of an `int` which is not a code '
-          + 'point, or of a `string` or a `symbol` which is not one code point, '
-          + 'is reported the same way.'
+          + '`float`. A coercion to `char`, by `as` or by the form '
+          + '`#char(...)`, of an `int` which is not a code point, or of a '
+          + '`string` or a `symbol` which is not one code point, is reported '
+          + 'the same way.'
       }],
 
       ['NotAChildVat', {

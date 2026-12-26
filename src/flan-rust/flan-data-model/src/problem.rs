@@ -1045,7 +1045,7 @@ define_problems! {
         },
     },
 
-    /// An `int` which is to be a `char`, or the result of an operator on one, isn't a code point.
+    /// The result of a `+` or a `-` of a `char` and an `int` isn't a code point.
     CodePointOutOfRange {
         fields: {
             /// The `int`.

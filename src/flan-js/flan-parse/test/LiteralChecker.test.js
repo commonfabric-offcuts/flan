@@ -11,6 +11,7 @@ describe('a literal of which no value can be made', () => {
     ${'#quant(m: "x")'}          | ${'1:11: Quant value must be an `Int` or a `Float`; got a value of class `String`.'}
     ${'#quant((x): ("x"))'}      | ${'1:14: Quant value must be an `Int` or a `Float`; got a value of class `String`.'}
     ${'#hash[(3): x]'}           | ${'1:8: Hash tag must be a `Symbol`; got a value of class `Int`.'}
+    ${'#char(void)'}             | ${'1:7: Cannot use an expression which produces `void` as the char content.'}
     ${'#char([(97)])'}           | ${'1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.'}
     ${'#.("m")()'}               | ${'1:4: Message name must be a `Symbol`; got a value of class `String`.'}
     ${'#.m(x, void)'}            | ${'1:8: Cannot use an expression which produces `void` as a message argument.'}

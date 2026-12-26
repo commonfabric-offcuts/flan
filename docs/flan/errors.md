@@ -671,11 +671,16 @@ Each of these is located at the start of the offending token.
   _number_ is as written, or in a program, in decimal. Located at the number.
   For an argument which is not a literal, this is the runtime error
   [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a
+  value of class `<class>`.`` -- In a program, a `#char(...)` form whose
+  argument is a literal of another type. Located at the argument. For an
+  argument which is not a literal, this is the runtime error
+  [`NotConvertible`](#notconvertible).
 * The text of a runtime error, for an [impossible
   literal](./expressions.md#expressions): one with a part which is itself a
   literal, or `void`, and is nothing which its place takes. Located at the part.
   They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
-  a `quant`, a `#hash[...]`, a `char`, or a message;
+  a `quant`, a `#hash[...]`, or a message;
   [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a
   keyword; [`IndexNotInt`](#indexnotint), for an indexed entry's index;
   [`NotConvertible`](#notconvertible) and

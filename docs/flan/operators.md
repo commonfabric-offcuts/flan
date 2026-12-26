@@ -554,10 +554,13 @@ an `array` as it is, and convert a value of any other class to one, as
 `record` as it is, and convert anything else to one, as `value as Record` would
 (see [desugaring](./desugaring.md#literals-with-expressions-in-them)). A value
 which does not convert is the conversion's runtime error, located at the
-spread's expression. (The form
+spread's expression.
+
+The form
 [`#char(x)`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax)
-converts by `as` too, as `x as Char` would.) The built-in conversions which the
-spreads use are:
+converts by `as` too, as `x as Char` would.
+
+The built-in conversions which the spreads use are:
 
 * `string as Array`: the string's code points, each a `char`, as `[i]` and
   `forEach` give them (a surrogate is one).

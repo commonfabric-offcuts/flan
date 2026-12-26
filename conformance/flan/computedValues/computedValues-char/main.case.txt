@@ -1,7 +1,7 @@
 #
-# A `char` with an expression in it, `#char(n + 1)`. One of a literal which is
-# one code point is a literal itself, and any other is a call, which converts its
-# argument as `as Char` does.
+# The form `#char(...)` in a program, which takes any expression as its argument.
+# If the argument is a literal, the whole form is a literal. Otherwise, the form
+# is a call which converts the argument, as `as Char` does.
 #
 
 $ flan literals.flan
@@ -125,6 +125,20 @@ $ flan --eval '#char(@"")'
 --
 stderr:
 (program):1:7: A `char` must be one code point; got a `symbol` of 0 code points.
+--
+exit 1
+
+$ flan --eval '#char(void)'
+--
+stderr:
+(program):1:7: Cannot use an expression which produces `void` as the char content.
+--
+exit 1
+
+$ flan --eval '#char( (void) )'
+--
+stderr:
+(program):1:9: Cannot use an expression which produces `void` as the char content.
 --
 exit 1
 

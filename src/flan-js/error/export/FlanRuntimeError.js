@@ -640,10 +640,10 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An `int` which is no code point, where one is wanted: what a `char` is made
-   * of, or the result of an operator on one.
+   * The result of a `+` or a `-` of a `char` and an `int`, if it is not a code
+   * point.
    *
-   * @param {bigint} value The `int`.
+   * @param {bigint} value The result.
    * @returns {FlanRuntimeError} The error.
    */
   static codePointOutOfRange(value) {

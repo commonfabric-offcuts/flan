@@ -156,9 +156,11 @@ char ::= "#" "char" "(" expression ")"
   since the form gets the class from the [intrinsics object](./Intrinsics.flan)
   (see
   [desugaring](../../../../../docs/flan/desugaring.md#literals-with-expressions-in-them)).
-* Where the argument is a literal by itself, in parentheses or not, the whole is
-  a value, as in FVAL1: `#char("a")` and `#char((@a))` are values. An invalid
-  one is a syntax error: `#char("ab")`, `#char(-1)`, `#char([97])`.
+* Where the argument is itself a literal, in parentheses or not, the whole is
+  a value, as in FVAL1: `#char("a")` and `#char((@a))` are values. So is
+  `#char(#char("a"))`, though FVAL1 does not take a `char` there. An invalid
+  literal is a syntax error: `#char("ab")`, `#char(-1)`, `#char([97])`. (The
+  messages of syntax errors call the argument the "char content".)
 
 ```console
 $ flan
