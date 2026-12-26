@@ -1269,9 +1269,10 @@ argument of the wrong kind ([`ThrowCauseNotError`](#throwcausenoterror),
 [`ThrowStackNotArray`](#throwstacknotarray),
 [`ThrowStackNotWellFormed`](#throwstacknotwellformed)), or of a keyword it
 does not take ([`ThrowKeywordUnknown`](#throwkeywordunknown)), each of which
-[ends the run](#errors-which-end-the-run); and a problem which is `void`
-([`VoidUsed`](#voidused): ``Cannot use an expression which
-produces `void` as the problem of a `throw`.``, located at the problem).
+[ends the run](#errors-which-end-the-run); and a problem whose expression, other
+than the word `void` itself, produces `void` ([`VoidUsed`](#voidused): ``Cannot
+use an expression which produces `void` as the problem of a `throw`.``, located
+at the problem).
 
 An uncaught `Error` itself is reported as a runtime error is, at the span of
 its stack's first frame which is not [built

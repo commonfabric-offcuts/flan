@@ -274,7 +274,7 @@ unquoted: `@Donut@2`, `@fid1`.
 The tag syntax is also the unquoted syntax of a [record
 key](../../src/flan-system/skeletons/core/base/Record.flan), along with
 minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The key is
-the tag's text, as a string, and its place is a [tag's
+the `symbol` whose string is the tag's text, and its place is a [tag's
 place](./errors.md#tokens), so an unquoted key is one token like any
 other tag.
 

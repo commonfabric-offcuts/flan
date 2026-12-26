@@ -300,8 +300,9 @@ The syntax errors of `try` and `throw`, each with where it is located. See
   `throw` as an operand without parentheses.`` -- As for [an
   `if`](./blocks.md#errors).
 * ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
-  what ends it. Located at the `throw`. (A `throw void` is the runtime error
-  for a problem which produces `void`.)
+  what ends it. Located at the `throw`. (In a `throw void`, the `void` is a
+  [syntax error](./evaluation.md#producing-void). A problem which is any other
+  expression which produces `void` is a runtime error.)
 * ``A braced `throw` must begin with its problem.`` -- A braced
   [`throw`](#errors-as-values-try-and-throw), `throw { ... }`,
   which is empty, or whose first item is a keyword argument, a spread, or a
