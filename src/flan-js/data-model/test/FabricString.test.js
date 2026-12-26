@@ -728,6 +728,31 @@ describe('FabricString in pieces', () => {
         expect(long._testing_isSettled()).toBe(true);
       });
 
+    test('lets go of it once it is told, and leaves one which knows already',
+      () => {
+        const long = new FabricString('\u{1f600}'.repeat(2000));
+
+        long._model_concat(x);
+
+        const [one, other] = [1, 2].map(() => long._model_concat(x));
+
+        expect(one._testing_baseCount()).toBe(1);
+        look(one);
+        expect(one._testing_baseCount()).toBe(0);
+
+        look(long);
+        look(other);
+        expect(other._testing_baseCount()).toBe(0);
+        expect(long._testing_isSettled()).toBe(true);
+
+        // Most of this one is of a text which has not been looked into.
+        const most = long._model_concat(
+          new FabricString('b'.repeat(5000)));
+
+        expect(most._testing_isSettled()).toBe(false);
+        expect(most._testing_baseCount()).toBe(0);
+      });
+
     test('keeps hold of no more than two before it', () => {
       const all = [new FabricString('\u{1f600}'.repeat(2000))];
 
