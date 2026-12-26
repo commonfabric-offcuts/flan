@@ -75,7 +75,9 @@ export class UndoLog {
 
   /**
    * Records `cell`'s current value if this is its first write in the active
-   * entry.
+   * entry. A class's variable which is unassigned has none to go back to: what
+   * may assign it is only the constructor, so its object (or class) is made by
+   * this entry, and no earlier one has seen it.
    *
    * @param {Cell|GuardedCell} cell The cell about to be assigned.
    */
@@ -88,7 +90,10 @@ export class UndoLog {
 
     if (!this.#seen.has(cell)) {
       this.#seen.add(cell);
-      this.#entries.push({ cell, value: cell.value });
+
+      if (cell.unassigned === null) {
+        this.#entries.push({ cell, value: cell.value });
+      }
     }
   }
 

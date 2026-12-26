@@ -4886,12 +4886,13 @@ impl<'a> Compiler<'a> {
         let mut expr_work: Vec<(&'a CoreExpr, ExprId)> = Vec::new();
         let mut idx = 0usize;
 
-        let guarded: HashSet<&FlanStringAtom> = vars
+        // The assignments of each guarded variable by constructor arguments: one, or in an AST
+        // read as data, maybe more.
+        let mut arg_sets: HashMap<&FlanStringAtom, Vec<(&'a CoreVarSet, Span)>> = vars
             .iter()
             .filter(|v| v.guard.is_some())
-            .map(|v| &v.name)
+            .map(|v| (&v.name, Vec::new()))
             .collect();
-        let mut arg_sets: HashMap<&FlanStringAtom, (&'a CoreVarSet, Span)> = HashMap::new();
 
         // 1. Leading constructor-arg -> instance-var assignments, but for those of guarded
         //    variables, which are where the variables' declarations stand.
@@ -4900,8 +4901,8 @@ impl<'a> Compiler<'a> {
                 && let CoreExpr::VarRef(ref rhs_vr) = *a.expr
                 && let Some(arg_span) = ctor_arg_spans.get(&rhs_vr.name)
             {
-                if guarded.contains(&a.name) {
-                    arg_sets.insert(&a.name, (a, arg_span.clone()));
+                if let Some(of_guarded) = arg_sets.get_mut(&a.name) {
+                    of_guarded.push((a, arg_span.clone()));
                 } else {
                     compiled_stmts.push(self.compile_member_set(
                         a,
@@ -4934,7 +4935,7 @@ impl<'a> Compiler<'a> {
                     }
                 }
             };
-            if let Some((a, arg_span)) = arg_sets.remove(&v.name) {
+            for (a, arg_span) in arg_sets.remove(&v.name).unwrap_or_default() {
                 let mode = guard_mode(guard.take(), Some(arg_span));
                 compiled_stmts.push(self.compile_member_set(a, member_kind, mode, &mut expr_work));
             }

@@ -30,3 +30,91 @@ $ session flan --tty=none -- \
 (text)@13+4: Cannot call `Int`: it has no method `op ()`.
 >
 --
+
+# An entry whose error ends the run leaves a class's variable as it was. An
+# assignment which came too early is such an error, and is one however often it is
+# tried.
+
+$ session flan --tty=none -- 'let ?d' Enter 'fn no() { throw #No@1 {} }' Enter \
+  'class A {' Opt-Enter 'class D {' Opt-Enter 'public get() => x' Opt-Enter \
+  'public set(v) { x = v }' Opt-Enter 'static { d = new (this)() }' Opt-Enter \
+  '}' Opt-Enter 'let x = no()' Opt-Enter 'public m() => [D, x]' Opt-Enter '}' \
+  Enter 'try { new A() } catch (e) { => e.problem }' Enter 'd.get()' Enter \
+  'd.set(1)' Enter 'd.get()' Enter 'd.set(1)' Enter Ctrl-D
+> let ?d
+> fn no() { throw #No@1 {} }
+> class A {
+| class D {
+| public get() => x
+| public set(v) { x = v }
+| static { d = new (this)() }
+| }
+| let x = no()
+| public m() => [D, x]
+| }
+> try { new A() } catch (e) { => e.problem }
+#No@1 {}
+> d.get()
+(entry #3):3:17: Cannot use instance variable `x` before it is assigned.
+Note: Checkpoint restored from before this entry.
+> d.set(1)
+(entry #3):4:17-21: Cannot assign instance variable `x` before it is initialized
+.
+Note: Checkpoint restored from before this entry.
+> d.get()
+(entry #3):3:17: Cannot use instance variable `x` before it is assigned.
+Note: Checkpoint restored from before this entry.
+> d.set(1)
+(entry #3):4:17-21: Cannot assign instance variable `x` before it is initialized
+.
+Note: Checkpoint restored from before this entry.
+>
+--
+
+$ session flan --tty=none -- 'let ?d' Enter \
+  'class A {' Opt-Enter 'let ?x = 1' Opt-Enter 'let y :: Int = 1' Opt-Enter \
+  'class D {' Opt-Enter 'public get() => [x ?? @void, y]' Opt-Enter \
+  'public set(w, ?v) { x = ?v; y = w }' Opt-Enter 'static { d = new (this)() }' \
+  Opt-Enter '}' Opt-Enter 'public m() => [D, x?, y]' Opt-Enter '}' Enter \
+  '{ new A(); d.set(2, 2) }' Enter '{ d.set(3, 3); 1 << 600000 }' Enter \
+  'd.get()' Enter '{ d.set(3); 1 << 600000 }' Enter 'd.get()' Enter \
+  'd.set(4)' Enter '{ d.set(5, 5); 1 << 600000 }' Enter 'd.get()' Enter Ctrl-D
+> let ?d
+> class A {
+| let ?x = 1
+| let y :: Int = 1
+| class D {
+| public get() => [x ?? @void, y]
+| public set(w, ?v) { x = ?v; y = w }
+| static { d = new (this)() }
+| }
+| public m() => [D, x?, y]
+| }
+> { new A(); d.set(2, 2) }
+> { d.set(3, 3); 1 << 600000 }
+(entry #4):1:16-26: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> d.get()
+[
+  2,
+  2
+]
+> { d.set(3); 1 << 600000 }
+(entry #6):1:13-23: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> d.get()
+[
+  2,
+  2
+]
+> d.set(4)
+> { d.set(5, 5); 1 << 600000 }
+(entry #9):1:16-26: `int` too large: more than 524288 bits.
+Note: Checkpoint restored from before this entry.
+> d.get()
+[
+  @void,
+  4
+]
+>
+--

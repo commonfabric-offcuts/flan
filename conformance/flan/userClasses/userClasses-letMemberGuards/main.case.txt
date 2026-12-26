@@ -232,3 +232,20 @@ stderr:
 assigned-in-nested-block.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1].expr.statements[0]`: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
+
+# In an AST read as data, two arguments of the constructor may assign one variable,
+# and each is checked. An argument which has no span leaves the error at the guard.
+
+$ flan argument-twice.fval1
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan argument-no-span.fval1
+--
+stderr:
+argument-no-span.fval1@19+3: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1

@@ -1643,11 +1643,11 @@ export class Translator {
     const translated = [];
     /** @type {Array<boolean>} */
     const checks = [];
-    // The assignments of guarded members by constructor arguments.
-    /** @type {Map<string, VarSet>} */
-    const argSets = new Map();
-    const guarded = new Set(
-      vars.filter((v) => v.guard !== null).map((v) => v.name));
+    // The assignments of each guarded member by constructor arguments: one, or
+    // in an AST read as data, maybe more.
+    /** @type {Map<string, Array<VarSet>>} */
+    const argSets = new Map(
+      vars.filter((v) => v.guard !== null).map((v) => [v.name, []]));
     let   idx     = 0;
 
     if (ctorArgSpans !== null) {
@@ -1658,11 +1658,13 @@ export class Translator {
           break;
         }
 
-        if (guarded.has(st.name)) {
-          argSets.set(st.name, st);
-        } else {
+        const ofGuarded = argSets.get(st.name);
+
+        if (ofGuarded === undefined) {
           translated.push(translateInitSet(st, null));
           checks.push(this.#onBreakPath.has(st));
+        } else {
+          ofGuarded.push(st);
         }
 
         idx++;
@@ -1670,19 +1672,22 @@ export class Translator {
     }
 
     for (const v of vars) {
-      const argSet = argSets.get(v.name);
-
       // Whether the guard is evaluated, and its cell, if any, has it.
       let hasGuard = (v.guard === null);
 
-      if (argSet !== undefined) {
-        const guardExec = guardExecOf(v);
-        const argName   = /** @type {VarRef} */ (argSet.expr).name;
+      for (const st of argSets.get(v.name) ?? []) {
+        if (hasGuard) {
+          translated.push(translateInitSet(st, null));
+        } else {
+          const guardExec = guardExecOf(v);
+          const argName   = /** @type {VarRef} */ (st.expr).name;
 
-        translated.push(translateInitSet(argSet, guardExec,
-          ctorArgSpans?.get(argName) ?? guardExec.span));
-        checks.push(this.#onBreakPath.has(argSet));
-        hasGuard = true;
+          translated.push(translateInitSet(st, guardExec,
+            ctorArgSpans?.get(argName)));
+          hasGuard = true;
+        }
+
+        checks.push(this.#onBreakPath.has(st));
       }
 
       if ((idx < stmts.length) && (stmts[idx].kind === 'varSet')
