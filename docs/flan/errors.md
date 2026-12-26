@@ -662,19 +662,25 @@ Each of these is located at the start of the offending token.
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax)
   whose content is in brackets. Located at the `[`.
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
-  -- A `char` whose content is a literal `string` or `symbol` of none, or of
-  more than one. Located at it. One which a program makes as it runs is the
-  runtime error [`CharWrongLength`](#charwronglength).
-* ``Code point out of range: `<number>`.`` -- A `char` whose content is a
-  literal number which is less than `0` or more than `0x10ffff`. _number_ is as
-  written, or in a program, in decimal. Located at the number. One which a
-  program makes as it runs is the runtime error
-  [`CodePointOutOfRange`](#codepointoutofrange).
+  -- A `#char(...)` form whose argument is a literal `string` or `symbol` of no
+  code points, or of more than one. Located at the argument. For an argument
+  which is not a literal, this is the runtime error
+  [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Code point out of range: `<number>`.`` -- A `#char(...)` form whose
+  argument is a literal number which is less than `0` or more than `0x10ffff`.
+  _number_ is as written, or in a program, in decimal. Located at the number.
+  For an argument which is not a literal, this is the runtime error
+  [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a
+  value of class `<class>`.`` -- In a program, a `#char(...)` form whose
+  argument is a literal of another type. Located at the argument. For an
+  argument which is not a literal, this is the runtime error
+  [`NotConvertible`](#notconvertible).
 * The text of a runtime error, for an [impossible
   literal](./expressions.md#expressions): one with a part which is itself a
   literal, or `void`, and is nothing which its place takes. Located at the part.
   They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
-  a `quant`, a `#hash[...]`, a `char`, or a message;
+  a `quant`, a `#hash[...]`, or a message;
   [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a
   keyword; [`IndexNotInt`](#indexnotint), for an indexed entry's index;
   [`NotConvertible`](#notconvertible) and

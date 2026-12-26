@@ -1,0 +1,10 @@
+import { flanCode } from core:dataFormats
+
+// An object of another vat answers with its own `op as`, as it does for `as`.
+const child = vats.make(flanCode.parse("""
+  class Own { public "op as"(cls) => ?((cls == Char) ? #char("z") : void) }
+
+  => new Own()
+  """)).init()
+
+stdout.printStr(`${[#char(child), child as Char]}\n`)

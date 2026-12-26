@@ -640,22 +640,10 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A `char` made of a `string` or a `symbol` which is not one code point (see
-   * `FlanSyntaxError.charWrongLength()`, whose text this is).
+   * The result of a `+` or a `-` of a `char` and an `int`, if it is not a code
+   * point.
    *
-   * @param {string} typeName Which of the two it is.
-   * @param {number} length How many code points it has.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static charWrongLength(typeName, length) {
-    return FlanRuntimeError.ofProblem('CharWrongLength', { typeName, length });
-  }
-
-  /**
-   * An `int` which is no code point, where one is wanted: what a `char` is made
-   * of, or the result of an operator on one.
-   *
-   * @param {bigint} value The `int`.
+   * @param {bigint} value The result.
    * @returns {FlanRuntimeError} The error.
    */
   static codePointOutOfRange(value) {

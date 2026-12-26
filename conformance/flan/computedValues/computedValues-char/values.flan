@@ -10,6 +10,8 @@ const pairs = [
   [#char(n + 1), #char("b")],
   [#char((n)), #char("a")],
   [#char(s[1..1]), #char("y")],
+  [#char(s[1]), #char("y")],
+  [#char(#char(n)), #char("a")],
   [#char(`${1}`), #char("1")],
   [#char([@q][0]), #char("q")],
   [#char("\n" as Symbol), #char("\n")],

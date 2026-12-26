@@ -63,13 +63,14 @@ the operator (`@"infix =="`), and whose message's `args` are the two operands. A
 pickle literal with an expression in it, `#Tag@1(e)` or `#(t) [e]`, is likewise
 the call of the intrinsics object's method `pickleFrom`: a `Call` whose `target`
 is an `Intrinsics` node, whose message's `name` is `@pickleFrom`, and whose
-message's `args` are the tag and the payload. A `quant`, a `#hash[...]`, and a
-`char` with an expression in them are such calls too, of `quantFrom`,
-`hashFrom`, and `charFrom`, whose `args` are the unit and the value, the tag and
-the `blob`, or the one expression. An array or record literal with an expression
-in it is calls too, as in [arrays](./from-text.md#arrays). A chain of forms
-nests: in `t.a[1]`, the `Call` of `@"op []"` has as its `target` the `Call` of
-`@"get a"`.
+message's `args` are the tag and the payload. A `quant` and a `#hash[...]` with
+an expression in them are such calls too, of `quantFrom` and `hashFrom`, whose
+`args` are the unit and the value, or the tag and the `blob`. A `char` with an
+expression in it, `#char(e)`, is the call of `@"infix as"`, as `e as Char` is,
+but with the class from the intrinsics object: `intrinsics."infix as"(e,
+intrinsics.Char)`. An array or record literal with an expression in it is calls
+too, as in [arrays](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`,
+the `Call` of `@"op []"` has as its `target` the `Call` of `@"get a"`.
 
 ## Calls whose message is made as they run
 

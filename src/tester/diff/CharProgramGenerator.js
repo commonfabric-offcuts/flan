@@ -163,7 +163,8 @@ export class CharProgramGenerator extends BaseGenerator {
       () => `${next()} as ${type()}`,
       () => `${random.pick(['-', '+', '!', '~'])}(${char()})`,
       () => `(${char()}) :: ${random.pick(['Char', 'String', 'Value', '?Int'])}`,
-      () => `intrinsics.charFrom(${next()})`,
+      () => `intrinsics."infix as"(${next()}, intrinsics.Char)`,
+      () => `#char(same(${next()}))`,
       () => `${char()}.${random.pick([
         'class', 'length', 'hash(@fid1)', 'hash(@flan)', 'hash(@sha256)',
         '"op +"(1)', '"op -"()', '"op as"(Int)', '"op =="("a")',

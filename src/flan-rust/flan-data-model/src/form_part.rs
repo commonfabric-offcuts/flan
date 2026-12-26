@@ -42,7 +42,12 @@ impl FormPart {
     /// Returns the types the part may be of.
     pub const fn types(self) -> &'static [ValueType] {
         match self {
-            Self::CharContent => &[ValueType::Int, ValueType::String, ValueType::Symbol],
+            Self::CharContent => &[
+                ValueType::Char,
+                ValueType::Int,
+                ValueType::String,
+                ValueType::Symbol,
+            ],
             Self::HashPayload => &[ValueType::Blob],
             Self::HashTag | Self::MessageName | Self::PickleTag | Self::QuantUnit => {
                 &[ValueType::Symbol]

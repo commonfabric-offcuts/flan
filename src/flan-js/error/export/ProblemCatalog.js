@@ -517,10 +517,6 @@ export class ProblemCatalog {
           : `Cannot use an object of class \`${text(f.className)}\` before`
             + ' its construction is complete.'],
 
-      ['CharWrongLength', 'typeName:symbol length:int',
-        (f) => 'A `char` must be one code point; got a'
-          + ` \`${text(f.typeName)}\` of ${f.length} code points.`],
-
       ['ClassLacksGetter', 'name:symbol className:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of ${value(f)}.`],
 

@@ -1,0 +1,27 @@
+import { messageOf } from core:errors
+
+// Whatever the argument is, the form does what `as` does.
+
+fn attempt(f) {
+  try {
+    return f()
+  } catch (e) {
+    return messageOf(e)
+  }
+}
+
+class Own {
+  const answer
+  constructor(given) { answer = given }
+  public "op as"(cls) => ?((cls == Char) ? answer : void)
+}
+
+[
+  97, 0x10ffff, 0x110000, -1, "a", "", "ab", @a, @"", @ab, #char("a"), 1.0,
+  null, [97], [#char("a")], { a: 1 }, #0x[61], #T@1(97), Char, stdout,
+  new Own(#char("z")), new Own(5), new Own("z")
+].forEach(fn (-, x) {
+  const made = attempt(fn () => #char(x))
+
+  stdout.printStr(`${made} ${made :==: attempt(fn () => x as Char)}\n`)
+})
